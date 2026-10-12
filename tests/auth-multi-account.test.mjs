@@ -7,8 +7,8 @@ const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 assert.match(auth, /GoogleAuthProvider/);
 assert.match(auth, /signInWithPopup/);
 assert.match(auth, /onAuthStateChanged/);
-assert.match(auth, /if \(user && !session\) await signOut\(auth\)/);
-assert.match(auth, /your-admin@gmail\.com/);
+assert.match(auth, /ensureUserProfile/);
+assert.match(auth, /Đang chờ phê duyệt/);
 assert.match(auth, /data-google-login/);
 assert.ok(!auth.includes('PASSWORD_HASH'));
 assert.ok(!auth.includes('type="password"'));
@@ -18,4 +18,4 @@ assert.ok(!auth.includes('Người nhà mẫu'));
 assert.ok(!main.includes('switchAccount'));
 assert.ok(!main.includes('renderAccountList'));
 
-console.log('PASS Firebase Google authentication');
+console.log('PASS Firebase profile authentication');

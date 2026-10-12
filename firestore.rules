@@ -2,19 +2,98 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isAdmin() {
-      return request.auth != null
-        && request.auth.token.email == 'your-admin@gmail.com'
+    function signedIn() { return request.auth != null; }
+    function verifiedGoogle() {
+      return signedIn()
         && request.auth.token.email_verified == true
         && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
+    function isBootstrapAdmin() {
+      return verifiedGoogle()
+        && request.auth.token.email == 'your-admin@gmail.com';
+    }
+    function profile(uid) { return get(/databases/$(database)/documents/users/$(uid)); }
+    function isActive() {
+      return signedIn() && profile(request.auth.uid).data.status == 'active';
+    }
+    function isAdmin() {
+      return isActive() && profile(request.auth.uid).data.role == 'admin';
+    }
+    function isMod() {
+      return isActive() && profile(request.auth.uid).data.role == 'mod';
+    }
+    function ownsActiveProfile(uid) {
+      return signedIn() && request.auth.uid == uid && profile(uid).data.status == 'active';
+    }
+    function validProfile() {
+      return request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.role in ['admin', 'mod', 'user']
+        && request.resource.data.status in ['pending', 'active', 'disabled'];
+    }
+    function validAdminProfileUpdate() {
+      return request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.role in ['admin', 'mod', 'user']
+        && request.resource.data.status in ['pending', 'active', 'disabled'];
+    }
+    function bootstrapAdminRemainsActive(uid) {
+      return !(request.auth.uid == uid && isBootstrapAdmin()
+        && resource.data.role == 'admin' && resource.data.status == 'active'
+        && (request.resource.data.role != 'admin' || request.resource.data.status != 'active'));
+    }
+    function isBootstrapRecovery(uid) {
+      return isBootstrapAdmin()
+        && request.auth.uid == uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.role == 'admin'
+        && request.resource.data.status == 'active'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'status', 'updatedAt']);
+    }
+    function modUpdatePreservesAcl() {
+      return request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.editorIds == resource.data.editorIds
+        && request.resource.data.visibility == resource.data.visibility
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid && validProfile()
+        && ((isBootstrapAdmin() && !exists(/databases/$(database)/documents/users/$(uid))
+          && request.resource.data.role == 'admin' && request.resource.data.status == 'active')
+          || (!isBootstrapAdmin() && request.resource.data.role == 'user' && request.resource.data.status == 'pending'));
+      allow update: if (isAdmin() && validAdminProfileUpdate() && bootstrapAdminRemainsActive(uid)) || isBootstrapRecovery(uid);
+      allow delete: if false;
+
+      match /privateData/{document=**} {
+        allow read, write: if ownsActiveProfile(uid) || isAdmin();
+      }
+      match /{subcollection}/{document=**} {
+        allow read, write: if ownsActiveProfile(uid) || isAdmin();
+      }
+    }
+
+    match /sharedResources/{resourceId} {
+      allow get, list: if resource.data.visibility == 'public'
+        || (isActive() && (resource.data.visibility == 'authenticated'
+          || (resource.data.visibility == 'restricted' && (isAdmin() || resource.data.ownerId == request.auth.uid || resource.data.editorIds.hasAny([request.auth.uid])))));
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isMod() && resource.data.editorIds.hasAny([request.auth.uid]) && modUpdatePreservesAcl());
+    }
 
     match /shared/library {
-      allow read, write: if isAdmin();
+      allow read: if isActive();
+      allow write: if isAdmin();
     }
 
-    match /{document=**} {
-      allow read, write: if false;
-    }
+    match /{document=**} { allow read, write: if false; }
   }
 }

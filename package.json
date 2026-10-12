@@ -6,8 +6,11 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
+    "build:dev": "vite build --mode development",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "for file in tests/*.test.mjs; do node \"$file\" || exit 1; done"
+    "test": "for file in tests/*.test.mjs; do node \"$file\" || exit 1; done",
+    "deploy:dev": "npm run build:dev && firebase deploy --only hosting:dev,firestore:rules --project my-home-by-thanh-hoang-dev",
+    "deploy:production": "npm run build && firebase deploy --only hosting:production,firestore:rules --project my-home-by-thanh-hoang"
   },
   "devDependencies": {
     "vite": "^7.1.7"

@@ -1,0 +1,31 @@
+import { doc, getDoc, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { db } from '../firebase.js';
+import { createProfileFromGoogleUser } from './access-policy.js';
+
+const BOOTSTRAP_EMAIL = 'your-admin@gmail.com';
+
+export async function ensureUserProfile(user) {
+  const ref = doc(db, 'users', user.uid);
+  return runTransaction(db, async transaction => {
+    const existing = await transaction.get(ref);
+    if (existing.exists()) return existing.data();
+    const profile = createProfileFromGoogleUser(user);
+    const bootstrap = user.email?.toLowerCase() === BOOTSTRAP_EMAIL
+      && user.emailVerified
+      && user.providerData?.some(provider => provider.providerId === 'google.com');
+    const created = {
+      ...profile,
+      role: bootstrap ? 'admin' : 'user',
+      status: bootstrap ? 'active' : 'pending',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    };
+    transaction.set(ref, created);
+    return created;
+  });
+}
+
+export async function getUserProfile(uid) {
+  const snapshot = await getDoc(doc(db, 'users', uid));
+  return snapshot.exists() ? snapshot.data() : null;
+}
