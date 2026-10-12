@@ -1,0 +1,21 @@
+{
+  "name": "my-home",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "for file in tests/*.test.mjs; do node \"$file\" || exit 1; done"
+  },
+  "devDependencies": {
+    "vite": "^7.1.7"
+  },
+  "dependencies": {
+    "firebase": "^12.9.0"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "1.13.6"
+  }
+}
