@@ -5,8 +5,8 @@ export const CHANGELOG = [
   {
     version: '0.4.2',
     date: '2026-10-16',
-    title: 'Học kỳ theo ngày, bổ sung lịch đầu HK4',
-    status: 'local',
+    title: 'Tuần và học kỳ, tên bài trên lịch, đánh dấu ngày quan trọng',
+    status: 'released',
     changes: {
       added: [
         'Phòng khách: ngày đầy đủ ở lề trái, "Tuần 41, Học kỳ 4" ở lề phải. Tuần tính từ thứ Hai, tuần 1 bắt đầu từ thứ Hai đầu tiên của năm; học kỳ tính từ ngày sinh hoạt cấp Trường.',
