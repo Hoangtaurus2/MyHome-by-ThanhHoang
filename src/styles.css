@@ -716,6 +716,7 @@ textarea.lecturer-session-title { display: block; resize: none; overflow: hidden
 .lesson-star.is-on svg { fill: #e4b22b; filter: drop-shadow(0 0 4px rgba(228,178,43,.55)); animation: star-glow 2.8s ease-in-out infinite; }
 @keyframes star-glow { 0%, 100% { filter: drop-shadow(0 0 3px rgba(228,178,43,.45)); } 50% { filter: drop-shadow(0 0 8px rgba(228,178,43,.75)); } }
 @media (prefers-reduced-motion: reduce) { .lesson-star.is-on svg { animation: none; } }
-/* Ô ngày có buổi được đánh dấu: sọc vàng pastel nhẹ, không che chấm màu buổi học */
-.calendar-day.is-starred { background-image: repeating-linear-gradient(135deg, rgba(244,214,128,.38) 0 4px, transparent 4px 9px); }
-.calendar-day.is-starred.is-selected { background-color: #e9f0e4; }
+/* Ô ngày có buổi được đánh dấu: nền vàng pastel trơn, không che chấm màu buổi học */
+.calendar-day.is-starred { background: #fbf2d5; border-color: #f0dfa6; }
+.calendar-day.is-starred:hover { background: #f8ecc4; }
+.calendar-day.is-starred.is-selected { background: #fbf2d5; border-color: #b9cdb0; box-shadow: inset 0 0 0 1px #b9cdb0; }
