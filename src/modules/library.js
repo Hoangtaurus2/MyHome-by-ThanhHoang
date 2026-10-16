@@ -1,13 +1,25 @@
-import { libraryData } from '../data/mock-data.js';
+import { libraryData } from './curriculum-store.js';
 import { icon } from '../components/icons.js';
-import { getSession } from './auth.js';
+import { currentEffectiveRole } from './role-preview.js';
 import { migrateLocalLibraryIfEmpty, subscribeSharedLibrary, updateDriveLinks, updateLecturerProfiles } from './cloud-store.js';
+import { SESSION_RESOURCES, SESSION_RESOURCE_LABELS, canUseLibraryResource, resourceDeniedMessage, sessionResourceKey, visibleLibraryResources } from './library-resource-access.js';
+import { MAX_LESSON_TITLE, PLAN_STATUS_LABELS, findLibraryCourse, formatSessionDate, isSameLecturer, lecturerSessions, planStatus, takeLibraryCourseRequest, withTitles } from './library-link.js';
+import { findAdminMemberUid, hidePlan, planKey, publishPlan, saveAdminPlanTitle, subscribeAdminPlans, subscribePublicPlans } from './lesson-plans.js';
+import { testAccountName } from './account-display.js';
+import { saveLessonTitle, subscribeLessonTitles, subscribePersonalTimetable } from './calendar-store.js';
+import { toIsoDate } from './calendar-data.js';
 
 const state = { semesterId: null, courseId: null, lecturerId: null, query: '' };
 const expandedCollapsedSemesters = new Set();
 const displayedSemesters = () => [...libraryData].sort((a, b) => Number(b.status === 'current') - Number(a.status === 'current'));
 const LIBRARY_DRIVE_KEY = 'root:library';
 let sharedLibrary = { driveLinks: {}, lecturerProfiles: {} };
+// Danh sách buổi học dưới mỗi giảng viên:
+//   member — lịch HIU riêng + tên bài giảng riêng (chưa đặt thì dùng tên Admin đã đăng);
+//   admin  — lịch HIU của Member thử nghiệm + bản làm việc, có Sửa / Đăng / Ẩn;
+//   khác   — chỉ xem bản Admin đã đăng.
+const emptySessions = () => ({ mode: 'public', loaded: false, lessons: [], titles: {}, adminPlans: {}, publicPlans: {}, editing: new Set(), menu: '' });
+let sessionView = emptySessions();
 const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLocaleLowerCase('vi');
 const escapeAttribute = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const allDocuments = () => libraryData.flatMap(semester => semester.courses.flatMap(course =>
@@ -23,6 +35,8 @@ const semesterById = id => libraryData.find(item => item.id === id);
 const courseById = (semester, id) => semester?.courses.find(item => item.id === id);
 const lecturerById = (course, id) => effectiveLecturers(course || { lecturers: [], id: '' }).find(item => item.id === id);
 const driveLinks = () => sharedLibrary.driveLinks;
+// Tài nguyên đã có link (kể cả khi tài khoản này không được xem URL) — để hiện sáng.
+const hasLink = key => Boolean(sharedLibrary.driveLinks[key]) || (sharedLibrary.linkedKeys || []).includes(key);
 const lecturerProfiles = () => sharedLibrary.lecturerProfiles;
 const saveShared = async (save, onError) => {
   try {
@@ -55,11 +69,14 @@ const effectiveLecturers = course => {
 };
 const courseDriveKey = courseId => `course:${courseId}`;
 const lecturerDriveKey = (courseId, lecturerId) => `course:${courseId}:lecturer:${lecturerId}`;
-const isAdmin = () => getSession()?.role === 'admin';
+const lecturerResourceKey = (courseId, lecturerId, resource) => `${lecturerDriveKey(courseId, lecturerId)}:resource:${resource}`;
+const previewRole = () => currentEffectiveRole();
+const isAdmin = () => previewRole() === 'admin';
 const validDriveUrl = value => {
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && (url.hostname === 'drive.google.com' || url.hostname.endsWith('.drive.google.com'));
+    const host = url.hostname;
+    return url.protocol === 'https:' && (['drive.google.com', 'docs.google.com', 'photos.google.com', 'photos.app.goo.gl'].includes(host) || host.endsWith('.drive.google.com'));
   } catch { return false; }
 };
 
@@ -111,29 +128,140 @@ function semesterView() {
     }).join('')}</div>`;
 }
 
+// Bộ icon mềm, hai tông (nền nhạt + nét đậm) cho link nhanh từng buổi.
+const SESSION_ICONS = {
+  slide: '<svg class="session-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12.5" rx="3" fill="currentColor" opacity=".28"/><rect x="3" y="4.5" width="18" height="12.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 17v2.6M8.6 20.2h6.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M10.4 8.3v5.4l4.4-2.7z" fill="currentColor"/></svg>',
+  photo: '<svg class="session-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4" fill="currentColor" opacity=".25"/><circle cx="9" cy="9.5" r="2.1" fill="currentColor"/><path d="M4.5 18.2 9.6 13a1.4 1.4 0 0 1 2 0l1.7 1.7 2.1-2.2a1.4 1.4 0 0 1 2 0l2.6 2.7v1.3a2.5 2.5 0 0 1-2.5 2.5H6.5c-.8 0-1.5-.3-2-.8z" fill="currentColor"/></svg>',
+  audio: '<svg class="session-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" opacity=".22"/><path d="M7.5 10.5v3M10 8v8M12.5 9.5v5M15 7.5v9M17.3 10.8v2.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  docs: '<svg class="session-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h6.6L19 8.4V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" fill="currentColor" opacity=".25"/><path d="M13.5 3v4a1.5 1.5 0 0 0 1.5 1.5h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.7 12.5h6.6M8.7 16h4.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  anki: '<svg class="session-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="currentColor" opacity=".22"/><path d="M12 6.8l1.55 3.15 3.45.5-2.5 2.44.6 3.44L12 14.7l-3.1 1.63.6-3.44L7 10.45l3.45-.5z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg>'
+};
+
+// Hàng biểu tượng tài nguyên của một buổi: Slide - Photo - Audio - Doc - Anki.
+function sessionResourceStrip(item, { courseId, lecturer, label, editing }) {
+  const role = previewRole();
+  const admin = isAdmin();
+  const links = driveLinks();
+  return `<span class="session-resource-strip">${SESSION_RESOURCES.map(resource => {
+    const name = SESSION_RESOURCE_LABELS[resource];
+    const iconMarkup = SESSION_ICONS[resource];
+    const tone = `is-${resource}`;
+    const tip = `${name} · Buổi ${item.number}`;
+    const key = sessionResourceKey(courseId, lecturer.id, item, resource);
+    if (!canUseLibraryResource(role, resource)) return `<button type="button" class="session-resource ${tone} is-locked${hasLink(key) ? ' is-linked' : ''}" data-session-denied title="${tip}" aria-label="${tip}: chỉ hỗ trợ cho Member">${iconMarkup}</button>`;
+    const url = links[key] || '';
+    if (admin && (editing || !url)) return `<button type="button" class="session-resource ${tone} ${url ? 'is-active' : 'is-empty'}" data-session-link="${escapeAttribute(key)}" data-session-link-url="${escapeAttribute(url)}" data-resource-label="${escapeAttribute(`${label} · Buổi ${item.number} · ${name}`)}" title="${url ? 'Sửa' : 'Thêm'} link ${tip}" aria-label="${url ? 'Sửa' : 'Thêm'} link ${tip}">${iconMarkup}</button>`;
+    if (url) return `<a class="session-resource ${tone} is-active" href="${escapeAttribute(url)}" target="_blank" rel="noopener noreferrer" title="Mở ${tip}" aria-label="Mở ${tip}">${iconMarkup}</a>`;
+    return `<span class="session-resource ${tone} is-disabled" title="${tip}: chưa có dữ liệu" aria-disabled="true">${iconMarkup}</span>`;
+  }).join('')}</span>`;
+}
+
+function sessionRows(sessions, { editable = false, planKeyValue = '', placeholders = {}, today = toIsoDate(new Date()), resources = null } = {}) {
+  return `<ol class="lecturer-session-list">${sessions.map(item => {
+    const title = item.title || '';
+    const fallback = placeholders[item.key] || '';
+    const field = editable
+      ? `<textarea class="lecturer-session-title${fallback && !title ? ' has-fallback' : ''}" rows="${Math.max(1, (title || fallback).split('\n').length)}" data-session-title="${escapeAttribute(item.key)}"${planKeyValue ? ` data-plan-key="${escapeAttribute(planKeyValue)}"` : ''} placeholder="${escapeAttribute(fallback || 'Tên bài giảng')}" maxlength="${MAX_LESSON_TITLE}" aria-label="Tên bài giảng buổi ${item.number}">${escapeAttribute(title)}</textarea>`
+      : `<span class="lecturer-session-text${title ? '' : ' is-empty'}">${escapeAttribute(title || 'Chưa có tên bài giảng')}</span>`;
+    return `<li class="lecturer-session${item.date > today ? ' is-upcoming' : ''}"><span class="lecturer-session-number">Buổi ${item.number}.</span><span class="lecturer-session-date">${formatSessionDate(item.date)}</span>${field}${resources ? sessionResourceStrip(item, resources) : ''}</li>`;
+  }).join('')}</ol>`;
+}
+
+const adminBaseSessions = (derived, published) => derived.length ? derived : (published?.sessions || []).map(({ title, ...item }) => item);
+
+function lecturerSessionList(courseId, lecturer, courseLabel = '') {
+  const view = sessionView;
+  const key = planKey(courseId, lecturer.id);
+  const published = view.publicPlans[key];
+  const resources = { courseId, lecturer, label: `${courseLabel} · ${lecturer.name}`, editing: view.editing.has(key) };
+  if (view.mode === 'public') return published?.sessions?.length ? sessionRows(published.sessions, { resources }) : '';
+  if (!view.loaded) return '<p class="lecturer-sessions-empty">Đang tải buổi học…</p>';
+  const derived = lecturerSessions(view.lessons, libraryData, courseId, lecturer.name);
+  if (view.mode === 'member') {
+    if (!derived.length) return published?.sessions?.length ? sessionRows(published.sessions, { resources }) : '<p class="lecturer-sessions-empty">Chưa có buổi học trong lịch HIU.</p>';
+    const publishedTitles = Object.fromEntries((published?.sessions || []).map(item => [item.key, item.title]));
+    return sessionRows(withTitles(derived, view.titles), { editable: true, placeholders: publishedTitles, resources });
+  }
+  // admin — chưa có lịch HIU của Member thử nghiệm (ví dụ bản chưa có tài khoản thử nghiệm) thì dùng danh sách đã đăng.
+  const adminPlan = view.adminPlans[key];
+  const sessions = withTitles(adminBaseSessions(derived, published), adminPlan?.titles || {});
+  const status = planStatus(adminPlan, published, sessions);
+  const editing = view.editing.has(key);
+  const menuOpen = view.menu === key;
+  const menu = `<div class="session-plan-menu" role="menu"${menuOpen ? '' : ' hidden'}>
+    <button type="button" role="menuitem" data-plan-action="edit" data-plan="${escapeAttribute(key)}">${editing ? 'Xong, thôi sửa' : 'Sửa tên bài giảng'}</button>
+    <button type="button" role="menuitem" data-plan-action="publish" data-plan="${escapeAttribute(key)}" ${sessions.length ? '' : 'disabled'}>${published ? 'Đăng lại bản mới' : 'Đăng công khai'}</button>
+    <button type="button" role="menuitem" data-plan-action="hide" data-plan="${escapeAttribute(key)}" ${published ? '' : 'disabled'}>Ẩn khỏi công khai</button>
+  </div>`;
+  const header = `<div class="lecturer-sessions-head"><span class="session-plan-status is-${status}">${PLAN_STATUS_LABELS[status]}</span><div class="session-plan-tools"><button type="button" class="lecturer-drive-edit" data-plan-menu="${escapeAttribute(key)}" aria-haspopup="menu" aria-expanded="${menuOpen}" aria-label="Cài đặt danh sách buổi học" title="Cài đặt danh sách buổi học">${icon('settings', 16)}</button>${menu}</div></div>`;
+  const body = sessions.length ? sessionRows(sessions, { editable: editing, planKeyValue: key, resources }) : '<p class="lecturer-sessions-empty">Chưa có buổi học trong lịch HIU của tài khoản Member.</p>';
+  return header + body;
+}
+
 function lecturerDriveList(course) {
   const links = driveLinks();
   const admin = isAdmin();
+  const role = previewRole();
+  const visibleResources = visibleLibraryResources(role);
   const lecturers = effectiveLecturers(course);
   const legacyKey = courseDriveKey(course.id);
   const legacyUrl = links[legacyKey];
+  const driveLogo = '<svg class="drive-logo" viewBox="0 0 24 22" aria-hidden="true"><path fill="#00ac47" d="M8.2 0h7.6L24 14.2h-7.7z"/><path fill="#ffba00" d="M24 14.2 20.2 22H4.4l3.8-7.8z"/><path fill="#4285f4" d="M0 14.2 8.2 0l3.8 6.6L4.4 22z"/></svg>';
+  const audioIcon = '<svg class="resource-icon audio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6m4-9v12m4-8v4m4-7v10m4-6v2"/></svg>';
+  const docsIcon = '<svg class="resource-icon docs-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v5h5M9 12h6M9 16h6"/></svg>';
+  const ankiIcon = '<span class="resource-icon anki-icon" aria-hidden="true">★</span>';
+
+  const resourceItem = (name, iconMarkup, content = '') => content || `<span class="lecturer-resource-item is-disabled" aria-disabled="true" title="${name} chưa có dữ liệu">${iconMarkup}<span>${name}</span></span>`;
+  const copyField = (kind, label, value, display = value) => value
+    ? `<button type="button" class="lecturer-copy-field" data-copy-kind="${kind}" data-copy-label="${escapeAttribute(label)}" data-copy-value="${escapeAttribute(value)}" aria-label="Copy ${label}">${escapeAttribute(display)}</button>`
+    : '';
   const lecturerRows = lecturers.map(lecturer => {
-    const key = lecturerDriveKey(course.id, lecturer.id);
-    const url = links[key];
     const label = `${course.code} · ${course.name} · ${lecturer.name}`;
-    const action = admin
-      ? `<button type="button" class="lecturer-drive-row" data-lecturer-drive="${key}" data-drive-label="${escapeAttribute(label)}"><span class="lecturer-avatar">${lecturer.name.split(' ').at(-1)[0]}</span><span><strong>${lecturer.name}</strong>${lecturerContact(lecturer)}</span>${icon('chevron', 18)}</button>`
-      : url
-        ? `<a class="lecturer-drive-row" href="${escapeAttribute(url)}" target="_blank" rel="noopener noreferrer"><span class="lecturer-avatar">${lecturer.name.split(' ').at(-1)[0]}</span><span><strong>${lecturer.name}</strong>${lecturerContact(lecturer)}</span>${icon('arrow', 18)}</a>`
-        : `<button type="button" class="lecturer-drive-row" data-missing-drive="${escapeAttribute(label)}"><span class="lecturer-avatar">${lecturer.name.split(' ').at(-1)[0]}</span><span><strong>${lecturer.name}</strong>${lecturerContact(lecturer)}</span>${icon('chevron', 18)}</button>`;
-    return action;
+    const phone = lecturer.phone || '';
+    const phoneCopy = phone.split(',').map(value => value.replace(/\D/g, '') || value.trim()).filter(Boolean).join(', ');
+    const resourceControl = (resource, name, iconMarkup) => {
+      const displayName = name === 'Sources' ? 'Drive' : name;
+      // Loại tài khoản chưa được dùng tài nguyên này: vẫn hiện biểu tượng, bấm vào thì báo.
+      const key = lecturerResourceKey(course.id, lecturer.id, resource);
+      if (!canUseLibraryResource(role, resource)) {
+        const linked = hasLink(key) || (resource === 'sources' && hasLink(lecturerDriveKey(course.id, lecturer.id)));
+        return `<button type="button" class="lecturer-resource-item is-locked${linked ? ' is-linked' : ''}" data-resource-denied aria-label="${displayName}: chỉ hỗ trợ cho Member">${iconMarkup}<span>${displayName}</span></button>`;
+      }
+      const legacyUrl = resource === 'sources' ? links[lecturerDriveKey(course.id, lecturer.id)] : '';
+      const url = links[key] || legacyUrl;
+      const resourceLabel = `${label} · ${name}`;
+      if (url) return `<a class="lecturer-resource-item is-active" href="${escapeAttribute(url)}" target="_blank" rel="noopener noreferrer" aria-label="Mở ${name}">${iconMarkup}<span>${name === 'Sources' ? 'Drive' : name}</span></a>`;
+      if (admin) return `<button type="button" class="lecturer-resource-item is-empty" data-resource-link="${key}" data-resource-label="${escapeAttribute(resourceLabel)}" aria-label="Thêm link ${name}">${iconMarkup}<span>${name === 'Sources' ? 'Drive' : name}</span></button>`;
+      return resourceItem(name === 'Sources' ? 'Drive' : name, iconMarkup);
+    };
+    // Ngang tên giảng viên: thư mục chính (Drive, Audio, Docs, Anki). Từng buổi bên dưới: link nhanh Slide/Photo/Audio/Doc/Anki.
+    const resourceStrip = `<div class="lecturer-resource-strip">${resourceItem('Drive', driveLogo, resourceControl('sources', 'Sources', driveLogo))}${visibleResources.includes('audio') ? resourceItem('Audio', audioIcon, resourceControl('audio', 'Audio', audioIcon)) : ''}${visibleResources.includes('docs') ? resourceItem('Docs', docsIcon, resourceControl('docs', 'Docs', docsIcon)) : ''}${visibleResources.includes('anki') ? resourceItem('Anki', ankiIcon, resourceControl('anki', 'Anki', ankiIcon)) : ''}</div>`;
+    const manageResources = admin ? `<button type="button" class="lecturer-drive-edit" data-manage-resources="${lecturer.id}" aria-label="Quản lý link tài nguyên">${icon('settings', 16)}</button>` : '';
+    return `<article class="lecturer-drive-row"><span class="lecturer-avatar">${escapeAttribute(lecturer.name.split(' ').at(-1)?.[0] || '?')}</span><div class="lecturer-copy-group">${copyField('name', 'tên giảng viên', lecturer.name)}${copyField('phone', 'số điện thoại', phoneCopy, formatLecturerPhone(phone))}${copyField('email', 'email', lecturer.email || '')}</div><div class="lecturer-drive-actions">${resourceStrip}${manageResources}</div><div class="lecturer-sessions" data-lecturer-sessions="${escapeAttribute(lecturer.id)}">${lecturerSessionList(course.id, lecturer, `${course.code} · ${course.name}`)}</div></article>`;
   }).join('');
   const empty = '<div class="lecturer-drive-empty"><h3>Chưa cập nhật giảng viên</h3><p>Học phần này chưa có tên giảng viên trong dữ liệu.</p></div>';
   const legacy = admin && legacyUrl ? `<div class="legacy-drive"><span class="eyebrow ink">Liên kết học phần cũ</span><p>Link này chưa được gắn cho giảng viên cụ thể.</p><div><a class="outline-btn" href="${escapeAttribute(legacyUrl)}" target="_blank" rel="noopener noreferrer">Mở link cũ</a>${lecturers.length ? '<button class="primary-btn" type="button" data-transfer-legacy>Chuyển cho giảng viên</button>' : ''}</div></div>` : '';
   return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="lecturer-drive-title">
     <section class="drive-editor-panel lecturer-drive-panel" data-lecturer-list data-course-id="${course.id}">
       <header><div><h2 id="lecturer-drive-title">${escapeAttribute(course.name)}</h2></div><button type="button" data-close-drive aria-label="Đóng">×</button></header>
+      <p class="lecturer-copy-toast" data-copy-toast role="status" aria-live="polite"></p>
       <div class="lecturer-drive-list">${lecturers.length ? lecturerRows : empty}</div>${legacy}${admin ? `<button type="button" class="lecturer-settings-btn" data-lecturer-settings aria-label="Cài đặt giảng viên" title="Cài đặt giảng viên">${icon('settings', 18)}</button>` : ''}
+    </section>
+  </div>`;
+}
+
+function lecturerResourceSettings(course, lecturer) {
+  const links = driveLinks();
+  const resources = [['sources', 'Sources'], ['audio', 'Audio'], ['docs', 'Docs'], ['anki', 'Anki']];
+  return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="resource-settings-title">
+    <section class="drive-editor-panel lecturer-drive-panel">
+      <header><div><h2 id="resource-settings-title">${escapeAttribute(lecturer.name)}</h2></div><button type="button" data-close-drive aria-label="Đóng">×</button></header>
+      <div class="lecturer-drive-list">${resources.map(([resource, name]) => {
+        const key = lecturerResourceKey(course.id, lecturer.id, resource);
+        const legacyUrl = resource === 'sources' ? links[lecturerDriveKey(course.id, lecturer.id)] : '';
+        const url = links[key] || legacyUrl;
+        return `<button type="button" class="lecturer-drive-row" data-manage-resource="${key}" data-resource-label="${escapeAttribute(`${course.code} · ${course.name} · ${lecturer.name} · ${name}`)}" data-resource-url="${escapeAttribute(url || '')}"><span><strong>${name}</strong><small>${url ? 'Đã gắn link' : 'Chưa có link'}</small></span>${icon('chevron', 18)}</button>`;
+      }).join('')}</div>
     </section>
   </div>`;
 }
@@ -194,7 +322,7 @@ function driveEditor(key, label, currentUrl = '') {
   return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="drive-editor-title">
     <form class="drive-editor-panel" data-drive-form data-drive-key="${escapeAttribute(key)}">
       <header><div><span class="eyebrow ink">Google Drive</span><h2 id="drive-editor-title">${currentUrl ? 'Sửa link' : 'Thêm link'}</h2><p>${escapeAttribute(label)}</p></div><button type="button" data-close-drive aria-label="Đóng">×</button></header>
-      <label for="drive-url">Link Google Drive</label>
+      <label for="drive-url">Link Google Drive / Slides / Photos</label>
       <input id="drive-url" name="url" type="url" inputmode="url" autocomplete="url" placeholder="https://drive.google.com/…" value="${escapeAttribute(currentUrl)}" required>
       <p class="drive-editor-error" data-drive-error role="alert"></p>
       <footer>${currentUrl ? '<button class="drive-remove-btn" type="button" data-remove-drive>Xóa link</button>' : '<span></span>'}<div><button class="outline-btn" type="button" data-close-drive>Hủy</button><button class="primary-btn" type="submit">Lưu link</button></div></footer>
@@ -281,7 +409,7 @@ export function renderLibrary() {
   </section>`;
 }
 
-export function mountLibrary(root) {
+export function mountLibrary(root, account) {
   const contentRoot = root.querySelector('#library-content');
   const breadcrumbRoot = root.querySelector('#library-breadcrumb');
   const search = root.querySelector('#library-search');
@@ -313,12 +441,99 @@ export function mountLibrary(root) {
     if (notice) notice.textContent = 'Không thể đồng bộ thư viện. Vui lòng thử lại.';
   };
   const draw = () => { breadcrumbRoot.innerHTML = breadcrumb(); contentRoot.innerHTML = content(); bindContent(); };
+  // Mở học phần được yêu cầu từ lịch Phòng khách (sau khi đã có link tài nguyên), làm nổi bật giảng viên nếu có.
+  let linkRequest = takeLibraryCourseRequest();
+  const openRequestedCourse = () => {
+    if (!linkRequest || !active) return;
+    const request = linkRequest; linkRequest = null;
+    const found = findLibraryCourse(libraryData, request.subject);
+    if (!found) return;
+    state.semesterId = found.semester.id; draw();
+    openLecturerDriveList(found.course);
+    if (!request.teacher) return;
+    const lecturer = effectiveLecturers(found.course).find(item => isSameLecturer(item.name, request.teacher));
+    const row = lecturer && [...driveEditorRoot.querySelectorAll('.lecturer-drive-row')].find(item => item.querySelector('.lecturer-copy-field')?.dataset.copyValue === lecturer.name);
+    if (!row) return;
+    row.classList.add('is-highlighted');
+    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
+  // Danh sách buổi học. Cập nhật tại chỗ, không vẽ lại ô đang gõ.
+  const isRootAdmin = account?.role === 'admin' && account.uid && previewRole() === 'admin';
+  const sessionsUid = account?.role === 'member' && account.uid ? account.uid : '';
+  sessionView = emptySessions();
+  sessionView.mode = sessionsUid ? 'member' : isRootAdmin ? 'admin' : 'public';
+  const ready = { timetable: false, titles: !sessionsUid, adminPlans: !isRootAdmin };
+  const stops = [];
+  let currentCourse = null;
+  const refreshSessions = () => {
+    sessionView.loaded = Object.values(ready).every(Boolean);
+    const panel = driveEditorRoot?.querySelector('[data-lecturer-list]');
+    if (!panel || !currentCourse) return;
+    const lecturers = effectiveLecturers(currentCourse);
+    panel.querySelectorAll('[data-lecturer-sessions]').forEach(box => {
+      if (box.contains(document.activeElement) && document.activeElement.matches('textarea')) return;
+      const lecturer = lecturers.find(item => item.id === box.dataset.lecturerSessions);
+      if (lecturer) box.innerHTML = lecturerSessionList(currentCourse.id, lecturer, `${currentCourse.code} · ${currentCourse.name}`);
+    });
+    autosizeTitles();
+  };
+  const autosizeTitle = field => { field.style.height = 'auto'; field.style.height = `${field.scrollHeight + 2}px`; };
+  const autosizeTitles = () => driveEditorRoot?.querySelectorAll('[data-session-title]').forEach(autosizeTitle);
+  const watchTimetable = uid => {
+    if (!uid) { ready.timetable = true; refreshSessions(); return; }
+    stops.push(subscribePersonalTimetable(uid, data => { sessionView.lessons = Array.isArray(data?.lessons) ? data.lessons : []; ready.timetable = true; refreshSessions(); }, () => { ready.timetable = true; refreshSessions(); }));
+  };
+  stops.push(subscribePublicPlans(plans => { sessionView.publicPlans = plans; refreshSessions(); }, () => {}));
+  if (sessionsUid) {
+    watchTimetable(sessionsUid);
+    stops.push(subscribeLessonTitles(sessionsUid, titles => { sessionView.titles = titles; ready.titles = true; refreshSessions(); }, () => { ready.titles = true; refreshSessions(); }));
+  } else if (isRootAdmin) {
+    stops.push(subscribeAdminPlans(plans => { sessionView.adminPlans = plans; ready.adminPlans = true; refreshSessions(); }, () => { ready.adminPlans = true; refreshSessions(); }));
+    findAdminMemberUid(account.uid, testAccountName(account, 'member')).then(uid => { if (active) watchTimetable(uid); }, () => watchTimetable(''));
+  }
+  const sessionToast = (anchor, message) => {
+    const toast = driveEditorRoot?.querySelector('[data-copy-toast]');
+    if (!toast) return;
+    const box = anchor.getBoundingClientRect();
+    toast.style.left = `${box.left + 20}px`; toast.style.top = `${box.bottom + 6}px`;
+    toast.textContent = message; toast.classList.add('is-visible', 'is-wrap');
+    clearTimeout(sessionToast.timer);
+    sessionToast.timer = setTimeout(() => toast.classList.remove('is-visible', 'is-wrap'), 2600);
+  };
+  const runPlanAction = async (button, action, key) => {
+    sessionView.menu = '';
+    if (action === 'edit') {
+      if (sessionView.editing.has(key)) sessionView.editing.delete(key); else sessionView.editing.add(key);
+      refreshSessions();
+      if (sessionView.editing.has(key)) driveEditorRoot?.querySelector(`[data-plan-key="${CSS.escape(key)}"]`)?.focus();
+      return;
+    }
+    const lecturer = effectiveLecturers(currentCourse).find(item => planKey(currentCourse.id, item.id) === key);
+    if (!lecturer) return;
+    const anchor = button.closest('.lecturer-sessions') || button;
+    try {
+      if (action === 'publish') {
+        const derived = lecturerSessions(sessionView.lessons, libraryData, currentCourse.id, lecturer.name);
+        const sessions = withTitles(adminBaseSessions(derived, sessionView.publicPlans[key]), sessionView.adminPlans[key]?.titles || {});
+        await publishPlan(key, { courseId: currentCourse.id, lecturerId: lecturer.id, lecturerName: lecturer.name, sessions });
+        sessionView.editing.delete(key);
+        sessionToast(anchor, 'Đã đăng công khai, mọi người đều thấy.');
+      } else if (action === 'hide') {
+        await hidePlan(key);
+        sessionToast(anchor, 'Đã ẩn khỏi công khai.');
+      }
+    } catch {
+      sessionToast(anchor, 'Không thực hiện được. Vui lòng thử lại.');
+    }
+    refreshSessions();
+  };
   const initializeCloud = async () => {
     try {
       sharedLibrary = await migrateLocalLibraryIfEmpty(isAdmin());
       if (!active) return;
       draw();
-      unsubscribeCloud = subscribeSharedLibrary(data => { if (!active) return; sharedLibrary = data; draw(); }, showCloudError);
+      let firstSnapshot = true;
+      unsubscribeCloud = subscribeSharedLibrary(previewRole(), data => { if (!active) return; sharedLibrary = data; draw(); if (firstSnapshot) { firstSnapshot = false; openRequestedCourse(); } }, () => { showCloudError(); openRequestedCourse(); });
     } catch {
       showCloudError();
     }
@@ -333,7 +548,7 @@ export function mountLibrary(root) {
     driveEditorRoot.querySelectorAll('[data-close-drive]').forEach(item => item.addEventListener('click', closeDriveModal));
     driveEditorRoot.addEventListener('click', event => { if (event.target === driveEditorRoot) closeDriveModal(); });
   };
-  const openDriveEditor = (key, label, currentUrl = '') => {
+  const openDriveEditor = (key, label, currentUrl = '', after = () => { closeDriveModal(); draw(); }) => {
     mountDriveModal(driveEditor(key, label, currentUrl));
     const form = driveEditorRoot.querySelector('[data-drive-form]');
     form.addEventListener('submit', async event => {
@@ -341,15 +556,13 @@ export function mountLibrary(root) {
       const url = form.elements.url.value.trim();
       const error = form.querySelector('[data-drive-error]');
       if (!validDriveUrl(url)) {
-        error.textContent = 'Chỉ chấp nhận link https://drive.google.com/…';
+        error.textContent = 'Chỉ chấp nhận link Google Drive, Docs/Slides hoặc Google Photos.';
         return;
       }
-      if (await saveShared(() => updateDriveLinks(links => ({ ...links, [key]: url })), () => { error.textContent = 'Không thể lưu liên kết. Vui lòng thử lại.'; })) {
-        closeDriveModal(); draw();
-      }
+      if (await saveShared(() => updateDriveLinks(links => ({ ...links, [key]: url })), () => { error.textContent = 'Không thể lưu liên kết. Vui lòng thử lại.'; })) after();
     });
     form.querySelector('[data-remove-drive]')?.addEventListener('click', async () => {
-      if (await saveShared(() => updateDriveLinks(links => { delete links[key]; return links; }))) { closeDriveModal(); draw(); }
+      if (await saveShared(() => updateDriveLinks(links => { delete links[key]; return links; }))) after();
     });
     form.elements.url.focus();
   };
@@ -391,12 +604,87 @@ export function mountLibrary(root) {
   };
   const openLecturerDriveList = course => {
     mountDriveModal(lecturerDriveList(course));
-    driveEditorRoot.querySelectorAll('[data-lecturer-drive]').forEach(button => button.addEventListener('click', () => {
-      const key = button.dataset.lecturerDrive;
-      const label = button.dataset.driveLabel;
-      const url = driveLinks()[key];
-      if (url) openDriveManager(key, label, url);
-      else openDriveEditor(key, label);
+    currentCourse = course;
+    sessionView.menu = '';
+    // Enter để xuống dòng; bấm ra ngoài là lưu. Ô tự cao theo nội dung.
+    driveEditorRoot.addEventListener('input', event => { if (event.target.matches('[data-session-title]')) autosizeTitle(event.target); });
+    autosizeTitles();
+    driveEditorRoot.addEventListener('click', event => {
+      const menuButton = event.target.closest('[data-plan-menu]');
+      const actionButton = event.target.closest('[data-plan-action]');
+      if (actionButton) { runPlanAction(actionButton, actionButton.dataset.planAction, actionButton.dataset.plan); return; }
+      const sessionLink = event.target.closest('[data-session-link]');
+      if (sessionLink) { const back = () => { draw(); openLecturerDriveList(course); }; openDriveEditor(sessionLink.dataset.sessionLink, sessionLink.dataset.resourceLabel, sessionLink.dataset.sessionLinkUrl, back); return; }
+      const denied = event.target.closest('[data-session-denied]');
+      if (denied) { sessionToast(denied, resourceDeniedMessage(previewRole())); return; }
+      const next = menuButton ? (sessionView.menu === menuButton.dataset.planMenu ? '' : menuButton.dataset.planMenu) : '';
+      if (next !== sessionView.menu) { sessionView.menu = next; refreshSessions(); }
+    });
+    driveEditorRoot.addEventListener('change', async event => {
+      const input = event.target.closest('[data-session-title]');
+      if (!input) return;
+      const key = input.dataset.sessionTitle;
+      const plan = input.dataset.planKey;
+      const previous = plan ? sessionView.adminPlans[plan]?.titles?.[key] || '' : sessionView.titles[key] || '';
+      try {
+        if (plan && isRootAdmin) {
+          const saved = await saveAdminPlanTitle(plan, key, input.value);
+          const current = sessionView.adminPlans[plan] || {};
+          sessionView.adminPlans = { ...sessionView.adminPlans, [plan]: { ...current, titles: { ...(current.titles || {}), [key]: saved } } };
+          input.value = saved;
+        } else if (sessionsUid) {
+          const saved = await saveLessonTitle(sessionsUid, key, input.value);
+          sessionView.titles = { ...sessionView.titles, [key]: saved };
+          input.value = saved;
+        }
+      } catch {
+        input.value = previous;
+        sessionToast(input, 'Không lưu được tên bài giảng. Vui lòng thử lại.');
+      }
+    });
+    driveEditorRoot.querySelectorAll('[data-copy-value]').forEach(button => button.addEventListener('click', async event => {
+      const value = button.dataset.copyValue;
+      const toast = driveEditorRoot.querySelector('[data-copy-toast]');
+      toast.style.left = `${event.clientX}px`;
+      toast.style.top = `${event.clientY + 14}px`;
+      try {
+        await navigator.clipboard.writeText(value);
+        toast.textContent = `Đã copy ${button.dataset.copyLabel}`;
+        toast.classList.add('is-visible');
+        clearTimeout(openLecturerDriveList.copyTimer);
+        openLecturerDriveList.copyTimer = setTimeout(() => {
+          if (!toast.isConnected) return;
+          toast.classList.remove('is-visible');
+          toast.textContent = '';
+        }, 1200);
+      } catch {
+        toast.textContent = 'Không thể copy. Vui lòng thử lại.';
+        toast.classList.add('is-visible');
+      }
+    }));
+    driveEditorRoot.querySelectorAll('[data-resource-denied]').forEach(button => button.addEventListener('click', event => {
+      const toast = driveEditorRoot.querySelector('[data-copy-toast]');
+      toast.style.left = `${event.clientX}px`;
+      toast.style.top = `${event.clientY + 14}px`;
+      toast.textContent = resourceDeniedMessage(previewRole());
+      toast.classList.add('is-visible', 'is-wrap');
+      clearTimeout(openLecturerDriveList.copyTimer);
+      openLecturerDriveList.copyTimer = setTimeout(() => {
+        if (!toast.isConnected) return;
+        toast.classList.remove('is-visible', 'is-wrap');
+        toast.textContent = '';
+      }, 2600);
+    }));
+    driveEditorRoot.querySelectorAll('[data-resource-link]').forEach(button => button.addEventListener('click', () => openDriveEditor(button.dataset.resourceLink, button.dataset.resourceLabel)));
+    driveEditorRoot.querySelectorAll('[data-manage-resources]').forEach(button => button.addEventListener('click', () => {
+      const lecturer = effectiveLecturers(course).find(item => item.id === button.dataset.manageResources);
+      if (!lecturer) return;
+      mountDriveModal(lecturerResourceSettings(course, lecturer));
+      driveEditorRoot.querySelectorAll('[data-manage-resource]').forEach(resourceButton => resourceButton.addEventListener('click', () => {
+        const { manageResource: key, resourceLabel: label, resourceUrl: url } = resourceButton.dataset;
+        if (url) openDriveManager(key, label, url);
+        else openDriveEditor(key, label);
+      }));
     }));
     driveEditorRoot.querySelectorAll('[data-missing-drive]').forEach(button => button.addEventListener('click', () => mountDriveModal(driveNotice(button.dataset.missingDrive))));
     driveEditorRoot.querySelector('[data-lecturer-settings]')?.addEventListener('click', () => openLecturerSettings(course));
@@ -430,7 +718,7 @@ export function mountLibrary(root) {
     contentRoot.querySelectorAll('[data-semester]').forEach(button => button.addEventListener('click', () => { if (button.dataset.course) return openCourse(button.dataset.semester, button.dataset.course); state.semesterId = button.dataset.semester; state.courseId = null; state.lecturerId = null; draw(); }));
     contentRoot.querySelectorAll('[data-course]').forEach(button => button.addEventListener('click', () => openCourse(state.semesterId, button.dataset.course)));
     contentRoot.querySelectorAll('[data-lecturer]').forEach(button => button.addEventListener('click', () => { state.lecturerId = button.dataset.lecturer; draw(); }));
-    contentRoot.querySelectorAll('[data-pin]').forEach(button => button.addEventListener('click', event => { event.stopPropagation(); const pins = pinnedCourses(); const id = button.dataset.pin; savePins(pins.includes(id) ? pins.filter(item => item !== id) : [...pins, id]); draw(); }));
+    contentRoot.querySelectorAll('[data-pin]').forEach(button => button.addEventListener('click', event => { if (previewRole() === 'guest') return; event.stopPropagation(); const pins = pinnedCourses(); const id = button.dataset.pin; savePins(pins.includes(id) ? pins.filter(item => item !== id) : [...pins, id]); draw(); }));
     contentRoot.querySelectorAll('[data-result]').forEach(button => button.addEventListener('click', () => { [state.semesterId, state.courseId, state.lecturerId] = button.dataset.result.split('|'); state.query = ''; search.value = ''; draw(); }));
     contentRoot.querySelectorAll('[data-document]').forEach(link => link.addEventListener('click', event => { if (link.getAttribute('href') === '#') event.preventDefault(); }));
     contentRoot.querySelectorAll('[data-course-lecturers]').forEach(button => button.addEventListener('click', () => {
@@ -443,5 +731,5 @@ export function mountLibrary(root) {
   search.addEventListener('input', () => { state.query = search.value.trim(); draw(); });
   bindContent();
   initializeCloud();
-  return () => { active = false; unsubscribeCloud?.(); closePicker(); closeDriveModal(); };
+  return () => { active = false; unsubscribeCloud?.(); stops.forEach(stop => stop?.()); sessionView = emptySessions(); closePicker(); closeDriveModal(); };
 }

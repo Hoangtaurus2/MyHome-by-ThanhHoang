@@ -1,6 +1,62 @@
-export const ROLES = ['admin', 'mod', 'user'];
-export const STATUSES = ['pending', 'active', 'disabled'];
+export const ROLES = ['admin', 'mod', 'member', 'user'];
+export const STATUSES = ['pending', 'active', 'suspended', 'disabled'];
+export const ACCOUNT_TYPES = ['personal', 'contributor', 'staff'];
+export const TITLE_CODES = ['student', 'lecturer', 'contributor', 'moderator', 'administrator', 'class_leader', 'club_member', 'custom'];
+export const PERMISSIONS = ['manage_resources', 'review_submissions', 'contribute_resources'];
+export const SCOPE_TYPES = ['global', 'semester', 'course', 'lecturer'];
 export const BOOTSTRAP_EMAIL = 'your-admin@gmail.com';
+
+function grantExpiry(grant) {
+  return grant?.expiresAt?.toDate ? grant.expiresAt.toDate() : grant?.expiresAt ? new Date(grant.expiresAt) : null;
+}
+
+export function hasActivePermission(profile, grants = [], permission, now = new Date()) {
+  return isActiveMember(profile) && grants.some(grant => grant.uid === profile.uid
+    && grant.permission === permission
+    && grant.status === 'active'
+    && (!grantExpiry(grant) || grantExpiry(grant) > now));
+}
+
+export function grantApplies(grant, uid, permission, scope = {}, now = new Date()) {
+  if (!grant || grant.uid !== uid || grant.permission !== permission || grant.status !== 'active') return false;
+  if (grantExpiry(grant) && grantExpiry(grant) <= now) return false;
+  if (grant.scopeType === 'global') return true;
+  const scopeFields = { semester: 'semesterId', course: 'courseId', lecturer: 'lecturerId' };
+  const field = scopeFields[grant.scopeType];
+  return Boolean(field && grant.scopeId && grant.scopeId === scope[field]);
+}
+
+export function canContributeResources(profile, grants = [], scope = {}, now = new Date()) {
+  if (!isActiveMember(profile)) return false;
+  if (profile.role === 'admin' || profile.role === 'mod' || profile.role === 'member') return true;
+  return grants.some(grant => grantApplies(grant, profile.uid, 'contribute_resources', scope, now));
+}
+
+export function canManageResource(profile, grants = [], scope = {}, now = new Date()) {
+  if (isAdmin(profile)) return true;
+  return isActiveMember(profile) && profile.role === 'mod'
+    && grants.some(grant => grantApplies(grant, profile.uid, 'manage_resources', scope, now));
+}
+
+export function normalizeProfile(profile = {}) {
+  return {
+    ...profile,
+    email: String(profile.email || '').toLowerCase(),
+    accountType: profile.accountType || 'personal',
+    titleCode: profile.titleCode || 'custom',
+    title: profile.title || '',
+    approvedAt: profile.approvedAt ?? null,
+    approvedBy: profile.approvedBy ?? null,
+    lastLoginAt: profile.lastLoginAt ?? null,
+    lastActiveAt: profile.lastActiveAt ?? null,
+    isManaged: profile.isManaged === true,
+    parentUid: profile.parentUid || null,
+    rootUid: profile.rootUid || profile.uid || null,
+    depth: Number(profile.depth || 0),
+    ancestorUids: Array.isArray(profile.ancestorUids) ? profile.ancestorUids : [],
+    schemaVersion: profile.schemaVersion || 1
+  };
+}
 
 export function isActiveMember(profile) {
   return Boolean(profile && profile.status === 'active' && ROLES.includes(profile.role));
@@ -52,10 +108,18 @@ export function escapeHtml(value) {
 export function createProfileFromGoogleUser(user) {
   return {
     uid: user.uid,
-    email: user.email || '',
+    email: String(user.email || '').toLowerCase(),
     displayName: user.displayName || '',
     photoURL: user.photoURL || '',
     role: 'user',
-    status: 'pending'
+    status: 'pending',
+    accountType: 'personal',
+    titleCode: 'student',
+    title: 'Sinh viên',
+    approvedAt: null,
+    approvedBy: null,
+    lastLoginAt: null,
+    lastActiveAt: null,
+    schemaVersion: 2
   };
 }

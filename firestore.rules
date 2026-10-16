@@ -22,23 +22,55 @@ service cloud.firestore {
     function isMod() {
       return isActive() && profile(request.auth.uid).data.role == 'mod';
     }
+    function isMember() {
+      return isActive() && profile(request.auth.uid).data.role == 'member';
+    }
     function ownsActiveProfile(uid) {
       return signedIn() && request.auth.uid == uid && profile(uid).data.status == 'active';
     }
+    function validRoleStatus(data) {
+      return data.role in ['admin', 'mod', 'member', 'user']
+        && data.status in ['pending', 'active', 'suspended', 'disabled'];
+    }
+    function validProfileMetadata(data) {
+      return data.accountType in ['personal', 'contributor', 'staff']
+        && data.titleCode in ['student', 'lecturer', 'contributor', 'moderator', 'administrator', 'class_leader', 'club_member', 'custom']
+        && data.title is string
+        && data.title.size() <= 80
+        && data.schemaVersion == 2;
+    }
     function validProfile() {
-      return request.resource.data.uid == request.auth.uid
+      return request.resource.data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'role', 'status', 'accountType',
+          'titleCode', 'title', 'createdAt', 'updatedAt', 'approvedAt', 'approvedBy',
+          'lastLoginAt', 'lastActiveAt', 'schemaVersion'
+        ])
+        && request.resource.data.keys().hasAll([
+          'uid', 'email', 'displayName', 'photoURL', 'role', 'status', 'accountType',
+          'titleCode', 'title', 'createdAt', 'updatedAt', 'approvedAt', 'approvedBy',
+          'lastLoginAt', 'lastActiveAt', 'schemaVersion'
+        ])
+        && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == request.auth.token.email
-        && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'status', 'createdAt', 'updatedAt'])
-        && request.resource.data.role in ['admin', 'mod', 'user']
-        && request.resource.data.status in ['pending', 'active', 'disabled'];
+        && validRoleStatus(request.resource.data)
+        && validProfileMetadata(request.resource.data);
     }
     function validAdminProfileUpdate() {
-      return request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'status', 'createdAt', 'updatedAt'])
+      return request.resource.data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'role', 'status', 'accountType',
+          'titleCode', 'title', 'createdAt', 'updatedAt', 'approvedAt', 'approvedBy',
+          'lastLoginAt', 'lastActiveAt', 'schemaVersion'
+        ])
+        && request.resource.data.keys().hasAll([
+          'uid', 'email', 'displayName', 'photoURL', 'role', 'status', 'accountType',
+          'titleCode', 'title', 'createdAt', 'updatedAt', 'approvedAt', 'approvedBy',
+          'lastLoginAt', 'lastActiveAt', 'schemaVersion'
+        ])
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.email == resource.data.email
         && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.role in ['admin', 'mod', 'user']
-        && request.resource.data.status in ['pending', 'active', 'disabled'];
+        && validRoleStatus(request.resource.data)
+        && validProfileMetadata(request.resource.data);
     }
     function bootstrapAdminRemainsActive(uid) {
       return !(request.auth.uid == uid && isBootstrapAdmin()
@@ -54,6 +86,87 @@ service cloud.firestore {
         && request.resource.data.role == 'admin'
         && request.resource.data.status == 'active'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'status', 'updatedAt']);
+    }
+    function grantId(uid, permission, scopeType, scopeId) {
+      return uid + '_' + permission + '_' + scopeType + '_' + scopeId;
+    }
+    function activeGrant(permission, scopeType, scopeId) {
+      let grant = get(/databases/$(database)/documents/accessGrants/$(grantId(request.auth.uid, permission, scopeType, scopeId)));
+      return isActive()
+        && grant.data.uid == request.auth.uid
+        && grant.data.permission == permission
+        && grant.data.scopeType == scopeType
+        && grant.data.scopeId == scopeId
+        && grant.data.status == 'active'
+        && (grant.data.expiresAt == null || grant.data.expiresAt > request.time);
+    }
+    function hasScopedGrant(permission, data) {
+      return activeGrant(permission, 'global', 'all')
+        || activeGrant(permission, 'semester', data.semesterId)
+        || activeGrant(permission, 'course', data.courseId)
+        || activeGrant(permission, 'lecturer', data.lecturerId);
+    }
+    function validGrant() {
+      return request.resource.data.keys().hasOnly([
+          'uid', 'permission', 'scopeType', 'scopeId', 'status', 'reason',
+          'grantedBy', 'grantedAt', 'expiresAt', 'revokedBy', 'revokedAt'
+        ])
+        && request.resource.data.permission in ['manage_resources', 'review_submissions', 'contribute_resources']
+        && request.resource.data.scopeType in ['global', 'semester', 'course', 'lecturer']
+        && request.resource.data.status in ['active', 'revoked', 'expired']
+        && request.resource.data.uid is string
+        && request.resource.data.scopeId is string
+        && request.resource.data.reason is string;
+    }
+    function validSubmissionCreate() {
+      return request.resource.data.keys().hasOnly([
+          'ownerUid', 'resourceType', 'semesterId', 'courseId', 'lecturerId', 'url',
+          'description', 'status', 'createdAt', 'updatedAt', 'reviewedBy', 'reviewedAt', 'reviewNote'
+        ])
+        && request.resource.data.keys().hasAll([
+          'ownerUid', 'resourceType', 'semesterId', 'courseId', 'lecturerId', 'url',
+          'description', 'status', 'createdAt', 'updatedAt', 'reviewedBy', 'reviewedAt', 'reviewNote'
+        ])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.resourceType in ['sources', 'audio', 'docs', 'anki']
+        && request.resource.data.semesterId is string && request.resource.data.semesterId.size() > 0
+        && request.resource.data.courseId is string && request.resource.data.courseId.size() > 0
+        && request.resource.data.lecturerId is string && request.resource.data.lecturerId.size() > 0
+        && request.resource.data.description is string && request.resource.data.description.size() <= 500
+        && request.resource.data.reviewNote is string
+        && request.resource.data.status == 'pending'
+        && request.resource.data.url is string
+        && request.resource.data.url.matches('https://drive\\.google\\.com/.*')
+        && request.resource.data.reviewedBy == null
+        && request.resource.data.reviewedAt == null;
+    }
+    function ownerSubmissionUpdate() {
+      return resource.data.ownerUid == request.auth.uid
+        && resource.data.status in ['pending', 'needs_changes']
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.resourceType == resource.data.resourceType
+        && request.resource.data.semesterId == resource.data.semesterId
+        && request.resource.data.courseId == resource.data.courseId
+        && request.resource.data.lecturerId == resource.data.lecturerId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.reviewedBy == resource.data.reviewedBy
+        && request.resource.data.reviewedAt == resource.data.reviewedAt
+        && request.resource.data.status in ['pending', 'withdrawn']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['url', 'description', 'status', 'updatedAt']);
+    }
+    function reviewerSubmissionUpdate() {
+      return request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.resourceType == resource.data.resourceType
+        && request.resource.data.semesterId == resource.data.semesterId
+        && request.resource.data.courseId == resource.data.courseId
+        && request.resource.data.lecturerId == resource.data.lecturerId
+        && request.resource.data.url == resource.data.url
+        && request.resource.data.description == resource.data.description
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time
+        && request.resource.data.status in ['needs_changes', 'approved', 'rejected']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt', 'reviewNote', 'updatedAt']);
     }
     function modUpdatePreservesAcl() {
       return request.resource.data.ownerId == resource.data.ownerId
@@ -81,16 +194,110 @@ service cloud.firestore {
       }
     }
 
+    match /accessGrants/{grantId} {
+      allow get, list: if isAdmin() || (isActive() && resource.data.uid == request.auth.uid);
+      allow create: if isAdmin() && validGrant();
+      allow update: if isAdmin() && validGrant()
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.permission == resource.data.permission
+        && request.resource.data.scopeType == resource.data.scopeType
+        && request.resource.data.scopeId == resource.data.scopeId
+        && request.resource.data.grantedBy == resource.data.grantedBy
+        && request.resource.data.grantedAt == resource.data.grantedAt;
+      allow delete: if false;
+    }
+
+    match /managedAccounts/{uid} {
+      allow get, list: if isActive()
+        && (resource.data.parentUid == request.auth.uid
+          || (profile(request.auth.uid).data.role == 'admin'
+            && resource.data.rootUid == request.auth.uid));
+      allow create, update, delete: if false;
+    }
+
+    match /functionRequests/{requestId} {
+      allow read, write: if false;
+    }
+
+    match /rateLimits/{rateLimitId} {
+      allow read, write: if false;
+    }
+
+    match /systemConfig/{configId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /resourceSubmissions/{submissionId} {
+      allow get, list: if isAdmin()
+        || (isActive() && resource.data.ownerUid == request.auth.uid)
+        || (isMod() && hasScopedGrant('review_submissions', resource.data));
+      allow create: if isActive() && validSubmissionCreate()
+        && (isAdmin() || isMod() || isMember() || hasScopedGrant('contribute_resources', request.resource.data));
+      allow update: if (isAdmin() && reviewerSubmissionUpdate())
+        || (isActive() && ownerSubmissionUpdate())
+        || (isMod() && hasScopedGrant('review_submissions', resource.data) && reviewerSubmissionUpdate());
+      allow delete: if false;
+    }
+
     match /sharedResources/{resourceId} {
       allow get, list: if resource.data.visibility == 'public'
         || (isActive() && (resource.data.visibility == 'authenticated'
           || (resource.data.visibility == 'restricted' && (isAdmin() || resource.data.ownerId == request.auth.uid || resource.data.editorIds.hasAny([request.auth.uid])))));
       allow create, delete: if isAdmin();
-      allow update: if isAdmin() || (isMod() && resource.data.editorIds.hasAny([request.auth.uid]) && modUpdatePreservesAcl());
+      allow update: if isAdmin()
+        || (isMod() && hasScopedGrant('manage_resources', resource.data) && modUpdatePreservesAcl());
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /userUsage/{uid} {
+      allow read: if isAdmin() || ownsActiveProfile(uid);
+      allow write: if false;
+    }
+
+    match /shared/libraryPublic {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /shared/libraryPrivate {
+      allow read: if isActive();
+      allow write: if isAdmin();
+    }
+
+    // Chương trình đào tạo (học kỳ, học phần, tín chỉ, giảng viên): ai cũng xem; chỉ Admin sửa.
+    match /shared/curriculum {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Lịch chung: ai cũng xem; chỉ Admin thêm/xóa sự kiện.
+    match /shared/calendarEvents {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Link Audio/Docs/Anki: chỉ Member, Mod, Admin.
+    // Danh sách buổi học: bản Admin đã Đăng (ai cũng đọc) và bản làm việc của Admin.
+    match /shared/lessonPlans {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /shared/lessonPlansAdmin {
+      allow read, write: if isAdmin();
+    }
+
+    match /shared/libraryMember {
+      allow read: if isActive() && profile(request.auth.uid).data.role in ['admin', 'mod', 'member'];
+      allow write: if isAdmin();
     }
 
     match /shared/library {
-      allow read: if isActive();
+      allow read: if isAdmin();
       allow write: if isAdmin();
     }
 

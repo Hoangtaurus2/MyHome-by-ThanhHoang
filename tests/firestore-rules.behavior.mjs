@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict';
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment
+} from '@firebase/rules-unit-testing';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where
+} from 'firebase/firestore';
+
+const projectId = process.env.GCLOUD_PROJECT || 'my-home-by-thanh-hoang-dev';
+const [host = '127.0.0.1', port = '8080'] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
+const env = await initializeTestEnvironment({ projectId, firestore: { host, port: Number(port) } });
+
+const auth = (uid, email = `${uid}@example.com`) => env.authenticatedContext(uid, {
+  email,
+  email_verified: true,
+  firebase: { sign_in_provider: 'google.com' }
+}).firestore();
+const guest = () => env.unauthenticatedContext().firestore();
+const stamp = new Date('2026-10-14T00:00:00Z');
+
+function profile(uid, role = 'user', status = 'active', email = `${uid}@example.com`, managed = {}) {
+  return {
+    uid, email, displayName: uid, photoURL: '', role, status,
+    accountType: role === 'admin' || role === 'mod' ? 'staff' : 'personal',
+    titleCode: role === 'admin' ? 'administrator' : role === 'mod' ? 'moderator' : 'student',
+    title: role, createdAt: stamp, updatedAt: stamp, approvedAt: stamp,
+    approvedBy: 'seed', lastLoginAt: null, lastActiveAt: null,
+    isManaged: managed.isManaged === true,
+    parentUid: managed.parentUid || null,
+    rootUid: managed.rootUid || uid,
+    depth: Number(managed.depth || 0),
+    ancestorUids: managed.ancestorUids || [],
+    createdBy: managed.createdBy || null,
+    schemaVersion: managed.isManaged ? 3 : 2
+  };
+}
+
+function submission(ownerUid, scope = {}) {
+  return {
+    ownerUid,
+    resourceType: 'sources',
+    semesterId: scope.semesterId || 'hk4',
+    courseId: scope.courseId || 'rh3002',
+    lecturerId: scope.lecturerId || 'rh3002-gv-1',
+    url: 'https://drive.google.com/file/d/example',
+    description: 'Tài liệu kiểm thử',
+    status: 'pending',
+    createdAt: stamp,
+    updatedAt: stamp,
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewNote: ''
+  };
+}
+
+async function seed(path, value) {
+  await env.withSecurityRulesDisabled(context => setDoc(doc(context.firestore(), path), value));
+}
+
+try {
+  await env.clearFirestore();
+  await seed('shared/libraryPublic', { driveLinks: {} });
+  await seed('shared/libraryPrivate', { driveLinks: { private: 'hidden' } });
+
+  await assertSucceeds(getDoc(doc(guest(), 'shared/libraryPublic')));
+  await assertFails(getDoc(doc(guest(), 'shared/libraryPrivate')));
+
+  await seed('users/user-active', profile('user-active'));
+  await seed('users/user-suspended', profile('user-suspended', 'user', 'suspended'));
+  await assertSucceeds(getDoc(doc(auth('user-active'), 'shared/libraryPrivate')));
+  await assertFails(getDoc(doc(auth('user-suspended'), 'shared/libraryPrivate')));
+
+  await seed('users/member-1', profile('member-1', 'member'));
+  // Audio/Docs/Anki (shared/libraryMember): chỉ Member/Mod/Admin; User, Guest, tài khoản bị khóa đều bị chặn.
+  await seed('shared/libraryMember', { driveLinks: { 'course:x:lecturer:y:resource:audio': 'hidden' } });
+  await seed('users/mod-lib', profile('mod-lib', 'mod'));
+  await assertSucceeds(getDoc(doc(auth('member-1'), 'shared/libraryMember')));
+  await assertSucceeds(getDoc(doc(auth('mod-lib'), 'shared/libraryMember')));
+  await assertFails(getDoc(doc(auth('user-active'), 'shared/libraryMember')));
+  await assertFails(getDoc(doc(auth('user-suspended'), 'shared/libraryMember')));
+  await assertFails(getDoc(doc(guest(), 'shared/libraryMember')));
+  await assertFails(setDoc(doc(auth('member-1'), 'shared/libraryMember'), { driveLinks: {} }));
+  await assertSucceeds(setDoc(doc(auth('member-1'), 'resourceSubmissions/member-ok'), submission('member-1')));
+
+  // Danh sách buổi học: bản đã Đăng ai cũng đọc; bản làm việc chỉ Admin.
+  await seed('shared/lessonPlans', { plans: {} });
+  await seed('shared/lessonPlansAdmin', { plans: {} });
+  await assertSucceeds(getDoc(doc(guest(), 'shared/lessonPlans')));
+  await assertSucceeds(getDoc(doc(auth('user-active'), 'shared/lessonPlans')));
+  await assertFails(setDoc(doc(auth('member-1'), 'shared/lessonPlans'), { plans: {} }));
+  await assertFails(getDoc(doc(auth('member-1'), 'shared/lessonPlansAdmin')));
+  await assertFails(getDoc(doc(guest(), 'shared/lessonPlansAdmin')));
+
+  await seed('users/user-1', profile('user-1'));
+  await assertFails(setDoc(doc(auth('user-1'), 'resourceSubmissions/user-no-grant'), submission('user-1')));
+  await seed('accessGrants/user-1_contribute_resources_course_rh3002', {
+    uid: 'user-1', permission: 'contribute_resources', scopeType: 'course', scopeId: 'rh3002',
+    status: 'active', reason: 'test', grantedBy: 'admin-1', grantedAt: stamp,
+    expiresAt: null, revokedBy: null, revokedAt: null
+  });
+  await assertSucceeds(setDoc(doc(auth('user-1'), 'resourceSubmissions/user-in-scope'), submission('user-1')));
+  await assertFails(setDoc(doc(auth('user-1'), 'resourceSubmissions/user-out-scope'), submission('user-1', { courseId: 'outside' })));
+
+  await seed('users/mod-1', profile('mod-1', 'mod'));
+  await seed('accessGrants/mod-1_review_submissions_course_rh3002', {
+    uid: 'mod-1', permission: 'review_submissions', scopeType: 'course', scopeId: 'rh3002',
+    status: 'active', reason: 'test', grantedBy: 'admin-1', grantedAt: stamp,
+    expiresAt: null, revokedBy: null, revokedAt: null
+  });
+  await seed('resourceSubmissions/in-scope', submission('member-1'));
+  await seed('resourceSubmissions/out-scope', submission('member-1', { courseId: 'outside' }));
+  const modDb = auth('mod-1');
+  await assertSucceeds(getDoc(doc(modDb, 'resourceSubmissions/in-scope')));
+  await assertFails(getDoc(doc(modDb, 'resourceSubmissions/out-scope')));
+  await assertSucceeds(getDocs(query(collection(modDb, 'resourceSubmissions'), where('courseId', '==', 'rh3002'))));
+  await assertFails(getDocs(query(collection(modDb, 'resourceSubmissions'), where('courseId', '==', 'outside'))));
+  await assertSucceeds(updateDoc(doc(modDb, 'resourceSubmissions/in-scope'), {
+    status: 'approved', reviewedBy: 'mod-1', reviewedAt: serverTimestamp(), reviewNote: 'Đạt', updatedAt: serverTimestamp()
+  }));
+  await assertFails(updateDoc(doc(modDb, 'resourceSubmissions/out-scope'), {
+    status: 'approved', reviewedBy: 'mod-1', reviewedAt: serverTimestamp(), reviewNote: 'Sai scope', updatedAt: serverTimestamp()
+  }));
+  await assertFails(updateDoc(doc(modDb, 'resourceSubmissions/in-scope'), {
+    ownerUid: 'mod-1', status: 'approved', reviewedBy: 'mod-1', reviewedAt: serverTimestamp(), reviewNote: 'Chiếm owner', updatedAt: serverTimestamp()
+  }));
+
+  await assertFails(updateDoc(doc(auth('member-1'), 'resourceSubmissions/member-ok'), {
+    injectedAdminFlag: true,
+    updatedAt: serverTimestamp()
+  }));
+
+  const ownerEmail = 'your-admin@gmail.com';
+  await seed('users/bootstrap-admin', profile('bootstrap-admin', 'admin', 'active', ownerEmail));
+  const adminDb = auth('bootstrap-admin', ownerEmail);
+  await seed('resourceSubmissions/admin-review', submission('member-1'));
+  await assertSucceeds(updateDoc(doc(adminDb, 'resourceSubmissions/admin-review'), {
+    status: 'approved', reviewedBy: 'bootstrap-admin', reviewedAt: serverTimestamp(), reviewNote: 'Đạt', updatedAt: serverTimestamp()
+  }));
+  await seed('resourceSubmissions/admin-takeover', submission('member-1'));
+  await assertFails(updateDoc(doc(adminDb, 'resourceSubmissions/admin-takeover'), {
+    ownerUid: 'bootstrap-admin', status: 'approved', reviewedBy: 'bootstrap-admin', reviewedAt: serverTimestamp(), reviewNote: 'Không được đổi owner', updatedAt: serverTimestamp()
+  }));
+  await assertFails(updateDoc(doc(auth('bootstrap-admin', ownerEmail), 'users/bootstrap-admin'), {
+    role: 'user', status: 'disabled', updatedAt: serverTimestamp()
+  }));
+
+  await seed('managedAccounts/mod-child', {
+    displayName: 'Mod con', parentUid: 'bootstrap-admin', rootUid: 'bootstrap-admin', role: 'mod',
+    status: 'active', depth: 1, ancestorUids: ['bootstrap-admin'], createdBy: 'bootstrap-admin', createdAt: stamp
+  });
+  await seed('managedAccounts/foreign-child', {
+    displayName: 'Ngoài cây', parentUid: 'foreign-admin', rootUid: 'foreign-admin', role: 'user',
+    status: 'active', depth: 1, ancestorUids: ['foreign-admin'], createdBy: 'foreign-admin', createdAt: stamp
+  });
+  await assertSucceeds(getDoc(doc(adminDb, 'managedAccounts/mod-child')));
+  await assertFails(getDoc(doc(adminDb, 'managedAccounts/foreign-child')));
+  await assertFails(setDoc(doc(adminDb, 'managedAccounts/client-created'), {
+    parentUid: 'bootstrap-admin', rootUid: 'bootstrap-admin', role: 'user', status: 'active'
+  }));
+  await assertFails(setDoc(doc(adminDb, 'functionRequests/client-write'), { status: 'completed' }));
+  await assertFails(setDoc(doc(adminDb, 'rateLimits/client-write'), { count: 0 }));
+
+  assert.ok(true);
+  console.log('PASS Firestore Rules behavior matrix');
+} finally {
+  await env.cleanup();
+}

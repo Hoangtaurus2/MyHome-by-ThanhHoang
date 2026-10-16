@@ -1,12 +1,22 @@
 import { doc, onSnapshot, runTransaction } from 'firebase/firestore';
 import { db } from '../firebase.js';
+import { canUseLibraryResource, filterPublicDriveLinks, splitLibraryLinks } from './library-resource-access.js';
 
-const libraryRef = doc(db, 'shared', 'library');
+// Tạo ref mỗi lần dùng để luôn đi theo phiên đang hoạt động (tài khoản con / Guest có database riêng).
+// Link được chia ba tài liệu theo quyền (xem library-resource-access.js):
+//   libraryPublic  — Guest;  libraryPrivate — mọi tài khoản active;  libraryMember — Member/Mod/Admin.
+const legacyLibraryRef = () => doc(db, 'shared', 'library');
+const publicLibraryRef = () => doc(db, 'shared', 'libraryPublic');
+const privateLibraryRef = () => doc(db, 'shared', 'libraryPrivate');
+const memberLibraryRef = () => doc(db, 'shared', 'libraryMember');
 const DRIVE_LINKS_KEY = 'myhome-drive-links';
 const LECTURER_PROFILES_KEY = 'myhome-lecturer-profiles';
-const MIGRATION_VERSION = 1;
+// v3: tách link Audio/Docs/Anki sang libraryMember.
+// v4: thêm linkedKeys (chỉ tên khoá, không có URL) để mọi tài khoản biết tài nguyên nào đã có link.
+const MIGRATION_VERSION = 4;
 
-const emptyLibrary = () => ({ driveLinks: {}, lecturerProfiles: {}, migrationVersion: 0 });
+const emptyLibrary = () => ({ driveLinks: {}, lecturerProfiles: {}, linkedKeys: [], migrationVersion: 0 });
+const linkedKeysOf = links => Object.keys(links || {}).filter(key => links[key]).sort();
 const readLocalObject = key => {
   try {
     const value = JSON.parse(localStorage.getItem(key) || '{}');
@@ -18,19 +28,49 @@ const readLocalObject = key => {
 const normalizeLibrary = value => ({
   driveLinks: value?.driveLinks && typeof value.driveLinks === 'object' ? value.driveLinks : {},
   lecturerProfiles: value?.lecturerProfiles && typeof value.lecturerProfiles === 'object' ? value.lecturerProfiles : {},
+  linkedKeys: Array.isArray(value?.linkedKeys) ? value.linkedKeys.filter(key => typeof key === 'string') : [],
   migrationVersion: Number(value?.migrationVersion) || 0
 });
+const readLibrary = snapshot => (snapshot.exists() ? normalizeLibrary(snapshot.data()) : emptyLibrary());
+const mergeLibraries = (privatePart, memberPart) => ({
+  driveLinks: { ...privatePart.driveLinks, ...memberPart.driveLinks },
+  lecturerProfiles: privatePart.lecturerProfiles,
+  linkedKeys: privatePart.linkedKeys,
+  migrationVersion: privatePart.migrationVersion
+});
+const publicLibrary = value => ({
+  driveLinks: filterPublicDriveLinks(value.driveLinks),
+  lecturerProfiles: {},
+  linkedKeys: linkedKeysOf(value.driveLinks),
+  migrationVersion: MIGRATION_VERSION
+});
 
-export function subscribeSharedLibrary(onChange, onError) {
-  return onSnapshot(libraryRef, snapshot => onChange(snapshot.exists() ? normalizeLibrary(snapshot.data()) : emptyLibrary()), onError);
+function writeSplitLibrary(transaction, full) {
+  const { privateLinks, memberLinks } = splitLibraryLinks(full.driveLinks);
+  transaction.set(privateLibraryRef(), { driveLinks: privateLinks, lecturerProfiles: full.lecturerProfiles, linkedKeys: linkedKeysOf(full.driveLinks), migrationVersion: MIGRATION_VERSION });
+  transaction.set(memberLibraryRef(), { driveLinks: memberLinks, migrationVersion: MIGRATION_VERSION });
+  transaction.set(publicLibraryRef(), publicLibrary(full));
+}
+
+export function subscribeSharedLibrary(role, onChange, onError) {
+  if (role === 'guest') return onSnapshot(publicLibraryRef(), snapshot => onChange(readLibrary(snapshot)), onError);
+  if (!canUseLibraryResource(role, 'audio')) return onSnapshot(privateLibraryRef(), snapshot => onChange(readLibrary(snapshot)), onError);
+  let privatePart = null;
+  let memberPart = null;
+  // Chỉ báo khi đã có đủ cả hai phần, để không hiện thiếu link Audio/Docs/Anki trong chốc lát.
+  const emit = () => { if (privatePart && memberPart) onChange(mergeLibraries(privatePart, memberPart)); };
+  const stopPrivate = onSnapshot(privateLibraryRef(), snapshot => { privatePart = readLibrary(snapshot); emit(); }, onError);
+  const stopMember = onSnapshot(memberLibraryRef(), snapshot => { memberPart = readLibrary(snapshot); emit(); }, onError);
+  return () => { stopPrivate(); stopMember(); };
 }
 
 async function updateField(field, transform) {
   return runTransaction(db, async transaction => {
-    const snapshot = await transaction.get(libraryRef);
-    const current = snapshot.exists() ? normalizeLibrary(snapshot.data()) : emptyLibrary();
-    const next = { ...current, [field]: transform({ ...current[field] }) };
-    transaction.set(libraryRef, next);
+    const [privateSnapshot, memberSnapshot] = await Promise.all([transaction.get(privateLibraryRef()), transaction.get(memberLibraryRef())]);
+    const current = mergeLibraries(readLibrary(privateSnapshot), readLibrary(memberSnapshot));
+    const next = { ...current, [field]: transform({ ...current[field] }), migrationVersion: MIGRATION_VERSION };
+    next.linkedKeys = linkedKeysOf(next.driveLinks);
+    writeSplitLibrary(transaction, next);
     return next;
   });
 }
@@ -41,15 +81,24 @@ export const updateLecturerProfiles = transform => updateField('lecturerProfiles
 export async function migrateLocalLibraryIfEmpty(isAdmin = false) {
   if (!isAdmin) return emptyLibrary();
   return runTransaction(db, async transaction => {
-    const snapshot = await transaction.get(libraryRef);
-    const cloud = snapshot.exists() ? normalizeLibrary(snapshot.data()) : emptyLibrary();
-    if (cloud.migrationVersion >= MIGRATION_VERSION) return cloud;
+    const [privateSnapshot, memberSnapshot, legacySnapshot] = await Promise.all([
+      transaction.get(privateLibraryRef()),
+      transaction.get(memberLibraryRef()),
+      transaction.get(legacyLibraryRef())
+    ]);
+    const currentPrivate = readLibrary(privateSnapshot);
+    const currentMember = readLibrary(memberSnapshot);
+    if (currentPrivate.migrationVersion >= MIGRATION_VERSION) return mergeLibraries(currentPrivate, currentMember);
+    const legacy = readLibrary(legacySnapshot);
+    // v2 → v3: libraryPrivate đang chứa đủ mọi link; tách Audio/Docs/Anki sang libraryMember.
+    const fromV2 = privateSnapshot.exists() && currentPrivate.migrationVersion >= 2;
     const migrated = {
-      driveLinks: snapshot.exists() ? cloud.driveLinks : readLocalObject(DRIVE_LINKS_KEY),
-      lecturerProfiles: snapshot.exists() ? cloud.lecturerProfiles : readLocalObject(LECTURER_PROFILES_KEY),
+      driveLinks: fromV2 ? { ...currentPrivate.driveLinks, ...currentMember.driveLinks } : legacySnapshot.exists() ? legacy.driveLinks : readLocalObject(DRIVE_LINKS_KEY),
+      lecturerProfiles: fromV2 ? currentPrivate.lecturerProfiles : legacySnapshot.exists() ? legacy.lecturerProfiles : readLocalObject(LECTURER_PROFILES_KEY),
       migrationVersion: MIGRATION_VERSION
     };
-    transaction.set(libraryRef, migrated);
+    migrated.linkedKeys = linkedKeysOf(migrated.driveLinks);
+    writeSplitLibrary(transaction, migrated);
     return migrated;
   });
 }

@@ -1,73 +1,203 @@
 import './styles.css';
 import { icon } from './components/icons.js';
-import { isDevelopment } from './firebase.js';
+import { db as rootDb, isDevelopment, isLocalEmulator } from './firebase.js';
 import { renderLivingRoom, mountLivingRoom } from './modules/living-room.js';
 import { renderLibrary, mountLibrary } from './modules/library.js';
 import { renderStudyRoom, mountStudyRoom } from './modules/study-room.js';
-import { endSession, getSession, mountLogin, onSessionChanged, renderAccountStatus, renderLogin } from './modules/auth.js';
+import {
+  endSession,
+  getRootAccount,
+  getSession,
+  hasParentSession,
+  mountLogin,
+  onSessionChanged,
+  renderAccountStatus,
+  renderLogin,
+  returnToParentAccount,
+  switchManagedAccount,
+  switchToAccountType
+} from './modules/auth.js';
 import { renderAdminUsers, mountAdminUsers } from './modules/admin-users.js';
-import { renderPublicResources, mountPublicResources } from './modules/public-resources.js';
+import { renderResourceSubmissions, mountResourceSubmissions } from './modules/resource-submissions.js';
 import { escapeHtml } from './modules/access-policy.js';
+import { renderAppInfo } from './modules/app-info.js';
+import { openBackupDialog } from './modules/backup-dialog.js';
+import { startHiuImportListener } from './modules/hiu-import.js';
+import { CURRICULUM_EVENT, ensureCurriculumSeeded, startCurriculumSync } from './modules/curriculum-store.js';
+import { ACCOUNT_TYPE_LABELS, ACCOUNT_TYPE_ORDER, accountInitial, accountSubtitle, testAccountName } from './modules/account-display.js';
+import {
+  createManagedChild,
+  renderManagedAccounts,
+  subscribeManagedChildren
+} from './modules/managed-accounts.js';
 
 const baseRoutes = {
   'living-room': { label: 'Phòng khách', icon: 'home', render: renderLivingRoom, mount: mountLivingRoom },
   library: { label: 'Thư viện', icon: 'book', render: renderLibrary, mount: mountLibrary },
   'study-room': { label: 'Phòng học', icon: 'school', render: renderStudyRoom, mount: mountStudyRoom }
 };
+const roleLabels = { admin: 'Admin', mod: 'Mod', member: 'Member', user: 'User', guest: 'Guest' };
+const GUEST_VISIT_STORAGE_KEY = 'myhome-guest-visit';
 const app = document.querySelector('#app');
-if (isDevelopment) document.body.insertAdjacentHTML('afterbegin', '<span class="environment-badge environment-badge-fixed">DEV</span>');
+if (isDevelopment || isLocalEmulator) document.body.insertAdjacentHTML('afterbegin', `<span class="environment-badge environment-badge-fixed">${isLocalEmulator ? 'LOCAL' : 'DEV'}</span>`);
 let account = getSession();
+let managedChildren = [];
+let managedOwnerUid = null;
 let activeRouteCleanup = null;
+let managedCleanup = null;
+let accountMenuOpen = false;
+let managedNotice = '';
 
-function renderGuest() {
-  activeRouteCleanup?.();
-  activeRouteCleanup = null;
-  document.body.classList.add('auth-view');
-  app.innerHTML = renderPublicResources();
-  activeRouteCleanup = mountPublicResources(app);
-  app.querySelector('[data-public-login]')?.addEventListener('click', () => {
-    activeRouteCleanup?.();
-    activeRouteCleanup = null;
-    app.innerHTML = renderLogin();
-    mountLogin();
-  });
+function watchManagedChildren() {
+  if (!account || managedOwnerUid === account.uid) return;
+  managedCleanup?.();
+  managedOwnerUid = account.uid;
+  managedChildren = [];
+  managedCleanup = subscribeManagedChildren(account, children => {
+    const before = JSON.stringify(managedChildren);
+    managedChildren = children.sort((left, right) => String(left.displayName).localeCompare(String(right.displayName), 'vi'));
+    if (JSON.stringify(managedChildren) !== before) renderApp();
+  }, () => {});
+}
+
+function resetManagedWatch() {
+  managedCleanup?.();
+  managedCleanup = null;
+  managedOwnerUid = null;
+  managedChildren = [];
 }
 
 function renderApp() {
-  activeRouteCleanup?.();
-  activeRouteCleanup = null;
-  document.body.classList.toggle('auth-view', !account);
-  if (!account) { renderGuest(); return; }
-  if (account.status !== 'active') {
+  activeRouteCleanup?.(); activeRouteCleanup = null;
+  const guestVisit = !account && sessionStorage.getItem(GUEST_VISIT_STORAGE_KEY) === 'true';
+  document.body.classList.toggle('auth-view', !account && !guestVisit);
+  if (!account && !guestVisit) {
+    resetManagedWatch();
+    app.innerHTML = renderLogin();
+    mountLogin({ onGuestVisit: () => { sessionStorage.setItem(GUEST_VISIT_STORAGE_KEY, 'true'); renderApp(); } });
+    return;
+  }
+  if (account && account.status !== 'active') {
+    resetManagedWatch();
     app.innerHTML = renderAccountStatus(account);
     document.querySelector('[data-logout]')?.addEventListener('click', endSession);
     return;
   }
-  const routes = account.role === 'admin'
-    ? { ...baseRoutes, users: { label: 'Người dùng', icon: 'users', render: renderAdminUsers, mount: mountAdminUsers } }
-    : baseRoutes;
-  const safeName = escapeHtml(account.name);
-  const safeEmail = escapeHtml(account.email);
-  const initial = escapeHtml(account.name?.charAt(0) || '?');
+  const guestSession = Boolean(account?.isGuestSession);
+  if (account && !guestSession) watchManagedChildren();
+  const viewingAccount = account || { name: 'Khách', email: '', role: 'guest', status: 'active' };
+  const role = guestVisit ? 'guest' : viewingAccount.role;
+  document.documentElement.dataset.effectiveRole = role;
+  const routes = {
+    ...baseRoutes,
+    ...(account && !guestSession ? { submissions: { label: 'Đóng góp', icon: 'book', render: renderResourceSubmissions, mount: mountResourceSubmissions } } : {}),
+    ...(role === 'admin' ? { admin: { label: 'Quản trị', icon: 'users', render: renderAdminUsers, mount: mountAdminUsers } } : {})
+  };
+  const safeName = escapeHtml(viewingAccount.name);
+  const safeSubtitle = escapeHtml(accountSubtitle(viewingAccount));
+  const initial = escapeHtml(accountInitial(viewingAccount));
+  // Admin gốc: danh sách đủ các loại tài khoản để chuyển nhanh (mỗi loại là tài khoản độc lập; Guest là phiên không đăng nhập).
+  const rootAccount = getRootAccount();
+  const canSwitchTypes = Boolean(account) && rootAccount?.role === 'admin' && rootAccount.status === 'active';
+  const typeHint = type => type === 'admin' ? (rootAccount?.name || 'Tài khoản chính') : type === 'guest' ? 'Chỉ xem, không đăng nhập' : testAccountName(rootAccount, type);
+  const accountTypeSwitcher = canSwitchTypes ? `<section class="managed-accounts" aria-label="Chuyển loại tài khoản"><strong>Loại tài khoản</strong><div class="managed-account-list">${ACCOUNT_TYPE_ORDER.map(type => `<button type="button" class="preview-role${type === role ? ' is-current' : ''}" data-account-type="${type}"${type === role ? ' aria-current="true"' : ''}><span><strong>${ACCOUNT_TYPE_LABELS[type]}</strong><small>${escapeHtml(typeHint(type))}</small></span>${type === role ? '<i aria-hidden="true">✓</i>' : ''}</button>`).join('')}</div><small data-account-type-message role="status"></small></section>` : '';
+  const managedAccounts = account && !guestSession && !canSwitchTypes ? renderManagedAccounts(account, managedChildren) : '';
+  const parentAction = hasParentSession() && !canSwitchTypes ? '<button type="button" class="admin-entry" data-return-parent>Trở về tài khoản cha</button>' : '';
+  const submissionAction = guestSession ? '' : '<button type="button" class="admin-entry" data-submission-area>Đóng góp tài liệu</button>';
+  const adminAction = role === 'admin' ? '<button type="button" class="admin-entry" data-admin-area>Quản lý người dùng</button>' : '';
+  const backupAction = role === 'admin' && canSwitchTypes ? '<button type="button" class="admin-entry" data-backup-area>Sao lưu dữ liệu</button>' : '';
   app.innerHTML = `<header class="app-header">
-    <a class="brand" href="#living-room" aria-label="My Home — Trang chủ"><span class="brand-mark">M</span><span>My Home</span></a>
-    <nav aria-label="Điều hướng chính">${Object.entries(routes).map(([key, route]) => `<button data-route="${key}">${icon(route.icon, 19)}<span>${route.label}</span></button>`).join('')}</nav>
-    <div class="header-actions"><button class="icon-btn" aria-label="Tìm kiếm">${icon('search')}</button><button class="avatar" data-account-toggle aria-label="Mở tài khoản ${safeName}" aria-expanded="false">${initial}</button><div class="account-popover" data-account-popover hidden><div class="account-heading"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeEmail}</small></div></div><div class="account-meta"><span>${escapeHtml(account.role)}</span></div><button type="button" data-logout>Rời nhà</button></div></div>
-  </header><main id="page-root"></main><nav class="mobile-nav" aria-label="Điều hướng di động">${Object.entries(routes).map(([key, route]) => `<button data-route="${key}">${icon(route.icon, 20)}<span>${route.label}</span></button>`).join('')}</nav>`;
+    <a class="brand" href="#living-room" aria-label="My Home — Trang chủ"><span class="brand-mark">M</span><span class="brand-copy"><span>My Home</span><small class="brand-role">${roleLabels[role]}</small></span></a>
+    <nav aria-label="Điều hướng chính">${Object.entries(baseRoutes).map(([key, route]) => `<button data-route="${key}">${icon(route.icon, 19)}<span>${route.label}</span></button>`).join('')}</nav>
+    <div class="header-actions"><button class="icon-btn" aria-label="Tìm kiếm">${icon('search')}</button>${guestVisit ? '<button type="button" class="outline-btn guest-login" data-guest-login>Đăng nhập</button>' : `<button class="avatar" data-account-toggle aria-label="Mở tài khoản ${safeName}" aria-expanded="false">${initial}</button><div class="account-popover" data-account-popover hidden><div class="account-heading"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div></div>${accountTypeSwitcher}${renderAppInfo()}${managedAccounts}${parentAction}${adminAction}${backupAction}${submissionAction}<button type="button" data-logout>Rời nhà</button></div>`}</div>
+  </header><main id="page-root"></main><nav class="mobile-nav" aria-label="Điều hướng di động">${Object.entries(baseRoutes).map(([key, route]) => `<button data-route="${key}">${icon(route.icon, 20)}<span>${route.label}</span></button>`).join('')}</nav>`;
   const pageRoot = document.querySelector('#page-root');
   const navigate = (routeKey, updateHash = true) => {
     const key = routes[routeKey] ? routeKey : 'living-room'; const route = routes[key];
     document.querySelectorAll('[data-route]').forEach(button => { const active = button.dataset.route === key; button.classList.toggle('active', active); button.setAttribute('aria-current', active ? 'page' : 'false'); });
-    activeRouteCleanup?.(); activeRouteCleanup = null; pageRoot.innerHTML = route.render();
-    const cleanup = route.mount(pageRoot); if (typeof cleanup === 'function') activeRouteCleanup = cleanup;
+    activeRouteCleanup?.(); activeRouteCleanup = null; pageRoot.innerHTML = route.render(viewingAccount);
+    const cleanup = route.mount(pageRoot, viewingAccount); if (typeof cleanup === 'function') activeRouteCleanup = cleanup;
     if (updateHash) history.replaceState(null, '', `#${key}`); window.scrollTo({ top: 0, behavior: 'instant' });
   };
   document.querySelectorAll('[data-route]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.route)));
   window.onhashchange = () => navigate(location.hash.slice(1), false);
   const toggle = document.querySelector('[data-account-toggle]'); const popover = document.querySelector('[data-account-popover]');
-  toggle.addEventListener('click', () => { popover.hidden = !popover.hidden; toggle.setAttribute('aria-expanded', String(!popover.hidden)); });
-  document.querySelector('[data-logout]').addEventListener('click', async () => { try { await endSession(); history.replaceState(null, '', location.pathname); } catch { popover.hidden = true; } });
+  // Giữ menu tài khoản mở (và thông báo) khi giao diện vẽ lại do danh sách tài khoản con cập nhật.
+  const setAccountMenu = open => {
+    accountMenuOpen = open;
+    if (!open) managedNotice = '';
+    if (!popover) return;
+    popover.hidden = !accountMenuOpen;
+    toggle?.setAttribute('aria-expanded', String(accountMenuOpen));
+  };
+  setAccountMenu(accountMenuOpen);
+  const noticeTarget = document.querySelector('[data-managed-message]');
+  if (noticeTarget) noticeTarget.textContent = managedNotice;
+  toggle?.addEventListener('click', () => setAccountMenu(!accountMenuOpen));
+  document.querySelectorAll('[data-managed-account]').forEach(button => button.addEventListener('click', async () => {
+    button.disabled = true;
+    try { accountMenuOpen = false; managedNotice = ''; resetManagedWatch(); await switchManagedAccount(button.dataset.managedAccount); history.replaceState(null, '', '#living-room'); } catch (error) { button.disabled = false; button.title = error.message; }
+  }));
+  document.querySelector('[data-managed-create]')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const message = form.querySelector('[data-managed-message]');
+    const submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true; message.textContent = '';
+    try {
+      const data = new FormData(form);
+      await createManagedChild({ role: data.get('role'), displayName: data.get('displayName'), reason: 'Tạo từ My Home' });
+      form.reset();
+      managedNotice = `Đã tạo tài khoản con “${data.get('displayName')}”.`;
+      const liveMessage = document.querySelector('[data-managed-message]');
+      if (liveMessage) liveMessage.textContent = managedNotice;
+    } catch (error) {
+      managedNotice = error.message || 'Không thể tạo tài khoản.';
+      const liveMessage = document.querySelector('[data-managed-message]');
+      if (liveMessage) liveMessage.textContent = managedNotice;
+    }
+    finally { submit.disabled = false; }
+  });
+  document.querySelectorAll('[data-account-type]').forEach(button => button.addEventListener('click', async () => {
+    if (button.dataset.accountType === role) return;
+    const message = document.querySelector('[data-account-type-message]');
+    document.querySelectorAll('[data-account-type]').forEach(item => { item.disabled = true; });
+    if (message) message.textContent = `Đang chuyển sang ${ACCOUNT_TYPE_LABELS[button.dataset.accountType]}…`;
+    try {
+      accountMenuOpen = false; managedNotice = ''; resetManagedWatch();
+      await switchToAccountType(button.dataset.accountType);
+      history.replaceState(null, '', `#${location.hash.slice(1) || 'living-room'}`);
+    } catch (error) {
+      document.querySelectorAll('[data-account-type]').forEach(item => { item.disabled = false; });
+      const live = document.querySelector('[data-account-type-message]');
+      if (live) live.textContent = error.message || 'Không thể chuyển tài khoản.';
+    }
+  }));
+  document.querySelector('[data-return-parent]')?.addEventListener('click', async event => {
+    event.currentTarget.disabled = true;
+    try { accountMenuOpen = false; managedNotice = ''; resetManagedWatch(); await returnToParentAccount(); history.replaceState(null, '', '#living-room'); } catch { event.currentTarget.disabled = false; }
+  });
+  document.querySelector('[data-admin-area]')?.addEventListener('click', () => { setAccountMenu(false); navigate('admin'); });
+  document.querySelector('[data-backup-area]')?.addEventListener('click', () => { setAccountMenu(false); openBackupDialog(getRootAccount()); });
+  document.querySelector('[data-submission-area]')?.addEventListener('click', () => { setAccountMenu(false); navigate('submissions'); });
+  document.querySelector('[data-guest-login]')?.addEventListener('click', () => { sessionStorage.removeItem(GUEST_VISIT_STORAGE_KEY); history.replaceState(null, '', location.pathname); renderApp(); });
+  document.querySelector('[data-logout]')?.addEventListener('click', async () => { try { setAccountMenu(false); resetManagedWatch(); await endSession(); history.replaceState(null, '', location.pathname); } catch { popover.hidden = true; } });
   navigate(location.hash.slice(1), false);
 }
 
-onSessionChanged(nextAccount => { account = nextAccount; renderApp(); });
+startHiuImportListener();
+// Đọc chương trình đào tạo bằng kết nối gốc (luôn tồn tại); vẽ lại Thư viện/Phòng học khi database thay đổi.
+startCurriculumSync(rootDb);
+window.addEventListener(CURRICULUM_EVENT, () => {
+  const route = location.hash.slice(1);
+  if (route === 'library' || route === 'study-room') renderApp();
+});
+let curriculumSeedChecked = false;
+onSessionChanged(nextAccount => {
+  account = nextAccount;
+  renderApp();
+  if (!curriculumSeedChecked && account?.role === 'admin' && account.status === 'active' && !hasParentSession()) {
+    curriculumSeedChecked = true;
+    ensureCurriculumSeeded(rootDb, account.uid).catch(() => { curriculumSeedChecked = false; });
+  }
+});

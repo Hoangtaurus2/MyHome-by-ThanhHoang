@@ -1,6 +1,8 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { deleteApp, getApp, getApps, initializeApp } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
+import { connectAuthEmulator, getAuth, inMemoryPersistence, setPersistence, signInWithCustomToken } from 'firebase/auth';
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
+import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -11,9 +13,98 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID
 };
 
-const app = initializeApp(firebaseConfig);
+const appCheckSiteKey = import.meta.env.VITE_FIREBASE_APPCHECK_SITE_KEY;
+// Local emulator mode (npm run local): Auth, Firestore and Functions run on this machine
+// under a demo- project, so nothing touches Firebase Dev or Production.
+const useEmulators = import.meta.env.MODE === 'emulator';
+// Emulator traffic goes through the Vite dev server origin (see vite.config.js proxy).
+const emulatorOrigin = useEmulators && typeof location !== 'undefined' ? location : null;
+const isLocalDevelopment = import.meta.env.MODE === 'development'
+  && typeof location !== 'undefined'
+  && (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
 
-export const auth = getAuth(app);
-export const db = getFirestore(app);
+if (isLocalDevelopment) self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+
+function initializeFirebaseAppCheck(app) {
+  if (useEmulators) return null;
+  if (!appCheckSiteKey) return null;
+  return initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey),
+    isTokenAutoRefreshEnabled: true
+  });
+}
+
+function createSession(app) {
+  const session = { app, auth: getAuth(app), db: getFirestore(app), functions: getFunctions(app, 'asia-southeast1') };
+  if (useEmulators) {
+    const port = Number(emulatorOrigin.port) || 80;
+    connectAuthEmulator(session.auth, `${emulatorOrigin.protocol}//${emulatorOrigin.hostname}:${port}`, { disableWarnings: true });
+    connectFirestoreEmulator(session.db, emulatorOrigin.hostname, port);
+    connectFunctionsEmulator(session.functions, emulatorOrigin.hostname, port);
+  }
+  return session;
+}
+
+const rootApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
+initializeFirebaseAppCheck(rootApp);
+const sessionStack = [createSession(rootApp)];
+
+export let auth = sessionStack[0].auth;
+export let db = sessionStack[0].db;
+export let functions = sessionStack[0].functions;
+
+function useSession(session) {
+  auth = session.auth;
+  db = session.db;
+  functions = session.functions;
+}
+
+export async function activateManagedFirebaseSession(token) {
+  const app = initializeApp(firebaseConfig, `managed-${sessionStack.length}-${crypto.randomUUID()}`);
+  initializeFirebaseAppCheck(app);
+  const session = createSession(app);
+  try {
+    await setPersistence(session.auth, inMemoryPersistence);
+    await signInWithCustomToken(session.auth, token);
+    sessionStack.push(session);
+    useSession(session);
+    return session.auth.currentUser;
+  } catch (error) {
+    await deleteApp(app);
+    throw error;
+  }
+}
+
+// Guest: một Firebase app phụ không đăng nhập, nên Firestore Rules thấy đúng là khách (request.auth == null).
+export async function activateGuestFirebaseSession() {
+  const app = initializeApp(firebaseConfig, `guest-${sessionStack.length}-${crypto.randomUUID()}`);
+  initializeFirebaseAppCheck(app);
+  const session = { ...createSession(app), guest: true };
+  await setPersistence(session.auth, inMemoryPersistence);
+  sessionStack.push(session);
+  useSession(session);
+  return null;
+}
+
+export const isGuestFirebaseSession = () => sessionStack.at(-1).guest === true;
+
+export async function returnToParentFirebaseSession() {
+  if (sessionStack.length === 1) return sessionStack[0].auth.currentUser;
+  const current = sessionStack.pop();
+  useSession(sessionStack.at(-1));
+  await deleteApp(current.app);
+  return auth.currentUser;
+}
+
+export async function clearManagedFirebaseSessions() {
+  while (sessionStack.length > 1) {
+    const current = sessionStack.pop();
+    await deleteApp(current.app);
+  }
+  useSession(sessionStack[0]);
+}
+
+export const managedSessionDepth = () => sessionStack.length - 1;
 export const isDevelopment = import.meta.env.MODE === 'development';
+export const isLocalEmulator = useEmulators;
 export const firebaseProjectId = firebaseConfig.projectId;

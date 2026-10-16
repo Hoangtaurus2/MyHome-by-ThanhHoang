@@ -1,18 +1,21 @@
-import { libraryData } from '../data/mock-data.js';
+import { libraryData } from './curriculum-store.js';
+import { currentEffectiveRole, isReadOnlyRole } from './role-preview.js';
 
 const ACTIVITY_KEY = 'myhome-study-activity';
 const TREE_STATE_KEY = 'myhome-study-tree-open';
 const LECTURER_PROFILES_KEY = 'myhome-lecturer-profiles';
+let guestOpenIds = null;
 
 const zeroCounts = { newCount: 0, learningCount: 0, dueCount: 0 };
-const hk4 = libraryData.find(semester => semester.id === 'hoc-ky-4');
+// Học kỳ đang học, đọc lại mỗi lần để theo dữ liệu mới nhất từ database.
+const hk4Semester = () => libraryData.find(semester => semester.id === 'hoc-ky-4') || libraryData.find(semester => semester.status === 'current');
 
 export function buildStudyTree(profiles = {}) {
   const tree = [
     { id: 'hong-bang-k25-kp2', name: 'Hồng Bàng. K25-KP2', level: 0, parentId: null, ...zeroCounts },
     { id: 'hk-iv', name: 'HK IV', level: 1, parentId: 'hong-bang-k25-kp2', ...zeroCounts }
   ];
-  hk4.courses.forEach(course => {
+  (hk4Semester()?.courses || []).forEach(course => {
     const courseId = `course-${course.id}`;
     tree.push({ id: courseId, name: course.name, level: 2, parentId: 'hk-iv', ...zeroCounts });
     const saved = profiles[course.id] || {};
@@ -71,6 +74,7 @@ export function todaySummary(activity = {}, now = new Date()) {
 }
 
 export function recordStudyActivity(cards = 1, seconds = 0, now = new Date()) {
+  if (isReadOnlyRole()) return null;
   const activity = readJson(ACTIVITY_KEY, {});
   const key = dateKey(now);
   const current = activity[key] || {};
@@ -103,10 +107,11 @@ function heatmap(days) {
 }
 
 export function renderStudyRoom(now = new Date()) {
+  const role = currentEffectiveRole();
   const activity = readJson(ACTIVITY_KEY, {});
   const tree = buildStudyTree(readJson(LECTURER_PROFILES_KEY, {}));
   const defaultOpen = tree.filter(node => hasChild(tree, node.id)).map(node => node.id);
-  const savedOpen = readJson(TREE_STATE_KEY, defaultOpen);
+  const savedOpen = isReadOnlyRole(role) && guestOpenIds ? guestOpenIds : readJson(TREE_STATE_KEY, defaultOpen);
   const openIds = new Set(Array.isArray(savedOpen) ? savedOpen : defaultOpen);
   const rows = tree.filter(node => isVisible(tree, node, openIds)).map(node => {
     const branch = hasChild(tree, node.id);
@@ -135,14 +140,16 @@ export function renderStudyRoom(now = new Date()) {
 }
 
 export function mountStudyRoom(root) {
+  const role = currentEffectiveRole();
   root.querySelectorAll('[data-tree-toggle]').forEach(button => button.addEventListener('click', () => {
     const tree = buildStudyTree(readJson(LECTURER_PROFILES_KEY, {}));
     const defaultOpen = tree.filter(node => hasChild(tree, node.id)).map(node => node.id);
-    const savedOpen = readJson(TREE_STATE_KEY, defaultOpen);
+    const savedOpen = isReadOnlyRole(role) && guestOpenIds ? guestOpenIds : readJson(TREE_STATE_KEY, defaultOpen);
     const openIds = new Set(Array.isArray(savedOpen) ? savedOpen : defaultOpen);
     if (openIds.has(button.dataset.treeToggle)) openIds.delete(button.dataset.treeToggle);
     else openIds.add(button.dataset.treeToggle);
-    localStorage.setItem(TREE_STATE_KEY, JSON.stringify([...openIds]));
+    if (!isReadOnlyRole(role)) localStorage.setItem(TREE_STATE_KEY, JSON.stringify([...openIds]));
+    else guestOpenIds = [...openIds];
     const page = root.querySelector('.study-room');
     page.outerHTML = renderStudyRoom();
     mountStudyRoom(root);

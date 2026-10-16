@@ -1,0 +1,88 @@
+// npm run local — chạy My Home hoàn toàn trên máy:
+//   Firebase Emulator (Auth + Firestore + Functions, project demo-my-home-local)
+//   + Vite ở chế độ "emulator" tại http://127.0.0.1:5173
+// Không kết nối Firebase Dev hay Production. Dữ liệu thử lưu ở .emulator-data/ khi tắt (Ctrl+C).
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import net from 'node:net';
+
+const PROJECT = 'demo-my-home-local';
+const DATA_DIR = '.emulator-data';
+const PORTS = { auth: 9099, firestore: 8080, functions: 5001 };
+
+const env = { ...process.env };
+const homebrewJava = '/opt/homebrew/opt/openjdk@21';
+if (!env.JAVA_HOME && existsSync(`${homebrewJava}/bin/java`)) {
+  env.JAVA_HOME = homebrewJava;
+  env.PATH = `${homebrewJava}/bin:${env.PATH}`;
+}
+
+const emulatorArgs = ['emulators:start', '--project', PROJECT, '--only', 'auth,firestore,functions', '--export-on-exit', DATA_DIR];
+if (existsSync(`${DATA_DIR}/firebase-export-metadata.json`)) emulatorArgs.push('--import', DATA_DIR);
+
+const portOpen = port => new Promise(resolve => {
+  const socket = net.connect(port, '127.0.0.1');
+  socket.once('connect', () => { socket.destroy(); resolve(true); });
+  socket.once('error', () => resolve(false));
+});
+
+for (const [name, port] of Object.entries(PORTS)) {
+  if (await portOpen(port)) {
+    console.error(`Cổng ${port} (${name}) đang bị chiếm — thường do lần chạy trước tắt đột ngột còn sót tiến trình.`);
+    console.error('Dọn rồi chạy lại bằng lệnh:');
+    console.error('  lsof -ti :8080 -ti :9099 -ti :5001 -ti :4000 -ti :4400 -ti :4500 -ti :9150 | xargs kill 2>/dev/null; sleep 2; cd ~/Projects/HoangNote && npm run local');
+    process.exit(1);
+  }
+}
+
+console.log('▶ Khởi động Firebase Emulator (Auth, Firestore, Functions)…');
+// Emulator chạy ở nhóm tiến trình riêng và KHÔNG ghi thẳng ra cửa sổ Terminal:
+// nếu Terminal bị đóng, Emulator không bị lỗi ghi (EIO) và vẫn kịp lưu dữ liệu.
+const emulators = spawn('firebase', emulatorArgs, { env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+const safeWrite = (stream, chunk) => { try { stream.write(chunk); } catch { /* Terminal đã đóng */ } };
+process.stdout.on('error', () => {});
+process.stderr.on('error', () => {});
+emulators.stdout.on('data', chunk => safeWrite(process.stdout, chunk));
+emulators.stderr.on('data', chunk => safeWrite(process.stderr, chunk));
+let vite = null;
+let stopping = false;
+
+emulators.on('exit', code => {
+  vite?.kill('SIGINT');
+  if (!stopping) console.error(`Firebase Emulator đã dừng (mã ${code}).`);
+  process.exit(code ?? 0);
+});
+emulators.on('error', error => {
+  console.error(error.code === 'ENOENT' ? 'Không tìm thấy lệnh firebase. Cài bằng: npm install -g firebase-tools' : error.message);
+  process.exit(1);
+});
+
+const deadline = Date.now() + 120_000;
+while (true) {
+  const ready = await Promise.all(Object.values(PORTS).map(portOpen));
+  if (ready.every(Boolean)) break;
+  if (Date.now() > deadline) {
+    console.error('Emulator chưa sẵn sàng sau 120 giây.');
+    emulators.kill('SIGINT');
+    break;
+  }
+  await new Promise(resolve => setTimeout(resolve, 1000));
+}
+
+console.log('\n▶ Emulator sẵn sàng. Mở My Home local: http://127.0.0.1:5173');
+console.log('  Bảng điều khiển Emulator: http://127.0.0.1:4000');
+console.log('  Đăng nhập bằng "Tiếp tục với Google" → "Add new account" → email your-admin@gmail.com để làm Admin.');
+console.log('  Tắt: Ctrl+C (dữ liệu thử được lưu vào .emulator-data/).\n');
+vite = spawn('npx', ['vite', '--host', '127.0.0.1', '--mode', 'emulator', '--strictPort'], { env, stdio: 'inherit' });
+
+const shutdown = () => {
+  if (stopping) return;
+  stopping = true;
+  console.log('\n■ Đang tắt, lưu dữ liệu thử…');
+  vite?.kill('SIGINT');
+  emulators.kill('SIGINT');
+};
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+// Đóng cửa sổ Terminal (SIGHUP) cũng tắt êm để Emulator kịp lưu dữ liệu vào .emulator-data/.
+process.on('SIGHUP', shutdown);

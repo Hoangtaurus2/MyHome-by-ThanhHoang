@@ -1,0 +1,82 @@
+// Nhật ký phiên bản My Home — mới nhất ở đầu. Mỗi lần thêm/sửa tính năng, ghi thêm vào phiên bản đang phát triển.
+//   status: 'local' (đang thử ở máy), 'dev' (đã lên bản Dev), 'production' (đã phát hành chính thức).
+//   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
+export const CHANGELOG = [
+  {
+    version: '0.4.0',
+    date: '2026-10-16',
+    title: 'Lịch học HIU, buổi học và tài nguyên nhanh',
+    status: 'released',
+    changes: {
+      added: [
+        'Mục Thông tin trong menu tài khoản: xem các phiên bản và nội dung cập nhật.',
+        'Admin sao lưu và khôi phục dữ liệu (link tài liệu, buổi học, lịch HIU, tên bài giảng) để chuyển giữa Local, Dev và Production mà không mất gì.',
+        'Chạy thử toàn bộ web ngay trên máy (Local) với dữ liệu riêng, không ảnh hưởng Dev và Production.',
+        'Admin đổi nhanh giữa các loại tài khoản Admin, Mod, Member, User, Guest để kiểm tra.',
+        'Lịch tháng ở Phòng khách (tuần bắt đầu từ thứ 2), tự có ngày lễ Việt Nam; Admin thêm được sự kiện chung.',
+        'Lịch học riêng lấy từ HIU cho Member: nút Cập nhật, chấm màu theo buổi và loại tiết, số buổi đã học (x) và (y).',
+        'Deadline hiển thị các ngày thi sắp tới.',
+        'Bấm tên học phần hoặc giảng viên trong lịch để mở thẳng học phần đó ở Thư viện.',
+        'Danh sách học kỳ, học phần, tín chỉ và giảng viên được lưu trên database.',
+        'Danh sách buổi học theo từng giảng viên, tên bài giảng viết được nhiều dòng; Admin sửa, đăng công khai hoặc ẩn.',
+        'Link nhanh cho từng buổi học: Slide, Photo, Audio, Doc, Anki.',
+        'Gắn link Drive cho các học phần HK IV; thêm cô Giảng Viên Trinh vào danh sách giảng viên.'
+      ],
+      improved: [
+        'Lời chào đổi theo giờ trong ngày và gọi đúng tên; ngày tháng lấy theo lịch thật.',
+        'Menu tài khoản gọn hơn: chữ cái đại diện theo tên, hiện loại tài khoản kèm email, bỏ mã UID.',
+        'Phân quyền tài nguyên Thư viện theo loại tài khoản; tài nguyên đã có link luôn hiện sáng, tài khoản chưa được dùng sẽ được báo "Tài nguyên này chỉ hỗ trợ cho Member".',
+        'Bộ icon tài nguyên mềm mại, tươi sáng hơn.'
+      ],
+      fixed: [
+        'Đăng nhập Google vẫn chạy được khi trình duyệt chặn cửa sổ bật lên.',
+        'Mở trang từ HIU không còn tự quay về tài khoản Admin.',
+        'Cập nhật lịch HIU không làm mất các tuần đã có trước đó.'
+      ],
+      removed: ['Mục Timeline ở Phòng khách.']
+    }
+  },
+  {
+    version: '0.3.0',
+    date: '2026-10-14',
+    title: 'Phân quyền và quản trị tài khoản',
+    status: 'released',
+    changes: {
+      added: [
+        'Trang Quản lý người dùng cho Admin: xem, duyệt, đổi vai trò và khoá tài khoản.',
+        'Tài khoản con do Admin hoặc Mod tạo và quản lý.',
+        'Cấp quyền đóng góp tài liệu theo học phần; tài liệu gửi lên chờ duyệt.',
+        'Lớp bảo vệ App Check cho các chức năng chạy trên máy chủ (bản Dev).'
+      ],
+      improved: ['Quy tắc bảo mật database chặt hơn theo từng vai trò.']
+    }
+  },
+  {
+    version: '0.2.0',
+    date: '2026-10-12',
+    title: 'Dữ liệu riêng cho từng tài khoản',
+    status: 'released',
+    changes: {
+      added: [
+        'Mỗi tài khoản có vùng dữ liệu riêng trên database.',
+        'Tách hai môi trường Dev (thử nghiệm) và Production (chính thức).',
+        'Nền tảng phân quyền: Admin, Mod, Member, User, Guest.'
+      ]
+    }
+  },
+  {
+    version: '0.1.0',
+    date: '2026-10-12',
+    title: 'Ra mắt My Home',
+    status: 'released',
+    changes: {
+      added: [
+        'Phòng khách, Thư viện và Phòng học.',
+        'Đăng nhập bằng Google, lưu dữ liệu trên Firebase.',
+        'Thư viện theo học kỳ, học phần và giảng viên, gắn link Google Drive.'
+      ]
+    }
+  }
+];
+
+export const CURRENT_VERSION = CHANGELOG[0].version;

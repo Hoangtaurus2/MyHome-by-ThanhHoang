@@ -5,7 +5,11 @@ dist/
 !.env.example
 !.env.development
 !.env.production
+!.env.emulator
+!functions/.env.demo-my-home-local
 .firebase/
 firebase-debug.log
 *-debug.log
 .DS_Store
+.emulator-data/
+.local-import/

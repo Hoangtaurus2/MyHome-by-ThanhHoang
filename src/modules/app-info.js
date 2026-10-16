@@ -1,0 +1,32 @@
+// Mục "Thông tin" trong menu tài khoản: danh sách phiên bản, bấm vào để xem nội dung cập nhật.
+import { CHANGELOG, CURRENT_VERSION } from '../data/changelog.js';
+import { escapeHtml } from './access-policy.js';
+
+export const CHANGE_GROUPS = [
+  ['added', 'Thêm mới'],
+  ['improved', 'Cải tiến'],
+  ['fixed', 'Sửa lỗi'],
+  ['removed', 'Bỏ đi']
+];
+export const STATUS_LABELS = { local: 'Đang thử', dev: 'Bản Dev', released: 'Đã phát hành', production: 'Đã phát hành' };
+
+export const formatVersionDate = iso => { const [y, m, d] = String(iso || '').split('-'); return d ? `${d}.${m}.${y}` : ''; };
+
+function versionItem(entry, index) {
+  const groups = CHANGE_GROUPS
+    .filter(([key]) => entry.changes?.[key]?.length)
+    .map(([key, label]) => `<div class="version-group is-${key}"><span class="version-group-label">${label}</span><ul>${entry.changes[key].map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul></div>`)
+    .join('');
+  const status = STATUS_LABELS[entry.status] || '';
+  return `<details class="version-item"${index === 0 ? ' data-latest' : ''}>
+    <summary><span class="version-number">v${escapeHtml(entry.version)}</span><span class="version-copy"><strong>${escapeHtml(entry.title)}</strong><small>${formatVersionDate(entry.date)}${status ? ` · <span class="version-status is-${escapeHtml(entry.status)}">${status}</span>` : ''}</small></span><i class="version-chevron" aria-hidden="true">›</i></summary>
+    <div class="version-body">${groups}</div>
+  </details>`;
+}
+
+export function renderAppInfo(entries = CHANGELOG) {
+  return `<section class="app-info" aria-label="Thông tin phiên bản">
+    <div class="app-info-head"><strong>Thông tin</strong><small>My Home · phiên bản ${escapeHtml(CURRENT_VERSION)}</small></div>
+    <div class="version-list">${entries.map(versionItem).join('')}</div>
+  </section>`;
+}

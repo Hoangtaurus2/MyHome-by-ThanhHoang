@@ -17,6 +17,9 @@ export async function ensureUserProfile(user) {
       ...profile,
       role: bootstrap ? 'admin' : 'user',
       status: bootstrap ? 'active' : 'pending',
+      accountType: bootstrap ? 'staff' : profile.accountType,
+      titleCode: bootstrap ? 'administrator' : profile.titleCode,
+      title: bootstrap ? 'Quản trị viên' : profile.title,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
     };

@@ -16,8 +16,8 @@ assert.match(rule('.semester-course-lecturers'), /font-size:\s*12px/);
 assert.match(rule('.course-credit'), /font-size:\s*calc\(14px \* 2 \/ 3\)/);
 assert.match(rule('.study-deck-name strong'), /font-size:\s*13px/);
 assert.match(rule('.study-count'), /font-size:\s*12px/);
-assert.match(rule('.account-switch-row strong'), /font-size:\s*13px/);
-assert.match(desktopCss, /\.account-switch-row small\s*\{[^}]*font-size:\s*11px/);
+assert.match(rule('.preview-role strong'), /font-size:\s*14px/);
+assert.match(desktopCss, /\.preview-role small\s*\{[^}]*font-size:\s*11px/);
 assert.ok(css.includes('@media (max-width: 600px)'));
 assert.match(css, /@media \(max-width: 600px\)[\s\S]*?\.page-heading h1\s*\{\s*font-size:\s*44px;/);
 
