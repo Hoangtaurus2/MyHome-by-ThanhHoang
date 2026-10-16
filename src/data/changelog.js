@@ -9,7 +9,7 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       added: [
-        'Ngày ở Phòng khách ghi đủ năm, tuần trong năm và học kỳ, ví dụ "Thứ Tư, 14 tháng 10, năm 2026 (Tuần 41, Học kỳ 4)". Tuần tính từ thứ Hai, tuần 1 bắt đầu từ thứ Hai đầu tiên của năm; học kỳ tính từ ngày sinh hoạt cấp Trường.',
+        'Phòng khách: ngày đầy đủ ở lề trái, "Tuần 41, Học kỳ 4" ở lề phải. Tuần tính từ thứ Hai, tuần 1 bắt đầu từ thứ Hai đầu tiên của năm; học kỳ tính từ ngày sinh hoạt cấp Trường.',
         'Bổ sung 17 buổi học đầu HK4 (25/08–19/09/2026) từ lịch học tín chỉ mà lần cập nhật từ HIU chưa đọc được.'
       ],
       improved: [

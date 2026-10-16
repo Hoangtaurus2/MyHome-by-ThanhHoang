@@ -40,8 +40,8 @@ export function yearWeek(iso) {
   return Math.floor((dayOfYear + 7 - weekdayFromMonday) / 7);
 }
 
-// "(Tuần 41, Học kỳ 4)" — trước HK1 chỉ ghi tuần.
-export function weekSemesterLabel(iso) {
+// "Tuần 41, Học kỳ 4" — trước HK1 chỉ ghi tuần.
+export function weekSemesterText(iso) {
   const semester = semesterOn(iso);
-  return `(Tuần ${yearWeek(iso)}${semester ? `, Học kỳ ${semester.number}` : ''})`;
+  return `Tuần ${yearWeek(iso)}${semester ? `, Học kỳ ${semester.number}` : ''}`;
 }

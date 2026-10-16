@@ -697,3 +697,10 @@ textarea.lecturer-session-title { display: block; resize: none; overflow: hidden
 .backup-summary { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
 .backup-note { color: var(--muted); font-size: 13px; }
 .backup-done { color: #2e8a58; font-weight: 700; }
+
+/* Ngày lề trái, "Tuần …, Học kỳ …" lề phải */
+.date-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: 100%; flex-wrap: wrap; }
+.date-row-week { margin-left: auto; text-align: right; }
+/* Dòng ngày trải hết chiều ngang ảnh; lời chào và câu trích vẫn giữ độ rộng cũ. */
+.hero-content { width: 100%; }
+.hero-content > :not(.date-row) { max-width: 730px; }
