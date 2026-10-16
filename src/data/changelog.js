@@ -5,10 +5,12 @@ export const CHANGELOG = [
   {
     version: '0.4.3',
     date: '2026-10-16',
-    title: 'Sửa lỗi không mở được Phòng học',
+    title: 'Chọn lịch Admin / Personal, sửa Phòng học',
     status: 'local',
     changes: {
-      fixed: ['Nút "Bắt đầu học" và mục Phòng học mở được bình thường (trước đó bấm vào không có phản hồi).']
+      added: ['Phòng khách có nút chọn lịch: Admin (lịch chung: ngày lễ và sự kiện Admin thêm) và Personal (lịch học riêng). Web nhớ lựa chọn lần trước.'],
+      removed: ['Dòng "Hôm nay · Một ngày có chủ đích" và nút "Bắt đầu học" ở Phòng khách.'],
+      fixed: ['Mục Phòng học trên menu mở được bình thường (trước đó bấm vào không có phản hồi).']
     }
   },
   {

@@ -720,3 +720,11 @@ textarea.lecturer-session-title { display: block; resize: none; overflow: hidden
 .calendar-day.is-starred { background: #fbf2d5; border-color: #f0dfa6; }
 .calendar-day.is-starred:hover { background: #f8ecc4; }
 .calendar-day.is-starred.is-selected { background: #fbf2d5; border-color: #b9cdb0; box-shadow: inset 0 0 0 1px #b9cdb0; }
+
+/* Chọn lịch: Admin (chung) / Personal (riêng) — thay cho dòng "Hôm nay" */
+.calendar-mode-bar { align-items: center; }
+.calendar-mode { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); }
+.calendar-mode button { min-width: 112px; padding: 9px 18px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: background .2s ease, color .2s ease; }
+.calendar-mode button:hover { color: var(--ink); }
+.calendar-mode button.is-active { background: var(--ink); color: #fff; }
+.overview-spacer { height: 28px; }

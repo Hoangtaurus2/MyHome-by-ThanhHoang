@@ -54,10 +54,12 @@ export function renderLivingRoom(account = null, now = new Date()) {
         </div>
       </div>
 
-      <div class="overview-heading">
-        <div><span class="eyebrow ink">Hôm nay</span><h2>Một ngày có chủ đích.</h2></div>
-        <button class="primary-btn" data-action="start-study">${icon('play', 17)} Bắt đầu học</button>
-      </div>
+      ${member ? `<div class="overview-heading calendar-mode-bar">
+        <div class="calendar-mode" role="tablist" aria-label="Chọn lịch">
+          <button type="button" role="tab" data-calendar-mode="common">Admin</button>
+          <button type="button" role="tab" data-calendar-mode="personal">Personal</button>
+        </div>
+      </div>` : '<div class="overview-spacer"></div>'}
 
       <div class="overview-grid">
         <article class="panel calendar-panel">
@@ -180,9 +182,6 @@ export function mountLivingRoom(root, account = null) {
     clearTimeout(window.noteTimer);
     window.noteTimer = setTimeout(() => state.textContent = 'Đã lưu', 450);
   });
-  root.querySelector('[data-action="start-study"]').addEventListener('click', () => {
-    document.querySelector('[data-route="study-room"]').click();
-  });
 
   const now = new Date();
   const todayIso = toIsoDate(now);
@@ -199,12 +198,26 @@ export function mountLivingRoom(root, account = null) {
   const status = root.querySelector('[data-timetable-status]');
   const addForm = root.querySelector('[data-calendar-add]');
 
+  // Admin = lịch chung (ngày lễ + sự kiện Admin thêm); Personal = lịch riêng (lịch học HIU của chính tài khoản).
+  const MODE_KEY = 'myhome-calendar-mode';
+  const readMode = () => { try { return localStorage.getItem(MODE_KEY) === 'common' ? 'common' : 'personal'; } catch { return 'personal'; } };
+  view.mode = member ? readMode() : 'common';
+  const personal = () => member && view.mode === 'personal';
+  root.querySelectorAll('[data-calendar-mode]').forEach(button => button.addEventListener('click', () => {
+    view.mode = button.dataset.calendarMode;
+    try { localStorage.setItem(MODE_KEY, view.mode); } catch { /* chỉ là ghi nhớ lựa chọn */ }
+    draw();
+  }));
   const draw = () => {
-    const events = allEvents();
+    const showPersonal = personal();
+    root.querySelectorAll('[data-calendar-mode]').forEach(button => { const on = button.dataset.calendarMode === view.mode; button.classList.toggle('is-active', on); button.setAttribute('aria-selected', String(on)); });
+    root.querySelector('[data-hiu-update]')?.toggleAttribute('hidden', !showPersonal);
+    if (addForm) addForm.hidden = showPersonal;
+    const events = allEvents().filter(item => showPersonal ? item.kind === 'holiday' : true);
     root.querySelector('[data-agenda-date]').innerHTML = dateRow(fromIsoDate(view.selectedIso), view.selectedIso);
-    root.querySelector('[data-agenda]').innerHTML = agendaHtml({ iso: view.selectedIso, todayIso, now, lessons: view.lessons, events, member, admin, titles: lessonTitles(), starred: view.starred });
+    root.querySelector('[data-agenda]').innerHTML = agendaHtml({ iso: view.selectedIso, todayIso, now, lessons: view.lessons, events, member: showPersonal, admin, titles: lessonTitles(), starred: view.starred });
     root.querySelector('[data-month-label]').textContent = `${MONTH_NAMES[view.month]}, ${view.year}`;
-    root.querySelector('[data-calendar-grid]').innerHTML = calendarHtml({ year: view.year, month: view.month, selectedIso: view.selectedIso, todayIso, events, lessons: view.lessons, member, starredDays: starredDays() });
+    root.querySelector('[data-calendar-grid]').innerHTML = calendarHtml({ year: view.year, month: view.month, selectedIso: view.selectedIso, todayIso, events, lessons: view.lessons, member: showPersonal, starredDays: showPersonal ? starredDays() : new Set() });
     root.querySelector('[data-deadlines]').innerHTML = deadlinesHtml({ member, lessons: view.lessons, todayIso });
     if (addForm && !addForm.elements.date.value) addForm.elements.date.value = view.selectedIso;
     root.querySelectorAll('[data-calendar-day]').forEach(button => button.addEventListener('click', () => {
