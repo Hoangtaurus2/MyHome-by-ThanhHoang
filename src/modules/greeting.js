@@ -5,6 +5,11 @@ export function formatVietnameseDate(date = new Date()) {
   return `${WEEKDAYS[date.getDay()]}, ${date.getDate()} tháng ${date.getMonth() + 1}`;
 }
 
+// "Thứ Tư, 14 tháng 10, năm 2026"
+export function formatFullVietnameseDate(date = new Date()) {
+  return `${formatVietnameseDate(date)}, năm ${date.getFullYear()}`;
+}
+
 export function formatShortVietnameseDate(date = new Date()) {
   return `${date.getDate()} tháng ${date.getMonth() + 1}`;
 }

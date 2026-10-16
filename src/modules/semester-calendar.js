@@ -31,4 +31,17 @@ export function semesterStatus(id, iso, fallback = 'upcoming', starts = SEMESTER
 // Gắn trạng thái theo ngày cho danh sách học kỳ (trả về bản sao).
 export const withDatedStatus = (semesters, iso, starts = SEMESTER_STARTS) => (semesters || []).map(semester => ({ ...semester, status: semesterStatus(semester.id, iso, semester.status, starts) }));
 
-export const semesterLabel = info => info ? `Học kỳ ${info.number} · Tuần ${info.week}` : '';
+// Số tuần trong năm theo POSIX %W: tuần bắt đầu thứ Hai, tuần 1 bắt đầu từ thứ Hai đầu tiên của năm,
+// các ngày trước đó là tuần 0. Ví dụ 05/01/2026 → tuần 1, 14/10/2026 → tuần 41.
+export function yearWeek(iso) {
+  const [y] = iso.split('-').map(Number);
+  const dayOfYear = Math.round((toDate(iso) - Date.UTC(y, 0, 1)) / DAY);
+  const weekdayFromMonday = (new Date(toDate(iso)).getUTCDay() + 6) % 7;
+  return Math.floor((dayOfYear + 7 - weekdayFromMonday) / 7);
+}
+
+// "(Tuần 41, Học kỳ 4)" — trước HK1 chỉ ghi tuần.
+export function weekSemesterLabel(iso) {
+  const semester = semesterOn(iso);
+  return `(Tuần ${yearWeek(iso)}${semester ? `, Học kỳ ${semester.number}` : ''})`;
+}
