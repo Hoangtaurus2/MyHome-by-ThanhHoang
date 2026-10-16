@@ -35,3 +35,10 @@ const { cleanLessonTitle } = await import('../src/modules/library-link.js');
 assert.equal(cleanLessonTitle('  Bài 1.  Đạo đức \r\n\n   Bài 2. Chọn mẫu  \nBài 3.\tSai số '), 'Bài 1. Đạo đức\nBài 2. Chọn mẫu\nBài 3. Sai số');
 assert.equal(cleanLessonTitle('   '), '');
 console.log('PASS multi-line lesson titles');
+
+{
+  const { memberTitleUpdates } = await import('../src/modules/library-link.js');
+  const list = [{ key: 'a' }, { key: 'b' }, { key: 'c' }, { key: 'd' }];
+  assert.deepEqual(memberTitleUpdates(list, { a: 'Bụng', b: 'Cũ' }, { a: 'Bụng', b: 'Mới', c: 'Gối', d: '  ', x: 'Khác buổi' }), { b: 'Mới', c: 'Gối' });
+  console.log('PASS member titles to admin plan');
+}

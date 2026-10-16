@@ -48,6 +48,12 @@ export function planStatus(adminPlan, publicPlan, sessions) {
   const shape = list => JSON.stringify((list || []).map(item => [item.key, item.title || '']));
   return shape(publicPlan.sessions) === shape(sessions) ? 'published' : 'changed';
 }
+// Tên bài Member đã gõ mà bản Admin chưa có (hoặc khác) — để Admin lấy về một lần.
+export function memberTitleUpdates(sessions, adminTitles = {}, memberTitles = {}) {
+  return Object.fromEntries((sessions || [])
+    .map(item => [item.key, String(memberTitles[item.key] || '').trim()])
+    .filter(([key, title]) => title && title !== String(adminTitles[key] || '').trim()));
+}
 export const PLAN_STATUS_LABELS = { draft: 'Bản nháp', published: 'Đã đăng', changed: 'Có thay đổi chưa đăng', hidden: 'Đã ẩn' };
 
 // Yêu cầu mở học phần, được Phòng khách đặt trước khi chuyển sang Thư viện.
