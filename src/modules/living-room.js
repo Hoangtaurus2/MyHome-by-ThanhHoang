@@ -4,6 +4,9 @@ import { currentEffectiveRole, isReadOnlyRole } from './role-preview.js';
 import { escapeHtml } from './access-policy.js';
 import { formatFullVietnameseDate, formatShortVietnameseDate, formatVietnameseDate, greetingFor } from './greeting.js';
 import { weekSemesterLabel } from './semester-calendar.js';
+
+// Khoảng cách giữa ngày và "(Tuần…, Học kỳ…)" — tương đương 5 dấu cách, không bị gộp lại.
+const DATE_GAP = '\u00a0'.repeat(5);
 import {
   LESSON_TYPE_LABELS,
   WEEKDAY_HEADERS,
@@ -42,7 +45,7 @@ export function renderLivingRoom(account = null, now = new Date()) {
       <div class="hero" style="--hero-image:url('${homeData.heroImage}')">
         <div class="hero-shade"></div>
         <div class="hero-content">
-          <span class="eyebrow">${formatFullVietnameseDate(now)} ${weekSemesterLabel(toIsoDate(now))}</span>
+          <span class="eyebrow">${formatFullVietnameseDate(now)}${DATE_GAP}${weekSemesterLabel(toIsoDate(now))}</span>
           <h1 id="living-title">${escapeHtml(greetingFor(account, now))}</h1>
           <blockquote>“${homeData.quote}”</blockquote>
           <p>${homeData.quoteAuthor}</p>
@@ -182,7 +185,7 @@ export function mountLivingRoom(root, account = null) {
 
   const draw = () => {
     const events = allEvents();
-    root.querySelector('[data-agenda-date]').textContent = `${formatFullVietnameseDate(fromIsoDate(view.selectedIso))} ${weekSemesterLabel(view.selectedIso)}`;
+    root.querySelector('[data-agenda-date]').textContent = `${formatFullVietnameseDate(fromIsoDate(view.selectedIso))}${DATE_GAP}${weekSemesterLabel(view.selectedIso)}`;
     root.querySelector('[data-agenda]').innerHTML = agendaHtml({ iso: view.selectedIso, todayIso, now, lessons: view.lessons, events, member, admin });
     root.querySelector('[data-month-label]').textContent = `${MONTH_NAMES[view.month]}, ${view.year}`;
     root.querySelector('[data-calendar-grid]').innerHTML = calendarHtml({ year: view.year, month: view.month, selectedIso: view.selectedIso, todayIso, events, lessons: view.lessons, member });
