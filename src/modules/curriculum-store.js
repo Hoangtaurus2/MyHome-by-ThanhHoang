@@ -4,11 +4,15 @@
 //   - Lần đầu Admin mở web ở một môi trường chưa có dữ liệu, web tự chép dữ liệu khởi tạo trong code lên database.
 import { doc, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { libraryData as bundledCurriculum } from '../data/mock-data.js';
+import { withDatedStatus } from './semester-calendar.js';
 
 export const CURRICULUM_EVENT = 'myhome-curriculum-changed';
 export const CURRICULUM_VERSION = 1;
 const clone = value => JSON.parse(JSON.stringify(value));
-export const libraryData = clone(bundledCurriculum);
+const todayIso = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; };
+// Trạng thái học kỳ (Đã xong / Đang học / Sắp tới) tính theo ngày bắt đầu học kỳ, không cần sửa tay.
+const dated = semesters => withDatedStatus(clone(semesters), todayIso());
+export const libraryData = dated(bundledCurriculum);
 export const curriculumSource = { current: 'bundled' };
 
 export function isValidCurriculum(semesters) {
@@ -20,8 +24,9 @@ export function isValidCurriculum(semesters) {
 // Thay nội dung libraryData tại chỗ; trả về true nếu có thay đổi.
 export function applyCurriculum(semesters) {
   if (!isValidCurriculum(semesters)) return false;
-  if (JSON.stringify(semesters) === JSON.stringify(libraryData)) return false;
-  libraryData.splice(0, libraryData.length, ...clone(semesters));
+  const next = dated(semesters);
+  if (JSON.stringify(next) === JSON.stringify(libraryData)) return false;
+  libraryData.splice(0, libraryData.length, ...next);
   return true;
 }
 

@@ -3,6 +3,7 @@ import { icon } from '../components/icons.js';
 import { currentEffectiveRole, isReadOnlyRole } from './role-preview.js';
 import { escapeHtml } from './access-policy.js';
 import { formatShortVietnameseDate, formatVietnameseDate, greetingFor } from './greeting.js';
+import { semesterLabel, semesterOn } from './semester-calendar.js';
 import {
   LESSON_TYPE_LABELS,
   WEEKDAY_HEADERS,
@@ -41,7 +42,7 @@ export function renderLivingRoom(account = null, now = new Date()) {
       <div class="hero" style="--hero-image:url('${homeData.heroImage}')">
         <div class="hero-shade"></div>
         <div class="hero-content">
-          <span class="eyebrow">${formatVietnameseDate(now)}</span>
+          <span class="eyebrow">${formatVietnameseDate(now)}${semesterLabel(semesterOn(toIsoDate(now))) ? ` · ${semesterLabel(semesterOn(toIsoDate(now)))}` : ''}</span>
           <h1 id="living-title">${escapeHtml(greetingFor(account, now))}</h1>
           <blockquote>“${homeData.quote}”</blockquote>
           <p>${homeData.quoteAuthor}</p>

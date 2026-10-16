@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.4.2',
+    date: '2026-10-16',
+    title: 'Học kỳ theo ngày, bổ sung lịch đầu HK4',
+    status: 'local',
+    changes: {
+      added: [
+        'Phòng khách hiện học kỳ và tuần học hiện tại, ví dụ "Học kỳ 4 · Tuần 8". Mỗi học kỳ tính từ ngày sinh hoạt cấp Trường.',
+        'Bổ sung 17 buổi học đầu HK4 (25/08–19/09/2026) từ lịch học tín chỉ mà lần cập nhật từ HIU chưa đọc được.'
+      ],
+      improved: ['Trạng thái học kỳ trong Thư viện (Đã xong / Đang học / Sắp tới) tự đổi theo ngày.']
+    }
+  },
+  {
     version: '0.4.1',
     date: '2026-10-16',
     title: 'Sửa tên hiển thị, tài khoản thử nghiệm trên bản chính thức',
