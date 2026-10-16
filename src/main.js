@@ -22,6 +22,12 @@ import { renderResourceSubmissions, mountResourceSubmissions } from './modules/r
 import { escapeHtml } from './modules/access-policy.js';
 import { renderAppInfo } from './modules/app-info.js';
 import { openBackupDialog } from './modules/backup-dialog.js';
+
+const accountSwitchErrorText = error => {
+  const code = String(error?.code || '');
+  if (code.startsWith('functions/')) return `Máy chủ chưa chuyển được tài khoản thử nghiệm (${code.replace('functions/', '')}). Thử lại sau ít phút.`;
+  return error?.message || 'Không thể chuyển tài khoản.';
+};
 import { startHiuImportListener } from './modules/hiu-import.js';
 import { CURRICULUM_EVENT, ensureCurriculumSeeded, startCurriculumSync } from './modules/curriculum-store.js';
 import { ACCOUNT_TYPE_LABELS, ACCOUNT_TYPE_ORDER, accountInitial, accountSubtitle, testAccountName } from './modules/account-display.js';
@@ -168,9 +174,14 @@ function renderApp() {
       await switchToAccountType(button.dataset.accountType);
       history.replaceState(null, '', `#${location.hash.slice(1) || 'living-room'}`);
     } catch (error) {
+      // Giao diện có thể vừa vẽ lại (đóng menu) — mở lại menu và hiện lỗi để Admin biết vì sao chưa chuyển được.
+      accountMenuOpen = true;
+      const popover = document.querySelector('[data-account-popover]');
+      if (popover) popover.hidden = false;
+      document.querySelector('[data-account-toggle]')?.setAttribute('aria-expanded', 'true');
       document.querySelectorAll('[data-account-type]').forEach(item => { item.disabled = false; });
       const live = document.querySelector('[data-account-type-message]');
-      if (live) live.textContent = error.message || 'Không thể chuyển tài khoản.';
+      if (live) live.textContent = accountSwitchErrorText(error);
     }
   }));
   document.querySelector('[data-return-parent]')?.addEventListener('click', async event => {
