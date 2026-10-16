@@ -280,6 +280,11 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
     }
+    // Lịch học chung (Admin đăng từ lịch Member thử nghiệm), hiện ở lịch Admin cho mọi người.
+    match /shared/commonTimetable {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
 
     // Link Audio/Docs/Anki: chỉ Member, Mod, Admin.
     // Danh sách buổi học: bản Admin đã Đăng (ai cũng đọc) và bản làm việc của Admin.

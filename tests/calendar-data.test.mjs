@@ -55,7 +55,7 @@ assert.match(living, /subscribeCommonEvents/);
 assert.match(living, /member \? subscribePersonalTimetable/);
 assert.match(living, /data-calendar-grid/);
 assert.match(living, /id="daily-note"/, 'giữ phần ghi chú');
-assert.match(living, /Lịch thi hiển thị ở tài khoản Member/);
+assert.match(living, /Chưa có lịch thi/);
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 assert.match(rules, /match \/shared\/calendarEvents \{\s*allow read: if true;\s*allow write: if isAdmin\(\);/s);
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');

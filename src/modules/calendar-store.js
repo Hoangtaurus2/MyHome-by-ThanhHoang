@@ -2,7 +2,7 @@
 //   shared/calendarEvents          — sự kiện lịch chung do Admin thêm (ai cũng đọc được).
 //   users/{uid}/timetable/hiu      — lịch riêng HIU của chính tài khoản (chỉ chủ tài khoản và Admin đọc).
 //   users/{uid}/timetable/lessonTitles — tên bài giảng từng buổi do chính tài khoản ghi (tách riêng để cập nhật lịch không xoá mất).
-import { deleteField, doc, onSnapshot, runTransaction, serverTimestamp, setDoc } from 'firebase/firestore';
+import { deleteField, doc, getDoc, onSnapshot, runTransaction, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { cleanLessonTitle } from './library-link.js';
 
@@ -10,6 +10,7 @@ const commonEventsRef = () => doc(db, 'shared', 'calendarEvents');
 const personalTimetableRef = uid => doc(db, 'users', uid, 'timetable', 'hiu');
 const lessonTitlesRef = uid => doc(db, 'users', uid, 'timetable', 'lessonTitles');
 const starredRef = uid => doc(db, 'users', uid, 'timetable', 'starred');
+const commonTimetableRef = () => doc(db, 'shared', 'commonTimetable');
 const MAX_COMMON_EVENTS = 500;
 
 const cleanEvents = value => (Array.isArray(value) ? value : []).filter(item => item && /^\d{4}-\d{2}-\d{2}$/.test(item.date) && item.title);
@@ -66,4 +67,18 @@ export function subscribeStarredLessons(uid, onChange, onError) {
 
 export async function setLessonStarred(uid, key, starred) {
   await setDoc(starredRef(uid), { keys: { [key]: starred ? true : deleteField() }, updatedAt: serverTimestamp() }, { merge: true });
+}
+
+// Lịch học chung: Admin chép lịch HIU của tài khoản Member thử nghiệm lên để ai cũng xem ở lịch Admin.
+export function subscribeCommonTimetable(onChange, onError) {
+  return onSnapshot(commonTimetableRef(), snapshot => onChange(Array.isArray(snapshot.data()?.lessons) ? snapshot.data().lessons : []), onError);
+}
+
+export async function saveCommonTimetable(lessons, actorUid = '') {
+  await setDoc(commonTimetableRef(), { lessons: Array.isArray(lessons) ? lessons : [], updatedBy: actorUid, updatedAt: serverTimestamp() });
+}
+
+export async function readTimetable(uid) {
+  const snapshot = await getDoc(personalTimetableRef(uid));
+  return Array.isArray(snapshot.data()?.lessons) ? snapshot.data().lessons : [];
 }

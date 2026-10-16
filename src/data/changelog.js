@@ -8,7 +8,10 @@ export const CHANGELOG = [
     title: 'Chọn lịch Admin / Personal, sửa Phòng học',
     status: 'local',
     changes: {
-      added: ['Phòng khách có nút chọn lịch: Admin (lịch chung: ngày lễ và sự kiện Admin thêm) và Personal (lịch học riêng). Web nhớ lựa chọn lần trước.'],
+      added: [
+        'Phòng khách có nút chọn lịch: Admin (lịch chung) và Personal (lịch học riêng). Web nhớ lựa chọn lần trước.',
+        'Admin bấm "Lấy lịch Member" để đăng lịch học của tài khoản Member thử nghiệm lên lịch chung, mọi tài khoản đều xem được.'
+      ],
       removed: ['Dòng "Hôm nay · Một ngày có chủ đích" và nút "Bắt đầu học" ở Phòng khách.'],
       fixed: ['Mục Phòng học trên menu mở được bình thường (trước đó bấm vào không có phản hồi).']
     }
