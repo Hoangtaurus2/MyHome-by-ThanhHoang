@@ -23,7 +23,17 @@ export function greetingName(account) {
   const name = String(account.name || '').trim();
   if (!name) return '';
   if (account.isManaged || !account.email) return name;
-  return name.split(/\s+/).at(-1);
+  return givenName(name) || name;
+}
+
+// Tên gọi từ họ tên đầy đủ: bỏ biệt danh trong ngoặc / sau dấu gạch, lấy chữ cuối có chữ cái.
+// "Trần Thanh Hoàng (Taurus)" → "Hoàng".
+export function givenName(fullName) {
+  const cleaned = String(fullName || '')
+    .replace(/\([^)]*\)|\[[^\]]*\]|\{[^}]*\}/g, ' ')
+    .split(/\s[-–—|·]\s|[,|]/)[0];
+  const words = cleaned.split(/\s+/).map(word => word.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '')).filter(word => /\p{L}/u.test(word));
+  return words.at(-1) || '';
 }
 
 export function greetingFor(account, date = new Date()) {

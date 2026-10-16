@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.4.1',
+    date: '2026-10-16',
+    title: 'Sửa tên hiển thị, tài khoản thử nghiệm trên bản chính thức',
+    status: 'released',
+    changes: {
+      fixed: [
+        'Chữ cái đại diện và lời chào lấy đúng tên (bỏ biệt danh trong ngoặc), ví dụ "Trần Thanh Hoàng (Taurus)" → H, "Hoàng".',
+        'Tên tài khoản thử nghiệm đặt theo tên gọi: Hoàng Mod, Hoàng Member, Hoàng User.'
+      ],
+      improved: ['Admin dùng được các tài khoản thử nghiệm Mod, Member, User trên bản chính thức.']
+    }
+  },
+  {
     version: '0.4.0',
     date: '2026-10-16',
     title: 'Lịch học HIU, buổi học và tài nguyên nhanh',

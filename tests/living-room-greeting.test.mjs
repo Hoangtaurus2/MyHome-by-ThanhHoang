@@ -42,3 +42,17 @@ assert.match(main, /let managedNotice = ''/);
 assert.match(main, /popover\.hidden = !accountMenuOpen/);
 
 console.log('PASS living room greeting and account menu state');
+
+{
+  const { givenName, greetingName } = await import('../src/modules/greeting.js');
+  const { accountInitial, testAccountName } = await import('../src/modules/account-display.js');
+  const root = { role: 'admin', name: 'Trần Thanh Hoàng (Taurus)', email: 'a@b.c' };
+  assert.equal(givenName('Trần Thanh Hoàng (Taurus)'), 'Hoàng');
+  assert.equal(givenName('Thanh Hoàng'), 'Hoàng');
+  assert.equal(givenName('Nguyễn Văn A - Lớp YK1'), 'A');
+  assert.equal(givenName('(Taurus)'), '');
+  assert.equal(greetingName(root), 'Hoàng');
+  assert.equal(accountInitial(root), 'H');
+  assert.equal(testAccountName(root, 'mod'), 'Hoàng Mod');
+  console.log('PASS given name ignores nicknames');
+}
