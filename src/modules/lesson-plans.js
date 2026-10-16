@@ -25,14 +25,6 @@ export async function saveAdminPlanTitle(key, sessionKey, title) {
   return value;
 }
 
-// Ghi nhiều tên bài cùng lúc (ví dụ lấy từ tên bài Member đã gõ).
-export async function saveAdminPlanTitles(key, titles) {
-  const cleaned = Object.fromEntries(Object.entries(titles || {}).map(([sessionKey, title]) => [sessionKey, cleanTitle(title)]).filter(([, title]) => title));
-  if (!Object.keys(cleaned).length) return {};
-  await setDoc(adminPlansRef(), { plans: { [key]: { titles: cleaned } }, updatedAt: serverTimestamp() }, { merge: true });
-  return cleaned;
-}
-
 // Đăng: chép danh sách hiện tại (ngày + tên bài giảng) sang bản công khai.
 export async function publishPlan(key, { courseId, lecturerId, lecturerName, sessions }) {
   const published = (sessions || []).map(item => ({ key: item.key, number: item.number, date: item.date, start: item.start || '', title: cleanTitle(item.title) }));

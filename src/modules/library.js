@@ -3,8 +3,8 @@ import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { migrateLocalLibraryIfEmpty, subscribeSharedLibrary, updateDriveLinks, updateLecturerProfiles } from './cloud-store.js';
 import { SESSION_RESOURCES, SESSION_RESOURCE_LABELS, canUseLibraryResource, resourceDeniedMessage, sessionResourceKey, visibleLibraryResources } from './library-resource-access.js';
-import { MAX_LESSON_TITLE, PLAN_STATUS_LABELS, memberTitleUpdates, findLibraryCourse, formatSessionDate, isSameLecturer, lecturerSessions, planStatus, takeLibraryCourseRequest, withTitles } from './library-link.js';
-import { findAdminMemberUid, hidePlan, planKey, publishPlan, saveAdminPlanTitle, saveAdminPlanTitles, subscribeAdminPlans, subscribePublicPlans } from './lesson-plans.js';
+import { MAX_LESSON_TITLE, PLAN_STATUS_LABELS, findLibraryCourse, formatSessionDate, isSameLecturer, lecturerSessions, planStatus, takeLibraryCourseRequest, withTitles } from './library-link.js';
+import { findAdminMemberUid, hidePlan, planKey, publishPlan, saveAdminPlanTitle, subscribeAdminPlans, subscribePublicPlans } from './lesson-plans.js';
 import { testAccountName } from './account-display.js';
 import { saveLessonTitle, subscribeLessonTitles, subscribePersonalTimetable } from './calendar-store.js';
 import { toIsoDate } from './calendar-data.js';
@@ -18,7 +18,7 @@ let sharedLibrary = { driveLinks: {}, lecturerProfiles: {} };
 //   member — lịch HIU riêng + tên bài giảng riêng (chưa đặt thì dùng tên Admin đã đăng);
 //   admin  — lịch HIU của Member thử nghiệm + bản làm việc, có Sửa / Đăng / Ẩn;
 //   khác   — chỉ xem bản Admin đã đăng.
-const emptySessions = () => ({ mode: 'public', loaded: false, lessons: [], titles: {}, memberTitles: {}, adminPlans: {}, publicPlans: {}, editing: new Set(), menu: '' });
+const emptySessions = () => ({ mode: 'public', loaded: false, lessons: [], titles: {}, adminPlans: {}, publicPlans: {}, editing: new Set(), menu: '' });
 let sessionView = emptySessions();
 const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLocaleLowerCase('vi');
 const escapeAttribute = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -188,12 +188,10 @@ function lecturerSessionList(courseId, lecturer, courseLabel = '') {
   const status = planStatus(adminPlan, published, sessions);
   const editing = view.editing.has(key);
   const menuOpen = view.menu === key;
-  const memberCount = Object.keys(memberTitleUpdates(sessions, adminPlan?.titles, view.memberTitles)).length;
   const menu = `<div class="session-plan-menu" role="menu"${menuOpen ? '' : ' hidden'}>
     <button type="button" role="menuitem" data-plan-action="edit" data-plan="${escapeAttribute(key)}">${editing ? 'Xong, thôi sửa' : 'Sửa tên bài giảng'}</button>
     <button type="button" role="menuitem" data-plan-action="publish" data-plan="${escapeAttribute(key)}" ${sessions.length ? '' : 'disabled'}>${published ? 'Đăng lại bản mới' : 'Đăng công khai'}</button>
     <button type="button" role="menuitem" data-plan-action="hide" data-plan="${escapeAttribute(key)}" ${published ? '' : 'disabled'}>Ẩn khỏi công khai</button>
-    <button type="button" role="menuitem" data-plan-action="from-member" data-plan="${escapeAttribute(key)}" ${memberCount ? '' : 'disabled'}>Lấy tên bài từ Member${memberCount ? ` (${memberCount})` : ''}</button>
   </div>`;
   const header = `<div class="lecturer-sessions-head"><span class="session-plan-status is-${status}">${PLAN_STATUS_LABELS[status]}</span><div class="session-plan-tools"><button type="button" class="lecturer-drive-edit" data-plan-menu="${escapeAttribute(key)}" aria-haspopup="menu" aria-expanded="${menuOpen}" aria-label="Cài đặt danh sách buổi học" title="Cài đặt danh sách buổi học">${icon('settings', 16)}</button>${menu}</div></div>`;
   const body = sessions.length ? sessionRows(sessions, { editable: editing, planKeyValue: key, resources }) : '<p class="lecturer-sessions-empty">Chưa có buổi học trong lịch HIU của tài khoản Member.</p>';
@@ -491,12 +489,7 @@ export function mountLibrary(root, account) {
     stops.push(subscribeLessonTitles(sessionsUid, titles => { sessionView.titles = titles; ready.titles = true; refreshSessions(); }, () => { ready.titles = true; refreshSessions(); }));
   } else if (isRootAdmin) {
     stops.push(subscribeAdminPlans(plans => { sessionView.adminPlans = plans; ready.adminPlans = true; refreshSessions(); }, () => { ready.adminPlans = true; refreshSessions(); }));
-    findAdminMemberUid(account.uid, testAccountName(account, 'member')).then(uid => {
-      if (!active) return;
-      watchTimetable(uid);
-      // Tên bài Member thử nghiệm đã gõ, để Admin lấy về bản chung.
-      if (uid) stops.push(subscribeLessonTitles(uid, titles => { sessionView.memberTitles = titles; refreshSessions(); }, () => {}));
-    }, () => watchTimetable(''));
+    findAdminMemberUid(account.uid, testAccountName(account, 'member')).then(uid => { if (active) watchTimetable(uid); }, () => watchTimetable(''));
   }
   const sessionToast = (anchor, message) => {
     const toast = driveEditorRoot?.querySelector('[data-copy-toast]');
@@ -528,14 +521,6 @@ export function mountLibrary(root, account) {
       } else if (action === 'hide') {
         await hidePlan(key);
         sessionToast(anchor, 'Đã ẩn khỏi công khai.');
-      } else if (action === 'from-member') {
-        const derived = lecturerSessions(sessionView.lessons, libraryData, currentCourse.id, lecturer.name);
-        const sessions = adminBaseSessions(derived, sessionView.publicPlans[key]);
-        const updates = memberTitleUpdates(sessions, sessionView.adminPlans[key]?.titles, sessionView.memberTitles);
-        const saved = await saveAdminPlanTitles(key, updates);
-        const current = sessionView.adminPlans[key] || {};
-        sessionView.adminPlans = { ...sessionView.adminPlans, [key]: { ...current, titles: { ...(current.titles || {}), ...saved } } };
-        sessionToast(anchor, `Đã lấy ${Object.keys(saved).length} tên bài từ Member. Bấm "Đăng lại bản mới" để mọi người thấy.`);
       }
     } catch {
       sessionToast(anchor, 'Không thực hiện được. Vui lòng thử lại.');
