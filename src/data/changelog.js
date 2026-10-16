@@ -5,8 +5,8 @@ export const CHANGELOG = [
   {
     version: '0.4.3',
     date: '2026-10-16',
-    title: 'Chọn lịch Admin / Personal, sửa Phòng học',
-    status: 'local',
+    title: 'Chọn lịch Admin / Personal, lịch học chung, sửa Phòng học',
+    status: 'released',
     changes: {
       added: [
         'Phòng khách có nút chọn lịch: Admin (lịch chung) và Personal (lịch học riêng). Web nhớ lựa chọn lần trước.',
