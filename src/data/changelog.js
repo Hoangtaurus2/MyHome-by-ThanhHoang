@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.4.3',
+    date: '2026-10-16',
+    title: 'Sửa lỗi không mở được Phòng học',
+    status: 'local',
+    changes: {
+      fixed: ['Nút "Bắt đầu học" và mục Phòng học mở được bình thường (trước đó bấm vào không có phản hồi).']
+    }
+  },
+  {
     version: '0.4.2',
     date: '2026-10-16',
     title: 'Tuần và học kỳ, tên bài trên lịch, đánh dấu ngày quan trọng',

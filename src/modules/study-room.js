@@ -106,7 +106,9 @@ function heatmap(days) {
   return `<div class="study-heat-scroll"><div class="study-heatmap" role="img" aria-label="Lịch học năm 2026, từ Thứ Hai đến Chủ nhật">${leading}${cells}${trailing}</div></div>`;
 }
 
-export function renderStudyRoom(now = new Date()) {
+// Router gọi render(account); chỉ dùng tham số là ngày khi nó thật sự là Date (test truyền ngày cố định).
+export function renderStudyRoom(maybeNow) {
+  const now = maybeNow instanceof Date ? maybeNow : new Date();
   const role = currentEffectiveRole();
   const activity = readJson(ACTIVITY_KEY, {});
   const tree = buildStudyTree(readJson(LECTURER_PROFILES_KEY, {}));
