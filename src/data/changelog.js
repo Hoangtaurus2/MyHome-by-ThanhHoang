@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.4.4',
+    date: '2026-10-16',
+    title: 'Mở đúng vị trí giảng viên từ lịch',
+    status: 'local',
+    changes: {
+      fixed: ['Bấm tên giảng viên trên lịch, Thư viện cuộn đúng tới giảng viên đó (trước đây lệch do danh sách buổi học tải sau).']
+    }
+  },
+  {
     version: '0.4.3',
     date: '2026-10-16',
     title: 'Chọn lịch Admin / Personal, lịch học chung, sửa Phòng học',

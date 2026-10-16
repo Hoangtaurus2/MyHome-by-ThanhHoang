@@ -455,7 +455,17 @@ export function mountLibrary(root, account) {
     const row = lecturer && [...driveEditorRoot.querySelectorAll('.lecturer-drive-row')].find(item => item.querySelector('.lecturer-copy-field')?.dataset.copyValue === lecturer.name);
     if (!row) return;
     row.classList.add('is-highlighted');
-    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // Danh sách buổi học tải sau làm các ô cao lên — cuộn lại vào giảng viên mỗi lần nội dung đổi, trong vài giây đầu.
+    focusRow = { row, until: Date.now() + 4000 };
+    // Anh tự cuộn thì thôi không kéo về nữa.
+    ['wheel', 'touchstart', 'keydown'].forEach(type => driveEditorRoot.addEventListener(type, () => { focusRow = null; }, { once: true, passive: true }));
+    scrollToFocus();
+  };
+  let focusRow = null;
+  const scrollToFocus = () => {
+    if (!focusRow) return;
+    if (!focusRow.row.isConnected || Date.now() > focusRow.until) { focusRow = null; return; }
+    focusRow.row.scrollIntoView({ block: 'start', behavior: 'auto' });
   };
   // Danh sách buổi học. Cập nhật tại chỗ, không vẽ lại ô đang gõ.
   const isRootAdmin = account?.role === 'admin' && account.uid && previewRole() === 'admin';
@@ -476,6 +486,7 @@ export function mountLibrary(root, account) {
       if (lecturer) box.innerHTML = lecturerSessionList(currentCourse.id, lecturer, `${currentCourse.code} · ${currentCourse.name}`);
     });
     autosizeTitles();
+    scrollToFocus();
   };
   const autosizeTitle = field => { field.style.height = 'auto'; field.style.height = `${field.scrollHeight + 2}px`; };
   const autosizeTitles = () => driveEditorRoot?.querySelectorAll('[data-session-title]').forEach(autosizeTitle);

@@ -728,3 +728,4 @@ textarea.lecturer-session-title { display: block; resize: none; overflow: hidden
 .calendar-mode button:hover { color: var(--ink); }
 .calendar-mode button.is-active { background: var(--ink); color: #fff; }
 .overview-spacer { height: 28px; }
+.lecturer-drive-row { scroll-margin-top: 20px; }
