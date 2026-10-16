@@ -10,6 +10,8 @@ export const CHANGELOG = [
     changes: {
       added: [
         'Phòng khách: ngày đầy đủ ở lề trái, "Tuần 41, Học kỳ 4" ở lề phải. Tuần tính từ thứ Hai, tuần 1 bắt đầu từ thứ Hai đầu tiên của năm; học kỳ tính từ ngày sinh hoạt cấp Trường.',
+        'Lịch ở Phòng khách hiện tên bài giảng ngay dưới loại buổi (lấy tên Member đã gõ, nếu chưa có thì lấy tên Admin đã đăng).',
+        'Ngôi sao dưới giờ học để đánh dấu ngày quan trọng: bấm vào sao đổ vàng có hào quang nhẹ, ô ngày trên lịch hiện sọc vàng pastel.',
         'Bổ sung 17 buổi học đầu HK4 (25/08–19/09/2026) từ lịch học tín chỉ mà lần cập nhật từ HIU chưa đọc được.'
       ],
       improved: [

@@ -24,7 +24,9 @@ import {
   upcomingExams,
   vnHolidays
 } from './calendar-data.js';
-import { addCommonEvent, removeCommonEvent, savePersonalTimetable, subscribeCommonEvents, subscribePersonalTimetable } from './calendar-store.js';
+import { addCommonEvent, removeCommonEvent, savePersonalTimetable, setLessonStarred, subscribeCommonEvents, subscribeLessonTitles, subscribePersonalTimetable, subscribeStarredLessons } from './calendar-store.js';
+import { subscribePublicPlans } from './lesson-plans.js';
+import { lessonTitleKey } from './library-link.js';
 import { PENDING_EVENT, PROGRESS_EVENT, clearPendingHiuImport, readPendingHiuImport } from './hiu-import.js';
 import { buildHiuBookmarklet } from '../hiu/bookmarklet.js';
 import { requestLibraryCourse } from './library-link.js';
@@ -104,7 +106,9 @@ function hiuDialogHtml() {
 
 const minutesOf = time => { const [h, m] = String(time || '').split(':').map(Number); return Number.isFinite(h) ? h * 60 + (m || 0) : null; };
 
-function agendaHtml({ iso, todayIso, now, lessons, events, member, admin }) {
+const STAR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/></svg>';
+
+function agendaHtml({ iso, todayIso, now, lessons, events, member, admin, titles = {}, starred = {} }) {
   const dayEvents = events.filter(item => item.date === iso);
   const eventRows = dayEvents.map(item => `<div class="agenda-event ${item.kind || 'custom'}"><span>${escapeHtml(item.title)}</span>${admin && item.id ? `<button type="button" class="agenda-remove" data-remove-event="${escapeHtml(item.id)}" aria-label="Xóa sự kiện ${escapeHtml(item.title)}">×</button>` : ''}</div>`).join('');
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
@@ -121,7 +125,11 @@ function agendaHtml({ iso, todayIso, now, lessons, events, member, admin }) {
       item.room ? `<span>${escapeHtml(item.room)}</span>` : '',
       item.teacher ? `<span><button type="button" class="lesson-link" data-open-course="${escapeHtml(item.subject)}" data-open-teacher="${escapeHtml(item.teacher)}" title="Mở giảng viên trong Thư viện">${escapeHtml(item.teacher)}</button>${count(order?.teacher)}</span>` : ''
     ].join('');
-    return `<div class="day-lesson ${lessonKind(item)} ${current ? 'is-current' : ''} ${item.cancelled ? 'is-cancelled' : ''}"><span class="day-lesson-time">${escapeHtml(time)}</span><div><h4><button type="button" class="lesson-link" data-open-course="${escapeHtml(item.subject)}" title="Mở học phần trong Thư viện">${escapeHtml(item.subject)}</button>${count(order?.course)}</h4><p class="day-lesson-meta">${meta}</p></div></div>`;
+    const key = lessonTitleKey(item);
+    const title = titles[key] || '';
+    const on = Boolean(starred[key]);
+    const star = `<button type="button" class="lesson-star${on ? ' is-on' : ''}" data-star-lesson="${escapeHtml(key)}" aria-pressed="${on}" aria-label="${on ? 'Bỏ đánh dấu ngày quan trọng' : 'Đánh dấu ngày quan trọng'}" title="${on ? 'Bỏ đánh dấu' : 'Đánh dấu ngày quan trọng'}">${STAR_ICON}</button>`;
+    return `<div class="day-lesson ${lessonKind(item)} ${current ? 'is-current' : ''} ${item.cancelled ? 'is-cancelled' : ''}"><div class="day-lesson-side"><span class="day-lesson-time">${escapeHtml(time)}</span>${star}</div><div><h4><button type="button" class="lesson-link" data-open-course="${escapeHtml(item.subject)}" title="Mở học phần trong Thư viện">${escapeHtml(item.subject)}</button>${count(order?.course)}</h4><p class="day-lesson-meta">${meta}</p>${title ? `<p class="day-lesson-title">${escapeHtml(title)}</p>` : ''}</div></div>`;
   }).join('');
   const empty = member ? 'Không có lịch học trong ngày này.' : 'Không có sự kiện trong ngày này.';
   const hint = member && !lessons.length ? '<p class="agenda-empty">Chưa có lịch HIU. Bấm “Cập nhật lịch HIU” để tải file timetable.json.</p>' : '';
@@ -132,12 +140,12 @@ const KIND_LABELS = { theory: 'Lý thuyết', practical: 'Thực hành', online:
 const SESSION_LABELS = { morning: 'sáng', afternoon: 'chiều', evening: 'tối' };
 
 // Mỗi ô ngày: số ngày ở giữa, cột chấm bên phải (trên = sáng, giữa = chiều, dưới = tối), màu theo loại buổi.
-function calendarHtml({ year, month, selectedIso, todayIso, events, lessons, member }) {
+function calendarHtml({ year, month, selectedIso, todayIso, events, lessons, member, starredDays = new Set() }) {
   const eventDays = new Set(events.map(item => item.date));
   const holidayDays = new Set(events.filter(item => item.kind === 'holiday').map(item => item.date));
   const head = WEEKDAY_HEADERS.map(label => `<span class="calendar-weekday">${label}</span>`).join('');
   const cells = monthGrid(year, month).flat().map(cell => {
-    const classes = ['calendar-day', cell.inMonth ? '' : 'is-outside', cell.iso === todayIso ? 'is-today' : '', cell.iso === selectedIso ? 'is-selected' : '', holidayDays.has(cell.iso) ? 'is-holiday' : ''].filter(Boolean).join(' ');
+    const classes = ['calendar-day', cell.inMonth ? '' : 'is-outside', cell.iso === todayIso ? 'is-today' : '', cell.iso === selectedIso ? 'is-selected' : '', holidayDays.has(cell.iso) ? 'is-holiday' : '', starredDays.has(cell.iso) ? 'is-starred' : ''].filter(Boolean).join(' ');
     const marks = member ? daySessionMarks(lessons, cell.iso) : null;
     const dots = marks ? `<span class="session-dots">${['morning', 'afternoon', 'evening'].map(session => `<i class="session-dot ${marks[session] || 'none'}"${marks[session] ? ` title="Buổi ${SESSION_LABELS[session]}: ${KIND_LABELS[marks[session]]}"` : ''}></i>`).join('')}</span>` : '';
     const label = [cell.iso, ...(marks ? Object.entries(marks).filter(([, kind]) => kind).map(([session, kind]) => `buổi ${SESSION_LABELS[session]} ${KIND_LABELS[kind]}`) : []), eventDays.has(cell.iso) ? 'có sự kiện' : ''].filter(Boolean).join(', ');
@@ -178,7 +186,15 @@ export function mountLivingRoom(root, account = null) {
 
   const now = new Date();
   const todayIso = toIsoDate(now);
-  const view = { selectedIso: todayIso, year: now.getFullYear(), month: now.getMonth(), lessons: [], customEvents: [] };
+  const view = { selectedIso: todayIso, year: now.getFullYear(), month: now.getMonth(), lessons: [], customEvents: [], personalTitles: {}, publicPlans: {}, starred: {} };
+  // Tên bài: tên riêng Member đã gõ, nếu chưa có thì lấy tên Admin đã đăng.
+  const lessonTitles = () => {
+    const titles = {};
+    for (const plan of Object.values(view.publicPlans)) for (const item of plan?.sessions || []) if (item?.key && item.title) titles[item.key] = item.title;
+    for (const [key, title] of Object.entries(view.personalTitles)) if (title) titles[key] = title;
+    return titles;
+  };
+  const starredDays = () => new Set(view.lessons.filter(item => view.starred[lessonTitleKey(item)]).map(item => item.date));
   const allEvents = () => [...vnHolidays(view.year), ...vnHolidays(view.year - 1), ...vnHolidays(view.year + 1), ...view.customEvents.map(item => ({ ...item, kind: 'custom' }))];
   const status = root.querySelector('[data-timetable-status]');
   const addForm = root.querySelector('[data-calendar-add]');
@@ -186,9 +202,9 @@ export function mountLivingRoom(root, account = null) {
   const draw = () => {
     const events = allEvents();
     root.querySelector('[data-agenda-date]').innerHTML = dateRow(fromIsoDate(view.selectedIso), view.selectedIso);
-    root.querySelector('[data-agenda]').innerHTML = agendaHtml({ iso: view.selectedIso, todayIso, now, lessons: view.lessons, events, member, admin });
+    root.querySelector('[data-agenda]').innerHTML = agendaHtml({ iso: view.selectedIso, todayIso, now, lessons: view.lessons, events, member, admin, titles: lessonTitles(), starred: view.starred });
     root.querySelector('[data-month-label]').textContent = `${MONTH_NAMES[view.month]}, ${view.year}`;
-    root.querySelector('[data-calendar-grid]').innerHTML = calendarHtml({ year: view.year, month: view.month, selectedIso: view.selectedIso, todayIso, events, lessons: view.lessons, member });
+    root.querySelector('[data-calendar-grid]').innerHTML = calendarHtml({ year: view.year, month: view.month, selectedIso: view.selectedIso, todayIso, events, lessons: view.lessons, member, starredDays: starredDays() });
     root.querySelector('[data-deadlines]').innerHTML = deadlinesHtml({ member, lessons: view.lessons, todayIso });
     if (addForm && !addForm.elements.date.value) addForm.elements.date.value = view.selectedIso;
     root.querySelectorAll('[data-calendar-day]').forEach(button => button.addEventListener('click', () => {
@@ -201,6 +217,14 @@ export function mountLivingRoom(root, account = null) {
     root.querySelectorAll('[data-open-course]').forEach(button => button.addEventListener('click', () => {
       requestLibraryCourse({ subject: button.dataset.openCourse, teacher: button.dataset.openTeacher || '' });
       document.querySelector('[data-route="library"]')?.click();
+    }));
+    root.querySelectorAll('[data-star-lesson]').forEach(button => button.addEventListener('click', async () => {
+      const key = button.dataset.starLesson;
+      const next = !view.starred[key];
+      view.starred = { ...view.starred, [key]: next };
+      if (!next) delete view.starred[key];
+      draw();
+      try { await setLessonStarred(account.uid, key, next); } catch { view.starred = { ...view.starred, [key]: !next }; if (next) delete view.starred[key]; draw(); }
     }));
     root.querySelectorAll('[data-remove-event]').forEach(button => button.addEventListener('click', async () => {
       button.disabled = true;
@@ -310,5 +334,8 @@ export function mountLivingRoom(root, account = null) {
     markTimetableLoaded();
     draw();
   }, () => { status.textContent = 'Không thể tải lịch riêng.'; }) : (markTimetableLoaded(), () => {});
-  return () => { stopEvents(); stopTimetable(); closeDialog(); window.removeEventListener(PENDING_EVENT, drawPending); window.removeEventListener(PROGRESS_EVENT, onProgress); };
+  const stopTitles = member ? subscribeLessonTitles(account.uid, titles => { view.personalTitles = titles; draw(); }, () => {}) : () => {};
+  const stopStarred = member ? subscribeStarredLessons(account.uid, keys => { view.starred = keys; draw(); }, () => {}) : () => {};
+  const stopPlans = member ? subscribePublicPlans(plans => { view.publicPlans = plans; draw(); }, () => {}) : () => {};
+  return () => { stopEvents(); stopTimetable(); stopTitles(); stopStarred(); stopPlans(); closeDialog(); window.removeEventListener(PENDING_EVENT, drawPending); window.removeEventListener(PROGRESS_EVENT, onProgress); };
 }

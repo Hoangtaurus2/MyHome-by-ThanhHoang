@@ -9,6 +9,7 @@ import { cleanLessonTitle } from './library-link.js';
 const commonEventsRef = () => doc(db, 'shared', 'calendarEvents');
 const personalTimetableRef = uid => doc(db, 'users', uid, 'timetable', 'hiu');
 const lessonTitlesRef = uid => doc(db, 'users', uid, 'timetable', 'lessonTitles');
+const starredRef = uid => doc(db, 'users', uid, 'timetable', 'starred');
 const MAX_COMMON_EVENTS = 500;
 
 const cleanEvents = value => (Array.isArray(value) ? value : []).filter(item => item && /^\d{4}-\d{2}-\d{2}$/.test(item.date) && item.title);
@@ -56,4 +57,13 @@ export async function saveLessonTitle(uid, key, title) {
   const value = cleanLessonTitle(title);
   await setDoc(lessonTitlesRef(uid), { titles: { [key]: value || deleteField() }, updatedAt: serverTimestamp() }, { merge: true });
   return value;
+}
+
+// Buổi học được đánh dấu sao (ngày quan trọng) của chính tài khoản.
+export function subscribeStarredLessons(uid, onChange, onError) {
+  return onSnapshot(starredRef(uid), snapshot => onChange({ ...(snapshot.data()?.keys || {}) }), onError);
+}
+
+export async function setLessonStarred(uid, key, starred) {
+  await setDoc(starredRef(uid), { keys: { [key]: starred ? true : deleteField() }, updatedAt: serverTimestamp() }, { merge: true });
 }
