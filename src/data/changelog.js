@@ -12,7 +12,10 @@ export const CHANGELOG = [
         'Phòng khách hiện học kỳ và tuần học hiện tại, ví dụ "Học kỳ 4 · Tuần 8". Mỗi học kỳ tính từ ngày sinh hoạt cấp Trường.',
         'Bổ sung 17 buổi học đầu HK4 (25/08–19/09/2026) từ lịch học tín chỉ mà lần cập nhật từ HIU chưa đọc được.'
       ],
-      improved: ['Trạng thái học kỳ trong Thư viện (Đã xong / Đang học / Sắp tới) tự đổi theo ngày.']
+      improved: [
+        'Trạng thái học kỳ trong Thư viện (Đã xong / Đang học / Sắp tới) tự đổi theo ngày.',
+        'Khi chuyển tài khoản thử nghiệm bị lỗi, menu giữ nguyên và báo rõ lý do.'
+      ]
     }
   },
   {
