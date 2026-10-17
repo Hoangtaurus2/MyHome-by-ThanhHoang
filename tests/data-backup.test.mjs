@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { mergeEvents, mergeLessons, mergeLinks, mergePlans, mergeProfiles, mergeTitles, summarizeBackup, validateBackup, BACKUP_KIND } from '../src/modules/backup-merge.js';
+import { mergeAnkiDecks, mergeEvents, mergeLessons, mergeLinks, mergePlans, mergeProfiles, mergeTitles, summarizeBackup, validateBackup, BACKUP_KIND } from '../src/modules/backup-merge.js';
 
 // Gộp link: giữ link đang có, thêm link mới, link trùng khoá lấy theo file, bỏ giá trị không phải https.
 assert.deepEqual(mergeLinks({ a: 'https://x/1', b: 'https://x/2' }, { b: 'https://y/2', c: 'https://y/3', d: 'javascript:alert(1)', e: '' }), { a: 'https://x/1', b: 'https://y/2', c: 'https://y/3' });
@@ -19,7 +19,11 @@ const backup = validateBackup({ kind: BACKUP_KIND, format: 1, data: {
   lessonPlansAdmin: { p: { titles: { k: 'Bụng', k2: '' } } }, lessonPlans: { p: {} },
   member: { lessons: [lesson('2026-10-01', '07:00', 'X')], titles: { a: 'x' } }, calendarEvents: [{}]
 } });
-assert.deepEqual(summarizeBackup(backup), { links: 1, lecturerProfiles: 1, semesters: 0, events: 1, plans: 1, published: 1, planTitles: 1, lessons: 1, memberTitles: 1 });
+assert.deepEqual(summarizeBackup(backup), { links: 1, lecturerProfiles: 1, semesters: 0, events: 1, plans: 1, published: 1, planTitles: 1, lessons: 1, memberTitles: 1, ankiDecks: 0, ankiCards: 0 });
+
+// Bộ thẻ Anki: chỉ ghi bộ chưa có hoặc mới hơn; bỏ bộ thiếu thông tin.
+const deck = version => ({ courseId: 'c', lecturerId: 'g', slug: 's', version, cards: [{ id: 'card1', type: 'flip', front: 'A', back: 'B' }] });
+assert.deepEqual(Object.keys(mergeAnkiDecks({ a: deck(2), b: deck(1) }, { a: deck(1), b: deck(3), c: deck(1), 'bad/id': deck(9), d: { version: 5 } })), ['b', 'c']);
 
 const store = readFileSync(new URL('../src/modules/data-backup.js', import.meta.url), 'utf8');
 assert.ok(!/deleteDoc|deleteField/.test(store), 'Khôi phục không bao giờ xoá dữ liệu');

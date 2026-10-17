@@ -1,0 +1,310 @@
+// Trình soạn bộ thẻ của một buổi học (Admin/Mod), mở từ nút Anki trong Thư viện.
+// Ba dạng: trắc nghiệm 5 lựa chọn, thẻ lật, che ảnh. Mỗi lần "Lưu thẻ" là lưu cả bộ (1 tài liệu).
+import { CARD_TYPE_LABELS, CHOICE_LETTERS, MCQ_CHOICES, cardPreview, deckItemIds, emptyCard, normalizeCard, validateCard } from './anki-cards.js';
+import { loadDeckForEdit, saveDeck, uploadImage } from './anki-store.js';
+import { compressImage } from './anki-image.js';
+import { escapeText, hydrateImages, imageTag, occlusionStage } from './anki-view.js';
+
+const TYPE_SHORT = { mcq: 'TN', flip: 'Lật', occlusion: 'Ảnh' };
+const MIN_MASK = 1.5;
+
+function imageField(name, id, label, preview = true) {
+  return `<div class="anki-image-field" data-image-field="${name}">
+    <span class="anki-field-label">${label}</span>
+    ${id && preview ? `<div class="anki-image-preview">${imageTag(id, label)}</div>` : ''}
+    <div class="anki-image-actions"><label class="outline-btn anki-small-btn">${id ? 'Đổi ảnh' : 'Chọn ảnh'}<input type="file" accept="image/*" data-image-input="${name}" hidden></label>${id ? `<button type="button" class="anki-link-btn" data-image-remove="${name}">Bỏ ảnh</button>` : ''}<small data-image-status="${name}">hoặc dán ảnh (Ctrl+V)</small></div>
+  </div>`;
+}
+
+function cardForm(card, selectedMask) {
+  if (!card) return '<div class="anki-form-empty"><strong>Chưa chọn thẻ</strong><p>Bấm một dạng thẻ bên trái để thêm thẻ mới, hoặc chọn thẻ có sẵn để sửa.</p></div>';
+  const head = `<div class="anki-form-type"><span class="anki-type-dot is-${card.type}">${TYPE_SHORT[card.type]}</span><strong>${CARD_TYPE_LABELS[card.type]}</strong></div>`;
+  let body = '';
+  if (card.type === 'mcq') {
+    body = `<label class="anki-field"><span class="anki-field-label">Câu hỏi</span><textarea name="question" rows="3" maxlength="2000">${escapeText(card.question)}</textarea></label>
+      ${imageField('image', card.image, 'Ảnh kèm câu hỏi (tuỳ chọn)')}
+      <fieldset class="anki-choices"><legend class="anki-field-label">5 lựa chọn · chọn đáp án đúng</legend>${Array.from({ length: MCQ_CHOICES }, (_, index) => `<label class="anki-choice-row${card.correct === index ? ' is-correct' : ''}"><input type="radio" name="correct" value="${index}"${card.correct === index ? ' checked' : ''} aria-label="Đáp án đúng là ${CHOICE_LETTERS[index]}"><b>${CHOICE_LETTERS[index]}</b><input type="text" name="choice-${index}" maxlength="500" value="${escapeText(card.choices[index])}" aria-label="Lựa chọn ${CHOICE_LETTERS[index]}"></label>`).join('')}</fieldset>
+      <label class="anki-check"><input type="checkbox" name="keepOrder"${card.keepOrder ? ' checked' : ''}> Giữ nguyên thứ tự A–E khi học (ví dụ có lựa chọn "Tất cả đều đúng")</label>
+      <label class="anki-field"><span class="anki-field-label">Giải thích (tuỳ chọn)</span><textarea name="explanation" rows="2" maxlength="2000">${escapeText(card.explanation)}</textarea></label>`;
+  } else if (card.type === 'occlusion') {
+    body = `<label class="anki-field"><span class="anki-field-label">Tên ảnh (tuỳ chọn)</span><input type="text" name="title" maxlength="300" value="${escapeText(card.title)}" placeholder="Ví dụ: Xương vai mặt trước"></label>
+      ${card.image ? `<p class="anki-hint">Kéo chuột (hoặc ngón tay) trên ảnh để vẽ ô che. Kéo ô để dời, kéo góc dưới phải để chỉnh cỡ.</p>${occlusionStage(card, { editing: true, selected: selectedMask })}` : ''}
+      ${imageField('image', card.image, card.image ? 'Ảnh' : 'Ảnh cần che', false)}
+      ${card.masks.length ? `<ol class="occ-mask-list">${card.masks.map((mask, index) => `<li class="${mask.id === selectedMask ? 'is-selected' : ''}" data-mask-row="${mask.id}"><b>${index + 1}</b><input type="text" data-mask-label="${mask.id}" maxlength="200" value="${escapeText(mask.label)}" placeholder="Đáp án ô ${index + 1}" aria-label="Đáp án ô ${index + 1}"><button type="button" class="anki-link-btn" data-mask-remove="${mask.id}" aria-label="Xoá ô ${index + 1}">Xoá</button></li>`).join('')}</ol>` : ''}
+      <label class="anki-field"><span class="anki-field-label">Khi học</span><select name="mode"><option value="all"${card.mode === 'all' ? ' selected' : ''}>Che hết, hỏi từng ô</option><option value="one"${card.mode === 'one' ? ' selected' : ''}>Chỉ che ô đang hỏi</option></select></label>`;
+  } else {
+    body = `<label class="anki-field"><span class="anki-field-label">Mặt trước</span><textarea name="front" rows="3" maxlength="2000">${escapeText(card.front)}</textarea></label>
+      ${imageField('frontImage', card.frontImage, 'Ảnh mặt trước (tuỳ chọn)')}
+      <label class="anki-field"><span class="anki-field-label">Mặt sau</span><textarea name="back" rows="3" maxlength="2000">${escapeText(card.back)}</textarea></label>
+      ${imageField('backImage', card.backImage, 'Ảnh mặt sau (tuỳ chọn)')}
+      <label class="anki-check"><input type="checkbox" name="reverse"${card.reverse ? ' checked' : ''}> Tạo thêm thẻ đảo chiều (hỏi mặt sau, trả lời mặt trước)</label>`;
+  }
+  return `${head}${body}<p class="anki-form-error" data-anki-error role="alert"></p>
+    <div class="anki-form-actions"><button type="button" class="outline-btn" data-anki-delete>Xoá thẻ</button><button type="submit" class="primary-btn">Lưu thẻ</button></div>`;
+}
+
+export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', onClose = () => {} }) {
+  document.querySelector('[data-anki-editor]')?.remove();
+  const state = { cards: [], status: 'draft', selected: '', draft: null, dirty: false, busy: false, mask: '', loaded: false, message: '' };
+  document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor anki-editor" role="dialog" aria-modal="true" aria-labelledby="anki-editor-title" data-anki-editor><section class="anki-editor-panel"><p class="anki-loading">Đang mở bộ thẻ…</p></section></div>`);
+  const root = document.body.lastElementChild;
+  const panel = root.querySelector('.anki-editor-panel');
+  document.body.classList.add('modal-open');
+
+  const close = () => {
+    if (state.dirty && !confirm('Thẻ đang sửa chưa được lưu. Đóng luôn?')) return;
+    root.remove();
+    document.removeEventListener('paste', onPaste);
+    document.removeEventListener('keydown', onKey);
+    if (!document.querySelector('.drive-editor')) document.body.classList.remove('modal-open');
+    onClose();
+  };
+  const setError = message => { const target = panel.querySelector('[data-anki-error]'); if (target) target.textContent = message; };
+  const setStatus = message => { state.message = message; const target = panel.querySelector('[data-anki-message]'); if (target) target.textContent = message; };
+
+  const draw = () => {
+    const count = state.cards.length;
+    const items = deckItemIds(state.cards).length;
+    const published = state.status === 'published';
+    panel.innerHTML = `<header class="anki-editor-head">
+        <div><span class="eyebrow ink">Bộ thẻ Anki · <span class="anki-status-chip is-${state.status}">${published ? 'Đã đăng' : 'Nháp'}</span></span><h2 id="anki-editor-title">Buổi ${escapeText(meta.number)} · ${escapeText(meta.title || 'Chưa có tên bài giảng')}</h2><p>${escapeText(meta.label || '')}</p></div>
+        <button type="button" class="anki-close" data-anki-close aria-label="Đóng">×</button>
+      </header>
+      <div class="anki-editor-body">
+        <aside class="anki-card-list" aria-label="Danh sách thẻ">
+          ${count ? `<ol>${state.cards.map((card, index) => `<li><button type="button" data-anki-select="${card.id}" class="${card.id === state.selected ? 'is-current' : ''}"><span class="anki-card-number">${index + 1}</span><span class="anki-type-dot is-${card.type}">${TYPE_SHORT[card.type]}</span><span class="anki-card-preview">${escapeText(cardPreview(card))}</span></button></li>`).join('')}</ol>` : '<p class="anki-list-empty">Chưa có thẻ nào.</p>'}
+          ${state.draft && !state.cards.some(card => card.id === state.draft.id) ? `<p class="anki-list-new"><span class="anki-type-dot is-${state.draft.type}">${TYPE_SHORT[state.draft.type]}</span> Thẻ mới (chưa lưu)</p>` : ''}
+          <div class="anki-add-row" aria-label="Thêm thẻ">${Object.entries(CARD_TYPE_LABELS).map(([type, label]) => `<button type="button" class="anki-add-btn is-${type}" data-anki-add="${type}">+ ${label}</button>`).join('')}</div>
+        </aside>
+        <form class="anki-card-form" data-anki-form novalidate>${cardForm(state.draft, state.mask)}</form>
+      </div>
+      <footer class="anki-editor-foot">
+        <span>${count} thẻ · ${items} câu hỏi${legacyUrl ? ` · <a href="${escapeText(legacyUrl)}" target="_blank" rel="noopener noreferrer">File Anki gốc</a>` : ''}</span>
+        <span class="anki-message" data-anki-message role="status">${escapeText(state.message)}</span>
+        <button type="button" class="${published ? 'outline-btn' : 'primary-btn'}" data-anki-publish${state.busy ? ' disabled' : ''}>${published ? 'Ẩn khỏi Member' : 'Đăng cho Member'}</button>
+      </footer>`;
+    hydrateImages(panel);
+    bindStage();
+  };
+
+  const readForm = () => {
+    const form = panel.querySelector('[data-anki-form]');
+    const card = state.draft;
+    if (!form || !card) return;
+    const value = name => form.elements[name]?.value ?? '';
+    if (card.type === 'mcq') {
+      card.question = value('question');
+      card.choices = Array.from({ length: MCQ_CHOICES }, (_, index) => value(`choice-${index}`));
+      card.correct = Number(form.querySelector('input[name="correct"]:checked')?.value || 0);
+      card.keepOrder = form.elements.keepOrder?.checked === true;
+      card.explanation = value('explanation');
+    } else if (card.type === 'occlusion') {
+      card.title = value('title');
+      card.mode = value('mode') === 'one' ? 'one' : 'all';
+      form.querySelectorAll('[data-mask-label]').forEach(input => { const mask = card.masks.find(item => item.id === input.dataset.maskLabel); if (mask) mask.label = input.value; });
+    } else {
+      card.front = value('front');
+      card.back = value('back');
+      card.reverse = form.elements.reverse?.checked === true;
+    }
+  };
+
+  const persist = async (cards, status, done) => {
+    // Chưa đọc được bộ thẻ thì không ghi, tránh đè mất thẻ đang có.
+    if (state.loadFailed) { setError('Chưa đọc được bộ thẻ nên chưa lưu được. Đóng rồi mở lại.'); return false; }
+    state.busy = true;
+    setStatus('Đang lưu…');
+    try {
+      const deck = await saveDeck(deckId, meta, cards, status, uid);
+      state.cards = deck.cards; state.status = deck.status;
+      state.busy = false;
+      done?.();
+      setStatus(status === 'published' ? 'Đã lưu · Member học được ngay.' : 'Đã lưu bản nháp.');
+      draw();
+      return true;
+    } catch {
+      state.busy = false;
+      setStatus('');
+      setError('Không lưu được. Kiểm tra mạng rồi thử lại.');
+      const publish = panel.querySelector('[data-anki-publish]');
+      if (publish) publish.disabled = false;
+      return false;
+    }
+  };
+
+  const selectCard = card => {
+    if (state.dirty && !confirm('Thẻ đang sửa chưa được lưu. Bỏ thay đổi?')) return;
+    state.draft = card ? structuredClone(card) : null;
+    state.selected = card?.id || '';
+    state.dirty = false; state.mask = '';
+    draw();
+    panel.querySelector('[data-anki-form] textarea, [data-anki-form] input[type="text"]')?.focus();
+  };
+
+  const addImage = async (name, file) => {
+    const status = panel.querySelector(`[data-image-status="${name}"]`);
+    try {
+      if (status) status.textContent = 'Đang nén ảnh…';
+      const compressed = await compressImage(file);
+      if (status) status.textContent = `Đang tải lên (${Math.round(compressed.dataUrl.length * 0.75 / 1024)} KB)…`;
+      const id = await uploadImage(compressed, deckId, uid);
+      readForm();
+      state.draft[name] = id;
+      if (state.draft.type === 'occlusion' && name === 'image') state.draft.masks = [];
+      state.dirty = true;
+      draw();
+    } catch (error) {
+      if (status) status.textContent = error?.message?.startsWith('Ảnh') || error?.message?.startsWith('Chỉ') || error?.message?.startsWith('Không đọc') ? error.message : 'Không tải được ảnh. Thử lại.';
+    }
+  };
+
+  // Vẽ / dời / chỉnh cỡ ô che trên ảnh, toạ độ theo % để co giãn theo màn hình.
+  function bindStage() {
+    const stage = panel.querySelector('[data-occ-stage].is-editing');
+    if (!stage || state.draft?.type !== 'occlusion') return;
+    const point = event => {
+      const box = stage.getBoundingClientRect();
+      return { x: Math.min(100, Math.max(0, (event.clientX - box.left) / box.width * 100)), y: Math.min(100, Math.max(0, (event.clientY - box.top) / box.height * 100)) };
+    };
+    let action = null;
+    stage.addEventListener('pointerdown', event => {
+      if (event.button > 0) return;
+      event.preventDefault();
+      readForm();
+      const start = point(event);
+      const handle = event.target.closest('[data-mask-handle]');
+      const maskEl = event.target.closest('[data-mask-id]');
+      if (handle) {
+        const mask = state.draft.masks.find(item => item.id === handle.dataset.maskHandle);
+        action = { kind: 'resize', mask, start, origin: { ...mask } };
+      } else if (maskEl) {
+        const mask = state.draft.masks.find(item => item.id === maskEl.dataset.maskId);
+        action = { kind: 'move', mask, start, origin: { ...mask } };
+      } else {
+        const mask = { id: `m${Date.now().toString(36).slice(-5)}`, x: start.x, y: start.y, w: 0, h: 0, label: '' };
+        state.draft.masks.push(mask);
+        action = { kind: 'draw', mask, start, origin: { ...mask } };
+      }
+      state.mask = action.mask.id;
+      stage.setPointerCapture(event.pointerId);
+      stage.querySelectorAll('.occ-mask').forEach(item => item.classList.toggle('is-selected', item.dataset.maskId === state.mask));
+    });
+    stage.addEventListener('pointermove', event => {
+      if (!action) return;
+      const now = point(event);
+      const { mask, start, origin } = action;
+      if (action.kind === 'draw') {
+        mask.x = Math.min(start.x, now.x); mask.y = Math.min(start.y, now.y);
+        mask.w = Math.abs(now.x - start.x); mask.h = Math.abs(now.y - start.y);
+      } else if (action.kind === 'move') {
+        mask.x = Math.min(100 - origin.w, Math.max(0, origin.x + now.x - start.x));
+        mask.y = Math.min(100 - origin.h, Math.max(0, origin.y + now.y - start.y));
+      } else {
+        mask.w = Math.max(MIN_MASK, Math.min(100 - origin.x, origin.w + now.x - start.x));
+        mask.h = Math.max(MIN_MASK, Math.min(100 - origin.y, origin.h + now.y - start.y));
+      }
+      let element = stage.querySelector(`[data-mask-id="${mask.id}"]`);
+      if (!element) {
+        stage.insertAdjacentHTML('beforeend', `<div class="occ-mask is-editing is-selected" data-mask-id="${mask.id}"><span>${state.draft.masks.length}</span><i class="occ-handle" data-mask-handle="${mask.id}" aria-hidden="true"></i></div>`);
+        element = stage.lastElementChild;
+      }
+      element.style.cssText = `left:${mask.x}%;top:${mask.y}%;width:${mask.w}%;height:${mask.h}%`;
+    });
+    const finish = () => {
+      if (!action) return;
+      const { mask, kind } = action;
+      action = null;
+      if (kind === 'draw' && (mask.w < MIN_MASK || mask.h < MIN_MASK)) {
+        state.draft.masks = state.draft.masks.filter(item => item.id !== mask.id);
+        state.mask = '';
+      }
+      state.dirty = true;
+      draw();
+      if (kind === 'draw' && state.mask) panel.querySelector(`[data-mask-label="${state.mask}"]`)?.focus();
+    };
+    stage.addEventListener('pointerup', finish);
+    stage.addEventListener('pointercancel', finish);
+  }
+
+  panel.addEventListener('click', async event => {
+    const target = event.target;
+    if (target.closest('[data-anki-close]')) return close();
+    const add = target.closest('[data-anki-add]');
+    if (add) return selectCard(emptyCard(add.dataset.ankiAdd));
+    const select = target.closest('[data-anki-select]');
+    if (select) return selectCard(state.cards.find(card => card.id === select.dataset.ankiSelect));
+    const removeImage = target.closest('[data-image-remove]');
+    if (removeImage) { readForm(); state.draft[removeImage.dataset.imageRemove] = ''; if (state.draft.type === 'occlusion') state.draft.masks = []; state.dirty = true; return draw(); }
+    const removeMask = target.closest('[data-mask-remove]');
+    if (removeMask) { readForm(); state.draft.masks = state.draft.masks.filter(mask => mask.id !== removeMask.dataset.maskRemove); state.mask = ''; state.dirty = true; return draw(); }
+    const maskRow = target.closest('[data-mask-row]');
+    if (maskRow && !target.closest('button')) { state.mask = maskRow.dataset.maskRow; panel.querySelectorAll('.occ-mask').forEach(item => item.classList.toggle('is-selected', item.dataset.maskId === state.mask)); panel.querySelectorAll('[data-mask-row]').forEach(item => item.classList.toggle('is-selected', item === maskRow)); return; }
+    if (target.closest('[data-anki-delete]')) {
+      if (!state.draft) return;
+      const saved = state.cards.some(card => card.id === state.draft.id);
+      if (!saved) { state.dirty = false; return selectCard(null); }
+      if (!confirm('Xoá thẻ này khỏi bộ thẻ?')) return;
+      const cards = state.cards.filter(card => card.id !== state.draft.id);
+      await persist(cards, state.status, () => { state.draft = null; state.selected = ''; state.dirty = false; });
+      return;
+    }
+    if (target.closest('[data-anki-publish]')) {
+      if (state.busy) return;
+      const next = state.status === 'published' ? 'draft' : 'published';
+      if (next === 'published' && !state.cards.length) { setStatus('Thêm và lưu ít nhất một thẻ trước khi đăng.'); return; }
+      if (state.dirty) { setStatus('Lưu thẻ đang sửa trước đã.'); return; }
+      target.closest('[data-anki-publish]').disabled = true;
+      await persist(state.cards, next);
+    }
+  });
+  panel.addEventListener('input', event => {
+    if (!event.target.closest('[data-anki-form]')) return;
+    state.dirty = true;
+    if (event.target.name === 'correct') { readForm(); panel.querySelectorAll('.anki-choice-row').forEach((row, index) => row.classList.toggle('is-correct', index === state.draft.correct)); }
+  });
+  panel.addEventListener('change', event => {
+    const input = event.target.closest('[data-image-input]');
+    if (input?.files?.[0]) addImage(input.dataset.imageInput, input.files[0]);
+  });
+  panel.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!state.draft || state.busy) return;
+    readForm();
+    const card = normalizeCard(state.draft);
+    const problem = validateCard(card);
+    if (problem) return setError(problem);
+    const index = state.cards.findIndex(item => item.id === card.id);
+    const cards = index >= 0 ? state.cards.map(item => item.id === card.id ? card : item) : [...state.cards, card];
+    await persist(cards, state.status, () => { state.draft = structuredClone(card); state.selected = card.id; state.dirty = false; });
+  });
+  const onPaste = event => {
+    if (!state.draft || !root.isConnected) return;
+    const file = [...(event.clipboardData?.files || [])].find(item => item.type.startsWith('image/'));
+    if (!file) return;
+    event.preventDefault();
+    const name = state.draft.type === 'flip' ? (document.activeElement?.name === 'back' ? 'backImage' : 'frontImage') : 'image';
+    addImage(name, file);
+  };
+  const onKey = event => {
+    if (event.key === 'Escape') { event.preventDefault(); close(); return; }
+    if ((event.key === 'Delete' || event.key === 'Backspace') && state.mask && state.draft?.type === 'occlusion' && !event.target.closest('input, textarea, select')) {
+      event.preventDefault(); readForm();
+      state.draft.masks = state.draft.masks.filter(mask => mask.id !== state.mask); state.mask = ''; state.dirty = true; draw();
+    }
+  };
+  document.addEventListener('paste', onPaste);
+  document.addEventListener('keydown', onKey);
+  root.addEventListener('click', event => { if (event.target === root) close(); });
+
+  try {
+    const deck = await loadDeckForEdit(deckId);
+    state.cards = deck?.cards || [];
+    state.status = deck?.status || 'draft';
+  } catch {
+    state.loadFailed = true;
+    state.message = 'Không đọc được bộ thẻ. Kiểm tra mạng rồi mở lại.';
+  }
+  state.loaded = true;
+  if (!root.isConnected) return;
+  draw();
+}

@@ -306,6 +306,39 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Anki trên web: Admin/Mod soạn thẻ; Member/Mod/Admin học. User, Guest không đọc được.
+    //   shared/ankiIndex — mục lục bộ thẻ · ankiDecks — cả bộ thẻ của một buổi · ankiImages — ảnh đã nén.
+    // Tiến độ học nằm ở users/{uid}/ankiProgress, đã được luật users/{uid}/... bên trên bảo vệ.
+    function canEditAnki() { return isAdmin() || isMod(); }
+    function canStudyAnki() { return isAdmin() || isMod() || isMember(); }
+    function validAnkiDeck(data) {
+      return data.keys().hasOnly(['courseId', 'lecturerId', 'slug', 'number', 'date', 'title', 'status', 'version', 'cards', 'updatedAt', 'updatedBy'])
+        && data.courseId is string && data.lecturerId is string && data.slug is string
+        && data.status in ['draft', 'published']
+        && data.version is int
+        && data.cards is list && data.cards.size() <= 1000;
+    }
+    match /shared/ankiIndex {
+      allow read: if canStudyAnki();
+      allow write: if canEditAnki() && request.resource.data.decks is map;
+    }
+    match /ankiDecks/{deckId} {
+      allow get: if canEditAnki() || (isMember() && resource.data.status == 'published');
+      allow list: if canEditAnki();
+      allow create, update: if canEditAnki() && validAnkiDeck(request.resource.data);
+      allow delete: if canEditAnki();
+    }
+    match /ankiImages/{imageId} {
+      allow get: if canStudyAnki();
+      allow list: if isAdmin();
+      allow create: if canEditAnki()
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 1000000
+        && request.resource.data.data.matches('^data:image/(webp|jpeg|png);base64,.*');
+      allow update: if false;
+      allow delete: if canEditAnki();
+    }
+
     match /{document=**} { allow read, write: if false; }
   }
 }

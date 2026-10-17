@@ -52,6 +52,18 @@ export function mergeTitles(existing = {}, incoming = {}) {
   return next;
 }
 
+// Bộ thẻ Anki: chỉ lấy bộ chưa có hoặc có số phiên bản lớn hơn bản đang có. Trả về các bộ cần ghi.
+export function mergeAnkiDecks(existing = {}, incoming = {}) {
+  const result = {};
+  for (const [deckId, deck] of Object.entries(isObject(incoming) ? incoming : {})) {
+    if (!/^[A-Za-z0-9_-]+$/.test(deckId) || !isObject(deck) || !Array.isArray(deck.cards) || !deck.courseId || !deck.lecturerId || !deck.slug) continue;
+    const current = isObject(existing) ? existing[deckId] : null;
+    if (current && (Number(current.version) || 0) >= (Number(deck.version) || 0)) continue;
+    result[deckId] = deck;
+  }
+  return result;
+}
+
 export function validateBackup(value) {
   if (!isObject(value) || value.kind !== BACKUP_KIND || !isObject(value.data)) throw new Error('File này không phải file sao lưu của My Home.');
   if (Number(value.format) > BACKUP_FORMAT) throw new Error('File sao lưu được tạo từ phiên bản mới hơn, hãy cập nhật web trước.');
@@ -74,6 +86,8 @@ export function summarizeBackup(backup) {
     published,
     planTitles,
     lessons: (data.member?.lessons || []).length,
-    memberTitles: Object.keys(data.member?.titles || {}).length
+    memberTitles: Object.keys(data.member?.titles || {}).length,
+    ankiDecks: Object.keys(data.ankiDecks || {}).length,
+    ankiCards: Object.values(data.ankiDecks || {}).reduce((total, deck) => total + (Array.isArray(deck?.cards) ? deck.cards.length : 0), 0)
   };
 }

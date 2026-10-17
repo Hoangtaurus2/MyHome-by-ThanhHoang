@@ -3,6 +3,26 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.0',
+    date: '2026-10-17',
+    title: 'Anki ngay trên web: soạn thẻ và học trong Phòng học',
+    status: 'local',
+    changes: {
+      added: [
+        'Nút Anki của từng buổi học giờ là bộ thẻ của buổi đó. Admin/Mod bấm vào để soạn thẻ theo 3 dạng: trắc nghiệm 5 lựa chọn, thẻ lật (có thể tạo thêm chiều ngược) và che ảnh (kéo chuột vẽ ô che trên ảnh, mỗi ô là một câu hỏi).',
+        'Bộ thẻ có Nháp / Đã đăng: Member chỉ thấy và học bộ thẻ đã đăng. User, Guest vẫn thấy biểu tượng, bấm vào báo chỉ dành cho Member.',
+        'Phòng học: mỗi buổi có bộ thẻ hiện dưới tên giảng viên, các cột Mới / Đang học / Đến hạn là số thật. Bấm tên bộ thẻ (hoặc học phần, giảng viên để học gộp) → Học ngay.',
+        'Học như Anki: 4 nút Lại / Khó / Được / Dễ kèm thời gian ôn lại, lịch ôn tự tính (SM-2), 20 thẻ mới mỗi ngày cho mỗi bộ, có nút Học thêm 20 thẻ mới. Phím tắt: Space hiện đáp án, 1–4 đánh giá, 1–5 hoặc A–E chọn đáp án trắc nghiệm.',
+        'Member bấm Anki ở Thư viện là vào thẳng bộ thẻ trong Phòng học; nút Anki lớn cạnh tên giảng viên mở mọi bộ thẻ của giảng viên đó.',
+        'Sao lưu dữ liệu có thêm bộ thẻ Anki và ảnh (khôi phục chỉ ghi bộ thẻ mới hơn, không xoá gì).'
+      ],
+      improved: [
+        'Tiết kiệm lượt đọc/ghi Firebase: cả bộ thẻ nằm trong 1 tài liệu, nhớ trên máy và chỉ tải lại khi có sửa; tiến độ học gom lại rồi lưu một lần (khi học xong, rời trang hoặc mỗi 50 thẻ); ảnh nén còn khoảng 100–200 KB và mỗi máy chỉ tải một lần.',
+        'Lịch học (ô màu theo ngày) và tiến độ lưu theo tài khoản, học trên điện thoại hay máy tính đều cộng chung.'
+      ]
+    }
+  },
+  {
     version: '0.4.4',
     date: '2026-10-16',
     title: 'Mở đúng vị trí giảng viên từ lịch',

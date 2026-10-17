@@ -170,6 +170,40 @@ try {
   await assertFails(setDoc(doc(adminDb, 'functionRequests/client-write'), { status: 'completed' }));
   await assertFails(setDoc(doc(adminDb, 'rateLimits/client-write'), { count: 0 }));
 
+  // Anki trên web: Admin/Mod soạn; Member chỉ đọc bộ thẻ đã đăng; User/Guest không đọc được gì.
+  const deck = (status = 'published') => ({
+    courseId: 'rh3002', lecturerId: 'rh3002-gv-1', slug: '20260926-0730', number: 3, date: '2026-09-26',
+    title: 'Phức hợp vai', status, version: 1, cards: [{ id: 'card1', type: 'flip', front: 'A', back: 'B' }], updatedBy: 'x'
+  });
+  await seed('ankiDecks/published', deck('published'));
+  await seed('ankiDecks/draft', deck('draft'));
+  await seed('shared/ankiIndex', { decks: {} });
+  await seed('ankiImages/img_seeded', { data: 'data:image/webp;base64,AAAA', width: 1, height: 1 });
+  await assertSucceeds(getDoc(doc(auth('member-1'), 'ankiDecks/published')));
+  await assertFails(getDoc(doc(auth('member-1'), 'ankiDecks/draft')));
+  await assertSucceeds(getDoc(doc(auth('mod-1'), 'ankiDecks/draft')));
+  await assertFails(getDoc(doc(auth('user-active'), 'ankiDecks/published')));
+  await assertFails(getDoc(doc(guest(), 'ankiDecks/published')));
+  await assertSucceeds(getDoc(doc(auth('member-1'), 'shared/ankiIndex')));
+  await assertFails(getDoc(doc(auth('user-active'), 'shared/ankiIndex')));
+  await assertFails(getDoc(doc(guest(), 'shared/ankiIndex')));
+  await assertSucceeds(getDoc(doc(auth('member-1'), 'ankiImages/img_seeded')));
+  await assertFails(getDoc(doc(auth('user-active'), 'ankiImages/img_seeded')));
+  await assertFails(setDoc(doc(auth('member-1'), 'ankiDecks/member-write'), deck()));
+  await assertSucceeds(setDoc(doc(auth('mod-1'), 'ankiDecks/mod-write'), deck('draft')));
+  await assertSucceeds(setDoc(doc(adminDb, 'ankiDecks/admin-write'), deck()));
+  await assertFails(setDoc(doc(adminDb, 'ankiDecks/bad-status'), { ...deck(), status: 'secret' }));
+  await assertFails(setDoc(doc(adminDb, 'ankiDecks/extra-field'), { ...deck(), owner: 'x' }));
+  await assertFails(setDoc(doc(auth('member-1'), 'shared/ankiIndex'), { decks: {} }));
+  await assertSucceeds(setDoc(doc(auth('mod-1'), 'shared/ankiIndex'), { decks: { a: { status: 'draft' } } }));
+  await assertSucceeds(setDoc(doc(auth('mod-1'), 'ankiImages/img_mod'), { data: 'data:image/webp;base64,AAAA', width: 1, height: 1 }));
+  await assertFails(setDoc(doc(auth('mod-1'), 'ankiImages/img_bad'), { data: 'javascript:alert(1)', width: 1, height: 1 }));
+  await assertFails(setDoc(doc(auth('member-1'), 'ankiImages/img_member'), { data: 'data:image/webp;base64,AAAA', width: 1, height: 1 }));
+  await assertFails(updateDoc(doc(auth('mod-1'), 'ankiImages/img_mod'), { width: 2 }));
+  // Tiến độ học: chỉ chủ tài khoản (và Admin).
+  await assertSucceeds(setDoc(doc(auth('member-1'), 'users/member-1/ankiProgress/rh3002__rh3002-gv-1'), { decks: { s: { card1: { s: 'l' } } } }));
+  await assertFails(getDoc(doc(auth('mod-1'), 'users/member-1/ankiProgress/rh3002__rh3002-gv-1')));
+
   assert.ok(true);
   console.log('PASS Firestore Rules behavior matrix');
 } finally {

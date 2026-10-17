@@ -1,7 +1,7 @@
 // Sao lưu / khôi phục dữ liệu chung (chỉ Admin gốc): link tài liệu, giảng viên, chương trình học,
-// sự kiện lịch chung, danh sách buổi học, và lịch HIU + tên bài giảng của tài khoản Member thử nghiệm.
+// sự kiện lịch chung, danh sách buổi học, bộ thẻ Anki (kèm ảnh), và lịch HIU + tên bài giảng của tài khoản Member thử nghiệm.
 // Khôi phục = gộp vào dữ liệu đang có, không xoá gì.
-import { doc, getDoc, runTransaction, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, runTransaction, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db, firebaseProjectId } from '../firebase.js';
 import { updateDriveLinks, updateLecturerProfiles } from './cloud-store.js';
 import { findAdminMemberUid } from './lesson-plans.js';
@@ -9,7 +9,8 @@ import { findOrCreateTestChild } from './managed-accounts.js';
 import { testAccountName } from './account-display.js';
 import { isValidCurriculum } from './curriculum-store.js';
 import { CURRENT_VERSION } from '../data/changelog.js';
-import { BACKUP_FORMAT, BACKUP_KIND, mergeEvents, mergeLessons, mergeLinks, mergePlans, mergeProfiles, mergeTitles, summarizeBackup, validateBackup } from './backup-merge.js';
+import { deckItemIds, normalizeCard } from './anki-cards.js';
+import { BACKUP_FORMAT, BACKUP_KIND, mergeAnkiDecks, mergeEvents, mergeLessons, mergeLinks, mergePlans, mergeProfiles, mergeTitles, summarizeBackup, validateBackup } from './backup-merge.js';
 
 const ref = (...path) => doc(db, ...path);
 const read = async (...path) => { const snapshot = await getDoc(ref(...path)); return snapshot.exists() ? snapshot.data() : null; };
@@ -21,6 +22,9 @@ export async function exportBackup(rootAccount) {
   ]);
   const memberUid = rootAccount?.uid ? await findAdminMemberUid(rootAccount.uid, testAccountName(rootAccount, 'member')) : '';
   const [timetable, titles] = memberUid ? await Promise.all([read('users', memberUid, 'timetable', 'hiu'), read('users', memberUid, 'timetable', 'lessonTitles')]) : [null, null];
+  const [deckDocs, imageDocs] = await Promise.all([getDocs(collection(db, 'ankiDecks')), getDocs(collection(db, 'ankiImages'))]);
+  const ankiDecks = Object.fromEntries(deckDocs.docs.map(item => { const { updatedAt, ...deck } = item.data(); return [item.id, deck]; }));
+  const ankiImages = Object.fromEntries(imageDocs.docs.map(item => { const { data, width, height, deckId } = item.data(); return [item.id, { data, width, height, deckId: deckId || '' }]; }));
   return {
     kind: BACKUP_KIND,
     format: BACKUP_FORMAT,
@@ -36,7 +40,9 @@ export async function exportBackup(rootAccount) {
       calendarEvents: events?.events || [],
       lessonPlans: publicPlans?.plans || {},
       lessonPlansAdmin: adminPlans?.plans || {},
-      member: { lessons: timetable?.lessons || [], scrapedAt: timetable?.scrapedAt || '', titles: titles?.titles || {} }
+      member: { lessons: timetable?.lessons || [], scrapedAt: timetable?.scrapedAt || '', titles: titles?.titles || {} },
+      ankiDecks,
+      ankiImages
     }
   };
 }
@@ -68,6 +74,25 @@ export async function importBackup(rawBackup, rootAccount) {
       transaction.set(ref('shared', docId), { plans: mergePlans(snapshot.data()?.plans, incoming), updatedAt: serverTimestamp() });
     });
     steps.push(docId === 'lessonPlans' ? 'Danh sách buổi học đã đăng' : 'Danh sách buổi học (bản Admin)');
+  }
+  // Anki: ảnh chỉ thêm khi chưa có; bộ thẻ chỉ ghi khi bản trong file mới hơn (hoặc chưa có).
+  const images = Object.entries(data.ankiImages || {}).filter(([id, image]) => /^img_[A-Za-z0-9]+$/.test(id) && /^data:image\/(webp|jpeg|png);base64,/.test(image?.data || ''));
+  for (const [id, image] of images) {
+    if (await read('ankiImages', id)) continue;
+    await setDoc(ref('ankiImages', id), { data: image.data, width: Number(image.width) || 0, height: Number(image.height) || 0, deckId: String(image.deckId || ''), createdBy: rootAccount?.uid || '', createdAt: serverTimestamp() });
+  }
+  if (images.length) steps.push('Ảnh Anki');
+  const incomingDecks = Object.entries(data.ankiDecks || {});
+  if (incomingDecks.length) {
+    const currentDecks = Object.fromEntries((await getDocs(collection(db, 'ankiDecks'))).docs.map(item => [item.id, item.data()]));
+    const toWrite = mergeAnkiDecks(currentDecks, Object.fromEntries(incomingDecks));
+    for (const [deckId, deck] of Object.entries(toWrite)) {
+      const cards = deck.cards.map(normalizeCard);
+      const info = { courseId: deck.courseId, lecturerId: deck.lecturerId, slug: deck.slug, number: Number(deck.number) || 0, date: String(deck.date || ''), title: String(deck.title || ''), status: deck.status === 'published' ? 'published' : 'draft', version: Number(deck.version) || 1 };
+      await setDoc(ref('ankiDecks', deckId), { ...info, cards, updatedAt: serverTimestamp(), updatedBy: rootAccount?.uid || '' });
+      await setDoc(ref('shared', 'ankiIndex'), { decks: { [deckId]: { ...info, cards: cards.length, itemIds: deckItemIds(cards), updatedAt: new Date().toISOString() } }, updatedAt: serverTimestamp() }, { merge: true });
+    }
+    steps.push(`Bộ thẻ Anki (${Object.keys(toWrite).length} bộ mới hơn)`);
   }
   const member = data.member;
   if (rootAccount?.uid && (member?.lessons?.length || Object.keys(member?.titles || {}).length)) {
