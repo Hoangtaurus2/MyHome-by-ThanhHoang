@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { eventsOn, lessonsOn, monthGrid, parseHiuTimetable, toIsoDate, upcomingExams, vnHolidays } from '../src/modules/calendar-data.js';
+import { eventsOn, lessonsOn, monthGrid, parseHiuTimetable, scanAgoText, toIsoDate, upcomingExams, vnHolidays } from '../src/modules/calendar-data.js';
 
 // Lưới tháng bắt đầu Thứ 2
 const oct = monthGrid(2026, 9); // tháng 10/2026, 1/10 là Thứ 5
@@ -50,11 +50,13 @@ console.log('PASS calendar data');
 // Phòng khách: lịch riêng chỉ cho Member, lịch chung cho mọi người
 import { readFileSync } from 'node:fs';
 const living = readFileSync(new URL('../src/modules/living-room.js', import.meta.url), 'utf8');
+const store = readFileSync(new URL('../src/modules/calendar-store.js', import.meta.url), 'utf8');
 assert.match(living, /const hasPersonalTimetable = account => account\?\.role === 'member'/);
 assert.match(living, /subscribeCommonEvents/);
 assert.match(living, /member \? subscribePersonalTimetable/);
 assert.match(living, /data-calendar-grid/);
-assert.match(living, /id="daily-note"/, 'giữ phần ghi chú');
+assert.match(living, /<h3>Ghi chú<\/h3><\/header>\s*<div class="note-list" data-note-list>/, 'Ghi chú gọn: chỉ tiêu đề Ghi chú');
+assert.doesNotMatch(living, /Ghi nhanh|Note hôm nay|Đã lưu/);
 assert.match(living, /Chưa có lịch thi/);
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 assert.match(rules, /match \/shared\/calendarEvents \{\s*allow read: if true;\s*allow write: if isAdmin\(\);/s);
@@ -64,14 +66,80 @@ console.log('PASS living room calendar wiring');
 assert.doesNotMatch(living, /schedule-panel|Lịch trong ngày|Timeline/, 'đã bỏ khung Timeline');
 console.log('PASS timeline removed');
 assert.doesNotMatch(living, /Lịch học'|Dữ liệu HIU cập nhật lúc/);
-assert.match(living, /calendar-controls[\s\S]*data-month-today[\s\S]*data-hiu-update>Cập nhật</);
+assert.match(living, /data-month-label><\/h3>\s*<div class="calendar-toolbar"><div class="calendar-nav">[^\n]*data-month-today>Hôm nay<[^\n]*<div class="calendar-scan-row">/, 'Cập nhật nằm ngang hàng với Hôm nay');
+assert.match(living, /calendar-scan-row">[^\n]*data-hiu-update>Cập nhật<\/button>[^\n]*data-last-scan/, 'Cập nhật và giờ quét cùng một dòng');
+assert.match(living, /'vào lúc' : 'TKB quét lúc'/);
+// Deadline: buổi thi + buổi có sao, sửa/xoá được; nội dung tự thêm qua nhấp đôi.
+{
+  const lessons = [
+    { date: '2026-10-18', start: '07:30', subject: 'Đã qua', type: 'exam' },
+    { date: '2026-10-21', start: '13:00', subject: 'Giải phẫu', type: 'theory', room: '16.1' },
+    { date: '2026-10-30', start: '07:30', subject: 'Giải phẫu', type: 'exam', room: '16.1' },
+    { date: '2026-10-31', start: '07:30', subject: 'Sinh lý', type: 'exam', cancelled: true },
+    { date: '2026-11-02', start: '07:30', subject: 'Hoá sinh', type: 'exam' }
+  ];
+  const starKey = '2026-10-21|13:00|giải phẫu'; // khoá đánh dấu sao (lessonTitleKey)
+  assert.equal(deadlineKey(lessons[1]), `star|${starKey}`);
+  // Hai phòng thi cùng giờ vẫn là 2 deadline; buổi có sao trùng giờ thi thì chỉ hiện buổi thi.
+  const sameSlot = [{ date: '2026-10-30', start: '07:30', subject: 'GP', type: 'practical' }, { date: '2026-10-30', start: '07:30', subject: 'GP', type: 'exam', room: '16.1' }, { date: '2026-10-30', start: '07:30', subject: 'GP', type: 'exam', room: '16.3' }];
+  assert.deepEqual(upcomingDeadlines(sameSlot, '2026-10-19', { starred: { '2026-10-30|07:30|gp': true } }).map(item => item.room), ['16.1', '16.3']);
+  const list = upcomingDeadlines(lessons, '2026-10-19', { starred: { [starKey]: true }, edits: { [deadlineKey(lessons[4])]: { hidden: true }, [deadlineKey(lessons[2])]: { title: 'Thi GPCN', note: 'Mang thẻ SV' } } });
+  assert.deepEqual(list.map(item => [item.date, item.title, item.starred, item.note]), [['2026-10-21', 'Giải phẫu', true, ''], ['2026-10-30', 'Thi GPCN', false, 'Mang thẻ SV']]);
+  assert.equal(lessonKind({ type: 'extra' }), 'custom');
+  assert.equal(lessonKind({ type: 'exam' }), 'exam');
+}
+assert.match(living, /icon\('wrench', 17\)/, 'Deadline dùng nút cờ lê');
+assert.doesNotMatch(living, /icon\('chevron', 18\)/, 'bỏ mũi tên không có tác dụng');
+assert.match(living, /if \(double && showPersonal\) \{ openCustomDialog/);
+assert.match(store, /users', uid, 'timetable', 'custom'/);
+assert.match(living, /if \(admin\) findAdminMemberUid[\s\S]*subscribePersonalTimetable\(uid/, 'Admin thấy giờ quét của Member thử nghiệm');
+assert.match(living, /data-calendar-mode="common">Sự kiện</);
+assert.match(living, /data-calendar-mode="personal">Lịch học</);
+assert.match(living, /cancelled: 'Tạm ngưng', custom: 'Học thêm' \}/, 'Học thêm nằm sau Tạm ngưng');
+assert.match(living, /<\/div>\$\{wrench\}<\/div>`/, 'cờ lê buổi học nằm mép phải');
+assert.match(living, /const events = showPersonal \? \[\] : \[\.\.\.vnHolidays\(view\.year - 1\)[^\n]*view\.customEvents/, 'Sự kiện = ngày lễ lớn + sự kiện Admin thêm; Lịch học không có sự kiện');
+assert.match(living, /const shownLessons = showPersonal \? myLessons : \[\];/, 'Event không hiện lịch học');
+// Sửa buổi HIU: giữ bản sửa khi TKB như cũ; HIU đổi/bỏ buổi thì báo để chọn.
+{
+  const hiu = { date: '2026-11-05', start: '07:30', end: '', subject: 'Giải phẫu chức năng', type: 'exam', room: '16.3 (Cơ Sở 1)', teacher: '', session: 'morning' };
+  const key = lessonEditKey(hiu);
+  const mine = { base: pickLesson(hiu), value: { ...pickLesson(hiu), end: '09:00', room: '16.1 (Cơ Sở 1)' } };
+  let out = applyLessonEdits([hiu], { [key]: mine });
+  assert.equal(out.conflicts.length, 0);
+  assert.deepEqual([out.lessons[0].end, out.lessons[0].room, out.lessons[0].edited, out.lessons[0].titleKey], ['09:00', '16.1 (Cơ Sở 1)', true, '2026-11-05|07:30|giải phẫu chức năng'], 'TKB như cũ → dùng bản anh sửa');
+  out = applyLessonEdits([{ ...hiu, room: '16.2 (Cơ Sở 1)' }], { [key]: mine });
+  assert.equal(out.conflicts[0].kind, 'changed', 'HIU đổi phòng → báo');
+  assert.deepEqual(out.conflicts[0].changes.map(change => [change.field, change.from, change.to]), [['room', '16.3 (Cơ Sở 1)', '16.2 (Cơ Sở 1)']]);
+  assert.equal(out.lessons[0].conflict, true, 'chưa chọn thì hiện lịch HIU mới kèm cảnh báo');
+  out = applyLessonEdits([], { [key]: mine });
+  assert.deepEqual([out.conflicts[0].kind, out.lessons.length], ['missing', 0], 'HIU bỏ buổi → báo');
+  out = applyLessonEdits([], { [key]: { ...mine, detached: true } });
+  assert.deepEqual([out.conflicts.length, out.lessons[0].room], [0, '16.1 (Cơ Sở 1)'], 'anh chọn giữ → buổi riêng');
+  out = applyLessonEdits([hiu], { [key]: { ...mine, hidden: true } });
+  assert.equal(out.lessons[0].hidden, true, 'buổi ẩn vẫn trả về để hiện lại được');
+  assert.deepEqual(upcomingDeadlines(out.lessons.filter(item => !item.hidden), '2026-10-19'), []);
+}
+assert.match(living, /data-edit-lesson=/, 'buổi học có nút cờ lê');
+assert.match(living, /data-conflict-keep=[\s\S]*data-conflict-drop=/, 'báo khi HIU thay đổi để chọn');
+assert.equal(scanAgoText('2026-10-17T03:00:00', new Date('2026-10-19T11:00:00')), '17.10.2026 (2 ngày trước)');
+assert.equal(scanAgoText('2026-10-15T12:01:00', new Date('2026-10-19T11:40:00')), '15.10.2026 (4 ngày trước)', 'đếm theo ngày lịch');
+assert.equal(scanAgoText('2026-10-19T06:10:00', new Date('2026-10-19T11:00:00')), '19.10.2026 (4 giờ trước)');
+assert.equal(scanAgoText('2026-10-19T10:35:00', new Date('2026-10-19T11:00:00')), '19.10.2026 (25 phút trước)');
+assert.equal(scanAgoText(new Date('2026-10-19T10:59:40'), new Date('2026-10-19T11:00:00')), '19.10.2026 (vừa xong)');
+assert.equal(scanAgoText('', new Date()), '');
 console.log('PASS calendar header');
 // Gộp lịch: giữ tuần cũ, thay từ tuần vừa đọc
-import { hiuScanStart, mergeTimetable } from '../src/modules/calendar-data.js';
+import { applyLessonEdits, deadlineKey, hiuScanEnd, hiuScanStart, lessonEditKey, lessonKind, mergeTimetable, pickLesson, upcomingDeadlines } from '../src/modules/calendar-data.js';
 const oldLessons = [{ date: '2026-09-01', start: '07:30', subject: 'Cũ' }, { date: '2026-10-13', start: '07:30', subject: 'Sẽ bị thay' }];
 const newLessons = [{ date: '2026-10-15', start: '07:30', subject: 'Mới' }];
 assert.deepEqual(mergeTimetable(oldLessons, newLessons, '2026-10-12').map(item => item.subject), ['Cũ', 'Mới']);
 assert.equal(hiuScanStart({ weeks: [{ weekStart: '19/10/2026', lessons: [] }, { weekStart: '12/10/2026', lessons: [] }] }), '2026-10-12');
+assert.equal(hiuScanEnd({ weeks: [{ weekStart: '12/10/2026', weekEnd: '18/10/2026', lessons: [] }, { weekStart: '19/10/2026', weekEnd: '25/10/2026', lessons: [] }] }), '2026-10-25');
+assert.equal(hiuScanEnd({ weeks: [{ weekStart: '12/10/2026', lessons: [] }] }), '', 'file cũ không có weekEnd');
+// Quét dừng trước Tết: giữ các buổi sau Tết đã lưu từ lần quét trước.
+const saved = [{ date: '2026-10-05', start: '07:30', subject: 'Trước' }, { date: '2026-10-20', start: '07:30', subject: 'Trong cũ' }, { date: '2027-03-01', start: '07:30', subject: 'Sau Tết' }];
+assert.deepEqual(mergeTimetable(saved, [{ date: '2026-10-21', start: '07:30', subject: 'Trong mới' }], '2026-10-12', '2027-01-31').map(item => item.subject), ['Trước', 'Trong mới', 'Sau Tết']);
+assert.deepEqual(mergeTimetable(saved, [], '2026-10-12').map(item => item.subject), ['Trước'], 'không có ngày cuối thì thay hết như cũ');
 console.log('PASS merge timetable');
 assert.match(living, /await timetableLoaded;\s*const merged = mergeTimetable\(view\.lessons/);
 console.log('PASS wait for saved timetable before merge');

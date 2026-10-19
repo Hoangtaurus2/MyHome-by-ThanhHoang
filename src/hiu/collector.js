@@ -245,7 +245,7 @@ async function run() {
       weeks.push(week);
       progress(weeks);
       emptyRun = week.lessons.length ? 0 : emptyRun + 1;
-      if (emptyRun >= 2) break;
+      if (emptyRun >= 4) break; // đọc qua được kỳ nghỉ dài (Tết 2–3 tuần)
     }
     clickText('Hiện tại');
     var total = weeks.reduce(function (sum, week) { return sum + week.lessons.length; }, 0);

@@ -2,6 +2,8 @@
 //   Lịch chung: lưới tháng bắt đầu Thứ 2 + ngày lễ Việt Nam + sự kiện Admin thêm.
 //   Lịch riêng (chỉ Member): buổi học/thi lấy từ file thời khóa biểu HIU (timetable.json).
 
+import { lessonTitleKey } from './library-link.js';
+
 const pad = value => String(value).padStart(2, '0');
 export const toIsoDate = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 export const fromIsoDate = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -106,9 +108,17 @@ export function hiuScanStart(data) {
   return dates.length ? dates[0] : '';
 }
 
-// Giữ các buổi trước ngày startIso trong lịch đã lưu, thay toàn bộ từ startIso trở đi bằng lịch mới.
-export function mergeTimetable(existing, incoming, startIso) {
-  const kept = startIso ? (existing || []).filter(item => item.date < startIso) : [];
+// Ngày cuối của phần lịch vừa đọc (Chủ nhật của tuần cuối cùng trong file HIU); file cũ không có thì trả ''.
+export function hiuScanEnd(data) {
+  const weeks = Array.isArray(data?.weeks) ? data.weeks : [];
+  const ends = weeks.map(week => isoFromVn(week?.weekEnd)).filter(Boolean).sort();
+  return ends.length ? ends.at(-1) : '';
+}
+
+// Chỉ thay các buổi trong khoảng vừa đọc [startIso, endIso]; giữ nguyên các buổi trước và sau khoảng đó.
+// Không có endIso (file cũ) thì thay toàn bộ từ startIso trở đi như trước.
+export function mergeTimetable(existing, incoming, startIso, endIso = '') {
+  const kept = startIso ? (existing || []).filter(item => item.date < startIso || (endIso && item.date > endIso)) : [];
   return [...kept, ...(incoming || [])].sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`));
 }
 
@@ -131,8 +141,10 @@ export function sessionOf(item) {
 }
 
 // Loại hiển thị của một buổi (quyết định màu chấm): tạm ngưng / thi / lý thuyết / thực hành / trực tuyến.
-export const lessonKind = item => (item?.cancelled ? 'cancelled' : item?.type || 'theory');
-const KIND_PRIORITY = ['exam', 'practical', 'online', 'theory', 'cancelled'];
+// Nội dung tự thêm (học thêm, tăng tiết, sự kiện) dùng chung một màu "custom".
+export const CUSTOM_TYPES = ['extra', 'makeup', 'event'];
+export const lessonKind = item => (item?.cancelled ? 'cancelled' : CUSTOM_TYPES.includes(item?.type) ? 'custom' : item?.type || 'theory');
+const KIND_PRIORITY = ['exam', 'practical', 'online', 'custom', 'theory', 'cancelled'];
 
 // Chấm cho một ngày: mỗi ca (sáng/chiều/tối) một chấm, màu theo buổi quan trọng nhất trong ca đó.
 export function daySessionMarks(lessons, iso) {
@@ -145,7 +157,25 @@ export function daySessionMarks(lessons, iso) {
   return marks;
 }
 
-export const LESSON_TYPE_LABELS = { theory: 'Lý thuyết', practical: 'Thực hành', online: 'Trực tuyến', exam: 'Thi' };
+export const LESSON_TYPE_LABELS = { theory: 'Lý thuyết', practical: 'Thực hành', online: 'Trực tuyến', exam: 'Thi', extra: 'Học thêm', makeup: 'Tăng tiết', event: 'Sự kiện' };
+
+// Deadline: buổi thi + buổi học đã đánh dấu sao, từ hôm nay trở đi; edits[key] = { title, note, hidden } do tài khoản tự sửa.
+// Buổi có sao trùng giờ với một buổi thi cùng học phần thì chỉ hiện buổi thi.
+// Buổi anh đã sửa giữ khoá gốc (titleKey) để sao, tên bài và deadline không bị mất.
+export const slotKey = item => item.titleKey || lessonTitleKey(item);
+export const deadlineKey = item => item.type === 'exam' ? `exam|${slotKey(item)}|${item.room || ''}` : `star|${slotKey(item)}`;
+export function upcomingDeadlines(lessons, todayIso, { starred = {}, edits = {}, limit = 8 } = {}) {
+  const upcoming = (lessons || []).filter(item => !item.cancelled && item.date >= todayIso);
+  const examSlots = new Set(upcoming.filter(item => item.type === 'exam').map(slotKey));
+  const seen = new Set();
+  return upcoming
+    .filter(item => item.type === 'exam' || (starred[slotKey(item)] && !examSlots.has(slotKey(item))))
+    .map(item => ({ ...item, key: deadlineKey(item), starred: item.type !== 'exam' }))
+    .filter(item => { if (seen.has(item.key) || edits[item.key]?.hidden) return false; seen.add(item.key); return true; })
+    .sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`))
+    .slice(0, limit)
+    .map(item => ({ ...item, title: edits[item.key]?.title || item.subject, note: edits[item.key]?.note || '' }));
+}
 
 const lessonKey = item => `${item.date}|${item.start}|${item.subject}|${item.room}|${item.teacher}`;
 const normalizeName = value => String(value || '').trim().toLocaleLowerCase('vi');
@@ -166,4 +196,62 @@ export function lessonOrdinals(lessons) {
     ordinals.set(lessonKey(item), { course: courseCount.get(course), teacher: item.teacher ? teacherCount.get(teacher) : 0 });
   }
   return { get: item => ordinals.get(lessonKey(item)) || null };
+}
+
+// Lần quét TKB gần nhất: "17.10.2026 (2 ngày trước)"; chưa đủ 24 giờ thì "(5 giờ trước)", từ 24 giờ trở lên đếm theo ngày lịch.
+export function scanAgoText(scannedAt, now = new Date()) {
+  const date = scannedAt instanceof Date ? scannedAt : new Date(scannedAt || NaN);
+  if (Number.isNaN(date.getTime())) return '';
+  const minutes = Math.max(0, Math.floor((now - date) / 60_000));
+  const ago = minutes < 60 ? (minutes < 1 ? 'vừa xong' : `${minutes} phút trước`)
+    : minutes < 1440 ? `${Math.floor(minutes / 60)} giờ trước`
+    : `${Math.round((fromIsoDate(toIsoDate(now)) - fromIsoDate(toIsoDate(date))) / 86_400_000)} ngày trước`;
+  return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} (${ago})`;
+}
+
+// Buổi học anh tự sửa: edits[key] = { base, value, hidden, detached }.
+//   base  = buổi HIU lúc anh sửa; value = bản anh sửa; hidden = ẩn buổi; detached = HIU đã bỏ buổi này nhưng anh giữ bản sửa.
+// Mỗi lần hiện lịch: buổi HIU vẫn như base → dùng bản anh sửa; HIU đã đổi hoặc bỏ buổi → báo để anh chọn (conflicts).
+// Buổi bị ẩn vẫn trả về với hidden: true (để còn bấm cờ lê hiện lại); nơi khác tự lọc bỏ.
+export const LESSON_FIELDS = ['date', 'start', 'end', 'subject', 'type', 'room', 'teacher', 'cancelled'];
+export const pickLesson = item => Object.fromEntries(LESSON_FIELDS.map(field => [field, field === 'cancelled' ? Boolean(item?.[field]) : String(item?.[field] || '').trim()]));
+const sameLesson = (a, b) => { const x = pickLesson(a); const y = pickLesson(b); return LESSON_FIELDS.every(field => x[field] === y[field]); };
+export const lessonEditKey = item => `${lessonTitleKey(item)}|${item?.type || ''}|${String(item?.room || '').trim()}`;
+const FIELD_LABELS = { date: 'ngày', start: 'giờ bắt đầu', end: 'giờ kết thúc', subject: 'học phần', type: 'loại', room: 'phòng', teacher: 'giảng viên', cancelled: 'tạm ngưng' };
+export function lessonChanges(from, to) {
+  const a = pickLesson(from); const b = pickLesson(to);
+  return LESSON_FIELDS.filter(field => a[field] !== b[field]).map(field => ({ field, label: FIELD_LABELS[field], from: a[field], to: b[field] }));
+}
+
+export function applyLessonEdits(lessons, edits = {}) {
+  const list = Array.isArray(lessons) ? lessons : [];
+  const byKey = new Map(list.map(item => [lessonEditKey(item), item]));
+  const claimed = new Map();
+  const conflicts = [];
+  const result = [];
+  for (const [key, edit] of Object.entries(edits || {})) {
+    if (!edit?.base || !edit.value) continue;
+    if (edit.detached) {
+      result.push({ ...pickLesson(edit.value), edited: true, hidden: Boolean(edit.hidden), editKey: key, titleKey: lessonTitleKey(edit.base) });
+      continue;
+    }
+    let current = byKey.get(key);
+    if (!current) {
+      // HIU đổi phòng: tìm buổi cùng ngày, giờ, học phần và loại (chỉ khi có đúng một buổi như vậy).
+      const candidates = list.filter(item => lessonTitleKey(item) === lessonTitleKey(edit.base) && (item.type || '') === (edit.base.type || '') && !claimed.has(item));
+      if (candidates.length === 1) current = candidates[0];
+    }
+    if (!current || claimed.has(current)) { conflicts.push({ key, kind: 'missing', edit }); continue; }
+    const changed = !sameLesson(current, edit.base);
+    if (changed) conflicts.push({ key, kind: 'changed', edit, current, changes: lessonChanges(edit.base, current) });
+    claimed.set(current, { key, edit, changed });
+  }
+  for (const item of list) {
+    const match = claimed.get(item);
+    if (!match) result.push(item);
+    else if (match.changed) result.push({ ...item, conflict: true, editKey: match.key });
+    else result.push({ ...item, ...pickLesson(match.edit.value), session: match.edit.value.start === item.start ? item.session : undefined, edited: true, hidden: Boolean(match.edit.hidden), editKey: match.key, titleKey: lessonTitleKey(item) });
+  }
+  result.sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`));
+  return { lessons: result, conflicts };
 }

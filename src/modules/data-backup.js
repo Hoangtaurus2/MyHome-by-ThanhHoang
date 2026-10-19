@@ -1,5 +1,6 @@
 // Sao lưu / khôi phục dữ liệu chung (chỉ Admin gốc): link tài liệu, giảng viên, chương trình học,
-// sự kiện lịch chung, danh sách buổi học, bộ thẻ Anki (kèm ảnh), và lịch HIU + tên bài giảng của tài khoản Member thử nghiệm.
+// sự kiện lịch chung, danh sách buổi học, bộ thẻ Anki (kèm ảnh), và của tài khoản Member thử nghiệm: lịch HIU, tên bài giảng,
+// buổi có sao, nội dung tự thêm, deadline đã sửa, buổi học đã sửa, ghi chú, tiến độ và lịch học Anki; ghi chú của Admin.
 // Khôi phục = gộp vào dữ liệu đang có, không xoá gì.
 import { collection, doc, getDoc, getDocs, runTransaction, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db, firebaseProjectId } from '../firebase.js';
@@ -10,7 +11,8 @@ import { testAccountName } from './account-display.js';
 import { isValidCurriculum } from './curriculum-store.js';
 import { CURRENT_VERSION } from '../data/changelog.js';
 import { deckItemIds, normalizeCard } from './anki-cards.js';
-import { BACKUP_FORMAT, BACKUP_KIND, mergeAnkiDecks, mergeEvents, mergeLessons, mergeLinks, mergePlans, mergeProfiles, mergeTitles, summarizeBackup, validateBackup } from './backup-merge.js';
+import { mergeNotes } from './notes-data.js';
+import { BACKUP_FORMAT, BACKUP_KIND, mergeAnkiActivity, mergeAnkiDecks, mergeAnkiProgress, mergeCustomItems, mergeDeadlineEdits, mergeEvents, mergeFlags, mergeLessonEdits, mergeLessons, mergeLinks, mergePlans, mergeProfiles, mergeTitles, summarizeBackup, validateBackup } from './backup-merge.js';
 
 const ref = (...path) => doc(db, ...path);
 const read = async (...path) => { const snapshot = await getDoc(ref(...path)); return snapshot.exists() ? snapshot.data() : null; };
@@ -21,7 +23,10 @@ export async function exportBackup(rootAccount) {
     read('shared', 'calendarEvents'), read('shared', 'lessonPlans'), read('shared', 'lessonPlansAdmin')
   ]);
   const memberUid = rootAccount?.uid ? await findAdminMemberUid(rootAccount.uid, testAccountName(rootAccount, 'member')) : '';
-  const [timetable, titles] = memberUid ? await Promise.all([read('users', memberUid, 'timetable', 'hiu'), read('users', memberUid, 'timetable', 'lessonTitles')]) : [null, null];
+  const [timetable, titles, starred, custom, deadlines, lessonEdits] = memberUid ? await Promise.all(['hiu', 'lessonTitles', 'starred', 'custom', 'deadlines', 'lessonEdits'].map(id => read('users', memberUid, 'timetable', id))) : [];
+  const [adminNotes, memberNotes] = await Promise.all([rootAccount?.uid ? read('users', rootAccount.uid, 'notes', 'list') : null, memberUid ? read('users', memberUid, 'notes', 'list') : null]);
+  const docsOf = async name => memberUid ? Object.fromEntries((await getDocs(collection(db, 'users', memberUid, name))).docs.map(item => [item.id, item.data()])) : {};
+  const [progressDocs, activityDocs] = await Promise.all([docsOf('ankiProgress'), docsOf('ankiActivity')]);
   const [deckDocs, imageDocs] = await Promise.all([getDocs(collection(db, 'ankiDecks')), getDocs(collection(db, 'ankiImages'))]);
   const ankiDecks = Object.fromEntries(deckDocs.docs.map(item => { const { updatedAt, ...deck } = item.data(); return [item.id, deck]; }));
   const ankiImages = Object.fromEntries(imageDocs.docs.map(item => { const { data, width, height, deckId } = item.data(); return [item.id, { data, width, height, deckId: deckId || '' }]; }));
@@ -36,11 +41,17 @@ export async function exportBackup(rootAccount) {
         driveLinks: { ...(privatePart?.driveLinks || {}), ...(memberPart?.driveLinks || {}) },
         lecturerProfiles: privatePart?.lecturerProfiles || {}
       },
+      adminNotes: adminNotes?.items || [],
       curriculum: curriculum?.semesters ? { semesters: curriculum.semesters, version: curriculum.version || 1 } : null,
       calendarEvents: events?.events || [],
       lessonPlans: publicPlans?.plans || {},
       lessonPlansAdmin: adminPlans?.plans || {},
-      member: { lessons: timetable?.lessons || [], scrapedAt: timetable?.scrapedAt || '', titles: titles?.titles || {} },
+      member: {
+        lessons: timetable?.lessons || [], scrapedAt: timetable?.scrapedAt || '', titles: titles?.titles || {},
+        starred: starred?.keys || {}, customItems: custom?.items || [], deadlineEdits: deadlines?.edits || {}, lessonEdits: lessonEdits?.edits || {}, notes: memberNotes?.items || [],
+        ankiProgress: Object.fromEntries(Object.entries(progressDocs).map(([group, value]) => [group, value.decks || {}])),
+        ankiActivity: Object.fromEntries(Object.entries(activityDocs).map(([year, value]) => [year, value.days || {}]))
+      },
       ankiDecks,
       ankiImages
     }
@@ -95,10 +106,16 @@ export async function importBackup(rawBackup, rootAccount) {
     steps.push(`Bộ thẻ Anki (${Object.keys(toWrite).length} bộ mới hơn)`);
   }
   const member = data.member;
-  if (rootAccount?.uid && (member?.lessons?.length || Object.keys(member?.titles || {}).length)) {
+  if (rootAccount?.uid && data.adminNotes?.length) {
+    const current = await read('users', rootAccount.uid, 'notes', 'list');
+    await setDoc(ref('users', rootAccount.uid, 'notes', 'list'), { items: mergeNotes(current?.items, data.adminNotes), updatedAt: serverTimestamp() });
+    steps.push('Ghi chú của Admin');
+  }
+  const hasMemberData = ['titles', 'starred', 'deadlineEdits', 'lessonEdits', 'ankiProgress', 'ankiActivity'].some(key => Object.keys(member?.[key] || {}).length) || member?.lessons?.length || member?.customItems?.length || member?.notes?.length;
+  if (rootAccount?.uid && hasMemberData) {
     let memberUid = '';
     try { memberUid = await findOrCreateTestChild(rootAccount.uid, 'member', testAccountName(rootAccount, 'member')); } catch { memberUid = ''; }
-    if (!memberUid) steps.push('Bỏ qua lịch HIU và tên bài riêng: bản này chưa tạo được tài khoản Member thử nghiệm');
+    if (!memberUid) steps.push('Bỏ qua dữ liệu của Member: bản này chưa tạo được tài khoản Member thử nghiệm');
     if (memberUid && member.lessons?.length) {
       const current = await read('users', memberUid, 'timetable', 'hiu');
       await setDoc(ref('users', memberUid, 'timetable', 'hiu'), { lessons: mergeLessons(current?.lessons, member.lessons), scrapedAt: String(current?.scrapedAt || member.scrapedAt || ''), source: 'student.hiu.vn', updatedAt: serverTimestamp() });
@@ -108,6 +125,39 @@ export async function importBackup(rawBackup, rootAccount) {
       const current = await read('users', memberUid, 'timetable', 'lessonTitles');
       await setDoc(ref('users', memberUid, 'timetable', 'lessonTitles'), { titles: mergeTitles(current?.titles, member.titles), updatedAt: serverTimestamp() });
       steps.push('Tên bài giảng của Member thử nghiệm');
+    }
+    if (memberUid && Object.keys(member.starred || {}).length) {
+      const current = await read('users', memberUid, 'timetable', 'starred');
+      await setDoc(ref('users', memberUid, 'timetable', 'starred'), { keys: mergeFlags(current?.keys, member.starred), updatedAt: serverTimestamp() });
+      steps.push('Buổi có sao');
+    }
+    if (memberUid && member.customItems?.length) {
+      const current = await read('users', memberUid, 'timetable', 'custom');
+      await setDoc(ref('users', memberUid, 'timetable', 'custom'), { items: mergeCustomItems(current?.items, member.customItems), updatedAt: serverTimestamp() });
+      steps.push('Nội dung tự thêm vào lịch');
+    }
+    if (memberUid && Object.keys(member.deadlineEdits || {}).length) {
+      const current = await read('users', memberUid, 'timetable', 'deadlines');
+      await setDoc(ref('users', memberUid, 'timetable', 'deadlines'), { edits: mergeDeadlineEdits(current?.edits, member.deadlineEdits), updatedAt: serverTimestamp() });
+      steps.push('Deadline đã sửa');
+    }
+    if (memberUid && Object.keys(member.lessonEdits || {}).length) {
+      const current = await read('users', memberUid, 'timetable', 'lessonEdits');
+      await setDoc(ref('users', memberUid, 'timetable', 'lessonEdits'), { edits: mergeLessonEdits(current?.edits, member.lessonEdits), updatedAt: serverTimestamp() });
+      steps.push('Buổi học đã sửa');
+    }
+    if (memberUid && member.notes?.length) {
+      const current = await read('users', memberUid, 'notes', 'list');
+      await setDoc(ref('users', memberUid, 'notes', 'list'), { items: mergeNotes(current?.items, member.notes), updatedAt: serverTimestamp() });
+      steps.push('Ghi chú của Member');
+    }
+    // Tiến độ Anki: chỉ ghi các câu trong file đã học nhiều hơn bản đang có (gộp, không xoá).
+    for (const [name, field, merge] of [['ankiProgress', 'decks', mergeAnkiProgress], ['ankiActivity', 'days', mergeAnkiActivity]]) {
+      const incoming = member[name] || {};
+      if (!memberUid || !Object.keys(incoming).length) continue;
+      const current = Object.fromEntries(await Promise.all(Object.keys(incoming).map(async id => [id, (await read('users', memberUid, name, id))?.[field] || {}])));
+      for (const [id, changes] of Object.entries(merge(current, incoming))) await setDoc(ref('users', memberUid, name, id), { [field]: changes, updatedAt: serverTimestamp() }, { merge: true });
+      steps.push(name === 'ankiProgress' ? 'Tiến độ học Anki' : 'Lịch học Anki theo ngày');
     }
   }
   return { steps, summary: summarizeBackup(backup) };

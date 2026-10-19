@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { mergeAnkiDecks, mergeEvents, mergeLessons, mergeLinks, mergePlans, mergeProfiles, mergeTitles, summarizeBackup, validateBackup, BACKUP_KIND } from '../src/modules/backup-merge.js';
+import { mergeAnkiActivity, mergeAnkiDecks, mergeAnkiProgress, mergeCustomItems, mergeDeadlineEdits, mergeFlags, mergeLessonEdits, mergeEvents, mergeLessons, mergeLinks, mergePlans, mergeProfiles, mergeTitles, summarizeBackup, validateBackup, BACKUP_KIND } from '../src/modules/backup-merge.js';
 
 // Gộp link: giữ link đang có, thêm link mới, link trùng khoá lấy theo file, bỏ giá trị không phải https.
 assert.deepEqual(mergeLinks({ a: 'https://x/1', b: 'https://x/2' }, { b: 'https://y/2', c: 'https://y/3', d: 'javascript:alert(1)', e: '' }), { a: 'https://x/1', b: 'https://y/2', c: 'https://y/3' });
@@ -19,7 +19,20 @@ const backup = validateBackup({ kind: BACKUP_KIND, format: 1, data: {
   lessonPlansAdmin: { p: { titles: { k: 'Bụng', k2: '' } } }, lessonPlans: { p: {} },
   member: { lessons: [lesson('2026-10-01', '07:00', 'X')], titles: { a: 'x' } }, calendarEvents: [{}]
 } });
-assert.deepEqual(summarizeBackup(backup), { links: 1, lecturerProfiles: 1, semesters: 0, events: 1, plans: 1, published: 1, planTitles: 1, lessons: 1, memberTitles: 1, ankiDecks: 0, ankiCards: 0 });
+assert.deepEqual(summarizeBackup(backup), { links: 1, lecturerProfiles: 1, semesters: 0, events: 1, plans: 1, published: 1, planTitles: 1, lessons: 1, memberTitles: 1, ankiDecks: 0, ankiCards: 0, starred: 0, customItems: 0, deadlineEdits: 0, lessonEdits: 0, notes: 0, ankiProgress: 0 });
+
+// Sao lưu hết dữ liệu của Member: sao, nội dung tự thêm, deadline đã sửa, tiến độ và lịch học Anki — chỉ gộp, không xoá.
+assert.deepEqual(mergeFlags({ a: true }, { b: true, c: false }), { a: true, b: true });
+assert.deepEqual(mergeCustomItems([{ id: '1', date: '2026-10-21', subject: 'Cũ' }, { id: '2', date: '2026-10-20', subject: 'Giữ' }], [{ id: '1', date: '2026-10-21', subject: 'Mới' }, { id: 'x', date: 'sai', subject: 'Bỏ' }]).map(item => item.subject), ['Giữ', 'Mới']);
+assert.deepEqual(mergeDeadlineEdits({ a: { title: 'A', note: '', hidden: false } }, { b: { hidden: true } }), { a: { title: 'A', note: '', hidden: false }, b: { title: '', note: '', hidden: true } });
+assert.deepEqual(mergeAnkiProgress({ g: { deck: { q1: { n: 5 }, q2: { n: 1 } } } }, { g: { deck: { q1: { n: 3 }, q2: { n: 4 }, q3: { n: 1 } } } }), { g: { deck: { q2: { n: 4 }, q3: { n: 1 } } } }, 'chỉ ghi câu đã học nhiều hơn');
+assert.deepEqual(mergeAnkiActivity({ 2026: { '2026-10-18': { cards: 30, seconds: 600 } } }, { 2026: { '2026-10-18': { cards: 20, seconds: 900 }, '2026-10-19': { cards: 5, seconds: 60 } } }), { 2026: { '2026-10-18': { cards: 30, seconds: 900 }, '2026-10-19': { cards: 5, seconds: 60 } } }, 'khôi phục nhiều lần không cộng dồn');
+const fullSummary = summarizeBackup({ data: { member: { starred: { a: true }, customItems: [{}], deadlineEdits: { k: {} }, ankiProgress: { g: { deck: { q1: {}, q2: {} } } } } } });
+assert.deepEqual([fullSummary.starred, fullSummary.customItems, fullSummary.deadlineEdits, fullSummary.ankiProgress], [1, 1, 1, 2]);
+const backupSource = readFileSync(new URL('../src/modules/data-backup.js', import.meta.url), 'utf8');
+assert.deepEqual(mergeLessonEdits({ a: { base: {}, value: {} } }, { b: { base: {}, value: {} }, bad: { value: {} } }), { a: { base: {}, value: {} }, b: { base: {}, value: {} } });
+assert.ok(backupSource.includes("read('users', rootAccount.uid, 'notes', 'list')") && backupSource.includes("read('users', memberUid, 'notes', 'list')"), 'sao lưu ghi chú');
+for (const name of ["'starred'", "'custom'", "'deadlines'", "'lessonEdits'", "docsOf('ankiProgress')", "docsOf('ankiActivity')"]) assert.ok(backupSource.includes(name), `sao lưu có ${name}`);
 
 // Bộ thẻ Anki: chỉ ghi bộ chưa có hoặc mới hơn; bỏ bộ thiếu thông tin.
 const deck = version => ({ courseId: 'c', lecturerId: 'g', slug: 's', version, cards: [{ id: 'card1', type: 'flip', front: 'A', back: 'B' }] });

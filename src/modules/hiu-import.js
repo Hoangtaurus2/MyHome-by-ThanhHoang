@@ -1,7 +1,7 @@
 // Nhận lịch HIU do nút "Lấy lịch HIU" gửi sang (window.postMessage) — chỉ chấp nhận từ student.hiu.vn.
 // Lịch được giữ tạm trong tab (sessionStorage) cho tới khi tài khoản Member bấm "Lưu vào lịch".
 import { isLocalEmulator } from '../firebase.js';
-import { hiuScanStart, parseHiuTimetable } from './calendar-data.js';
+import { hiuScanEnd, hiuScanStart, parseHiuTimetable } from './calendar-data.js';
 
 export const HIU_ORIGIN = 'https://student.hiu.vn';
 const PENDING_KEY = 'myhome-pending-hiu';
@@ -35,7 +35,7 @@ export function startHiuImportListener() {
     const lessons = parseHiuTimetable(event.data.data);
     if (!lessons.length) return;
     try {
-      sessionStorage.setItem(PENDING_KEY, JSON.stringify({ lessons, rangeStart: hiuScanStart(event.data.data), weekCount: Array.isArray(event.data.data?.weeks) ? event.data.data.weeks.length : 0, scrapedAt: String(event.data.data?.scrapedAt || ''), receivedAt: new Date().toISOString() }));
+      sessionStorage.setItem(PENDING_KEY, JSON.stringify({ lessons, rangeStart: hiuScanStart(event.data.data), rangeEnd: hiuScanEnd(event.data.data), weekCount: Array.isArray(event.data.data?.weeks) ? event.data.data.weeks.length : 0, scrapedAt: String(event.data.data?.scrapedAt || ''), receivedAt: new Date().toISOString() }));
     } catch { return; }
     event.source?.postMessage({ type: 'myhome-hiu-received', count: lessons.length }, event.origin);
     window.dispatchEvent(new Event(PENDING_EVENT));

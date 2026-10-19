@@ -10,7 +10,8 @@ const summaryList = summary => `<ul class="backup-summary">
   <li><strong>${summary.plans}</strong> danh sách buổi học (${summary.planTitles} tên bài giảng, ${summary.published} đã đăng)</li>
   <li><strong>${summary.lessons}</strong> buổi trong lịch HIU · <strong>${summary.memberTitles}</strong> tên bài riêng của Member</li>
   <li><strong>${summary.events}</strong> sự kiện lịch chung · <strong>${summary.semesters}</strong> học kỳ</li>
-  <li><strong>${summary.ankiDecks || 0}</strong> bộ thẻ Anki (${summary.ankiCards || 0} thẻ)</li>
+  <li><strong>${summary.ankiDecks || 0}</strong> bộ thẻ Anki (${summary.ankiCards || 0} thẻ) · tiến độ học <strong>${summary.ankiProgress || 0}</strong> câu của Member</li>
+  <li><strong>${summary.starred || 0}</strong> buổi có sao · <strong>${summary.customItems || 0}</strong> nội dung tự thêm · <strong>${summary.deadlineEdits || 0}</strong> deadline đã sửa · <strong>${summary.lessonEdits || 0}</strong> buổi học đã sửa · <strong>${summary.notes || 0}</strong> ghi chú</li>
 </ul>`;
 
 export function openBackupDialog(rootAccount) {
@@ -18,7 +19,7 @@ export function openBackupDialog(rootAccount) {
   const env = envLabel();
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="backup-title" data-backup-dialog>
     <section class="drive-editor-panel backup-panel">
-      <header><div><span class="eyebrow ink">Admin · ${env}</span><h2 id="backup-title">Sao lưu dữ liệu</h2><p>Link tài liệu, giảng viên, buổi học, bộ thẻ Anki, lịch HIU và tên bài giảng.</p></div><button type="button" data-close-backup aria-label="Đóng">×</button></header>
+      <header><div><span class="eyebrow ink">Admin · ${env}</span><h2 id="backup-title">Sao lưu dữ liệu</h2><p>Toàn bộ dữ liệu: link tài liệu, giảng viên, buổi học, bộ thẻ Anki, lịch HIU, tên bài, buổi có sao, nội dung tự thêm, deadline và tiến độ học của Member.</p></div><button type="button" data-close-backup aria-label="Đóng">×</button></header>
       <div class="backup-actions">
         <button type="button" class="primary-btn" data-backup-export>Tải file sao lưu</button>
         <label class="outline-btn backup-file">Khôi phục từ file…<input type="file" accept="application/json,.json" data-backup-file hidden></label>

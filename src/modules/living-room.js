@@ -9,10 +9,14 @@ import { weekSemesterText } from './semester-calendar.js';
 const dateRow = (date, iso) => `<span class="date-row-day">${formatFullVietnameseDate(date)}</span><span class="date-row-week">${weekSemesterText(iso)}</span>`;
 import {
   LESSON_TYPE_LABELS,
+  applyLessonEdits,
+  lessonEditKey,
+  pickLesson,
   WEEKDAY_HEADERS,
   eventsOn,
   fromIsoDate,
   daySessionMarks,
+  hiuScanEnd,
   hiuScanStart,
   lessonKind,
   mergeTimetable,
@@ -20,16 +24,18 @@ import {
   lessonsOn,
   monthGrid,
   parseHiuTimetable,
+  scanAgoText,
   toIsoDate,
-  upcomingExams,
+  upcomingDeadlines,
   vnHolidays
 } from './calendar-data.js';
-import { addCommonEvent, readTimetable, removeCommonEvent, saveCommonTimetable, savePersonalTimetable, setLessonStarred, subscribeCommonEvents, subscribeCommonTimetable, subscribeLessonTitles, subscribePersonalTimetable, subscribeStarredLessons } from './calendar-store.js';
+import { addCommonEvent, removeCommonEvent, removeCustomItem, saveCustomItem, saveDeadlineEdit, saveLessonEdit, savePersonalTimetable, setLessonStarred, subscribeCommonEvents, subscribeCustomItems, subscribeDeadlineEdits, subscribeLessonEdits, subscribeLessonTitles, subscribePersonalTimetable, subscribeStarredLessons } from './calendar-store.js';
 import { findAdminMemberUid, subscribePublicPlans } from './lesson-plans.js';
 import { testAccountName } from './account-display.js';
 import { lessonTitleKey } from './library-link.js';
 import { PENDING_EVENT, PROGRESS_EVENT, clearPendingHiuImport, readPendingHiuImport } from './hiu-import.js';
 import { buildHiuBookmarklet } from '../hiu/bookmarklet.js';
+import { removeNote, saveNote, subscribeNotes } from './notes-store.js';
 import { requestLibraryCourse } from './library-link.js';
 import hiuCollectorSource from '../hiu/collector.js?raw';
 
@@ -40,7 +46,6 @@ const MONTH_NAMES = Array.from({ length: 12 }, (_, index) => `Tháng ${index + 1
 const SHORT_MONTHS = Array.from({ length: 12 }, (_, index) => `THG ${index + 1}`);
 
 export function renderLivingRoom(account = null, now = new Date()) {
-  const readOnly = isReadOnlyRole(previewRole());
   const member = hasPersonalTimetable(account);
   const admin = account?.role === 'admin';
   return `
@@ -57,22 +62,19 @@ export function renderLivingRoom(account = null, now = new Date()) {
 
       ${member ? `<div class="overview-heading calendar-mode-bar">
         <div class="calendar-mode" role="tablist" aria-label="Chọn lịch">
-          <button type="button" role="tab" data-calendar-mode="common">Admin</button>
-          <button type="button" role="tab" data-calendar-mode="personal">Personal</button>
+          <button type="button" role="tab" data-calendar-mode="common">Sự kiện</button>
+          <button type="button" role="tab" data-calendar-mode="personal">Lịch học</button>
         </div>
       </div>` : '<div class="overview-spacer"></div>'}
 
       <div class="overview-grid">
         <article class="panel calendar-panel">
-          <header class="panel-header"><div><h3 data-month-label></h3></div>
-            <div class="calendar-controls">
-              <div class="calendar-nav"><button type="button" class="icon-btn" data-month-step="-1" aria-label="Tháng trước">‹</button><button type="button" class="text-btn" data-month-today>Hôm nay</button><button type="button" class="icon-btn" data-month-step="1" aria-label="Tháng sau">›</button></div>
-              ${member ? '<button type="button" class="text-btn timetable-upload" data-hiu-update>Cập nhật</button>' : ''}
-              ${admin ? '<button type="button" class="text-btn timetable-upload" data-push-common title="Chép lịch học của tài khoản Member thử nghiệm lên lịch chung">Lấy lịch Member</button>' : ''}
-            </div>
+          <header class="panel-header calendar-header"><h3 data-month-label></h3>
+            <div class="calendar-toolbar"><div class="calendar-nav"><button type="button" class="icon-btn" data-month-step="-1" aria-label="Tháng trước">‹</button><button type="button" class="text-btn" data-month-today>Hôm nay</button><button type="button" class="icon-btn" data-month-step="1" aria-label="Tháng sau">›</button></div><div class="calendar-scan-row">${member ? '<button type="button" class="text-btn timetable-upload" data-hiu-update>Cập nhật</button>' : ''}<span class="calendar-scan" data-last-scan title="Lần quét thời khoá biểu HIU gần nhất"></span></div></div>
           </header>
           <p class="calendar-status" data-timetable-status role="status"></p>
           <div class="hiu-pending" data-hiu-pending hidden></div>
+          ${member ? '<div class="hiu-pending lesson-conflicts" data-lesson-conflicts hidden></div>' : ''}
           <div class="calendar-grid" data-calendar-grid></div>
           <div class="calendar-day-detail"><strong class="date-row" data-agenda-date></strong><div data-agenda></div></div>
           ${admin ? `<form class="calendar-add" data-calendar-add><input type="date" name="date" required aria-label="Ngày"><input name="title" maxlength="120" required placeholder="Thêm sự kiện lịch chung"><button type="submit" class="primary-btn">Thêm</button></form>` : ''}
@@ -84,9 +86,8 @@ export function renderLivingRoom(account = null, now = new Date()) {
         </article>
 
         <article class="panel note-panel">
-          <header class="panel-header"><div><span class="panel-kicker">${icon('note', 17)} Ghi nhanh</span><h3>Note hôm nay</h3></div><span class="saved-state" id="saved-state">${readOnly ? 'Chỉ đọc' : 'Tự động lưu'}</span></header>
-          <textarea id="daily-note" aria-label="Ghi chú hôm nay" placeholder="Viết điều anh cần nhớ, một ý nghĩ, hoặc việc cần làm..." ${readOnly ? 'readonly aria-readonly="true"' : ''}></textarea>
-          <div class="note-footer"><span>${formatShortVietnameseDate(now)}</span><button class="round-add" aria-label="Thêm ghi chú" ${readOnly ? 'disabled' : ''}>${icon('plus', 18)}</button></div>
+          <header class="panel-header"><h3>Ghi chú</h3></header>
+          <div class="note-list" data-note-list></div>
         </article>
       </div>
     </section>`;
@@ -112,11 +113,12 @@ const minutesOf = time => { const [h, m] = String(time || '').split(':').map(Num
 
 const STAR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/></svg>';
 
-function agendaHtml({ iso, todayIso, now, lessons, events, member, admin, titles = {}, starred = {}, stars = true }) {
+function agendaHtml({ iso, todayIso, now, lessons, extras = [], hiddenLessons = [], events, member, admin, titles = {}, starred = {}, stars = true }) {
   const dayEvents = events.filter(item => item.date === iso);
   const eventRows = dayEvents.map(item => `<div class="agenda-event ${item.kind || 'custom'}"><span>${escapeHtml(item.title)}</span>${admin && item.id ? `<button type="button" class="agenda-remove" data-remove-event="${escapeHtml(item.id)}" aria-label="Xóa sự kiện ${escapeHtml(item.title)}">×</button>` : ''}</div>`).join('');
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  const dayLessons = member ? lessonsOn(lessons, iso) : [];
+  // extras = nội dung tự thêm; không tính vào số thứ tự buổi học.
+  const dayLessons = member ? [...lessonsOn(lessons, iso), ...lessonsOn(extras, iso), ...lessonsOn(hiddenLessons, iso)].sort((a, b) => String(a.start).localeCompare(String(b.start))) : [];
   const ordinals = dayLessons.length ? lessonOrdinals(lessons) : null;
   const count = value => value ? ` <span class="lesson-count">(${value})</span>` : '';
   const lessonRows = dayLessons.map(item => {
@@ -124,23 +126,30 @@ function agendaHtml({ iso, todayIso, now, lessons, events, member, admin, titles
     const current = iso === todayIso && start !== null && end !== null && nowMinutes >= start && nowMinutes < end;
     const time = [item.start, item.end].filter(Boolean).join('–') || '--:--';
     const order = ordinals.get(item);
+    if (item.custom) {
+      const meta = [LESSON_TYPE_LABELS[item.type], item.room, item.teacher].filter(Boolean).map(value => `<span>${escapeHtml(value)}</span>`).join('');
+      const editButton = `<button type="button" class="lesson-edit" data-edit-custom="${escapeHtml(item.id)}" aria-label="Sửa ${escapeHtml(item.subject)}" title="Sửa / xoá">${icon('wrench', 15)}</button>`;
+      return `<div class="day-lesson ${lessonKind(item)} ${current ? 'is-current' : ''}"><div class="day-lesson-side"><span class="day-lesson-time">${escapeHtml(time)}</span></div><div><h4>${escapeHtml(item.subject)}</h4><p class="day-lesson-meta">${meta}</p>${item.note ? `<p class="day-lesson-title">${escapeHtml(item.note)}</p>` : ''}</div>${editButton}</div>`;
+    }
     const meta = [
       `<span>${escapeHtml(item.cancelled ? 'Tạm ngưng' : LESSON_TYPE_LABELS[item.type])}</span>`,
       item.room ? `<span>${escapeHtml(item.room)}</span>` : '',
       item.teacher ? `<span><button type="button" class="lesson-link" data-open-course="${escapeHtml(item.subject)}" data-open-teacher="${escapeHtml(item.teacher)}" title="Mở giảng viên trong Thư viện">${escapeHtml(item.teacher)}</button>${count(order?.teacher)}</span>` : ''
     ].join('');
-    const key = lessonTitleKey(item);
+    const key = item.titleKey || lessonTitleKey(item);
     const title = titles[key] || '';
+    const mark = item.conflict ? '<span class="lesson-flag is-conflict">HIU đã đổi, xem thông báo phía trên</span>' : item.hidden ? '<span class="lesson-flag">Đã ẩn</span>' : item.edited ? '<span class="lesson-flag">Đã sửa</span>' : '';
+    const wrench = stars && !item.conflict ? `<button type="button" class="lesson-edit" data-edit-lesson="${escapeHtml(item.editKey || lessonEditKey(item))}" aria-label="Sửa buổi ${escapeHtml(item.subject)}" title="Sửa buổi học">${icon('wrench', 15)}</button>` : '';
     const on = Boolean(starred[key]);
     const star = `<button type="button" class="lesson-star${on ? ' is-on' : ''}" data-star-lesson="${escapeHtml(key)}" aria-pressed="${on}" aria-label="${on ? 'Bỏ đánh dấu ngày quan trọng' : 'Đánh dấu ngày quan trọng'}" title="${on ? 'Bỏ đánh dấu' : 'Đánh dấu ngày quan trọng'}">${STAR_ICON}</button>`;
-    return `<div class="day-lesson ${lessonKind(item)} ${current ? 'is-current' : ''} ${item.cancelled ? 'is-cancelled' : ''}"><div class="day-lesson-side"><span class="day-lesson-time">${escapeHtml(time)}</span>${stars ? star : ''}</div><div><h4><button type="button" class="lesson-link" data-open-course="${escapeHtml(item.subject)}" title="Mở học phần trong Thư viện">${escapeHtml(item.subject)}</button>${count(order?.course)}</h4><p class="day-lesson-meta">${meta}</p>${title ? `<p class="day-lesson-title">${escapeHtml(title)}</p>` : ''}</div></div>`;
+    return `<div class="day-lesson ${lessonKind(item)} ${current ? 'is-current' : ''} ${item.cancelled ? 'is-cancelled' : ''} ${item.hidden ? 'is-hidden' : ''}"><div class="day-lesson-side"><span class="day-lesson-time">${escapeHtml(time)}</span>${stars ? star : ''}</div><div><h4><button type="button" class="lesson-link" data-open-course="${escapeHtml(item.subject)}" title="Mở học phần trong Thư viện">${escapeHtml(item.subject)}</button>${count(order?.course)}</h4><p class="day-lesson-meta">${meta}${mark}</p>${title ? `<p class="day-lesson-title">${escapeHtml(title)}</p>` : ''}</div>${wrench}</div>`;
   }).join('');
   const empty = member ? 'Không có lịch học trong ngày này.' : 'Không có sự kiện trong ngày này.';
-  const hint = member && stars && !lessons.length ? '<p class="agenda-empty">Chưa có lịch HIU. Bấm “Cập nhật lịch HIU” để tải file timetable.json.</p>' : '';
+  const hint = member && stars && !lessons.length && !dayLessons.length ? '<p class="agenda-empty">Chưa có lịch HIU. Bấm “Cập nhật lịch HIU” để tải file timetable.json.</p>' : '';
   return `${eventRows ? `<div class="agenda-events">${eventRows}</div>` : ''}${lessonRows || (eventRows ? '' : `<p class="agenda-empty">${empty}</p>`)}${hint}`;
 }
 
-const KIND_LABELS = { theory: 'Lý thuyết', practical: 'Thực hành', online: 'Trực tuyến', exam: 'Thi', cancelled: 'Tạm ngưng' };
+const KIND_LABELS = { theory: 'Lý thuyết', practical: 'Thực hành', online: 'Trực tuyến', exam: 'Thi', cancelled: 'Tạm ngưng', custom: 'Học thêm' };
 const SESSION_LABELS = { morning: 'sáng', afternoon: 'chiều', evening: 'tối' };
 
 // Mỗi ô ngày: số ngày ở giữa, cột chấm bên phải (trên = sáng, giữa = chiều, dưới = tối), màu theo loại buổi.
@@ -159,35 +168,103 @@ function calendarHtml({ year, month, selectedIso, todayIso, events, lessons, mem
   return `<div class="calendar-head">${head}</div><div class="calendar-days">${cells}</div>${legend}`;
 }
 
-function deadlinesHtml({ member, lessons, todayIso }) {
+// Deadline = buổi thi + buổi có sao; nút cờ lê để sửa tên, thông báo hoặc xoá khỏi danh sách.
+const deadlineMeta = item => item.note ? [item.note] : [item.starred ? `★ ${LESSON_TYPE_LABELS[item.type] || 'Buổi học'}${item.start ? ` lúc ${item.start}` : ''}` : (item.start ? `Thi lúc ${item.start}` : 'Thi'), item.room].filter(Boolean);
+function deadlinesHtml({ member, lessons, todayIso, starred = {}, edits = {} }) {
   if (!member) return '<p class="agenda-empty">Chưa có lịch thi.</p>';
-  const exams = upcomingExams(lessons, todayIso);
-  if (!exams.length) return `<p class="agenda-empty">${lessons.length ? 'Chưa có lịch thi sắp tới.' : 'Chưa có lịch HIU.'}</p>`;
+  const items = upcomingDeadlines(lessons, todayIso, { starred, edits });
+  if (!items.length) return `<p class="agenda-empty">${lessons.length ? 'Chưa có lịch thi hay buổi đánh dấu sao sắp tới.' : 'Chưa có lịch HIU.'}</p>`;
   const soonLimit = toIsoDate(new Date(fromIsoDate(todayIso).getTime() + 7 * 86_400_000));
-  return exams.map(item => {
+  return items.map(item => {
     const date = fromIsoDate(item.date);
-    return `<div class="deadline-item"><div class="date-tile ${item.date <= soonLimit ? 'soon' : ''}"><strong>${date.getDate()}</strong><span>${SHORT_MONTHS[date.getMonth()]}</span></div><div><h4>${escapeHtml(item.subject)}</h4><p class="day-lesson-meta">${[item.start ? `Thi lúc ${item.start}` : 'Thi', item.room].filter(Boolean).map(value => `<span>${escapeHtml(value)}</span>`).join('')}</p></div>${icon('chevron', 18)}</div>`;
+    const tool = `<button type="button" class="deadline-edit" data-edit-deadline="${escapeHtml(item.key)}" aria-label="Sửa deadline ${escapeHtml(item.title)}" title="Sửa / xoá">${icon('wrench', 17)}</button>`;
+    return `<div class="deadline-item${item.starred ? ' is-starred' : ''}"><div class="date-tile ${item.date <= soonLimit ? 'soon' : ''}"><strong>${date.getDate()}</strong><span>${SHORT_MONTHS[date.getMonth()]}</span></div><div><h4>${escapeHtml(item.title)}</h4><p class="day-lesson-meta">${deadlineMeta(item).map(value => `<span>${escapeHtml(value)}</span>`).join('')}</p></div>${tool}</div>`;
   }).join('');
+}
+
+const TYPE_OPTIONS = ['extra', 'makeup', 'event', 'theory', 'practical', 'online', 'exam'];
+// Bảng thêm/sửa nội dung tự thêm: bố cục giống thẻ buổi học bên dưới lịch.
+// lesson = sửa một buổi HIU (có Tạm ngưng, Ẩn buổi, Về lịch HIU; không có ghi chú).
+function customDialogHtml(item, dateLabel, { lesson = false, edited = false } = {}) {
+  const value = key => escapeHtml(item?.[key] || '');
+  const heading = lesson ? 'Sửa buổi học' : item?.id ? 'Sửa nội dung' : 'Thêm vào lịch';
+  const extra = lesson
+    ? `<label class="custom-check"><input type="checkbox" name="cancelled"${item?.cancelled ? ' checked' : ''}> Tạm ngưng</label>`
+    : `<textarea name="note" maxlength="600" rows="2" placeholder="Ghi chú" aria-label="Ghi chú">${value('note')}</textarea>`;
+  const left = lesson
+    ? `<div class="dialog-left"><button type="button" class="text-btn" data-delete-item>Ẩn buổi này</button>${edited ? '<button type="button" class="text-btn" data-reset-item>Về lịch HIU</button>' : ''}</div>`
+    : item?.id ? '<button type="button" class="text-btn" data-delete-item>Xoá</button>' : '<span></span>';
+  return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="custom-dialog-title" data-custom-dialog>
+    <form class="drive-editor-panel custom-dialog" data-custom-form>
+      <header><div><h2 id="custom-dialog-title">${heading}</h2><p>${escapeHtml(dateLabel)}</p></div><button type="button" data-close-dialog aria-label="Đóng">×</button></header>
+      ${lesson ? '<p class="custom-hint">Phần anh sửa được giữ khi cập nhật TKB. Nếu HIU thay đổi buổi này, web sẽ báo để anh chọn giữ bản nào.</p>' : ''}
+      <div class="day-lesson custom-form-card">
+        <div class="day-lesson-side custom-times"><input type="time" name="start" value="${value('start')}" aria-label="Giờ bắt đầu"><input type="time" name="end" value="${value('end')}" aria-label="Giờ kết thúc"></div>
+        <div class="custom-fields">
+          <input name="subject" maxlength="120" required placeholder="Nội dung, ví dụ: Học thêm Giải phẫu" value="${value('subject')}" aria-label="Nội dung">
+          <div class="custom-meta"><select name="type" aria-label="Loại">${TYPE_OPTIONS.map(type => `<option value="${type}"${(item?.type || 'extra') === type ? ' selected' : ''}>${LESSON_TYPE_LABELS[type]}</option>`).join('')}</select><input name="room" maxlength="80" placeholder="Phòng / địa điểm" value="${value('room')}" aria-label="Phòng"><input name="teacher" maxlength="80" placeholder="Giảng viên" value="${value('teacher')}" aria-label="Giảng viên"></div>
+          ${extra}
+        </div>
+      </div>
+      <p class="drive-editor-error" data-dialog-error role="alert"></p>
+      <footer>${left}<div><button type="button" class="outline-btn" data-close-dialog>Huỷ</button><button type="submit" class="primary-btn">Lưu</button></div></footer>
+    </form>
+  </div>`;
+}
+
+// Thông báo khi TKB mới khác với buổi anh đã sửa: anh chọn giữ bản sửa hay dùng lịch HIU.
+const conflictValue = (field, value) => field === 'cancelled' ? (value ? 'có' : 'không') : field === 'type' ? (LESSON_TYPE_LABELS[value] || value) : field === 'date' && value ? formatShortVietnameseDate(fromIsoDate(value)) : (value || 'trống');
+function lessonConflictsHtml(conflicts) {
+  if (!conflicts.length) return '';
+  const rows = conflicts.map(item => {
+    const base = item.edit.base;
+    const what = `${escapeHtml(base.subject)} · ${escapeHtml(formatShortVietnameseDate(fromIsoDate(base.date)))}${base.start ? ` lúc ${escapeHtml(base.start)}` : ''}`;
+    const detail = item.kind === 'missing'
+      ? 'Lịch HIU mới không còn buổi này (hoặc đã đổi ngày/giờ).'
+      : `Lịch HIU mới đổi ${item.changes.map(change => `${change.label}: ${escapeHtml(conflictValue(change.field, change.from))} → ${escapeHtml(conflictValue(change.field, change.to))}`).join('; ')}.`;
+    return `<li><div><strong>${what}</strong><span>${detail}</span></div><div><button type="button" class="text-btn" data-conflict-keep="${escapeHtml(item.key)}">Giữ bản anh sửa</button><button type="button" class="text-btn" data-conflict-drop="${escapeHtml(item.key)}">${item.kind === 'missing' ? 'Bỏ bản sửa' : 'Dùng lịch HIU mới'}</button></div></li>`;
+  }).join('');
+  return `<p><strong>Lịch HIU đã thay đổi ở ${conflicts.length} buổi anh từng sửa.</strong> Anh chọn giữ bản nào:</p><ul>${rows}</ul>`;
+}
+
+// Ghi chú: mỗi ghi chú một thẻ, bấm để sửa/xoá; thẻ cuối để thêm mới.
+const noteDate = value => { const date = new Date(value); return Number.isNaN(date.getTime()) ? '' : formatShortVietnameseDate(date); };
+function notesHtml(notes, readOnly) {
+  const cards = notes.map(note => `<button type="button" class="note-card" data-edit-note="${escapeHtml(note.id)}"${readOnly ? ' disabled' : ''}><span class="note-text">${escapeHtml(note.text)}</span><small>${escapeHtml(noteDate(note.updatedAt))}</small></button>`).join('');
+  const add = readOnly ? '' : `<button type="button" class="note-card note-add" data-add-note>${icon('plus', 16)} Nhấp để thêm ghi chú</button>`;
+  return cards + add || '<p class="agenda-empty">Chưa có ghi chú.</p>';
+}
+function noteDialogHtml(note) {
+  return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="note-dialog-title" data-note-dialog>
+    <form class="drive-editor-panel" data-note-form>
+      <header><div><h2 id="note-dialog-title">${note ? 'Sửa ghi chú' : 'Ghi chú mới'}</h2></div><button type="button" data-close-dialog aria-label="Đóng">×</button></header>
+      <textarea class="note-editor" name="text" rows="7" maxlength="2000" required placeholder="Viết điều anh cần nhớ…" aria-label="Ghi chú">${escapeHtml(note?.text || '')}</textarea>
+      <p class="drive-editor-error" data-dialog-error role="alert"></p>
+      <footer>${note ? '<button type="button" class="text-btn" data-delete-item>Xoá</button>' : '<span></span>'}<div><button type="button" class="outline-btn" data-close-dialog>Huỷ</button><button type="submit" class="primary-btn">Lưu</button></div></footer>
+    </form>
+  </div>`;
+}
+
+function deadlineDialogHtml(item) {
+  return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="deadline-dialog-title" data-deadline-dialog>
+    <form class="drive-editor-panel" data-deadline-form>
+      <header><div><h2 id="deadline-dialog-title">Sửa deadline</h2><p>${escapeHtml(formatFullVietnameseDate(fromIsoDate(item.date)))}</p></div><button type="button" data-close-dialog aria-label="Đóng">×</button></header>
+      <label for="deadline-title">Tên</label><input id="deadline-title" name="title" maxlength="120" value="${escapeHtml(item.title)}" placeholder="${escapeHtml(item.subject)}">
+      <label for="deadline-note">Thông báo</label><input id="deadline-note" name="note" maxlength="200" value="${escapeHtml(item.note)}" placeholder="${escapeHtml(deadlineMeta({ ...item, note: '' }).join(', '))}">
+      <p class="drive-editor-error" data-dialog-error role="alert"></p>
+      <footer><button type="button" class="text-btn" data-delete-item>Xoá khỏi Deadline</button><div><button type="button" class="outline-btn" data-close-dialog>Huỷ</button><button type="submit" class="primary-btn">Lưu</button></div></footer>
+    </form>
+  </div>`;
 }
 
 export function mountLivingRoom(root, account = null) {
   const readOnly = isReadOnlyRole(previewRole());
   const member = hasPersonalTimetable(account);
   const admin = account?.role === 'admin';
-  const textarea = root.querySelector('#daily-note');
-  const state = root.querySelector('#saved-state');
-  const saved = localStorage.getItem('myhome-daily-note');
-  if (saved) textarea.value = saved;
-  if (!readOnly) textarea.addEventListener('input', () => {
-    state.textContent = 'Đang lưu…';
-    localStorage.setItem('myhome-daily-note', textarea.value);
-    clearTimeout(window.noteTimer);
-    window.noteTimer = setTimeout(() => state.textContent = 'Đã lưu', 450);
-  });
 
   const now = new Date();
   const todayIso = toIsoDate(now);
-  const view = { selectedIso: todayIso, year: now.getFullYear(), month: now.getMonth(), lessons: [], commonLessons: [], customEvents: [], personalTitles: {}, publicPlans: {}, starred: {} };
+  const view = { selectedIso: todayIso, year: now.getFullYear(), month: now.getMonth(), lessons: [], custom: [], deadlineEdits: {}, lessonEdits: {}, scannedAt: '', customEvents: [], personalTitles: {}, publicPlans: {}, starred: {} };
   // Tên bài: tên riêng Member đã gõ, nếu chưa có thì lấy tên Admin đã đăng.
   const lessonTitles = () => {
     const titles = {};
@@ -195,12 +272,13 @@ export function mountLivingRoom(root, account = null) {
     for (const [key, title] of Object.entries(view.personalTitles)) if (title) titles[key] = title;
     return titles;
   };
-  const starredDays = () => new Set(view.lessons.filter(item => view.starred[lessonTitleKey(item)]).map(item => item.date));
-  const allEvents = () => [...vnHolidays(view.year), ...vnHolidays(view.year - 1), ...vnHolidays(view.year + 1), ...view.customEvents.map(item => ({ ...item, kind: 'custom' }))];
+  // Lịch HIU sau khi áp phần anh tự sửa; view.lessons giữ nguyên bản HIU để gộp khi cập nhật TKB.
+  const effective = () => applyLessonEdits(view.lessons, view.lessonEdits);
+  const starredDays = lessons => new Set(lessons.filter(item => view.starred[item.titleKey || lessonTitleKey(item)]).map(item => item.date));
   const status = root.querySelector('[data-timetable-status]');
   const addForm = root.querySelector('[data-calendar-add]');
 
-  // Admin = lịch chung (ngày lễ + sự kiện Admin thêm); Personal = lịch riêng (lịch học HIU của chính tài khoản).
+  // Sự kiện = ngày lễ lớn + sự kiện Admin thêm; Lịch học = lịch học HIU của chính tài khoản (+ nội dung học thêm).
   const MODE_KEY = 'myhome-calendar-mode';
   const readMode = () => { try { return localStorage.getItem(MODE_KEY) === 'common' ? 'common' : 'personal'; } catch { return 'personal'; } };
   view.mode = member ? readMode() : 'common';
@@ -215,18 +293,33 @@ export function mountLivingRoom(root, account = null) {
     root.querySelectorAll('[data-calendar-mode]').forEach(button => { const on = button.dataset.calendarMode === view.mode; button.classList.toggle('is-active', on); button.setAttribute('aria-selected', String(on)); });
     root.querySelector('[data-hiu-update]')?.toggleAttribute('hidden', !showPersonal);
     if (addForm) addForm.hidden = showPersonal;
-    const events = allEvents().filter(item => showPersonal ? item.kind === 'holiday' : true);
-    // Lịch đang xem: riêng (Personal) hoặc lịch học chung do Admin đăng (Admin).
-    const shownLessons = showPersonal ? view.lessons : view.commonLessons;
-    const hasLessons = showPersonal || view.commonLessons.length > 0;
+    // Sự kiện: ngày lễ lớn + sự kiện Admin thêm; Lịch học: chỉ buổi học (TKB + học thêm), không có sự kiện.
+    const events = showPersonal ? [] : [...vnHolidays(view.year - 1), ...vnHolidays(view.year), ...vnHolidays(view.year + 1), ...view.customEvents.map(item => ({ ...item, kind: 'custom' }))];
+    // Buổi học chỉ hiện ở tab Lịch học; tab Sự kiện chỉ có sự kiện.
+    const { lessons: allMine, conflicts } = effective();
+    const myLessons = allMine.filter(item => !item.hidden);
+    const shownLessons = showPersonal ? myLessons : [];
+    const conflictBox = root.querySelector('[data-lesson-conflicts]');
+    if (conflictBox) { conflictBox.innerHTML = lessonConflictsHtml(conflicts); conflictBox.hidden = !conflicts.length; }
+    const hasLessons = showPersonal;
+    // "Cập nhật vào lúc …" khi có nút Cập nhật; nơi khác ghi "TKB quét lúc …".
+    const scan = root.querySelector('[data-last-scan]');
+    const scanText = scanAgoText(view.scannedAt, new Date());
+    if (scan) scan.textContent = scanText ? `${showPersonal ? 'vào lúc' : 'TKB quét lúc'} ${scanText}` : '';
     root.querySelector('[data-agenda-date]').innerHTML = dateRow(fromIsoDate(view.selectedIso), view.selectedIso);
-    root.querySelector('[data-agenda]').innerHTML = agendaHtml({ iso: view.selectedIso, todayIso, now, lessons: shownLessons, events, member: hasLessons, admin, titles: lessonTitles(), starred: view.starred, stars: showPersonal });
+    root.querySelector('[data-agenda]').innerHTML = agendaHtml({ iso: view.selectedIso, todayIso, now, lessons: shownLessons, extras: showPersonal ? view.custom : [], hiddenLessons: showPersonal ? allMine.filter(item => item.hidden) : [], events, member: hasLessons, admin, titles: lessonTitles(), starred: view.starred, stars: showPersonal });
     root.querySelector('[data-month-label]').textContent = `${MONTH_NAMES[view.month]}, ${view.year}`;
-    root.querySelector('[data-calendar-grid]').innerHTML = calendarHtml({ year: view.year, month: view.month, selectedIso: view.selectedIso, todayIso, events, lessons: shownLessons, member: hasLessons, starredDays: showPersonal ? starredDays() : new Set() });
-    root.querySelector('[data-deadlines]').innerHTML = deadlinesHtml({ member: hasLessons, lessons: shownLessons, todayIso });
+    root.querySelector('[data-calendar-grid]').innerHTML = calendarHtml({ year: view.year, month: view.month, selectedIso: view.selectedIso, todayIso, events, lessons: showPersonal ? [...shownLessons, ...view.custom] : shownLessons, member: hasLessons, starredDays: showPersonal ? starredDays(myLessons) : new Set() });
+    // Deadline là của riêng tài khoản Member, xem ở tab nào cũng thấy.
+    root.querySelector('[data-deadlines]').innerHTML = deadlinesHtml({ member, lessons: [...myLessons, ...view.custom], todayIso, starred: view.starred, edits: view.deadlineEdits });
     if (addForm && !addForm.elements.date.value) addForm.elements.date.value = view.selectedIso;
     root.querySelectorAll('[data-calendar-day]').forEach(button => button.addEventListener('click', () => {
-      view.selectedIso = button.dataset.calendarDay;
+      // Nhấp đôi (2 lần trong 450ms trên cùng một ngày) ở tab Lịch học: mở bảng thêm nội dung.
+      const iso = button.dataset.calendarDay;
+      const double = lastDayClick.iso === iso && Date.now() - lastDayClick.at < 450;
+      lastDayClick = double ? { iso: '', at: 0 } : { iso, at: Date.now() };
+      if (double && showPersonal) { openCustomDialog({ date: iso }); return; }
+      view.selectedIso = iso;
       const picked = fromIsoDate(view.selectedIso);
       view.year = picked.getFullYear(); view.month = picked.getMonth();
       if (addForm) addForm.elements.date.value = view.selectedIso;
@@ -244,11 +337,92 @@ export function mountLivingRoom(root, account = null) {
       draw();
       try { await setLessonStarred(account.uid, key, next); } catch { view.starred = { ...view.starred, [key]: !next }; if (next) delete view.starred[key]; draw(); }
     }));
+    root.querySelectorAll('[data-edit-lesson]').forEach(button => button.addEventListener('click', () => openLessonDialog(button.dataset.editLesson)));
+    root.querySelectorAll('[data-conflict-keep]').forEach(button => button.addEventListener('click', () => resolveConflict(button.dataset.conflictKeep, true)));
+    root.querySelectorAll('[data-conflict-drop]').forEach(button => button.addEventListener('click', () => resolveConflict(button.dataset.conflictDrop, false)));
+    root.querySelectorAll('[data-edit-custom]').forEach(button => button.addEventListener('click', () => {
+      const item = view.custom.find(entry => entry.id === button.dataset.editCustom);
+      if (item) openCustomDialog(item);
+    }));
+    root.querySelectorAll('[data-edit-deadline]').forEach(button => button.addEventListener('click', () => {
+      const item = upcomingDeadlines([...effective().lessons.filter(entry => !entry.hidden), ...view.custom], todayIso, { starred: view.starred, edits: view.deadlineEdits }).find(entry => entry.key === button.dataset.editDeadline);
+      if (item) openDeadlineDialog(item);
+    }));
     root.querySelectorAll('[data-remove-event]').forEach(button => button.addEventListener('click', async () => {
       button.disabled = true;
       try { await removeCommonEvent(button.dataset.removeEvent); } catch { button.disabled = false; }
     }));
   };
+
+  let lastDayClick = { iso: '', at: 0 };
+  // Bảng sửa (nội dung tự thêm / deadline): dùng chung khung hộp thoại.
+  let editor = null;
+  const closeEditor = () => { editor?.remove(); editor = null; document.body.classList.remove('modal-open'); };
+  const openEditor = (html, onSave, onDelete, onReset) => {
+    closeEditor();
+    document.body.insertAdjacentHTML('beforeend', html);
+    editor = document.body.lastElementChild;
+    document.body.classList.add('modal-open');
+    const form = editor.querySelector('form');
+    const error = editor.querySelector('[data-dialog-error]');
+    const run = async action => {
+      form.querySelectorAll('button').forEach(button => { button.disabled = true; });
+      try { await action(); closeEditor(); } catch (failure) { error.textContent = failure?.message || 'Không lưu được.'; form.querySelectorAll('button').forEach(button => { button.disabled = false; }); }
+    };
+    editor.addEventListener('click', event => { if (event.target === editor) closeEditor(); });
+    editor.querySelectorAll('[data-close-dialog]').forEach(button => button.addEventListener('click', closeEditor));
+    form.addEventListener('submit', event => { event.preventDefault(); run(() => onSave(Object.fromEntries(new FormData(form)))); });
+    editor.querySelector('[data-delete-item]')?.addEventListener('click', () => run(onDelete));
+    editor.querySelector('[data-reset-item]')?.addEventListener('click', () => run(onReset));
+    form.querySelector('input[name="subject"], input[name="title"], textarea[name="text"]')?.focus();
+  };
+  const openCustomDialog = item => openEditor(
+    customDialogHtml(item, formatFullVietnameseDate(fromIsoDate(item.date))),
+    values => saveCustomItem(account.uid, { ...values, id: item.id, date: item.date }),
+    () => removeCustomItem(account.uid, item.id)
+  );
+  // Sửa một buổi HIU: lưu base (buổi HIU lúc sửa) + value (bản anh sửa).
+  const openLessonDialog = key => {
+    const saved = view.lessonEdits[key];
+    const base = saved?.base || pickLesson(view.lessons.find(item => lessonEditKey(item) === key));
+    if (!base?.date) return;
+    const shown = saved ? { ...base, ...saved.value } : base;
+    const keep = changes => saveLessonEdit(account.uid, key, { base, value: changes, hidden: false, detached: Boolean(saved?.detached) });
+    openEditor(
+      customDialogHtml(shown, formatFullVietnameseDate(fromIsoDate(base.date)), { lesson: true, edited: Boolean(saved) }),
+      values => keep(pickLesson({ ...values, date: base.date, cancelled: values.cancelled === 'on' })),
+      () => saveLessonEdit(account.uid, key, { base, value: pickLesson(shown), hidden: true, detached: Boolean(saved?.detached) }),
+      () => saveLessonEdit(account.uid, key, null)
+    );
+  };
+  // Giữ bản anh sửa: HIU đổi → lấy buổi HIU mới làm base; HIU bỏ buổi → giữ bản sửa như một buổi riêng (detached).
+  const resolveConflict = async (key, keepMine) => {
+    const conflict = effective().conflicts.find(item => item.key === key);
+    if (!conflict) return;
+    try {
+      if (!keepMine) await saveLessonEdit(account.uid, key, null);
+      else if (conflict.kind === 'missing') await saveLessonEdit(account.uid, key, { ...conflict.edit, detached: true });
+      else await saveLessonEdit(account.uid, key, { ...conflict.edit, base: pickLesson(conflict.current) });
+    } catch (error) { showStatus(error?.message || 'Không lưu được lựa chọn.', false); }
+  };
+  // Ghi chú
+  const noteList = root.querySelector('[data-note-list]');
+  let notes = [];
+  const drawNotes = () => {
+    noteList.innerHTML = notesHtml(notes, readOnly);
+    noteList.querySelector('[data-add-note]')?.addEventListener('click', () => openEditor(noteDialogHtml(null), values => saveNote(account?.uid, { text: values.text }).then(refreshLocalNotes)));
+    noteList.querySelectorAll('[data-edit-note]').forEach(button => button.addEventListener('click', () => {
+      const note = notes.find(item => item.id === button.dataset.editNote);
+      if (note) openEditor(noteDialogHtml(note), values => saveNote(account?.uid, { id: note.id, text: values.text }).then(refreshLocalNotes), () => removeNote(account?.uid, note.id).then(refreshLocalNotes));
+    }));
+  };
+  // Guest không có tài khoản: ghi chú trong trình duyệt, vẽ lại ngay sau khi lưu.
+  const refreshLocalNotes = next => { if (!account?.uid) { notes = next; drawNotes(); } };
+  const openDeadlineDialog = item => openEditor(
+    deadlineDialogHtml(item),
+    values => saveDeadlineEdit(account.uid, item.key, values.title.trim() || values.note.trim() ? { title: values.title, note: values.note } : null),
+    () => saveDeadlineEdit(account.uid, item.key, { hidden: true })
+  );
 
   root.querySelectorAll('[data-month-step]').forEach(button => button.addEventListener('click', () => {
     const next = new Date(view.year, view.month + Number(button.dataset.monthStep), 1);
@@ -280,9 +454,9 @@ export function mountLivingRoom(root, account = null) {
   // Lịch đã lưu phải tải xong trước khi gộp, nếu không sẽ ghi đè mất các tuần cũ.
   let markTimetableLoaded = () => {};
   const timetableLoaded = new Promise(resolve => { markTimetableLoaded = resolve; });
-  const saveLessons = async (lessons, scrapedAt, rangeStart = '') => {
+  const saveLessons = async (lessons, scrapedAt, rangeStart = '', rangeEnd = '') => {
     await timetableLoaded;
-    const merged = mergeTimetable(view.lessons, lessons, rangeStart);
+    const merged = mergeTimetable(view.lessons, lessons, rangeStart, rangeEnd);
     await savePersonalTimetable(account.uid, merged, scrapedAt);
     const from = rangeStart ? ` (từ ${formatShortVietnameseDate(fromIsoDate(rangeStart))})` : '';
     showStatus(`Xong ✓ Đã cập nhật ${lessons.length} buổi học HIU${from}.`, false);
@@ -312,7 +486,7 @@ export function mountLivingRoom(root, account = null) {
         const data = JSON.parse(await file.text());
         const lessons = parseHiuTimetable(data);
         if (!lessons.length) throw new Error('File không có buổi học nào. Hãy chọn đúng file timetable.json lấy từ HIU.');
-        await saveLessons(lessons, data.scrapedAt, hiuScanStart(data));
+        await saveLessons(lessons, data.scrapedAt, hiuScanStart(data), hiuScanEnd(data));
         closeDialog();
       } catch (error) {
         tip.textContent = error instanceof SyntaxError ? 'File không đúng định dạng JSON.' : (error.message || 'Không thể cập nhật lịch.');
@@ -333,7 +507,7 @@ export function mountLivingRoom(root, account = null) {
       pendingBox.innerHTML = '';
       clearPendingHiuImport();
       showStatus(`Đã đọc xong ${pending.lessons.length} buổi học. Đang lưu…`, false);
-      saveLessons(pending.lessons, pending.scrapedAt, pending.rangeStart).catch(error => showStatus(error.message || 'Không thể lưu lịch HIU.', false));
+      saveLessons(pending.lessons, pending.scrapedAt, pending.rangeStart, pending.rangeEnd).catch(error => showStatus(error.message || 'Không thể lưu lịch HIU.', false));
       return;
     }
     showStatus(`Xong ✓ Đã đọc ${pending.lessons.length} buổi học từ HIU.`, false);
@@ -349,27 +523,22 @@ export function mountLivingRoom(root, account = null) {
   const stopEvents = subscribeCommonEvents(events => { view.customEvents = events; draw(); }, () => {});
   const stopTimetable = member ? subscribePersonalTimetable(account.uid, data => {
     view.lessons = Array.isArray(data?.lessons) ? data.lessons : [];
+    view.scannedAt = data?.scrapedAt || data?.updatedAt?.toDate?.() || '';
     markTimetableLoaded();
     draw();
   }, () => { status.textContent = 'Không thể tải lịch riêng.'; }) : (markTimetableLoaded(), () => {});
   const stopTitles = member ? subscribeLessonTitles(account.uid, titles => { view.personalTitles = titles; draw(); }, () => {}) : () => {};
+  const stopCustom = member ? subscribeCustomItems(account.uid, items => { view.custom = items; draw(); }, () => {}) : () => {};
+  const stopNotes = subscribeNotes(account?.uid, items => { notes = items; drawNotes(); }, () => {});
+  const stopLessonEdits = member ? subscribeLessonEdits(account.uid, edits => { view.lessonEdits = edits; draw(); }, () => {}) : () => {};
+  const stopDeadlineEdits = member ? subscribeDeadlineEdits(account.uid, edits => { view.deadlineEdits = edits; draw(); }, () => {}) : () => {};
   const stopStarred = member ? subscribeStarredLessons(account.uid, keys => { view.starred = keys; draw(); }, () => {}) : () => {};
   const stopPlans = subscribePublicPlans(plans => { view.publicPlans = plans; draw(); }, () => {});
-  const stopCommon = subscribeCommonTimetable(lessons => { view.commonLessons = lessons; draw(); }, () => {});
-  // Admin: chép lịch học của tài khoản Member thử nghiệm lên lịch chung.
-  root.querySelector('[data-push-common]')?.addEventListener('click', async event => {
-    const button = event.currentTarget;
-    button.disabled = true;
-    try {
-      const uid = await findAdminMemberUid(account.uid, testAccountName(account, 'member'));
-      if (!uid) throw new Error('Chưa có tài khoản Member thử nghiệm.');
-      const lessons = await readTimetable(uid);
-      if (!lessons.length) throw new Error('Lịch của Member đang trống.');
-      await saveCommonTimetable(lessons, account.uid);
-      showStatus(`Đã đăng ${lessons.length} buổi học lên lịch chung.`);
-    } catch (error) {
-      showStatus(error?.message || 'Không lấy được lịch Member.', false);
-    } finally { button.disabled = false; }
-  });
-  return () => { stopEvents(); stopTimetable(); stopTitles(); stopStarred(); stopPlans(); stopCommon(); closeDialog(); window.removeEventListener(PENDING_EVENT, drawPending); window.removeEventListener(PROGRESS_EVENT, onProgress); };
+  // Admin: giờ quét lấy từ lịch HIU của tài khoản Member thử nghiệm.
+  let stopMemberScan = () => {}; let unmounted = false;
+  if (admin) findAdminMemberUid(account.uid, testAccountName(account, 'member')).then(uid => {
+    if (!uid || unmounted) return;
+    stopMemberScan = subscribePersonalTimetable(uid, data => { view.scannedAt = data?.scrapedAt || data?.updatedAt?.toDate?.() || ''; draw(); }, () => {});
+  }).catch(() => {});
+  return () => { stopEvents(); stopTimetable(); stopTitles(); stopStarred(); stopPlans(); stopCustom(); stopDeadlineEdits(); stopLessonEdits(); stopNotes(); unmounted = true; stopMemberScan(); closeDialog(); closeEditor(); window.removeEventListener(PENDING_EVENT, drawPending); window.removeEventListener(PROGRESS_EVENT, onProgress); };
 }

@@ -88,6 +88,77 @@ export function summarizeBackup(backup) {
     lessons: (data.member?.lessons || []).length,
     memberTitles: Object.keys(data.member?.titles || {}).length,
     ankiDecks: Object.keys(data.ankiDecks || {}).length,
-    ankiCards: Object.values(data.ankiDecks || {}).reduce((total, deck) => total + (Array.isArray(deck?.cards) ? deck.cards.length : 0), 0)
+    ankiCards: Object.values(data.ankiDecks || {}).reduce((total, deck) => total + (Array.isArray(deck?.cards) ? deck.cards.length : 0), 0),
+    starred: Object.values(data.member?.starred || {}).filter(on => on === true).length,
+    customItems: (data.member?.customItems || []).length,
+    deadlineEdits: Object.keys(data.member?.deadlineEdits || {}).length,
+    lessonEdits: Object.keys(data.member?.lessonEdits || {}).length,
+    notes: (data.adminNotes || []).length + (data.member?.notes || []).length,
+    ankiProgress: Object.values(data.member?.ankiProgress || {}).reduce((total, decks) => total + Object.values(decks || {}).reduce((sum, items) => sum + Object.keys(items || {}).length, 0), 0)
   };
+}
+
+// Buổi có sao: gộp, giữ cả sao cũ lẫn sao trong file.
+export function mergeFlags(existing = {}, incoming = {}) {
+  const next = { ...(isObject(existing) ? existing : {}) };
+  for (const [key, on] of Object.entries(isObject(incoming) ? incoming : {})) if (on === true) next[key] = true;
+  return next;
+}
+
+// Nội dung tự thêm: gộp theo id, bản trong file thay bản cùng id.
+export function mergeCustomItems(existing = [], incoming = []) {
+  const byId = new Map((Array.isArray(existing) ? existing : []).filter(item => item?.id).map(item => [item.id, item]));
+  for (const item of Array.isArray(incoming) ? incoming : []) if (item?.id && /^\d{4}-\d{2}-\d{2}$/.test(item.date) && item.subject) byId.set(item.id, item);
+  return [...byId.values()].sort((a, b) => `${a.date} ${a.start || ''}`.localeCompare(`${b.date} ${b.start || ''}`));
+}
+
+// Deadline đã sửa: gộp theo khoá, bản trong file thay bản cùng khoá.
+export function mergeDeadlineEdits(existing = {}, incoming = {}) {
+  const next = { ...(isObject(existing) ? existing : {}) };
+  for (const [key, edit] of Object.entries(isObject(incoming) ? incoming : {})) if (isObject(edit)) next[key] = { title: String(edit.title || ''), note: String(edit.note || ''), hidden: Boolean(edit.hidden) };
+  return next;
+}
+
+// Buổi học đã sửa: gộp theo khoá, bản trong file thay bản cùng khoá.
+export function mergeLessonEdits(existing = {}, incoming = {}) {
+  const next = { ...(isObject(existing) ? existing : {}) };
+  for (const [key, edit] of Object.entries(isObject(incoming) ? incoming : {})) if (isObject(edit) && isObject(edit.base) && isObject(edit.value)) next[key] = edit;
+  return next;
+}
+
+// Tiến độ Anki { group: { slug: { itemId: state } } }: mỗi câu giữ bản đã trả lời nhiều lần hơn (n lớn hơn).
+export function mergeAnkiProgress(existing = {}, incoming = {}) {
+  const next = {};
+  for (const [group, decks] of Object.entries(isObject(incoming) ? incoming : {})) {
+    if (!/^[^/]{1,300}$/.test(group) || !isObject(decks)) continue;
+    const current = isObject(existing?.[group]) ? existing[group] : {};
+    const changes = {};
+    for (const [slug, items] of Object.entries(decks)) {
+      if (!isObject(items)) continue;
+      for (const [itemId, state] of Object.entries(items)) {
+        if (!isObject(state)) continue;
+        const old = current[slug]?.[itemId];
+        if (!old || (Number(state.n) || 0) > (Number(old.n) || 0)) (changes[slug] ||= {})[itemId] = state;
+      }
+    }
+    if (Object.keys(changes).length) next[group] = changes;
+  }
+  return next;
+}
+
+// Lịch học Anki theo ngày { year: { date: { cards, seconds } } }: mỗi ngày lấy số lớn hơn (khôi phục nhiều lần không bị cộng dồn).
+export function mergeAnkiActivity(existing = {}, incoming = {}) {
+  const next = {};
+  for (const [year, days] of Object.entries(isObject(incoming) ? incoming : {})) {
+    if (!/^\d{4}$/.test(year) || !isObject(days)) continue;
+    const current = isObject(existing?.[year]) ? existing[year] : {};
+    const merged = {};
+    for (const [date, entry] of Object.entries(days)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isObject(entry)) continue;
+      const old = current[date] || {};
+      merged[date] = { cards: Math.max(Number(old.cards) || 0, Number(entry.cards) || 0), seconds: Math.max(Number(old.seconds) || 0, Number(entry.seconds) || 0) };
+    }
+    if (Object.keys(merged).length) next[year] = merged;
+  }
+  return next;
 }

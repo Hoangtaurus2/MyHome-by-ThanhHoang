@@ -18,8 +18,18 @@ export const CHANGELOG = [
       ],
       improved: [
         'Tiết kiệm lượt đọc/ghi Firebase: cả bộ thẻ nằm trong 1 tài liệu, nhớ trên máy và chỉ tải lại khi có sửa; tiến độ học gom lại rồi lưu một lần (khi học xong, rời trang hoặc mỗi 50 thẻ); ảnh nén còn khoảng 100–200 KB và mỗi máy chỉ tải một lần.',
-        'Lịch học (ô màu theo ngày) và tiến độ lưu theo tài khoản, học trên điện thoại hay máy tính đều cộng chung.'
-      ]
+        'Lịch học (ô màu theo ngày) và tiến độ lưu theo tài khoản, học trên điện thoại hay máy tính đều cộng chung.',
+        'Lịch tháng: đổi tên hai lịch thành Sự kiện (chỉ sự kiện) và Lịch học (lịch học từ TKB HIU kèm sự kiện). Mũi tên đổi tháng và nút Hôm nay chuyển xuống dưới tên tháng; góc phải hiện ngày quét TKB gần nhất, ví dụ "17.10.2026 (2 ngày trước)" (Admin xem theo tài khoản Member thử nghiệm).',
+        'Lịch tháng: chữ Cập nhật và giờ quét nằm cùng một dòng ("Cập nhật vào lúc …"); ô hôm nay tô màu pastel cam đất.',
+        'Deadline có thêm các buổi học đã đánh dấu sao. Nút cờ lê ở mỗi deadline để sửa tên, thông báo hoặc xoá khỏi danh sách.',
+        'Nhấp đôi vào một ngày ở tab Lịch học để tự thêm nội dung ngoài TKB (học thêm, tăng tiết, sự kiện…): giờ, phòng, giảng viên, ghi chú; hiện chấm tím "Học thêm" và sửa/xoá bằng nút cờ lê. Cập nhật TKB không làm mất các nội dung này.',
+        'Cập nhật TKB an toàn hơn: chỉ thay các tuần vừa đọc từ HIU, giữ nguyên lịch các tuần sau đó; nút Lấy lịch HIU đọc tiếp qua tối đa 4 tuần trống liền nên không dừng giữa kỳ nghỉ Tết.',
+        'Nút cờ lê ở mỗi buổi học để sửa buổi sai (giờ, học phần, loại, phòng, giảng viên, tạm ngưng) hoặc ẩn buổi. Phần sửa được giữ khi cập nhật TKB; nếu HIU đổi hay bỏ buổi đó, web báo để chọn giữ bản sửa hay dùng lịch HIU mới.',
+        'Tab Sự kiện chỉ hiện ngày lễ lớn và sự kiện Admin thêm, tab Lịch học chỉ hiện buổi học (TKB và học thêm). Dòng "Cập nhật vào lúc …" nằm ngang hàng với nút Hôm nay.',
+        'Ghi chú gọn lại: mỗi ghi chú là một thẻ riêng, bấm vào để sửa hoặc xoá, bấm "Nhấp để thêm ghi chú" để thêm mới. Ghi chú lưu theo tài khoản (trước đây chỉ lưu trong trình duyệt) và có trong sao lưu.',
+        'Sao lưu dữ liệu giờ gồm cả dữ liệu riêng của Member: buổi có sao, nội dung tự thêm, deadline đã sửa, buổi học đã sửa, ghi chú, tiến độ và lịch học Anki (khôi phục chỉ gộp thêm, không xoá).'
+      ],
+      removed: ['Nút "Lấy lịch Member" của Admin (tab Sự kiện không còn hiện lịch học).']
     }
   },
   {

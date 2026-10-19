@@ -17,6 +17,9 @@ if (!env.JAVA_HOME && existsSync(`${homebrewJava}/bin/java`)) {
   env.PATH = `${homebrewJava}/bin:${env.PATH}`;
 }
 
+// Firestore Emulator (Java) mặc định ít bộ nhớ, chạy nhiều ngày có thể tràn (OutOfMemoryError) → cho 2 GB.
+if (!/-Xmx/.test(env.JAVA_TOOL_OPTIONS || '')) env.JAVA_TOOL_OPTIONS = `${env.JAVA_TOOL_OPTIONS || ''} -Xmx2g`.trim();
+
 const emulatorArgs = ['emulators:start', '--project', PROJECT, '--only', 'auth,firestore,functions', '--export-on-exit', DATA_DIR];
 if (existsSync(`${DATA_DIR}/firebase-export-metadata.json`)) emulatorArgs.push('--import', DATA_DIR);
 
@@ -75,9 +78,16 @@ console.log('  Đăng nhập bằng "Tiếp tục với Google" → "Add new acc
 console.log('  Tắt: Ctrl+C (dữ liệu thử được lưu vào .emulator-data/).\n');
 vite = spawn('npx', ['vite', '--host', '127.0.0.1', '--mode', 'emulator', '--strictPort'], { env, stdio: 'inherit' });
 
+// Lưu dữ liệu thử vào .emulator-data/ mỗi 10 phút: nếu cửa sổ bị đóng đột ngột hay Emulator hỏng thì chỉ mất tối đa 10 phút.
+const saveTimer = setInterval(() => {
+  if (stopping) return;
+  spawn('firebase', ['emulators:export', DATA_DIR, '--project', PROJECT, '--force'], { env, stdio: 'ignore' });
+}, 10 * 60_000);
+
 const shutdown = () => {
   if (stopping) return;
   stopping = true;
+  clearInterval(saveTimer);
   console.log('\n■ Đang tắt, lưu dữ liệu thử…');
   vite?.kill('SIGINT');
   emulators.kill('SIGINT');
