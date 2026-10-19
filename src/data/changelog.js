@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.0',
     date: '2026-10-17',
     title: 'Anki ngay trên web: soạn thẻ và học trong Phòng học',
-    status: 'local',
+    status: 'released',
     changes: {
       added: [
         'Nút Anki của từng buổi học giờ là bộ thẻ của buổi đó. Admin/Mod bấm vào để soạn thẻ theo 3 dạng: trắc nghiệm 5 lựa chọn, thẻ lật (có thể tạo thêm chiều ngược) và che ảnh (kéo chuột vẽ ô che trên ảnh, mỗi ô là một câu hỏi).',
@@ -36,7 +36,7 @@ export const CHANGELOG = [
     version: '0.4.4',
     date: '2026-10-16',
     title: 'Mở đúng vị trí giảng viên từ lịch',
-    status: 'local',
+    status: 'released',
     changes: {
       fixed: ['Bấm tên giảng viên trên lịch, Thư viện cuộn đúng tới giảng viên đó (trước đây lệch do danh sách buổi học tải sau).']
     }
