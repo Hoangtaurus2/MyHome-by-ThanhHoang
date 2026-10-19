@@ -95,6 +95,8 @@ assert.match(store, /users', uid, 'timetable', 'custom'/);
 assert.match(living, /if \(admin\) findAdminMemberUid[\s\S]*subscribePersonalTimetable\(uid/, 'Admin thấy giờ quét của Member thử nghiệm');
 assert.match(living, /data-calendar-mode="common">Sự kiện</);
 assert.match(living, /data-calendar-mode="personal">Lịch học</);
+assert.doesNotMatch(living, /\$\{member \? `<div class="overview-heading calendar-mode-bar">/, 'mọi tài khoản đều thấy hai tab');
+assert.match(living, /calendarMode === 'personal' && !member\) \{ showStatus\('Lịch học chỉ hỗ trợ tài khoản Member\.'\)/);
 assert.match(living, /cancelled: 'Tạm ngưng', custom: 'Học thêm' \}/, 'Học thêm nằm sau Tạm ngưng');
 assert.match(living, /<\/div>\$\{wrench\}<\/div>`/, 'cờ lê buổi học nằm mép phải');
 assert.match(living, /const events = showPersonal \? \[\] : \[\.\.\.vnHolidays\(view\.year - 1\)[^\n]*view\.customEvents/, 'Sự kiện = ngày lễ lớn + sự kiện Admin thêm; Lịch học không có sự kiện');

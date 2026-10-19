@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.1',
+    date: '2026-10-19',
+    title: 'Sửa thẻ Anki khi học, kéo thả và tìm kiếm trong trình soạn',
+    status: 'released',
+    changes: {
+      improved: [
+        'Tài khoản User, Guest (và Admin, Mod) cũng thấy hai tab Sự kiện / Lịch học; bấm Lịch học sẽ báo "Lịch học chỉ hỗ trợ tài khoản Member".',
+        'Học Anki: số thẻ Mới / Đang học / Đến hạn nằm giữa, bên phải có nút Sửa thẻ. Member sửa thẻ thì bản sửa chỉ dùng cho mình và được gửi Admin (nút "Lưu và báo admin"); Admin xem phần khác nhau ở Phòng học, bấm Đồng ý thì mọi Member thấy thẻ mới, Từ chối thì Member đó quay về thẻ cũ. Admin/Mod sửa là lưu thẳng vào bộ thẻ.',
+        'Trình soạn thẻ Anki: đè chuột lên một thẻ trong danh sách rồi kéo để đổi thứ tự (thả ra là lưu). Nút Tìm kiếm dưới "+ Che ảnh": gõ chữ (có dấu hay không đều được) là hiện ngay các thẻ có câu hỏi/đáp án khớp; nút × xoá chữ và đóng tìm kiếm.',
+        'Học Anki: câu hỏi và đáp án căn lề trái; nút đánh giá ghi gọn "Lại (1 phút)"; phím Space (sau khi hiện đáp án) luôn là Được.'
+      ]
+    }
+  },
+  {
     version: '0.5.0',
     date: '2026-10-17',
     title: 'Anki ngay trên web: soạn thẻ và học trong Phòng học',

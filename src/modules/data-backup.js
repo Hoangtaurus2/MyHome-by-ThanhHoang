@@ -26,7 +26,7 @@ export async function exportBackup(rootAccount) {
   const [timetable, titles, starred, custom, deadlines, lessonEdits] = memberUid ? await Promise.all(['hiu', 'lessonTitles', 'starred', 'custom', 'deadlines', 'lessonEdits'].map(id => read('users', memberUid, 'timetable', id))) : [];
   const [adminNotes, memberNotes] = await Promise.all([rootAccount?.uid ? read('users', rootAccount.uid, 'notes', 'list') : null, memberUid ? read('users', memberUid, 'notes', 'list') : null]);
   const docsOf = async name => memberUid ? Object.fromEntries((await getDocs(collection(db, 'users', memberUid, name))).docs.map(item => [item.id, item.data()])) : {};
-  const [progressDocs, activityDocs] = await Promise.all([docsOf('ankiProgress'), docsOf('ankiActivity')]);
+  const [progressDocs, activityDocs, cardEditDocs] = await Promise.all([docsOf('ankiProgress'), docsOf('ankiActivity'), docsOf('ankiCardEdits')]);
   const [deckDocs, imageDocs] = await Promise.all([getDocs(collection(db, 'ankiDecks')), getDocs(collection(db, 'ankiImages'))]);
   const ankiDecks = Object.fromEntries(deckDocs.docs.map(item => { const { updatedAt, ...deck } = item.data(); return [item.id, deck]; }));
   const ankiImages = Object.fromEntries(imageDocs.docs.map(item => { const { data, width, height, deckId } = item.data(); return [item.id, { data, width, height, deckId: deckId || '' }]; }));
@@ -50,7 +50,8 @@ export async function exportBackup(rootAccount) {
         lessons: timetable?.lessons || [], scrapedAt: timetable?.scrapedAt || '', titles: titles?.titles || {},
         starred: starred?.keys || {}, customItems: custom?.items || [], deadlineEdits: deadlines?.edits || {}, lessonEdits: lessonEdits?.edits || {}, notes: memberNotes?.items || [],
         ankiProgress: Object.fromEntries(Object.entries(progressDocs).map(([group, value]) => [group, value.decks || {}])),
-        ankiActivity: Object.fromEntries(Object.entries(activityDocs).map(([year, value]) => [year, value.days || {}]))
+        ankiActivity: Object.fromEntries(Object.entries(activityDocs).map(([year, value]) => [year, value.days || {}])),
+        ankiCardEdits: Object.fromEntries(Object.entries(cardEditDocs).map(([deckId, value]) => [deckId, value.cards || {}]))
       },
       ankiDecks,
       ankiImages
@@ -111,7 +112,7 @@ export async function importBackup(rawBackup, rootAccount) {
     await setDoc(ref('users', rootAccount.uid, 'notes', 'list'), { items: mergeNotes(current?.items, data.adminNotes), updatedAt: serverTimestamp() });
     steps.push('Ghi chú của Admin');
   }
-  const hasMemberData = ['titles', 'starred', 'deadlineEdits', 'lessonEdits', 'ankiProgress', 'ankiActivity'].some(key => Object.keys(member?.[key] || {}).length) || member?.lessons?.length || member?.customItems?.length || member?.notes?.length;
+  const hasMemberData = ['titles', 'starred', 'deadlineEdits', 'lessonEdits', 'ankiProgress', 'ankiActivity', 'ankiCardEdits'].some(key => Object.keys(member?.[key] || {}).length) || member?.lessons?.length || member?.customItems?.length || member?.notes?.length;
   if (rootAccount?.uid && hasMemberData) {
     let memberUid = '';
     try { memberUid = await findOrCreateTestChild(rootAccount.uid, 'member', testAccountName(rootAccount, 'member')); } catch { memberUid = ''; }
@@ -151,6 +152,12 @@ export async function importBackup(rawBackup, rootAccount) {
       await setDoc(ref('users', memberUid, 'notes', 'list'), { items: mergeNotes(current?.items, member.notes), updatedAt: serverTimestamp() });
       steps.push('Ghi chú của Member');
     }
+    // Thẻ Member tự sửa: gộp theo bộ thẻ, bản trong file thay bản cùng thẻ.
+    for (const [deckId, cards] of Object.entries(member.ankiCardEdits || {})) {
+      if (!memberUid || !/^[^/]{1,300}$/.test(deckId) || !cards || typeof cards !== 'object') continue;
+      await setDoc(ref('users', memberUid, 'ankiCardEdits', deckId), { cards, updatedAt: serverTimestamp() }, { merge: true });
+    }
+    if (memberUid && Object.keys(member.ankiCardEdits || {}).length) steps.push('Thẻ Anki Member tự sửa');
     // Tiến độ Anki: chỉ ghi các câu trong file đã học nhiều hơn bản đang có (gộp, không xoá).
     for (const [name, field, merge] of [['ankiProgress', 'decks', mergeAnkiProgress], ['ankiActivity', 'days', mergeAnkiActivity]]) {
       const incoming = member[name] || {};

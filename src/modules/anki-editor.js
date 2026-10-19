@@ -1,6 +1,7 @@
 // Trình soạn bộ thẻ của một buổi học (Admin/Mod), mở từ nút Anki trong Thư viện.
 // Ba dạng: trắc nghiệm 5 lựa chọn, thẻ lật, che ảnh. Mỗi lần "Lưu thẻ" là lưu cả bộ (1 tài liệu).
-import { CARD_TYPE_LABELS, CHOICE_LETTERS, MCQ_CHOICES, cardPreview, deckItemIds, emptyCard, normalizeCard, validateCard } from './anki-cards.js';
+import { CARD_TYPE_LABELS, CHOICE_LETTERS, MCQ_CHOICES, cardPreview, deckItemIds, emptyCard, moveCard, normalizeCard, searchCards, validateCard } from './anki-cards.js';
+import { icon } from '../components/icons.js';
 import { loadDeckForEdit, saveDeck, uploadImage } from './anki-store.js';
 import { compressImage } from './anki-image.js';
 import { escapeText, hydrateImages, imageTag, occlusionStage } from './anki-view.js';
@@ -45,7 +46,7 @@ function cardForm(card, selectedMask) {
 
 export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', onClose = () => {} }) {
   document.querySelector('[data-anki-editor]')?.remove();
-  const state = { cards: [], status: 'draft', selected: '', draft: null, dirty: false, busy: false, mask: '', loaded: false, message: '' };
+  const state = { cards: [], status: 'draft', selected: '', draft: null, dirty: false, busy: false, mask: '', loaded: false, message: '', searching: false, query: '' };
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor anki-editor" role="dialog" aria-modal="true" aria-labelledby="anki-editor-title" data-anki-editor><section class="anki-editor-panel"><p class="anki-loading">Đang mở bộ thẻ…</p></section></div>`);
   const root = document.body.lastElementChild;
   const panel = root.querySelector('.anki-editor-panel');
@@ -62,6 +63,20 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', o
   const setError = message => { const target = panel.querySelector('[data-anki-error]'); if (target) target.textContent = message; };
   const setStatus = message => { state.message = message; const target = panel.querySelector('[data-anki-message]'); if (target) target.textContent = message; };
 
+  // Danh sách thẻ: bình thường thì kéo thả để đổi thứ tự; khi tìm kiếm chỉ hiện thẻ có chữ khớp.
+  const listHtml = () => {
+    if (state.searching && state.query.trim()) {
+      const found = searchCards(state.cards, state.query);
+      return found.length
+        ? `<ol class="is-search">${found.map(({ card, index, match }) => `<li><button type="button" data-anki-select="${card.id}" class="${card.id === state.selected ? 'is-current' : ''}"><span class="anki-card-number">${index + 1}</span><span class="anki-type-dot is-${card.type}">${TYPE_SHORT[card.type]}</span><span class="anki-card-preview">${escapeText(cardPreview(card))}${match !== cardPreview(card) ? `<small>${escapeText(match)}</small>` : ''}</span></button></li>`).join('')}</ol>`
+        : '<p class="anki-list-empty">Không có thẻ nào khớp.</p>';
+    }
+    return state.cards.length
+      ? `<ol data-anki-sortable>${state.cards.map((card, index) => `<li data-anki-index="${index}"><button type="button" data-anki-select="${card.id}" class="${card.id === state.selected ? 'is-current' : ''}" title="Đè chuột rồi kéo để đổi thứ tự"><span class="anki-card-number">${index + 1}</span><span class="anki-type-dot is-${card.type}">${TYPE_SHORT[card.type]}</span><span class="anki-card-preview">${escapeText(cardPreview(card))}</span></button></li>`).join('')}</ol>`
+      : '<p class="anki-list-empty">Chưa có thẻ nào.</p>';
+  };
+  const drawList = () => { const box = panel.querySelector('[data-anki-list]'); if (box) box.innerHTML = listHtml(); };
+
   const draw = () => {
     const count = state.cards.length;
     const items = deckItemIds(state.cards).length;
@@ -72,9 +87,12 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', o
       </header>
       <div class="anki-editor-body">
         <aside class="anki-card-list" aria-label="Danh sách thẻ">
-          ${count ? `<ol>${state.cards.map((card, index) => `<li><button type="button" data-anki-select="${card.id}" class="${card.id === state.selected ? 'is-current' : ''}"><span class="anki-card-number">${index + 1}</span><span class="anki-type-dot is-${card.type}">${TYPE_SHORT[card.type]}</span><span class="anki-card-preview">${escapeText(cardPreview(card))}</span></button></li>`).join('')}</ol>` : '<p class="anki-list-empty">Chưa có thẻ nào.</p>'}
+          <div data-anki-list>${listHtml()}</div>
           ${state.draft && !state.cards.some(card => card.id === state.draft.id) ? `<p class="anki-list-new"><span class="anki-type-dot is-${state.draft.type}">${TYPE_SHORT[state.draft.type]}</span> Thẻ mới (chưa lưu)</p>` : ''}
           <div class="anki-add-row" aria-label="Thêm thẻ">${Object.entries(CARD_TYPE_LABELS).map(([type, label]) => `<button type="button" class="anki-add-btn is-${type}" data-anki-add="${type}">+ ${label}</button>`).join('')}</div>
+          ${state.searching
+            ? `<label class="anki-search">${icon('search', 16)}<input type="search" data-anki-search value="${escapeText(state.query)}" placeholder="Tìm câu hỏi, đáp án…" aria-label="Tìm trong bộ thẻ"><button type="button" data-anki-search-close aria-label="Xoá và đóng tìm kiếm">×</button></label>`
+            : `<button type="button" class="anki-add-btn anki-search-open" data-anki-search-open>${icon('search', 16)} Tìm kiếm</button>`}
         </aside>
         <form class="anki-card-form" data-anki-form novalidate>${cardForm(state.draft, state.mask)}</form>
       </div>
@@ -229,6 +247,9 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', o
   panel.addEventListener('click', async event => {
     const target = event.target;
     if (target.closest('[data-anki-close]')) return close();
+    if (dragJustEnded) { dragJustEnded = false; if (target.closest('[data-anki-select]')) return; }
+    if (target.closest('[data-anki-search-open]')) { readForm(); state.searching = true; draw(); panel.querySelector('[data-anki-search]')?.focus(); return; }
+    if (target.closest('[data-anki-search-close]')) { readForm(); state.searching = false; state.query = ''; draw(); return; }
     const add = target.closest('[data-anki-add]');
     if (add) return selectCard(emptyCard(add.dataset.ankiAdd));
     const select = target.closest('[data-anki-select]');
@@ -258,10 +279,53 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', o
     }
   });
   panel.addEventListener('input', event => {
+    if (event.target.matches('[data-anki-search]')) { state.query = event.target.value; drawList(); return; }
     if (!event.target.closest('[data-anki-form]')) return;
     state.dirty = true;
     if (event.target.name === 'correct') { readForm(); panel.querySelectorAll('.anki-choice-row').forEach((row, index) => row.classList.toggle('is-correct', index === state.draft.correct)); }
   });
+  // Kéo thả đổi thứ tự: đè chuột lên thẻ, kéo quá 6px thì bắt đầu kéo; thả ra là lưu thứ tự mới.
+  let drag = null;
+  let dragJustEnded = false;
+  panel.addEventListener('pointerdown', event => {
+    const item = event.target.closest('[data-anki-sortable] > li');
+    if (!item || event.button > 0 || state.busy) return;
+    drag = { item, from: Number(item.dataset.ankiIndex), to: Number(item.dataset.ankiIndex), startY: event.clientY, active: false, pointerId: event.pointerId };
+  });
+  panel.addEventListener('pointermove', event => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag.active) {
+      if (Math.abs(event.clientY - drag.startY) < 6) return;
+      drag.active = true;
+      drag.item.classList.add('is-dragging');
+      drag.item.closest('ol').classList.add('is-sorting');
+      try { drag.item.setPointerCapture(event.pointerId); } catch { /* bỏ qua */ }
+    }
+    event.preventDefault();
+    const items = [...drag.item.closest('ol').children];
+    const others = items.filter(item => item !== drag.item);
+    let to = others.findIndex(item => { const box = item.getBoundingClientRect(); return event.clientY < box.top + box.height / 2; });
+    if (to < 0) to = others.length;
+    drag.to = to;
+    items.forEach(item => item.classList.remove('drop-before', 'drop-after'));
+    if (others[to]) others[to].classList.add('drop-before'); else others.at(-1)?.classList.add('drop-after');
+    const list = drag.item.closest('ol'); const box = list.getBoundingClientRect();
+    if (event.clientY < box.top + 24) list.scrollTop -= 8; else if (event.clientY > box.bottom - 24) list.scrollTop += 8;
+  });
+  const endDrag = async () => {
+    if (!drag) return;
+    const { active, from, to } = drag;
+    drag = null;
+    if (!active) return;
+    dragJustEnded = true;
+    setTimeout(() => { dragJustEnded = false; }, 0);
+    if (from === to) { drawList(); return; }
+    readForm();
+    await persist(moveCard(state.cards, from, to), state.status);
+  };
+  panel.addEventListener('pointerup', endDrag);
+  panel.addEventListener('pointercancel', endDrag);
+
   panel.addEventListener('change', event => {
     const input = event.target.closest('[data-image-input]');
     if (input?.files?.[0]) addImage(input.dataset.imageInput, input.files[0]);

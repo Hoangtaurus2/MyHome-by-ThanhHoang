@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { cardItems, choiceOrder, deckIdFor, deckItemIds, emptyCard, normalizeCard, resolveItem, validateCard } from '../src/modules/anki-cards.js';
 
@@ -37,3 +38,41 @@ assert.deepEqual(choiceOrder({ ...mcq, keepOrder: true }), [0, 1, 2, 3, 4]);
 assert.equal(normalizeCard({ ...flip, frontImage: '../x' }).frontImage, '');
 
 console.log('PASS anki cards');
+
+// Member sửa thẻ khi học: bản riêng chỉ dùng khi thẻ gốc chưa đổi; Admin xem phần khác nhau.
+{
+  const { applyCardEdits, applyCardFields, cardChanges, cardEditFields, normalizeCard: clean } = await import('../src/modules/anki-cards.js');
+  const flip = clean({ id: 'card1', type: 'flip', front: 'Sờ nắn cơ thẳng bụng?', back: 'Nằm ngửa', reverse: true });
+  const mine = applyCardFields(flip, { back: 'Nằm ngửa, chêm gối' });
+  assert.deepEqual([mine.id, mine.reverse, mine.back], ['card1', true, 'Nằm ngửa, chêm gối'], 'giữ id và chiều ngược');
+  assert.equal(applyCardEdits([flip], { card1: { base: flip, card: mine } })[0].back, 'Nằm ngửa, chêm gối', 'Member thấy bản của mình');
+  assert.equal(applyCardEdits([{ ...flip, back: 'Admin sửa' }], { card1: { base: flip, card: mine } })[0].back, 'Admin sửa', 'thẻ gốc đổi thì dùng thẻ gốc');
+  assert.deepEqual(cardChanges(flip, mine), [{ label: 'Mặt sau', from: 'Nằm ngửa', to: 'Nằm ngửa, chêm gối' }]);
+  const mcq = clean({ id: 'card2', type: 'mcq', question: 'Q', choices: ['a', 'b', 'c', 'd', 'e'], correct: 0 });
+  assert.deepEqual(cardChanges(mcq, applyCardFields(mcq, { correct: '2' })), [{ label: 'Đáp án đúng', from: 'A', to: 'C' }]);
+  assert.deepEqual(cardEditFields(clean({ id: 'card3', type: 'occlusion', image: 'img_abcdef', masks: [{ id: 'm1', x: 1, y: 1, w: 5, h: 5, label: 'Gan' }] })).map(field => field.name), ['title', 'mask0']);
+  const study = readFileSync(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
+  assert.match(study, /'Lưu và báo admin'/);
+  assert.match(study, /class="study-card-counts">[\s\S]{0,400}data-card-edit>Sửa thẻ/);
+  const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.match(rules, /match \/ankiCardProposals\/\{proposalId\}/);
+  console.log('PASS member card edits and proposals');
+}
+
+// Trình soạn: kéo thả đổi thứ tự, tìm kiếm không dấu.
+{
+  const { moveCard, searchCards, searchKey } = await import('../src/modules/anki-cards.js');
+  const ids = list => list.map(card => card.id);
+  const cards = [{ id: 'a', type: 'flip', front: 'Các vùng thành bụng?', back: '9 vùng' }, { id: 'b', type: 'flip', front: 'Sờ nắn cơ thẳng bụng?', back: 'Nằm ngửa\nĐường trắng giữa' }, { id: 'c', type: 'mcq', question: 'Cơ chéo bụng ngoài?', choices: ['a', 'b', 'c', 'd', 'e'], correct: 0, explanation: '' }];
+  assert.deepEqual(ids(moveCard(cards, 0, 2)), ['b', 'c', 'a']);
+  assert.deepEqual(ids(moveCard(cards, 2, 0)), ['c', 'a', 'b']);
+  assert.equal(searchKey('Đường TRẮNG'), 'duong trang');
+  assert.deepEqual(searchCards(cards, 'duong trang').map(item => [item.card.id, item.index, item.match]), [['b', 1, 'Đường trắng giữa']]);
+  assert.deepEqual(searchCards(cards, 'bụng').map(item => item.card.id), ['a', 'b', 'c'], 'giữ thứ tự từ trên xuống');
+  assert.deepEqual(searchCards(cards, '  '), []);
+  const editor = readFileSync(new URL('../src/modules/anki-editor.js', import.meta.url), 'utf8');
+  assert.match(editor, /data-anki-search-open/);
+  assert.match(editor, /data-anki-search-close aria-label="Xoá và đóng tìm kiếm"/);
+  assert.match(editor, /persist\(moveCard\(state\.cards, from, to\), state\.status\)/, 'thả ra là lưu thứ tự mới');
+  console.log('PASS anki editor reorder and search');
+}

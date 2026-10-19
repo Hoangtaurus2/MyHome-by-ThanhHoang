@@ -120,3 +120,72 @@ export function cardPreview(card) {
 }
 
 export const cardImages = card => [card.image, card.frontImage, card.backImage].filter(Boolean);
+
+// ---------- Member sửa thẻ khi đang học ----------
+// Chỉ sửa phần chữ (ảnh, ô che, chiều ngược giữ nguyên) để các câu hỏi và tiến độ học không đổi.
+export function cardEditFields(card) {
+  if (card.type === 'mcq') return [
+    { name: 'question', label: 'Câu hỏi', value: card.question, multiline: true },
+    ...card.choices.map((choice, index) => ({ name: `choice${index}`, label: `Lựa chọn ${CHOICE_LETTERS[index]}`, value: choice })),
+    { name: 'correct', label: 'Đáp án đúng', value: String(card.correct), options: CHOICE_LETTERS },
+    { name: 'explanation', label: 'Giải thích', value: card.explanation, multiline: true }
+  ];
+  if (card.type === 'occlusion') return [
+    { name: 'title', label: 'Tiêu đề', value: card.title, multiline: true },
+    ...card.masks.map((mask, index) => ({ name: `mask${index}`, label: `Ô ${index + 1}`, value: mask.label }))
+  ];
+  return [{ name: 'front', label: 'Mặt trước', value: card.front, multiline: true }, { name: 'back', label: 'Mặt sau', value: card.back, multiline: true }];
+}
+
+export function applyCardFields(card, values = {}) {
+  const pick = (name, fallback) => (name in values ? values[name] : fallback);
+  if (card.type === 'mcq') return normalizeCard({ ...card, question: pick('question', card.question), choices: card.choices.map((choice, index) => pick(`choice${index}`, choice)), correct: Number(pick('correct', card.correct)), explanation: pick('explanation', card.explanation) });
+  if (card.type === 'occlusion') return normalizeCard({ ...card, title: pick('title', card.title), masks: card.masks.map((mask, index) => ({ ...mask, label: pick(`mask${index}`, mask.label) })) });
+  return normalizeCard({ ...card, front: pick('front', card.front), back: pick('back', card.back) });
+}
+
+const sameCard = (a, b) => JSON.stringify(normalizeCard(a)) === JSON.stringify(normalizeCard(b));
+
+// Bản sửa riêng của Member: edits[cardId] = { base, card }. Chỉ dùng khi thẻ gốc vẫn như lúc sửa;
+// Admin đã đồng ý (hoặc tự sửa thẻ) thì thẻ gốc đổi → dùng thẻ gốc.
+export function applyCardEdits(cards, edits = {}) {
+  return (cards || []).map(card => {
+    const edit = edits?.[card.id];
+    return edit?.base && edit.card && sameCard(card, edit.base) ? normalizeCard({ ...edit.card, id: card.id, type: card.type }) : card;
+  });
+}
+
+// Các phần khác nhau giữa thẻ gốc và bản đề xuất (để Admin xem).
+export function cardChanges(original, proposed) {
+  const before = Object.fromEntries(cardEditFields(normalizeCard(original)).map(field => [field.name, field]));
+  return cardEditFields(normalizeCard(proposed))
+    .filter(field => String(before[field.name]?.value ?? '') !== String(field.value ?? ''))
+    .map(field => ({ label: field.label, from: field.options ? field.options[Number(before[field.name]?.value)] : before[field.name]?.value || '', to: field.options ? field.options[Number(field.value)] : field.value }));
+}
+
+// ---------- Trình soạn: đổi thứ tự, tìm kiếm ----------
+export function moveCard(cards, fromIndex, toIndex) {
+  const list = [...(cards || [])];
+  if (fromIndex < 0 || fromIndex >= list.length) return list;
+  const [card] = list.splice(fromIndex, 1);
+  list.splice(Math.min(Math.max(0, toIndex), list.length), 0, card);
+  return list;
+}
+
+// Tìm không dấu: "co thang bung" khớp "cơ thẳng bụng".
+export const searchKey = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim();
+
+const cardTexts = card => card.type === 'mcq' ? [card.question, ...card.choices, card.explanation]
+  : card.type === 'occlusion' ? [card.title, ...card.masks.map(mask => mask.label)]
+    : [card.front, card.back];
+
+// Thẻ có chữ khớp, giữ thứ tự trong bộ thẻ; match = dòng chữ khớp đầu tiên (để hiện dưới câu hỏi).
+export function searchCards(cards, query) {
+  const needle = searchKey(query);
+  if (!needle) return [];
+  return (cards || []).flatMap((card, index) => {
+    const lines = cardTexts(card).flatMap(text => String(text || '').split('\n')).filter(Boolean);
+    const match = lines.find(line => searchKey(line).includes(needle));
+    return match ? [{ card, index, match }] : [];
+  });
+}

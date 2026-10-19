@@ -60,12 +60,12 @@ export function renderLivingRoom(account = null, now = new Date()) {
         </div>
       </div>
 
-      ${member ? `<div class="overview-heading calendar-mode-bar">
+      <div class="overview-heading calendar-mode-bar">
         <div class="calendar-mode" role="tablist" aria-label="Chọn lịch">
           <button type="button" role="tab" data-calendar-mode="common">Sự kiện</button>
           <button type="button" role="tab" data-calendar-mode="personal">Lịch học</button>
         </div>
-      </div>` : '<div class="overview-spacer"></div>'}
+      </div>
 
       <div class="overview-grid">
         <article class="panel calendar-panel">
@@ -284,6 +284,8 @@ export function mountLivingRoom(root, account = null) {
   view.mode = member ? readMode() : 'common';
   const personal = () => member && view.mode === 'personal';
   root.querySelectorAll('[data-calendar-mode]').forEach(button => button.addEventListener('click', () => {
+    // Mọi tài khoản đều thấy hai tab; Lịch học chỉ dành cho Member.
+    if (button.dataset.calendarMode === 'personal' && !member) { showStatus('Lịch học chỉ hỗ trợ tài khoản Member.'); return; }
     view.mode = button.dataset.calendarMode;
     try { localStorage.setItem(MODE_KEY, view.mode); } catch { /* chỉ là ghi nhớ lựa chọn */ }
     draw();

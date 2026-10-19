@@ -1,6 +1,6 @@
 import { libraryData } from './curriculum-store.js';
 import { currentEffectiveRole, isReadOnlyRole } from './role-preview.js';
-import { CHOICE_LETTERS, canEditAnki, canStudyAnki, choiceOrder, cardImages, progressGroupFor, resolveItem } from './anki-cards.js';
+import { CHOICE_LETTERS, applyCardEdits, applyCardFields, canEditAnki, canStudyAnki, cardChanges, cardEditFields, choiceOrder, cardImages, progressGroupFor, resolveItem, validateCard } from './anki-cards.js';
 import { NEW_PER_DAY, RATINGS, answerItem, buildQueue, countDeck, dateKey as ankiDateKey, isDueLearning, nextQueueItem, previewIntervals } from './anki-scheduler.js';
 // Firebase nạp khi mở Phòng học (để phần vẽ kiểm thử được không cần Firebase).
 const store = () => import('./anki-store.js');
@@ -23,7 +23,7 @@ const hk4Semester = () => libraryData.find(semester => semester.id === 'hoc-ky-4
 const anki = {
   uid: '', index: {}, progress: {}, loadingGroups: new Set(), activity: null,
   pending: {}, pendingActivity: {}, sinceFlush: 0,
-  view: 'tree', nodeId: '', session: null, message: ''
+  view: 'tree', nodeId: '', session: null, message: '', proposals: []
 };
 
 const deckNodeId = deckId => `deck-${deckId}`;
@@ -225,7 +225,19 @@ function treeView(role, now) {
       </aside>
     </div>
     ${note}
+    ${proposalsHtml(role)}
     <p class="study-today-summary">${todaySummary(activity, new Date(now))}</p>`;
+}
+
+// Admin: đề xuất sửa thẻ của Member chờ duyệt.
+function proposalsHtml(role) {
+  if (role !== 'admin' || !anki.proposals.length) return '';
+  const items = anki.proposals.map(item => {
+    const meta = anki.index[item.deckId];
+    const changes = cardChanges(item.original, item.proposed).map(change => `<li><b>${escapeText(change.label)}</b><del>${escapeText(change.from || '(trống)')}</del><ins>${escapeText(change.to || '(trống)')}</ins></li>`).join('');
+    return `<li class="proposal-item"><div class="proposal-head"><strong>${escapeText(meta ? deckLabel(meta) : item.deckId)}</strong><span>${escapeText(item.name || 'Member')}</span></div><ul class="proposal-changes">${changes || '<li>Không có thay đổi.</li>'}</ul><div class="proposal-actions"><button type="button" class="text-btn" data-proposal-reject="${escapeText(item.id)}">Từ chối</button><button type="button" class="primary-btn" data-proposal-approve="${escapeText(item.id)}">Đồng ý</button></div></li>`;
+  }).join('');
+  return `<section class="study-proposals" aria-labelledby="proposals-title"><h2 id="proposals-title">Đề xuất sửa thẻ (${anki.proposals.length})</h2><p>Đồng ý thì mọi Member thấy thẻ mới; từ chối thì Member đó quay về thẻ cũ.</p><ul>${items}</ul></section>`;
 }
 
 const countsLine = counts => `<span class="study-count is-new">${counts.newCount}</span><span class="study-count is-learning">${counts.learningCount}</span><span class="study-count is-due">${counts.dueCount}</span>`;
@@ -252,7 +264,7 @@ function overviewView(role, now) {
 
 function ratingButtons(state, suggested = 0) {
   const labels = previewIntervals(state, Date.now());
-  return `<div class="study-ratings" role="group" aria-label="Đánh giá">${RATINGS.map(rating => `<button type="button" class="study-rating is-${rating.key}${suggested === rating.value ? ' is-suggested' : ''}" data-study-rate="${rating.value}"><small>${labels[rating.value]}</small><span>${rating.label}</span><kbd>${rating.value}</kbd></button>`).join('')}</div>`;
+  return `<div class="study-ratings" role="group" aria-label="Đánh giá">${RATINGS.map(rating => `<button type="button" class="study-rating is-${rating.key}${suggested === rating.value ? ' is-suggested' : ''}" data-study-rate="${rating.value}"><span>${rating.label} <small>(${labels[rating.value]})</small></span><kbd>${rating.value}${rating.key === 'good' ? ' · Space' : ''}</kbd></button>`).join('')}</div>`;
 }
 
 function sessionCounts(session) {
@@ -295,13 +307,23 @@ function cardView() {
     body = `<div class="study-question">${richText(front.text)}</div>${imageTag(front.image, 'Mặt trước')}
       ${revealed ? `<hr class="study-divider"><div class="study-answer is-flipped">${richText(back.text)}${imageTag(back.image, 'Mặt sau')}</div>` : ''}`;
   }
-  const footer = revealed
+  const editing = session.editing;
+  if (editing) {
+    body = `<form class="study-edit" data-card-form>${cardEditFields(card).map(field => `<label><span>${escapeText(field.label)}</span>${field.options
+      ? `<select name="${field.name}">${field.options.map((option, index) => `<option value="${index}"${String(index) === field.value ? ' selected' : ''}>${option}</option>`).join('')}</select>`
+      : field.multiline ? `<textarea name="${field.name}" rows="3">${escapeText(field.value)}</textarea>` : `<input name="${field.name}" value="${escapeText(field.value)}">`}</label>`).join('')}</form>`;
+  }
+  const footer = editing
+    ? `<p class="study-hint">${session.editError ? escapeText(session.editError) : canEditAnki(session.role) ? 'Sửa xong bấm Lưu: thẻ đổi cho mọi người học.' : 'Bản sửa chỉ dùng cho anh; Admin đồng ý thì mọi Member mới thấy.'}</p>`
+    : revealed
     ? ratingButtons(state, suggested)
     : card.type === 'mcq' ? '<p class="study-hint">Chọn một đáp án (phím 1–5 hoặc A–E).</p>' : '<button type="button" class="primary-btn study-show" data-study-reveal>Hiện đáp án <kbd>Space</kbd></button>';
   return `<section class="study-card-screen" aria-live="polite">
-    <div class="study-card-bar"><button type="button" class="study-back" data-study-back>← Bộ thẻ</button><span class="study-card-counts">${countsLine(sessionCounts(session))}</span></div>
+    <div class="study-card-bar"><button type="button" class="study-back" data-study-back>← Bộ thẻ</button><span class="study-card-counts">${countsLine(sessionCounts(session))}</span>${editing
+      ? `<span class="study-edit-actions"><button type="button" class="text-btn" data-card-cancel>Huỷ</button><button type="button" class="primary-btn" data-card-save>${canEditAnki(session.role) ? 'Lưu' : 'Lưu và báo admin'}</button></span>`
+      : '<button type="button" class="outline-btn study-edit-btn" data-card-edit>Sửa thẻ</button>'}</div>
     <article class="study-card is-${card.type}">${body}</article>
-    <div class="study-card-footer">${footer}</div>
+    <div class="study-card-footer">${footer}</div>${session.notice ? `<p class="study-message" role="status">${escapeText(session.notice)}</p>` : ''}
   </section>`;
 }
 
@@ -381,6 +403,7 @@ function presentNext() {
     const deck = session.decks.get(entry.deckId);
     const resolved = deck && resolveItem(deck.cards, entry.itemId);
     if (resolved) {
+      session.notice = '';
       session.current = { ...entry, resolved, revealed: false, chosen: -1, order: resolved.card.type === 'mcq' ? choiceOrder(resolved.card) : [], shownAt: Date.now() };
       prefetchImages(session);
       return true;
@@ -480,6 +503,10 @@ export function mountStudyRoom(root, account) {
       if (anki.view !== 'study') rerender();
       }, () => {}));
     });
+    if (role === 'admin') store().then(({ subscribePendingProposals }) => {
+      if (!active) return;
+      stops.push(subscribePendingProposals(items => { anki.proposals = items; if (anki.view === 'tree') rerender(); }, () => {}));
+    });
     if (!anki.activity) store().then(module => module.loadActivity(uid, new Date().getFullYear())).then(days => { anki.activity = days; if (anki.view === 'tree') rerender(); }, () => {});
   }
 
@@ -489,10 +516,13 @@ export function mountStudyRoom(root, account) {
     anki.message = 'Đang tải thẻ…'; rerender();
     try {
       const { loadDeck } = await store();
-      const decks = (await Promise.all(deckIds.map(id => loadDeck(id, anki.index[id]?.version || 0)))).filter(Boolean);
+      const loaded = (await Promise.all(deckIds.map(id => loadDeck(id, anki.index[id]?.version || 0)))).filter(Boolean);
+      // Member: dùng bản thẻ mình đã sửa (nếu thẻ gốc chưa đổi).
+      const { loadMyCardEdits } = await store();
+      const decks = canEditAnki(role) ? loaded : await Promise.all(loaded.map(async deck => ({ ...deck, cards: applyCardEdits(deck.cards, await loadMyCardEdits(uid, deck.id).catch(() => ({}))) })));
       const forQueue = decks.map(deck => ({ id: deck.id, itemIds: anki.index[deck.id]?.itemIds || [] }));
       const queue = buildQueue(forQueue, progressForDeck, Date.now(), extraNewToday());
-      anki.session = { decks: new Map(decks.map(deck => [deck.id, deck])), queue, current: null, answered: 0 };
+      anki.session = { decks: new Map(decks.map(deck => [deck.id, deck])), queue, current: null, answered: 0, role, editing: false, editError: '', notice: '' };
       anki.message = '';
       anki.view = presentNext() ? 'study' : 'done';
     } catch {
@@ -507,6 +537,39 @@ export function mountStudyRoom(root, account) {
     current.chosen = choice; current.revealed = true; rerender();
   };
   const reveal = () => { const current = anki.session?.current; if (current && !current.revealed) { current.revealed = true; rerender(); } };
+
+  // Sửa thẻ đang học: Admin/Mod lưu thẳng vào bộ thẻ; Member lưu bản riêng và gửi đề xuất.
+  const saveCardEdit = async () => {
+    const session = anki.session; const current = session?.current;
+    const form = root.querySelector('[data-card-form]');
+    if (!current || !form) return;
+    const base = current.resolved.card;
+    const card = applyCardFields(base, Object.fromEntries(new FormData(form)));
+    const problem = validateCard(card);
+    if (problem) { session.editError = problem; rerender(); return; }
+    root.querySelectorAll('[data-card-save], [data-card-cancel]').forEach(button => { button.disabled = true; });
+    try {
+      const module = await store();
+      if (canEditAnki(role)) await module.saveDeckCard(current.deckId, card, uid);
+      else {
+        const original = (await module.loadDeck(current.deckId, anki.index[current.deckId]?.version || 0))?.cards.find(item => item.id === base.id) || base;
+        await module.proposeCardEdit({ uid, name: account?.displayName || account?.name || account?.email || '', deckId: current.deckId, base: original, card });
+      }
+      const deck = session.decks.get(current.deckId);
+      deck.cards = deck.cards.map(item => (item.id === card.id ? card : item));
+      current.resolved = resolveItem(deck.cards, current.itemId) || current.resolved;
+      Object.assign(session, { editing: false, editError: '', notice: canEditAnki(role) ? 'Đã lưu thẻ.' : 'Đã lưu bản của anh và báo Admin xem xét.' });
+    } catch (error) {
+      session.editError = error?.message || 'Không lưu được, thử lại sau.';
+    }
+    rerender();
+  };
+  const reviewCard = async (id, approve, button) => {
+    const proposal = anki.proposals.find(item => item.id === id);
+    if (!proposal) return;
+    button.disabled = true;
+    try { await (await store()).reviewProposal(proposal, approve, uid); } catch (error) { button.disabled = false; window.alert(error?.message || 'Không duyệt được đề xuất.'); }
+  };
 
   const onClick = event => {
     const target = event.target;
@@ -533,6 +596,11 @@ export function mountStudyRoom(root, account) {
       try { localStorage.setItem(EXTRA_NEW_KEY, JSON.stringify({ [today]: (Number(extra[today]) || 0) + NEW_PER_DAY })); } catch { /* bỏ qua */ }
       return startSession();
     }
+    if (target.closest('[data-card-edit]')) { Object.assign(anki.session, { editing: true, editError: '', notice: '' }); rerender(); root.querySelector('[data-card-form] textarea, [data-card-form] input')?.focus(); return; }
+    if (target.closest('[data-card-cancel]')) { Object.assign(anki.session, { editing: false, editError: '' }); rerender(); return; }
+    if (target.closest('[data-card-save]')) return saveCardEdit();
+    const review = target.closest('[data-proposal-approve], [data-proposal-reject]');
+    if (review) return reviewCard(review.dataset.proposalApprove || review.dataset.proposalReject, Boolean(review.dataset.proposalApprove), review);
     if (target.closest('[data-study-reveal]')) return reveal();
     const choice = target.closest('[data-mcq-choice]');
     if (choice) return choose(Number(choice.dataset.mcqChoice));
@@ -542,6 +610,7 @@ export function mountStudyRoom(root, account) {
   const onKey = event => {
     if (anki.view !== 'study' || !anki.session?.current) return;
     if (event.target.closest?.('input, textarea, select') || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (anki.session.editing) return;
     const current = anki.session.current;
     const key = event.key.toLowerCase();
     if (!current.revealed) {
@@ -556,8 +625,8 @@ export function mountStudyRoom(root, account) {
     if (/^[1-4]$/.test(key)) { event.preventDefault(); answer(Number(key)); rerender(); return; }
     if (key === ' ' || key === 'enter') {
       event.preventDefault();
-      const card = current.resolved.card;
-      answer(card.type === 'mcq' && current.chosen !== card.correct ? 1 : 3);
+      // Space / Enter = Được.
+      answer(3);
       rerender();
     }
   };

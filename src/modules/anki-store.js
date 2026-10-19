@@ -4,8 +4,10 @@
 //   ankiImages/{imageId}                — ảnh đã nén, không bao giờ sửa (sửa ảnh = ảnh mới)
 //   users/{uid}/ankiProgress/{group}    — tiến độ của từng người, gom theo học phần + giảng viên
 //   users/{uid}/ankiActivity/{year}     — số thẻ / thời gian học mỗi ngày (lịch học)
+//   users/{uid}/ankiCardEdits/{deckId}  — thẻ Member tự sửa (chỉ người đó thấy) { cards: { cardId: { base, card } } }
+//   ankiCardProposals/{uid__deck__card} — đề xuất sửa thẻ gửi Admin (pending → approved / rejected)
 // Bộ thẻ và ảnh được nhớ trên máy (anki-cache.js): chỉ tải lại khi Admin/Mod sửa.
-import { doc, getDoc, increment, onSnapshot, runTransaction, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, deleteField, doc, getDoc, increment, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 import { db, firebaseProjectId } from '../firebase.js';
 import { cacheGet, cacheSet } from './anki-cache.js';
 import { deckItemIds, newId, normalizeCard } from './anki-cards.js';
@@ -109,4 +111,56 @@ export async function addActivity(uid, days) {
     byYear[year] = { ...(byYear[year] || {}), [date]: { cards: increment(entry.cards || 0), seconds: increment(entry.seconds || 0) } };
   }
   await Promise.all(Object.entries(byYear).map(([year, values]) => setDoc(doc(db, 'users', uid, 'ankiActivity', year), { days: values, updatedAt: serverTimestamp() }, { merge: true })));
+}
+
+// ---------- Member sửa thẻ, Admin duyệt ----------
+const cardEditsRef = (uid, deckId) => doc(db, 'users', uid, 'ankiCardEdits', deckId);
+const proposalRef = id => doc(db, 'ankiCardProposals', id);
+export const proposalIdFor = (uid, deckId, cardId) => `${uid}__${deckId}__${cardId}`;
+
+export async function loadMyCardEdits(uid, deckId) {
+  const snapshot = await getDoc(cardEditsRef(uid, deckId));
+  return snapshot.data()?.cards || {};
+}
+
+// Member lưu bản sửa của mình (dùng ngay khi học) và gửi đề xuất cho Admin.
+export async function proposeCardEdit({ uid, name, deckId, base, card }) {
+  const clean = normalizeCard(card); const original = normalizeCard(base);
+  await setDoc(cardEditsRef(uid, deckId), { cards: { [clean.id]: { base: original, card: clean } }, updatedAt: serverTimestamp() }, { merge: true });
+  await setDoc(proposalRef(proposalIdFor(uid, deckId, clean.id)), { uid, name: String(name || '').slice(0, 120), deckId, cardId: clean.id, original, proposed: clean, status: 'pending', createdAt: serverTimestamp() });
+}
+
+export function subscribePendingProposals(onChange, onError) {
+  return onSnapshot(query(collection(db, 'ankiCardProposals'), where('status', '==', 'pending')), snapshot => onChange(snapshot.docs.map(item => ({ id: item.id, ...item.data() }))), onError);
+}
+
+// Admin/Mod sửa thẳng một thẻ trong bộ thẻ (tăng phiên bản, cập nhật mục lục).
+async function replaceDeckCard(deckId, card, uid, extra = () => {}) {
+  return runTransaction(db, async transaction => {
+    const snapshot = await transaction.get(deckRef(deckId));
+    if (!snapshot.exists()) throw new Error('Không tìm thấy bộ thẻ.');
+    const data = snapshot.data();
+    const cards = (data.cards || []).map(normalizeCard);
+    const index = cards.findIndex(item => item.id === card.id);
+    if (index < 0) throw new Error('Thẻ này đã bị xoá khỏi bộ thẻ.');
+    cards[index] = normalizeCard({ ...card, id: cards[index].id, type: cards[index].type });
+    const info = { courseId: data.courseId, lecturerId: data.lecturerId, slug: data.slug, number: Number(data.number) || 0, date: String(data.date || ''), title: String(data.title || ''), status: data.status === 'published' ? 'published' : 'draft', version: (Number(data.version) || 0) + 1 };
+    transaction.set(deckRef(deckId), { ...info, cards, updatedAt: serverTimestamp(), updatedBy: uid });
+    transaction.set(indexRef(), { decks: { [deckId]: { ...info, cards: cards.length, itemIds: deckItemIds(cards), updatedAt: new Date().toISOString() } }, updatedAt: serverTimestamp() }, { merge: true });
+    extra(transaction);
+    const deck = { ...info, id: deckId, cards };
+    await cacheSet(cacheKey('deck', deckId), deck);
+    return deck;
+  });
+}
+
+export const saveDeckCard = (deckId, card, uid) => replaceDeckCard(deckId, card, uid);
+
+// Đồng ý: thẻ trong bộ thẻ đổi theo đề xuất → mọi Member thấy. Từ chối: bỏ bản sửa riêng của Member đó.
+export async function reviewProposal(proposal, approve, adminUid) {
+  const review = { status: approve ? 'approved' : 'rejected', reviewedBy: adminUid, reviewedAt: serverTimestamp() };
+  if (approve) return replaceDeckCard(proposal.deckId, proposal.proposed, adminUid, transaction => transaction.update(proposalRef(proposal.id), review));
+  await updateDoc(proposalRef(proposal.id), review);
+  await setDoc(cardEditsRef(proposal.uid, proposal.deckId), { cards: { [proposal.cardId]: deleteField() }, updatedAt: serverTimestamp() }, { merge: true });
+  return null;
 }
