@@ -76,3 +76,28 @@ console.log('PASS anki cards');
   assert.match(editor, /persist\(moveCard\(state\.cards, from, to\), state\.status\)/, 'thả ra là lưu thứ tự mới');
   console.log('PASS anki editor reorder and search');
 }
+
+// Trình soạn: giữ vị trí cuộn danh sách khi bấm thẻ; đang soạn dở mà bấm thẻ khác thì mở cửa sổ xem thẻ đó.
+{
+  const editor = readFileSync(new URL('../src/modules/anki-editor.js', import.meta.url), 'utf8');
+  assert.match(editor, /const draw = \(\) => \{\s*const top = listScroll\(\);/);
+  assert.match(editor, /restoreListScroll\(top\);\s*bindStage\(\);/);
+  assert.match(editor, /if \(state\.dirty && card && card\.id !== state\.draft\?\.id\) \{ readForm\(\); return openPeek\(card\); \}/);
+  console.log('PASS editor keeps list scroll and peeks other cards');
+}
+
+// Trình soạn: thông tin bộ thẻ một hàng, ô nhập giãn hết chỗ.
+{
+  const editor = readFileSync(new URL('../src/modules/anki-editor.js', import.meta.url), 'utf8');
+  assert.match(editor, /class="anki-editor-title"><span class="eyebrow ink">Bộ thẻ<\/span>/);
+  assert.equal((editor.match(/anki-field is-grow/g) || []).length, 3);
+  console.log('PASS editor full-size layout');
+}
+
+// Phím tắt trình soạn: Cmd/Ctrl + Enter lưu, Cmd/Ctrl + Delete xoá.
+{
+  const editor = readFileSync(new URL('../src/modules/anki-editor.js', import.meta.url), 'utf8');
+  assert.match(editor, /event\.key === 'Enter'\) \{ event\.preventDefault\(\); panel\.querySelector\('\[data-anki-form\]'\)\?\.requestSubmit\(\)/);
+  assert.match(editor, /event\.key === 'Backspace' \|\| event\.key === 'Delete'\) \{ event\.preventDefault\(\); panel\.querySelector\('\[data-anki-delete\]'\)\?\.click\(\)/);
+  console.log('PASS editor shortcuts');
+}

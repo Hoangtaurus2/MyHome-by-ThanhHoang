@@ -3,6 +3,21 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.2',
+    date: '2026-10-19',
+    title: 'Học lại cả bộ thẻ, trình soạn thẻ rộng rãi hơn',
+    status: 'released',
+    changes: {
+      improved: [
+        'Nút Lại / Khó / Được / Dễ: số phím đứng trước chữ (ví dụ "1   Lại"); thời gian ôn lại ẩn, chỉ hiện khi rê chuột vào nút.',
+        'Trình soạn thẻ: bấm một thẻ ở cuối danh sách không còn bị cuộn lên đầu. Đang soạn dở mà bấm thẻ khác thì mở cửa sổ xem thẻ đó để so sánh (thẻ đang soạn giữ nguyên), có nút Mở thẻ này để sửa.',
+        'Trình soạn thẻ phủ hết màn hình: thông tin bộ thẻ gọn một hàng (Bộ thẻ · Đã đăng · tên buổi · học phần • giảng viên), danh sách thẻ thẳng lề với các nút thêm thẻ, ô nhập giãn hết chỗ trống, nút Xoá thẻ / Lưu thẻ ở góc dưới phải.',
+        'Trình soạn thẻ có phím tắt: Cmd/Ctrl + Enter lưu thẻ, Cmd/Ctrl + Delete xoá thẻ đang làm.',
+        'Học xong bộ thẻ có thêm 2 nút: "Học, học nữa, học mãi" học lại cả bộ từ đầu (không làm đổi lịch ôn, lượt học vẫn được cộng dồn) và "Biết đủ là hạnh phúc" quay về Thư viện đúng môn, đúng giảng viên.'
+      ]
+    }
+  },
+  {
     version: '0.5.1',
     date: '2026-10-19',
     title: 'Sửa thẻ Anki khi học, kéo thả và tìm kiếm trong trình soạn',
