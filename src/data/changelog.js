@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.4',
+    date: '2026-10-20',
+    title: 'Lấy lịch HIU luôn về web chính thức',
+    status: 'released',
+    changes: {
+      fixed: ['Nút dấu trang "Lấy lịch HIU" luôn mở và gửi lịch về web chính thức thanhhoang.web.app (trước đây nếu kéo nút từ bản Local thì nút mở bản Local). Bảng Cập nhật ghi rõ lịch sẽ được gửi về đâu.']
+    }
+  },
+  {
     version: '0.5.3',
     date: '2026-10-20',
     title: 'Phòng học, Thư viện gọn hơn',

@@ -34,7 +34,7 @@ import { findAdminMemberUid, subscribePublicPlans } from './lesson-plans.js';
 import { testAccountName } from './account-display.js';
 import { lessonTitleKey } from './library-link.js';
 import { PENDING_EVENT, PROGRESS_EVENT, clearPendingHiuImport, readPendingHiuImport } from './hiu-import.js';
-import { buildHiuBookmarklet } from '../hiu/bookmarklet.js';
+import { buildHiuBookmarklet, hiuTargetOrigin } from '../hiu/bookmarklet.js';
 import { removeNote, saveNote, subscribeNotes } from './notes-store.js';
 import { requestLibraryCourse } from './library-link.js';
 import hiuCollectorSource from '../hiu/collector.js?raw';
@@ -94,14 +94,15 @@ export function renderLivingRoom(account = null, now = new Date()) {
 }
 
 function hiuDialogHtml() {
-  const bookmarklet = buildHiuBookmarklet(hiuCollectorSource, location.origin);
+  const target = hiuTargetOrigin(location.origin);
+  const bookmarklet = buildHiuBookmarklet(hiuCollectorSource, target);
   return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="hiu-dialog-title" data-hiu-dialog>
     <section class="drive-editor-panel hiu-dialog">
       <header><div><h2 id="hiu-dialog-title">Cập nhật lịch HIU</h2></div><button type="button" data-close-hiu aria-label="Đóng">×</button></header>
       <ol class="hiu-steps">
         <li><span>Đăng nhập <a href="https://student.hiu.vn" target="_blank" rel="noopener noreferrer">student.hiu.vn</a>.</span></li>
         <li><span>Ở trang HIU, bấm dấu trang <a class="hiu-bookmarklet" href="${escapeHtml(bookmarklet)}" data-hiu-bookmarklet draggable="true">Lấy lịch HIU</a> — lịch tự cập nhật vào đây.</span>
-          <small>Lần đầu: kéo nút “Lấy lịch HIU” lên thanh dấu trang (Ctrl+Shift+B hoặc ⌘+Shift+B để hiện thanh này).</small></li>
+          <small>Lần đầu: kéo nút “Lấy lịch HIU” lên thanh dấu trang (Ctrl+Shift+B hoặc ⌘+Shift+B để hiện thanh này). Lịch sẽ được gửi về <b>${escapeHtml(target.replace('https://', ''))}</b>.</small></li>
       </ol>
       <p class="hiu-tip" data-hiu-tip role="status"></p>
       <p class="hiu-file"><label class="text-btn">Dùng file timetable.json<input type="file" accept="application/json,.json" data-timetable-file hidden></label></p>
