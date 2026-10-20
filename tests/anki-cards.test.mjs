@@ -101,3 +101,11 @@ console.log('PASS anki cards');
   assert.match(editor, /event\.key === 'Backspace' \|\| event\.key === 'Delete'\) \{ event\.preventDefault\(\); panel\.querySelector\('\[data-anki-delete\]'\)\?\.click\(\)/);
   console.log('PASS editor shortcuts');
 }
+
+// Trình soạn không được rộng hơn trang.
+{
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.anki-editor \{[^}]*overflow-x: hidden; grid-template-columns: minmax\(0, 1fr\);/);
+  assert.match(css, /\.anki-editor-panel \{ min-width: 0; max-width: 100%; \}/);
+  console.log('PASS editor never wider than the page');
+}

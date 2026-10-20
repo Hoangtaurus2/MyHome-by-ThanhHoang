@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.3',
+    date: '2026-10-20',
+    title: 'Phòng học, Thư viện gọn hơn',
+    status: 'released',
+    changes: {
+      improved: [
+        'Phòng học và Thư viện bỏ tiêu đề lớn, nội dung sát lên đầu trang; mục đang chọn trên thanh đầu trang tô màu pastel. Khi học, các nút Lại / Khó / Được / Dễ nằm sát đáy màn hình.',
+        'Thư viện: ô tìm kiếm nằm ngay dưới hàng Học kỳ / Học phần / Tài liệu. Nút kính lúp trên thanh đầu trang giờ mở Thư viện và đặt con trỏ vào ô tìm kiếm.',
+        'Sửa lỗi trình soạn thẻ bị tràn ngang khi cửa sổ trình duyệt hẹp: luôn co vừa bề ngang trang, tên buổi dài thì xuống dòng hoặc cắt bằng "…".',
+        'Menu tài khoản: bấm ra ngoài (hoặc Esc) là đóng. Mục Thông tin chỉ hiện 2 phiên bản mới nhất, bấm "Xem tất cả" để mở cả danh sách.'
+      ]
+    }
+  },
+  {
     version: '0.5.2',
     date: '2026-10-19',
     title: 'Học lại cả bộ thẻ, trình soạn thẻ rộng rãi hơn',

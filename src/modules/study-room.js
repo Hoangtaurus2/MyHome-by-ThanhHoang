@@ -351,7 +351,7 @@ export function renderStudyRoom(maybeNow) {
       : anki.view === 'overview' ? overviewView(role, now.getTime())
         : treeView(role, now.getTime());
   return `<section class="page study-room anki-clone${anki.view === 'tree' ? '' : ' is-studying'}" aria-labelledby="study-title">
-    <div class="page-heading study-heading"><div><span class="eyebrow ink">Học bằng thẻ ghi nhớ</span><h1 id="study-title">Phòng học</h1></div></div>
+    <h1 id="study-title" class="sr-only">Phòng học</h1>
     ${view}
   </section>`;
 }

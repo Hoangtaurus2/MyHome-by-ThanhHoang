@@ -26,3 +26,15 @@ assert.ok(!renderAppInfo([{ version: '9.9.9', date: '2026-01-01', title: '<b>x</
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 assert.match(main, /\$\{accountTypeSwitcher\}\$\{renderAppInfo\(\)\}/, 'Thông tin nằm ngay dưới Loại tài khoản');
 console.log('PASS app info changelog');
+
+// Mặc định chỉ hiện 2 phiên bản mới nhất, phần còn lại nằm trong "Xem tất cả".
+{
+  const many = [1, 2, 3, 4].map(n => ({ version: `0.0.${n}`, date: '2026-10-20', title: `Bản ${n}`, status: 'released', changes: { added: ['x'] } }));
+  const html = renderAppInfo(many);
+  const [shown, rest] = html.split('<details class="version-more">');
+  assert.equal((shown.match(/class="version-item"/g) || []).length, 2);
+  assert.match(rest, /Xem tất cả 4 phiên bản/);
+  assert.equal((rest.match(/class="version-item"/g) || []).length, 2);
+  assert.doesNotMatch(renderAppInfo(many.slice(0, 2)), /version-more/);
+  console.log('PASS app info shows two newest versions');
+}

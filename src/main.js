@@ -52,6 +52,7 @@ let managedOwnerUid = null;
 let activeRouteCleanup = null;
 let managedCleanup = null;
 let accountMenuOpen = false;
+let closeAccountMenuOutside = null;
 let managedNotice = '';
 
 function watchManagedChildren() {
@@ -115,7 +116,7 @@ function renderApp() {
   app.innerHTML = `<header class="app-header">
     <a class="brand" href="#living-room" aria-label="My Home — Trang chủ"><span class="brand-mark">M</span><span class="brand-copy"><span>My Home</span><small class="brand-role">${roleLabels[role]}</small></span></a>
     <nav aria-label="Điều hướng chính">${Object.entries(baseRoutes).map(([key, route]) => `<button data-route="${key}">${icon(route.icon, 19)}<span>${route.label}</span></button>`).join('')}</nav>
-    <div class="header-actions"><button class="icon-btn" aria-label="Tìm kiếm">${icon('search')}</button>${guestVisit ? '<button type="button" class="outline-btn guest-login" data-guest-login>Đăng nhập</button>' : `<button class="avatar" data-account-toggle aria-label="Mở tài khoản ${safeName}" aria-expanded="false">${initial}</button><div class="account-popover" data-account-popover hidden><div class="account-heading"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div></div>${accountTypeSwitcher}${renderAppInfo()}${managedAccounts}${parentAction}${adminAction}${backupAction}${submissionAction}<button type="button" data-logout>Rời nhà</button></div>`}</div>
+    <div class="header-actions"><button class="icon-btn" data-header-search aria-label="Tìm trong Thư viện" title="Tìm trong Thư viện">${icon('search')}</button>${guestVisit ? '<button type="button" class="outline-btn guest-login" data-guest-login>Đăng nhập</button>' : `<button class="avatar" data-account-toggle aria-label="Mở tài khoản ${safeName}" aria-expanded="false">${initial}</button><div class="account-popover" data-account-popover hidden><div class="account-heading"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div></div>${accountTypeSwitcher}${renderAppInfo()}${managedAccounts}${parentAction}${adminAction}${backupAction}${submissionAction}<button type="button" data-logout>Rời nhà</button></div>`}</div>
   </header><main id="page-root"></main><nav class="mobile-nav" aria-label="Điều hướng di động">${Object.entries(baseRoutes).map(([key, route]) => `<button data-route="${key}">${icon(route.icon, 20)}<span>${route.label}</span></button>`).join('')}</nav>`;
   const pageRoot = document.querySelector('#page-root');
   const navigate = (routeKey, updateHash = true) => {
@@ -126,6 +127,12 @@ function renderApp() {
     if (updateHash) history.replaceState(null, '', `#${key}`); window.scrollTo({ top: 0, behavior: 'instant' });
   };
   document.querySelectorAll('[data-route]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.route)));
+  // Nút kính lúp trên thanh đầu trang: mở Thư viện và đặt con trỏ vào ô tìm kiếm.
+  document.querySelector('[data-header-search]')?.addEventListener('click', () => {
+    if (location.hash !== '#library') navigate('library');
+    const input = document.querySelector('#library-search');
+    input?.focus(); input?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
   window.onhashchange = () => navigate(location.hash.slice(1), false);
   const toggle = document.querySelector('[data-account-toggle]'); const popover = document.querySelector('[data-account-popover]');
   // Giữ menu tài khoản mở (và thông báo) khi giao diện vẽ lại do danh sách tài khoản con cập nhật.
@@ -140,6 +147,11 @@ function renderApp() {
   const noticeTarget = document.querySelector('[data-managed-message]');
   if (noticeTarget) noticeTarget.textContent = managedNotice;
   toggle?.addEventListener('click', () => setAccountMenu(!accountMenuOpen));
+  // Bấm ra ngoài menu tài khoản (hoặc Esc) để đóng.
+  if (closeAccountMenuOutside) document.removeEventListener('pointerdown', closeAccountMenuOutside);
+  closeAccountMenuOutside = event => { if (accountMenuOpen && popover && !popover.contains(event.target) && !toggle?.contains(event.target)) setAccountMenu(false); };
+  document.addEventListener('pointerdown', closeAccountMenuOutside);
+  popover?.addEventListener('keydown', event => { if (event.key === 'Escape') { setAccountMenu(false); toggle?.focus(); } });
   document.querySelectorAll('[data-managed-account]').forEach(button => button.addEventListener('click', async () => {
     button.disabled = true;
     try { accountMenuOpen = false; managedNotice = ''; resetManagedWatch(); await switchManagedAccount(button.dataset.managedAccount); history.replaceState(null, '', '#living-room'); } catch (error) { button.disabled = false; button.title = error.message; }

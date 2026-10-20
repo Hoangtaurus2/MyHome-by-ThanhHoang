@@ -116,6 +116,7 @@ function semesterView() {
       <button data-picker="courses" aria-haspopup="dialog"><span><strong>${courseCount()}</strong> học phần</span>${icon('chevron', 18)}</button>
       ${libraryDriveCard()}
     </div>
+    ${searchBox()}
     <div class="library-section-heading semester-heading"><div><span class="eyebrow ink">Chương trình đào tạo</span></div><span>120 tín chỉ</span></div>
     <div class="semester-grid semester-drive-grid">${displayedSemesters().map(semester => {
       const collapsible = semester.status === 'done' || semester.status === 'upcoming';
@@ -407,14 +408,17 @@ function searchView(query) {
     </div>` : '<div class="empty-state">Không tìm thấy học phần, giảng viên hoặc tài liệu phù hợp.</div>'}`;
 }
 
+// Ô tìm kiếm: ở trang đầu nằm dưới hàng học kỳ / học phần / tài liệu; ở các trang khác nằm trên cùng.
+const searchBox = () => `<div class="library-toolbar"><label class="search-box">${icon('search', 19)}<input id="library-search" type="search" value="${escapeAttribute(state.rawQuery || '')}" placeholder="Tìm tài liệu, học phần hoặc giảng viên…" /></label></div>`;
+
 function content() {
-  if (state.query) return searchView(state.query);
+  if (state.query) return searchBox() + searchView(state.query);
   const semester = semesterById(state.semesterId);
   if (!semester) return semesterView();
   const course = courseById(semester, state.courseId);
-  if (!course) return courseView(semester);
+  if (!course) return searchBox() + courseView(semester);
   const lecturer = lecturerById(course, state.lecturerId);
-  return lecturer ? documentsView(lecturer) : lecturerView(course);
+  return searchBox() + (lecturer ? documentsView(lecturer) : lecturerView(course));
 }
 
 function picker(kind, filter = '') {
@@ -431,10 +435,9 @@ function picker(kind, filter = '') {
 }
 
 export function renderLibrary() {
-  Object.assign(state, { semesterId: null, courseId: null, lecturerId: null, query: '' });
+  Object.assign(state, { semesterId: null, courseId: null, lecturerId: null, query: '', rawQuery: '' });
   return `<section class="page library" aria-labelledby="library-title">
-    <div class="page-heading library-page-heading"><div><h1 id="library-title">Thư viện</h1></div></div>
-    <div class="library-toolbar"><label class="search-box">${icon('search', 19)}<input id="library-search" type="search" placeholder="Tìm tài liệu, học phần hoặc giảng viên…" /></label></div>
+    <h1 id="library-title" class="sr-only">Thư viện</h1>
     <p class="login-message" data-library-cloud-error role="status" aria-live="polite"></p>
     <div id="library-breadcrumb">${breadcrumb()}</div><div id="library-content">${content()}</div>
   </section>`;
@@ -443,7 +446,6 @@ export function renderLibrary() {
 export function mountLibrary(root, account) {
   const contentRoot = root.querySelector('#library-content');
   const breadcrumbRoot = root.querySelector('#library-breadcrumb');
-  const search = root.querySelector('#library-search');
   let pickerRoot = null;
   let activePicker = null;
   let driveEditorRoot = null;
@@ -471,7 +473,13 @@ export function mountLibrary(root, account) {
     const notice = root.querySelector('[data-library-cloud-error]');
     if (notice) notice.textContent = 'Không thể đồng bộ thư viện. Vui lòng thử lại.';
   };
-  const draw = () => { breadcrumbRoot.innerHTML = breadcrumb(); contentRoot.innerHTML = content(); bindContent(); };
+  // Vẽ lại mà giữ con trỏ trong ô tìm kiếm (ô nằm trong phần nội dung).
+  const draw = () => {
+    const typing = document.activeElement?.id === 'library-search' ? document.activeElement.selectionStart : null;
+    breadcrumbRoot.innerHTML = breadcrumb(); contentRoot.innerHTML = content(); bindContent();
+    const input = root.querySelector('#library-search');
+    if (typing !== null && input) { input.focus(); input.setSelectionRange(typing, typing); }
+  };
   // Mở học phần được yêu cầu từ lịch Phòng khách (sau khi đã có link tài nguyên), làm nổi bật giảng viên nếu có.
   let linkRequest = takeLibraryCourseRequest();
   const openRequestedCourse = () => {
@@ -774,7 +782,7 @@ export function mountLibrary(root, account) {
     contentRoot.querySelectorAll('[data-course]').forEach(button => button.addEventListener('click', () => openCourse(state.semesterId, button.dataset.course)));
     contentRoot.querySelectorAll('[data-lecturer]').forEach(button => button.addEventListener('click', () => { state.lecturerId = button.dataset.lecturer; draw(); }));
     contentRoot.querySelectorAll('[data-pin]').forEach(button => button.addEventListener('click', event => { if (previewRole() === 'guest') return; event.stopPropagation(); const pins = pinnedCourses(); const id = button.dataset.pin; savePins(pins.includes(id) ? pins.filter(item => item !== id) : [...pins, id]); draw(); }));
-    contentRoot.querySelectorAll('[data-result]').forEach(button => button.addEventListener('click', () => { [state.semesterId, state.courseId, state.lecturerId] = button.dataset.result.split('|'); state.query = ''; search.value = ''; draw(); }));
+    contentRoot.querySelectorAll('[data-result]').forEach(button => button.addEventListener('click', () => { [state.semesterId, state.courseId, state.lecturerId] = button.dataset.result.split('|'); state.query = ''; state.rawQuery = ''; draw(); }));
     contentRoot.querySelectorAll('[data-document]').forEach(link => link.addEventListener('click', event => { if (link.getAttribute('href') === '#') event.preventDefault(); }));
     contentRoot.querySelectorAll('[data-course-lecturers]').forEach(button => button.addEventListener('click', () => {
       const [semesterId, courseId] = button.dataset.courseLecturers.split('|');
@@ -782,8 +790,8 @@ export function mountLibrary(root, account) {
       if (course) openLecturerDriveList(course);
     }));
   };
-  breadcrumbRoot.addEventListener('click', event => { const button = event.target.closest('[data-level]'); if (!button) return; if (button.dataset.level === 'root') Object.assign(state, { semesterId: null, courseId: null, lecturerId: null }); if (button.dataset.level === 'semester') Object.assign(state, { courseId: null, lecturerId: null }); if (button.dataset.level === 'course') state.lecturerId = null; state.query = ''; search.value = ''; draw(); });
-  search.addEventListener('input', () => { state.query = search.value.trim(); draw(); });
+  breadcrumbRoot.addEventListener('click', event => { const button = event.target.closest('[data-level]'); if (!button) return; if (button.dataset.level === 'root') Object.assign(state, { semesterId: null, courseId: null, lecturerId: null }); if (button.dataset.level === 'semester') Object.assign(state, { courseId: null, lecturerId: null }); if (button.dataset.level === 'course') state.lecturerId = null; state.query = ''; state.rawQuery = ''; draw(); });
+  contentRoot.addEventListener('input', event => { if (event.target.id !== 'library-search') return; state.rawQuery = event.target.value; state.query = event.target.value.trim(); draw(); });
   bindContent();
   initializeCloud();
   return () => { active = false; unsubscribeCloud?.(); stops.forEach(stop => stop?.()); sessionView = emptySessions(); ankiIndex = {}; closePicker(); closeDriveModal(); document.querySelector('[data-anki-editor]')?.remove(); };

@@ -24,9 +24,10 @@ function versionItem(entry, index) {
   </details>`;
 }
 
+// Mặc định chỉ hiện 2 phiên bản mới nhất; bấm "Xem tất cả" để mở cả danh sách.
 export function renderAppInfo(entries = CHANGELOG) {
   return `<section class="app-info" aria-label="Thông tin phiên bản">
     <div class="app-info-head"><strong>Thông tin</strong><small>My Home · phiên bản ${escapeHtml(CURRENT_VERSION)}</small></div>
-    <div class="version-list">${entries.map(versionItem).join('')}</div>
+    <div class="version-list">${entries.slice(0, 2).map(versionItem).join('')}${entries.length > 2 ? `<details class="version-more"><summary>Xem tất cả ${entries.length} phiên bản</summary><div class="version-list">${entries.slice(2).map((entry, index) => versionItem(entry, index + 2)).join('')}</div></details>` : ''}</div>
   </section>`;
 }
