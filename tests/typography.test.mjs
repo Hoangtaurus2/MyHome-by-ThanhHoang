@@ -22,3 +22,12 @@ assert.ok(css.includes('@media (max-width: 600px)'));
 assert.match(css, /@media \(max-width: 600px\)[\s\S]*?\.page-heading h1\s*\{\s*font-size:\s*44px;/);
 
 console.log('PASS typography scale');
+
+// Nút bấm có hiệu ứng khi rê chuột (đổi màu + phóng to nhẹ).
+{
+  const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  assert.match(styles, /\.text-btn:not\(:disabled\):hover[^{]*\{[^}]*background: #f6e3da; transform: scale\(1\.06\);/);
+  assert.match(styles, /\.icon-btn:not\(:disabled\):hover/);
+  assert.match(styles, /\.outline-btn:not\(:disabled\):hover/);
+  console.log('PASS buttons have hover feedback');
+}

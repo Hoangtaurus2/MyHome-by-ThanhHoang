@@ -189,3 +189,39 @@ export function searchCards(cards, query) {
     return match ? [{ card, index, match }] : [];
   });
 }
+
+// ---------- Mẫu thẻ (điền nhanh trong trình soạn) ----------
+// Mẫu chỉ giữ phần chữ của một dạng thẻ; "…" là chỗ cần điền, con trỏ sẽ đặt sẵn ở đó.
+export const TEMPLATE_GAP = '…';
+const TEMPLATE_FIELDS = { flip: ['front', 'back'], mcq: ['question', 'choices', 'explanation'], occlusion: ['title'] };
+export const DEFAULT_TEMPLATES = [
+  { id: 'tpl-co', type: 'flip', name: 'Cơ: NU-BT-TK-CN', fields: { front: 'Cơ …, NU-BT-TK-CN?', back: '- NU: \n- BT: \n- TK: \n- CN: ' } },
+  { id: 'tpl-chuc-nang', type: 'flip', name: 'Chức năng cơ', fields: { front: 'Chức năng cơ …?', back: '- ' } },
+  { id: 'tpl-so-nan', type: 'flip', name: 'Sờ nắn cơ', fields: { front: 'Sờ nắn cơ …?', back: 'Tư thế bắt đầu: \nYêu cầu bệnh nhân: \nChi tiết giải phẫu: \n- ' } }
+];
+
+export function cleanTemplates(value) {
+  return (Array.isArray(value) ? value : []).filter(item => item && CARD_TYPES.includes(item.type) && String(item.name || '').trim()).map(item => {
+    const fields = {};
+    for (const name of TEMPLATE_FIELDS[item.type]) {
+      if (name === 'choices') fields.choices = Array.from({ length: MCQ_CHOICES }, (_, index) => text(item.fields?.choices?.[index], 500));
+      else fields[name] = String(item.fields?.[name] ?? '').slice(0, MAX_TEXT);
+    }
+    return { id: /^[A-Za-z0-9_-]{2,40}$/.test(String(item.id || '')) ? String(item.id) : `tpl-${newId(8)}`, type: item.type, name: String(item.name).trim().slice(0, 80), fields };
+  }).slice(0, 100);
+}
+
+// Lấy phần chữ của thẻ đang soạn làm mẫu.
+export function templateFromCard(card, name) {
+  const fields = {};
+  for (const field of TEMPLATE_FIELDS[card.type] || []) fields[field] = field === 'choices' ? [...(card.choices || [])] : String(card[field] ?? '');
+  return cleanTemplates([{ id: `tpl-${newId(8)}`, type: card.type, name, fields }])[0];
+}
+
+// Điền mẫu vào thẻ đang soạn (giữ id, ảnh, ô che…).
+export function applyTemplate(card, template) {
+  if (!template || template.type !== card.type) return card;
+  const next = { ...card };
+  for (const [field, value] of Object.entries(template.fields || {})) next[field] = Array.isArray(value) ? [...value] : value;
+  return next;
+}

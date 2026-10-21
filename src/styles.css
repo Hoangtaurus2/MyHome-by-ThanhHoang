@@ -109,7 +109,18 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .primary-btn { color: var(--white); background: var(--ink); border: 1px solid var(--ink); }
 .primary-btn:hover { background: #41443c; }
 .outline-btn { color: var(--ink); background: var(--white); border: 1px solid var(--line); }
-.text-btn { border: 0; background: none; padding: 5px; color: var(--terracotta); font-weight: 650; cursor: pointer; }
+.text-btn { border: 0; background: none; padding: 5px; color: var(--terracotta); font-weight: 650; cursor: pointer; border-radius: 8px; transition: color .16s ease, background .16s ease, transform .16s ease; }
+/* Hiệu ứng khi rê chuột / chọn bằng bàn phím: đổi màu nhẹ và phóng to một chút để biết là nút bấm được. */
+.text-btn:not(:disabled):hover, .text-btn:not(:disabled):focus-visible { color: #8d4835; background: #f6e3da; transform: scale(1.06); }
+.anki-link-btn, .agenda-remove, .study-tree-toggle, .study-deck-open, .preview-role { transition: color .16s ease, background .16s ease, transform .16s ease, border-color .16s ease; }
+.anki-link-btn:not(:disabled):hover, .agenda-remove:not(:disabled):hover, .study-tree-toggle:hover { color: var(--terracotta); transform: scale(1.08); }
+.study-deck-open:hover, .study-deck-open:focus-visible { color: var(--terracotta); }
+.icon-btn, .avatar, .primary-btn, .outline-btn { transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease, box-shadow .16s ease; }
+.icon-btn:not(:disabled):hover, .avatar:hover { border-color: #e6bfae; background: #f6e3da; color: var(--terracotta); transform: scale(1.06); }
+.outline-btn:not(:disabled):hover, .outline-btn:not(:disabled):focus-visible { border-color: #e6bfae; background: #fbf1ec; color: #8d4835; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(174, 98, 72, .12); }
+.primary-btn:not(:disabled):hover, .primary-btn:not(:disabled):focus-visible { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(40, 38, 30, .18); }
+.preview-role:not(.is-current):hover { background: #fbf1ec; border-color: #e6bfae; }
+@media (prefers-reduced-motion: reduce) { .text-btn, .icon-btn, .avatar, .primary-btn, .outline-btn, .anki-link-btn, .agenda-remove, .study-tree-toggle { transition: none; transform: none !important; } }
 
 .hero { min-height: clamp(430px, 57vw, 590px); border-radius: 28px; overflow: hidden; position: relative; display: flex; align-items: flex-end; background-image: var(--hero-image); background-size: cover; background-position: center 45%; box-shadow: var(--shadow); }
 .hero-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(15,16,13,.69) 0%, rgba(15,16,13,.32) 52%, rgba(15,16,13,.08) 100%), linear-gradient(0deg, rgba(10,10,8,.35), transparent 55%); }
@@ -838,6 +849,17 @@ textarea.lecturer-session-title { display: block; resize: none; overflow: hidden
 .anki-form-empty strong { display: block; color: var(--ink); font-family: var(--serif); font-size: 20px; font-weight: 400; }
 .anki-form-type { display: flex; align-items: center; gap: 10px; }
 .anki-form-type strong { font-family: var(--serif); font-size: 20px; font-weight: 400; }
+.anki-template-wrap { position: relative; margin-left: auto; }
+.anki-template-btn { min-height: 34px; padding: 0 16px; font-size: 13px; }
+.anki-template-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 6; width: min(340px, 80vw); max-height: 55vh; overflow-y: auto; display: grid; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 18px 40px rgba(40,38,30,.16); }
+.anki-template-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }
+.anki-template-item > button:first-child { display: grid; gap: 2px; min-width: 0; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.anki-template-item > button:first-child:hover, .anki-template-item > button:first-child:focus-visible { background: #fbf1ec; }
+.anki-template-item strong { font-family: inherit; font-size: 13.5px; font-weight: 650; }
+.anki-template-item small { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.anki-template-empty { margin: 6px 10px; color: var(--muted); font-size: 12.5px; }
+.anki-template-save { margin-top: 4px; padding: 9px 10px; border: 1px dashed var(--line); border-radius: 10px; background: transparent; color: var(--terracotta); font: inherit; font-size: 13px; font-weight: 650; text-align: left; cursor: pointer; }
+.anki-template-save:hover { background: #fbf1ec; }
 .anki-field { display: grid; gap: 6px; }
 .anki-field-label { color: var(--ink); font-size: 12px; font-weight: 700; }
 .anki-field textarea, .anki-field input, .anki-field select, .anki-choice-row input[type="text"], .occ-mask-list input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; line-height: 1.45; resize: vertical; }

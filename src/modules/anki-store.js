@@ -10,7 +10,7 @@
 import { collection, deleteField, doc, getDoc, increment, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 import { db, firebaseProjectId } from '../firebase.js';
 import { cacheGet, cacheSet } from './anki-cache.js';
-import { deckItemIds, newId, normalizeCard } from './anki-cards.js';
+import { DEFAULT_TEMPLATES, cleanTemplates, deckItemIds, newId, normalizeCard } from './anki-cards.js';
 
 export { canEditAnki, canStudyAnki } from './anki-cards.js';
 
@@ -163,4 +163,16 @@ export async function reviewProposal(proposal, approve, adminUid) {
   await updateDoc(proposalRef(proposal.id), review);
   await setDoc(cardEditsRef(proposal.uid, proposal.deckId), { cards: { [proposal.cardId]: deleteField() }, updatedAt: serverTimestamp() }, { merge: true });
   return null;
+}
+
+// Mẫu thẻ dùng chung cho người soạn (Admin/Mod): shared/ankiTemplates { items: [...] }. Chưa có thì dùng mẫu có sẵn.
+const templatesRef = () => doc(db, 'shared', 'ankiTemplates');
+export async function loadTemplates() {
+  const snapshot = await getDoc(templatesRef());
+  return snapshot.exists() ? cleanTemplates(snapshot.data()?.items) : cleanTemplates(DEFAULT_TEMPLATES);
+}
+export async function saveTemplates(items, uid = '') {
+  const clean = cleanTemplates(items);
+  await setDoc(templatesRef(), { items: clean, updatedAt: serverTimestamp(), updatedBy: uid });
+  return clean;
 }

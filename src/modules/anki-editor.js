@@ -1,8 +1,8 @@
 // Trình soạn bộ thẻ của một buổi học (Admin/Mod), mở từ nút Anki trong Thư viện.
 // Ba dạng: trắc nghiệm 5 lựa chọn, thẻ lật, che ảnh. Mỗi lần "Lưu thẻ" là lưu cả bộ (1 tài liệu).
-import { CARD_TYPE_LABELS, CHOICE_LETTERS, MCQ_CHOICES, cardPreview, deckItemIds, emptyCard, moveCard, normalizeCard, searchCards, validateCard } from './anki-cards.js';
+import { CARD_TYPE_LABELS, CHOICE_LETTERS, MCQ_CHOICES, DEFAULT_TEMPLATES, TEMPLATE_GAP, applyTemplate, cardPreview, cleanTemplates, deckItemIds, emptyCard, moveCard, normalizeCard, searchCards, templateFromCard, validateCard } from './anki-cards.js';
 import { icon } from '../components/icons.js';
-import { loadDeckForEdit, saveDeck, uploadImage } from './anki-store.js';
+import { loadDeckForEdit, loadTemplates, saveDeck, saveTemplates, uploadImage } from './anki-store.js';
 import { compressImage } from './anki-image.js';
 import { escapeText, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
 
@@ -17,9 +17,19 @@ function imageField(name, id, label, preview = true) {
   </div>`;
 }
 
-function cardForm(card, selectedMask) {
+// Danh sách mẫu của dạng thẻ đang soạn (nút "Mẫu" ở góc trên bên phải).
+function templateMenu(templates, type) {
+  const items = templates.filter(item => item.type === type);
+  const preview = item => String(item.fields.front ?? item.fields.question ?? item.fields.title ?? '').split('\n')[0];
+  return `<div class="anki-template-menu" data-template-menu role="menu">
+    ${items.length ? items.map(item => `<div class="anki-template-item"><button type="button" role="menuitem" data-template-apply="${item.id}"><strong>${escapeText(item.name)}</strong><small>${escapeText(preview(item))}</small></button><button type="button" class="anki-link-btn" data-template-delete="${item.id}" aria-label="Xoá mẫu ${escapeText(item.name)}">×</button></div>`).join('') : `<p class="anki-template-empty">Chưa có mẫu cho dạng ${CARD_TYPE_LABELS[type].toLowerCase()}.</p>`}
+    <button type="button" class="anki-template-save" data-template-save>+ Lưu thẻ đang soạn làm mẫu</button>
+  </div>`;
+}
+
+function cardForm(card, selectedMask, menu = '') {
   if (!card) return '<div class="anki-form-empty"><strong>Chưa chọn thẻ</strong><p>Bấm một dạng thẻ bên trái để thêm thẻ mới, hoặc chọn thẻ có sẵn để sửa.</p></div>';
-  const head = `<div class="anki-form-type"><span class="anki-type-dot is-${card.type}">${TYPE_SHORT[card.type]}</span><strong>${CARD_TYPE_LABELS[card.type]}</strong></div>`;
+  const head = `<div class="anki-form-type"><span class="anki-type-dot is-${card.type}">${TYPE_SHORT[card.type]}</span><strong>${CARD_TYPE_LABELS[card.type]}</strong><div class="anki-template-wrap"><button type="button" class="outline-btn anki-template-btn" data-template-open aria-haspopup="menu" aria-expanded="${menu ? 'true' : 'false'}">Mẫu</button>${menu}</div></div>`;
   let body = '';
   if (card.type === 'mcq') {
     body = `<label class="anki-field is-grow"><span class="anki-field-label">Câu hỏi</span><textarea name="question" rows="3" maxlength="2000">${escapeText(card.question)}</textarea></label>
@@ -46,7 +56,7 @@ function cardForm(card, selectedMask) {
 
 export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', onClose = () => {} }) {
   document.querySelector('[data-anki-editor]')?.remove();
-  const state = { cards: [], status: 'draft', selected: '', draft: null, dirty: false, busy: false, mask: '', loaded: false, message: '', searching: false, query: '' };
+  const state = { cards: [], status: 'draft', selected: '', draft: null, dirty: false, busy: false, mask: '', loaded: false, message: '', searching: false, query: '', templates: null, templateMenu: false };
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor anki-editor" role="dialog" aria-modal="true" aria-labelledby="anki-editor-title" data-anki-editor><section class="anki-editor-panel"><p class="anki-loading">Đang mở bộ thẻ…</p></section></div>`);
   const root = document.body.lastElementChild;
   const panel = root.querySelector('.anki-editor-panel');
@@ -98,7 +108,7 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', o
             ? `<label class="anki-search">${icon('search', 16)}<input type="search" data-anki-search value="${escapeText(state.query)}" placeholder="Tìm câu hỏi, đáp án…" aria-label="Tìm trong bộ thẻ"><button type="button" data-anki-search-close aria-label="Xoá và đóng tìm kiếm">×</button></label>`
             : `<button type="button" class="anki-add-btn anki-search-open" data-anki-search-open>${icon('search', 16)} Tìm kiếm</button>`}
         </aside>
-        <form class="anki-card-form" data-anki-form novalidate>${cardForm(state.draft, state.mask)}</form>
+        <form class="anki-card-form" data-anki-form novalidate>${cardForm(state.draft, state.mask, state.templateMenu && state.draft ? templateMenu(state.templates || [], state.draft.type) : '')}</form>
       </div>
       <footer class="anki-editor-foot">
         <span>${count} thẻ · ${items} câu hỏi${legacyUrl ? ` · <a href="${escapeText(legacyUrl)}" target="_blank" rel="noopener noreferrer">File Anki gốc</a>` : ''}</span>
@@ -108,6 +118,40 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', o
     hydrateImages(panel);
     restoreListScroll(top);
     bindStage();
+  };
+
+  // Mẫu thẻ: điền nhanh phần chữ, con trỏ đặt ở chỗ "…" để gõ tiếp.
+  const useTemplate = id => {
+    const template = (state.templates || []).find(item => item.id === id);
+    if (!template || !state.draft) return;
+    readForm();
+    const hasText = Object.keys(template.fields).some(field => [].concat(state.draft[field] || '').some(value => String(value).trim()));
+    if (hasText && !confirm('Thay chữ đang có bằng mẫu này?')) return;
+    state.draft = applyTemplate(state.draft, template);
+    state.dirty = true; state.templateMenu = false;
+    draw();
+    const field = [...panel.querySelectorAll('[data-anki-form] textarea, [data-anki-form] input[type="text"]')].find(input => input.value.includes(TEMPLATE_GAP));
+    if (field) { const at = field.value.indexOf(TEMPLATE_GAP); field.focus(); field.setSelectionRange(at, at + TEMPLATE_GAP.length); }
+    else panel.querySelector('[data-anki-form] textarea')?.focus();
+  };
+  const storeTemplates = async next => {
+    try { state.templates = await saveTemplates(next, uid); setStatus('Đã lưu mẫu.'); }
+    catch { setStatus('Không lưu được mẫu. Kiểm tra mạng rồi thử lại.'); }
+    draw();
+  };
+  const saveAsTemplate = async () => {
+    if (!state.draft) return;
+    readForm();
+    const name = prompt('Tên mẫu (ví dụ: Cơ: NU-BT-TK-CN)', cardPreview(state.draft).slice(0, 60));
+    if (!name?.trim()) return;
+    state.templateMenu = true;
+    await storeTemplates([...(state.templates || []), templateFromCard(state.draft, name.trim())]);
+  };
+  const removeTemplate = async id => {
+    const template = (state.templates || []).find(item => item.id === id);
+    if (!template || !confirm(`Xoá mẫu "${template.name}"?`)) return;
+    readForm();
+    await storeTemplates(state.templates.filter(item => item.id !== id));
   };
 
   // Đang soạn dở mà bấm thẻ khác: mở cửa sổ xem thẻ đó (chỉ đọc) để so sánh, thẻ đang soạn giữ nguyên.
@@ -285,6 +329,13 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', o
     const target = event.target;
     if (target.closest('[data-anki-close]')) return close();
     if (dragJustEnded) { dragJustEnded = false; if (target.closest('[data-anki-select]')) return; }
+    if (target.closest('[data-template-open]')) { readForm(); state.templateMenu = !state.templateMenu; if (state.templateMenu && !state.templates) state.templates = cleanTemplates(DEFAULT_TEMPLATES); draw(); return; }
+    const applyButton = target.closest('[data-template-apply]');
+    if (applyButton) return useTemplate(applyButton.dataset.templateApply);
+    const deleteButton = target.closest('[data-template-delete]');
+    if (deleteButton) return removeTemplate(deleteButton.dataset.templateDelete);
+    if (target.closest('[data-template-save]')) return saveAsTemplate();
+    if (state.templateMenu && !target.closest('[data-template-menu]')) { readForm(); state.templateMenu = false; draw(); }
     if (target.closest('[data-anki-search-open]')) { readForm(); state.searching = true; draw(); panel.querySelector('[data-anki-search]')?.focus(); return; }
     if (target.closest('[data-anki-search-close]')) { readForm(); state.searching = false; state.query = ''; draw(); return; }
     const add = target.closest('[data-anki-add]');
@@ -391,7 +442,7 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', o
     addImage(name, file);
   };
   const onKey = event => {
-    if (event.key === 'Escape') { event.preventDefault(); if (root.querySelector('[data-anki-peek]')) closePeek(); else close(); return; }
+    if (event.key === 'Escape') { event.preventDefault(); if (root.querySelector('[data-anki-peek]')) closePeek(); else if (state.templateMenu) { readForm(); state.templateMenu = false; draw(); } else close(); return; }
     // Cmd/Ctrl + Enter = Lưu thẻ; Cmd/Ctrl + Delete (hoặc Backspace) = Xoá thẻ đang làm.
     if ((event.metaKey || event.ctrlKey) && state.draft && !root.querySelector('[data-anki-peek]')) {
       if (event.key === 'Enter') { event.preventDefault(); panel.querySelector('[data-anki-form]')?.requestSubmit(); return; }
@@ -406,6 +457,7 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', o
   document.addEventListener('keydown', onKey);
   root.addEventListener('click', event => { if (event.target === root) close(); });
 
+  loadTemplates().then(items => { state.templates = items; if (state.templateMenu) draw(); }).catch(() => { state.templates = state.templates || cleanTemplates(DEFAULT_TEMPLATES); });
   try {
     const deck = await loadDeckForEdit(deckId);
     state.cards = deck?.cards || [];

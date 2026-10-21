@@ -109,3 +109,21 @@ console.log('PASS anki cards');
   assert.match(css, /\.anki-editor-panel \{ min-width: 0; max-width: 100%; \}/);
   console.log('PASS editor never wider than the page');
 }
+
+// Mẫu thẻ: mẫu có sẵn, điền nhanh (giữ id, ảnh), lưu thẻ đang soạn làm mẫu.
+{
+  const { DEFAULT_TEMPLATES, applyTemplate, cleanTemplates, templateFromCard, emptyCard } = await import('../src/modules/anki-cards.js');
+  const muscle = cleanTemplates(DEFAULT_TEMPLATES).find(item => item.name === 'Cơ: NU-BT-TK-CN');
+  assert.deepEqual(muscle.fields, { front: 'Cơ …, NU-BT-TK-CN?', back: '- NU: \n- BT: \n- TK: \n- CN: ' });
+  const draft = { ...emptyCard('flip'), frontImage: 'img_abcdef' };
+  const filled = applyTemplate(draft, muscle);
+  assert.deepEqual([filled.id, filled.frontImage, filled.front, filled.back], [draft.id, 'img_abcdef', 'Cơ …, NU-BT-TK-CN?', '- NU: \n- BT: \n- TK: \n- CN: ']);
+  assert.equal(applyTemplate(emptyCard('mcq'), muscle).question, '', 'mẫu thẻ lật không áp vào trắc nghiệm');
+  const own = templateFromCard({ ...emptyCard('mcq'), question: 'Q?', choices: ['a', 'b', 'c', 'd', 'e'] }, 'Trắc nghiệm của anh');
+  assert.deepEqual([own.type, own.name, own.fields.question, own.fields.choices.length], ['mcq', 'Trắc nghiệm của anh', 'Q?', 5]);
+  const editor = readFileSync(new URL('../src/modules/anki-editor.js', import.meta.url), 'utf8');
+  assert.match(editor, /data-template-open aria-haspopup="menu"[^>]*>Mẫu<\/button>/);
+  const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.match(rules, /match \/shared\/ankiTemplates \{\s*allow read: if canEditAnki\(\);/);
+  console.log('PASS card templates');
+}

@@ -3,6 +3,16 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.5',
+    date: '2026-10-21',
+    title: 'Mẫu thẻ, nút bấm có hiệu ứng',
+    status: 'released',
+    changes: {
+      added: ['Nút "Mẫu" trong trình soạn thẻ: bấm là hiện danh sách mẫu để điền nhanh (có sẵn mẫu Cơ: NU-BT-TK-CN, Chức năng cơ, Sờ nắn cơ), con trỏ đặt sẵn ở chỗ "…" để gõ tiếp. Có thể lưu thẻ đang soạn làm mẫu mới hoặc xoá mẫu; mẫu dùng chung cho Admin/Mod trên mọi máy.'],
+      improved: ['Các nút chữ (Hôm nay, Cập nhật, Huỷ…), nút tròn, nút viền và nút đen đều đổi màu nhẹ và phóng to/nhấc lên một chút khi rê chuột hoặc chọn bằng bàn phím, để dễ biết đó là nút bấm được.']
+    }
+  },
+  {
     version: '0.5.4',
     date: '2026-10-20',
     title: 'Lấy lịch HIU luôn về web chính thức',

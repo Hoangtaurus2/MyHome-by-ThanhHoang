@@ -318,6 +318,10 @@ service cloud.firestore {
         && data.version is int
         && data.cards is list && data.cards.size() <= 1000;
     }
+    match /shared/ankiTemplates {
+      allow read: if canEditAnki();
+      allow write: if canEditAnki() && request.resource.data.items is list && request.resource.data.items.size() <= 100;
+    }
     match /shared/ankiIndex {
       allow read: if canStudyAnki();
       allow write: if canEditAnki() && request.resource.data.decks is map;
