@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.9',
     date: '2026-10-22',
     title: 'Thư viện gọn hơn, icon buổi học to hơn',
-    status: 'dev',
+    status: 'released',
     changes: {
       removed: [
         'Đầu thẻ giảng viên trong Thư viện chỉ còn nút Drive (bỏ Audio, Docs, Anki và nút cài đặt bánh răng). Link Audio/Doc/Anki từng buổi vẫn ở bên dưới.',
