@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.10',
     date: '2026-10-22',
     title: 'Nút Drive cùng hàng với giảng viên',
-    status: 'local',
+    status: 'released',
     changes: {
       improved: ['Nút Drive nằm cùng hàng với tên, số điện thoại, email giảng viên, kể cả trên điện thoại và màn hình hẹp (không còn xuống hàng riêng).']
     }
