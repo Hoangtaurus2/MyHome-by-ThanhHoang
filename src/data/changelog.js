@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.13',
     date: '2026-10-22',
     title: 'Đăng kí là dùng ngay',
-    status: 'local',
+    status: 'released',
     changes: {
       improved: ['Đăng kí bằng Google là vào dùng ngay với tài khoản User, không phải chờ duyệt. Admin chỉ duyệt khi nâng User lên Member hoặc Mod.']
     }
