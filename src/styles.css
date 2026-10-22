@@ -25,7 +25,7 @@ body.modal-open { overflow: hidden; }
 
 .app-header { height: 76px; padding: 0 clamp(20px, 4vw, 64px); display: flex; justify-content: center; align-items: center; background: rgba(245, 241, 233, .88); border-bottom: 1px solid var(--line); backdrop-filter: blur(18px); position: sticky; top: 0; z-index: 20; }
 .environment-badge { padding: 3px 7px; border-radius: 999px; color: var(--white); background: var(--terracotta); font-family: var(--sans); font-size: 10px; font-weight: 800; letter-spacing: .08em; }
-.environment-badge-fixed { position: fixed; top: 10px; left: 10px; z-index: 100; box-shadow: 0 3px 12px rgba(0, 0, 0, .14); }
+.environment-badge-fixed { position: fixed; bottom: 10px; left: 10px; z-index: 100; box-shadow: 0 3px 12px rgba(0, 0, 0, .14); }
 .app-header nav { display: flex; align-items: center; gap: 5px; padding: 5px; border-radius: 999px; background: rgba(255, 254, 250, .6); border: 1px solid var(--line); }
 .app-header nav button { border: 0; background: transparent; cursor: pointer; }
 .app-header nav button { height: 42px; display: flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 999px; color: var(--muted); font-size: 14px; font-weight: 600; transition: .2s ease; }
