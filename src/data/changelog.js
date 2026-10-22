@@ -5,8 +5,8 @@ export const CHANGELOG = [
   {
     version: '0.5.12',
     date: '2026-10-22',
-    title: 'User được dùng thử Thư viện, Phòng học',
-    status: 'local',
+    title: 'Phân quyền Guest, User, Member và học thử',
+    status: 'released',
     changes: {
       added: [
         'User mở thử được 10 link trong Thư viện (kể cả Audio, Doc), tính tổng cộng, và học thử 100 thẻ Anki mỗi ngày (sang ngày mới tính lại). Mở lại link hay học lại thẻ đã thử thì không tốn lượt.',
