@@ -47,6 +47,6 @@ const hosting = JSON.parse(read('firebase.json')).hosting;
 for (const site of hosting) {
   const header = source => site.headers?.find(item => item.source === source)?.headers?.[0];
   assert.deepEqual(header('/assets/**'), { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, site.target);
-  assert.deepEqual(header('/index.html'), { key: 'Cache-Control', value: 'no-cache' }, site.target);
+  assert.deepEqual(header('{/,/index.html}'), { key: 'Cache-Control', value: 'no-cache' }, site.target);
 }
 console.log('PASS long cache for hashed assets, no-cache for index.html');
