@@ -6,8 +6,9 @@ export const CHANGELOG = [
     version: '0.5.7',
     date: '2026-10-22',
     title: 'Mod không xoá thẻ, có lịch sử bộ thẻ',
-    status: 'local',
+    status: 'released',
     changes: {
+      fixed: ['Đăng nhập Google trên iPad/iPhone (Safari, Chrome): chọn tài khoản xong không còn bị đưa về trang đầu.'],
       added: [
         'Nút "Ẩn thẻ" / "Hiện lại thẻ" trong trình soạn: thẻ ẩn vẫn nằm trong bộ thẻ nhưng Member không thấy khi học.',
         'Lịch sử bộ thẻ: mỗi lần lưu, bản cũ được cất lại. Admin bấm "Lịch sử" trong trình soạn để xem và khôi phục bản trước (khôi phục nhầm vẫn quay lại được).'
