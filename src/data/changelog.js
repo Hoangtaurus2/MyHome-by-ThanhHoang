@@ -3,6 +3,16 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.6',
+    date: '2026-10-22',
+    title: 'Thêm mẫu thẻ một ý, hỏi ngược, so sánh',
+    status: 'released',
+    changes: {
+      added: ['Mẫu thẻ mới trong nút "Mẫu": Cơ: nguyên ủy, Cơ: bám tận, Cơ: thần kinh (mỗi thẻ hỏi một ý), Hỏi ngược ("Cơ nào …?") và So sánh ("… và … khác nhau ở điểm nào?").'],
+      improved: ['Mẫu Sờ nắn cơ chỉ còn Tư thế bắt đầu và Yêu cầu bệnh nhân; nguyên ủy, bám tận đã có thẻ riêng.']
+    }
+  },
+  {
     version: '0.5.5',
     date: '2026-10-21',
     title: 'Mẫu thẻ, nút bấm có hiệu ứng',

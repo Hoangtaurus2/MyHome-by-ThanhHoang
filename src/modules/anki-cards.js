@@ -197,7 +197,13 @@ const TEMPLATE_FIELDS = { flip: ['front', 'back'], mcq: ['question', 'choices', 
 export const DEFAULT_TEMPLATES = [
   { id: 'tpl-co', type: 'flip', name: 'Cơ: NU-BT-TK-CN', fields: { front: 'Cơ …, NU-BT-TK-CN?', back: '- NU: \n- BT: \n- TK: \n- CN: ' } },
   { id: 'tpl-chuc-nang', type: 'flip', name: 'Chức năng cơ', fields: { front: 'Chức năng cơ …?', back: '- ' } },
-  { id: 'tpl-so-nan', type: 'flip', name: 'Sờ nắn cơ', fields: { front: 'Sờ nắn cơ …?', back: 'Tư thế bắt đầu: \nYêu cầu bệnh nhân: \nChi tiết giải phẫu: \n- ' } }
+  { id: 'tpl-so-nan', type: 'flip', name: 'Sờ nắn cơ', fields: { front: 'Sờ nắn cơ …?', back: 'Tư thế bắt đầu: \nYêu cầu bệnh nhân: ' } },
+  // Mỗi thẻ một ý: tách từ thẻ NU-BT-TK-CN để ôn từng ý.
+  { id: 'tpl-nguyen-uy', type: 'flip', name: 'Cơ: nguyên ủy', fields: { front: 'Cơ …: nguyên ủy?', back: '' } },
+  { id: 'tpl-bam-tan', type: 'flip', name: 'Cơ: bám tận', fields: { front: 'Cơ …: bám tận?', back: '' } },
+  { id: 'tpl-than-kinh', type: 'flip', name: 'Cơ: thần kinh', fields: { front: 'Cơ …: thần kinh vận động?', back: 'TK ' } },
+  { id: 'tpl-hoi-nguoc', type: 'flip', name: 'Hỏi ngược', fields: { front: 'Cơ nào …?', back: '' } },
+  { id: 'tpl-so-sanh', type: 'flip', name: 'So sánh', fields: { front: '… và … khác nhau ở điểm nào?', back: '- : \n- : ' } }
 ];
 
 export function cleanTemplates(value) {

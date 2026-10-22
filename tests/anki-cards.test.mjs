@@ -125,5 +125,8 @@ console.log('PASS anki cards');
   assert.match(editor, /data-template-open aria-haspopup="menu"[^>]*>Mẫu<\/button>/);
   const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
   assert.match(rules, /match \/shared\/ankiTemplates \{\s*allow read: if canEditAnki\(\);/);
+  const names = cleanTemplates(DEFAULT_TEMPLATES).map(item => item.name);
+  for (const name of ['Cơ: nguyên ủy', 'Cơ: bám tận', 'Cơ: thần kinh', 'Hỏi ngược', 'So sánh']) assert.ok(names.includes(name), `có mẫu ${name}`);
+  assert.equal(cleanTemplates(DEFAULT_TEMPLATES).find(item => item.name === 'Sờ nắn cơ').fields.back, 'Tư thế bắt đầu: \nYêu cầu bệnh nhân: ');
   console.log('PASS card templates');
 }
