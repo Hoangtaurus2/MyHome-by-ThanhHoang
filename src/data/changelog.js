@@ -9,7 +9,7 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       added: [
-        'User mở thử được 10 link trong Thư viện (kể cả Audio, Doc) và học thử 100 thẻ Anki. Mở lại link hay học lại thẻ đã thử thì không tốn lượt.',
+        'User mở thử được 10 link trong Thư viện (kể cả Audio, Doc), tính tổng cộng, và học thử 100 thẻ Anki mỗi ngày (sang ngày mới tính lại). Mở lại link hay học lại thẻ đã thử thì không tốn lượt.',
         'Phòng học hiện số thẻ học thử còn lại; hết lượt thì báo lên Member để dùng không giới hạn.'
       ],
       improved: [

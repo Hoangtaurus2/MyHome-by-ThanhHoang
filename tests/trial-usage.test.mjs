@@ -30,6 +30,15 @@ await recordTrialUsage('', 'links', 'k1');
 await recordTrialUsage('', 'cards', ['d:1', 'd:2']);
 assert.deepEqual(await loadTrialUsage(''), { links: ['k1'], cards: ['d:1', 'd:2'] });
 
+// Link tính tổng cộng; thẻ học thử tính theo ngày, sang ngày mới về 0.
+const tomorrow = new Date(Date.now() + 24 * 3600 * 1000);
+assert.deepEqual(await loadTrialUsage('', tomorrow), { links: ['k1'], cards: [] });
+await recordTrialUsage('', 'cards', 'd:3', tomorrow);
+assert.deepEqual(await loadTrialUsage('', tomorrow), { links: ['k1'], cards: ['d:3'] });
+assert.match(trialLimitMessage('user', 'cards'), /100 thẻ mỗi ngày/);
+const trialSource = readFileSync(new URL('../src/modules/trial-usage.js', import.meta.url), 'utf8');
+assert.match(trialSource, /kind === 'cards' \? `cards-\$\{trialDay\(now\)\}` : 'main'/);
+
 // Phòng học lọc thẻ mới theo số lượt còn lại và ghi lại thẻ đã học thử; Member không bị giới hạn.
 const study = readFileSync(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
 assert.match(study, /if \(isTrialRole\(role\)\) \{/);

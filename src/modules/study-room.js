@@ -6,7 +6,7 @@ import { RATINGS, answerItem, buildQueue, countDeck, dateKey as ankiDateKey, isD
 const store = () => import('./anki-store.js');
 import { escapeText, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
 import { requestLibraryCourse } from './library-link.js';
-import { isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialLimit, trialLimitMessage, trialRemaining } from './trial-usage.js';
+import { isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialDay, trialLimit, trialLimitMessage, trialRemaining } from './trial-usage.js';
 
 const ACTIVITY_KEY = 'myhome-study-activity';
 const TREE_STATE_KEY = 'myhome-study-tree-open';
@@ -22,7 +22,7 @@ const hk4Semester = () => libraryData.find(semester => semester.id === 'hoc-ky-4
 
 // Trạng thái Anki dùng chung giữa các lần vẽ lại.
 const anki = {
-  owner: null, uid: '', trialUid: '', trialCards: null, index: {}, progress: {}, loadingGroups: new Set(), activity: null,
+  owner: null, uid: '', trialUid: '', trialCards: null, trialDay: '', index: {}, progress: {}, loadingGroups: new Set(), activity: null,
   pending: {}, pendingActivity: {}, sinceFlush: 0,
   view: 'tree', nodeId: '', session: null, message: '', proposals: []
 };
@@ -234,7 +234,7 @@ function trialNote(role) {
   if (!isTrialRole(role) || !anki.trialCards) return '';
   const limit = trialLimit(role, 'cards');
   const left = trialRemaining(anki.trialCards, limit);
-  return `<p class="study-locked-note">${left ? `Học thử: còn ${left}/${limit} thẻ mới. Lên Member để học không giới hạn.` : trialLimitMessage(role, 'cards')}</p>`;
+  return `<p class="study-locked-note">${left ? `Học thử hôm nay: còn ${left}/${limit} thẻ. Lên Member để học không giới hạn.` : trialLimitMessage(role, 'cards')}</p>`;
 }
 
 // Admin, Mod: đề xuất sửa thẻ của Member chờ duyệt.
@@ -501,7 +501,8 @@ export function mountStudyRoom(root, account) {
     }
   };
   const stops = [];
-  if (isTrialRole(role) && !anki.trialCards) loadTrialUsage(uid).then(usage => { if (anki.owner !== owner) return; anki.trialCards = usage.cards; if (anki.view !== 'study') rerender(); }, () => {});
+  // Lượt học thử tính theo ngày: mở Phòng học ở ngày mới thì tải lại.
+  if (isTrialRole(role) && (!anki.trialCards || anki.trialDay !== trialDay())) loadTrialUsage(uid).then(usage => { if (anki.owner !== owner) return; Object.assign(anki, { trialCards: usage.cards, trialDay: trialDay() }); if (anki.view !== 'study') rerender(); }, () => {});
   if (studyable) {
     store().then(({ subscribeAnkiIndex }) => {
       if (!active) return;
@@ -539,6 +540,7 @@ export function mountStudyRoom(root, account) {
       // Học thử: thẻ đã học thử thì học lại được; thẻ mới chỉ lấy cho đủ số lượt còn lại.
       if (isTrialRole(role)) {
         if (!anki.trialCards) { anki.message = 'Đang tải lượt học thử, thử lại sau giây lát.'; rerender(); return; }
+        if (anki.trialDay !== trialDay()) Object.assign(anki, { trialCards: [], trialDay: trialDay() });
         const used = anki.trialCards;
         const limit = trialLimit(role, 'cards');
         const picked = [];
