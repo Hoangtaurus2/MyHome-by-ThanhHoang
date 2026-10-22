@@ -193,10 +193,18 @@ try {
   await assertFails(getDoc(doc(auth('user-active'), 'ankiDecks/draft')));
   await assertSucceeds(getDoc(doc(auth('member-1'), 'shared/ankiIndex')));
   await assertSucceeds(getDoc(doc(auth('user-active'), 'shared/ankiIndex')));
-  await assertFails(getDoc(doc(guest(), 'shared/ankiIndex')));
+  await assertSucceeds(getDoc(doc(guest(), 'shared/ankiIndex')));
+  // Guest: chỉ bản xem trước của bộ thẻ đã đăng.
+  await seed('ankiPreviews/published', { status: 'published', version: 1, itemIds: ['a'], cards: [] });
+  await seed('ankiPreviews/draft', { status: 'draft', version: 1, itemIds: [], cards: [] });
+  await assertSucceeds(getDoc(doc(guest(), 'ankiPreviews/published')));
+  await assertFails(getDoc(doc(guest(), 'ankiPreviews/draft')));
+  await assertFails(setDoc(doc(auth('member-1'), 'ankiPreviews/published'), { status: 'published', version: 2, itemIds: [], cards: [] }));
+  await assertSucceeds(setDoc(doc(auth('mod-1'), 'ankiPreviews/published'), { courseId: 'c', lecturerId: 'l', slug: 's', status: 'published', version: 2, itemIds: ['a'], cards: [] }));
+  await assertFails(setDoc(doc(auth('mod-1'), 'ankiPreviews/too-many'), { status: 'published', version: 1, itemIds: ['1', '2', '3', '4', '5', '6'], cards: [] }));
   await assertSucceeds(getDoc(doc(auth('member-1'), 'ankiImages/img_seeded')));
   await assertSucceeds(getDoc(doc(auth('user-active'), 'ankiImages/img_seeded')));
-  await assertFails(getDoc(doc(guest(), 'ankiImages/img_seeded')));
+  await assertSucceeds(getDoc(doc(guest(), 'ankiImages/img_seeded')));
   await assertFails(setDoc(doc(auth('member-1'), 'ankiDecks/member-write'), deck()));
   await assertSucceeds(setDoc(doc(auth('mod-1'), 'ankiDecks/mod-write'), deck('draft')));
   await assertSucceeds(setDoc(doc(adminDb, 'ankiDecks/admin-write'), deck()));

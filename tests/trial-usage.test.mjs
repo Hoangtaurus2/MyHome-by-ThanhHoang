@@ -44,6 +44,6 @@ const study = readFileSync(new URL('../src/modules/study-room.js', import.meta.u
 assert.match(study, /if \(isTrialRole\(role\)\) \{/);
 assert.match(study, /recordTrialUsage\(anki\.trialUid, 'cards', trialKey\)/);
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
-assert.match(rules, /match \/shared\/ankiIndex \{\s*allow read: if isActive\(\);/);
+assert.match(rules, /match \/shared\/ankiIndex \{\s*allow read: if true;/);
 assert.match(rules, /allow get: if canEditAnki\(\) \|\| \(isActive\(\) && resource\.data\.status == 'published'\);/);
 console.log('PASS trial usage limits');

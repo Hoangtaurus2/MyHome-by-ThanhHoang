@@ -13,7 +13,8 @@ export const CHANGELOG = [
         'Phòng học hiện số thẻ học thử còn lại; hết lượt thì báo lên Member để dùng không giới hạn.'
       ],
       improved: [
-        'Guest chỉ thấy biểu tượng tài nguyên và bộ thẻ, bấm vào thì báo "Chức năng này chỉ hỗ trợ tài khoản User, Member".',
+        'Guest chỉ thấy biểu tượng tài nguyên trong Thư viện, bấm vào thì báo "Chức năng này chỉ hỗ trợ tài khoản User, Member".',
+        'Guest thấy Phòng học, mở được từng bài và học thử 5 câu đầu mỗi bài (chỉ tải bản xem trước, không tải cả bộ thẻ).',
         'Phòng học: ô lịch học chuyển xuống ngay dưới Bộ thẻ (màn hình lớn thì canh giữa), ô vuông bo tròn mềm hơn; rê chuột vào ô thì ô phóng nhẹ và hiện ngày cùng số thẻ đã học.',
         'Member, Mod, Admin dùng Thư viện và Phòng học không giới hạn như trước. Mod giữ nguyên quyền duyệt, thêm, sửa, ẩn thẻ.'
       ]

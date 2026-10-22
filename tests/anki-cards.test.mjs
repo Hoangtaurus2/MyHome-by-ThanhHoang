@@ -59,6 +59,26 @@ console.log('PASS anki cards');
   console.log('PASS member card edits and proposals');
 }
 
+// Guest: bản xem trước chỉ có 5 câu đầu và đúng các thẻ sinh ra chúng.
+{
+  const { deckPreview, isPreviewRole, canStudyAnki } = await import('../src/modules/anki-cards.js');
+  const cards = Array.from({ length: 8 }, (_, index) => normalizeCard({ id: `c${index}`, type: 'flip', front: `F${index}`, back: 'B', reverse: index === 0 }));
+  const preview = deckPreview(cards);
+  assert.deepEqual(preview.itemIds, deckItemIds(cards).slice(0, 5));
+  assert.equal(preview.itemIds.length, 5);
+  assert.deepEqual(preview.cards.map(card => card.id), cards.slice(0, 4).map(card => card.id), 'thẻ lật chiều ngược tính 2 câu');
+  assert.equal(isPreviewRole('guest'), true);
+  assert.equal(isPreviewRole('user'), false);
+  assert.equal(canStudyAnki('guest'), true);
+  const store = readFileSync(new URL('../src/modules/anki-store.js', import.meta.url), 'utf8');
+  assert.equal((store.match(/transaction\.set\(previewRef\(deckId\), previewDoc\(/g) || []).length, 2, 'mọi lần ghi bộ thẻ đều ghi bản xem trước');
+  const study = readFileSync(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
+  assert.match(study, /isPreviewRole\(role\) \? loadPreview\(id\)/);
+  const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.match(rules, /match \/ankiPreviews\/\{deckId\} \{\s*allow get: if resource\.data\.status == 'published' \|\| canEditAnki\(\);/);
+  console.log('PASS guest preview decks');
+}
+
 // Trình soạn: kéo thả đổi thứ tự, tìm kiếm không dấu.
 {
   const { moveCard, searchCards, searchKey } = await import('../src/modules/anki-cards.js');

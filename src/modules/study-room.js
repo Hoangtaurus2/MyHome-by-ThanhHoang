@@ -1,6 +1,6 @@
 import { libraryData } from './curriculum-store.js';
 import { currentEffectiveRole, isReadOnlyRole } from './role-preview.js';
-import { CHOICE_LETTERS, applyCardEdits, applyCardFields, canEditAnki, canProposeAnki, canReviewAnki, canStudyAnki, cardChanges, cardEditFields, choiceOrder, cardImages, progressGroupFor, resolveItem, validateCard } from './anki-cards.js';
+import { CHOICE_LETTERS, PREVIEW_ITEMS, applyCardEdits, applyCardFields, canEditAnki, canProposeAnki, isPreviewRole, canReviewAnki, canStudyAnki, cardChanges, cardEditFields, choiceOrder, cardImages, progressGroupFor, resolveItem, validateCard } from './anki-cards.js';
 import { RATINGS, answerItem, buildQueue, countDeck, dateKey as ankiDateKey, isDueLearning, nextQueueItem, previewIntervals } from './anki-scheduler.js';
 // Firebase nạp khi mở Phòng học (để phần vẽ kiểm thử được không cần Firebase).
 const store = () => import('./anki-store.js');
@@ -165,6 +165,11 @@ function heatmap(days) {
 }
 
 // ---------- Đếm thẻ ----------
+// Guest chỉ học 5 câu đầu mỗi bài.
+const deckItems = (deckId, role = currentEffectiveRole()) => {
+  const ids = anki.index[deckId]?.itemIds || [];
+  return isPreviewRole(role) ? ids.slice(0, PREVIEW_ITEMS) : ids;
+};
 const progressForDeck = deckId => {
   const meta = anki.index[deckId];
   if (!meta) return {};
@@ -183,7 +188,7 @@ function withCounts(tree, now = Date.now()) {
   const byId = new Map(tree.map(node => [node.id, { ...node, ...zeroCounts }]));
   for (const node of byId.values()) {
     if (!node.deckId) continue;
-    const counts = countDeck(anki.index[node.deckId]?.itemIds || [], progressForDeck(node.deckId), now);
+    const counts = countDeck(deckItems(node.deckId), progressForDeck(node.deckId), now);
     let target = node;
     while (target) {
       target.newCount += counts.newCount; target.learningCount += counts.learningCount; target.dueCount += counts.dueCount;
@@ -214,7 +219,7 @@ function treeView(role, now) {
   }).join('');
   const activity = activityData();
   const days = buildActivityDays(activity, new Date(now).getFullYear());
-  const note = studyable ? trialNote(role) : '<p class="study-locked-note">Chức năng này chỉ hỗ trợ tài khoản User, Member.</p>';
+  const note = isPreviewRole(role) ? '<p class="study-locked-note">Guest học thử 5 câu đầu mỗi bài. Đăng nhập tài khoản User, Member để học nhiều hơn.</p>' : studyable ? trialNote(role) : '';
   return `<div class="study-workspace">
       <section class="study-deck-panel" aria-labelledby="deck-tree-title">
         <div class="study-deck-header"><strong id="deck-tree-title">Bộ thẻ</strong><span>Mới</span><span>Đang học</span><span>Đến hạn</span></div>
@@ -506,11 +511,14 @@ export function mountStudyRoom(root, account) {
   // Lượt học thử tính theo ngày: mở Phòng học ở ngày mới thì tải lại.
   if (isTrialRole(role) && (!anki.trialCards || anki.trialDay !== trialDay())) loadTrialUsage(uid).then(usage => { if (anki.owner !== owner) return; Object.assign(anki, { trialCards: usage.cards, trialDay: trialDay() }); if (anki.view !== 'study') rerender(); }, () => {});
   if (studyable) {
-    store().then(({ subscribeAnkiIndex }) => {
+    let previewsSynced = false;
+    store().then(module => {
+      const { subscribeAnkiIndex } = module;
       if (!active) return;
       stops.push(subscribeAnkiIndex(index => {
       anki.index = index;
       ensureProgress();
+      if (canEditAnki(role) && !previewsSynced) { previewsSynced = true; module.syncPreviews(index).catch(() => {}); }
       if (pendingRequest) {
         const tree = currentTree(role);
         if (tree.some(node => node.id === pendingRequest)) openNode(pendingRequest);
@@ -532,12 +540,12 @@ export function mountStudyRoom(root, account) {
     const deckIds = deckIdsUnder(tree, anki.nodeId);
     anki.message = 'Đang tải thẻ…'; rerender();
     try {
-      const { loadDeck } = await store();
-      const loaded = (await Promise.all(deckIds.map(id => loadDeck(id, anki.index[id]?.version || 0)))).filter(Boolean);
+      const { loadDeck, loadPreview } = await store();
+      const loaded = (await Promise.all(deckIds.map(id => isPreviewRole(role) ? loadPreview(id) : loadDeck(id, anki.index[id]?.version || 0)))).filter(Boolean);
       // Member: dùng bản thẻ mình đã sửa (nếu thẻ gốc chưa đổi).
       const { loadMyCardEdits } = await store();
       const decks = !canProposeAnki(role) ? loaded : await Promise.all(loaded.map(async deck => ({ ...deck, cards: applyCardEdits(deck.cards, await loadMyCardEdits(uid, deck.id).catch(() => ({}))) })));
-      const forQueue = decks.map(deck => ({ id: deck.id, itemIds: anki.index[deck.id]?.itemIds || [] }));
+      const forQueue = decks.map(deck => ({ id: deck.id, itemIds: deckItems(deck.id, role) }));
       const queue = cram ? { learning: [], main: forQueue.flatMap(deck => deck.itemIds.map(itemId => ({ deckId: deck.id, itemId }))) } : buildQueue(forQueue, progressForDeck, Date.now());
       // Học thử: thẻ đã học thử thì học lại được; thẻ mới chỉ lấy cho đủ số lượt còn lại.
       if (isTrialRole(role)) {

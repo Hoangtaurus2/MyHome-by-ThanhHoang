@@ -2,10 +2,13 @@
 // Một thẻ có thể sinh nhiều câu hỏi (item): thẻ lật có chiều ngược, che ảnh thì mỗi ô che là một câu.
 // Không phụ thuộc Firebase để kiểm thử được.
 
-// Admin/Mod soạn thẻ; Member/Mod/Admin học, User học thử một số thẻ (trial-usage.js). Guest chỉ thấy biểu tượng.
+// Admin/Mod soạn thẻ; Member/Mod/Admin học, User học thử một số thẻ mỗi ngày (trial-usage.js),
+// Guest chỉ học thử 5 câu đầu mỗi bài (bản xem trước ankiPreviews, không đọc được cả bộ thẻ).
 // Member tự sửa thẻ cho riêng mình và gửi đề xuất.
 export const ANKI_EDITOR_ROLES = ['admin', 'mod'];
-export const ANKI_STUDY_ROLES = ['admin', 'mod', 'member', 'user'];
+export const ANKI_STUDY_ROLES = ['admin', 'mod', 'member', 'user', 'guest'];
+export const PREVIEW_ITEMS = 5;
+export const isPreviewRole = role => role === 'guest';
 export const canEditAnki = role => ANKI_EDITOR_ROLES.includes(role);
 export const canStudyAnki = role => ANKI_STUDY_ROLES.includes(role);
 export const canProposeAnki = role => role === 'member';
@@ -97,6 +100,12 @@ export function cardItems(card) {
 }
 
 export const deckItemIds = cards => (cards || []).flatMap(card => cardItems(card).map(item => item.itemId));
+// Bản xem trước cho Guest: 5 câu đầu của bộ thẻ và đúng các thẻ sinh ra 5 câu đó.
+export function deckPreview(cards) {
+  const itemIds = deckItemIds(cards).slice(0, PREVIEW_ITEMS);
+  const cardIds = new Set(itemIds.map(itemId => String(itemId).split(':')[0]));
+  return { itemIds, cards: (cards || []).filter(card => cardIds.has(card.id)) };
+}
 
 // Tìm thẻ và phần thông tin của một câu hỏi theo itemId.
 export function resolveItem(cards, itemId) {

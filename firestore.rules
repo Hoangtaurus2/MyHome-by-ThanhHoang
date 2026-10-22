@@ -313,7 +313,8 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Anki trên web: Admin/Mod soạn thẻ; tài khoản active đọc bộ thẻ đã đăng (User chỉ học thử một số thẻ, giới hạn ở web). Guest không đọc được.
+    // Anki trên web: Admin/Mod soạn thẻ; tài khoản active đọc bộ thẻ đã đăng (User chỉ học thử một số thẻ, giới hạn ở web).
+    // Guest đọc mục lục, ảnh thẻ và bản xem trước 5 câu đầu (ankiPreviews), không đọc được cả bộ thẻ.
     // Chỉ Member/Mod/Admin gửi đề xuất sửa thẻ.
     // Mod thêm, sửa, ẩn thẻ và duyệt đề xuất nhưng không xoá. Mỗi lần Mod sửa bộ thẻ phải cất bản cũ vào ankiDeckHistory.
     //   shared/ankiIndex — mục lục bộ thẻ · ankiDecks — cả bộ thẻ của một buổi · ankiImages — ảnh đã nén.
@@ -332,7 +333,7 @@ service cloud.firestore {
       allow write: if canEditAnki() && request.resource.data.items is list && request.resource.data.items.size() <= 100;
     }
     match /shared/ankiIndex {
-      allow read: if isActive();
+      allow read: if true;
       // Mod không được bỏ bộ thẻ nào khỏi mục lục.
       allow write: if canEditAnki() && request.resource.data.decks is map
         && (isAdmin() || resource == null || request.resource.data.decks.keys().hasAll(resource.data.decks.keys()));
@@ -372,8 +373,18 @@ service cloud.firestore {
         || (isMod() && validModDeckHistory(historyId, request.resource.data));
       allow update, delete: if false;
     }
+    // Guest học thử: chỉ đọc bản xem trước (5 câu đầu) của bộ thẻ đã đăng, ghi cùng lúc với bộ thẻ.
+    match /ankiPreviews/{deckId} {
+      allow get: if resource.data.status == 'published' || canEditAnki();
+      allow create, update: if canEditAnki()
+        && request.resource.data.keys().hasOnly(['courseId', 'lecturerId', 'slug', 'status', 'version', 'itemIds', 'cards'])
+        && request.resource.data.status in ['draft', 'published']
+        && request.resource.data.itemIds is list && request.resource.data.itemIds.size() <= 5
+        && request.resource.data.cards is list && request.resource.data.cards.size() <= 5;
+      allow delete: if isAdmin();
+    }
     match /ankiImages/{imageId} {
-      allow get: if isActive();
+      allow get: if true;
       allow list: if isAdmin();
       allow create: if canEditAnki()
         && request.resource.data.data is string
