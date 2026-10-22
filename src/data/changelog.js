@@ -3,6 +3,21 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.7',
+    date: '2026-10-22',
+    title: 'Mod không xoá thẻ, có lịch sử bộ thẻ',
+    status: 'local',
+    changes: {
+      added: [
+        'Nút "Ẩn thẻ" / "Hiện lại thẻ" trong trình soạn: thẻ ẩn vẫn nằm trong bộ thẻ nhưng Member không thấy khi học.',
+        'Lịch sử bộ thẻ: mỗi lần lưu, bản cũ được cất lại. Admin bấm "Lịch sử" trong trình soạn để xem và khôi phục bản trước (khôi phục nhầm vẫn quay lại được).'
+      ],
+      improved: [
+        'Mod được thêm, sửa, ẩn thẻ và duyệt đề xuất sửa thẻ của Member; không còn quyền xoá thẻ, xoá bộ thẻ, xoá ảnh hay bỏ bộ thẻ khỏi mục lục. Luật Firestore chặn cả khi gọi thẳng, và bắt mỗi lần Mod sửa phải cất bản cũ vào lịch sử.'
+      ]
+    }
+  },
+  {
     version: '0.5.6',
     date: '2026-10-22',
     title: 'Thêm mẫu thẻ một ý, hỏi ngược, so sánh',

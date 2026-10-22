@@ -192,6 +192,13 @@ service cloud.firestore {
       match /{subcollection}/{document=**} {
         allow read, write: if ownsActiveProfile(uid) || isAdmin();
       }
+      // Mod từ chối đề xuất sửa thẻ: chỉ được bỏ bớt bản sửa riêng của Member, không thêm hay đổi bản nào.
+      match /ankiCardEdits/{deckId} {
+        allow update: if isMod()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cards', 'updatedAt'])
+          && request.resource.data.cards.diff(resource.data.cards).addedKeys().size() == 0
+          && request.resource.data.cards.diff(resource.data.cards).changedKeys().size() == 0;
+      }
     }
 
     match /accessGrants/{grantId} {
@@ -307,6 +314,7 @@ service cloud.firestore {
     }
 
     // Anki trên web: Admin/Mod soạn thẻ; Member/Mod/Admin học. User, Guest không đọc được.
+    // Mod thêm, sửa, ẩn thẻ và duyệt đề xuất nhưng không xoá. Mỗi lần Mod sửa bộ thẻ phải cất bản cũ vào ankiDeckHistory.
     //   shared/ankiIndex — mục lục bộ thẻ · ankiDecks — cả bộ thẻ của một buổi · ankiImages — ảnh đã nén.
     // Tiến độ học nằm ở users/{uid}/ankiProgress, đã được luật users/{uid}/... bên trên bảo vệ.
     function canEditAnki() { return isAdmin() || isMod(); }
@@ -324,13 +332,44 @@ service cloud.firestore {
     }
     match /shared/ankiIndex {
       allow read: if canStudyAnki();
-      allow write: if canEditAnki() && request.resource.data.decks is map;
+      // Mod không được bỏ bộ thẻ nào khỏi mục lục.
+      allow write: if canEditAnki() && request.resource.data.decks is map
+        && (isAdmin() || resource == null || request.resource.data.decks.keys().hasAll(resource.data.decks.keys()));
+    }
+    function deckHistoryPath(deckId, version) {
+      return /databases/$(database)/documents/ankiDeckHistory/$(deckId + '__v' + string(version));
+    }
+    // Mod sửa bộ thẻ: tăng đúng 1 phiên bản, không bớt thẻ (ẩn thay vì xoá), và bản cũ được cất vào lịch sử trong cùng lần ghi.
+    function modDeckUpdate(deckId) {
+      return request.resource.data.version == resource.data.version + 1
+        && request.resource.data.cards.size() >= resource.data.cards.size()
+        && existsAfter(deckHistoryPath(deckId, resource.data.version));
     }
     match /ankiDecks/{deckId} {
       allow get: if canEditAnki() || (isMember() && resource.data.status == 'published');
       allow list: if canEditAnki();
-      allow create, update: if canEditAnki() && validAnkiDeck(request.resource.data);
-      allow delete: if canEditAnki();
+      allow create: if canEditAnki() && validAnkiDeck(request.resource.data);
+      allow update: if validAnkiDeck(request.resource.data) && (isAdmin() || (isMod() && modDeckUpdate(deckId)));
+      allow delete: if isAdmin();
+    }
+    // Lịch sử bộ thẻ: chỉ thêm, không ai sửa/xoá. Bản Mod cất phải đúng là bộ thẻ đang có ngay trước lần sửa.
+    function validModDeckHistory(historyId, data) {
+      let deck = /databases/$(database)/documents/ankiDecks/$(data.deckId);
+      return data.deckId is string && data.version is int
+        && historyId == data.deckId + '__v' + string(data.version)
+        && data.savedBy == request.auth.uid
+        && data.action in ['edit', 'hide', 'review', 'restore']
+        && exists(deck)
+        && get(deck).data.version == data.version
+        && getAfter(deck).data.version == data.version + 1
+        && data.cards == get(deck).data.cards;
+    }
+    match /ankiDeckHistory/{historyId} {
+      allow get: if canEditAnki();
+      allow list: if isAdmin();
+      allow create: if (isAdmin() && request.resource.data.deckId is string && request.resource.data.cards is list)
+        || (isMod() && validModDeckHistory(historyId, request.resource.data));
+      allow update, delete: if false;
     }
     match /ankiImages/{imageId} {
       allow get: if canStudyAnki();
@@ -340,10 +379,10 @@ service cloud.firestore {
         && request.resource.data.data.size() < 1000000
         && request.resource.data.data.matches('^data:image/(webp|jpeg|png);base64,.*');
       allow update: if false;
-      allow delete: if canEditAnki();
+      allow delete: if isAdmin();
     }
 
-    // Member đề xuất sửa thẻ (id = uid__deckId__cardId); chỉ Admin xem danh sách và duyệt.
+    // Member đề xuất sửa thẻ (id = uid__deckId__cardId); Admin và Mod xem danh sách và duyệt.
     function validProposal(data, proposalId) {
       return data.keys().hasOnly(['uid', 'name', 'deckId', 'cardId', 'original', 'proposed', 'status', 'createdAt'])
         && data.uid == request.auth.uid && data.status == 'pending'
@@ -352,11 +391,11 @@ service cloud.firestore {
         && proposalId == data.uid + '__' + data.deckId + '__' + data.cardId;
     }
     match /ankiCardProposals/{proposalId} {
-      allow get: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
-      allow list: if isAdmin();
+      allow get: if canEditAnki() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow list: if canEditAnki();
       allow create: if canStudyAnki() && validProposal(request.resource.data, proposalId);
       allow update: if (canStudyAnki() && resource.data.uid == request.auth.uid && validProposal(request.resource.data, proposalId))
-        || (isAdmin() && resource.data.status == 'pending' && request.resource.data.status in ['approved', 'rejected']
+        || (canEditAnki() && resource.data.status == 'pending' && request.resource.data.status in ['approved', 'rejected']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt']));
       allow delete: if false;
     }

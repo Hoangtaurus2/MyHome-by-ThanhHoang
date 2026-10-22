@@ -674,7 +674,7 @@ export function mountLibrary(root, account) {
         openAnkiEditor({
           deckId: data.ankiEdit,
           meta: { courseId: data.ankiCourse, lecturerId: data.ankiLecturer, slug: data.ankiSlug, number: data.ankiNumber, date: data.ankiDate, title: data.ankiTitle, label: data.ankiLabel },
-          legacyUrl: data.ankiLegacy, uid: account?.uid || ''
+          legacyUrl: data.ankiLegacy, uid: account?.uid || '', name: account?.displayName || '', role: previewRole()
         });
         return;
       }

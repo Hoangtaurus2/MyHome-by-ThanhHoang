@@ -7,6 +7,9 @@ export const ANKI_EDITOR_ROLES = ['admin', 'mod'];
 export const ANKI_STUDY_ROLES = ['admin', 'mod', 'member'];
 export const canEditAnki = role => ANKI_EDITOR_ROLES.includes(role);
 export const canStudyAnki = role => ANKI_STUDY_ROLES.includes(role);
+// Mod thêm, sửa, ẩn thẻ và duyệt đề xuất của Member, nhưng không xoá: chỉ Admin xoá thẻ, xoá ảnh, xem và khôi phục lịch sử.
+export const canReviewAnki = role => ANKI_EDITOR_ROLES.includes(role);
+export const canDeleteAnki = role => role === 'admin';
 
 export const CARD_TYPES = ['mcq', 'flip', 'occlusion'];
 export const CARD_TYPE_LABELS = { mcq: 'Trắc nghiệm', flip: 'Thẻ lật', occlusion: 'Che ảnh' };
@@ -37,8 +40,13 @@ export function emptyCard(type = 'flip') {
   return { id, type: 'flip', front: '', back: '', frontImage: '', backImage: '', reverse: false };
 }
 
-// Làm sạch dữ liệu trước khi lưu (và khi đọc từ database/sao lưu).
+// Làm sạch dữ liệu trước khi lưu (và khi đọc từ database/sao lưu). Thẻ bị ẩn giữ cờ hidden: true.
 export function normalizeCard(card = {}) {
+  const value = normalizeCardBody(card);
+  return card?.hidden === true ? { ...value, hidden: true } : value;
+}
+
+function normalizeCardBody(card = {}) {
   const id = /^[A-Za-z0-9_-]{4,40}$/.test(String(card.id || '')) ? String(card.id) : newId();
   if (card.type === 'mcq') {
     const choices = Array.from({ length: MCQ_CHOICES }, (_, index) => text(card.choices?.[index], 500));
@@ -78,8 +86,9 @@ export function validateCard(card) {
   return '';
 }
 
-// Danh sách câu hỏi của một thẻ.
+// Danh sách câu hỏi của một thẻ. Thẻ bị ẩn không sinh câu hỏi nào.
 export function cardItems(card) {
+  if (card.hidden) return [];
   if (card.type === 'occlusion') return (card.masks || []).map(mask => ({ itemId: `${card.id}:${mask.id}`, cardId: card.id, maskId: mask.id }));
   if (card.type === 'flip' && card.reverse) return [{ itemId: card.id, cardId: card.id }, { itemId: `${card.id}:r`, cardId: card.id, reverse: true }];
   return [{ itemId: card.id, cardId: card.id }];
@@ -91,7 +100,7 @@ export const deckItemIds = cards => (cards || []).flatMap(card => cardItems(card
 export function resolveItem(cards, itemId) {
   const [cardId, part] = String(itemId).split(':');
   const card = (cards || []).find(item => item.id === cardId);
-  if (!card) return null;
+  if (!card || card.hidden) return null;
   if (card.type === 'occlusion') {
     const mask = card.masks.find(item => item.id === part);
     return mask ? { card, mask, itemId } : null;

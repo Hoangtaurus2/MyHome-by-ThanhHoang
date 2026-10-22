@@ -13,7 +13,10 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
-  where
+  deleteDoc,
+  deleteField,
+  where,
+  writeBatch
 } from 'firebase/firestore';
 
 const projectId = process.env.GCLOUD_PROJECT || 'my-home-by-thanh-hoang-dev';
@@ -200,6 +203,60 @@ try {
   await assertFails(setDoc(doc(auth('mod-1'), 'ankiImages/img_bad'), { data: 'javascript:alert(1)', width: 1, height: 1 }));
   await assertFails(setDoc(doc(auth('member-1'), 'ankiImages/img_member'), { data: 'data:image/webp;base64,AAAA', width: 1, height: 1 }));
   await assertFails(updateDoc(doc(auth('mod-1'), 'ankiImages/img_mod'), { width: 2 }));
+  // Mod: sửa/ẩn thẻ được nhưng phải cất bản cũ vào lịch sử; không xoá thẻ, bộ thẻ, ảnh hay mục lục.
+  const seededDeck = deck('published');
+  const history = (overrides = {}) => ({
+    deckId: 'published', version: 1, courseId: seededDeck.courseId, lecturerId: seededDeck.lecturerId, slug: seededDeck.slug,
+    number: 3, date: seededDeck.date, title: seededDeck.title, status: 'published', cards: seededDeck.cards,
+    savedBy: 'mod-1', savedByName: 'Mod', action: 'edit', savedAt: stamp, ...overrides
+  });
+  const modAnki = auth('mod-1');
+  const nextDeck = (cards = seededDeck.cards) => ({ ...seededDeck, version: 2, cards, updatedBy: 'mod-1' });
+  await assertFails(setDoc(doc(modAnki, 'ankiDecks/published'), nextDeck([{ id: 'card1', type: 'flip', front: 'A sửa', back: 'B' }])));
+  {
+    const batch = writeBatch(modAnki);
+    batch.set(doc(modAnki, 'ankiDeckHistory/published__v1'), history({ cards: [{ id: 'fake', type: 'flip', front: 'x', back: 'y' }] }));
+    batch.set(doc(modAnki, 'ankiDecks/published'), nextDeck([{ id: 'card1', type: 'flip', front: 'A sửa', back: 'B' }]));
+    await assertFails(batch.commit());
+  }
+  {
+    const batch = writeBatch(modAnki);
+    batch.set(doc(modAnki, 'ankiDeckHistory/published__v1'), history());
+    batch.set(doc(modAnki, 'ankiDecks/published'), nextDeck([]));
+    await assertFails(batch.commit());
+  }
+  {
+    const batch = writeBatch(modAnki);
+    batch.set(doc(modAnki, 'ankiDeckHistory/published__v1'), history({ action: 'hide' }));
+    batch.set(doc(modAnki, 'ankiDecks/published'), nextDeck([{ id: 'card1', type: 'flip', front: 'A', back: 'B', hidden: true }]));
+    await assertSucceeds(batch.commit());
+  }
+  await assertSucceeds(getDoc(doc(modAnki, 'ankiDeckHistory/published__v1')));
+  await assertFails(getDocs(query(collection(modAnki, 'ankiDeckHistory'), where('deckId', '==', 'published'))));
+  await assertSucceeds(getDocs(query(collection(adminDb, 'ankiDeckHistory'), where('deckId', '==', 'published'))));
+  await assertFails(updateDoc(doc(adminDb, 'ankiDeckHistory/published__v1'), { action: 'edit' }));
+  await assertFails(deleteDoc(doc(adminDb, 'ankiDeckHistory/published__v1')));
+  await assertFails(getDoc(doc(auth('member-1'), 'ankiDeckHistory/published__v1')));
+  await assertFails(deleteDoc(doc(modAnki, 'ankiDecks/draft')));
+  await assertSucceeds(deleteDoc(doc(adminDb, 'ankiDecks/admin-write')));
+  await assertFails(deleteDoc(doc(modAnki, 'ankiImages/img_mod')));
+  await assertSucceeds(deleteDoc(doc(adminDb, 'ankiImages/img_mod')));
+  await seed('shared/ankiIndex', { decks: { published: { status: 'published' }, draft: { status: 'draft' } } });
+  await assertFails(setDoc(doc(modAnki, 'shared/ankiIndex'), { decks: { published: { status: 'published' } } }));
+  await assertSucceeds(setDoc(doc(modAnki, 'shared/ankiIndex'), { decks: { draft: { status: 'published' } } }, { merge: true }));
+  await assertSucceeds(setDoc(doc(adminDb, 'shared/ankiIndex'), { decks: { published: { status: 'published' } } }));
+  // Mod duyệt đề xuất sửa thẻ của Member; khi từ chối chỉ được bỏ bản sửa riêng, không thêm/đổi.
+  const proposalId = 'member-1__published__card1';
+  await seed(`ankiCardProposals/${proposalId}`, { uid: 'member-1', name: 'Member', deckId: 'published', cardId: 'card1', original: {}, proposed: {}, status: 'pending', createdAt: stamp });
+  await seed('users/member-1/ankiCardEdits/published', { cards: { card1: { base: {}, card: {} }, card2: { base: {}, card: {} } }, updatedAt: stamp });
+  await assertSucceeds(getDocs(query(collection(modAnki, 'ankiCardProposals'), where('status', '==', 'pending'))));
+  await assertFails(updateDoc(doc(auth('user-active'), `ankiCardProposals/${proposalId}`), { status: 'approved', reviewedBy: 'user-active', reviewedAt: stamp }));
+  await assertSucceeds(updateDoc(doc(modAnki, `ankiCardProposals/${proposalId}`), { status: 'rejected', reviewedBy: 'mod-1', reviewedAt: stamp }));
+  await assertFails(setDoc(doc(modAnki, 'users/member-1/ankiCardEdits/published'), { cards: { card3: { base: {}, card: {} } }, updatedAt: stamp }, { merge: true }));
+  await assertFails(setDoc(doc(modAnki, 'users/member-1/ankiCardEdits/published'), { cards: { card2: { base: { x: 1 }, card: {} } }, updatedAt: stamp }, { merge: true }));
+  await assertSucceeds(updateDoc(doc(modAnki, 'users/member-1/ankiCardEdits/published'), { 'cards.card1': deleteField(), updatedAt: stamp }));
+  await assertFails(getDoc(doc(modAnki, 'users/member-1/ankiCardEdits/published')));
+
   // Tiến độ học: chỉ chủ tài khoản (và Admin).
   await assertSucceeds(setDoc(doc(auth('member-1'), 'users/member-1/ankiProgress/rh3002__rh3002-gv-1'), { decks: { s: { card1: { s: 'l' } } } }));
   await assertFails(getDoc(doc(auth('mod-1'), 'users/member-1/ankiProgress/rh3002__rh3002-gv-1')));

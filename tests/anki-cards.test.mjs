@@ -98,7 +98,7 @@ console.log('PASS anki cards');
 {
   const editor = readFileSync(new URL('../src/modules/anki-editor.js', import.meta.url), 'utf8');
   assert.match(editor, /event\.key === 'Enter'\) \{ event\.preventDefault\(\); panel\.querySelector\('\[data-anki-form\]'\)\?\.requestSubmit\(\)/);
-  assert.match(editor, /event\.key === 'Backspace' \|\| event\.key === 'Delete'\) \{ event\.preventDefault\(\); panel\.querySelector\('\[data-anki-delete\]'\)\?\.click\(\)/);
+  assert.match(editor, /event\.key === 'Backspace' \|\| event\.key === 'Delete'\) \{ event\.preventDefault\(\); \(panel\.querySelector\('\[data-anki-delete\]'\) \|\| panel\.querySelector\('\[data-anki-hide\]'\)\)\?\.click\(\)/);
   console.log('PASS editor shortcuts');
 }
 
@@ -129,4 +129,23 @@ console.log('PASS anki cards');
   for (const name of ['Cơ: nguyên ủy', 'Cơ: bám tận', 'Cơ: thần kinh', 'Hỏi ngược', 'So sánh']) assert.ok(names.includes(name), `có mẫu ${name}`);
   assert.equal(cleanTemplates(DEFAULT_TEMPLATES).find(item => item.name === 'Sờ nắn cơ').fields.back, 'Tư thế bắt đầu: \nYêu cầu bệnh nhân: ');
   console.log('PASS card templates');
+}
+
+// Ẩn thẻ (Mod không xoá): thẻ ẩn giữ nguyên trong bộ thẻ nhưng không sinh câu hỏi, không hiện khi học.
+{
+  const { canDeleteAnki, canReviewAnki } = await import('../src/modules/anki-cards.js');
+  const shown = normalizeCard({ ...emptyCard('flip'), front: 'Trước', back: 'Sau', reverse: true });
+  const hidden = normalizeCard({ ...shown, id: 'hidden1', hidden: true });
+  assert.equal(hidden.hidden, true);
+  assert.equal('hidden' in shown, false, 'Thẻ thường không có thêm trường hidden');
+  assert.equal('hidden' in normalizeCard({ ...shown, hidden: 'yes' }), false);
+  assert.deepEqual(cardItems(hidden), []);
+  assert.deepEqual(deckItemIds([shown, hidden]), [shown.id, `${shown.id}:r`]);
+  assert.equal(resolveItem([shown, hidden], 'hidden1'), null);
+  assert.ok(resolveItem([shown, hidden], shown.id));
+  assert.equal(canDeleteAnki('admin'), true);
+  assert.equal(canDeleteAnki('mod'), false);
+  assert.equal(canReviewAnki('mod'), true);
+  assert.equal(canReviewAnki('member'), false);
+  console.log('PASS hidden cards');
 }

@@ -806,7 +806,7 @@ textarea.lecturer-session-title { display: block; resize: none; overflow: hidden
 .anki-editor-body { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 18px; padding: 16px 0; }
 .anki-card-list { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .anki-card-list ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-height: 52vh; overflow-y: auto; }
-.anki-card-list li button { width: 100%; display: grid; grid-template-columns: 22px auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.anki-card-list li button { width: 100%; display: grid; grid-template-columns: 22px auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .anki-card-list li button:hover { background: var(--paper-2); }
 .anki-card-list li button.is-current { border-color: color-mix(in srgb, #ec5b84 45%, transparent); background: #fff; }
 .anki-card-number { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; }
@@ -828,6 +828,15 @@ textarea.lecturer-session-title { display: block; resize: none; overflow: hidden
 .anki-peek-box footer { flex-wrap: wrap; color: var(--muted); font-size: 12px; }
 .anki-peek-box footer > div { display: flex; gap: 8px; }
 .anki-peek-body { overflow-y: auto; display: grid; gap: 14px; font-size: 15px; line-height: 1.55; }
+.anki-hidden-tag { padding: 1px 7px; border-radius: 999px; background: var(--paper-2); color: var(--muted); font-size: 11px; font-weight: 700; }
+.anki-hidden-note { margin: 0 0 4px; }
+.anki-history-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.anki-history-item { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; }
+.anki-history-item > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.anki-history-item > div span, .anki-history-item p { margin: 0; color: var(--muted); font-size: 12.5px; }
+.anki-history-item ol { margin: 0; padding-left: 20px; font-size: 13px; }
+.anki-history-item ol li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anki-history-item button { justify-self: start; }
 .anki-peek-body h4 { margin: 0 0 4px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
 .anki-peek-body section > div { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; overflow-wrap: anywhere; }
 .anki-peek-body ol { margin: 0; padding-left: 20px; }

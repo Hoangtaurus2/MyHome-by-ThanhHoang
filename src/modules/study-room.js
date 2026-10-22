@@ -1,6 +1,6 @@
 import { libraryData } from './curriculum-store.js';
 import { currentEffectiveRole, isReadOnlyRole } from './role-preview.js';
-import { CHOICE_LETTERS, applyCardEdits, applyCardFields, canEditAnki, canStudyAnki, cardChanges, cardEditFields, choiceOrder, cardImages, progressGroupFor, resolveItem, validateCard } from './anki-cards.js';
+import { CHOICE_LETTERS, applyCardEdits, applyCardFields, canEditAnki, canReviewAnki, canStudyAnki, cardChanges, cardEditFields, choiceOrder, cardImages, progressGroupFor, resolveItem, validateCard } from './anki-cards.js';
 import { NEW_PER_DAY, RATINGS, answerItem, buildQueue, countDeck, dateKey as ankiDateKey, isDueLearning, nextQueueItem, previewIntervals } from './anki-scheduler.js';
 // Firebase nạp khi mở Phòng học (để phần vẽ kiểm thử được không cần Firebase).
 const store = () => import('./anki-store.js');
@@ -230,9 +230,9 @@ function treeView(role, now) {
     <p class="study-today-summary">${todaySummary(activity, new Date(now))}</p>`;
 }
 
-// Admin: đề xuất sửa thẻ của Member chờ duyệt.
+// Admin, Mod: đề xuất sửa thẻ của Member chờ duyệt.
 function proposalsHtml(role) {
-  if (role !== 'admin' || !anki.proposals.length) return '';
+  if (!canReviewAnki(role) || !anki.proposals.length) return '';
   const items = anki.proposals.map(item => {
     const meta = anki.index[item.deckId];
     const changes = cardChanges(item.original, item.proposed).map(change => `<li><b>${escapeText(change.label)}</b><del>${escapeText(change.from || '(trống)')}</del><ins>${escapeText(change.to || '(trống)')}</ins></li>`).join('');
@@ -315,7 +315,7 @@ function cardView() {
       : field.multiline ? `<textarea name="${field.name}" rows="3">${escapeText(field.value)}</textarea>` : `<input name="${field.name}" value="${escapeText(field.value)}">`}</label>`).join('')}</form>`;
   }
   const footer = editing
-    ? `<p class="study-hint">${session.editError ? escapeText(session.editError) : canEditAnki(session.role) ? 'Sửa xong bấm Lưu: thẻ đổi cho mọi người học.' : 'Bản sửa chỉ dùng cho anh; Admin đồng ý thì mọi Member mới thấy.'}</p>`
+    ? `<p class="study-hint">${session.editError ? escapeText(session.editError) : canEditAnki(session.role) ? 'Sửa xong bấm Lưu: thẻ đổi cho mọi người học.' : 'Bản sửa chỉ dùng cho anh; Admin hoặc Mod đồng ý thì mọi Member mới thấy.'}</p>`
     : revealed
     ? ratingButtons(state, suggested)
     : card.type === 'mcq' ? '<p class="study-hint">Chọn một đáp án (phím 1–5 hoặc A–E).</p>' : '<button type="button" class="primary-btn study-show" data-study-reveal>Hiện đáp án <kbd>Space</kbd></button>';
@@ -506,7 +506,7 @@ export function mountStudyRoom(root, account) {
       if (anki.view !== 'study') rerender();
       }, () => {}));
     });
-    if (role === 'admin') store().then(({ subscribePendingProposals }) => {
+    if (canReviewAnki(role)) store().then(({ subscribePendingProposals }) => {
       if (!active) return;
       stops.push(subscribePendingProposals(items => { anki.proposals = items; if (anki.view === 'tree') rerender(); }, () => {}));
     });
@@ -572,7 +572,7 @@ export function mountStudyRoom(root, account) {
       const deck = session.decks.get(current.deckId);
       deck.cards = deck.cards.map(item => (item.id === card.id ? card : item));
       current.resolved = resolveItem(deck.cards, current.itemId) || current.resolved;
-      Object.assign(session, { editing: false, editError: '', notice: canEditAnki(role) ? 'Đã lưu thẻ.' : 'Đã lưu bản của anh và báo Admin xem xét.' });
+      Object.assign(session, { editing: false, editError: '', notice: canEditAnki(role) ? 'Đã lưu thẻ.' : 'Đã lưu bản của anh và báo Admin, Mod xem xét.' });
     } catch (error) {
       session.editError = error?.message || 'Không lưu được, thử lại sau.';
     }

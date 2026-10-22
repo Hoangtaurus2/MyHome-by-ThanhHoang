@@ -1,13 +1,16 @@
 // Trình soạn bộ thẻ của một buổi học (Admin/Mod), mở từ nút Anki trong Thư viện.
 // Ba dạng: trắc nghiệm 5 lựa chọn, thẻ lật, che ảnh. Mỗi lần "Lưu thẻ" là lưu cả bộ (1 tài liệu).
-import { CARD_TYPE_LABELS, CHOICE_LETTERS, MCQ_CHOICES, DEFAULT_TEMPLATES, TEMPLATE_GAP, applyTemplate, cardPreview, cleanTemplates, deckItemIds, emptyCard, moveCard, normalizeCard, searchCards, templateFromCard, validateCard } from './anki-cards.js';
+// Mod chỉ ẩn thẻ (không xoá); Admin xoá được và xem/khôi phục Lịch sử bộ thẻ.
+import { CARD_TYPE_LABELS, CHOICE_LETTERS, MCQ_CHOICES, DEFAULT_TEMPLATES, TEMPLATE_GAP, applyTemplate, canDeleteAnki, cardPreview, cleanTemplates, deckItemIds, emptyCard, moveCard, normalizeCard, searchCards, templateFromCard, validateCard } from './anki-cards.js';
 import { icon } from '../components/icons.js';
-import { loadDeckForEdit, loadTemplates, saveDeck, saveTemplates, uploadImage } from './anki-store.js';
+import { listDeckHistory, loadDeckForEdit, loadTemplates, restoreDeckVersion, saveDeck, saveTemplates, uploadImage } from './anki-store.js';
 import { compressImage } from './anki-image.js';
 import { escapeText, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
 
 const TYPE_SHORT = { mcq: 'TN', flip: 'Lật', occlusion: 'Ảnh' };
 const MIN_MASK = 1.5;
+const HISTORY_LABELS = { edit: 'Sửa thẻ', hide: 'Ẩn/hiện thẻ', review: 'Duyệt đề xuất', restore: 'Khôi phục' };
+const formatTime = value => { const date = value?.toDate?.(); return date ? date.toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : ''; };
 
 function imageField(name, id, label, preview = true) {
   return `<div class="anki-image-field" data-image-field="${name}">
@@ -27,7 +30,15 @@ function templateMenu(templates, type) {
   </div>`;
 }
 
-function cardForm(card, selectedMask, menu = '') {
+// Nút cuối form: thẻ chưa lưu thì "Bỏ thẻ"; thẻ đã lưu thì Ẩn/Hiện (Admin, Mod) và Xoá (chỉ Admin).
+function formActions(card, saved, canDelete) {
+  const hide = saved ? `<button type="button" class="outline-btn" data-anki-hide${canDelete ? '' : ' title="Cmd/Ctrl + Delete"'}>${card.hidden ? 'Hiện lại thẻ' : 'Ẩn thẻ'}${canDelete ? '' : ' <kbd>⌘⌫</kbd>'}</button>` : '';
+  const remove = !saved ? '<button type="button" class="outline-btn" data-anki-delete title="Cmd/Ctrl + Delete">Bỏ thẻ <kbd>⌘⌫</kbd></button>'
+    : canDelete ? '<button type="button" class="outline-btn" data-anki-delete title="Cmd/Ctrl + Delete">Xoá thẻ <kbd>⌘⌫</kbd></button>' : '';
+  return `<div class="anki-form-actions">${remove}${hide}<button type="submit" class="primary-btn" title="Cmd/Ctrl + Enter">Lưu thẻ <kbd>⌘↵</kbd></button></div>`;
+}
+
+function cardForm(card, selectedMask, menu = '', { saved = false, canDelete = false } = {}) {
   if (!card) return '<div class="anki-form-empty"><strong>Chưa chọn thẻ</strong><p>Bấm một dạng thẻ bên trái để thêm thẻ mới, hoặc chọn thẻ có sẵn để sửa.</p></div>';
   const head = `<div class="anki-form-type"><span class="anki-type-dot is-${card.type}">${TYPE_SHORT[card.type]}</span><strong>${CARD_TYPE_LABELS[card.type]}</strong><div class="anki-template-wrap"><button type="button" class="outline-btn anki-template-btn" data-template-open aria-haspopup="menu" aria-expanded="${menu ? 'true' : 'false'}">Mẫu</button>${menu}</div></div>`;
   let body = '';
@@ -50,11 +61,14 @@ function cardForm(card, selectedMask, menu = '') {
       ${imageField('backImage', card.backImage, 'Ảnh mặt sau (tuỳ chọn)')}
       <label class="anki-check"><input type="checkbox" name="reverse"${card.reverse ? ' checked' : ''}> Tạo thêm thẻ đảo chiều (hỏi mặt sau, trả lời mặt trước)</label>`;
   }
-  return `${head}${body}<p class="anki-form-error" data-anki-error role="alert"></p>
-    <div class="anki-form-actions"><button type="button" class="outline-btn" data-anki-delete title="Cmd/Ctrl + Delete">Xoá thẻ <kbd>⌘⌫</kbd></button><button type="submit" class="primary-btn" title="Cmd/Ctrl + Enter">Lưu thẻ <kbd>⌘↵</kbd></button></div>`;
+  const hiddenNote = card.hidden ? '<p class="anki-hint anki-hidden-note">Thẻ này đang ẩn: Member không thấy khi học. Bấm "Hiện lại thẻ" để dùng lại.</p>' : '';
+  return `${head}${hiddenNote}${body}<p class="anki-form-error" data-anki-error role="alert"></p>
+    ${formActions(card, saved, canDelete)}`;
 }
 
-export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', onClose = () => {} }) {
+export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', name = '', role = '', onClose = () => {} }) {
+  const editor = { uid, name };
+  const canDelete = canDeleteAnki(role);
   document.querySelector('[data-anki-editor]')?.remove();
   const state = { cards: [], status: 'draft', selected: '', draft: null, dirty: false, busy: false, mask: '', loaded: false, message: '', searching: false, query: '', templates: null, templateMenu: false };
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor anki-editor" role="dialog" aria-modal="true" aria-labelledby="anki-editor-title" data-anki-editor><section class="anki-editor-panel"><p class="anki-loading">Đang mở bộ thẻ…</p></section></div>`);
@@ -73,16 +87,17 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', o
   const setError = message => { const target = panel.querySelector('[data-anki-error]'); if (target) target.textContent = message; };
   const setStatus = message => { state.message = message; const target = panel.querySelector('[data-anki-message]'); if (target) target.textContent = message; };
 
+  const hiddenTag = card => card.hidden ? '<span class="anki-hidden-tag">Ẩn</span>' : '';
   // Danh sách thẻ: bình thường thì kéo thả để đổi thứ tự; khi tìm kiếm chỉ hiện thẻ có chữ khớp.
   const listHtml = () => {
     if (state.searching && state.query.trim()) {
       const found = searchCards(state.cards, state.query);
       return found.length
-        ? `<ol class="is-search">${found.map(({ card, index, match }) => `<li><button type="button" data-anki-select="${card.id}" class="${card.id === state.selected ? 'is-current' : ''}"><span class="anki-card-number">${index + 1}</span><span class="anki-type-dot is-${card.type}">${TYPE_SHORT[card.type]}</span><span class="anki-card-preview">${escapeText(cardPreview(card))}${match !== cardPreview(card) ? `<small>${escapeText(match)}</small>` : ''}</span></button></li>`).join('')}</ol>`
+        ? `<ol class="is-search">${found.map(({ card, index, match }) => `<li><button type="button" data-anki-select="${card.id}" class="${card.id === state.selected ? 'is-current' : ''}"><span class="anki-card-number">${index + 1}</span><span class="anki-type-dot is-${card.type}">${TYPE_SHORT[card.type]}</span><span class="anki-card-preview">${escapeText(cardPreview(card))}${match !== cardPreview(card) ? `<small>${escapeText(match)}</small>` : ''}</span>${hiddenTag(card)}</button></li>`).join('')}</ol>`
         : '<p class="anki-list-empty">Không có thẻ nào khớp.</p>';
     }
     return state.cards.length
-      ? `<ol data-anki-sortable>${state.cards.map((card, index) => `<li data-anki-index="${index}"><button type="button" data-anki-select="${card.id}" class="${card.id === state.selected ? 'is-current' : ''}" title="Đè chuột rồi kéo để đổi thứ tự"><span class="anki-card-number">${index + 1}</span><span class="anki-type-dot is-${card.type}">${TYPE_SHORT[card.type]}</span><span class="anki-card-preview">${escapeText(cardPreview(card))}</span></button></li>`).join('')}</ol>`
+      ? `<ol data-anki-sortable>${state.cards.map((card, index) => `<li data-anki-index="${index}"><button type="button" data-anki-select="${card.id}" class="${card.id === state.selected ? 'is-current' : ''}" title="Đè chuột rồi kéo để đổi thứ tự"><span class="anki-card-number">${index + 1}</span><span class="anki-type-dot is-${card.type}">${TYPE_SHORT[card.type]}</span><span class="anki-card-preview">${escapeText(cardPreview(card))}</span>${hiddenTag(card)}</button></li>`).join('')}</ol>`
       : '<p class="anki-list-empty">Chưa có thẻ nào.</p>';
   };
   // Vẽ lại mà vẫn giữ vị trí cuộn của danh sách thẻ (bấm thẻ 16 không bị nhảy lên đầu).
@@ -92,7 +107,8 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', o
 
   const draw = () => {
     const top = listScroll();
-    const count = state.cards.length;
+    const count = state.cards.filter(card => !card.hidden).length;
+    const hiddenCount = state.cards.length - count;
     const items = deckItemIds(state.cards).length;
     const published = state.status === 'published';
     panel.innerHTML = `<header class="anki-editor-head">
@@ -108,11 +124,12 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', o
             ? `<label class="anki-search">${icon('search', 16)}<input type="search" data-anki-search value="${escapeText(state.query)}" placeholder="Tìm câu hỏi, đáp án…" aria-label="Tìm trong bộ thẻ"><button type="button" data-anki-search-close aria-label="Xoá và đóng tìm kiếm">×</button></label>`
             : `<button type="button" class="anki-add-btn anki-search-open" data-anki-search-open>${icon('search', 16)} Tìm kiếm</button>`}
         </aside>
-        <form class="anki-card-form" data-anki-form novalidate>${cardForm(state.draft, state.mask, state.templateMenu && state.draft ? templateMenu(state.templates || [], state.draft.type) : '')}</form>
+        <form class="anki-card-form" data-anki-form novalidate>${cardForm(state.draft, state.mask, state.templateMenu && state.draft ? templateMenu(state.templates || [], state.draft.type) : '', { saved: Boolean(state.draft && state.cards.some(card => card.id === state.draft.id)), canDelete })}</form>
       </div>
       <footer class="anki-editor-foot">
-        <span>${count} thẻ · ${items} câu hỏi${legacyUrl ? ` · <a href="${escapeText(legacyUrl)}" target="_blank" rel="noopener noreferrer">File Anki gốc</a>` : ''}</span>
+        <span>${count} thẻ${hiddenCount ? ` (+${hiddenCount} ẩn)` : ''} · ${items} câu hỏi${legacyUrl ? ` · <a href="${escapeText(legacyUrl)}" target="_blank" rel="noopener noreferrer">File Anki gốc</a>` : ''}</span>
         <span class="anki-message" data-anki-message role="status">${escapeText(state.message)}</span>
+        ${canDelete ? '<button type="button" class="outline-btn" data-anki-history>Lịch sử</button>' : ''}
         <button type="button" class="${published ? 'outline-btn' : 'primary-btn'}" data-anki-publish${state.busy ? ' disabled' : ''}>${published ? 'Ẩn khỏi Member' : 'Đăng cho Member'}</button>
       </footer>`;
     hydrateImages(panel);
@@ -186,6 +203,48 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', o
     peek.querySelector('[data-peek-close].primary-btn')?.focus();
   };
 
+  // Lịch sử bộ thẻ (Admin): mỗi dòng là bộ thẻ ngay trước một lần sửa; bấm Khôi phục để quay lại bản đó.
+  const closeHistory = () => root.querySelector('[data-anki-history-box]')?.remove();
+  const historyRow = entry => {
+    const visible = (entry.cards || []).filter(card => !card.hidden);
+    const preview = visible.slice(0, 3).map(card => `<li>${escapeText(cardPreview(card))}</li>`).join('');
+    return `<li class="anki-history-item"><div><strong>Phiên bản ${escapeText(entry.version)}</strong><span>${escapeText(formatTime(entry.savedAt))} · ${escapeText(entry.savedByName || entry.savedBy || '')}</span></div>
+      <p>Trước lần "${escapeText(HISTORY_LABELS[entry.action] || 'Sửa thẻ')}" · ${visible.length} thẻ${entry.cards.length > visible.length ? ` (+${entry.cards.length - visible.length} ẩn)` : ''} · ${entry.status === 'published' ? 'Đã đăng' : 'Nháp'}</p>
+      ${preview ? `<ol>${preview}</ol>` : ''}<button type="button" class="outline-btn" data-history-restore="${escapeText(entry.id)}">Khôi phục bản này</button></li>`;
+  };
+  const openHistory = async () => {
+    if (state.dirty) { setStatus('Lưu thẻ đang sửa trước đã.'); return; }
+    closeHistory();
+    root.insertAdjacentHTML('beforeend', `<div class="anki-peek" data-anki-history-box role="dialog" aria-modal="true" aria-labelledby="anki-history-title">
+      <section class="anki-peek-box anki-history-box"><header><div><h3 id="anki-history-title">Lịch sử bộ thẻ</h3></div><button type="button" class="anki-close" data-history-close aria-label="Đóng">×</button></header>
+      <div class="anki-peek-body" data-history-list><p class="anki-loading">Đang tải lịch sử…</p></div></section></div>`);
+    const box = root.lastElementChild;
+    let entries = [];
+    box.addEventListener('click', async event => {
+      if (event.target === box || event.target.closest('[data-history-close]')) return closeHistory();
+      const restore = event.target.closest('[data-history-restore]');
+      const entry = restore && entries.find(item => item.id === restore.dataset.historyRestore);
+      if (!entry || state.busy || !confirm(`Khôi phục bộ thẻ về phiên bản ${entry.version}? Bản đang có sẽ được cất vào lịch sử.`)) return;
+      state.busy = true; restore.disabled = true;
+      try {
+        const deck = await restoreDeckVersion(deckId, entry, editor);
+        Object.assign(state, { cards: deck.cards, status: deck.status, draft: null, selected: '', dirty: false, busy: false });
+        closeHistory(); setStatus(`Đã khôi phục phiên bản ${entry.version}.`); draw();
+      } catch {
+        state.busy = false; restore.disabled = false;
+        window.alert('Không khôi phục được. Kiểm tra mạng rồi thử lại.');
+      }
+    });
+    try {
+      entries = await listDeckHistory(deckId);
+      const list = box.querySelector('[data-history-list]');
+      if (list) list.innerHTML = entries.length ? `<ul class="anki-history-list">${entries.map(historyRow).join('')}</ul>` : '<p class="anki-list-empty">Chưa có lịch sử. Lịch sử bắt đầu được ghi từ lần sửa tiếp theo.</p>';
+    } catch {
+      const list = box.querySelector('[data-history-list]');
+      if (list) list.innerHTML = '<p class="anki-list-empty">Không tải được lịch sử.</p>';
+    }
+  };
+
   const readForm = () => {
     const form = panel.querySelector('[data-anki-form]');
     const card = state.draft;
@@ -208,13 +267,13 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', o
     }
   };
 
-  const persist = async (cards, status, done) => {
+  const persist = async (cards, status, done, action = 'edit') => {
     // Chưa đọc được bộ thẻ thì không ghi, tránh đè mất thẻ đang có.
     if (state.loadFailed) { setError('Chưa đọc được bộ thẻ nên chưa lưu được. Đóng rồi mở lại.'); return false; }
     state.busy = true;
     setStatus('Đang lưu…');
     try {
-      const deck = await saveDeck(deckId, meta, cards, status, uid);
+      const deck = await saveDeck(deckId, meta, cards, status, editor, action);
       state.cards = deck.cards; state.status = deck.status;
       state.busy = false;
       done?.();
@@ -352,11 +411,21 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', o
     if (removeMask) { readForm(); state.draft.masks = state.draft.masks.filter(mask => mask.id !== removeMask.dataset.maskRemove); state.mask = ''; state.dirty = true; return draw(); }
     const maskRow = target.closest('[data-mask-row]');
     if (maskRow && !target.closest('button')) { state.mask = maskRow.dataset.maskRow; panel.querySelectorAll('.occ-mask').forEach(item => item.classList.toggle('is-selected', item.dataset.maskId === state.mask)); panel.querySelectorAll('[data-mask-row]').forEach(item => item.classList.toggle('is-selected', item === maskRow)); return; }
+    if (target.closest('[data-anki-history]')) return openHistory();
+    if (target.closest('[data-anki-hide]')) {
+      if (!state.draft || state.busy) return;
+      if (state.dirty) { setError('Lưu thẻ đang sửa trước đã.'); return; }
+      const hidden = !state.draft.hidden;
+      const cards = state.cards.map(card => card.id === state.draft.id ? normalizeCard({ ...card, hidden }) : card);
+      await persist(cards, state.status, () => { state.draft = structuredClone(cards.find(card => card.id === state.draft.id)); state.dirty = false; }, 'hide');
+      return;
+    }
     if (target.closest('[data-anki-delete]')) {
       if (!state.draft) return;
       const saved = state.cards.some(card => card.id === state.draft.id);
       if (!saved) { state.dirty = false; return selectCard(null); }
-      if (!confirm('Xoá thẻ này khỏi bộ thẻ?')) return;
+      if (!canDelete) return;
+      if (!confirm('Xoá hẳn thẻ này khỏi bộ thẻ? (Vẫn khôi phục được trong Lịch sử.)')) return;
       const cards = state.cards.filter(card => card.id !== state.draft.id);
       await persist(cards, state.status, () => { state.draft = null; state.selected = ''; state.dirty = false; });
       return;
@@ -442,11 +511,11 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', o
     addImage(name, file);
   };
   const onKey = event => {
-    if (event.key === 'Escape') { event.preventDefault(); if (root.querySelector('[data-anki-peek]')) closePeek(); else if (state.templateMenu) { readForm(); state.templateMenu = false; draw(); } else close(); return; }
+    if (event.key === 'Escape') { event.preventDefault(); if (root.querySelector('[data-anki-history-box]')) closeHistory(); else if (root.querySelector('[data-anki-peek]')) closePeek(); else if (state.templateMenu) { readForm(); state.templateMenu = false; draw(); } else close(); return; }
     // Cmd/Ctrl + Enter = Lưu thẻ; Cmd/Ctrl + Delete (hoặc Backspace) = Xoá thẻ đang làm.
     if ((event.metaKey || event.ctrlKey) && state.draft && !root.querySelector('[data-anki-peek]')) {
       if (event.key === 'Enter') { event.preventDefault(); panel.querySelector('[data-anki-form]')?.requestSubmit(); return; }
-      if (event.key === 'Backspace' || event.key === 'Delete') { event.preventDefault(); panel.querySelector('[data-anki-delete]')?.click(); return; }
+      if (event.key === 'Backspace' || event.key === 'Delete') { event.preventDefault(); (panel.querySelector('[data-anki-delete]') || panel.querySelector('[data-anki-hide]'))?.click(); return; }
     }
     if ((event.key === 'Delete' || event.key === 'Backspace') && state.mask && state.draft?.type === 'occlusion' && !event.target.closest('input, textarea, select')) {
       event.preventDefault(); readForm();
