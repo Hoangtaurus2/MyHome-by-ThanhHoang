@@ -3,6 +3,22 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.12',
+    date: '2026-10-22',
+    title: 'User được dùng thử Thư viện, Phòng học',
+    status: 'local',
+    changes: {
+      added: [
+        'User mở thử được 10 link trong Thư viện (kể cả Audio, Doc) và học thử 100 thẻ Anki. Mở lại link hay học lại thẻ đã thử thì không tốn lượt.',
+        'Phòng học hiện số thẻ học thử còn lại; hết lượt thì báo lên Member để dùng không giới hạn.'
+      ],
+      improved: [
+        'Guest chỉ thấy biểu tượng tài nguyên và bộ thẻ, bấm vào thì báo "Chức năng này chỉ hỗ trợ tài khoản User, Member".',
+        'Member, Mod, Admin dùng Thư viện và Phòng học không giới hạn như trước. Mod giữ nguyên quyền duyệt, thêm, sửa, ẩn thẻ.'
+      ]
+    }
+  },
+  {
     version: '0.5.11',
     date: '2026-10-22',
     title: 'Học hết thẻ mới, thanh đầu trang gọn hơn',

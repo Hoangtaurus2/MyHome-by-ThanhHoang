@@ -53,7 +53,7 @@ console.log('PASS anki cards');
   assert.deepEqual(cardEditFields(clean({ id: 'card3', type: 'occlusion', image: 'img_abcdef', masks: [{ id: 'm1', x: 1, y: 1, w: 5, h: 5, label: 'Gan' }] })).map(field => field.name), ['title', 'mask0']);
   const study = readFileSync(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
   assert.match(study, /'Lưu và báo admin'/);
-  assert.match(study, /class="study-card-counts">[\s\S]{0,400}data-card-edit>Sửa thẻ/);
+  assert.match(study, /class="study-card-counts">[\s\S]{0,500}data-card-edit>Sửa thẻ/);
   const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
   assert.match(rules, /match \/ankiCardProposals\/\{proposalId\}/);
   console.log('PASS member card edits and proposals');

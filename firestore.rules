@@ -293,7 +293,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Link Audio/Docs/Anki: chỉ Member, Mod, Admin.
+    // Link Audio/Docs/Anki: tài khoản active (User chỉ mở thử được một số link, giới hạn ở web). Guest không đọc được.
     // Danh sách buổi học: bản Admin đã Đăng (ai cũng đọc) và bản làm việc của Admin.
     match /shared/lessonPlans {
       allow read: if true;
@@ -304,7 +304,7 @@ service cloud.firestore {
     }
 
     match /shared/libraryMember {
-      allow read: if isActive() && profile(request.auth.uid).data.role in ['admin', 'mod', 'member'];
+      allow read: if isActive();
       allow write: if isAdmin();
     }
 
@@ -313,7 +313,8 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Anki trên web: Admin/Mod soạn thẻ; Member/Mod/Admin học. User, Guest không đọc được.
+    // Anki trên web: Admin/Mod soạn thẻ; tài khoản active đọc bộ thẻ đã đăng (User chỉ học thử một số thẻ, giới hạn ở web). Guest không đọc được.
+    // Chỉ Member/Mod/Admin gửi đề xuất sửa thẻ.
     // Mod thêm, sửa, ẩn thẻ và duyệt đề xuất nhưng không xoá. Mỗi lần Mod sửa bộ thẻ phải cất bản cũ vào ankiDeckHistory.
     //   shared/ankiIndex — mục lục bộ thẻ · ankiDecks — cả bộ thẻ của một buổi · ankiImages — ảnh đã nén.
     // Tiến độ học nằm ở users/{uid}/ankiProgress, đã được luật users/{uid}/... bên trên bảo vệ.
@@ -331,7 +332,7 @@ service cloud.firestore {
       allow write: if canEditAnki() && request.resource.data.items is list && request.resource.data.items.size() <= 100;
     }
     match /shared/ankiIndex {
-      allow read: if canStudyAnki();
+      allow read: if isActive();
       // Mod không được bỏ bộ thẻ nào khỏi mục lục.
       allow write: if canEditAnki() && request.resource.data.decks is map
         && (isAdmin() || resource == null || request.resource.data.decks.keys().hasAll(resource.data.decks.keys()));
@@ -346,7 +347,7 @@ service cloud.firestore {
         && existsAfter(deckHistoryPath(deckId, resource.data.version));
     }
     match /ankiDecks/{deckId} {
-      allow get: if canEditAnki() || (isMember() && resource.data.status == 'published');
+      allow get: if canEditAnki() || (isActive() && resource.data.status == 'published');
       allow list: if canEditAnki();
       allow create: if canEditAnki() && validAnkiDeck(request.resource.data);
       allow update: if validAnkiDeck(request.resource.data) && (isAdmin() || (isMod() && modDeckUpdate(deckId)));
@@ -372,7 +373,7 @@ service cloud.firestore {
       allow update, delete: if false;
     }
     match /ankiImages/{imageId} {
-      allow get: if canStudyAnki();
+      allow get: if isActive();
       allow list: if isAdmin();
       allow create: if canEditAnki()
         && request.resource.data.data is string

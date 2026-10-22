@@ -84,14 +84,17 @@ try {
   await assertFails(getDoc(doc(auth('user-suspended'), 'shared/libraryPrivate')));
 
   await seed('users/member-1', profile('member-1', 'member'));
-  // Audio/Docs/Anki (shared/libraryMember): chỉ Member/Mod/Admin; User, Guest, tài khoản bị khóa đều bị chặn.
+  // Audio/Docs/Anki (shared/libraryMember): tài khoản active đọc (User giới hạn số link mở thử ở web); Guest, tài khoản bị khóa bị chặn.
   await seed('shared/libraryMember', { driveLinks: { 'course:x:lecturer:y:resource:audio': 'hidden' } });
   await seed('users/mod-lib', profile('mod-lib', 'mod'));
   await assertSucceeds(getDoc(doc(auth('member-1'), 'shared/libraryMember')));
   await assertSucceeds(getDoc(doc(auth('mod-lib'), 'shared/libraryMember')));
-  await assertFails(getDoc(doc(auth('user-active'), 'shared/libraryMember')));
+  await assertSucceeds(getDoc(doc(auth('user-active'), 'shared/libraryMember')));
   await assertFails(getDoc(doc(auth('user-suspended'), 'shared/libraryMember')));
   await assertFails(getDoc(doc(guest(), 'shared/libraryMember')));
+  // Lượt dùng thử của User nằm trong tài khoản của chính họ.
+  await assertSucceeds(setDoc(doc(auth('user-active'), 'users/user-active/trialUsage/main'), { links: ['k'] }));
+  await assertFails(setDoc(doc(auth('member-1'), 'users/user-active/trialUsage/main'), { links: [] }));
   await assertFails(setDoc(doc(auth('member-1'), 'shared/libraryMember'), { driveLinks: {} }));
   await assertSucceeds(setDoc(doc(auth('member-1'), 'resourceSubmissions/member-ok'), submission('member-1')));
 
@@ -185,13 +188,15 @@ try {
   await assertSucceeds(getDoc(doc(auth('member-1'), 'ankiDecks/published')));
   await assertFails(getDoc(doc(auth('member-1'), 'ankiDecks/draft')));
   await assertSucceeds(getDoc(doc(auth('mod-1'), 'ankiDecks/draft')));
-  await assertFails(getDoc(doc(auth('user-active'), 'ankiDecks/published')));
+  await assertSucceeds(getDoc(doc(auth('user-active'), 'ankiDecks/published')));
   await assertFails(getDoc(doc(guest(), 'ankiDecks/published')));
+  await assertFails(getDoc(doc(auth('user-active'), 'ankiDecks/draft')));
   await assertSucceeds(getDoc(doc(auth('member-1'), 'shared/ankiIndex')));
-  await assertFails(getDoc(doc(auth('user-active'), 'shared/ankiIndex')));
+  await assertSucceeds(getDoc(doc(auth('user-active'), 'shared/ankiIndex')));
   await assertFails(getDoc(doc(guest(), 'shared/ankiIndex')));
   await assertSucceeds(getDoc(doc(auth('member-1'), 'ankiImages/img_seeded')));
-  await assertFails(getDoc(doc(auth('user-active'), 'ankiImages/img_seeded')));
+  await assertSucceeds(getDoc(doc(auth('user-active'), 'ankiImages/img_seeded')));
+  await assertFails(getDoc(doc(guest(), 'ankiImages/img_seeded')));
   await assertFails(setDoc(doc(auth('member-1'), 'ankiDecks/member-write'), deck()));
   await assertSucceeds(setDoc(doc(auth('mod-1'), 'ankiDecks/mod-write'), deck('draft')));
   await assertSucceeds(setDoc(doc(adminDb, 'ankiDecks/admin-write'), deck()));

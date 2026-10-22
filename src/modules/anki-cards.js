@@ -2,11 +2,13 @@
 // Một thẻ có thể sinh nhiều câu hỏi (item): thẻ lật có chiều ngược, che ảnh thì mỗi ô che là một câu.
 // Không phụ thuộc Firebase để kiểm thử được.
 
-// Admin/Mod soạn thẻ; Member/Mod/Admin học. User, Guest chỉ thấy biểu tượng.
+// Admin/Mod soạn thẻ; Member/Mod/Admin học, User học thử một số thẻ (trial-usage.js). Guest chỉ thấy biểu tượng.
+// Member tự sửa thẻ cho riêng mình và gửi đề xuất.
 export const ANKI_EDITOR_ROLES = ['admin', 'mod'];
-export const ANKI_STUDY_ROLES = ['admin', 'mod', 'member'];
+export const ANKI_STUDY_ROLES = ['admin', 'mod', 'member', 'user'];
 export const canEditAnki = role => ANKI_EDITOR_ROLES.includes(role);
 export const canStudyAnki = role => ANKI_STUDY_ROLES.includes(role);
+export const canProposeAnki = role => role === 'member';
 // Mod thêm, sửa, ẩn thẻ và duyệt đề xuất của Member, nhưng không xoá: chỉ Admin xoá thẻ, xoá ảnh, xem và khôi phục lịch sử.
 export const canReviewAnki = role => ANKI_EDITOR_ROLES.includes(role);
 export const canDeleteAnki = role => role === 'admin';

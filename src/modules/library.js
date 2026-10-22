@@ -3,6 +3,7 @@ import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { migrateLocalLibraryIfEmpty, subscribeSharedLibrary, updateDriveLinks, updateLecturerProfiles } from './cloud-store.js';
 import { SESSION_RESOURCES, SESSION_RESOURCE_LABELS, canUseLibraryResource, resourceDeniedMessage, sessionResourceKey, sessionSlug } from './library-resource-access.js';
+import { isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialLimit, trialLimitMessage, trialRemaining } from './trial-usage.js';
 import { MAX_LESSON_TITLE, PLAN_STATUS_LABELS, findLibraryCourse, formatSessionDate, isSameLecturer, lecturerSessions, planStatus, takeLibraryCourseRequest, withTitles } from './library-link.js';
 import { findAdminMemberUid, hidePlan, planKey, publishPlan, saveAdminPlanTitle, subscribeAdminPlans, subscribePublicPlans } from './lesson-plans.js';
 import { testAccountName } from './account-display.js';
@@ -106,7 +107,7 @@ function libraryDriveCard() {
   const url = driveLinks()[LIBRARY_DRIVE_KEY];
   const content = `<span class="root-drive-icon">${icon('folder', 18)}</span><span class="root-drive-copy"><strong>Tài liệu</strong></span>${icon(url && !isAdmin() ? 'arrow' : 'chevron', 17)}`;
   if (isAdmin()) return `<button type="button" class="root-drive-card" data-root-drive>${content}</button>`;
-  if (url) return `<a class="root-drive-card" href="${escapeAttribute(url)}" target="_blank" rel="noopener noreferrer">${content}</a>`;
+  if (url) return `<a class="root-drive-card" href="${escapeAttribute(url)}" data-trial-link="${LIBRARY_DRIVE_KEY}" target="_blank" rel="noopener noreferrer">${content}</a>`;
   return `<button type="button" class="root-drive-card" data-root-drive-missing>${content}</button>`;
 }
 
@@ -156,17 +157,17 @@ function sessionResourceStrip(item, { courseId, lecturer, label, editing, publis
     const tone = `is-${resource}`;
     const tip = `${name} · Buổi ${item.number}`;
     const key = sessionResourceKey(courseId, lecturer.id, item, resource);
-    if (resource === 'anki' && canStudyAnki(role)) return ankiSessionButton({ ...item, title: item.title || publishedTitles[item.key] || '' }, { courseId, lecturer, label, role, tone, tip, iconMarkup, legacyUrl: links[key] || '' });
+    if (resource === 'anki' && canStudyAnki(role)) return ankiSessionButton({ ...item, title: item.title || publishedTitles[item.key] || '' }, { courseId, lecturer, label, role, tone, tip, iconMarkup, legacyUrl: links[key] || '', key });
     if (!canUseLibraryResource(role, resource)) return `<button type="button" class="session-resource ${tone} is-locked${hasLink(key) ? ' is-linked' : ''}" data-session-denied title="${tip}" aria-label="${tip}: chỉ hỗ trợ cho Member">${iconMarkup}</button>`;
     const url = links[key] || '';
     if (admin && (editing || !url)) return `<button type="button" class="session-resource ${tone} ${url ? 'is-active' : 'is-empty'}" data-session-link="${escapeAttribute(key)}" data-session-link-url="${escapeAttribute(url)}" data-resource-label="${escapeAttribute(`${label} · Buổi ${item.number} · ${name}`)}" title="${url ? 'Sửa' : 'Thêm'} link ${tip}" aria-label="${url ? 'Sửa' : 'Thêm'} link ${tip}">${iconMarkup}</button>`;
-    if (url) return `<a class="session-resource ${tone} is-active" href="${escapeAttribute(url)}" target="_blank" rel="noopener noreferrer" title="Mở ${tip}" aria-label="Mở ${tip}">${iconMarkup}</a>`;
+    if (url) return `<a class="session-resource ${tone} is-active" href="${escapeAttribute(url)}" data-trial-link="${escapeAttribute(key)}" target="_blank" rel="noopener noreferrer" title="Mở ${tip}" aria-label="Mở ${tip}">${iconMarkup}</a>`;
     return `<span class="session-resource ${tone} is-disabled" title="${tip}: chưa có dữ liệu" aria-disabled="true">${iconMarkup}</span>`;
   }).join('')}</span>`;
 }
 
 // Nút Anki của một buổi: Admin/Mod mở trình soạn bộ thẻ; Member mở Phòng học để học bộ thẻ đã đăng.
-function ankiSessionButton(item, { courseId, lecturer, label, role, tone, tip, iconMarkup, legacyUrl }) {
+function ankiSessionButton(item, { courseId, lecturer, label, role, tone, tip, iconMarkup, legacyUrl, key }) {
   const slug = sessionSlug(item);
   const deckId = deckIdFor(courseId, lecturer.id, slug);
   const meta = ankiIndex[deckId];
@@ -176,7 +177,7 @@ function ankiSessionButton(item, { courseId, lecturer, label, role, tone, tip, i
     return `<button type="button" class="session-resource ${tone} ${state}" data-anki-edit="${escapeAttribute(deckId)}" data-anki-course="${escapeAttribute(courseId)}" data-anki-lecturer="${escapeAttribute(lecturer.id)}" data-anki-slug="${escapeAttribute(slug)}" data-anki-number="${escapeAttribute(String(item.number || ''))}" data-anki-date="${escapeAttribute(item.date || '')}" data-anki-title="${escapeAttribute(item.title || '')}" data-anki-label="${escapeAttribute(label)}" data-anki-legacy="${escapeAttribute(legacyUrl)}" title="${escapeAttribute(action)}" aria-label="${escapeAttribute(action)}">${iconMarkup}</button>`;
   }
   if (ankiDeckReady(meta, role)) return `<button type="button" class="session-resource ${tone} is-active" data-anki-study="${escapeAttribute(studyNodeForDeck(deckId))}" title="Học ${tip} (${meta.cards} thẻ)" aria-label="Học ${tip}">${iconMarkup}</button>`;
-  if (legacyUrl) return `<a class="session-resource ${tone} is-active" href="${escapeAttribute(legacyUrl)}" target="_blank" rel="noopener noreferrer" title="Mở ${tip}" aria-label="Mở ${tip}">${iconMarkup}</a>`;
+  if (legacyUrl) return `<a class="session-resource ${tone} is-active" href="${escapeAttribute(legacyUrl)}" data-trial-link="${escapeAttribute(key)}" target="_blank" rel="noopener noreferrer" title="Mở ${tip}" aria-label="Mở ${tip}">${iconMarkup}</a>`;
   return `<span class="session-resource ${tone} is-disabled" title="${tip}: chưa có thẻ" aria-disabled="true">${iconMarkup}</span>`;
 }
 
@@ -254,7 +255,7 @@ function lecturerDriveList(course) {
       const legacyUrl = resource === 'sources' ? links[lecturerDriveKey(course.id, lecturer.id)] : '';
       const url = links[key] || legacyUrl;
       const resourceLabel = `${label} · ${name}`;
-      if (url) return `<a class="lecturer-resource-item is-active" href="${escapeAttribute(url)}" target="_blank" rel="noopener noreferrer" aria-label="Mở ${name}">${iconMarkup}<span>${name === 'Sources' ? 'Drive' : name}</span></a>`;
+      if (url) return `<a class="lecturer-resource-item is-active" href="${escapeAttribute(url)}" data-trial-link="${escapeAttribute(key)}" target="_blank" rel="noopener noreferrer" aria-label="Mở ${name}">${iconMarkup}<span>${name === 'Sources' ? 'Drive' : name}</span></a>`;
       if (admin) return `<button type="button" class="lecturer-resource-item is-empty" data-resource-link="${key}" data-resource-label="${escapeAttribute(resourceLabel)}" aria-label="Thêm link ${name}">${iconMarkup}<span>${name === 'Sources' ? 'Drive' : name}</span></button>`;
       return resourceItem(name === 'Sources' ? 'Drive' : name, iconMarkup);
     };
@@ -755,9 +756,30 @@ export function mountLibrary(root, account) {
       if (course) openLecturerDriveList(course);
     }));
   };
+  // User: mỗi link mới mở trừ một lượt dùng thử (mở lại link cũ không tính); hết lượt thì chặn và báo.
+  const trialRole = previewRole();
+  const linkLimit = trialLimit(trialRole, 'links');
+  let openedLinks = null;
+  if (isTrialRole(trialRole)) loadTrialUsage(account?.uid || '').then(usage => { openedLinks = usage.links; }, () => { openedLinks = []; });
+  const trialNotice = (link, message) => {
+    if (driveEditorRoot?.contains(link)) { sessionToast(link, message); return; }
+    const notice = root.querySelector('[data-library-cloud-error]');
+    if (notice) notice.textContent = message;
+  };
+  const onTrialLink = event => {
+    const link = event.target.closest?.('a[data-trial-link]');
+    if (!link || !isTrialRole(trialRole)) return;
+    const key = link.dataset.trialLink;
+    if (!openedLinks || !trialAllows(openedLinks, key, linkLimit)) { event.preventDefault(); if (openedLinks) trialNotice(link, trialLimitMessage(trialRole, 'links')); return; }
+    if (openedLinks.includes(key)) return;
+    openedLinks = [...openedLinks, key];
+    recordTrialUsage(account?.uid || '', 'links', key).catch(() => {});
+    trialNotice(link, `Còn ${trialRemaining(openedLinks, linkLimit)}/${linkLimit} lượt mở link thử.`);
+  };
+  document.addEventListener('click', onTrialLink, true);
   breadcrumbRoot.addEventListener('click', event => { const button = event.target.closest('[data-level]'); if (!button) return; if (button.dataset.level === 'root') Object.assign(state, { semesterId: null, courseId: null, lecturerId: null }); if (button.dataset.level === 'semester') Object.assign(state, { courseId: null, lecturerId: null }); if (button.dataset.level === 'course') state.lecturerId = null; state.query = ''; state.rawQuery = ''; draw(); });
   contentRoot.addEventListener('input', event => { if (event.target.id !== 'library-search') return; state.rawQuery = event.target.value; state.query = event.target.value.trim(); draw(); });
   bindContent();
   initializeCloud();
-  return () => { active = false; unsubscribeCloud?.(); stops.forEach(stop => stop?.()); sessionView = emptySessions(); ankiIndex = {}; closePicker(); closeDriveModal(); document.querySelector('[data-anki-editor]')?.remove(); };
+  return () => { active = false; document.removeEventListener('click', onTrialLink, true); unsubscribeCloud?.(); stops.forEach(stop => stop?.()); sessionView = emptySessions(); ankiIndex = {}; closePicker(); closeDriveModal(); document.querySelector('[data-anki-editor]')?.remove(); };
 }

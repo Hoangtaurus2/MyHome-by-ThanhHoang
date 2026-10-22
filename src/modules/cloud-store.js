@@ -4,7 +4,7 @@ import { canUseLibraryResource, filterPublicDriveLinks, splitLibraryLinks } from
 
 // Tạo ref mỗi lần dùng để luôn đi theo phiên đang hoạt động (tài khoản con / Guest có database riêng).
 // Link được chia ba tài liệu theo quyền (xem library-resource-access.js):
-//   libraryPublic  — Guest;  libraryPrivate — mọi tài khoản active;  libraryMember — Member/Mod/Admin.
+//   libraryPublic  — Guest;  libraryPrivate, libraryMember — mọi tài khoản active (User mở thử giới hạn số link).
 const legacyLibraryRef = () => doc(db, 'shared', 'library');
 const publicLibraryRef = () => doc(db, 'shared', 'libraryPublic');
 const privateLibraryRef = () => doc(db, 'shared', 'libraryPrivate');

@@ -48,24 +48,24 @@ for (const resource of ['sources', 'audio', 'docs', 'anki']) {
   assert.equal(canUseLibraryResource('guest', resource), false, `guest ${resource}`);
   for (const role of ['member', 'mod', 'admin']) assert.equal(canUseLibraryResource(role, resource), true, `${role} ${resource}`);
 }
-assert.equal(canUseLibraryResource('user', 'sources'), true);
-for (const resource of ['slide', 'photo']) assert.equal(canUseLibraryResource('user', resource), true, `user ${resource}`);
-for (const resource of ['audio', 'docs', 'anki']) assert.equal(canUseLibraryResource('user', resource), false, `user ${resource}`);
-assert.equal(resourceDeniedMessage('guest'), 'Tài nguyên này chỉ hỗ trợ cho Member');
-assert.equal(resourceDeniedMessage('user'), 'Tài nguyên này chỉ hỗ trợ cho Member');
+// User dùng mọi loại (giới hạn số link mở thử nằm ở trial-usage.js); Guest bấm thì báo.
+for (const resource of ['sources', 'slide', 'photo', 'audio', 'docs', 'anki']) assert.equal(canUseLibraryResource('user', resource), true, `user ${resource}`);
+assert.equal(resourceDeniedMessage('guest'), 'Chức năng này chỉ hỗ trợ tài khoản User, Member');
 
 // Thư viện hiển thị nút bị khóa + thông báo khi bấm
 const library = readFileSync(new URL('../src/modules/library.js', import.meta.url), 'utf8');
 assert.match(library, /canUseLibraryResource\(role, resource\)/);
 assert.match(library, /data-resource-denied/);
 assert.match(library, /resourceDeniedMessage\(/);
+assert.match(library, /data-trial-link=/);
+assert.match(library, /document\.addEventListener\('click', onTrialLink, true\)/);
 
-// Database: Audio/Docs/Anki nằm ở shared/libraryMember, chỉ Member/Mod/Admin đọc được
+// Database: Audio/Docs/Anki nằm ở shared/libraryMember, tài khoản active đọc được (Guest thì không)
 const cloud = readFileSync(new URL('../src/modules/cloud-store.js', import.meta.url), 'utf8');
 assert.match(cloud, /const memberLibraryRef = \(\) => doc\(db, 'shared', 'libraryMember'\)/);
 assert.match(cloud, /splitLibraryLinks/);
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
-assert.match(rules, /match \/shared\/libraryMember \{\s*allow read: if isActive\(\) && profile\(request\.auth\.uid\)\.data\.role in \['admin', 'mod', 'member'\];\s*allow write: if isAdmin\(\);/s);
+assert.match(rules, /match \/shared\/libraryMember \{\s*allow read: if isActive\(\);\s*allow write: if isAdmin\(\);/s);
 
 console.log('PASS library resource access');
 
