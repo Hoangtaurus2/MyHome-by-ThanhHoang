@@ -165,11 +165,9 @@ function heatmap(days) {
 }
 
 // ---------- Đếm thẻ ----------
-// Guest chỉ học 5 câu đầu mỗi bài.
-const deckItems = (deckId, role = currentEffectiveRole()) => {
-  const ids = anki.index[deckId]?.itemIds || [];
-  return isPreviewRole(role) ? ids.slice(0, PREVIEW_ITEMS) : ids;
-};
+const deckItems = deckId => anki.index[deckId]?.itemIds || [];
+// Guest vẫn thấy đủ số câu nhưng chỉ làm được 10 câu đầu mỗi bài; tới câu thứ 11 thì báo.
+const GUEST_LIMIT_MESSAGE = 'Vui lòng đăng kí làm thành viên để mở rộng giới hạn sử dụng tài nguyên hệ thống.';
 const progressForDeck = deckId => {
   const meta = anki.index[deckId];
   if (!meta) return {};
@@ -219,7 +217,7 @@ function treeView(role, now) {
   }).join('');
   const activity = activityData();
   const days = buildActivityDays(activity, new Date(now).getFullYear());
-  const note = isPreviewRole(role) ? '<p class="study-locked-note">Guest học thử 5 câu đầu mỗi bài. Đăng nhập tài khoản User, Member để học nhiều hơn.</p>' : studyable ? trialNote(role) : '';
+  const note = isPreviewRole(role) ? `<p class="study-locked-note">Guest học thử ${PREVIEW_ITEMS} câu đầu mỗi bài.</p>` : studyable ? trialNote(role) : '';
   return `<div class="study-workspace">
       <section class="study-deck-panel" aria-labelledby="deck-tree-title">
         <div class="study-deck-header"><strong id="deck-tree-title">Bộ thẻ</strong><span>Mới</span><span>Đang học</span><span>Đến hạn</span></div>
@@ -348,7 +346,7 @@ function doneView(role, now) {
   return `<section class="study-overview study-finished">
     <button type="button" class="study-back" data-study-back>← Bộ thẻ</button>
     <h2>Chúc mừng!</h2>
-    <p class="study-done-text">${anki.session?.answered ? `Bạn vừa học ${anki.session.answered} thẻ. ` : ''}${waiting ? `Còn ${waiting} thẻ đang học, quay lại sau ít phút nhé.` : 'Đã học xong bộ thẻ này cho hôm nay.'}</p>
+    <p class="study-done-text">${anki.session?.answered ? `Bạn vừa học ${anki.session.answered} thẻ. ` : ''}${isPreviewRole(role) ? GUEST_LIMIT_MESSAGE : waiting ? `Còn ${waiting} thẻ đang học, quay lại sau ít phút nhé.` : 'Đã học xong bộ thẻ này cho hôm nay.'}</p>
     ${node ? `<div class="study-finish-actions"><button type="button" class="primary-btn" data-study-again>Học, học nữa, học mãi</button><button type="button" class="outline-btn" data-study-library>Biết đủ là hạnh phúc</button></div>` : ''}
   </section>`;
 }
@@ -546,7 +544,8 @@ export function mountStudyRoom(root, account) {
       // Member: dùng bản thẻ mình đã sửa (nếu thẻ gốc chưa đổi).
       const { loadMyCardEdits } = await store();
       const decks = !canProposeAnki(role) ? loaded : await Promise.all(loaded.map(async deck => ({ ...deck, cards: applyCardEdits(deck.cards, await loadMyCardEdits(uid, deck.id).catch(() => ({}))) })));
-      const forQueue = decks.map(deck => ({ id: deck.id, itemIds: deckItems(deck.id, role) }));
+      // Guest: chỉ có 10 câu đầu (bản xem trước); câu đang học cũng đưa vào luôn để làm hết 10 câu một lượt.
+      const forQueue = decks.map(deck => ({ id: deck.id, itemIds: isPreviewRole(role) ? deck.itemIds || [] : deckItems(deck.id) }));
       const queue = cram ? { learning: [], main: forQueue.flatMap(deck => deck.itemIds.map(itemId => ({ deckId: deck.id, itemId }))) } : buildQueue(forQueue, progressForDeck, Date.now());
       // Học thử: thẻ đã học thử thì học lại được; thẻ mới chỉ lấy cho đủ số lượt còn lại.
       if (isTrialRole(role)) {

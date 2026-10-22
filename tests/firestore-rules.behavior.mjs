@@ -200,8 +200,8 @@ try {
   await assertSucceeds(getDoc(doc(guest(), 'ankiPreviews/published')));
   await assertFails(getDoc(doc(guest(), 'ankiPreviews/draft')));
   await assertFails(setDoc(doc(auth('member-1'), 'ankiPreviews/published'), { status: 'published', version: 2, itemIds: [], cards: [] }));
-  await assertSucceeds(setDoc(doc(auth('mod-1'), 'ankiPreviews/published'), { courseId: 'c', lecturerId: 'l', slug: 's', status: 'published', version: 2, itemIds: ['a'], cards: [] }));
-  await assertFails(setDoc(doc(auth('mod-1'), 'ankiPreviews/too-many'), { status: 'published', version: 1, itemIds: ['1', '2', '3', '4', '5', '6'], cards: [] }));
+  await assertSucceeds(setDoc(doc(auth('mod-1'), 'ankiPreviews/published'), { courseId: 'c', lecturerId: 'l', slug: 's', status: 'published', version: 2, size: 10, itemIds: ['a'], cards: [] }));
+  await assertFails(setDoc(doc(auth('mod-1'), 'ankiPreviews/too-many'), { status: 'published', version: 1, itemIds: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'], cards: [] }));
   await assertSucceeds(getDoc(doc(auth('member-1'), 'ankiImages/img_seeded')));
   await assertSucceeds(getDoc(doc(auth('user-active'), 'ankiImages/img_seeded')));
   await assertSucceeds(getDoc(doc(guest(), 'ankiImages/img_seeded')));

@@ -3,11 +3,11 @@
 // Không phụ thuộc Firebase để kiểm thử được.
 
 // Admin/Mod soạn thẻ; Member/Mod/Admin học, User học thử một số thẻ mỗi ngày (trial-usage.js),
-// Guest chỉ học thử 5 câu đầu mỗi bài (bản xem trước ankiPreviews, không đọc được cả bộ thẻ).
+// Guest chỉ học thử 10 câu đầu mỗi bài (bản xem trước ankiPreviews, không đọc được cả bộ thẻ).
 // Member tự sửa thẻ cho riêng mình và gửi đề xuất.
 export const ANKI_EDITOR_ROLES = ['admin', 'mod'];
 export const ANKI_STUDY_ROLES = ['admin', 'mod', 'member', 'user', 'guest'];
-export const PREVIEW_ITEMS = 5;
+export const PREVIEW_ITEMS = 10;
 export const isPreviewRole = role => role === 'guest';
 export const canEditAnki = role => ANKI_EDITOR_ROLES.includes(role);
 export const canStudyAnki = role => ANKI_STUDY_ROLES.includes(role);
@@ -100,7 +100,7 @@ export function cardItems(card) {
 }
 
 export const deckItemIds = cards => (cards || []).flatMap(card => cardItems(card).map(item => item.itemId));
-// Bản xem trước cho Guest: 5 câu đầu của bộ thẻ và đúng các thẻ sinh ra 5 câu đó.
+// Bản xem trước cho Guest: 10 câu đầu của bộ thẻ và đúng các thẻ sinh ra 5 câu đó.
 export function deckPreview(cards) {
   const itemIds = deckItemIds(cards).slice(0, PREVIEW_ITEMS);
   const cardIds = new Set(itemIds.map(itemId => String(itemId).split(':')[0]));

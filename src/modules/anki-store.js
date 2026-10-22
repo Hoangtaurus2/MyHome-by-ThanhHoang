@@ -7,12 +7,12 @@
 //   users/{uid}/ankiCardEdits/{deckId}  — thẻ Member tự sửa (chỉ người đó thấy) { cards: { cardId: { base, card } } }
 //   ankiCardProposals/{uid__deck__card} — đề xuất sửa thẻ gửi Admin/Mod (pending → approved / rejected)
 //   ankiDeckHistory/{deckId}__v{n}      — bản bộ thẻ trước mỗi lần sửa (chỉ thêm, không sửa/xoá), Admin xem và khôi phục
-//   ankiPreviews/{deckId}               — 5 câu đầu của bộ thẻ đã đăng cho Guest học thử (ghi cùng lúc với bộ thẻ)
+//   ankiPreviews/{deckId}               — 10 câu đầu của bộ thẻ đã đăng cho Guest học thử (ghi cùng lúc với bộ thẻ)
 // Bộ thẻ và ảnh được nhớ trên máy (anki-cache.js): chỉ tải lại khi Admin/Mod sửa.
 import { collection, deleteField, doc, getDoc, getDocs, increment, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 import { db, firebaseProjectId } from '../firebase.js';
 import { cacheGet, cacheSet } from './anki-cache.js';
-import { DEFAULT_TEMPLATES, cleanTemplates, deckItemIds, deckPreview, newId, normalizeCard } from './anki-cards.js';
+import { DEFAULT_TEMPLATES, PREVIEW_ITEMS, cleanTemplates, deckItemIds, deckPreview, newId, normalizeCard } from './anki-cards.js';
 
 export { canEditAnki, canStudyAnki } from './anki-cards.js';
 
@@ -23,7 +23,7 @@ const previewRef = deckId => doc(db, 'ankiPreviews', deckId);
 // Bản nháp thì bản xem trước không có thẻ nào.
 const previewDoc = (info, cards) => {
   const preview = info.status === 'published' ? deckPreview(cards) : { itemIds: [], cards: [] };
-  return { courseId: info.courseId, lecturerId: info.lecturerId, slug: info.slug, status: info.status, version: info.version, ...preview };
+  return { courseId: info.courseId, lecturerId: info.lecturerId, slug: info.slug, status: info.status, version: info.version, size: PREVIEW_ITEMS, ...preview };
 };
 const cacheKey = (kind, id) => `${kind}:${firebaseProjectId || 'local'}:${id}`;
 
@@ -45,7 +45,7 @@ export async function loadDeck(deckId, version = 0) {
   return deck;
 }
 
-// Guest: chỉ đọc được bản xem trước (5 câu đầu) của bộ thẻ đã đăng.
+// Guest: chỉ đọc được bản xem trước (10 câu đầu) của bộ thẻ đã đăng.
 export async function loadPreview(deckId) {
   const snapshot = await getDoc(previewRef(deckId));
   return snapshot.exists() ? cleanDeck(deckId, snapshot.data()) : null;
@@ -55,7 +55,7 @@ export async function loadPreview(deckId) {
 export async function syncPreviews(index) {
   for (const [deckId, meta] of Object.entries(index || {})) {
     const preview = await getDoc(previewRef(deckId));
-    if (preview.exists() && preview.data().version === meta.version && preview.data().status === meta.status) continue;
+    if (preview.exists() && preview.data().version === meta.version && preview.data().status === meta.status && preview.data().size === PREVIEW_ITEMS) continue;
     const deck = await loadDeckForEdit(deckId);
     if (deck) await setDoc(previewRef(deckId), previewDoc({ ...deck, version: Number(deck.version) || 0, status: deck.status === 'published' ? 'published' : 'draft' }, deck.cards));
   }
