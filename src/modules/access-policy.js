@@ -112,7 +112,7 @@ export function createProfileFromGoogleUser(user) {
     displayName: user.displayName || '',
     photoURL: user.photoURL || '',
     role: 'user',
-    status: 'pending',
+    status: 'active',
     accountType: 'personal',
     titleCode: 'student',
     title: 'Sinh viên',

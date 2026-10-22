@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.13',
+    date: '2026-10-22',
+    title: 'Đăng kí là dùng ngay',
+    status: 'local',
+    changes: {
+      improved: ['Đăng kí bằng Google là vào dùng ngay với tài khoản User, không phải chờ duyệt. Admin chỉ duyệt khi nâng User lên Member hoặc Mod.']
+    }
+  },
+  {
     version: '0.5.12',
     date: '2026-10-22',
     title: 'Phân quyền Guest, User, Member và học thử',

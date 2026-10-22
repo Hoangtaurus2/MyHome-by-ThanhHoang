@@ -52,7 +52,7 @@ assert.deepEqual(profile, {
   displayName: 'Person',
   photoURL: 'https://example.com/p.jpg',
   role: 'user',
-  status: 'pending',
+  status: 'active',
   accountType: 'personal',
   titleCode: 'student',
   title: 'Sinh viên',
@@ -78,6 +78,10 @@ const authSource = readFileSync(new URL('../src/modules/auth.js', import.meta.ur
 assert.match(authSource, /account\?\.status === 'suspended'/);
 const userStore = readFileSync(new URL('../src/modules/user-store.js', import.meta.url), 'utf8');
 assert.match(userStore, /accountType: bootstrap \? 'staff' : profile\.accountType/);
+// Đăng kí bằng Google là User dùng ngay; Admin chỉ duyệt khi nâng quyền.
+assert.match(userStore, /status: 'active',/);
+const rulesSource = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+assert.match(rulesSource, /request\.resource\.data\.role == 'user' && request\.resource\.data\.status == 'active'\)\);/);
 assert.match(userStore, /titleCode: bootstrap \? 'administrator' : profile\.titleCode/);
 assert.match(userStore, /title: bootstrap \? 'Quản trị viên' : profile\.title/);
 

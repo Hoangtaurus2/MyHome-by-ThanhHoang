@@ -16,7 +16,8 @@ export async function ensureUserProfile(user) {
     const created = {
       ...profile,
       role: bootstrap ? 'admin' : 'user',
-      status: bootstrap ? 'active' : 'pending',
+      // Đăng kí là dùng ngay với quyền User; Admin chỉ duyệt khi nâng lên Member, Mod.
+      status: 'active',
       accountType: bootstrap ? 'staff' : profile.accountType,
       titleCode: bootstrap ? 'administrator' : profile.titleCode,
       title: bootstrap ? 'Quản trị viên' : profile.title,

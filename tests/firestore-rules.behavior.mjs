@@ -83,6 +83,10 @@ try {
   await assertSucceeds(getDoc(doc(auth('user-active'), 'shared/libraryPrivate')));
   await assertFails(getDoc(doc(auth('user-suspended'), 'shared/libraryPrivate')));
 
+  // Đăng kí bằng Google: tự tạo hồ sơ User đang hoạt động; không tự cho mình làm Member.
+  const signUp = (uid, role, status) => ({ uid, email: `${uid}@example.com`, displayName: uid, photoURL: '', role, status, accountType: 'personal', titleCode: 'student', title: 'Sinh viên', createdAt: stamp, updatedAt: stamp, approvedAt: null, approvedBy: null, lastLoginAt: null, lastActiveAt: null, schemaVersion: 2 });
+  await assertSucceeds(setDoc(doc(auth('new-google'), 'users/new-google'), signUp('new-google', 'user', 'active')));
+  await assertFails(setDoc(doc(auth('new-member'), 'users/new-member'), signUp('new-member', 'member', 'active')));
   await seed('users/member-1', profile('member-1', 'member'));
   // Audio/Docs/Anki (shared/libraryMember): tài khoản active đọc (User giới hạn số link mở thử ở web); Guest, tài khoản bị khóa bị chặn.
   await seed('shared/libraryMember', { driveLinks: { 'course:x:lecturer:y:resource:audio': 'hidden' } });

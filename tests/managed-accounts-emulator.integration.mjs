@@ -44,7 +44,7 @@ async function ensureUserProfile(s, user) {
     const created = {
       ...profile,
       role: bootstrap ? 'admin' : 'user',
-      status: bootstrap ? 'active' : 'pending',
+      status: 'active',
       accountType: bootstrap ? 'staff' : profile.accountType,
       titleCode: bootstrap ? 'administrator' : profile.titleCode,
       title: bootstrap ? 'Quản trị viên' : profile.title,
@@ -151,12 +151,12 @@ await admin.call('disableManagedAccount', { requestId: rid('disable'), targetUid
 await denied(admin.call('issueManagedAccountToken', { requestId: rid('switch'), targetUid: modMember.uid }), 'permission-denied', 'chuyển sang member khi mod bị khóa');
 console.log('✓ Khóa Mod thì nhánh con của Mod cũng không dùng được');
 
-// 13. Tài khoản Google lạ → user/pending, không tạo được tài khoản con
+// 13. Tài khoản Google lạ → user/active (dùng ngay), không tạo được tài khoản con
 const stranger = await googleLogin('nguoila@example.com', `stranger-${Date.now()}`);
 assert.equal(stranger.profile.role, 'user');
-assert.equal(stranger.profile.status, 'pending');
-await denied(stranger.call('createManagedAccount', { requestId: rid('create'), role: 'user', displayName: 'X' }), 'permission-denied', 'pending tạo con');
-console.log('✓ Tài khoản Google mới: user/pending, không tạo được tài khoản con');
+assert.equal(stranger.profile.status, 'active');
+await denied(stranger.call('createManagedAccount', { requestId: rid('create'), role: 'user', displayName: 'X' }), 'permission-denied', 'user tạo con');
+console.log('✓ Tài khoản Google mới: user/active, không tạo được tài khoản con');
 
 for (const s of [admin, modSession, memberOfMod, userSession, stranger]) await deleteApp(s.app);
 console.log('\nPASS Managed Accounts end-to-end trên Emulator');
