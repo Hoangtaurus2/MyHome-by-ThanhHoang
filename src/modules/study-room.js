@@ -541,7 +541,7 @@ export function mountStudyRoom(root, account) {
     anki.message = 'Đang tải thẻ…'; rerender();
     try {
       const { loadDeck, loadPreview } = await store();
-      const loaded = (await Promise.all(deckIds.map(id => isPreviewRole(role) ? loadPreview(id) : loadDeck(id, anki.index[id]?.version || 0)))).filter(Boolean);
+      const loaded = (await Promise.all(deckIds.map(id => isPreviewRole(role) ? loadPreview(id).catch(() => null) : loadDeck(id, anki.index[id]?.version || 0)))).filter(Boolean);
       // Member: dùng bản thẻ mình đã sửa (nếu thẻ gốc chưa đổi).
       const { loadMyCardEdits } = await store();
       const decks = !canProposeAnki(role) ? loaded : await Promise.all(loaded.map(async deck => ({ ...deck, cards: applyCardEdits(deck.cards, await loadMyCardEdits(uid, deck.id).catch(() => ({}))) })));

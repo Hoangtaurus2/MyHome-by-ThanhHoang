@@ -73,7 +73,7 @@ console.log('PASS anki cards');
   const store = readFileSync(new URL('../src/modules/anki-store.js', import.meta.url), 'utf8');
   assert.equal((store.match(/transaction\.set\(previewRef\(deckId\), previewDoc\(/g) || []).length, 2, 'mọi lần ghi bộ thẻ đều ghi bản xem trước');
   const study = readFileSync(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
-  assert.match(study, /isPreviewRole\(role\) \? loadPreview\(id\)/);
+  assert.match(study, /isPreviewRole\(role\) \? loadPreview\(id\)\.catch/);
   const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
   assert.match(rules, /match \/ankiPreviews\/\{deckId\} \{\s*allow get: if resource\.data\.status == 'published' \|\| canEditAnki\(\);/);
   console.log('PASS guest preview decks');
