@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.11',
     date: '2026-10-22',
     title: 'Học hết thẻ mới, thanh đầu trang gọn hơn',
-    status: 'local',
+    status: 'released',
     changes: {
       improved: [
         'Bỏ giới hạn 20 thẻ mới mỗi ngày: số Mới hiện đủ mọi thẻ chưa học, bấm "Học ngay" là học hết thẻ mới cùng thẻ đến hạn.',
