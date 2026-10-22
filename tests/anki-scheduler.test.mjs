@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { NEW_PER_DAY, answerItem, buildQueue, countDeck, dateKey, formatInterval, nextQueueItem, previewIntervals, startOfDay } from '../src/modules/anki-scheduler.js';
+import { answerItem, buildQueue, countDeck, dateKey, formatInterval, nextQueueItem, previewIntervals, startOfDay } from '../src/modules/anki-scheduler.js';
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -40,23 +40,23 @@ assert.equal(formatInterval(3 * DAY), '3 ngày');
 assert.equal(formatInterval(45 * DAY), '1,5 tháng');
 assert.equal(formatInterval(400 * DAY), '1,1 năm');
 
-// Đếm: tối đa 20 thẻ mới/ngày cho mỗi bộ, trừ đi số thẻ đã học lần đầu hôm nay.
+// Đếm: không giới hạn thẻ mới mỗi ngày — mọi câu hỏi chưa học đều là Mới.
 const ids = Array.from({ length: 30 }, (_, index) => `c${index}`);
-assert.deepEqual(countDeck(ids, {}, now), { newCount: NEW_PER_DAY, learningCount: 0, dueCount: 0, unseen: 30 });
+assert.deepEqual(countDeck(ids, {}, now), { newCount: 30, learningCount: 0, dueCount: 0 });
 const progress = {
   c0: { s: 'l', st: 0, d: now - MINUTE, f: dateKey(now) },
   c1: { s: 'r', i: 3, d: startOfDay(now), f: '2026-10-01' },
   c2: { s: 'r', i: 3, d: startOfDay(now) + 2 * DAY, f: '2026-10-01' }
 };
-assert.deepEqual(countDeck(ids, progress, now), { newCount: 19, learningCount: 1, dueCount: 1, unseen: 27 });
-assert.equal(countDeck(ids, progress, now, 20).newCount, 27, 'Học thêm thẻ mới');
+assert.deepEqual(countDeck(ids, progress, now), { newCount: 27, learningCount: 1, dueCount: 1 });
+assert.equal(countDeck(Array.from({ length: 83 }, (_, index) => `v${index}`), {}, now).newCount, 83, 'Bộ 83 thẻ hiện đủ 83 thẻ mới');
 // Câu hỏi đã bị xoá khỏi bộ thẻ thì không tính.
 assert.equal(countDeck(['c2'], progress, now).learningCount, 0);
 
 // Hàng đợi: thẻ đang học đến hạn trước, ôn tập xen thẻ mới.
 const queue = buildQueue([{ id: 'd1', itemIds: ids }], () => progress, now);
 assert.equal(queue.learning.length, 1);
-assert.equal(queue.main.length, 20);
+assert.equal(queue.main.length, 28, '1 thẻ ôn + 27 thẻ mới, không cắt ở 20');
 assert.deepEqual(queue.main.slice(0, 2).map(item => item.itemId), ['c1', 'c3']);
 assert.equal(nextQueueItem(queue, now, () => progress).itemId, 'c0');
 assert.equal(nextQueueItem(queue, now, () => progress).itemId, 'c1');

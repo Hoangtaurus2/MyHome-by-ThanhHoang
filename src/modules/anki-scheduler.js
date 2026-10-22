@@ -14,7 +14,6 @@ export const RATINGS = [
   { value: 3, key: 'good', label: 'Được' },
   { value: 4, key: 'easy', label: 'Dễ' }
 ];
-export const NEW_PER_DAY = 20;
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 const LEARN_STEPS = [1, 10];
@@ -97,34 +96,28 @@ export function previewIntervals(state, now = Date.now()) {
 const isLearning = state => state?.s === 'l' || state?.s === 'rl';
 export const isDueLearning = (state, now = Date.now(), ahead = LEARN_AHEAD) => isLearning(state) && state.d <= now + ahead;
 export const isDueReview = (state, now = Date.now()) => state?.s === 'r' && state.d <= endOfDay(now);
-export const introducedToday = (states, now = Date.now()) => states.filter(state => state?.f === dateKey(now)).length;
 
 // Đếm Mới / Đang học / Đến hạn của một bộ thẻ: itemIds = câu hỏi hiện có, progress = { itemId: state }.
-export function countDeck(itemIds = [], progress = {}, now = Date.now(), extraNew = 0) {
+// Không giới hạn thẻ mới mỗi ngày: mọi câu hỏi chưa học đều được đưa ra.
+export function countDeck(itemIds = [], progress = {}, now = Date.now()) {
   let fresh = 0; let learning = 0; let due = 0;
-  const states = [];
   for (const id of itemIds) {
     const state = progress[id];
     if (!state) { fresh += 1; continue; }
-    states.push(state);
     if (isDueLearning(state, now)) learning += 1;
     else if (isDueReview(state, now)) due += 1;
   }
-  const allowance = Math.max(0, NEW_PER_DAY + extraNew - introducedToday(states, now));
-  return { newCount: Math.min(fresh, allowance), learningCount: learning, dueCount: due, unseen: fresh };
+  return { newCount: fresh, learningCount: learning, dueCount: due };
 }
 
 // Hàng đợi một buổi học: thẻ đang học đến hạn trước, rồi ôn tập xen thẻ mới (cứ 4 thẻ ôn thì 1 thẻ mới).
-export function buildQueue(decks = [], progressFor = () => ({}), now = Date.now(), extraNew = 0) {
+export function buildQueue(decks = [], progressFor = () => ({}), now = Date.now()) {
   const learning = []; const reviews = []; const fresh = [];
   for (const deck of decks) {
     const progress = progressFor(deck.id) || {};
-    const ids = deck.itemIds || [];
-    const { newCount } = countDeck(ids, progress, now, extraNew);
-    let taken = 0;
-    for (const id of ids) {
+    for (const id of deck.itemIds || []) {
       const state = progress[id];
-      if (!state) { if (taken < newCount) { fresh.push({ deckId: deck.id, itemId: id }); taken += 1; } continue; }
+      if (!state) { fresh.push({ deckId: deck.id, itemId: id }); continue; }
       if (isDueLearning(state, now)) learning.push({ deckId: deck.id, itemId: id, due: state.d });
       else if (isDueReview(state, now)) reviews.push({ deckId: deck.id, itemId: id, due: state.d });
     }

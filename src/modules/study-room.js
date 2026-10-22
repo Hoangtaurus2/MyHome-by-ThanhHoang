@@ -1,7 +1,7 @@
 import { libraryData } from './curriculum-store.js';
 import { currentEffectiveRole, isReadOnlyRole } from './role-preview.js';
 import { CHOICE_LETTERS, applyCardEdits, applyCardFields, canEditAnki, canReviewAnki, canStudyAnki, cardChanges, cardEditFields, choiceOrder, cardImages, progressGroupFor, resolveItem, validateCard } from './anki-cards.js';
-import { NEW_PER_DAY, RATINGS, answerItem, buildQueue, countDeck, dateKey as ankiDateKey, isDueLearning, nextQueueItem, previewIntervals } from './anki-scheduler.js';
+import { RATINGS, answerItem, buildQueue, countDeck, dateKey as ankiDateKey, isDueLearning, nextQueueItem, previewIntervals } from './anki-scheduler.js';
 // Firebase nạp khi mở Phòng học (để phần vẽ kiểm thử được không cần Firebase).
 const store = () => import('./anki-store.js');
 import { escapeText, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
@@ -10,7 +10,6 @@ import { requestLibraryCourse } from './library-link.js';
 const ACTIVITY_KEY = 'myhome-study-activity';
 const TREE_STATE_KEY = 'myhome-study-tree-open';
 const LECTURER_PROFILES_KEY = 'myhome-lecturer-profiles';
-const EXTRA_NEW_KEY = 'myhome-anki-extra-new';
 // Nút Anki trong Thư viện gửi bộ thẻ cần mở qua đây.
 const OPEN_REQUEST_KEY = 'myhome-study-open';
 const FLUSH_EVERY = 50;
@@ -164,7 +163,6 @@ function heatmap(days) {
 }
 
 // ---------- Đếm thẻ ----------
-const extraNewToday = (now = Date.now()) => Number(readJson(EXTRA_NEW_KEY, {})[ankiDateKey(now)]) || 0;
 const progressForDeck = deckId => {
   const meta = anki.index[deckId];
   if (!meta) return {};
@@ -180,14 +178,13 @@ const deckIdsUnder = (tree, nodeId) => {
   return ids;
 };
 function withCounts(tree, now = Date.now()) {
-  const extra = extraNewToday(now);
-  const byId = new Map(tree.map(node => [node.id, { ...node, ...zeroCounts, unseen: 0 }]));
+  const byId = new Map(tree.map(node => [node.id, { ...node, ...zeroCounts }]));
   for (const node of byId.values()) {
     if (!node.deckId) continue;
-    const counts = countDeck(anki.index[node.deckId]?.itemIds || [], progressForDeck(node.deckId), now, extra);
+    const counts = countDeck(anki.index[node.deckId]?.itemIds || [], progressForDeck(node.deckId), now);
     let target = node;
     while (target) {
-      target.newCount += counts.newCount; target.learningCount += counts.learningCount; target.dueCount += counts.dueCount; target.unseen += counts.unseen;
+      target.newCount += counts.newCount; target.learningCount += counts.learningCount; target.dueCount += counts.dueCount;
       target = target.parentId ? byId.get(target.parentId) : null;
     }
   }
@@ -248,7 +245,6 @@ function overviewView(role, now) {
   const node = tree.find(item => item.id === anki.nodeId);
   if (!node) return '<p class="study-empty">Không tìm thấy bộ thẻ này.</p>';
   const total = node.newCount + node.learningCount + node.dueCount;
-  const moreNew = node.unseen > node.newCount;
   return `<section class="study-overview" aria-labelledby="study-overview-title">
     <button type="button" class="study-back" data-study-back>← Bộ thẻ</button>
     <h2 id="study-overview-title">${escapeText(node.name)}</h2>
@@ -258,7 +254,6 @@ function overviewView(role, now) {
       <div><dt>Đến hạn</dt><dd class="study-count is-due">${node.dueCount}</dd></div>
     </dl>
     ${total ? '<button type="button" class="primary-btn study-start" data-study-start>Học ngay</button>' : `<p class="study-done-text">Hôm nay đã học xong bộ thẻ này.</p>`}
-    ${moreNew ? `<button type="button" class="outline-btn" data-study-more>Học thêm ${NEW_PER_DAY} thẻ mới</button>` : ''}
     ${anki.message ? `<p class="study-message" role="status">${escapeText(anki.message)}</p>` : ''}
   </section>`;
 }
@@ -332,12 +327,10 @@ function doneView(role, now) {
   const tree = withCounts(currentTree(role), now);
   const node = tree.find(item => item.id === anki.nodeId);
   const waiting = anki.session?.queue.learning.length || 0;
-  const moreNew = node && node.unseen > node.newCount;
   return `<section class="study-overview study-finished">
     <button type="button" class="study-back" data-study-back>← Bộ thẻ</button>
     <h2>Chúc mừng!</h2>
     <p class="study-done-text">${anki.session?.answered ? `Bạn vừa học ${anki.session.answered} thẻ. ` : ''}${waiting ? `Còn ${waiting} thẻ đang học, quay lại sau ít phút nhé.` : 'Đã học xong bộ thẻ này cho hôm nay.'}</p>
-    ${moreNew ? `<button type="button" class="outline-btn" data-study-more>Học thêm ${NEW_PER_DAY} thẻ mới</button>` : ''}
     ${node ? `<div class="study-finish-actions"><button type="button" class="primary-btn" data-study-again>Học, học nữa, học mãi</button><button type="button" class="outline-btn" data-study-library>Biết đủ là hạnh phúc</button></div>` : ''}
   </section>`;
 }
@@ -524,7 +517,7 @@ export function mountStudyRoom(root, account) {
       const { loadMyCardEdits } = await store();
       const decks = canEditAnki(role) ? loaded : await Promise.all(loaded.map(async deck => ({ ...deck, cards: applyCardEdits(deck.cards, await loadMyCardEdits(uid, deck.id).catch(() => ({}))) })));
       const forQueue = decks.map(deck => ({ id: deck.id, itemIds: anki.index[deck.id]?.itemIds || [] }));
-      const queue = cram ? { learning: [], main: forQueue.flatMap(deck => deck.itemIds.map(itemId => ({ deckId: deck.id, itemId }))) } : buildQueue(forQueue, progressForDeck, Date.now(), extraNewToday());
+      const queue = cram ? { learning: [], main: forQueue.flatMap(deck => deck.itemIds.map(itemId => ({ deckId: deck.id, itemId }))) } : buildQueue(forQueue, progressForDeck, Date.now());
       anki.session = { decks: new Map(decks.map(deck => [deck.id, deck])), queue, current: null, answered: 0, role, cram, editing: false, editError: '', notice: '' };
       anki.message = '';
       anki.view = presentNext() ? 'study' : 'done';
@@ -606,12 +599,6 @@ export function mountStudyRoom(root, account) {
     if (target.closest('[data-study-start]')) return startSession();
     if (target.closest('[data-study-again]')) return startSession(true);
     if (target.closest('[data-study-library]')) return openLibraryCourse();
-    if (target.closest('[data-study-more]')) {
-      const extra = readJson(EXTRA_NEW_KEY, {});
-      const today = ankiDateKey();
-      try { localStorage.setItem(EXTRA_NEW_KEY, JSON.stringify({ [today]: (Number(extra[today]) || 0) + NEW_PER_DAY })); } catch { /* bỏ qua */ }
-      return startSession();
-    }
     if (target.closest('[data-card-edit]')) { Object.assign(anki.session, { editing: true, editError: '', notice: '' }); rerender(); root.querySelector('[data-card-form] textarea, [data-card-form] input')?.focus(); return; }
     if (target.closest('[data-card-cancel]')) { Object.assign(anki.session, { editing: false, editError: '' }); rerender(); return; }
     if (target.closest('[data-card-save]')) return saveCardEdit();
