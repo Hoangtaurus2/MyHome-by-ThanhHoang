@@ -30,7 +30,7 @@ console.log('PASS pages other than the living room load on demand');
 const html = read('index.html');
 const css = read('src/styles.css');
 assert.match(html, /<link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin \/>/);
-assert.match(html, /<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com\/css2\?family=DM\+Serif\+Display/);
+assert.match(html, /<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com\/css2\?family=Playfair\+Display/);
 assert.doesNotMatch(css, /@import/);
 console.log('PASS fonts load from HTML with preconnect');
 
