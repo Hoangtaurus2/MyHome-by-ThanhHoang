@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.8',
     date: '2026-10-22',
     title: 'Mở trang nhanh hơn',
-    status: 'dev',
+    status: 'released',
     changes: {
       improved: [
         'Trang đầu nhẹ hơn: phần chống giả mạo (reCAPTCHA) chỉ tải khi Admin chuyển loại tài khoản; Thư viện, Phòng học, Quản trị, Sao lưu chỉ tải khi mở lần đầu.',
