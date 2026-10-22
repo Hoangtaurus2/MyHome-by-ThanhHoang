@@ -1,7 +1,7 @@
 import { deleteApp, getApp, getApps, initializeApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { connectAuthEmulator, getAuth, inMemoryPersistence, setPersistence, signInWithCustomToken } from 'firebase/auth';
-import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
+import { connectFirestoreEmulator, getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
 
 const firebaseConfig = {
@@ -34,8 +34,15 @@ function initializeFirebaseAppCheck(app) {
   });
 }
 
+// Kết nối gốc lưu bản sao dữ liệu Firestore trong trình duyệt: lần mở sau dữ liệu cũ hiện ngay rồi mới cập nhật.
+// Phiên phụ (tài khoản con, Guest) có tên app ngẫu nhiên nên chỉ giữ trong bộ nhớ, tránh sinh database rác.
+function createFirestore(app) {
+  if (useEmulators || app !== rootApp) return getFirestore(app);
+  return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+}
+
 function createSession(app) {
-  const session = { app, auth: getAuth(app), db: getFirestore(app), functions: getFunctions(app, 'asia-southeast1') };
+  const session = { app, auth: getAuth(app), db: createFirestore(app), functions: getFunctions(app, 'asia-southeast1') };
   if (useEmulators) {
     const port = Number(emulatorOrigin.port) || 80;
     connectAuthEmulator(session.auth, `${emulatorOrigin.protocol}//${emulatorOrigin.hostname}:${port}`, { disableWarnings: true });
@@ -46,8 +53,17 @@ function createSession(app) {
 }
 
 const rootApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
-initializeFirebaseAppCheck(rootApp);
 const sessionStack = [createSession(rootApp)];
+
+// App Check tải reCAPTCHA (~450 KB) nên không bật lúc mở trang. Hiện chỉ Cloud Functions bắt buộc App Check
+// (Firestore chưa bật Enforce), nên bật ngay trước lần gọi Functions đầu tiên. Nếu sau này bật Enforce cho Firestore
+// thì phải gọi hàm này ngay khi khởi động.
+let rootAppCheckStarted = false;
+export function ensureAppCheck() {
+  if (rootAppCheckStarted) return;
+  rootAppCheckStarted = true;
+  initializeFirebaseAppCheck(rootApp);
+}
 
 export let auth = sessionStack[0].auth;
 export let db = sessionStack[0].db;

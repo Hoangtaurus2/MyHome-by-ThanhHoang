@@ -19,5 +19,11 @@ export default defineConfig(({ mode }) => ({
           [`/${LOCAL_PROJECT}/`]: { target: FUNCTIONS, changeOrigin: true }
         }
       }
-    : {}
+    : {},
+  // Thư viện Firebase tách thành file riêng: ít thay đổi giữa các bản nên trình duyệt giữ lại được lâu.
+  build: {
+    rollupOptions: {
+      output: { manualChunks: id => (id.includes('/node_modules/firebase/') || id.includes('/node_modules/@firebase/') ? 'firebase' : undefined) }
+    }
+  }
 }));

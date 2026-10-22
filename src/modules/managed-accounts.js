@@ -1,10 +1,12 @@
 import { collection, getDocs, onSnapshot, query, where } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { db, functions } from '../firebase.js';
+import { db, ensureAppCheck, functions } from '../firebase.js';
 import { escapeHtml } from './access-policy.js';
 
 const roleLabels = { admin: 'Admin', mod: 'Mod', member: 'Member', user: 'User' };
 const requestId = action => `${action}_${crypto.randomUUID()}`;
+// Cloud Functions bắt buộc App Check: bật App Check (lần đầu) trước khi gọi.
+const callFunction = (name, data) => { ensureAppCheck(); return httpsCallable(functions, name)(data); };
 
 export function allowedChildRoles(account) {
   if (account?.status !== 'active') return [];
@@ -23,15 +25,15 @@ export function subscribeManagedChildren(account, listener, onError) {
 }
 
 export async function createManagedChild({ role, displayName, reason = '' }) {
-  return (await httpsCallable(functions, 'createManagedAccount')({ requestId: requestId('create'), role, displayName, reason })).data;
+  return (await callFunction('createManagedAccount', { requestId: requestId('create'), role, displayName, reason })).data;
 }
 
 export async function requestManagedToken(targetUid) {
-  return (await httpsCallable(functions, 'issueManagedAccountToken')({ requestId: requestId('switch'), targetUid })).data;
+  return (await callFunction('issueManagedAccountToken', { requestId: requestId('switch'), targetUid })).data;
 }
 
 export async function disableManagedChild(targetUid, reason) {
-  return (await httpsCallable(functions, 'disableManagedAccount')({ requestId: requestId('disable'), targetUid, reason })).data;
+  return (await callFunction('disableManagedAccount', { requestId: requestId('disable'), targetUid, reason })).data;
 }
 
 const TEST_ACCOUNT_ROLES = ['mod', 'member', 'user'];

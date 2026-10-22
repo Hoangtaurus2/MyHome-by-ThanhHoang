@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.8',
+    date: '2026-10-22',
+    title: 'Mở trang nhanh hơn',
+    status: 'dev',
+    changes: {
+      improved: [
+        'Trang đầu nhẹ hơn: phần chống giả mạo (reCAPTCHA) chỉ tải khi Admin chuyển loại tài khoản; Thư viện, Phòng học, Quản trị, Sao lưu chỉ tải khi mở lần đầu.',
+        'Dữ liệu đã xem được lưu lại trong trình duyệt, lần mở sau hiện ngay rồi mới cập nhật.',
+        'Font chữ và ảnh nền đăng nhập tải nhanh hơn (ảnh nền nhỏ hơn 4 lần, bản riêng cho điện thoại).',
+        'Trình duyệt nhớ file của web lâu hơn, mở lại gần như tức thì; khi có bản mới vẫn nhận ngay.'
+      ]
+    }
+  },
+  {
     version: '0.5.7',
     date: '2026-10-22',
     title: 'Mod không xoá thẻ, có lịch sử bộ thẻ',

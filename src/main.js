@@ -2,8 +2,6 @@ import './styles.css';
 import { icon } from './components/icons.js';
 import { db as rootDb, isDevelopment, isLocalEmulator } from './firebase.js';
 import { renderLivingRoom, mountLivingRoom } from './modules/living-room.js';
-import { renderLibrary, mountLibrary } from './modules/library.js';
-import { renderStudyRoom, mountStudyRoom } from './modules/study-room.js';
 import {
   endSession,
   getRootAccount,
@@ -17,11 +15,8 @@ import {
   switchManagedAccount,
   switchToAccountType
 } from './modules/auth.js';
-import { renderAdminUsers, mountAdminUsers } from './modules/admin-users.js';
-import { renderResourceSubmissions, mountResourceSubmissions } from './modules/resource-submissions.js';
 import { escapeHtml } from './modules/access-policy.js';
 import { renderAppInfo } from './modules/app-info.js';
-import { openBackupDialog } from './modules/backup-dialog.js';
 
 const accountSwitchErrorText = error => {
   const code = String(error?.code || '');
@@ -37,11 +32,15 @@ import {
   subscribeManagedChildren
 } from './modules/managed-accounts.js';
 
+// Phòng khách tải sẵn; các trang khác chỉ tải code khi mở lần đầu để trang đầu nhẹ hơn.
 const baseRoutes = {
   'living-room': { label: 'Phòng khách', icon: 'home', render: renderLivingRoom, mount: mountLivingRoom },
-  library: { label: 'Thư viện', icon: 'book', render: renderLibrary, mount: mountLibrary },
-  'study-room': { label: 'Phòng học', icon: 'school', render: renderStudyRoom, mount: mountStudyRoom }
+  library: { label: 'Thư viện', icon: 'book', load: () => import('./modules/library.js').then(({ renderLibrary, mountLibrary }) => ({ render: renderLibrary, mount: mountLibrary })) },
+  'study-room': { label: 'Phòng học', icon: 'school', load: () => import('./modules/study-room.js').then(({ renderStudyRoom, mountStudyRoom }) => ({ render: renderStudyRoom, mount: mountStudyRoom })) }
 };
+const submissionsRoute = { label: 'Đóng góp', icon: 'book', load: () => import('./modules/resource-submissions.js').then(({ renderResourceSubmissions, mountResourceSubmissions }) => ({ render: renderResourceSubmissions, mount: mountResourceSubmissions })) };
+const adminRoute = { label: 'Quản trị', icon: 'users', load: () => import('./modules/admin-users.js').then(({ renderAdminUsers, mountAdminUsers }) => ({ render: renderAdminUsers, mount: mountAdminUsers })) };
+let navigationTicket = 0;
 const roleLabels = { admin: 'Admin', mod: 'Mod', member: 'Member', user: 'User', guest: 'Guest' };
 const GUEST_VISIT_STORAGE_KEY = 'myhome-guest-visit';
 const app = document.querySelector('#app');
@@ -97,8 +96,8 @@ function renderApp() {
   document.documentElement.dataset.effectiveRole = role;
   const routes = {
     ...baseRoutes,
-    ...(account && !guestSession ? { submissions: { label: 'Đóng góp', icon: 'book', render: renderResourceSubmissions, mount: mountResourceSubmissions } } : {}),
-    ...(role === 'admin' ? { admin: { label: 'Quản trị', icon: 'users', render: renderAdminUsers, mount: mountAdminUsers } } : {})
+    ...(account && !guestSession ? { submissions: submissionsRoute } : {}),
+    ...(role === 'admin' ? { admin: adminRoute } : {})
   };
   const safeName = escapeHtml(viewingAccount.name);
   const safeSubtitle = escapeHtml(accountSubtitle(viewingAccount));
@@ -119,17 +118,28 @@ function renderApp() {
     <div class="header-actions"><button class="icon-btn" data-header-search aria-label="Tìm trong Thư viện" title="Tìm trong Thư viện">${icon('search')}</button>${guestVisit ? '<button type="button" class="outline-btn guest-login" data-guest-login>Đăng nhập</button>' : `<button class="avatar" data-account-toggle aria-label="Mở tài khoản ${safeName}" aria-expanded="false">${initial}</button><div class="account-popover" data-account-popover hidden><div class="account-heading"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div></div>${accountTypeSwitcher}${renderAppInfo()}${managedAccounts}${parentAction}${adminAction}${backupAction}${submissionAction}<button type="button" data-logout>Rời nhà</button></div>`}</div>
   </header><main id="page-root"></main><nav class="mobile-nav" aria-label="Điều hướng di động">${Object.entries(baseRoutes).map(([key, route]) => `<button data-route="${key}">${icon(route.icon, 20)}<span>${route.label}</span></button>`).join('')}</nav>`;
   const pageRoot = document.querySelector('#page-root');
-  const navigate = (routeKey, updateHash = true) => {
+  const navigate = async (routeKey, updateHash = true) => {
     const key = routes[routeKey] ? routeKey : 'living-room'; const route = routes[key];
+    const ticket = ++navigationTicket;
     document.querySelectorAll('[data-route]').forEach(button => { const active = button.dataset.route === key; button.classList.toggle('active', active); button.setAttribute('aria-current', active ? 'page' : 'false'); });
-    activeRouteCleanup?.(); activeRouteCleanup = null; pageRoot.innerHTML = route.render(viewingAccount);
+    activeRouteCleanup?.(); activeRouteCleanup = null;
+    if (!route.render) {
+      pageRoot.innerHTML = '<p class="page route-loading" role="status">Đang mở…</p>';
+      try { Object.assign(route, await route.load()); } catch {
+        // Thường do vừa phát hành bản mới (file code cũ không còn): tải lại trang để lấy bản mới.
+        if (ticket === navigationTicket) pageRoot.innerHTML = '<p class="page route-loading" role="alert">Không mở được trang. <button type="button" class="text-btn" onclick="location.reload()">Tải lại</button></p>';
+        return;
+      }
+      if (ticket !== navigationTicket || !pageRoot.isConnected) return;
+    }
+    pageRoot.innerHTML = route.render(viewingAccount);
     const cleanup = route.mount(pageRoot, viewingAccount); if (typeof cleanup === 'function') activeRouteCleanup = cleanup;
     if (updateHash) history.replaceState(null, '', `#${key}`); window.scrollTo({ top: 0, behavior: 'instant' });
   };
   document.querySelectorAll('[data-route]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.route)));
   // Nút kính lúp trên thanh đầu trang: mở Thư viện và đặt con trỏ vào ô tìm kiếm.
-  document.querySelector('[data-header-search]')?.addEventListener('click', () => {
-    if (location.hash !== '#library') navigate('library');
+  document.querySelector('[data-header-search]')?.addEventListener('click', async () => {
+    if (location.hash !== '#library') await navigate('library');
     const input = document.querySelector('#library-search');
     input?.focus(); input?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   });
@@ -201,7 +211,7 @@ function renderApp() {
     try { accountMenuOpen = false; managedNotice = ''; resetManagedWatch(); await returnToParentAccount(); history.replaceState(null, '', '#living-room'); } catch { event.currentTarget.disabled = false; }
   });
   document.querySelector('[data-admin-area]')?.addEventListener('click', () => { setAccountMenu(false); navigate('admin'); });
-  document.querySelector('[data-backup-area]')?.addEventListener('click', () => { setAccountMenu(false); openBackupDialog(getRootAccount()); });
+  document.querySelector('[data-backup-area]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/backup-dialog.js').then(({ openBackupDialog }) => openBackupDialog(getRootAccount())); });
   document.querySelector('[data-submission-area]')?.addEventListener('click', () => { setAccountMenu(false); navigate('submissions'); });
   document.querySelector('[data-guest-login]')?.addEventListener('click', () => { sessionStorage.removeItem(GUEST_VISIT_STORAGE_KEY); history.replaceState(null, '', location.pathname); renderApp(); });
   document.querySelector('[data-logout]')?.addEventListener('click', async () => { try { setAccountMenu(false); resetManagedWatch(); await endSession(); history.replaceState(null, '', location.pathname); } catch { popover.hidden = true; } });
