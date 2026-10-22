@@ -14,6 +14,7 @@ export const CHANGELOG = [
       ],
       improved: [
         'Guest chỉ thấy biểu tượng tài nguyên và bộ thẻ, bấm vào thì báo "Chức năng này chỉ hỗ trợ tài khoản User, Member".',
+        'Phòng học: ô lịch học chuyển xuống ngay dưới Bộ thẻ (màn hình lớn thì canh giữa), ô vuông bo tròn mềm hơn; rê chuột vào ô thì ô phóng nhẹ và hiện ngày cùng số thẻ đã học.',
         'Member, Mod, Admin dùng Thư viện và Phòng học không giới hạn như trước. Mod giữ nguyên quyền duyệt, thêm, sửa, ẩn thẻ.'
       ]
     }

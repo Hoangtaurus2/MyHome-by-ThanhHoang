@@ -159,7 +159,8 @@ function heatmap(days) {
   const trailingCount = (7 - ((leadingCount + days.length) % 7)) % 7;
   const leading = Array.from({ length: leadingCount }, () => '<span class="study-heat-placeholder" data-empty="before" aria-hidden="true"></span>').join('');
   const trailing = Array.from({ length: trailingCount }, () => '<span class="study-heat-placeholder" data-empty="after" aria-hidden="true"></span>').join('');
-  const cells = days.map(day => `<span class="study-heat-cell" data-level="${day.level}" title="${displayDate(day.date)}" aria-label="${displayDate(day.date)}"></span>`).join('');
+  // Rê chuột (hoặc chạm) vào ô: ô phóng nhẹ và hiện ngày cùng số thẻ đã học (data-tip, xem onHeatHover).
+  const cells = days.map(day => `<span class="study-heat-cell" data-level="${day.level}" data-tip="${displayDate(day.date)} · ${day.cards} thẻ" aria-label="${displayDate(day.date)}: ${day.cards} thẻ"></span>`).join('');
   return `<div class="study-heat-scroll"><div class="study-heatmap" role="img" aria-label="Lịch học năm ${firstDate.getFullYear()}, từ Thứ Hai đến Chủ nhật">${leading}${cells}${trailing}</div></div>`;
 }
 
@@ -221,6 +222,7 @@ function treeView(role, now) {
       </section>
       <aside class="study-activity-panel" aria-label="Lịch học">
         ${heatmap(days)}
+        <span class="study-heat-tip" data-heat-tip role="status" hidden></span>
       </aside>
     </div>
     ${note}
@@ -670,6 +672,19 @@ export function mountStudyRoom(root, account) {
     }
   };
   const onHide = () => { if (document.visibilityState === 'hidden') flush(); };
+  const onHeatHover = event => {
+    const tip = root.querySelector('[data-heat-tip]');
+    if (!tip) return;
+    const cell = event.target.closest?.('.study-heat-cell');
+    if (!cell) { tip.hidden = true; return; }
+    const panel = tip.parentElement.getBoundingClientRect();
+    const box = cell.getBoundingClientRect();
+    tip.textContent = cell.dataset.tip;
+    tip.style.left = `${box.left + box.width / 2 - panel.left}px`;
+    tip.style.top = `${box.top - panel.top}px`;
+    tip.hidden = false;
+  };
+  root.addEventListener('mouseover', onHeatHover);
   root.addEventListener('click', onClick);
   document.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', onHide);
@@ -677,6 +692,7 @@ export function mountStudyRoom(root, account) {
   hydrateImages(root);
   return () => {
     active = false;
+    root.removeEventListener('mouseover', onHeatHover);
     root.removeEventListener('click', onClick);
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onHide);
