@@ -5,11 +5,17 @@ export const CHANGELOG = [
   {
     version: '0.5.11',
     date: '2026-10-22',
-    title: 'Học hết thẻ mới, không giới hạn mỗi ngày',
+    title: 'Học hết thẻ mới, thanh đầu trang gọn hơn',
     status: 'local',
     changes: {
-      improved: ['Bỏ giới hạn 20 thẻ mới mỗi ngày: số Mới hiện đủ mọi thẻ chưa học, bấm "Học ngay" là học hết thẻ mới cùng thẻ đến hạn.'],
-      removed: ['Bỏ nút "Học thêm 20 thẻ mới" vì không còn cần.']
+      improved: [
+        'Bỏ giới hạn 20 thẻ mới mỗi ngày: số Mới hiện đủ mọi thẻ chưa học, bấm "Học ngay" là học hết thẻ mới cùng thẻ đến hạn.',
+        'Phòng khách, Thư viện, Phòng học luôn nằm trên cùng (cả trên điện thoại), thêm tab Tài khoản chứa cài đặt tài khoản.'
+      ],
+      removed: [
+        'Bỏ nút "Học thêm 20 thẻ mới" vì không còn cần.',
+        'Bỏ logo, chữ My Home, loại tài khoản và nút tìm kiếm trên thanh đầu trang (ô tìm kiếm vẫn có trong Thư viện).'
+      ]
     }
   },
   {

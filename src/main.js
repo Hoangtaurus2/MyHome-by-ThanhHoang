@@ -41,7 +41,6 @@ const baseRoutes = {
 const submissionsRoute = { label: 'Đóng góp', icon: 'book', load: () => import('./modules/resource-submissions.js').then(({ renderResourceSubmissions, mountResourceSubmissions }) => ({ render: renderResourceSubmissions, mount: mountResourceSubmissions })) };
 const adminRoute = { label: 'Quản trị', icon: 'users', load: () => import('./modules/admin-users.js').then(({ renderAdminUsers, mountAdminUsers }) => ({ render: renderAdminUsers, mount: mountAdminUsers })) };
 let navigationTicket = 0;
-const roleLabels = { admin: 'Admin', mod: 'Mod', member: 'Member', user: 'User', guest: 'Guest' };
 const GUEST_VISIT_STORAGE_KEY = 'myhome-guest-visit';
 const app = document.querySelector('#app');
 if (isDevelopment || isLocalEmulator) document.body.insertAdjacentHTML('afterbegin', `<span class="environment-badge environment-badge-fixed">${isLocalEmulator ? 'LOCAL' : 'DEV'}</span>`);
@@ -112,11 +111,14 @@ function renderApp() {
   const submissionAction = guestSession ? '' : '<button type="button" class="admin-entry" data-submission-area>Đóng góp tài liệu</button>';
   const adminAction = role === 'admin' ? '<button type="button" class="admin-entry" data-admin-area>Quản lý người dùng</button>' : '';
   const backupAction = role === 'admin' && canSwitchTypes ? '<button type="button" class="admin-entry" data-backup-area>Sao lưu dữ liệu</button>' : '';
+  // Thanh đầu trang chỉ còn 4 tab, luôn nằm trên cùng (cả máy tính lẫn điện thoại); tab Tài khoản mở cài đặt tài khoản.
+  const accountTab = guestVisit
+    ? `<button type="button" data-guest-login>${icon('user', 19)}<span>Đăng nhập</span></button>`
+    : `<button type="button" data-account-toggle aria-label="Tài khoản ${safeName}" aria-expanded="false">${icon('user', 19)}<span>Tài khoản</span></button>`;
+  const accountPopover = guestVisit ? '' : `<div class="account-popover" data-account-popover hidden><div class="account-heading"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div></div>${accountTypeSwitcher}${renderAppInfo()}${managedAccounts}${parentAction}${adminAction}${backupAction}${submissionAction}<button type="button" data-logout>Rời nhà</button></div>`;
   app.innerHTML = `<header class="app-header">
-    <a class="brand" href="#living-room" aria-label="My Home — Trang chủ"><span class="brand-mark">M</span><span class="brand-copy"><span>My Home</span><small class="brand-role">${roleLabels[role]}</small></span></a>
-    <nav aria-label="Điều hướng chính">${Object.entries(baseRoutes).map(([key, route]) => `<button data-route="${key}">${icon(route.icon, 19)}<span>${route.label}</span></button>`).join('')}</nav>
-    <div class="header-actions"><button class="icon-btn" data-header-search aria-label="Tìm trong Thư viện" title="Tìm trong Thư viện">${icon('search')}</button>${guestVisit ? '<button type="button" class="outline-btn guest-login" data-guest-login>Đăng nhập</button>' : `<button class="avatar" data-account-toggle aria-label="Mở tài khoản ${safeName}" aria-expanded="false">${initial}</button><div class="account-popover" data-account-popover hidden><div class="account-heading"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div></div>${accountTypeSwitcher}${renderAppInfo()}${managedAccounts}${parentAction}${adminAction}${backupAction}${submissionAction}<button type="button" data-logout>Rời nhà</button></div>`}</div>
-  </header><main id="page-root"></main><nav class="mobile-nav" aria-label="Điều hướng di động">${Object.entries(baseRoutes).map(([key, route]) => `<button data-route="${key}">${icon(route.icon, 20)}<span>${route.label}</span></button>`).join('')}</nav>`;
+    <nav aria-label="Điều hướng chính">${Object.entries(baseRoutes).map(([key, route]) => `<button data-route="${key}">${icon(route.icon, 19)}<span>${route.label}</span></button>`).join('')}${accountTab}</nav>${accountPopover}
+  </header><main id="page-root"></main>`;
   const pageRoot = document.querySelector('#page-root');
   const navigate = async (routeKey, updateHash = true) => {
     const key = routes[routeKey] ? routeKey : 'living-room'; const route = routes[key];
@@ -137,12 +139,6 @@ function renderApp() {
     if (updateHash) history.replaceState(null, '', `#${key}`); window.scrollTo({ top: 0, behavior: 'instant' });
   };
   document.querySelectorAll('[data-route]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.route)));
-  // Nút kính lúp trên thanh đầu trang: mở Thư viện và đặt con trỏ vào ô tìm kiếm.
-  document.querySelector('[data-header-search]')?.addEventListener('click', async () => {
-    if (location.hash !== '#library') await navigate('library');
-    const input = document.querySelector('#library-search');
-    input?.focus(); input?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  });
   window.onhashchange = () => navigate(location.hash.slice(1), false);
   const toggle = document.querySelector('[data-account-toggle]'); const popover = document.querySelector('[data-account-popover]');
   // Giữ menu tài khoản mở (và thông báo) khi giao diện vẽ lại do danh sách tài khoản con cập nhật.
@@ -152,6 +148,7 @@ function renderApp() {
     if (!popover) return;
     popover.hidden = !accountMenuOpen;
     toggle?.setAttribute('aria-expanded', String(accountMenuOpen));
+    toggle?.classList.toggle('active', accountMenuOpen);
   };
   setAccountMenu(accountMenuOpen);
   const noticeTarget = document.querySelector('[data-managed-message]');
