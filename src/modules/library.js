@@ -2,7 +2,7 @@ import { libraryData } from './curriculum-store.js';
 import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { migrateLocalLibraryIfEmpty, subscribeSharedLibrary, updateDriveLinks, updateLecturerProfiles } from './cloud-store.js';
-import { SESSION_RESOURCES, SESSION_RESOURCE_LABELS, canUseLibraryResource, resourceDeniedMessage, sessionResourceKey, sessionSlug, visibleLibraryResources } from './library-resource-access.js';
+import { SESSION_RESOURCES, SESSION_RESOURCE_LABELS, canUseLibraryResource, resourceDeniedMessage, sessionResourceKey, sessionSlug } from './library-resource-access.js';
 import { MAX_LESSON_TITLE, PLAN_STATUS_LABELS, findLibraryCourse, formatSessionDate, isSameLecturer, lecturerSessions, planStatus, takeLibraryCourseRequest, withTitles } from './library-link.js';
 import { findAdminMemberUid, hidePlan, planKey, publishPlan, saveAdminPlanTitle, subscribeAdminPlans, subscribePublicPlans } from './lesson-plans.js';
 import { testAccountName } from './account-display.js';
@@ -226,14 +226,10 @@ function lecturerDriveList(course) {
   const links = driveLinks();
   const admin = isAdmin();
   const role = previewRole();
-  const visibleResources = visibleLibraryResources(role);
   const lecturers = effectiveLecturers(course);
   const legacyKey = courseDriveKey(course.id);
   const legacyUrl = links[legacyKey];
   const driveLogo = '<svg class="drive-logo" viewBox="0 0 24 22" aria-hidden="true"><path fill="#00ac47" d="M8.2 0h7.6L24 14.2h-7.7z"/><path fill="#ffba00" d="M24 14.2 20.2 22H4.4l3.8-7.8z"/><path fill="#4285f4" d="M0 14.2 8.2 0l3.8 6.6L4.4 22z"/></svg>';
-  const audioIcon = '<svg class="resource-icon audio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6m4-9v12m4-8v4m4-7v10m4-6v2"/></svg>';
-  const docsIcon = '<svg class="resource-icon docs-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v5h5M9 12h6M9 16h6"/></svg>';
-  const ankiIcon = '<span class="resource-icon anki-icon" aria-hidden="true">★</span>';
 
   const resourceItem = (name, iconMarkup, content = '') => content || `<span class="lecturer-resource-item is-disabled" aria-disabled="true" title="${name} chưa có dữ liệu">${iconMarkup}<span>${name}</span></span>`;
   const copyField = (kind, label, value, display = value) => value
@@ -262,10 +258,9 @@ function lecturerDriveList(course) {
       if (admin) return `<button type="button" class="lecturer-resource-item is-empty" data-resource-link="${key}" data-resource-label="${escapeAttribute(resourceLabel)}" aria-label="Thêm link ${name}">${iconMarkup}<span>${name === 'Sources' ? 'Drive' : name}</span></button>`;
       return resourceItem(name === 'Sources' ? 'Drive' : name, iconMarkup);
     };
-    // Ngang tên giảng viên: thư mục chính (Drive, Audio, Docs, Anki). Từng buổi bên dưới: link nhanh Slide/Photo/Audio/Doc/Anki.
-    const resourceStrip = `<div class="lecturer-resource-strip">${resourceItem('Drive', driveLogo, resourceControl('sources', 'Sources', driveLogo))}${visibleResources.includes('audio') ? resourceItem('Audio', audioIcon, resourceControl('audio', 'Audio', audioIcon)) : ''}${visibleResources.includes('docs') ? resourceItem('Docs', docsIcon, resourceControl('docs', 'Docs', docsIcon)) : ''}${visibleResources.includes('anki') ? resourceItem('Anki', ankiIcon, resourceControl('anki', 'Anki', ankiIcon)) : ''}</div>`;
-    const manageResources = admin ? `<button type="button" class="lecturer-drive-edit" data-manage-resources="${lecturer.id}" aria-label="Quản lý link tài nguyên">${icon('settings', 16)}</button>` : '';
-    return `<article class="lecturer-drive-row"><span class="lecturer-avatar">${escapeAttribute(lecturer.name.split(' ').at(-1)?.[0] || '?')}</span><div class="lecturer-copy-group">${copyField('name', 'tên giảng viên', lecturer.name)}${copyField('phone', 'số điện thoại', phoneCopy, formatLecturerPhone(phone))}${copyField('email', 'email', lecturer.email || '')}</div><div class="lecturer-drive-actions">${resourceStrip}${manageResources}</div><div class="lecturer-sessions" data-lecturer-sessions="${escapeAttribute(lecturer.id)}">${lecturerSessionList(course.id, lecturer, `${course.code} · ${course.name}`)}</div></article>`;
+    // Ngang tên giảng viên: chỉ thư mục Drive. Từng buổi bên dưới: link nhanh Slide/Photo/Audio/Doc/Anki.
+    const resourceStrip = `<div class="lecturer-resource-strip">${resourceItem('Drive', driveLogo, resourceControl('sources', 'Sources', driveLogo))}</div>`;
+    return `<article class="lecturer-drive-row"><span class="lecturer-avatar">${escapeAttribute(lecturer.name.split(' ').at(-1)?.[0] || '?')}</span><div class="lecturer-copy-group">${copyField('name', 'tên giảng viên', lecturer.name)}${copyField('phone', 'số điện thoại', phoneCopy, formatLecturerPhone(phone))}${copyField('email', 'email', lecturer.email || '')}</div><div class="lecturer-drive-actions">${resourceStrip}</div><div class="lecturer-sessions" data-lecturer-sessions="${escapeAttribute(lecturer.id)}">${lecturerSessionList(course.id, lecturer, `${course.code} · ${course.name}`)}</div></article>`;
   }).join('');
   const empty = '<div class="lecturer-drive-empty"><h3>Chưa cập nhật giảng viên</h3><p>Học phần này chưa có tên giảng viên trong dữ liệu.</p></div>';
   const legacy = admin && legacyUrl ? `<div class="legacy-drive"><span class="eyebrow ink">Liên kết học phần cũ</span><p>Link này chưa được gắn cho giảng viên cụ thể.</p><div><a class="outline-btn" href="${escapeAttribute(legacyUrl)}" target="_blank" rel="noopener noreferrer">Mở link cũ</a>${lecturers.length ? '<button class="primary-btn" type="button" data-transfer-legacy>Chuyển cho giảng viên</button>' : ''}</div></div>` : '';
@@ -274,26 +269,6 @@ function lecturerDriveList(course) {
       <header><div><h2 id="lecturer-drive-title">${escapeAttribute(course.name)}</h2></div><button type="button" data-close-drive aria-label="Đóng">×</button></header>
       <p class="lecturer-copy-toast" data-copy-toast role="status" aria-live="polite"></p>
       <div class="lecturer-drive-list">${lecturers.length ? lecturerRows : empty}</div>${legacy}${admin ? `<button type="button" class="lecturer-settings-btn" data-lecturer-settings aria-label="Cài đặt giảng viên" title="Cài đặt giảng viên">${icon('settings', 18)}</button>` : ''}
-    </section>
-  </div>`;
-}
-
-function lecturerResourceSettings(course, lecturer) {
-  const links = driveLinks();
-  const resources = [['sources', 'Sources'], ['audio', 'Audio'], ['docs', 'Docs'], ['anki', 'Anki']];
-  return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="resource-settings-title">
-    <section class="drive-editor-panel lecturer-drive-panel">
-      <header><div><h2 id="resource-settings-title">${escapeAttribute(lecturer.name)}</h2></div><button type="button" data-close-drive aria-label="Đóng">×</button></header>
-      <div class="lecturer-drive-list">${resources.map(([resource, name]) => {
-        const key = lecturerResourceKey(course.id, lecturer.id, resource);
-        // Anki: giảng viên đã có bộ thẻ thì mở Phòng học (học gộp mọi buổi); chưa có thì giữ link cũ như trước.
-      if (resource === 'anki' && canStudyAnki(role) && Object.values(ankiIndex).some(meta => meta.courseId === course.id && meta.lecturerId === lecturer.id && ankiDeckReady(meta, role))) {
-        return `<button type="button" class="lecturer-resource-item is-active" data-anki-study="${escapeAttribute(studyNodeForLecturer(course.id, lecturer.id))}" aria-label="Học Anki của ${escapeAttribute(lecturer.name)}">${iconMarkup}<span>Anki</span></button>`;
-      }
-      const legacyUrl = resource === 'sources' ? links[lecturerDriveKey(course.id, lecturer.id)] : '';
-        const url = links[key] || legacyUrl;
-        return `<button type="button" class="lecturer-drive-row" data-manage-resource="${key}" data-resource-label="${escapeAttribute(`${course.code} · ${course.name} · ${lecturer.name} · ${name}`)}" data-resource-url="${escapeAttribute(url || '')}"><span><strong>${name}</strong><small>${url ? 'Đã gắn link' : 'Chưa có link'}</small></span>${icon('chevron', 18)}</button>`;
-      }).join('')}</div>
     </section>
   </div>`;
 }
@@ -739,16 +714,6 @@ export function mountLibrary(root, account) {
       }, 2600);
     }));
     driveEditorRoot.querySelectorAll('[data-resource-link]').forEach(button => button.addEventListener('click', () => openDriveEditor(button.dataset.resourceLink, button.dataset.resourceLabel)));
-    driveEditorRoot.querySelectorAll('[data-manage-resources]').forEach(button => button.addEventListener('click', () => {
-      const lecturer = effectiveLecturers(course).find(item => item.id === button.dataset.manageResources);
-      if (!lecturer) return;
-      mountDriveModal(lecturerResourceSettings(course, lecturer));
-      driveEditorRoot.querySelectorAll('[data-manage-resource]').forEach(resourceButton => resourceButton.addEventListener('click', () => {
-        const { manageResource: key, resourceLabel: label, resourceUrl: url } = resourceButton.dataset;
-        if (url) openDriveManager(key, label, url);
-        else openDriveEditor(key, label);
-      }));
-    }));
     driveEditorRoot.querySelectorAll('[data-missing-drive]').forEach(button => button.addEventListener('click', () => mountDriveModal(driveNotice(button.dataset.missingDrive))));
     driveEditorRoot.querySelector('[data-lecturer-settings]')?.addEventListener('click', () => openLecturerSettings(course));
     driveEditorRoot.querySelector('[data-transfer-legacy]')?.addEventListener('click', () => {

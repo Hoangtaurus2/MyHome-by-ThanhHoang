@@ -265,7 +265,7 @@ function overviewView(role, now) {
 
 function ratingButtons(state, suggested = 0) {
   const labels = previewIntervals(state, Date.now());
-  return `<div class="study-ratings" role="group" aria-label="Đánh giá">${RATINGS.map(rating => `<button type="button" class="study-rating is-${rating.key}${suggested === rating.value ? ' is-suggested' : ''}" data-study-rate="${rating.value}" title="Ôn lại sau ${labels[rating.value]}"><span class="study-rating-main"><kbd>${rating.value}${rating.key === 'good' ? ' · Space' : ''}</kbd><span>${rating.label}</span></span><small>${labels[rating.value]}</small></button>`).join('')}</div>`;
+  return `<div class="study-ratings" role="group" aria-label="Đánh giá">${RATINGS.map(rating => `<button type="button" class="study-rating is-${rating.key}${suggested === rating.value ? ' is-suggested' : ''}" data-study-rate="${rating.value}" title="Ôn lại sau ${labels[rating.value]}"><span class="study-rating-main"><kbd>${rating.value}</kbd><span>${rating.label}</span></span><small>${labels[rating.value]}</small></button>`).join('')}</div>`;
 }
 
 function sessionCounts(session) {

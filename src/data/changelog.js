@@ -3,6 +3,22 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.9',
+    date: '2026-10-22',
+    title: 'Thư viện gọn hơn, icon buổi học to hơn',
+    status: 'dev',
+    changes: {
+      removed: [
+        'Đầu thẻ giảng viên trong Thư viện chỉ còn nút Drive (bỏ Audio, Docs, Anki và nút cài đặt bánh răng). Link Audio/Doc/Anki từng buổi vẫn ở bên dưới.',
+        'Nút đánh giá thẻ "3" không còn ghi chữ "Space" (phím Space vẫn chọn "Được").'
+      ],
+      improved: [
+        'Icon nhanh Slide/Photo/Audio/Doc/Anki của từng buổi học to gấp 1,5 lần.',
+        'Trên điện thoại, các buổi học cách nhau rộng hơn, icon nằm hàng riêng dưới tên buổi.'
+      ]
+    }
+  },
+  {
     version: '0.5.8',
     date: '2026-10-22',
     title: 'Mở trang nhanh hơn',

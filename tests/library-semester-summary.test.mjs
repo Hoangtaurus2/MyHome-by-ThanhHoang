@@ -32,7 +32,7 @@ assert.match(lecturerModal, /fill="#00ac47"/);
 assert.match(lecturerModal, /fill="#ffba00"/);
 assert.match(lecturerModal, /fill="#4285f4"/);
 // Ngang tên giảng viên: thư mục chính Drive/Audio/Docs/Anki; từng buổi: link nhanh Slide/Photo/Audio/Doc/Anki.
-assert.match(lecturerModal, /resourceItem\('Drive'[\s\S]*resourceItem\('Audio'[\s\S]*resourceItem\('Docs'[\s\S]*resourceItem\('Anki'/);
+assert.match(lecturerModal, /resourceItem\('Drive'/);
 assert.match(readFileSync(new URL('../src/modules/library.js', import.meta.url), 'utf8'), /SESSION_RESOURCES\.map/);
 assert.match(lecturerModal, /lecturerResourceKey/);
 assert.match(lecturerModal, /resourceControl\('sources'/);
@@ -40,14 +40,15 @@ assert.match(readFileSync(new URL('../src/modules/library.js', import.meta.url),
 assert.match(lecturerModal, /data-resource-link/);
 assert.match(lecturerModal, /if \(url\) return `<a class="lecturer-resource-item is-active"/);
 assert.match(lecturerModal, /target="_blank" rel="noopener noreferrer" aria-label="Mở \$\{name\}"/);
-assert.match(lecturerModal, /data-manage-resources/);
-assert.match(lecturerModal, /Quản lý link tài nguyên/);
+// Đầu thẻ giảng viên chỉ còn nút Drive: bỏ Audio/Docs/Anki và nút cài đặt bánh răng.
+assert.doesNotMatch(lecturerModal, /data-manage-resources/);
+assert.doesNotMatch(lecturerModal, /resourceItem\('(Audio|Docs|Anki)'/);
 assert.match(lecturerModal, /resourceItem\(name === 'Sources' \? 'Drive' : name/);
 assert.ok(!lecturerModal.includes("resourceItem('Test'"));
 assert.ok(!lecturerModal.includes("resourceItem('Exam'"));
-assert.match(lecturerModal, /class="resource-icon audio-icon"/);
-assert.match(lecturerModal, /class="resource-icon docs-icon"/);
-assert.match(lecturerModal, /class="resource-icon anki-icon"/);
+// Icon nhanh từng buổi to gấp 1,5 lần (30px -> 45px); điện thoại giãn khoảng cách giữa các buổi.
+assert.match(css, /\.session-resource \{[^}]*width: 45px; height: 45px;/);
+assert.match(css, /@media \(max-width: 640px\)[^@]*\.lecturer-session \{ padding: 12px 0; \}/);
 assert.match(lecturerModal, /aria-disabled="true"/);
 assert.ok(!lecturerModal.includes("icon('arrow', 16)"));
 assert.match(css, /\.lecturer-resource-strip\s*\{[^}]*grid-template-columns:\s*repeat\(4,/s);

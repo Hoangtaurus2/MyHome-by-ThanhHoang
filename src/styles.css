@@ -676,9 +676,9 @@ textarea.lecturer-session-title { display: block; resize: none; overflow: hidden
 .lecturer-session-text { white-space: pre-line; line-height: 1.45; }
 /* Tài nguyên từng buổi: Slide - Photo - Audio - Doc - Anki */
 .lecturer-session { grid-template-columns: 62px 86px minmax(0, 1fr) auto; }
-.session-resource-strip { display: flex; align-items: center; gap: 4px; padding-top: 1px; }
-.session-resource { --tone: #8a8c84; --soft: #f1f1ec; width: 30px; height: 30px; display: inline-grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 10px; background: var(--soft); color: var(--tone); cursor: pointer; transition: transform .18s ease, box-shadow .18s ease, filter .18s ease, opacity .18s ease; }
-.session-resource .session-icon { width: 19px; height: 19px; }
+.session-resource-strip { display: flex; align-items: center; gap: 6px; padding-top: 1px; }
+.session-resource { --tone: #8a8c84; --soft: #f1f1ec; width: 45px; height: 45px; display: inline-grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 14px; background: var(--soft); color: var(--tone); cursor: pointer; transition: transform .18s ease, box-shadow .18s ease, filter .18s ease, opacity .18s ease; }
+.session-resource .session-icon { width: 28px; height: 28px; }
 .session-resource.is-slide { --tone: #e8930c; --soft: #fff3da; }
 .session-resource.is-photo { --tone: #2e9d63; --soft: #e2f6ea; }
 .session-resource.is-audio { --tone: #8a5cf0; --soft: #f0eaff; }
@@ -714,7 +714,10 @@ textarea.lecturer-session-title { display: block; resize: none; overflow: hidden
 .lecturer-session-title.has-fallback::placeholder { color: var(--ink); font-style: normal; opacity: .75; }
 @media (max-width: 640px) {
   .lecturer-session { grid-template-columns: 54px 78px minmax(0, 1fr); }
-  .session-resource-strip { grid-column: 3; padding-top: 0; }
+  .session-resource-strip { grid-column: 1 / -1; flex-wrap: wrap; padding-top: 2px; }
+  .lecturer-session-list { gap: 0; }
+  .lecturer-session { padding: 12px 0; }
+  .lecturer-session + .lecturer-session { border-top: 1px dashed var(--line); }
 }
 
 /* Thông tin phiên bản trong menu tài khoản */
