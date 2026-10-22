@@ -51,9 +51,10 @@ assert.match(css, /\.session-resource \{[^}]*width: 45px; height: 45px;/);
 assert.match(css, /@media \(max-width: 640px\)[^@]*\.lecturer-session \{ padding: 12px 0; \}/);
 assert.match(lecturerModal, /aria-disabled="true"/);
 assert.ok(!lecturerModal.includes("icon('arrow', 16)"));
-assert.match(css, /\.lecturer-resource-strip\s*\{[^}]*grid-template-columns:\s*repeat\(4,/s);
+// Chỉ còn nút Drive, nằm cùng hàng với thông tin giảng viên (kể cả trên điện thoại).
+assert.match(css, /\.lecturer-resource-strip\s*\{[^}]*grid-template-columns:\s*minmax\(58px, auto\)/s);
 assert.match(css, /\.drive-logo, \.resource-icon\s*\{[^}]*width:\s*32px;[^}]*height:\s*32px;/s);
-assert.match(css, /@media \(max-width: 600px\)[\s\S]*?\.lecturer-resource-strip\s*\{[^}]*grid-template-columns:\s*repeat\(2,/s);
+assert.match(css, /@media \(max-width: 600px\)[\s\S]*?\.lecturer-drive-row \{[^}]*grid-template-columns: 38px minmax\(0, 1fr\) auto;/s);
 assert.match(librarySource, /navigator\.clipboard\.writeText/);
 assert.match(librarySource, /Đã copy/);
 assert.match(css, /\.lecturer-copy-field\s*\{[^}]*cursor:\s*default;/s);

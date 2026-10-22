@@ -381,7 +381,7 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
 .lecturer-copy-field[data-copy-kind="phone"], .lecturer-copy-field[data-copy-kind="email"] { color: var(--muted); font-size: 12px; }
 .lecturer-copy-field:hover, .lecturer-copy-field:focus-visible { transform: scale(1.04); background: var(--paper); outline: none; }
 .lecturer-drive-actions { display: flex; align-items: center; gap: 7px; padding-left: 16px; }
-.lecturer-resource-strip { display: grid; grid-template-columns: repeat(4, minmax(58px, 1fr)); align-items: center; gap: 7px; }
+.lecturer-resource-strip { display: grid; grid-template-columns: minmax(58px, auto); align-items: center; gap: 7px; }
 .lecturer-resource-item { min-width: 58px; min-height: 66px; padding: 7px 6px; display: grid; place-items: center; align-content: center; gap: 5px; border: 0; border-radius: 12px; color: var(--ink); background: transparent; font-size: 11px; font-weight: 600; line-height: 1; text-decoration: none; transition: transform .16s ease, background .16s ease, opacity .16s ease; }
 .lecturer-resource-item.is-active, .lecturer-resource-item.is-empty { cursor: pointer; }
 .lecturer-resource-item.is-active:hover, .lecturer-resource-item.is-empty:hover { background: var(--paper); transform: scale(1.06); }
@@ -604,10 +604,9 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
   .drive-editor { align-items: end; padding: 0; }
   .drive-editor-panel { width: 100%; padding: 22px 18px max(24px, env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; }
   .lecturer-drive-panel { max-height: 90vh; }
-  .lecturer-drive-row { min-height: 70px; padding: 11px 12px; grid-template-columns: 38px minmax(0, 1fr); gap: 10px; }
+  .lecturer-drive-row { min-height: 70px; padding: 11px 12px; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 10px; }
   .lecturer-drive-row .lecturer-avatar { width: 38px; height: 38px; }
-  .lecturer-drive-actions { grid-column: 2; padding: 9px 0 0; border-left: 0; border-top: 1px solid var(--line); }
-  .lecturer-resource-strip { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .lecturer-drive-actions { padding: 0; border-left: 0; }
   .lecturer-resource-item { min-height: 62px; }
   .lecturer-settings-btn { width: 44px; height: 44px; }
   .legacy-drive > div { flex-direction: column; }

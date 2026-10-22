@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.10',
+    date: '2026-10-22',
+    title: 'Nút Drive cùng hàng với giảng viên',
+    status: 'local',
+    changes: {
+      improved: ['Nút Drive nằm cùng hàng với tên, số điện thoại, email giảng viên, kể cả trên điện thoại và màn hình hẹp (không còn xuống hàng riêng).']
+    }
+  },
+  {
     version: '0.5.9',
     date: '2026-10-22',
     title: 'Thư viện gọn hơn, icon buổi học to hơn',
