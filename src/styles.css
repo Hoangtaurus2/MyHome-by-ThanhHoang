@@ -464,11 +464,10 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
 /* Phòng học: bộ thẻ sát đầu trang; khi học, nút Lại/Khó/Được/Dễ nằm sát đáy màn hình. */
 .page.study-room, .page.library { padding-top: 18px; }
 .page.library > .login-message:empty { min-height: 0; margin: 0; }
-.study-card-screen .study-card-footer { position: sticky; bottom: 0; z-index: 5; margin-top: 16px; padding: 12px 0 16px; background: linear-gradient(to top, var(--paper) 75%, transparent); }
+.study-card-screen .study-card-footer { position: sticky; bottom: 0; z-index: 5; margin-top: 16px; padding: 12px 0 max(10px, env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--paper) 75%, transparent); }
 .page.study-room.is-studying { padding-bottom: 0; }
-.study-card-screen { min-height: calc(100vh - 76px - 18px); display: flex; flex-direction: column; }
+.study-card-screen { min-height: calc(100vh - 76px - 18px); min-height: calc(100dvh - 76px - 18px); display: flex; flex-direction: column; }
 .study-card-screen .study-card-footer { margin-top: auto; }
-@media (max-width: 760px) { .study-card-screen .study-card-footer { bottom: 84px; } }
 .study-workspace { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(300px, .8fr); gap: 18px; align-items: start; }
 .study-deck-panel, .study-activity-panel { min-width: 0; border: 1px solid var(--line); border-radius: 22px; background: rgba(255,254,250,.72); overflow: hidden; }
 .study-deck-header, .study-deck-row { display: grid; grid-template-columns: minmax(220px, 1fr) 62px 72px 62px; align-items: center; column-gap: 8px; }
@@ -524,6 +523,7 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
   .login-story h1 { font-size: 52px; }
   .login-panel { min-height: auto; padding: 55px 28px 80px; }
   .app-header { height: 66px; }
+  .study-card-screen { min-height: calc(100dvh - 66px - 18px); }
   .page { width: min(100% - 32px, 720px); padding-top: 28px; padding-bottom: 40px; }
   .hero { min-height: 500px; }
   .overview-grid { grid-template-columns: 1fr; }
@@ -554,7 +554,7 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
   .login-panel { padding: 40px 18px 60px; }
   .login-options { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
   .preview-accounts button { min-height: 64px; }
-  .account-popover { position: fixed; top: 62px; right: 12px; left: 12px; width: auto; }
+  .account-popover { position: fixed; top: 70px; right: 12px; left: 12px; width: auto; max-height: calc(100dvh - 82px); transform: none; }
   .app-header { padding: 0 12px; }
   .app-header nav { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 4px; }
   .app-header nav button { height: 48px; flex-direction: column; justify-content: center; gap: 2px; padding: 0 4px; font-size: 11px; }
