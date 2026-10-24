@@ -1,7 +1,18 @@
 // Nhật ký phiên bản My Home — mới nhất ở đầu. Mỗi lần thêm/sửa tính năng, ghi thêm vào phiên bản đang phát triển.
-//   status: 'local' (đang thử ở máy), 'dev' (đã lên bản Dev), 'production' (đã phát hành chính thức).
+//   status: 'released' (đang thử ở máy), 'dev' (đã lên bản Dev), 'production' (đã phát hành chính thức).
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
+  {
+    version: '0.5.15',
+    date: '2026-10-24',
+    title: 'Danh sách buổi học gọn hơn',
+    status: 'released',
+    changes: {
+      improved: [
+        'Bỏ khung viền quanh từng bài giảng và ô tên bài, chỉ giữ một khung cho mỗi buổi học cho đỡ rối mắt. Ô tên bài chỉ hiện viền khi rê chuột hoặc đang gõ.'
+      ]
+    }
+  },
   {
     version: '0.5.14',
     date: '2026-10-24',
