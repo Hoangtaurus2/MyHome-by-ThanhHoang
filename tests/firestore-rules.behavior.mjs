@@ -110,6 +110,12 @@ try {
   await assertFails(setDoc(doc(auth('member-1'), 'shared/lessonPlans'), { plans: {} }));
   await assertFails(getDoc(doc(auth('member-1'), 'shared/lessonPlansAdmin')));
   await assertFails(getDoc(doc(guest(), 'shared/lessonPlansAdmin')));
+  // Đề xuất đổi tag buổi học: Mod gửi, Admin duyệt; Member/User/Guest không đọc, không ghi.
+  await assertSucceeds(setDoc(doc(auth('mod-1'), 'shared/lessonTagProposals'), { plans: { p: { k: { tag: 'practical' } } } }));
+  await assertSucceeds(getDoc(doc(auth('mod-1'), 'shared/lessonTagProposals')));
+  await assertFails(setDoc(doc(auth('member-1'), 'shared/lessonTagProposals'), { plans: {} }));
+  await assertFails(getDoc(doc(auth('user-active'), 'shared/lessonTagProposals')));
+  await assertFails(getDoc(doc(guest(), 'shared/lessonTagProposals')));
 
   await seed('users/user-1', profile('user-1'));
   await assertFails(setDoc(doc(auth('user-1'), 'resourceSubmissions/user-no-grant'), submission('user-1')));

@@ -35,6 +35,7 @@ export function mergePlans(existing = {}, incoming = {}) {
     const current = isObject(next[key]) ? next[key] : {};
     next[key] = { ...current, ...plan };
     if (isObject(current.titles) || isObject(plan.titles)) next[key].titles = { ...(current.titles || {}), ...(plan.titles || {}) };
+    if (isObject(current.tags) || isObject(plan.tags)) next[key].tags = { ...(current.tags || {}), ...(plan.tags || {}) };
   }
   return next;
 }

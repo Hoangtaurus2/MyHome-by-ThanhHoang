@@ -346,6 +346,8 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
 .semester-course-lecturer-row small { min-width: 0; color: inherit; font-size: inherit; line-height: inherit; white-space: normal; overflow-wrap: anywhere; }
 .course-credit { align-self: end; justify-self: end; color: var(--ink); font-family: inherit; font-size: calc(14px * 2 / 3); font-weight: 600; line-height: 1.45; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .drive-editor { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 24px; background: rgba(27,28,24,.55); backdrop-filter: blur(9px); }
+/* Cửa sổ con nổi trên danh sách giảng viên */
+.drive-editor.is-stacked { z-index: 95; background: rgba(27,28,24,.35); backdrop-filter: blur(3px); }
 .drive-editor-panel { width: min(570px, 100%); padding: 25px; border: 1px solid rgba(255,255,255,.45); border-radius: 22px; background: var(--paper); box-shadow: 0 30px 100px rgba(0,0,0,.25); }
 .drive-editor-panel header { display: flex; justify-content: space-between; gap: 20px; }
 .drive-editor-panel header h2 { margin: 5px 0 6px; font-size: 30px; }
@@ -707,6 +709,57 @@ textarea.lecturer-session-title { display: block; resize: none; overflow: hidden
   .lecturer-session-list { gap: 0; }
   .lecturer-session { padding: 12px 0; }
   .lecturer-session + .lecturer-session { border-top: 1px dashed var(--line); }
+}
+
+/* Buổi học dạng khối: số buổi + ngày + tag bên trái; mỗi bài giảng (mỗi dòng tên bài) một hàng tài nguyên bên phải. */
+.lecturer-session-list { gap: 8px; }
+.lecturer-session { grid-template-columns: 150px minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.lecturer-session.is-tag-suspended { background: #faf9f6; border-style: dashed; }
+.lecturer-session.is-tag-suspended .lecturer-session-text, .lecturer-session.is-tag-suspended .lecturer-session-date { color: var(--muted); }
+.lecturer-session-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-top: 4px; }
+.lecturer-session-meta .lecturer-session-number, .lecturer-session-meta .lecturer-session-date { padding-top: 0; }
+.lecturer-session-number:empty { display: none; }
+.lecturer-session-lessons { display: grid; gap: 6px; min-width: 0; }
+/* Mỗi bài giảng là một ô riêng, có hàng tài nguyên riêng */
+.session-lesson { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 45px; padding: 5px 6px 5px 4px; border: 1px solid var(--line); border-radius: 13px; background: #fcfcf9; }
+.session-lesson.is-editing { background: #fff; }
+.lesson-input { height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+.lesson-input:hover { background: #fff; }
+.session-tag-line { display: inline-flex; align-items: center; gap: 6px; }
+.session-gear { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--muted); cursor: pointer; }
+.session-gear:hover, .session-gear.is-open { color: var(--ink); border-color: #b9cdb0; background: #f6f8f3; }
+.session-menu-action { padding: 8px 10px; border: 0; border-radius: 8px; background: #f3f4ef; color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.session-menu-action:hover { background: #e9ede3; }
+.session-menu-label { margin-top: 4px; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.session-tag-options { display: flex; flex-wrap: wrap; gap: 5px; max-width: 230px; }
+.session-plan-btn { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.session-plan-btn:hover { background: #f3f4ef; }
+.session-plan-btn.is-primary { border-color: #6f8069; background: #6f8069; color: #fff; }
+.session-plan-btn.is-primary:hover { background: #5e6e58; }
+.session-plan-tools { display: flex; gap: 6px; }
+.session-tag-wrap { position: relative; display: inline-flex; }
+.session-tag { --tag: #6f7a66; --tag-soft: #eef1ea; display: inline-flex; align-items: center; padding: 2px 9px; border: 1px solid transparent; border-radius: 999px; background: var(--tag-soft); color: var(--tag); font: inherit; font-size: 11.5px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+button.session-tag { cursor: pointer; }
+button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, transparent); }
+.session-tag.is-theory { --tag: #4f6f9a; --tag-soft: #e8eff8; }
+.session-tag.is-practical { --tag: #3f8a52; --tag-soft: #e3f3e7; }
+.session-tag.is-online { --tag: #2e8ea6; --tag-soft: #e0f3f7; }
+.session-tag.is-test { --tag: #b0700f; --tag-soft: #fcf0d9; }
+.session-tag.is-exam { --tag: #b8433b; --tag-soft: #fbe6e3; }
+.session-tag.is-suspended { --tag: #8a8c84; --tag-soft: #f0f0ea; }
+.session-tag-menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 6; display: grid; gap: 6px; min-width: 210px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 10px 28px rgba(45,45,39,.14); }
+.session-tag-menu .session-tag { justify-content: flex-start; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+.session-tag-menu .session-tag.is-current { border-color: var(--tag); }
+.session-tag-auto { padding: 6px 10px; border: 0; border-top: 1px dashed var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.session-tag-proposal { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 11.5px; color: #9a7413; }
+.session-tag-proposal button { width: 22px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: #fff; font: inherit; font-size: 12px; cursor: pointer; }
+.session-tag-proposal .is-approve { color: #3f8a52; }
+.session-tag-proposal .is-reject { color: #b8433b; }
+@media (max-width: 640px) {
+  .lecturer-session { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px; }
+  .lecturer-session + .lecturer-session { border-top: 1px solid var(--line); }
+  .session-lesson { grid-template-columns: minmax(0, 1fr); }
+  .session-lesson .session-resource-strip { grid-column: auto; }
 }
 
 /* Thông tin phiên bản trong menu tài khoản */

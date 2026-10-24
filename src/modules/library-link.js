@@ -25,19 +25,34 @@ export const cleanLessonTitle = value => String(value || '').replace(/\r\n?/g, '
   .map(line => line.replace(/[^\S\n]+/g, ' ').trim()).filter(Boolean).join('\n').slice(0, MAX_LESSON_TITLE);
 export const formatSessionDate = iso => { const [y, m, d] = String(iso || '').split('-'); return d && m && y ? `${d}.${m}.${y}` : ''; };
 
-// Danh sách buổi học của một giảng viên trong một học phần (lấy từ lịch HIU riêng),
-// đánh số theo thứ tự thời gian, bỏ buổi tạm ngưng và buổi thi — giống số (y) ở Phòng khách.
+// Tag của buổi học (hiện dưới số buổi). Tự động theo lịch HIU; Admin sửa thì bản của Admin luôn được ưu tiên.
+//   Lịch HIU chỉ có buổi Thi; "Kiểm tra" (thầy cô tự kiểm tra) do Admin tự gắn.
+export const SESSION_TAGS = { theory: 'Lý thuyết', practical: 'Thực hành', online: 'Trực tuyến', test: 'Kiểm tra', exam: 'Thi', suspended: 'Tạm ngưng' };
+export const SESSION_TAG_ORDER = ['theory', 'practical', 'online', 'test', 'exam', 'suspended'];
+export const isSessionTag = tag => Object.hasOwn(SESSION_TAGS, String(tag || ''));
+export const autoSessionTag = item => item?.cancelled ? 'suspended' : item?.type === 'exam' ? 'exam' : ['practical', 'online'].includes(item?.type) ? item.type : 'theory';
+// Đánh số buổi theo thứ tự thời gian; buổi Tạm ngưng không có số (để số buổi khớp với lịch học thật).
+export const numberSessions = sessions => { let count = 0; return (sessions || []).map(item => ({ ...item, number: item.tag === 'suspended' ? null : ++count })); };
+// Áp tag Admin đã sửa (overrides theo khoá buổi) rồi đánh số lại.
+export const withTags = (sessions, overrides = {}) => numberSessions((sessions || []).map(item => ({ ...item, tag: isSessionTag(overrides?.[item.key]) ? overrides[item.key] : isSessionTag(item.tag) ? item.tag : autoSessionTag(item) })));
+export const sessionLabel = item => item?.number ? `Buổi ${item.number}` : 'Buổi tạm ngưng';
+
+// Danh sách buổi học của một giảng viên trong một học phần (lấy từ lịch HIU riêng), theo thứ tự thời gian.
+// Gồm cả buổi Thi và Tạm ngưng (có tag); buổi Tạm ngưng không đánh số.
 export function lecturerSessions(lessons, semesters, courseId, lecturerName) {
   const courseOf = new Map();
   const matchesCourse = subject => {
     if (!courseOf.has(subject)) courseOf.set(subject, findLibraryCourse(semesters, subject)?.course.id || '');
     return courseOf.get(subject) === courseId;
   };
-  return (lessons || [])
-    .filter(item => item && !item.cancelled && item.type !== 'exam' && isSameLecturer(lecturerName, item.teacher) && matchesCourse(item.subject))
+  return numberSessions((lessons || [])
+    .filter(item => item && isSameLecturer(lecturerName, item.teacher) && matchesCourse(item.subject))
     .sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`))
-    .map((item, index) => ({ ...item, number: index + 1, key: lessonTitleKey(item) }));
+    .map(item => ({ ...item, key: lessonTitleKey(item), tag: autoSessionTag(item) })));
 }
+
+// Mỗi dòng tên bài giảng là một bài, mỗi bài một hàng tài nguyên riêng. Chưa có tên thì vẫn có một hàng.
+export const lessonLines = title => { const lines = cleanLessonTitle(title).split('\n').filter(Boolean); return lines.length ? lines : ['']; };
 
 // Ghép tên bài giảng vào danh sách buổi.
 export const withTitles = (sessions, titles = {}) => (sessions || []).map(item => ({ ...item, title: titles[item.key] || '' }));
@@ -45,7 +60,7 @@ export const withTitles = (sessions, titles = {}) => (sessions || []).map(item =
 // Trạng thái hiển thị cho Admin: nháp / đã đăng / đã đăng nhưng có thay đổi / đã ẩn.
 export function planStatus(adminPlan, publicPlan, sessions) {
   if (!publicPlan) return adminPlan?.status === 'hidden' ? 'hidden' : 'draft';
-  const shape = list => JSON.stringify((list || []).map(item => [item.key, item.title || '']));
+  const shape = list => JSON.stringify((list || []).map(item => [item.key, item.title || '', item.tag || '', item.number ?? '']));
   return shape(publicPlan.sessions) === shape(sessions) ? 'published' : 'changed';
 }
 export const PLAN_STATUS_LABELS = { draft: 'Bản nháp', published: 'Đã đăng', changed: 'Có thay đổi chưa đăng', hidden: 'Đã ẩn' };

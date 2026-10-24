@@ -302,6 +302,10 @@ service cloud.firestore {
     match /shared/lessonPlansAdmin {
       allow read, write: if isAdmin();
     }
+    // Mod đề xuất đổi tag buổi học (Lý thuyết, Thực hành, …); chỉ có hiệu lực khi Admin duyệt.
+    match /shared/lessonTagProposals {
+      allow read, write: if isAdmin() || isMod();
+    }
 
     match /shared/libraryMember {
       allow read: if isActive();

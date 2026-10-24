@@ -16,7 +16,11 @@ export const SESSION_RESOURCES = ['slide', 'photo', 'audio', 'docs', 'anki'];
 export const SESSION_RESOURCE_LABELS = { slide: 'Slide', photo: 'Photo', audio: 'Audio', docs: 'Doc', anki: 'Anki' };
 // Link tài nguyên của một buổi: khoá theo ngày + giờ bắt đầu của buổi (ví dụ 20260922-0730).
 export const sessionSlug = item => `${String(item?.date || '').replace(/-/g, '')}-${String(item?.start || '').replace(/\D/g, '')}`;
-export const sessionResourceKey = (courseId, lecturerId, item, resource) => `course:${courseId}:lecturer:${lecturerId}:session:${sessionSlug(item)}:resource:${resource}`;
+// Một buổi có thể có nhiều bài giảng (mỗi dòng tên bài là một bài), mỗi bài một bộ tài nguyên riêng.
+//   Bài đầu tiên (lessonIndex = 0) dùng đúng khoá cũ → link và bộ thẻ đã có vẫn giữ nguyên.
+//   Bài thứ 2 trở đi thêm ":lesson:N" (N = 2, 3, …) trước ":resource:" nên phân quyền Audio/Docs/Anki không đổi.
+export const lessonSlug = (item, lessonIndex = 0) => lessonIndex > 0 ? `${sessionSlug(item)}-b${lessonIndex + 1}` : sessionSlug(item);
+export const sessionResourceKey = (courseId, lecturerId, item, resource, lessonIndex = 0) => `course:${courseId}:lecturer:${lecturerId}:session:${sessionSlug(item)}${lessonIndex > 0 ? `:lesson:${lessonIndex + 1}` : ''}:resource:${resource}`;
 const MEMBER_RESOURCES = ['audio', 'docs', 'anki'];
 const FULL_ACCESS_ROLES = ['admin', 'mod', 'member', 'user'];
 

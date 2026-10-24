@@ -181,14 +181,14 @@ const lessonKey = item => `${item.date}|${item.start}|${item.subject}|${item.roo
 const normalizeName = value => String(value || '').trim().toLocaleLowerCase('vi');
 
 // Số thứ tự buổi học: course = buổi thứ mấy của học phần, teacher = buổi thứ mấy của giảng viên đó trong học phần.
-// Không tính buổi tạm ngưng và buổi thi.
+// Không tính buổi tạm ngưng; buổi thi vẫn đếm (khớp với "Buổi N" trong Thư viện).
 export function lessonOrdinals(lessons) {
   const ordinals = new Map();
   const courseCount = new Map();
   const teacherCount = new Map();
   const ordered = [...(lessons || [])].sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`));
   for (const item of ordered) {
-    if (item.cancelled || item.type === 'exam') continue;
+    if (item.cancelled) continue;
     const course = normalizeName(item.subject);
     const teacher = `${course}|${normalizeName(item.teacher)}`;
     courseCount.set(course, (courseCount.get(course) || 0) + 1);

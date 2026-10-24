@@ -9,6 +9,7 @@ assert.deepEqual(mergeEvents([{ id: '1', date: '2026-10-20', title: 'A' }], [{ i
 assert.deepEqual(mergePlans({ p: { status: 'published', titles: { k1: 'Bụng', k2: 'Gối' } } }, { p: { titles: { k2: 'Gối mới', k3: 'Bàn chân' } }, q: { status: 'draft' } }), {
   p: { status: 'published', titles: { k1: 'Bụng', k2: 'Gối mới', k3: 'Bàn chân' } }, q: { status: 'draft' }
 });
+assert.deepEqual(mergePlans({ p: { tags: { k1: 'practical' } } }, { p: { tags: { k2: 'test' } } }).p.tags, { k1: 'practical', k2: 'test' }, 'Gộp tag buổi học, không xoá tag đã có');
 const lesson = (date, start, subject) => ({ date, start, subject, room: 'A', teacher: 'T' });
 assert.deepEqual(mergeLessons([lesson('2026-10-01', '07:00', 'X')], [lesson('2026-09-01', '07:00', 'Y'), lesson('2026-10-01', '07:00', 'X')]).map(item => item.date), ['2026-09-01', '2026-10-01']);
 assert.deepEqual(mergeTitles({ a: 'Cũ' }, { a: 'Mới', b: ' ', c: 'Thêm' }), { a: 'Mới', c: 'Thêm' });

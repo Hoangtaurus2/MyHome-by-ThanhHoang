@@ -145,7 +145,7 @@ assert.deepEqual(mergeTimetable(saved, [], '2026-10-12').map(item => item.subjec
 console.log('PASS merge timetable');
 assert.match(living, /await timetableLoaded;\s*const merged = mergeTimetable\(view\.lessons/);
 console.log('PASS wait for saved timetable before merge');
-// Số thứ tự buổi (x) theo học phần và (y) theo giảng viên; bỏ qua tạm ngưng và thi
+// Số thứ tự buổi (x) theo học phần và (y) theo giảng viên; bỏ qua tạm ngưng, buổi thi vẫn đếm (khớp Thư viện)
 import { LESSON_TYPE_LABELS, lessonOrdinals } from '../src/modules/calendar-data.js';
 assert.equal(LESSON_TYPE_LABELS.online, 'Trực tuyến');
 const sample2 = [
@@ -159,7 +159,8 @@ const ord = lessonOrdinals(sample2);
 assert.deepEqual(ord.get(sample2[3]), { course: 3, teacher: 2 });
 assert.deepEqual(ord.get(sample2[0]), { course: 1, teacher: 1 });
 assert.equal(ord.get(sample2[2]), null);
-assert.equal(ord.get(sample2[4]), null);
+assert.deepEqual(ord.get(sample2[4]), { course: 4, teacher: 0 }, 'Buổi thi được đếm; không có giảng viên thì không có số (y)');
+assert.deepEqual(lessonOrdinals([{ ...sample2[1], date: '2026-10-01', type: 'exam' }, sample2[3]]).get(sample2[3]), { course: 2, teacher: 2 }, 'Buổi thi có giảng viên làm số buổi sau tăng lên, giống Thư viện');
 assert.doesNotMatch(living, /\.join\(' · '\)/, 'bỏ dấu chấm ngăn cách');
 console.log('PASS lesson ordinals');
 // Chấm theo ca + màu theo loại

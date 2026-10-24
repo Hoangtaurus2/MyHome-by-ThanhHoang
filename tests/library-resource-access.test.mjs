@@ -77,3 +77,21 @@ assert.equal(isMember(sessionKey), true, 'Audio của buổi học chỉ dành c
 assert.equal(isMember(sessionResourceKey('rh3002', 'gv-1', { date: '2026-09-22', start: '07:30' }, 'slide')), false);
 assert.equal(isPublicDriveLinkKey(sessionKey), false);
 console.log('PASS session resource links');
+
+{
+  const { sessionResourceKey, lessonSlug, isMemberResourceKey, splitLibraryLinks } = await import('../src/modules/library-resource-access.js');
+  const item = { date: '2026-10-23', start: '07:30' };
+  // Bài đầu tiên giữ đúng khoá cũ để link đã có không mất.
+  assert.equal(sessionResourceKey('gpcn', 'gv1', item, 'slide'), 'course:gpcn:lecturer:gv1:session:20261023-0730:resource:slide');
+  assert.equal(sessionResourceKey('gpcn', 'gv1', item, 'slide', 0), 'course:gpcn:lecturer:gv1:session:20261023-0730:resource:slide');
+  assert.equal(sessionResourceKey('gpcn', 'gv1', item, 'audio', 1), 'course:gpcn:lecturer:gv1:session:20261023-0730:lesson:2:resource:audio');
+  assert.equal(lessonSlug(item), '20261023-0730');
+  assert.equal(lessonSlug(item, 2), '20261023-0730-b3');
+  // Phân quyền Audio/Docs/Anki không đổi với bài thứ 2 trở đi.
+  assert.equal(isMemberResourceKey(sessionResourceKey('gpcn', 'gv1', item, 'docs', 1)), true);
+  assert.equal(isMemberResourceKey(sessionResourceKey('gpcn', 'gv1', item, 'slide', 1)), false);
+  const split = splitLibraryLinks({ [sessionResourceKey('c', 'g', item, 'audio', 2)]: 'a', [sessionResourceKey('c', 'g', item, 'photo', 2)]: 'p' });
+  assert.equal(Object.keys(split.memberLinks).length, 1);
+  assert.equal(Object.keys(split.privateLinks).length, 1);
+  console.log('PASS resource keys per lesson');
+}

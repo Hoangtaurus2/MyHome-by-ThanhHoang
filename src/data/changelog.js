@@ -3,6 +3,26 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.14',
+    date: '2026-10-24',
+    title: 'Buổi học có tag, mỗi bài giảng một hàng tài nguyên',
+    status: 'released',
+    changes: {
+      added: [
+        'Mỗi buổi học có tag ngay dưới số buổi: Lý thuyết, Thực hành, Trực tuyến, Kiểm tra, Thi, Tạm ngưng. Tag tự lấy theo lịch HIU; bản Admin sửa luôn được ưu tiên.',
+        'Bánh răng riêng cho từng buổi, cạnh tag (chỉ Admin và Mod thấy): Admin sửa tên bài giảng và đổi tag của buổi đó; Mod đề xuất đổi tag, Admin Duyệt hoặc Từ chối ngay trong buổi.',
+        'Một buổi học nhiều bài giảng: mỗi bài là một ô riêng có hàng Slide · Photo · Audio · Doc · Anki riêng. Đang sửa tên bài, bấm Enter ở ô cuối để mở ô bài mới. Link và bộ thẻ đã có vẫn nằm ở bài đầu tiên.',
+        'Nút Đăng công khai / Ẩn khỏi công khai nằm ngay cạnh trạng thái danh sách, thay cho bánh răng chung.'
+      ],
+      improved: [
+        'Danh sách buổi học hiện thành từng khối riêng cho dễ nhìn. Buổi Thi và Kiểm tra cũng gắn được tài liệu ôn tập.',
+        'Buổi Tạm ngưng vẫn hiện nhưng không đánh số, để số buổi khớp với lịch học thật.',
+        'Số buổi ở Phòng khách đếm cả buổi thi giống Thư viện, nên số buổi hai nơi khớp nhau.',
+        'Trong cửa sổ giảng viên, bấm vào tài nguyên để sửa link rồi đóng (Hủy, ×, phím Esc hoặc bấm ra ngoài) thì quay lại đúng chỗ đang xem, không văng ra Thư viện.'
+      ]
+    }
+  },
+  {
     version: '0.5.13',
     date: '2026-10-22',
     title: 'Đăng kí là dùng ngay',
