@@ -6,6 +6,7 @@ import { icon } from '../components/icons.js';
 import { listDeckHistory, loadDeckForEdit, loadTemplates, restoreDeckVersion, saveDeck, saveTemplates, uploadImage } from './anki-store.js';
 import { compressImage } from './anki-image.js';
 import { escapeText, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
+import { attachRichFields, formatToolbar } from './anki-format.js';
 
 const TYPE_SHORT = { mcq: 'TN', flip: 'Lật', occlusion: 'Ảnh' };
 const MIN_MASK = 1.5;
@@ -43,11 +44,11 @@ function cardForm(card, selectedMask, menu = '', { saved = false, canDelete = fa
   const head = `<div class="anki-form-type"><span class="anki-type-dot is-${card.type}">${TYPE_SHORT[card.type]}</span><strong>${CARD_TYPE_LABELS[card.type]}</strong><div class="anki-template-wrap"><button type="button" class="outline-btn anki-template-btn" data-template-open aria-haspopup="menu" aria-expanded="${menu ? 'true' : 'false'}">Mẫu</button>${menu}</div></div>`;
   let body = '';
   if (card.type === 'mcq') {
-    body = `<label class="anki-field is-grow"><span class="anki-field-label">Câu hỏi</span><textarea name="question" rows="3" maxlength="2000">${escapeText(card.question)}</textarea></label>
+    body = `<label class="anki-field is-grow"><span class="anki-field-head"><span class="anki-field-label">Câu hỏi</span>${formatToolbar()}</span><textarea name="question" rows="3" maxlength="2000" data-rich>${escapeText(card.question)}</textarea></label>
       ${imageField('image', card.image, 'Ảnh kèm câu hỏi (tuỳ chọn)')}
       <fieldset class="anki-choices"><legend class="anki-field-label">5 lựa chọn · chọn đáp án đúng</legend>${Array.from({ length: MCQ_CHOICES }, (_, index) => `<label class="anki-choice-row${card.correct === index ? ' is-correct' : ''}"><input type="radio" name="correct" value="${index}"${card.correct === index ? ' checked' : ''} aria-label="Đáp án đúng là ${CHOICE_LETTERS[index]}"><b>${CHOICE_LETTERS[index]}</b><input type="text" name="choice-${index}" maxlength="500" value="${escapeText(card.choices[index])}" aria-label="Lựa chọn ${CHOICE_LETTERS[index]}"></label>`).join('')}</fieldset>
       <label class="anki-check"><input type="checkbox" name="keepOrder"${card.keepOrder ? ' checked' : ''}> Giữ nguyên thứ tự A–E khi học (ví dụ có lựa chọn "Tất cả đều đúng")</label>
-      <label class="anki-field"><span class="anki-field-label">Giải thích (tuỳ chọn)</span><textarea name="explanation" rows="2" maxlength="2000">${escapeText(card.explanation)}</textarea></label>`;
+      <label class="anki-field"><span class="anki-field-head"><span class="anki-field-label">Giải thích (tuỳ chọn)</span>${formatToolbar()}</span><textarea name="explanation" rows="2" maxlength="2000" data-rich>${escapeText(card.explanation)}</textarea></label>`;
   } else if (card.type === 'occlusion') {
     body = `<label class="anki-field"><span class="anki-field-label">Tên ảnh (tuỳ chọn)</span><input type="text" name="title" maxlength="300" value="${escapeText(card.title)}" placeholder="Ví dụ: Xương vai mặt trước"></label>
       ${card.image ? `<p class="anki-hint">Kéo chuột (hoặc ngón tay) trên ảnh để vẽ ô che. Kéo ô để dời, kéo góc dưới phải để chỉnh cỡ.</p>${occlusionStage(card, { editing: true, selected: selectedMask })}` : ''}
@@ -55,9 +56,9 @@ function cardForm(card, selectedMask, menu = '', { saved = false, canDelete = fa
       ${card.masks.length ? `<ol class="occ-mask-list">${card.masks.map((mask, index) => `<li class="${mask.id === selectedMask ? 'is-selected' : ''}" data-mask-row="${mask.id}"><b>${index + 1}</b><input type="text" data-mask-label="${mask.id}" maxlength="200" value="${escapeText(mask.label)}" placeholder="Đáp án ô ${index + 1}" aria-label="Đáp án ô ${index + 1}"><button type="button" class="anki-link-btn" data-mask-remove="${mask.id}" aria-label="Xoá ô ${index + 1}">Xoá</button></li>`).join('')}</ol>` : ''}
       <label class="anki-field"><span class="anki-field-label">Khi học</span><select name="mode"><option value="all"${card.mode === 'all' ? ' selected' : ''}>Che hết, hỏi từng ô</option><option value="one"${card.mode === 'one' ? ' selected' : ''}>Chỉ che ô đang hỏi</option></select></label>`;
   } else {
-    body = `<label class="anki-field is-grow"><span class="anki-field-label">Mặt trước</span><textarea name="front" rows="3" maxlength="2000">${escapeText(card.front)}</textarea></label>
+    body = `<label class="anki-field is-grow"><span class="anki-field-head"><span class="anki-field-label">Mặt trước</span>${formatToolbar()}</span><textarea name="front" rows="3" maxlength="2000" data-rich>${escapeText(card.front)}</textarea></label>
       ${imageField('frontImage', card.frontImage, 'Ảnh mặt trước (tuỳ chọn)')}
-      <label class="anki-field is-grow"><span class="anki-field-label">Mặt sau</span><textarea name="back" rows="3" maxlength="2000">${escapeText(card.back)}</textarea></label>
+      <label class="anki-field is-grow"><span class="anki-field-head"><span class="anki-field-label">Mặt sau</span>${formatToolbar()}</span><textarea name="back" rows="3" maxlength="2000" data-rich>${escapeText(card.back)}</textarea></label>
       ${imageField('backImage', card.backImage, 'Ảnh mặt sau (tuỳ chọn)')}
       <label class="anki-check"><input type="checkbox" name="reverse"${card.reverse ? ' checked' : ''}> Tạo thêm thẻ đảo chiều (hỏi mặt sau, trả lời mặt trước)</label>`;
   }
@@ -522,6 +523,7 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
       state.draft.masks = state.draft.masks.filter(mask => mask.id !== state.mask); state.mask = ''; state.dirty = true; draw();
     }
   };
+  attachRichFields(panel);
   document.addEventListener('paste', onPaste);
   document.addEventListener('keydown', onKey);
   root.addEventListener('click', event => { if (event.target === root) close(); });

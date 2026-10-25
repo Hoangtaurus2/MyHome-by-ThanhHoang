@@ -914,6 +914,8 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .anki-template-save:hover { background: #fbf1ec; }
 .anki-field { display: grid; gap: 6px; }
 .anki-field-label { color: var(--ink); font-size: 12px; font-weight: 700; }
+.anki-field-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.anki-field textarea { tab-size: 4; }
 .anki-field textarea, .anki-field input, .anki-field select, .anki-choice-row input[type="text"], .occ-mask-list input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; line-height: 1.45; resize: vertical; }
 .anki-field textarea:focus, .anki-field input:focus, .anki-field select:focus, .anki-choice-row input[type="text"]:focus, .occ-mask-list input:focus { outline: 2px solid color-mix(in srgb, #ec5b84 40%, transparent); outline-offset: 0; }
 .anki-image-field { display: grid; gap: 8px; }
@@ -983,8 +985,11 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .study-edit-actions { display: flex; align-items: center; gap: 6px; }
 .study-edit { display: grid; gap: 12px; font-size: 14px; }
 .study-edit label { display: grid; gap: 5px; }
-.study-edit label > span { color: var(--muted); font-size: 12px; font-weight: 700; }
+.study-edit label > span:not(.rich-toolbar) { color: var(--muted); font-size: 12px; font-weight: 700; }
 .study-edit textarea, .study-edit input, .study-edit select { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); font: inherit; font-size: 15px; line-height: 1.5; resize: vertical; }
+.study-edit textarea { min-height: 120px; max-height: 70vh; padding: 12px 14px; font-size: 16px; line-height: 1.55; tab-size: 4; }
+.study-card-screen.is-editing { max-width: 960px; }
+.study-card-screen.is-editing .study-card { padding: 22px 24px; }
 .study-proposals { max-width: 900px; margin: 24px auto 0; padding: 22px; border: 1px solid #e6bfae; border-radius: 18px; background: #fbf1ec; }
 .study-proposals h2 { margin: 0 0 4px; font-size: 20px; }
 .study-proposals > p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
@@ -1000,7 +1005,17 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .study-card-counts { display: flex; gap: 14px; font-size: 14px; }
 .study-card-counts .study-count { font-size: 15px; }
 .study-card { padding: 28px; border: 1px solid var(--line); border-radius: 22px; background: #fffefa; box-shadow: 0 10px 30px rgba(45,45,39,.06); text-align: left; font-size: 18px; line-height: 1.55; }
-.study-question { white-space: normal; overflow-wrap: anywhere; }
+.study-question { overflow-wrap: anywhere; }
+/* Chữ trong thẻ: giữ xuống dòng, khoảng trắng, Tab như lúc gõ; mặc định căn trái. */
+.rich-text { white-space: pre-wrap; tab-size: 4; text-align: left; }
+.rich-text mark { padding: 0 2px; border-radius: 3px; background: #fbe7a1; color: inherit; }
+.rich-text u { text-underline-offset: 2px; }
+/* Nút định dạng trên ô sửa thẻ */
+.rich-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.rich-toolbar button { min-width: 30px; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+.rich-toolbar button:hover { background: var(--paper-2); }
+.rich-toolbar button mark { padding: 0 2px; background: #fbe7a1; color: inherit; }
+.rich-toolbar small { margin-left: 6px; color: var(--muted); font-size: 11px; font-weight: 400; }
 .study-card .anki-image { display: block; max-width: 100%; max-height: 50vh; margin: 14px auto 0; border-radius: 12px; }
 .study-divider { margin: 22px 0; border: 0; border-top: 1px solid var(--line); }
 .study-answer { overflow-wrap: anywhere; }
@@ -1079,3 +1094,4 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
   .study-overview { padding: 20px 16px; }
   .study-overview-counts { gap: 20px; }
 }
+@media (max-width: 760px) { .rich-toolbar small { display: none; } }

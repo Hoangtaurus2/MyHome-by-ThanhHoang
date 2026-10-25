@@ -5,6 +5,7 @@ import { RATINGS, answerItem, buildQueue, countDeck, dateKey as ankiDateKey, isD
 // Firebase nạp khi mở Phòng học (để phần vẽ kiểm thử được không cần Firebase).
 const store = () => import('./anki-store.js');
 import { escapeText, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
+import { attachRichFields, fitTextareas, formatToolbar } from './anki-format.js';
 import { requestLibraryCourse } from './library-link.js';
 import { isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialDay, trialLimit, trialLimitMessage, trialRemaining } from './trial-usage.js';
 
@@ -323,14 +324,14 @@ function cardView() {
   if (editing) {
     body = `<form class="study-edit" data-card-form>${cardEditFields(card).map(field => `<label><span>${escapeText(field.label)}</span>${field.options
       ? `<select name="${field.name}">${field.options.map((option, index) => `<option value="${index}"${String(index) === field.value ? ' selected' : ''}>${option}</option>`).join('')}</select>`
-      : field.multiline ? `<textarea name="${field.name}" rows="3">${escapeText(field.value)}</textarea>` : `<input name="${field.name}" value="${escapeText(field.value)}">`}</label>`).join('')}</form>`;
+      : field.multiline ? `${formatToolbar()}<textarea name="${field.name}" rows="5" data-rich data-autosize>${escapeText(field.value)}</textarea>` : `<input name="${field.name}" value="${escapeText(field.value)}">`}</label>`).join('')}</form>`;
   }
   const footer = editing
     ? `<p class="study-hint">${session.editError ? escapeText(session.editError) : canEditAnki(session.role) ? 'Sửa xong bấm Lưu: thẻ đổi cho mọi người học.' : 'Bản sửa chỉ dùng cho anh; Admin hoặc Mod đồng ý thì mọi Member mới thấy.'}</p>`
     : revealed
     ? ratingButtons(state, suggested)
     : card.type === 'mcq' ? '<p class="study-hint">Chọn một đáp án (phím 1–5 hoặc A–E).</p>' : '<button type="button" class="primary-btn study-show" data-study-reveal>Hiện đáp án <kbd>Space</kbd></button>';
-  return `<section class="study-card-screen" aria-live="polite">
+  return `<section class="study-card-screen${editing ? ' is-editing' : ''}" aria-live="polite">
     <div class="study-card-bar"><button type="button" class="study-back" data-study-back>← Bộ thẻ</button><span class="study-card-counts">${countsLine(sessionCounts(session))}</span>${editing
       ? `<span class="study-edit-actions"><button type="button" class="text-btn" data-card-cancel>Huỷ</button><button type="button" class="primary-btn" data-card-save>${canEditAnki(session.role) ? 'Lưu' : 'Lưu và báo admin'}</button></span>`
       : canEditAnki(session.role) || canProposeAnki(session.role) ? '<button type="button" class="outline-btn study-edit-btn" data-card-edit>Sửa thẻ</button>' : ''}</div>
@@ -484,6 +485,7 @@ export function mountStudyRoom(root, account) {
     page.className = next.className;
     page.innerHTML = next.innerHTML;
     hydrateImages(root);
+    fitTextareas(root);
     const tree = root.querySelector('.study-deck-tree');
     if (tree) tree.scrollTop = scroll;
   };
@@ -694,6 +696,7 @@ export function mountStudyRoom(root, account) {
   };
   root.addEventListener('mouseover', onHeatHover);
   root.addEventListener('click', onClick);
+  const detachRich = attachRichFields(root);
   document.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', flush);
@@ -702,6 +705,7 @@ export function mountStudyRoom(root, account) {
     active = false;
     root.removeEventListener('mouseover', onHeatHover);
     root.removeEventListener('click', onClick);
+    detachRich();
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onHide);
     window.removeEventListener('pagehide', flush);

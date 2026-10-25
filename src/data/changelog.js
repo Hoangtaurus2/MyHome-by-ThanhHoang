@@ -3,6 +3,24 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.16',
+    date: '2026-10-25',
+    title: 'Sửa thẻ lật dễ hơn: ô to, giữ thụt lề, in đậm/nghiêng',
+    status: 'production',
+    changes: {
+      added: [
+        'Ô sửa thẻ có nút In đậm, In nghiêng, Gạch chân, Gạch ngang, Tô sáng (phím tắt ⌘B, ⌘I, ⌘U, ⌘⇧X, ⌘⇧H). Bôi đen chữ rồi bấm; bấm lần nữa để bỏ. Khi học, thẻ hiện đúng định dạng.',
+        'Bấm Tab trong ô sửa thẻ để thụt lề (Shift+Tab để bỏ), chọn nhiều dòng thì thụt cả khối.'
+      ],
+      improved: [
+        'Sửa thẻ trong Phòng học: khung rộng hơn, ô Mặt trước/Mặt sau tự cao theo nội dung, không phải kéo góc.'
+      ],
+      fixed: [
+        'Thẻ hiển thị giữ đúng khoảng trắng, thụt lề, xuống dòng như lúc gõ (trước đây các dòng thụt vào bị dồn hết về lề trái). Mặc định vẫn căn trái.'
+      ]
+    }
+  },
+  {
     version: '0.5.15',
     date: '2026-10-24',
     title: 'Danh sách buổi học gọn hơn',

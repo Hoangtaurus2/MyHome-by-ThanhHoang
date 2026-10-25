@@ -5,6 +5,8 @@
 // Admin/Mod soạn thẻ; Member/Mod/Admin học, User học thử một số thẻ mỗi ngày (trial-usage.js),
 // Guest chỉ học thử 10 câu đầu mỗi bài (bản xem trước ankiPreviews, không đọc được cả bộ thẻ).
 // Member tự sửa thẻ cho riêng mình và gửi đề xuất.
+import { stripFormat } from './anki-format.js';
+
 export const ANKI_EDITOR_ROLES = ['admin', 'mod'];
 export const ANKI_STUDY_ROLES = ['admin', 'mod', 'member', 'user', 'guest'];
 export const PREVIEW_ITEMS = 10;
@@ -23,7 +25,8 @@ export const CHOICE_LETTERS = ['A', 'B', 'C', 'D', 'E'];
 export const MAX_TEXT = 2000;
 const MAX_MASKS = 40;
 
-const text = (value, max = MAX_TEXT) => String(value ?? '').replace(/\r\n/g, '\n').trim().slice(0, max);
+// Bỏ dòng trống đầu/cuối nhưng giữ thụt lề của dòng đầu.
+const text = (value, max = MAX_TEXT) => String(value ?? '').replace(/\r\n/g, '\n').replace(/^(\s*\n)+/, '').trimEnd().slice(0, max);
 const percent = value => Math.round(Math.min(100, Math.max(0, Number(value) || 0)) * 100) / 100;
 const imageId = value => /^[A-Za-z0-9_-]{6,64}$/.test(String(value || '')) ? String(value) : '';
 
@@ -133,7 +136,7 @@ export function choiceOrder(card, random = Math.random) {
 
 // Đoạn văn ngắn hiện trong danh sách thẻ của trình soạn.
 export function cardPreview(card) {
-  const line = value => String(value || '').split('\n')[0];
+  const line = value => stripFormat(String(value || '').trim().split('\n')[0]);
   if (card.type === 'mcq') return line(card.question) || 'Câu hỏi có ảnh';
   if (card.type === 'occlusion') return line(card.title) || `Ảnh che · ${card.masks?.length || 0} ô`;
   return line(card.front) || 'Mặt trước có ảnh';

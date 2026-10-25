@@ -1,10 +1,11 @@
 // Phần hiển thị dùng chung cho trình soạn và màn hình học Anki.
 // Firebase chỉ được nạp khi cần ảnh, để phần vẽ kiểm thử được không cần Firebase.
 const store = () => import('./anki-store.js');
+import { formatEscaped } from './anki-format.js';
 
 export const escapeText = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-// Giữ xuống dòng như khi gõ.
-export const richText = value => escapeText(value).replace(/\n/g, '<br>');
+// Giữ xuống dòng, khoảng trắng, Tab như khi gõ (CSS .rich-text: pre-wrap) và hiện in đậm, nghiêng…
+export const richText = value => (value ? `<span class="rich-text">${formatEscaped(escapeText(value))}</span>` : '');
 
 export const imageTag = (id, alt = '', className = 'anki-image') => id ? `<img class="${className}" data-anki-image="${escapeText(id)}" alt="${escapeText(alt)}" draggable="false">` : '';
 
