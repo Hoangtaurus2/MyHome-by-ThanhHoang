@@ -966,8 +966,24 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .study-overview, .study-card-screen { max-width: 760px; margin: 0 auto; }
 .study-overview { padding: 28px; border: 1px solid var(--line); border-radius: 22px; background: rgba(255,254,250,.85); text-align: center; }
 .study-back { display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
-.study-overview .study-back { float: left; }
-.study-overview h2 { clear: both; margin: 18px 0 16px; font-size: 28px; }
+.study-overview-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.study-overview h2 { margin: 18px 0 16px; font-size: 28px; }
+/* Nút cài đặt bộ thẻ và menu của nó (trang Bộ thẻ) */
+.study-settings { position: relative; }
+.study-settings-btn { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--ink); cursor: pointer; }
+.study-settings-btn:hover, .study-settings-btn[aria-expanded="true"] { border-color: rgba(45,45,39,.28); background: var(--paper-2); }
+.study-settings-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; display: grid; gap: 2px; width: min(270px, calc(100vw - 32px)); padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 14px 40px rgba(0,0,0,.14); text-align: left; }
+.study-settings-menu button { display: grid; gap: 2px; padding: 9px 12px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.study-settings-menu button:hover, .study-settings-menu button:focus-visible { background: var(--paper-2); }
+.study-settings-menu strong { font-size: 14px; }
+.study-settings-menu small { color: var(--muted); font-size: 12px; }
+/* Tổng quan bộ thẻ: cùng khung với trình soạn, bên phải là thẻ đang chọn (chỉ xem) */
+.anki-overview-detail { min-width: 0; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 12px; }
+.anki-overview-detail > header { display: flex; align-items: center; gap: 10px; }
+.anki-overview-detail h3 { margin: 0; font-size: 20px; }
+.anki-overview-detail header p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.anki-card-list .anki-list-deck { margin: 8px 0 2px; padding: 0 12px; color: var(--muted); font-size: 11.5px; font-weight: 700; }
+.anki-card-list .anki-list-deck:first-child { margin-top: 0; }
 .study-overview-counts { display: flex; justify-content: center; gap: 34px; margin: 0 0 22px; }
 .study-overview-counts div { display: grid; gap: 2px; }
 .study-overview-counts dt { color: var(--muted); font-size: 12px; }

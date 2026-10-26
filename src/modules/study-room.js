@@ -7,6 +7,7 @@ const store = () => import('./anki-store.js');
 import { escapeText, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
 import { attachRichFields, fitTextareas, formatToolbar } from './anki-format.js';
 import { requestLibraryCourse } from './library-link.js';
+import { icon } from '../components/icons.js';
 import { isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialDay, trialLimit, trialLimitMessage, trialRemaining } from './trial-usage.js';
 
 const ACTIVITY_KEY = 'myhome-study-activity';
@@ -25,7 +26,7 @@ const hk4Semester = () => libraryData.find(semester => semester.id === 'hoc-ky-4
 const anki = {
   owner: null, uid: '', trialUid: '', trialCards: null, trialDay: '', index: {}, progress: {}, loadingGroups: new Set(), activity: null,
   pending: {}, pendingActivity: {}, sinceFlush: 0,
-  view: 'tree', nodeId: '', session: null, message: '', proposals: []
+  view: 'tree', nodeId: '', session: null, message: '', proposals: [], menu: false
 };
 
 const deckNodeId = deckId => `deck-${deckId}`;
@@ -256,13 +257,27 @@ function proposalsHtml(role) {
 
 const countsLine = counts => `<span class="study-count is-new">${counts.newCount}</span><span class="study-count is-learning">${counts.learningCount}</span><span class="study-count is-due">${counts.dueCount}</span>`;
 
+// Cài đặt bộ thẻ: ai có tài khoản đều học lại từ đầu được; Member trở lên xem được toàn bộ thẻ (User chỉ học thử nên không xem).
+export const canResetDeck = (role, uid = anki.uid) => Boolean(uid) && canStudyAnki(role) && !isPreviewRole(role);
+export const canViewDeckOverview = role => canProposeAnki(role) || canEditAnki(role);
+function settingsMenu(role) {
+  const reset = canResetDeck(role);
+  const view = canViewDeckOverview(role);
+  if (!reset && !view) return '';
+  const items = [
+    view ? '<button type="button" role="menuitem" data-deck-overview-open><strong>Xem tổng quan</strong><small>Danh sách toàn bộ thẻ trong bộ (chỉ xem)</small></button>' : '',
+    reset ? '<button type="button" role="menuitem" data-deck-reset><strong>Học lại từ đầu</strong><small>Xoá tiến độ, mọi thẻ trở về Mới</small></button>' : ''
+  ].join('');
+  return `<div class="study-settings" data-study-settings><button type="button" class="study-settings-btn" data-study-menu aria-haspopup="menu" aria-expanded="${anki.menu}" aria-label="Cài đặt bộ thẻ" title="Cài đặt bộ thẻ">${icon('settings', 18)}</button>${anki.menu ? `<div class="study-settings-menu" role="menu">${items}</div>` : ''}</div>`;
+}
+
 function overviewView(role, now) {
   const tree = withCounts(currentTree(role), now);
   const node = tree.find(item => item.id === anki.nodeId);
   if (!node) return '<p class="study-empty">Không tìm thấy bộ thẻ này.</p>';
   const total = node.newCount + node.learningCount + node.dueCount;
   return `<section class="study-overview" aria-labelledby="study-overview-title">
-    <button type="button" class="study-back" data-study-back>← Bộ thẻ</button>
+    <div class="study-overview-top"><button type="button" class="study-back" data-study-back>← Phòng học</button>${settingsMenu(role)}</div>
     <h2 id="study-overview-title">${escapeText(node.name)}</h2>
     <dl class="study-overview-counts">
       <div><dt>Mới</dt><dd class="study-count is-new">${node.newCount}</dd></div>
@@ -332,7 +347,7 @@ function cardView() {
     ? ratingButtons(state, suggested)
     : card.type === 'mcq' ? '<p class="study-hint">Chọn một đáp án (phím 1–5 hoặc A–E).</p>' : '<button type="button" class="primary-btn study-show" data-study-reveal>Hiện đáp án <kbd>Space</kbd></button>';
   return `<section class="study-card-screen${editing ? ' is-editing' : ''}" aria-live="polite">
-    <div class="study-card-bar"><button type="button" class="study-back" data-study-back>← Bộ thẻ</button><span class="study-card-counts">${countsLine(sessionCounts(session))}</span>${editing
+    <div class="study-card-bar"><button type="button" class="study-back" data-study-deck>← Bộ thẻ</button><span class="study-card-counts">${countsLine(sessionCounts(session))}</span>${editing
       ? `<span class="study-edit-actions"><button type="button" class="text-btn" data-card-cancel>Huỷ</button><button type="button" class="primary-btn" data-card-save>${canEditAnki(session.role) ? 'Lưu' : 'Lưu và báo admin'}</button></span>`
       : canEditAnki(session.role) || canProposeAnki(session.role) ? '<button type="button" class="outline-btn study-edit-btn" data-card-edit>Sửa thẻ</button>' : ''}</div>
     <article class="study-card is-${card.type}">${body}</article>
@@ -345,7 +360,7 @@ function doneView(role, now) {
   const node = tree.find(item => item.id === anki.nodeId);
   const waiting = anki.session?.queue.learning.length || 0;
   return `<section class="study-overview study-finished">
-    <button type="button" class="study-back" data-study-back>← Bộ thẻ</button>
+    <div class="study-overview-top"><button type="button" class="study-back" data-study-deck>← Bộ thẻ</button></div>
     <h2>Chúc mừng!</h2>
     <p class="study-done-text">${anki.session?.answered ? `Bạn vừa học ${anki.session.answered} thẻ. ` : ''}${isPreviewRole(role) ? GUEST_LIMIT_MESSAGE : waiting ? `Còn ${waiting} thẻ đang học, quay lại sau ít phút nhé.` : 'Đã học xong bộ thẻ này cho hôm nay.'}</p>
     ${node ? `<div class="study-finish-actions"><button type="button" class="primary-btn" data-study-again>Học, học nữa, học mãi</button><button type="button" class="outline-btn" data-study-library>Biết đủ là hạnh phúc</button></div>` : ''}
@@ -472,6 +487,7 @@ export function mountStudyRoom(root, account) {
   const uid = studyable && account?.uid ? account.uid : '';
   const owner = `${role}:${uid}`;
   if (anki.owner !== owner) Object.assign(anki, { owner, uid, trialUid: uid, trialCards: null, index: {}, progress: {}, loadingGroups: new Set(), activity: null, pending: {}, pendingActivity: {}, sinceFlush: 0, view: 'tree', nodeId: '', session: null });
+  anki.menu = false;
   let active = true;
   const rerender = () => {
     if (!active) return;
@@ -489,7 +505,7 @@ export function mountStudyRoom(root, account) {
     const tree = root.querySelector('.study-deck-tree');
     if (tree) tree.scrollTop = scroll;
   };
-  const openNode = nodeId => { anki.nodeId = nodeId; anki.view = 'overview'; anki.message = ''; rerender(); window.scrollTo({ top: 0, behavior: 'instant' }); };
+  const openNode = nodeId => { anki.nodeId = nodeId; anki.view = 'overview'; anki.message = ''; anki.menu = false; rerender(); window.scrollTo({ top: 0, behavior: 'instant' }); };
   let pendingRequest = null;
   try { pendingRequest = sessionStorage.getItem(OPEN_REQUEST_KEY); sessionStorage.removeItem(OPEN_REQUEST_KEY); } catch { pendingRequest = null; }
   if (pendingRequest && anki.view === 'study') anki.session = null;
@@ -586,6 +602,58 @@ export function mountStudyRoom(root, account) {
     document.querySelector('[data-route="library"]')?.click();
   };
   const backToTree = () => { anki.view = 'tree'; anki.session = null; anki.message = ''; flush(); rerender(); };
+  // Từ màn Thẻ (hoặc Chúc mừng) lùi một bậc về trang Bộ thẻ, không nhảy thẳng ra Phòng học.
+  const backToDeck = () => { anki.view = 'overview'; anki.session = null; anki.message = ''; flush(); rerender(); window.scrollTo({ top: 0, behavior: 'instant' }); };
+
+  const resetDeck = async () => {
+    anki.menu = false;
+    const tree = currentTree(role);
+    const node = tree.find(item => item.id === anki.nodeId);
+    const deckIds = deckIdsUnder(tree, anki.nodeId);
+    const studied = deckIds.reduce((sum, id) => sum + Object.keys(progressForDeck(id)).length, 0);
+    if (!studied) { anki.message = 'Bộ thẻ này chưa học câu nào, không cần đặt lại.'; rerender(); return; }
+    if (!window.confirm(`Học lại từ đầu "${node?.name || 'bộ thẻ này'}"?\n\nTiến độ ${studied} câu đã học trong bộ thẻ sẽ bị xoá, mọi thẻ trở về Mới. Lịch học (số thẻ đã học mỗi ngày) vẫn giữ. Không hoàn tác được.`)) { rerender(); return; }
+    const slugsByGroup = {};
+    for (const id of deckIds) {
+      const meta = anki.index[id];
+      if (meta) (slugsByGroup[progressGroupFor(meta.courseId, meta.lecturerId)] ||= []).push(meta.slug);
+    }
+    anki.message = 'Đang đặt lại…'; rerender();
+    try {
+      // Bỏ phần chưa kịp lưu của các bộ này, lưu phần còn lại rồi mới xoá, để không ghi đè ngược.
+      for (const [group, slugs] of Object.entries(slugsByGroup)) slugs.forEach(slug => { if (anki.pending[group]) delete anki.pending[group][slug]; });
+      await flush();
+      const { resetProgress } = await store();
+      await Promise.all(Object.entries(slugsByGroup).map(([group, slugs]) => resetProgress(uid, group, slugs)));
+      for (const [group, slugs] of Object.entries(slugsByGroup)) slugs.forEach(slug => { if (anki.progress[group]) delete anki.progress[group][slug]; });
+      anki.message = 'Đã đặt lại. Mọi thẻ trở về Mới, bấm Học ngay để học từ đầu.';
+    } catch {
+      anki.message = 'Không đặt lại được. Kiểm tra mạng rồi thử lại.';
+    }
+    rerender();
+  };
+
+  // Xem tổng quan: tải các bộ thẻ (Member thấy cả bản mình đã sửa), bỏ thẻ ẩn, mở cửa sổ chỉ xem.
+  const showOverview = async () => {
+    anki.menu = false;
+    const tree = currentTree(role);
+    const node = tree.find(item => item.id === anki.nodeId);
+    const deckIds = deckIdsUnder(tree, anki.nodeId);
+    anki.message = 'Đang mở danh sách thẻ…'; rerender();
+    try {
+      const module = await store();
+      const loaded = (await Promise.all(deckIds.map(id => module.loadDeck(id, anki.index[id]?.version || 0)))).filter(Boolean);
+      const decks = await Promise.all(loaded.map(async deck => {
+        const cards = canProposeAnki(role) ? applyCardEdits(deck.cards, await module.loadMyCardEdits(uid, deck.id).catch(() => ({}))) : deck.cards;
+        return { label: anki.index[deck.id] ? deckLabel(anki.index[deck.id]) : deck.id, cards: cards.filter(card => !card.hidden) };
+      }));
+      anki.message = ''; rerender();
+      const { openDeckOverview } = await import('./anki-overview.js');
+      openDeckOverview({ title: node?.name || 'Bộ thẻ', decks });
+    } catch {
+      anki.message = 'Không tải được thẻ. Kiểm tra mạng rồi thử lại.'; rerender();
+    }
+  };
   const choose = choice => {
     const current = anki.session?.current;
     if (!current || current.revealed || current.resolved.card.type !== 'mcq') return;
@@ -628,6 +696,9 @@ export function mountStudyRoom(root, account) {
 
   const onClick = event => {
     const target = event.target;
+    if (target.closest('[data-study-menu]')) { anki.menu = !anki.menu; rerender(); return; }
+    // Bấm ra ngoài thì đóng menu cài đặt.
+    if (anki.menu && !target.closest('[data-study-settings]')) { anki.menu = false; rerender(); }
     const toggle = target.closest('[data-tree-toggle]');
     if (toggle) {
       const tree = currentTree(role);
@@ -644,6 +715,9 @@ export function mountStudyRoom(root, account) {
     const open = target.closest('[data-open-node]');
     if (open) return openNode(open.dataset.openNode);
     if (target.closest('[data-study-back]')) return backToTree();
+    if (target.closest('[data-study-deck]')) return backToDeck();
+    if (target.closest('[data-deck-reset]')) return resetDeck();
+    if (target.closest('[data-deck-overview-open]')) return showOverview();
     if (target.closest('[data-study-start]')) return startSession();
     if (target.closest('[data-study-again]')) return startSession(true);
     if (target.closest('[data-study-library]')) return openLibraryCourse();
@@ -659,6 +733,7 @@ export function mountStudyRoom(root, account) {
     if (rate) { answer(Number(rate.dataset.studyRate)); rerender(); }
   };
   const onKey = event => {
+    if (anki.menu && event.key === 'Escape') { anki.menu = false; rerender(); return; }
     if (anki.view !== 'study' || !anki.session?.current) return;
     if (event.target.closest?.('input, textarea, select') || event.metaKey || event.ctrlKey || event.altKey) return;
     if (anki.session.editing) return;

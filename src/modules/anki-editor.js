@@ -5,10 +5,9 @@ import { CARD_TYPE_LABELS, CHOICE_LETTERS, MCQ_CHOICES, DEFAULT_TEMPLATES, TEMPL
 import { icon } from '../components/icons.js';
 import { listDeckHistory, loadDeckForEdit, loadTemplates, restoreDeckVersion, saveDeck, saveTemplates, uploadImage } from './anki-store.js';
 import { compressImage } from './anki-image.js';
-import { escapeText, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
+import { TYPE_SHORT, cardDetail, escapeText, hydrateImages, imageTag, occlusionStage } from './anki-view.js';
 import { attachRichFields, formatToolbar } from './anki-format.js';
 
-const TYPE_SHORT = { mcq: 'TN', flip: 'Lật', occlusion: 'Ảnh' };
 const MIN_MASK = 1.5;
 const HISTORY_LABELS = { edit: 'Sửa thẻ', hide: 'Ẩn/hiện thẻ', review: 'Duyệt đề xuất', restore: 'Khôi phục' };
 const formatTime = value => { const date = value?.toDate?.(); return date ? date.toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : ''; };
@@ -174,23 +173,13 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
 
   // Đang soạn dở mà bấm thẻ khác: mở cửa sổ xem thẻ đó (chỉ đọc) để so sánh, thẻ đang soạn giữ nguyên.
   const closePeek = () => root.querySelector('[data-anki-peek]')?.remove();
-  const peekBody = card => {
-    const block = (label, html) => html ? `<section><h4>${label}</h4><div>${html}</div></section>` : '';
-    if (card.type === 'mcq') return block('Câu hỏi', richText(card.question) + imageTag(card.image, 'Ảnh câu hỏi'))
-      + block('Lựa chọn', `<ol class="anki-peek-choices">${card.choices.map((choice, index) => `<li class="${index === card.correct ? 'is-correct' : ''}"><b>${CHOICE_LETTERS[index]}</b> ${richText(choice)}</li>`).join('')}</ol>`)
-      + block('Giải thích', richText(card.explanation));
-    if (card.type === 'occlusion') return block('Tên ảnh', richText(card.title)) + block('Ảnh', occlusionStage(card, { revealed: true }))
-      + block('Đáp án các ô', `<ol>${card.masks.map(mask => `<li>${escapeText(mask.label)}</li>`).join('')}</ol>`);
-    return block('Mặt trước', richText(card.front) + imageTag(card.frontImage, 'Mặt trước')) + block('Mặt sau', richText(card.back) + imageTag(card.backImage, 'Mặt sau'))
-      + (card.reverse ? '<p class="anki-hint">Có thẻ đảo chiều.</p>' : '');
-  };
   const openPeek = card => {
     closePeek();
     const number = state.cards.findIndex(item => item.id === card.id) + 1;
     root.insertAdjacentHTML('beforeend', `<div class="anki-peek" data-anki-peek role="dialog" aria-modal="true" aria-labelledby="anki-peek-title">
       <section class="anki-peek-box">
         <header><div><span class="anki-type-dot is-${card.type}">${TYPE_SHORT[card.type]}</span><h3 id="anki-peek-title">Thẻ ${number} · ${CARD_TYPE_LABELS[card.type]}</h3></div><button type="button" class="anki-close" data-peek-close aria-label="Đóng">×</button></header>
-        <div class="anki-peek-body">${peekBody(card)}</div>
+        <div class="anki-peek-body">${cardDetail(card)}</div>
         <footer><span>Thẻ đang soạn vẫn được giữ nguyên.</span><div><button type="button" class="outline-btn" data-peek-open="${card.id}">Mở thẻ này để sửa</button><button type="button" class="primary-btn" data-peek-close>Quay lại soạn</button></div></footer>
       </section>
     </div>`);

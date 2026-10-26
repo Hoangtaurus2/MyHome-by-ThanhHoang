@@ -3,6 +3,21 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.17',
+    date: '2026-10-26',
+    title: 'Cài đặt bộ thẻ: học lại từ đầu, xem tổng quan',
+    status: 'production',
+    changes: {
+      added: [
+        'Trang Bộ thẻ có nút cài đặt (bánh răng) ở góc phải: "Học lại từ đầu" xoá tiến độ của bộ thẻ, mọi thẻ trở về Mới (có hỏi lại trước khi xoá).',
+        '"Xem tổng quan" (Member trở lên): danh sách toàn bộ thẻ của bộ, bấm từng thẻ để xem đủ câu hỏi và đáp án, có tìm kiếm. Chỉ xem, không sửa.'
+      ],
+      fixed: [
+        'Đang học thẻ mà bấm "← Bộ thẻ" thì quay về trang Bộ thẻ (Mới/Đang học/Đến hạn, Học ngay), không nhảy thẳng ra Phòng học nữa. Nút ở trang Bộ thẻ đổi tên thành "← Phòng học".'
+      ]
+    }
+  },
+  {
     version: '0.5.16',
     date: '2026-10-25',
     title: 'Sửa thẻ lật dễ hơn: ô to, giữ thụt lề, in đậm/nghiêng',

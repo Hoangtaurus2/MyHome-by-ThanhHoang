@@ -144,6 +144,12 @@ export async function saveProgress(uid, group, changes) {
   await setDoc(doc(db, 'users', uid, 'ankiProgress', group), { decks: changes, updatedAt: serverTimestamp() }, { merge: true });
 }
 
+// Học lại từ đầu: xoá tiến độ của các bộ thẻ (slug) trong một nhóm, mọi thẻ trở về Mới.
+export async function resetProgress(uid, group, slugs) {
+  if (!slugs.length) return;
+  await setDoc(doc(db, 'users', uid, 'ankiProgress', group), { decks: Object.fromEntries(slugs.map(slug => [slug, deleteField()])), updatedAt: serverTimestamp() }, { merge: true });
+}
+
 export async function loadActivity(uid, year) {
   const snapshot = await getDoc(doc(db, 'users', uid, 'ankiActivity', String(year)));
   return snapshot.data()?.days || {};
