@@ -1090,7 +1090,7 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
   .anki-editor-panel { width: 100%; height: calc(100vh - 24px); display: flex; flex-direction: column; }
   .anki-editor-body { flex: 1; min-height: 0; grid-template-columns: 300px minmax(0, 1fr); }
   .anki-card-list { min-height: 0; }
-  .anki-card-list [data-anki-list] { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .anki-card-list [data-anki-list], .anki-card-list [data-overview-list] { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .anki-card-list ol { flex: 1; min-height: 0; max-height: none; align-content: start; }
   .anki-card-form { min-height: 0; overflow-y: auto; }
   .anki-field.is-grow { flex: 1 1 0; min-height: 110px; grid-template-rows: auto minmax(0, 1fr); }

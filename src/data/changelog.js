@@ -3,6 +3,16 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.18',
+    date: '2026-10-26',
+    title: 'Tổng quan bộ thẻ: không tràn khung, tìm nhanh',
+    status: 'production',
+    changes: {
+      added: ['Tổng quan bộ thẻ có ô tìm kiếm ngay đầu danh sách (bấm phím / để tìm, Enter mở thẻ đầu tiên khớp, Esc xoá ô tìm).'],
+      fixed: ['Bộ thẻ nhiều thẻ thì danh sách trong Tổng quan bị tràn ra ngoài khung; giờ danh sách cuộn bên trong khung.'],
+    },
+  },
+  {
     version: '0.5.17',
     date: '2026-10-26',
     title: 'Cài đặt bộ thẻ: học lại từ đầu, xem tổng quan',

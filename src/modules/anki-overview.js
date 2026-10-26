@@ -27,7 +27,7 @@ export function overviewListHtml(decks, { selected = '', query = '' } = {}) {
 export function openDeckOverview({ title, decks = [] }) {
   document.querySelector('[data-deck-overview]')?.remove();
   const entries = overviewEntries(decks);
-  const state = { selected: entries[0]?.key || '', query: '', searching: false };
+  const state = { selected: entries[0]?.key || '', query: '' };
   const cardCount = entries.length;
   const itemCount = decks.reduce((sum, deck) => sum + deckItemIds(deck.cards).length, 0);
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor anki-editor anki-overview" role="dialog" aria-modal="true" aria-labelledby="deck-overview-title" data-deck-overview><section class="anki-editor-panel"></section></div>`);
@@ -45,7 +45,7 @@ export function openDeckOverview({ title, decks = [] }) {
   const listScroll = () => panel.querySelector('[data-overview-list] ol')?.scrollTop || 0;
   const drawList = () => {
     const top = listScroll();
-    panel.querySelector('[data-overview-list]').innerHTML = overviewListHtml(decks, { selected: state.selected, query: state.searching ? state.query : '' });
+    panel.querySelector('[data-overview-list]').innerHTML = overviewListHtml(decks, { selected: state.selected, query: state.query });
     const list = panel.querySelector('[data-overview-list] ol');
     if (list) list.scrollTop = top;
   };
@@ -62,10 +62,8 @@ export function openDeckOverview({ title, decks = [] }) {
       </header>
       <div class="anki-editor-body">
         <aside class="anki-card-list" aria-label="Danh sách thẻ">
+          <label class="anki-search">${icon('search', 16)}<input type="search" data-overview-search value="${escapeText(state.query)}" placeholder="Tìm câu hỏi, đáp án… (phím /)" aria-label="Tìm trong bộ thẻ"><button type="button" data-overview-search-clear aria-label="Xoá tìm kiếm">×</button></label>
           <div data-overview-list></div>
-          ${state.searching
-            ? `<label class="anki-search">${icon('search', 16)}<input type="search" data-overview-search value="${escapeText(state.query)}" placeholder="Tìm câu hỏi, đáp án…" aria-label="Tìm trong bộ thẻ"><button type="button" data-overview-search-close aria-label="Xoá và đóng tìm kiếm">×</button></label>`
-            : `<button type="button" class="anki-add-btn anki-search-open" data-overview-search-open>${icon('search', 16)} Tìm kiếm</button>`}
         </aside>
         <section class="anki-overview-detail" data-overview-detail aria-live="polite"></section>
       </div>
@@ -85,9 +83,22 @@ export function openDeckOverview({ title, decks = [] }) {
     document.removeEventListener('keydown', onKey);
     if (!document.querySelector('.drive-editor')) document.body.classList.remove('modal-open');
   };
+  const search = () => panel.querySelector('[data-overview-search]');
   const onKey = event => {
-    if (event.key === 'Escape') { event.preventDefault(); close(); return; }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      // Đang tìm thì Esc xoá ô tìm trước, bấm lần nữa mới đóng.
+      if (state.query) { state.query = ''; search().value = ''; drawList(); return; }
+      close(); return;
+    }
+    if (event.target.matches?.('[data-overview-search]') && event.key === 'Enter') {
+      event.preventDefault();
+      const first = panel.querySelector('[data-overview-select]');
+      if (first) select(first.dataset.overviewSelect);
+      return;
+    }
     if (event.target.closest?.('input, textarea, select')) return;
+    if (event.key === '/') { event.preventDefault(); search()?.focus(); return; }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     // Lên/xuống theo thứ tự đang hiện trong danh sách (kể cả khi đang tìm).
     const keys = [...panel.querySelectorAll('[data-overview-select]')].map(button => button.dataset.overviewSelect);
@@ -99,8 +110,7 @@ export function openDeckOverview({ title, decks = [] }) {
     if (event.target === root || event.target.closest('[data-overview-close]')) return close();
     const pick = event.target.closest('[data-overview-select]');
     if (pick) return select(pick.dataset.overviewSelect);
-    if (event.target.closest('[data-overview-search-open]')) { state.searching = true; draw(); panel.querySelector('[data-overview-search]')?.focus(); return; }
-    if (event.target.closest('[data-overview-search-close]')) { Object.assign(state, { searching: false, query: '' }); draw(); }
+    if (event.target.closest('[data-overview-search-clear]')) { state.query = ''; search().value = ''; drawList(); search().focus(); }
   });
   root.addEventListener('input', event => {
     if (!event.target.matches('[data-overview-search]')) return;
