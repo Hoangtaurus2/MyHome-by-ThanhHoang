@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.19',
+    date: '2026-10-29',
+    title: 'Học thẻ: biết thẻ đang hiện là Mới, Đang học hay Đến hạn',
+    status: 'production',
+    changes: {
+      improved: [
+        'Ba số đầu màn học thẻ: số ứng với loại thẻ đang hiện được gạch chân cùng màu (xanh dương = Mới, đỏ = Đang học, xanh lá = Đến hạn).',
+        'Rê chuột vào một số thì số đó phóng to nhẹ và hiện chữ Mới / Đang học / Đến hạn bên dưới.'
+      ],
+    },
+  },
+  {
     version: '0.5.18',
     date: '2026-10-26',
     title: 'Tổng quan bộ thẻ: không tràn khung, tìm nhanh',

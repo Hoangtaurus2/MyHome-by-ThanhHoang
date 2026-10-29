@@ -255,7 +255,11 @@ function proposalsHtml(role) {
   return `<section class="study-proposals" aria-labelledby="proposals-title"><h2 id="proposals-title">Đề xuất sửa thẻ (${anki.proposals.length})</h2><p>Đồng ý thì mọi Member thấy thẻ mới; từ chối thì Member đó quay về thẻ cũ.</p><ul>${items}</ul></section>`;
 }
 
-const countsLine = counts => `<span class="study-count is-new">${counts.newCount}</span><span class="study-count is-learning">${counts.learningCount}</span><span class="study-count is-due">${counts.dueCount}</span>`;
+// Ba số đầu màn học: thẻ đang hiện thuộc loại nào thì số đó được gạch chân; rê chuột vào số thì hiện nhãn.
+const COUNT_KINDS = [['new', 'newCount', 'Mới'], ['learning', 'learningCount', 'Đang học'], ['due', 'dueCount', 'Đến hạn']];
+const countsLine = (counts, active = '') => COUNT_KINDS.map(([kind, key, label]) =>
+  `<span class="study-count is-${kind}${kind === active ? ' is-active' : ''}" data-label="${label}" aria-label="${label}: ${counts[key]}">${counts[key]}</span>`).join('');
+const stateKind = state => !state ? 'new' : state.s === 'l' || state.s === 'rl' ? 'learning' : 'due';
 
 // Cài đặt bộ thẻ: ai có tài khoản đều học lại từ đầu được; Member trở lên xem được toàn bộ thẻ (User chỉ học thử nên không xem).
 export const canResetDeck = (role, uid = anki.uid) => Boolean(uid) && canStudyAnki(role) && !isPreviewRole(role);
@@ -299,10 +303,8 @@ function sessionCounts(session) {
   const counts = { newCount: 0, learningCount: 0, dueCount: 0 };
   const entries = [...session.queue.main, ...session.queue.learning, ...(session.current ? [session.current] : [])];
   for (const entry of entries) {
-    const state = progressForDeck(entry.deckId)[entry.itemId];
-    if (!state) counts.newCount += 1;
-    else if (state.s === 'l' || state.s === 'rl') counts.learningCount += 1;
-    else counts.dueCount += 1;
+    const kind = stateKind(progressForDeck(entry.deckId)[entry.itemId]);
+    counts[`${kind}Count`] += 1;
   }
   return counts;
 }
@@ -347,7 +349,7 @@ function cardView() {
     ? ratingButtons(state, suggested)
     : card.type === 'mcq' ? '<p class="study-hint">Chọn một đáp án (phím 1–5 hoặc A–E).</p>' : '<button type="button" class="primary-btn study-show" data-study-reveal>Hiện đáp án <kbd>Space</kbd></button>';
   return `<section class="study-card-screen${editing ? ' is-editing' : ''}" aria-live="polite">
-    <div class="study-card-bar"><button type="button" class="study-back" data-study-deck>← Bộ thẻ</button><span class="study-card-counts">${countsLine(sessionCounts(session))}</span>${editing
+    <div class="study-card-bar"><button type="button" class="study-back" data-study-deck>← Bộ thẻ</button><span class="study-card-counts">${countsLine(sessionCounts(session), stateKind(state))}</span>${editing
       ? `<span class="study-edit-actions"><button type="button" class="text-btn" data-card-cancel>Huỷ</button><button type="button" class="primary-btn" data-card-save>${canEditAnki(session.role) ? 'Lưu' : 'Lưu và báo admin'}</button></span>`
       : canEditAnki(session.role) || canProposeAnki(session.role) ? '<button type="button" class="outline-btn study-edit-btn" data-card-edit>Sửa thẻ</button>' : ''}</div>
     <article class="study-card is-${card.type}">${body}</article>

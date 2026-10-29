@@ -1020,6 +1020,12 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .proposal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .study-card-counts { display: flex; gap: 14px; font-size: 14px; }
 .study-card-counts .study-count { font-size: 15px; }
+/* Số ứng với loại thẻ đang hiện: gạch chân cùng màu. Rê chuột: số phóng to nhẹ, hiện nhãn bên dưới. */
+.study-card-counts .study-count { position: relative; cursor: default; transition: transform .15s ease; }
+.study-card-counts .study-count.is-active { text-decoration: underline 2px currentColor; text-underline-offset: 3px; }
+.study-card-counts .study-count::after { content: attr(data-label); position: absolute; top: 100%; left: 50%; margin-top: 3px; transform: translateX(-50%); font-size: 11px; font-weight: 650; line-height: 1; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s ease; }
+.study-card-counts .study-count:hover { transform: scale(1.2); }
+.study-card-counts .study-count:hover::after { opacity: 1; }
 .study-card { padding: 28px; border: 1px solid var(--line); border-radius: 22px; background: #fffefa; box-shadow: 0 10px 30px rgba(45,45,39,.06); text-align: left; font-size: 18px; line-height: 1.55; }
 .study-question { overflow-wrap: anywhere; }
 /* Chữ trong thẻ: giữ xuống dòng, khoảng trắng, Tab như lúc gõ; mặc định căn trái. */
