@@ -1,4 +1,4 @@
-import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
+import { GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
 import {
   activateGuestFirebaseSession,
   activateManagedFirebaseSession,
@@ -12,6 +12,7 @@ import { ensureUserProfile, getUserProfile } from './user-store.js';
 import { normalizeProfile } from './access-policy.js';
 import { findOrCreateTestChild, requestManagedToken } from './managed-accounts.js';
 import { testAccountName } from './account-display.js';
+import { googleIdTokenFromApp, isTauriApp } from './tauri-app.js';
 
 let session = null;
 let rootSession = null;
@@ -90,6 +91,13 @@ export function onSessionChanged(listener) {
 }
 
 export async function authenticate() {
+  // App Mac: webview không mở được popup Google, nên đăng nhập qua trình duyệt ngoài rồi đưa id_token vào Firebase.
+  if (isTauriApp()) {
+    const credential = GoogleAuthProvider.credential(await googleIdTokenFromApp());
+    const { user } = await signInWithCredential(auth, credential);
+    session = rememberRoot(accountFrom(user, await ensureUserProfile(user)));
+    return session;
+  }
   const provider = new GoogleAuthProvider();
   let result;
   try {

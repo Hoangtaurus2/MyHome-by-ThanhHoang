@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { isTauriApp } from '../src/modules/tauri-app.js';
+
+// Không có window (Node) và trình duyệt thường: giữ đăng nhập web như cũ.
+assert.equal(isTauriApp(), false);
+globalThis.window = {};
+assert.equal(isTauriApp(), false);
+globalThis.window = { __TAURI_INTERNALS__: {} };
+assert.equal(isTauriApp(), true);
+delete globalThis.window;
+
+const auth = readFileSync(new URL('../src/modules/auth.js', import.meta.url), 'utf8');
+assert.match(auth, /if \(isTauriApp\(\)\)[\s\S]*signInWithCredential\(auth, credential\)[\s\S]*signInWithPopup\(auth, provider\)/);
+
+// Thư viện Tauri chỉ được import động; file khoá OAuth không được lên git.
+const app = readFileSync(new URL('../src/modules/tauri-app.js', import.meta.url), 'utf8');
+assert.doesNotMatch(app, /^import /m);
+assert.match(readFileSync(new URL('../.gitignore', import.meta.url), 'utf8'), /^src-tauri\/google-oauth-client\.json$/m);
+
+console.log('PASS tauri app detection and sign-in branch');
