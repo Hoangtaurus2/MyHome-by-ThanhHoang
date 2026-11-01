@@ -20,11 +20,12 @@ import { renderAppInfo } from './modules/app-info.js';
 import { isTauriApp } from './modules/tauri-app.js';
 
 // Chỉ trong app Mac: ⌘K mở bảng tìm trong kho Obsidian, mọi loại tài khoản đều dùng được vì chỉ đọc file trên máy.
+const toggleSearch = () => import('./modules/vault-search.js').then(({ toggleVaultSearch }) => toggleVaultSearch());
 if (isTauriApp()) {
   document.addEventListener('keydown', event => {
     if (!event.metaKey || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'k') return;
     event.preventDefault();
-    import('./modules/vault-search.js').then(({ toggleVaultSearch }) => toggleVaultSearch());
+    toggleSearch();
   });
 }
 
@@ -129,8 +130,9 @@ function renderApp() {
     ? `<button type="button" data-guest-login>${icon('user', 19)}<span>Đăng nhập</span></button>`
     : `<button type="button" data-account-toggle aria-label="Tài khoản ${safeName}" aria-expanded="false">${icon('user', 19)}<span>Tài khoản</span></button>`;
   const accountPopover = guestVisit ? '' : `<div class="account-popover" data-account-popover hidden><div class="account-heading"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div></div>${accountTypeSwitcher}${renderAppInfo()}${managedAccounts}${parentAction}${adminAction}${backupAction}${obsidianAction}${submissionAction}<button type="button" data-logout>Rời nhà</button></div>`;
+  const searchTab = isTauriApp() ? `<button type="button" class="nav-search" data-vault-search title="Tra cứu (⌘K)" aria-label="Tra cứu (⌘K)">${icon('search', 19)}<span>Tra cứu</span></button>` : '';
   app.innerHTML = `<header class="app-header">
-    <nav aria-label="Điều hướng chính">${Object.entries(baseRoutes).map(([key, route]) => `<button data-route="${key}">${icon(route.icon, 19)}<span>${route.label}</span></button>`).join('')}${accountTab}</nav>${accountPopover}
+    <nav aria-label="Điều hướng chính">${Object.entries(baseRoutes).map(([key, route]) => `<button data-route="${key}">${icon(route.icon, 19)}<span>${route.label}</span></button>`).join('')}${searchTab}${accountTab}</nav>${accountPopover}
   </header><main id="page-root"></main>`;
   const pageRoot = document.querySelector('#page-root');
   const navigate = async (routeKey, updateHash = true) => {
@@ -225,6 +227,7 @@ function renderApp() {
     try { accountMenuOpen = false; managedNotice = ''; resetManagedWatch(); await returnToParentAccount(); history.replaceState(null, '', '#living-room'); } catch { event.currentTarget.disabled = false; }
   });
   document.querySelector('[data-admin-area]')?.addEventListener('click', () => { setAccountMenu(false); navigate('admin'); });
+  document.querySelector('[data-vault-search]')?.addEventListener('click', toggleSearch);
   document.querySelector('[data-obsidian-area]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/obsidian-dialog.js').then(({ openObsidianDialog }) => openObsidianDialog()); });
   document.querySelector('[data-backup-area]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/backup-dialog.js').then(({ openBackupDialog }) => openBackupDialog(getRootAccount())); });
   document.querySelector('[data-submission-area]')?.addEventListener('click', () => { setAccountMenu(false); navigate('submissions'); });
