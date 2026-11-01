@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.20',
     date: '2026-11-01',
     title: 'Tra cứu: tìm nhanh trong mọi bộ thẻ',
-    status: 'released',
+    status: 'production',
     changes: {
       added: [
         'Tab Tra cứu trên thanh đầu trang (phím tắt ⌘K / Ctrl+K): tìm trong mọi bộ thẻ bạn được xem, gõ không dấu cũng được, mất mạng vẫn tìm trong bộ đã tải.',
