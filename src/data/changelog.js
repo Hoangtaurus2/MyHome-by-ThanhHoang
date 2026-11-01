@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.20',
+    date: '2026-11-01',
+    title: 'Tra cứu: tìm nhanh trong mọi bộ thẻ',
+    status: 'released',
+    changes: {
+      added: [
+        'Tab Tra cứu trên thanh đầu trang (phím tắt ⌘K / Ctrl+K): tìm trong mọi bộ thẻ bạn được xem, gõ không dấu cũng được, mất mạng vẫn tìm trong bộ đã tải.',
+        'Bấm kết quả mở đúng thẻ trong Phòng học (Member trở lên) hoặc mở bộ thẻ đó.'
+      ],
+    },
+  },
+  {
     version: '0.5.19',
     date: '2026-10-29',
     title: 'Học thẻ: biết thẻ đang hiện là Mới, Đang học hay Đến hạn',

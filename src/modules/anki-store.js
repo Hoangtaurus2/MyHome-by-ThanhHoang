@@ -12,7 +12,8 @@
 import { collection, deleteField, doc, getDoc, getDocs, increment, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 import { db, firebaseProjectId } from '../firebase.js';
 import { cacheGet, cacheSet } from './anki-cache.js';
-import { DEFAULT_TEMPLATES, PREVIEW_ITEMS, cleanTemplates, deckItemIds, deckPreview, newId, normalizeCard } from './anki-cards.js';
+import { DEFAULT_TEMPLATES, PREVIEW_ITEMS, cleanTemplates, deckItemIds, deckPreview, isPreviewRole, newId, normalizeCard } from './anki-cards.js';
+import { searchableEntries } from './card-search.js';
 
 export { canEditAnki, canStudyAnki } from './anki-cards.js';
 
@@ -53,6 +54,54 @@ export async function loadDeck(deckId, version = 0) {
 export async function loadPreview(deckId) {
   const snapshot = await getDoc(previewRef(deckId));
   return snapshot.exists() ? cleanDeck(deckId, snapshot.data()) : null;
+}
+
+// Ô Tra cứu: mục lục + các bộ thẻ, ưu tiên bản trên máy và vẫn chạy khi mất mạng.
+//   Mỗi lần mở chỉ tốn 1 lượt đọc mục lục; bộ thẻ chỉ tải khi có phiên bản mới; gõ phím không đọc gì thêm.
+async function loadIndexForSearch() {
+  const key = cacheKey('index', 'all');
+  // Mất mạng thì dùng ngay bản đã lưu, không chờ Firestore báo lỗi.
+  if (navigator.onLine === false) {
+    const saved = await cacheGet(key);
+    if (saved) return saved;
+  }
+  try {
+    const index = await loadAnkiIndex();
+    await cacheSet(key, index);
+    return index;
+  } catch {
+    return (await cacheGet(key)) || {};
+  }
+}
+
+async function loadPreviewForSearch(deckId, version) {
+  const key = cacheKey('preview', deckId);
+  const cached = await cacheGet(key);
+  if (cached && cached.version === version && version) return cached;
+  try {
+    const preview = await loadPreview(deckId);
+    if (preview) await cacheSet(key, preview);
+    return preview;
+  } catch {
+    return cached || null;
+  }
+}
+
+async function loadDeckForSearch(deckId, version) {
+  try {
+    return await loadDeck(deckId, version);
+  } catch {
+    return (await cacheGet(cacheKey('deck', deckId))) || null;
+  }
+}
+
+export async function loadSearchDecks(role) {
+  const load = isPreviewRole(role) ? loadPreviewForSearch : loadDeckForSearch;
+  const decks = await Promise.all(searchableEntries(await loadIndexForSearch(), role).map(async ([id, meta]) => {
+    const deck = await load(id, meta.version).catch(() => null);
+    return deck ? { id, meta, cards: (deck.cards || []).filter(card => !card.hidden) } : null;
+  }));
+  return decks.filter(Boolean);
 }
 
 // Admin/Mod: bộ thẻ có từ trước (hoặc khôi phục từ file sao lưu) chưa có bản xem trước đúng phiên bản thì tạo lại.

@@ -24,10 +24,10 @@ export function overviewListHtml(decks, { selected = '', query = '' } = {}) {
   return `<ol${searching ? ' class="is-search"' : ''}>${groups}</ol>`;
 }
 
-export function openDeckOverview({ title, decks = [] }) {
+export function openDeckOverview({ title, decks = [], cardId = '' }) {
   document.querySelector('[data-deck-overview]')?.remove();
   const entries = overviewEntries(decks);
-  const state = { selected: entries[0]?.key || '', query: '' };
+  const state = { selected: (entries.find(entry => entry.card.id === cardId) || entries[0])?.key || '', query: '' };
   const cardCount = entries.length;
   const itemCount = decks.reduce((sum, deck) => sum + deckItemIds(deck.cards).length, 0);
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor anki-editor anki-overview" role="dialog" aria-modal="true" aria-labelledby="deck-overview-title" data-deck-overview><section class="anki-editor-panel"></section></div>`);
@@ -119,6 +119,7 @@ export function openDeckOverview({ title, decks = [] }) {
   });
   document.addEventListener('keydown', onKey);
   draw();
+  if (cardId) select(state.selected);
   panel.querySelector('[data-overview-close]')?.focus();
   return close;
 }

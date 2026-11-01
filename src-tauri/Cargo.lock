@@ -2165,7 +2165,7 @@ dependencies = [
 
 [[package]]
 name = "myhome"
-version = "0.5.19"
+version = "0.5.20"
 dependencies = [
  "base64 0.22.1",
  "log",

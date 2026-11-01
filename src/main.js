@@ -19,15 +19,14 @@ import { escapeHtml } from './modules/access-policy.js';
 import { renderAppInfo } from './modules/app-info.js';
 import { isTauriApp } from './modules/tauri-app.js';
 
-// Chỉ trong app Mac: ⌘K mở bảng tìm trong kho Obsidian, mọi loại tài khoản đều dùng được vì chỉ đọc file trên máy.
-const toggleSearch = () => import('./modules/vault-search.js').then(({ toggleVaultSearch }) => toggleVaultSearch());
-if (isTauriApp()) {
-  document.addEventListener('keydown', event => {
-    if (!event.metaKey || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'k') return;
-    event.preventDefault();
-    toggleSearch();
-  });
-}
+// ⌘K / Ctrl+K mở ô Tra cứu khi đã có thanh tab (không chạy ở màn hình đăng nhập).
+const toggleSearch = () => import('./modules/search-palette.js').then(({ toggleSearchPalette }) => toggleSearchPalette());
+document.addEventListener('keydown', event => {
+  if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'k') return;
+  if (!document.querySelector('[data-vault-search]')) return;
+  event.preventDefault();
+  toggleSearch();
+});
 
 const accountSwitchErrorText = error => {
   const code = String(error?.code || '');
@@ -130,7 +129,8 @@ function renderApp() {
     ? `<button type="button" data-guest-login>${icon('user', 19)}<span>Đăng nhập</span></button>`
     : `<button type="button" data-account-toggle aria-label="Tài khoản ${safeName}" aria-expanded="false">${icon('user', 19)}<span>Tài khoản</span></button>`;
   const accountPopover = guestVisit ? '' : `<div class="account-popover" data-account-popover hidden><div class="account-heading"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div></div>${accountTypeSwitcher}${renderAppInfo()}${managedAccounts}${parentAction}${adminAction}${backupAction}${obsidianAction}${submissionAction}<button type="button" data-logout>Rời nhà</button></div>`;
-  const searchTab = isTauriApp() ? `<button type="button" class="nav-search" data-vault-search title="Tra cứu (⌘K)" aria-label="Tra cứu (⌘K)">${icon('search', 19)}<span>Tra cứu</span></button>` : '';
+  const searchHint = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Tra cứu (⌘K)' : 'Tra cứu (Ctrl+K)';
+  const searchTab = `<button type="button" data-vault-search title="${searchHint}" aria-label="${searchHint}">${icon('search', 19)}<span>Tra cứu</span></button>`;
   app.innerHTML = `<header class="app-header">
     <nav aria-label="Điều hướng chính">${Object.entries(baseRoutes).map(([key, route]) => `<button data-route="${key}">${icon(route.icon, 19)}<span>${route.label}</span></button>`).join('')}${searchTab}${accountTab}</nav>${accountPopover}
   </header><main id="page-root"></main>`;

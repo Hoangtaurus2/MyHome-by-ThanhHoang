@@ -29,10 +29,9 @@ assert.match(main, /accountTypeMessage\.textContent = accountTypeError/);
 const library = readFileSync(new URL('../src/modules/library.js', import.meta.url), 'utf8');
 assert.match(library, /isAdmin\(\) && isTauriApp\(\)/);
 assert.match(main, /obsidianAction = canSwitchTypes && isTauriApp\(\)/);
-assert.doesNotMatch(main + library, /^import .*(obsidian-dialog|vault-search)/m);
-assert.match(main, /if \(isTauriApp\(\)\) \{\s+document\.addEventListener\('keydown'/);
-assert.match(main, /searchTab = isTauriApp\(\) \?/);
-assert.match(main, /title="Tra cứu \(⌘K\)" aria-label="Tra cứu \(⌘K\)"/);
+assert.doesNotMatch(main + library, /^import .*(obsidian-dialog|search-palette)/m);
+assert.match(main, /event\.metaKey \|\| event\.ctrlKey/);
+assert.match(main, /title="\$\{searchHint\}" aria-label="\$\{searchHint\}"/);
 assert.match(main, /\[data-vault-search\]'\)\?\.addEventListener\('click', toggleSearch\)/);
 
 console.log('PASS tauri app detection and sign-in branch');

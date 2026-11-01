@@ -15,6 +15,7 @@ const TREE_STATE_KEY = 'myhome-study-tree-open';
 const LECTURER_PROFILES_KEY = 'myhome-lecturer-profiles';
 // Nút Anki trong Thư viện gửi bộ thẻ cần mở qua đây.
 const OPEN_REQUEST_KEY = 'myhome-study-open';
+const OPEN_CARD_KEY = 'myhome-study-open-card';
 const FLUSH_EVERY = 50;
 let guestOpenIds = null;
 
@@ -477,8 +478,8 @@ function answer(rating) {
 }
 
 // ---------- Gắn sự kiện ----------
-export function requestStudyNode(nodeId) {
-  try { sessionStorage.setItem(OPEN_REQUEST_KEY, nodeId); } catch { /* bỏ qua */ }
+export function requestStudyNode(nodeId, cardId = '') {
+  try { sessionStorage.setItem(OPEN_REQUEST_KEY, nodeId); sessionStorage.setItem(OPEN_CARD_KEY, cardId); } catch { /* bỏ qua */ }
 }
 export const studyNodeForDeck = deckNodeId;
 export const studyNodeForLecturer = (courseId, lecturerId) => `lecturer-${courseId}-${lecturerId}`;
@@ -509,7 +510,8 @@ export function mountStudyRoom(root, account) {
   };
   const openNode = nodeId => { anki.nodeId = nodeId; anki.view = 'overview'; anki.message = ''; anki.menu = false; rerender(); window.scrollTo({ top: 0, behavior: 'instant' }); };
   let pendingRequest = null;
-  try { pendingRequest = sessionStorage.getItem(OPEN_REQUEST_KEY); sessionStorage.removeItem(OPEN_REQUEST_KEY); } catch { pendingRequest = null; }
+  let pendingCard = '';
+  try { pendingRequest = sessionStorage.getItem(OPEN_REQUEST_KEY); pendingCard = sessionStorage.getItem(OPEN_CARD_KEY) || ''; sessionStorage.removeItem(OPEN_REQUEST_KEY); sessionStorage.removeItem(OPEN_CARD_KEY); } catch { pendingRequest = null; }
   if (pendingRequest && anki.view === 'study') anki.session = null;
 
   const ensureProgress = () => {
@@ -539,7 +541,11 @@ export function mountStudyRoom(root, account) {
       if (canEditAnki(role) && !previewsSynced) { previewsSynced = true; module.syncPreviews(index).catch(() => {}); }
       if (pendingRequest) {
         const tree = currentTree(role);
-        if (tree.some(node => node.id === pendingRequest)) openNode(pendingRequest);
+        if (tree.some(node => node.id === pendingRequest)) {
+          openNode(pendingRequest);
+          // Từ ô Tra cứu: Member trở lên mở luôn đúng thẻ; User và Guest dừng ở trang bộ thẻ.
+          if (pendingCard && canViewDeckOverview(role)) showOverview(pendingCard);
+        }
         pendingRequest = null;
         return;
       }
@@ -636,7 +642,7 @@ export function mountStudyRoom(root, account) {
   };
 
   // Xem tổng quan: tải các bộ thẻ (Member thấy cả bản mình đã sửa), bỏ thẻ ẩn, mở cửa sổ chỉ xem.
-  const showOverview = async () => {
+  const showOverview = async (cardId = '') => {
     anki.menu = false;
     const tree = currentTree(role);
     const node = tree.find(item => item.id === anki.nodeId);
@@ -651,7 +657,7 @@ export function mountStudyRoom(root, account) {
       }));
       anki.message = ''; rerender();
       const { openDeckOverview } = await import('./anki-overview.js');
-      openDeckOverview({ title: node?.name || 'Bộ thẻ', decks });
+      openDeckOverview({ title: node?.name || 'Bộ thẻ', decks, cardId });
     } catch {
       anki.message = 'Không tải được thẻ. Kiểm tra mạng rồi thử lại.'; rerender();
     }
