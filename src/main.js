@@ -19,6 +19,15 @@ import { escapeHtml } from './modules/access-policy.js';
 import { renderAppInfo } from './modules/app-info.js';
 import { isTauriApp } from './modules/tauri-app.js';
 
+// Chỉ trong app Mac: ⌘K mở bảng tìm trong kho Obsidian, mọi loại tài khoản đều dùng được vì chỉ đọc file trên máy.
+if (isTauriApp()) {
+  document.addEventListener('keydown', event => {
+    if (!event.metaKey || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'k') return;
+    event.preventDefault();
+    import('./modules/vault-search.js').then(({ toggleVaultSearch }) => toggleVaultSearch());
+  });
+}
+
 const accountSwitchErrorText = error => {
   const code = String(error?.code || '');
   if (code.startsWith('functions/')) return `Máy chủ chưa chuyển được tài khoản thử nghiệm (${code.replace('functions/', '')}). Thử lại sau ít phút.`;

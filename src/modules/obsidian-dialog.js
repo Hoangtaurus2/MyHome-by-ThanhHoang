@@ -4,10 +4,7 @@ import { canEditAnki, loadAnkiIndex, loadDeck } from './anki-store.js';
 import { libraryData } from './curriculum-store.js';
 import { NOTE_TEMPLATE, deckFilePaths, deckToMarkdown, fillLessonNote, sessionNotePath, visibleCards } from './obsidian-vault.js';
 import { currentEffectiveRole } from './role-preview.js';
-import { vaultCheck, vaultCreate, vaultDefaultPath, vaultOpen, vaultRead, vaultWrite } from './tauri-app.js';
-
-const STORAGE_KEY = 'myhome-obsidian-vault';
-const vaultPath = async () => localStorage.getItem(STORAGE_KEY) || vaultDefaultPath();
+import { saveVaultPath, vaultCheck, vaultCreate, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
 
 async function readyVault() {
   const vault = await vaultPath();
@@ -69,9 +66,9 @@ export async function openObsidianDialog() {
   root.addEventListener('click', event => { if (event.target === root) close(); });
   root.querySelector('[data-obsidian-save]').addEventListener('click', async () => {
     const value = root.querySelector('#obsidian-path').value.trim();
-    if (!value) { localStorage.removeItem(STORAGE_KEY); root.querySelector('#obsidian-path').value = await vaultPath(); result.textContent = 'Đã trở về đường dẫn mặc định.'; return; }
+    if (!value) { saveVaultPath(''); root.querySelector('#obsidian-path').value = await vaultPath(); result.textContent = 'Đã trở về đường dẫn mặc định.'; return; }
     if (!(await vaultCheck(value))) { result.textContent = 'Thư mục này không phải kho Obsidian (không có thư mục .obsidian).'; return; }
-    localStorage.setItem(STORAGE_KEY, value);
+    saveVaultPath(value);
     result.textContent = 'Đã lưu đường dẫn kho.';
   });
   root.querySelector('[data-obsidian-export]').addEventListener('click', async event => {

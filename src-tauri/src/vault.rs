@@ -12,14 +12,14 @@ fn is_vault(path: &Path) -> bool {
   path.join(".obsidian").is_dir()
 }
 
-fn note_path(vault: &str, file: &str) -> Result<PathBuf, String> {
+fn vault_file(vault: &str, file: &str) -> Result<PathBuf, String> {
   let root = Path::new(vault);
   if !is_vault(root) {
     return Err("Không thấy kho Obsidian ở đường dẫn đã chọn.".into());
   }
   let relative = Path::new(file);
   let inside = relative.components().all(|part| matches!(part, Component::Normal(_)));
-  if !inside || relative.extension().is_none_or(|extension| extension != "md") {
+  if !inside || file.is_empty() {
     return Err(format!("Đường dẫn ghi chú không hợp lệ: {file}"));
   }
   // Một thư mục con có thể là liên kết trỏ ra ngoài kho nên phải so đường dẫn thật.
@@ -31,6 +31,13 @@ fn note_path(vault: &str, file: &str) -> Result<PathBuf, String> {
     return Err(format!("Ghi chú nằm ngoài kho: {file}"));
   }
   Ok(target)
+}
+
+fn note_path(vault: &str, file: &str) -> Result<PathBuf, String> {
+  if Path::new(file).extension().is_none_or(|extension| extension != "md") {
+    return Err(format!("Đường dẫn ghi chú không hợp lệ: {file}"));
+  }
+  vault_file(vault, file)
 }
 
 fn create_parent(target: &Path) -> Result<(), String> {
@@ -50,12 +57,13 @@ fn encode(value: &str) -> String {
     .collect()
 }
 
-fn obsidian_url(vault: &str, file: &str) -> Result<String, String> {
+fn obsidian_url(vault: &str, file: &str, page: Option<u32>) -> Result<String, String> {
   let name = Path::new(vault)
     .file_name()
     .and_then(|name| name.to_str())
     .ok_or("Đường dẫn kho không hợp lệ.")?;
-  Ok(format!("obsidian://open?vault={}&file={}", encode(name), encode(file)))
+  let target = page.map_or(file.to_string(), |page| format!("{file}#page={page}"));
+  Ok(format!("obsidian://open?vault={}&file={}", encode(name), encode(&target)))
 }
 
 #[tauri::command]
@@ -102,9 +110,9 @@ pub fn vault_write(vault: String, file: String, content: String) -> Result<bool,
 }
 
 #[tauri::command(async)]
-pub fn vault_open(app: AppHandle, vault: String, file: String) -> Result<(), String> {
-  note_path(&vault, &file)?;
-  app.opener().open_url(obsidian_url(&vault, &file)?, None::<&str>).map_err(|error| error.to_string())
+pub fn vault_open(app: AppHandle, vault: String, file: String, page: Option<u32>) -> Result<(), String> {
+  vault_file(&vault, &file)?;
+  app.opener().open_url(obsidian_url(&vault, &file, page)?, None::<&str>).map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
@@ -128,6 +136,9 @@ mod tests {
     assert!(note_path(root, "/tmp/ngoai.md").is_err());
     assert!(note_path(root, "anh.png").is_err());
     assert!(note_path(root, "").is_err());
+    assert!(vault_file(root, "Sách/a.pdf").is_ok());
+    assert!(vault_file(root, "../a.pdf").is_err());
+    assert!(vault_file(root, "").is_err());
     assert!(note_path(vault.parent().unwrap().to_str().unwrap(), "x.md").is_err());
     fs::remove_dir_all(vault).unwrap();
   }
@@ -160,8 +171,12 @@ mod tests {
   #[test]
   fn url_encodes_spaces_as_percent() {
     assert_eq!(
-      obsidian_url("/Users/x/drive-data", "Thẻ lật/a b.md").unwrap(),
+      obsidian_url("/Users/x/drive-data", "Thẻ lật/a b.md", None).unwrap(),
       "obsidian://open?vault=drive-data&file=Th%E1%BA%BB%20l%E1%BA%ADt%2Fa%20b.md"
+    );
+    assert_eq!(
+      obsidian_url("/Users/x/drive-data", "a.pdf", Some(12)).unwrap(),
+      "obsidian://open?vault=drive-data&file=a.pdf%23page%3D12"
     );
   }
 }

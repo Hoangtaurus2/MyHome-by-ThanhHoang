@@ -1,4 +1,5 @@
 mod google_auth;
+mod search;
 mod vault;
 
 const APP_CHECK_DEBUG_TOKEN: &str = include_str!("../appcheck-debug-token.txt");
@@ -25,7 +26,8 @@ pub fn run() {
       vault::vault_read,
       vault::vault_create,
       vault::vault_write,
-      vault::vault_open
+      vault::vault_open,
+      search::vault_search
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {

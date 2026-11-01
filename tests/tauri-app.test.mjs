@@ -29,6 +29,7 @@ assert.match(main, /accountTypeMessage\.textContent = accountTypeError/);
 const library = readFileSync(new URL('../src/modules/library.js', import.meta.url), 'utf8');
 assert.match(library, /isAdmin\(\) && isTauriApp\(\)/);
 assert.match(main, /obsidianAction = canSwitchTypes && isTauriApp\(\)/);
-assert.doesNotMatch(main + library, /^import .*obsidian-dialog/m);
+assert.doesNotMatch(main + library, /^import .*(obsidian-dialog|vault-search)/m);
+assert.match(main, /if \(isTauriApp\(\)\) \{\s+document\.addEventListener\('keydown'/);
 
 console.log('PASS tauri app detection and sign-in branch');

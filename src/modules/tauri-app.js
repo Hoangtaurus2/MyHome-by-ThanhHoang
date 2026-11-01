@@ -17,4 +17,9 @@ export const vaultCheck = path => call('vault_check', { path });
 export const vaultRead = (vault, file) => call('vault_read', { vault, file });
 export const vaultCreate = (vault, file, content) => call('vault_create', { vault, file, content });
 export const vaultWrite = (vault, file, content) => call('vault_write', { vault, file, content });
-export const vaultOpen = (vault, file) => call('vault_open', { vault, file });
+export const vaultOpen = (vault, file, page = null) => call('vault_open', { vault, file, page });
+export const vaultSearch = (vault, query) => call('vault_search', { vault, query });
+
+const VAULT_STORAGE_KEY = 'myhome-obsidian-vault';
+export const vaultPath = async () => localStorage.getItem(VAULT_STORAGE_KEY) || vaultDefaultPath();
+export const saveVaultPath = path => path ? localStorage.setItem(VAULT_STORAGE_KEY, path) : localStorage.removeItem(VAULT_STORAGE_KEY);
