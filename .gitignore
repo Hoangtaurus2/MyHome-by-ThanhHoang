@@ -2,6 +2,7 @@ node_modules/
 dist/
 src-tauri/target
 src-tauri/google-oauth-client.json
+src-tauri/appcheck-debug-token.txt
 .env
 .env.*
 !.env.example

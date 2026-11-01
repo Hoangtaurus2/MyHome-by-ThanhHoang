@@ -1,8 +1,21 @@
 mod google_auth;
 
+const APP_CHECK_DEBUG_TOKEN: &str = include_str!("../appcheck-debug-token.txt");
+
+// reCAPTCHA của App Check không chạy ở tauri://localhost: đặt mã gỡ lỗi trước khi code web chạy.
+fn app_check_debug_token<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+  tauri::plugin::Builder::new("app-check-debug-token")
+    .js_init_script(format!(
+      "self.FIREBASE_APPCHECK_DEBUG_TOKEN = {:?};",
+      APP_CHECK_DEBUG_TOKEN.trim()
+    ))
+    .build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
+    .plugin(app_check_debug_token())
     .plugin(tauri_plugin_opener::init())
     .invoke_handler(tauri::generate_handler![google_auth::google_sign_in])
     .setup(|app| {

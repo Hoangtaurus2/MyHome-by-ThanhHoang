@@ -13,9 +13,11 @@ delete globalThis.window;
 const auth = readFileSync(new URL('../src/modules/auth.js', import.meta.url), 'utf8');
 assert.match(auth, /if \(isTauriApp\(\)\)[\s\S]*signInWithCredential\(auth, credential\)[\s\S]*signInWithPopup\(auth, provider\)/);
 
-// Thư viện Tauri chỉ được import động; file khoá OAuth không được lên git.
+// Thư viện Tauri chỉ được import động; file khoá OAuth và mã App Check không được lên git.
 const app = readFileSync(new URL('../src/modules/tauri-app.js', import.meta.url), 'utf8');
 assert.doesNotMatch(app, /^import /m);
-assert.match(readFileSync(new URL('../.gitignore', import.meta.url), 'utf8'), /^src-tauri\/google-oauth-client\.json$/m);
+const gitignore = readFileSync(new URL('../.gitignore', import.meta.url), 'utf8');
+assert.match(gitignore, /^src-tauri\/google-oauth-client\.json$/m);
+assert.match(gitignore, /^src-tauri\/appcheck-debug-token\.txt$/m);
 
 console.log('PASS tauri app detection and sign-in branch');
