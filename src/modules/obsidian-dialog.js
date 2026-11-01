@@ -1,8 +1,9 @@
 // Chạy trong app Mac, chỉ Admin: chọn kho Obsidian, mở ghi chú buổi học, xuất thẻ ra kho.
 import { escapeHtml } from './access-policy.js';
-import { loadAnkiIndex, loadDeck } from './anki-store.js';
+import { canEditAnki, loadAnkiIndex, loadDeck } from './anki-store.js';
 import { libraryData } from './curriculum-store.js';
 import { NOTE_TEMPLATE, deckFilePaths, deckToMarkdown, fillLessonNote, sessionNotePath, visibleCards } from './obsidian-vault.js';
+import { currentEffectiveRole } from './role-preview.js';
 import { vaultCheck, vaultCreate, vaultDefaultPath, vaultOpen, vaultRead, vaultWrite } from './tauri-app.js';
 
 const STORAGE_KEY = 'myhome-obsidian-vault';
@@ -26,7 +27,9 @@ const courseNameOf = courseId => libraryData.flatMap(semester => semester.course
 async function exportDecks(onProgress) {
   const vault = await readyVault();
   const index = await loadAnkiIndex();
-  const entries = Object.entries(index).filter(([, meta]) => meta.cards > 0);
+  // Đang xem bằng Member/User thì Firestore chỉ cho đọc bộ đã đăng.
+  const canReadDrafts = canEditAnki(currentEffectiveRole());
+  const entries = Object.entries(index).filter(([, meta]) => meta.cards > 0 && (canReadDrafts || meta.status === 'published'));
   const paths = deckFilePaths(entries.map(([id, meta]) => ({ id, title: meta.title, number: meta.number, courseName: courseNameOf(meta.courseId) })));
   const result = { decks: 0, cards: 0, written: 0, failed: [] };
   for (const [position, [id, meta]] of entries.entries()) {
@@ -49,7 +52,7 @@ export async function openObsidianDialog() {
   const path = await vaultPath();
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="obsidian-title" data-obsidian-dialog>
     <section class="drive-editor-panel backup-panel">
-      <header><div><span class="eyebrow ink">Admin · App Mac</span><h2 id="obsidian-title">Kho Obsidian</h2><p>Thư mục kho trên máy. Ghi chú buổi học và thẻ xuất ra đều nằm ở đây.</p></div><button type="button" data-close-obsidian aria-label="Đóng">×</button></header>
+      <header><div><span class="eyebrow ink">Admin · App Mac</span><h2 id="obsidian-title">Kho Obsidian</h2><p>Thư mục kho trên máy. Ghi chú buổi học và thẻ xuất ra đều nằm ở đây.${canEditAnki(currentEffectiveRole()) ? '' : ' Đang xem bằng tài khoản thử nghiệm nên chỉ xuất bộ thẻ đã đăng; đổi sang Admin để xuất đủ.'}</p></div><button type="button" data-close-obsidian aria-label="Đóng">×</button></header>
       <label for="obsidian-path">Đường dẫn kho</label>
       <input id="obsidian-path" value="${escapeHtml(path)}" spellcheck="false" autocomplete="off">
       <div class="backup-actions">

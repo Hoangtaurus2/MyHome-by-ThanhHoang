@@ -113,7 +113,8 @@ function renderApp() {
   const submissionAction = guestSession ? '' : '<button type="button" class="admin-entry" data-submission-area>Đóng góp tài liệu</button>';
   const adminAction = role === 'admin' ? '<button type="button" class="admin-entry" data-admin-area>Quản lý người dùng</button>' : '';
   const backupAction = role === 'admin' && canSwitchTypes ? '<button type="button" class="admin-entry" data-backup-area>Sao lưu dữ liệu</button>' : '';
-  const obsidianAction = role === 'admin' && canSwitchTypes && isTauriApp() ? '<button type="button" class="admin-entry" data-obsidian-area>Kho Obsidian</button>' : '';
+  // Theo tài khoản Admin gốc, không theo loại tài khoản đang xem (đang ở Member vẫn thấy).
+  const obsidianAction = canSwitchTypes && isTauriApp() ? '<button type="button" class="admin-entry" data-obsidian-area>Kho Obsidian</button>' : '';
   // Thanh đầu trang chỉ còn 4 tab, luôn nằm trên cùng (cả máy tính lẫn điện thoại); tab Tài khoản mở cài đặt tài khoản.
   const accountTab = guestVisit
     ? `<button type="button" data-guest-login>${icon('user', 19)}<span>Đăng nhập</span></button>`

@@ -28,7 +28,7 @@ assert.match(main, /accountTypeMessage\.textContent = accountTypeError/);
 // Nút Obsidian chỉ hiện với Admin trong app; bản web không tải phần hộp thoại Obsidian.
 const library = readFileSync(new URL('../src/modules/library.js', import.meta.url), 'utf8');
 assert.match(library, /isAdmin\(\) && isTauriApp\(\)/);
-assert.match(main, /role === 'admin' && canSwitchTypes && isTauriApp\(\)/);
+assert.match(main, /obsidianAction = canSwitchTypes && isTauriApp\(\)/);
 assert.doesNotMatch(main + library, /^import .*obsidian-dialog/m);
 
 console.log('PASS tauri app detection and sign-in branch');
