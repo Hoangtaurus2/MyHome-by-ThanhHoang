@@ -31,6 +31,10 @@ export function subscribeAnkiIndex(onChange, onError) {
   return onSnapshot(indexRef(), snapshot => onChange({ ...(snapshot.data()?.decks || {}) }), onError);
 }
 
+export async function loadAnkiIndex() {
+  return { ...((await getDoc(indexRef())).data()?.decks || {}) };
+}
+
 const cleanDeck = (deckId, data) => ({ ...data, id: deckId, cards: (data?.cards || []).map(normalizeCard) });
 
 // Bộ thẻ để học: dùng bản trên máy nếu cùng phiên bản với mục lục.

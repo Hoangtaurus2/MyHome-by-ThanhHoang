@@ -1,5 +1,5 @@
 // Nối lịch học với Thư viện: tìm học phần / giảng viên theo tên (tên trong lịch HIU không có học vị).
-const TITLE_PREFIX = /^(?:(?:ths|ts|pgs|gs|bs|cn|ncs|ck1|ck2|cki|ckii|ddcki|ddckii|bsck1|bsck2)\.?\s+)+/i;
+export const TITLE_PREFIX = /^(?:(?:ths|ts|pgs|gs|bs|cn|ncs|ck1|ck2|cki|ckii|ddcki|ddckii|bsck1|bsck2)\.?\s+)+/i;
 export const normalizeName = value => String(value || '').normalize('NFC').toLocaleLowerCase('vi').replace(/\s+/g, ' ').trim();
 export const normalizePerson = value => normalizeName(value).replace(TITLE_PREFIX, '').trim();
 

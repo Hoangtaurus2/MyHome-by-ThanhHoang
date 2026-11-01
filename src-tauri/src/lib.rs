@@ -1,4 +1,5 @@
 mod google_auth;
+mod vault;
 
 const APP_CHECK_DEBUG_TOKEN: &str = include_str!("../appcheck-debug-token.txt");
 
@@ -17,7 +18,15 @@ pub fn run() {
   tauri::Builder::default()
     .plugin(app_check_debug_token())
     .plugin(tauri_plugin_opener::init())
-    .invoke_handler(tauri::generate_handler![google_auth::google_sign_in])
+    .invoke_handler(tauri::generate_handler![
+      google_auth::google_sign_in,
+      vault::vault_default_path,
+      vault::vault_check,
+      vault::vault_read,
+      vault::vault_create,
+      vault::vault_write,
+      vault::vault_open
+    ])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(

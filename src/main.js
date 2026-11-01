@@ -17,6 +17,7 @@ import {
 } from './modules/auth.js';
 import { escapeHtml } from './modules/access-policy.js';
 import { renderAppInfo } from './modules/app-info.js';
+import { isTauriApp } from './modules/tauri-app.js';
 
 const accountSwitchErrorText = error => {
   const code = String(error?.code || '');
@@ -112,11 +113,12 @@ function renderApp() {
   const submissionAction = guestSession ? '' : '<button type="button" class="admin-entry" data-submission-area>Đóng góp tài liệu</button>';
   const adminAction = role === 'admin' ? '<button type="button" class="admin-entry" data-admin-area>Quản lý người dùng</button>' : '';
   const backupAction = role === 'admin' && canSwitchTypes ? '<button type="button" class="admin-entry" data-backup-area>Sao lưu dữ liệu</button>' : '';
+  const obsidianAction = role === 'admin' && canSwitchTypes && isTauriApp() ? '<button type="button" class="admin-entry" data-obsidian-area>Kho Obsidian</button>' : '';
   // Thanh đầu trang chỉ còn 4 tab, luôn nằm trên cùng (cả máy tính lẫn điện thoại); tab Tài khoản mở cài đặt tài khoản.
   const accountTab = guestVisit
     ? `<button type="button" data-guest-login>${icon('user', 19)}<span>Đăng nhập</span></button>`
     : `<button type="button" data-account-toggle aria-label="Tài khoản ${safeName}" aria-expanded="false">${icon('user', 19)}<span>Tài khoản</span></button>`;
-  const accountPopover = guestVisit ? '' : `<div class="account-popover" data-account-popover hidden><div class="account-heading"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div></div>${accountTypeSwitcher}${renderAppInfo()}${managedAccounts}${parentAction}${adminAction}${backupAction}${submissionAction}<button type="button" data-logout>Rời nhà</button></div>`;
+  const accountPopover = guestVisit ? '' : `<div class="account-popover" data-account-popover hidden><div class="account-heading"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div></div>${accountTypeSwitcher}${renderAppInfo()}${managedAccounts}${parentAction}${adminAction}${backupAction}${obsidianAction}${submissionAction}<button type="button" data-logout>Rời nhà</button></div>`;
   app.innerHTML = `<header class="app-header">
     <nav aria-label="Điều hướng chính">${Object.entries(baseRoutes).map(([key, route]) => `<button data-route="${key}">${icon(route.icon, 19)}<span>${route.label}</span></button>`).join('')}${accountTab}</nav>${accountPopover}
   </header><main id="page-root"></main>`;
@@ -213,6 +215,7 @@ function renderApp() {
     try { accountMenuOpen = false; managedNotice = ''; resetManagedWatch(); await returnToParentAccount(); history.replaceState(null, '', '#living-room'); } catch { event.currentTarget.disabled = false; }
   });
   document.querySelector('[data-admin-area]')?.addEventListener('click', () => { setAccountMenu(false); navigate('admin'); });
+  document.querySelector('[data-obsidian-area]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/obsidian-dialog.js').then(({ openObsidianDialog }) => openObsidianDialog()); });
   document.querySelector('[data-backup-area]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/backup-dialog.js').then(({ openBackupDialog }) => openBackupDialog(getRootAccount())); });
   document.querySelector('[data-submission-area]')?.addEventListener('click', () => { setAccountMenu(false); navigate('submissions'); });
   document.querySelector('[data-guest-login]')?.addEventListener('click', () => { sessionStorage.removeItem(GUEST_VISIT_STORAGE_KEY); history.replaceState(null, '', location.pathname); renderApp(); });

@@ -1117,3 +1117,6 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
   .study-overview-counts { gap: 20px; }
 }
 @media (max-width: 760px) { .rich-toolbar small { display: none; } }
+.session-obsidian { min-height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--muted); font-size: 12px; cursor: pointer; }
+.session-obsidian:hover { color: var(--ink); border-color: #b9cdb0; background: #f6f8f3; }
+.session-obsidian:disabled { opacity: .6; cursor: progress; }

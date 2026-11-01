@@ -1,0 +1,167 @@
+// Đọc/ghi ghi chú trong kho Obsidian: web chỉ đụng được file .md nằm đúng trong thư mục kho.
+use std::fs::{self, OpenOptions};
+use std::io::{ErrorKind, Write};
+use std::path::{Component, Path, PathBuf};
+use tauri::AppHandle;
+use tauri_plugin_opener::OpenerExt;
+
+const DEFAULT_VAULT: &str =
+  "Library/CloudStorage/GoogleDrive-your-admin@gmail.com/Drive của tôi/Code/drive-data";
+
+fn is_vault(path: &Path) -> bool {
+  path.join(".obsidian").is_dir()
+}
+
+fn note_path(vault: &str, file: &str) -> Result<PathBuf, String> {
+  let root = Path::new(vault);
+  if !is_vault(root) {
+    return Err("Không thấy kho Obsidian ở đường dẫn đã chọn.".into());
+  }
+  let relative = Path::new(file);
+  let inside = relative.components().all(|part| matches!(part, Component::Normal(_)));
+  if !inside || relative.extension().is_none_or(|extension| extension != "md") {
+    return Err(format!("Đường dẫn ghi chú không hợp lệ: {file}"));
+  }
+  // Một thư mục con có thể là liên kết trỏ ra ngoài kho nên phải so đường dẫn thật.
+  let target = root.join(relative);
+  let nearest = target.ancestors().find(|path| path.symlink_metadata().is_ok()).unwrap_or(root);
+  let real_root = root.canonicalize().map_err(|error| error.to_string())?;
+  let real_nearest = nearest.canonicalize().map_err(|error| error.to_string())?;
+  if !real_nearest.starts_with(real_root) {
+    return Err(format!("Ghi chú nằm ngoài kho: {file}"));
+  }
+  Ok(target)
+}
+
+fn create_parent(target: &Path) -> Result<(), String> {
+  match target.parent() {
+    Some(parent) => fs::create_dir_all(parent).map_err(|error| error.to_string()),
+    None => Ok(()),
+  }
+}
+
+fn encode(value: &str) -> String {
+  value
+    .bytes()
+    .map(|byte| match byte {
+      b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (byte as char).to_string(),
+      _ => format!("%{byte:02X}"),
+    })
+    .collect()
+}
+
+fn obsidian_url(vault: &str, file: &str) -> Result<String, String> {
+  let name = Path::new(vault)
+    .file_name()
+    .and_then(|name| name.to_str())
+    .ok_or("Đường dẫn kho không hợp lệ.")?;
+  Ok(format!("obsidian://open?vault={}&file={}", encode(name), encode(file)))
+}
+
+#[tauri::command]
+pub fn vault_default_path() -> Result<String, String> {
+  let home = std::env::var("HOME").map_err(|error| error.to_string())?;
+  Ok(Path::new(&home).join(DEFAULT_VAULT).to_string_lossy().into_owned())
+}
+
+#[tauri::command(async)]
+pub fn vault_check(path: String) -> bool {
+  is_vault(Path::new(&path))
+}
+
+#[tauri::command(async)]
+pub fn vault_read(vault: String, file: String) -> Result<Option<String>, String> {
+  match fs::read_to_string(note_path(&vault, &file)?) {
+    Ok(content) => Ok(Some(content)),
+    Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+    Err(error) => Err(error.to_string()),
+  }
+}
+
+// Không ghi đè: file đã có thì giữ nguyên và trả về false.
+#[tauri::command(async)]
+pub fn vault_create(vault: String, file: String, content: String) -> Result<bool, String> {
+  let target = note_path(&vault, &file)?;
+  create_parent(&target)?;
+  match OpenOptions::new().write(true).create_new(true).open(&target) {
+    Ok(mut note) => note.write_all(content.as_bytes()).map(|_| true).map_err(|error| error.to_string()),
+    Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(false),
+    Err(error) => Err(error.to_string()),
+  }
+}
+
+// Chỉ ghi khi nội dung đổi để Drive không phải đồng bộ lại; trả về true nếu có ghi.
+#[tauri::command(async)]
+pub fn vault_write(vault: String, file: String, content: String) -> Result<bool, String> {
+  let target = note_path(&vault, &file)?;
+  if fs::read_to_string(&target).is_ok_and(|current| current == content) {
+    return Ok(false);
+  }
+  create_parent(&target)?;
+  fs::write(&target, content).map(|_| true).map_err(|error| error.to_string())
+}
+
+#[tauri::command(async)]
+pub fn vault_open(app: AppHandle, vault: String, file: String) -> Result<(), String> {
+  note_path(&vault, &file)?;
+  app.opener().open_url(obsidian_url(&vault, &file)?, None::<&str>).map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  fn temp_vault(name: &str) -> PathBuf {
+    let path = std::env::temp_dir().join(format!("myhome-vault-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&path);
+    fs::create_dir_all(path.join(".obsidian")).unwrap();
+    path
+  }
+
+  #[test]
+  fn refuses_paths_outside_the_vault() {
+    let vault = temp_vault("paths");
+    let root = vault.to_str().unwrap();
+    assert!(note_path(root, "HK4/Buổi 1/Ghi chú.md").is_ok());
+    assert!(note_path(root, "../ngoai.md").is_err());
+    assert!(note_path(root, "a/../../ngoai.md").is_err());
+    assert!(note_path(root, "/tmp/ngoai.md").is_err());
+    assert!(note_path(root, "anh.png").is_err());
+    assert!(note_path(root, "").is_err());
+    assert!(note_path(vault.parent().unwrap().to_str().unwrap(), "x.md").is_err());
+    fs::remove_dir_all(vault).unwrap();
+  }
+
+  #[test]
+  fn refuses_a_link_that_leaves_the_vault() {
+    let vault = temp_vault("link");
+    let outside = temp_vault("link-outside");
+    std::os::unix::fs::symlink(&outside, vault.join("thoat")).unwrap();
+    assert!(note_path(vault.to_str().unwrap(), "thoat/x.md").is_err());
+    fs::remove_dir_all(vault).unwrap();
+    fs::remove_dir_all(outside).unwrap();
+  }
+
+  #[test]
+  fn create_keeps_an_existing_note_and_write_skips_same_content() {
+    let vault = temp_vault("write");
+    let root = || vault.to_str().unwrap().to_string();
+    let file = || "HK4/Buổi 1/Ghi chú.md".to_string();
+    assert_eq!(vault_create(root(), file(), "một".into()), Ok(true));
+    assert_eq!(vault_create(root(), file(), "hai".into()), Ok(false));
+    assert_eq!(vault_read(root(), file()), Ok(Some("một".to_string())));
+    assert_eq!(vault_write(root(), file(), "một".into()), Ok(false));
+    assert_eq!(vault_write(root(), file(), "ba".into()), Ok(true));
+    assert_eq!(vault_read(root(), file()), Ok(Some("ba".to_string())));
+    assert_eq!(vault_read(root(), "khong-co.md".to_string()), Ok(None));
+    fs::remove_dir_all(vault).unwrap();
+  }
+
+  #[test]
+  fn url_encodes_spaces_as_percent() {
+    assert_eq!(
+      obsidian_url("/Users/x/drive-data", "Thẻ lật/a b.md").unwrap(),
+      "obsidian://open?vault=drive-data&file=Th%E1%BA%BB%20l%E1%BA%ADt%2Fa%20b.md"
+    );
+  }
+}

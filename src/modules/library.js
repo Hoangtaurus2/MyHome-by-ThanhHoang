@@ -1,6 +1,7 @@
 import { libraryData } from './curriculum-store.js';
 import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
+import { isTauriApp } from './tauri-app.js';
 import { migrateLocalLibraryIfEmpty, subscribeSharedLibrary, updateDriveLinks, updateLecturerProfiles } from './cloud-store.js';
 import { SESSION_RESOURCES, SESSION_RESOURCE_LABELS, canUseLibraryResource, lessonSlug, resourceDeniedMessage, sessionResourceKey } from './library-resource-access.js';
 import { isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialLimit, trialLimitMessage, trialRemaining } from './trial-usage.js';
@@ -183,6 +184,11 @@ function ankiSessionButton(item, { courseId, lecturer, label, role, tone, tip, i
   return `<span class="session-resource ${tone} is-disabled" title="${tip}: chưa có thẻ" aria-disabled="true">${iconMarkup}</span>`;
 }
 
+// Chỉ Admin trong app Mac: mở (hoặc tạo) ghi chú của buổi trong kho Obsidian.
+const obsidianSessionButton = (item, { courseId, lecturer }) => isAdmin() && isTauriApp()
+  ? `<button type="button" class="session-obsidian" data-obsidian-session data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-label="${escapeAttribute(sessionLabel(item))}" data-date="${escapeAttribute(item.date || '')}" data-title="${escapeAttribute(item.title || '')}" title="Mở trong Obsidian" aria-label="Mở ${escapeAttribute(sessionLabel(item))} trong Obsidian">Obsidian</button>`
+  : '';
+
 // Tag + bánh răng của một buổi (bánh răng chỉ Admin và Mod thấy).
 //   Admin: Sửa tên bài giảng của buổi này, đổi tag (lưu ngay, luôn thắng tag tự động).
 //   Mod  : đề xuất đổi tag, chờ Admin duyệt.
@@ -230,7 +236,7 @@ function sessionRows(sessions, { editable = false, planKeyValue = '', placeholde
       return `<div class="session-lesson${editingThis ? ' is-editing' : ''}">${field}${strip(index, line)}</div>`;
     }).join('');
     const number = item.number ? `Buổi ${item.number}.` : '';
-    return `<li class="lecturer-session is-tag-${escapeAttribute(item.tag || 'theory')}${item.date > today ? ' is-upcoming' : ''}"><div class="lecturer-session-meta"><span class="lecturer-session-number">${number}</span><span class="lecturer-session-date">${formatSessionDate(item.date)}</span>${sessionControls(item, controls)}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
+    return `<li class="lecturer-session is-tag-${escapeAttribute(item.tag || 'theory')}${item.date > today ? ' is-upcoming' : ''}"><div class="lecturer-session-meta"><span class="lecturer-session-number">${number}</span><span class="lecturer-session-date">${formatSessionDate(item.date)}</span>${sessionControls(item, controls)}${res ? obsidianSessionButton(item, res) : ''}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
   }).join('')}</ol>`;
 }
 
@@ -566,6 +572,17 @@ export function mountLibrary(root, account) {
   const canTagSessions = isRootAdmin || previewRole() === 'mod';
   if (canTagSessions) stops.push(subscribeTagProposals(plans => { sessionView.tagProposals = plans; refreshSessions(); }, () => {}));
   if (canStudyAnki(previewRole())) stops.push(subscribeAnkiIndex(index => { ankiIndex = index; refreshSessions(); }, () => {}));
+  const openObsidianSession = async button => {
+    const { course: courseId, lecturer, label, date, title } = button.dataset;
+    const semester = libraryData.find(item => courseById(item, courseId));
+    button.disabled = true;
+    try {
+      const { openSessionInObsidian } = await import('./obsidian-dialog.js');
+      await openSessionInObsidian({ semester, course: courseById(semester, courseId), lecturerName: lecturer, label, date, title });
+    } catch (error) {
+      sessionToast(button, error?.message || 'Không mở được Obsidian.');
+    } finally { button.disabled = false; }
+  };
   const sessionToast = (anchor, message) => {
     const toast = driveEditorRoot?.querySelector('[data-copy-toast]');
     if (!toast) return;
@@ -822,6 +839,8 @@ export function mountLibrary(root, account) {
         });
         return;
       }
+      const obsidian = event.target.closest('[data-obsidian-session]');
+      if (obsidian) { openObsidianSession(obsidian); return; }
       const denied = event.target.closest('[data-session-denied]');
       if (denied) { sessionToast(denied, resourceDeniedMessage(previewRole())); return; }
       const tagButton = event.target.closest('[data-session-menu], [data-session-edit], [data-tag-set], [data-tag-approve], [data-tag-reject]');
