@@ -52,6 +52,7 @@ let managedCleanup = null;
 let accountMenuOpen = false;
 let closeAccountMenuOutside = null;
 let managedNotice = '';
+let accountTypeError = '';
 
 function watchManagedChildren() {
   if (!account || managedOwnerUid === account.uid) return;
@@ -144,7 +145,7 @@ function renderApp() {
   // Giữ menu tài khoản mở (và thông báo) khi giao diện vẽ lại do danh sách tài khoản con cập nhật.
   const setAccountMenu = open => {
     accountMenuOpen = open;
-    if (!open) managedNotice = '';
+    if (!open) { managedNotice = ''; accountTypeError = ''; }
     if (!popover) return;
     popover.hidden = !accountMenuOpen;
     toggle?.setAttribute('aria-expanded', String(accountMenuOpen));
@@ -153,6 +154,8 @@ function renderApp() {
   setAccountMenu(accountMenuOpen);
   const noticeTarget = document.querySelector('[data-managed-message]');
   if (noticeTarget) noticeTarget.textContent = managedNotice;
+  const accountTypeMessage = document.querySelector('[data-account-type-message]');
+  if (accountTypeMessage) accountTypeMessage.textContent = accountTypeError;
   toggle?.addEventListener('click', () => setAccountMenu(!accountMenuOpen));
   // Bấm ra ngoài menu tài khoản (hoặc Esc) để đóng.
   if (closeAccountMenuOutside) document.removeEventListener('pointerdown', closeAccountMenuOutside);
@@ -189,18 +192,20 @@ function renderApp() {
     document.querySelectorAll('[data-account-type]').forEach(item => { item.disabled = true; });
     if (message) message.textContent = `Đang chuyển sang ${ACCOUNT_TYPE_LABELS[button.dataset.accountType]}…`;
     try {
-      accountMenuOpen = false; managedNotice = ''; resetManagedWatch();
+      accountMenuOpen = false; managedNotice = ''; accountTypeError = ''; resetManagedWatch();
       await switchToAccountType(button.dataset.accountType);
       history.replaceState(null, '', `#${location.hash.slice(1) || 'living-room'}`);
     } catch (error) {
       // Giao diện có thể vừa vẽ lại (đóng menu) — mở lại menu và hiện lỗi để Admin biết vì sao chưa chuyển được.
+      // Lỗi lưu vào biến vì phiên đăng nhập quay lại Admin có thể vẽ lại giao diện thêm lần nữa.
       accountMenuOpen = true;
+      accountTypeError = accountSwitchErrorText(error);
       const popover = document.querySelector('[data-account-popover]');
       if (popover) popover.hidden = false;
       document.querySelector('[data-account-toggle]')?.setAttribute('aria-expanded', 'true');
       document.querySelectorAll('[data-account-type]').forEach(item => { item.disabled = false; });
       const live = document.querySelector('[data-account-type-message]');
-      if (live) live.textContent = accountSwitchErrorText(error);
+      if (live) live.textContent = accountTypeError;
     }
   }));
   document.querySelector('[data-return-parent]')?.addEventListener('click', async event => {

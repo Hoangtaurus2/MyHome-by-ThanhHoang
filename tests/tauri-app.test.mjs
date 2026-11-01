@@ -20,4 +20,9 @@ const gitignore = readFileSync(new URL('../.gitignore', import.meta.url), 'utf8'
 assert.match(gitignore, /^src-tauri\/google-oauth-client\.json$/m);
 assert.match(gitignore, /^src-tauri\/appcheck-debug-token\.txt$/m);
 
+// Lỗi đổi loại tài khoản phải còn sau khi giao diện vẽ lại.
+const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+assert.match(main, /accountTypeError = accountSwitchErrorText\(error\)/);
+assert.match(main, /accountTypeMessage\.textContent = accountTypeError/);
+
 console.log('PASS tauri app detection and sign-in branch');
