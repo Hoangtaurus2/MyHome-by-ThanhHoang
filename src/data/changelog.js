@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.21',
     date: '2026-11-02',
     title: 'Lịch học: 10 cấp màu, ngày nào có học cũng hiện màu',
-    status: 'released',
+    status: 'production',
     changes: {
       improved: ['Lịch học có 10 cấp màu theo số thẻ trong ngày, mỗi mốc gấp đôi: 1–9, 10–19, 20–39, 40–79, 80–159, 160–319, 320–639, 640–1279, 1280–2559 thẻ (xanh đậm dần) và từ 2560 thẻ (vàng), đặt tên theo chặng đời: Sơ sinh, Đầy tháng, Thôi nôi, Tiểu học, Trung học cơ sở, Trung học phổ thông, Đại học, Thạc sĩ, Tiến sĩ, Giáo sư. Có hàng chú thích Ít → Nhiều; rê chuột vào ô thấy ngày, tên mức và số thẻ.'],
       fixed: ['Ngày học dưới 50 thẻ trước đây vẫn xám như ngày không học; giờ học dù 1 thẻ cũng có màu.'],
