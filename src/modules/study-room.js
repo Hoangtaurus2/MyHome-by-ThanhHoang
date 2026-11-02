@@ -91,8 +91,10 @@ const readJson = (key, fallback) => {
   catch { return fallback; }
 };
 
-// Ngày nào có học (dù 1 thẻ) cũng có màu; trước đây dưới 50 thẻ trông như ngày không học.
-export const activityLevel = cards => cards <= 0 ? 0 : cards < 100 ? 1 : cards < 200 ? 2 : cards < 500 ? 3 : 4;
+// Cấp màu theo số thẻ học trong ngày: mỗi cấp gần gấp đôi cấp trước; 0 thẻ là cấp 0 (xám), từ 1000 thẻ là cấp 9 (vàng).
+export const ACTIVITY_LEVELS = [1, 10, 30, 60, 100, 200, 350, 600, 1000];
+export const activityLevel = cards => ACTIVITY_LEVELS.filter(min => cards >= min).length;
+const heatTip = day => [displayDate(day.date), day.level ? `Cấp ${day.level}` : '', `${day.cards} thẻ`].filter(Boolean).join(' · ');
 
 const displayDate = value => value.split('-').reverse().join('/');
 
@@ -164,7 +166,7 @@ function heatmap(days) {
   const leading = Array.from({ length: leadingCount }, () => '<span class="study-heat-placeholder" data-empty="before" aria-hidden="true"></span>').join('');
   const trailing = Array.from({ length: trailingCount }, () => '<span class="study-heat-placeholder" data-empty="after" aria-hidden="true"></span>').join('');
   // Rê chuột (hoặc chạm) vào ô: ô phóng nhẹ và hiện ngày cùng số thẻ đã học (data-tip, xem onHeatHover).
-  const cells = days.map(day => `<span class="study-heat-cell" data-level="${day.level}" data-tip="${displayDate(day.date)} · ${day.cards} thẻ" aria-label="${displayDate(day.date)}: ${day.cards} thẻ"></span>`).join('');
+  const cells = days.map(day => `<span class="study-heat-cell" data-level="${day.level}" data-tip="${heatTip(day)}" aria-label="${heatTip(day)}"></span>`).join('');
   return `<div class="study-heat-scroll"><div class="study-heatmap" role="img" aria-label="Lịch học năm ${firstDate.getFullYear()}, từ Thứ Hai đến Chủ nhật">${leading}${cells}${trailing}</div></div>`;
 }
 

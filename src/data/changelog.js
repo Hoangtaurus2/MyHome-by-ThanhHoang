@@ -5,10 +5,11 @@ export const CHANGELOG = [
   {
     version: '0.5.21',
     date: '2026-11-02',
-    title: 'Lịch học: ngày nào có học cũng hiện màu',
+    title: 'Lịch học: 9 cấp màu, ngày nào có học cũng hiện màu',
     status: 'released',
     changes: {
-      fixed: ['Lịch học trong Phòng học: ngày học dưới 50 thẻ trước đây vẫn xám như ngày không học; giờ học dù 1 thẻ cũng có màu.'],
+      improved: ['Lịch học có 9 cấp màu theo số thẻ trong ngày: 1–9, 10–29, 30–59, 60–99, 100–199, 200–349, 350–599, 600–999 thẻ (xanh đậm dần) và từ 1000 thẻ (vàng). Rê chuột vào ô thấy ngày, cấp và số thẻ.'],
+      fixed: ['Ngày học dưới 50 thẻ trước đây vẫn xám như ngày không học; giờ học dù 1 thẻ cũng có màu.'],
     },
   },
   {
