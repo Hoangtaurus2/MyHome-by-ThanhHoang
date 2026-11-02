@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.21',
+    date: '2026-11-02',
+    title: 'Lịch học: ngày nào có học cũng hiện màu',
+    status: 'released',
+    changes: {
+      fixed: ['Lịch học trong Phòng học: ngày học dưới 50 thẻ trước đây vẫn xám như ngày không học; giờ học dù 1 thẻ cũng có màu.'],
+    },
+  },
+  {
     version: '0.5.20',
     date: '2026-11-01',
     title: 'Tra cứu: tìm nhanh trong mọi bộ thẻ',

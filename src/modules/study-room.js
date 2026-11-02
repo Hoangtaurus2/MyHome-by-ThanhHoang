@@ -91,7 +91,8 @@ const readJson = (key, fallback) => {
   catch { return fallback; }
 };
 
-export const activityLevel = cards => cards < 50 ? 0 : cards < 100 ? 1 : cards < 200 ? 2 : cards < 500 ? 3 : 4;
+// Ngày nào có học (dù 1 thẻ) cũng có màu; trước đây dưới 50 thẻ trông như ngày không học.
+export const activityLevel = cards => cards <= 0 ? 0 : cards < 100 ? 1 : cards < 200 ? 2 : cards < 500 ? 3 : 4;
 
 const displayDate = value => value.split('-').reverse().join('/');
 
