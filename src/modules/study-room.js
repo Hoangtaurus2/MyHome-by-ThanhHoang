@@ -91,8 +91,10 @@ const readJson = (key, fallback) => {
   catch { return fallback; }
 };
 
-// Cấp màu theo số thẻ học trong ngày: mỗi cấp gần gấp đôi cấp trước; 0 thẻ là cấp 0 (xám), từ 1000 thẻ là cấp 9 (vàng).
-export const ACTIVITY_LEVELS = [1, 10, 30, 60, 100, 200, 350, 600, 1000];
+// Cấp màu theo số thẻ học trong ngày: từ cấp 2 mỗi mốc gấp đôi (10, 20, 40… 2560); 0 thẻ là cấp 0 (xám), cấp 10 màu vàng.
+export const ACTIVITY_LEVELS = [1, 10, 20, 40, 80, 160, 320, 640, 1280, 2560];
+// Tên mỗi cấp theo mùa lúa: xanh lên dần rồi chín vàng ở cấp 10.
+export const ACTIVITY_NAMES = ['Gieo hạt', 'Nảy mầm', 'Mạ non', 'Lúa cấy', 'Lúa con gái', 'Đẻ nhánh', 'Làm đòng', 'Trổ bông', 'Ngậm sữa', 'Mùa vàng'];
 export const activityLevel = cards => ACTIVITY_LEVELS.filter(min => cards >= min).length;
 // Hàng chú thích Ít → Nhiều: mỗi ô một cấp, rê chuột thấy khoảng số thẻ.
 const levelRange = level => {
@@ -102,12 +104,12 @@ const levelRange = level => {
 };
 export function heatLegend() {
   const swatch = level => {
-    const tip = level ? `Cấp ${level} · ${levelRange(level)}` : 'Chưa học';
+    const tip = level ? `${ACTIVITY_NAMES[level - 1]} · ${levelRange(level)}` : 'Chưa học';
     return `<span class="study-heat-swatch" data-level="${level}" title="${tip}" aria-label="${tip}"></span>`;
   };
   return `<div class="study-heat-legend" aria-label="Chú thích màu"><span>Ít</span>${Array.from({ length: ACTIVITY_LEVELS.length + 1 }, (_, level) => swatch(level)).join('')}<span>Nhiều</span></div>`;
 }
-const heatTip = day => [displayDate(day.date), day.level ? `Cấp ${day.level}` : '', `${day.cards} thẻ`].filter(Boolean).join(' · ');
+const heatTip = day => [displayDate(day.date), day.level ? ACTIVITY_NAMES[day.level - 1] : '', `${day.cards} thẻ`].filter(Boolean).join(' · ');
 
 const displayDate = value => value.split('-').reverse().join('/');
 

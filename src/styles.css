@@ -496,7 +496,7 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
 .study-heat-cell:hover { z-index: 1; transform: scale(1.6); box-shadow: 0 2px 6px rgba(45,45,39,.18); }
 .study-heat-tip { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 8px)); padding: 5px 9px; border-radius: 9px; background: var(--ink); color: var(--white); font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 12px rgba(45,45,39,.18); }
 @media (prefers-reduced-motion: reduce) { .study-heat-cell { transition: none; } }
-:root { --heat-1: #c6e2cc; --heat-2: #a9d3b3; --heat-3: #8cc39b; --heat-4: #70b083; --heat-5: #569c6c; --heat-6: #3f8758; --heat-7: #2c7047; --heat-8: #1b5836; --heat-9: #d6a531; }
+:root { --heat-1: #c6e2cc; --heat-2: #aad4b4; --heat-3: #8fc69d; --heat-4: #74b586; --heat-5: #5ba270; --heat-6: #458e5d; --heat-7: #33784c; --heat-8: #23613c; --heat-9: #164a2d; --heat-10: #d6a531; }
 :is(.study-heat-cell, .study-heat-swatch)[data-level="1"] { background: var(--heat-1); }
 :is(.study-heat-cell, .study-heat-swatch)[data-level="2"] { background: var(--heat-2); }
 :is(.study-heat-cell, .study-heat-swatch)[data-level="3"] { background: var(--heat-3); }
@@ -505,7 +505,8 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
 :is(.study-heat-cell, .study-heat-swatch)[data-level="6"] { background: var(--heat-6); }
 :is(.study-heat-cell, .study-heat-swatch)[data-level="7"] { background: var(--heat-7); }
 :is(.study-heat-cell, .study-heat-swatch)[data-level="8"] { background: var(--heat-8); }
-:is(.study-heat-cell, .study-heat-swatch)[data-level="9"] { background: var(--heat-9); box-shadow: 0 0 0 1px #b8861b inset; }
+:is(.study-heat-cell, .study-heat-swatch)[data-level="9"] { background: var(--heat-9); }
+:is(.study-heat-cell, .study-heat-swatch)[data-level="10"] { background: var(--heat-10); box-shadow: 0 0 0 1px #b8861b inset; }
 .study-heat-legend { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: 8px; padding-right: 4px; color: var(--muted); font-size: 11px; }
 .study-heat-swatch { width: 11px; height: 11px; flex: none; border-radius: 32%; background: #e6e3db; outline: 1px solid rgba(45,45,39,.035); }
 .study-heat-legend span:first-child { margin-right: 3px; }
