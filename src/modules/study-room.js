@@ -94,6 +94,19 @@ const readJson = (key, fallback) => {
 // Cấp màu theo số thẻ học trong ngày: mỗi cấp gần gấp đôi cấp trước; 0 thẻ là cấp 0 (xám), từ 1000 thẻ là cấp 9 (vàng).
 export const ACTIVITY_LEVELS = [1, 10, 30, 60, 100, 200, 350, 600, 1000];
 export const activityLevel = cards => ACTIVITY_LEVELS.filter(min => cards >= min).length;
+// Hàng chú thích Ít → Nhiều: mỗi ô một cấp, rê chuột thấy khoảng số thẻ.
+const levelRange = level => {
+  const min = ACTIVITY_LEVELS[level - 1];
+  const next = ACTIVITY_LEVELS[level];
+  return next ? (next - 1 === min ? `${min} thẻ` : `${min}–${next - 1} thẻ`) : `từ ${min} thẻ`;
+};
+export function heatLegend() {
+  const swatch = level => {
+    const tip = level ? `Cấp ${level} · ${levelRange(level)}` : 'Chưa học';
+    return `<span class="study-heat-swatch" data-level="${level}" title="${tip}" aria-label="${tip}"></span>`;
+  };
+  return `<div class="study-heat-legend" aria-label="Chú thích màu"><span>Ít</span>${Array.from({ length: ACTIVITY_LEVELS.length + 1 }, (_, level) => swatch(level)).join('')}<span>Nhiều</span></div>`;
+}
 const heatTip = day => [displayDate(day.date), day.level ? `Cấp ${day.level}` : '', `${day.cards} thẻ`].filter(Boolean).join(' · ');
 
 const displayDate = value => value.split('-').reverse().join('/');
@@ -231,6 +244,7 @@ function treeView(role, now) {
       </section>
       <aside class="study-activity-panel" aria-label="Lịch học">
         ${heatmap(days)}
+        ${heatLegend()}
         <span class="study-heat-tip" data-heat-tip role="status" hidden></span>
       </aside>
     </div>
