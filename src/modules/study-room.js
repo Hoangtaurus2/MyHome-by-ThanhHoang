@@ -94,7 +94,7 @@ const readJson = (key, fallback) => {
 // Cấp màu theo số thẻ học trong ngày: từ cấp 2 mỗi mốc gấp đôi (10, 20, 40… 2560); 0 thẻ là cấp 0 (xám), cấp 10 màu vàng.
 export const ACTIVITY_LEVELS = [1, 10, 20, 40, 80, 160, 320, 640, 1280, 2560];
 // Tên mỗi cấp theo chặng đời học hành (anh chọn 02/11/2026), cấp 10 Giáo sư màu vàng.
-export const ACTIVITY_NAMES = ['Sơ sinh', 'Đầy tháng', 'Thôi nôi', 'Cấp 1', 'Cấp 2', 'Cấp 3', 'Đại học', 'Thạc sĩ', 'Tiến sĩ', 'Giáo sư'];
+export const ACTIVITY_NAMES = ['Sơ sinh', 'Đầy tháng', 'Thôi nôi', 'Tiểu học', 'Trung học cơ sở', 'Trung học phổ thông', 'Đại học', 'Thạc sĩ', 'Tiến sĩ', 'Giáo sư'];
 export const activityLevel = cards => ACTIVITY_LEVELS.filter(min => cards >= min).length;
 // Hàng chú thích Ít → Nhiều: mỗi ô một cấp, rê chuột thấy khoảng số thẻ.
 const levelRange = level => {
@@ -792,9 +792,12 @@ export function mountStudyRoom(root, account) {
     const panel = tip.parentElement.getBoundingClientRect();
     const box = cell.getBoundingClientRect();
     tip.textContent = cell.dataset.tip;
-    tip.style.left = `${box.left + box.width / 2 - panel.left}px`;
-    tip.style.top = `${box.top - panel.top}px`;
     tip.hidden = false;
+    // Tên cấp dài ("Trung học phổ thông"): giữ khung gợi ý trong khung lịch, không tràn ra mép màn hình.
+    const half = tip.offsetWidth / 2;
+    const center = box.left + box.width / 2 - panel.left;
+    tip.style.left = `${Math.min(Math.max(center, half), panel.width - half)}px`;
+    tip.style.top = `${box.top - panel.top}px`;
   };
   root.addEventListener('mouseover', onHeatHover);
   root.addEventListener('click', onClick);
