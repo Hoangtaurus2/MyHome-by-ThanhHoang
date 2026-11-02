@@ -93,8 +93,8 @@ const readJson = (key, fallback) => {
 
 // Cấp màu theo số thẻ học trong ngày: từ cấp 2 mỗi mốc gấp đôi (10, 20, 40… 2560); 0 thẻ là cấp 0 (xám), cấp 10 màu vàng.
 export const ACTIVITY_LEVELS = [1, 10, 20, 40, 80, 160, 320, 640, 1280, 2560];
-// Tên mỗi cấp theo mùa lúa: xanh lên dần rồi chín vàng ở cấp 10.
-export const ACTIVITY_NAMES = ['Gieo hạt', 'Nảy mầm', 'Mạ non', 'Lúa cấy', 'Lúa con gái', 'Đẻ nhánh', 'Làm đòng', 'Trổ bông', 'Ngậm sữa', 'Mùa vàng'];
+// Tên mỗi cấp theo chặng đời học hành (anh chọn 02/11/2026), cấp 10 Giáo sư màu vàng.
+export const ACTIVITY_NAMES = ['Sơ sinh', 'Đầy tháng', 'Thôi nôi', 'Cấp 1', 'Cấp 2', 'Cấp 3', 'Đại học', 'Thạc sĩ', 'Tiến sĩ', 'Giáo sư'];
 export const activityLevel = cards => ACTIVITY_LEVELS.filter(min => cards >= min).length;
 // Hàng chú thích Ít → Nhiều: mỗi ô một cấp, rê chuột thấy khoảng số thẻ.
 const levelRange = level => {
