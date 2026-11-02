@@ -96,16 +96,16 @@ export const ACTIVITY_LEVELS = [1, 10, 20, 40, 80, 160, 320, 640, 1280, 2560];
 // Tên mỗi cấp theo chặng đời học hành (anh chọn 02/11/2026), cấp 10 Giáo sư màu vàng.
 export const ACTIVITY_NAMES = ['Sơ sinh', 'Đầy tháng', 'Thôi nôi', 'Tiểu học', 'Trung học cơ sở', 'Trung học phổ thông', 'Đại học', 'Thạc sĩ', 'Tiến sĩ', 'Giáo sư'];
 export const activityLevel = cards => ACTIVITY_LEVELS.filter(min => cards >= min).length;
-// Hàng chú thích Ít → Nhiều: mỗi ô một cấp, rê chuột thấy khoảng số thẻ.
+// Hàng chú thích Ít → Nhiều: mỗi ô một cấp, rê chuột thấy tên và khoảng số thẻ, ví dụ "Sơ sinh (1–9)".
 const levelRange = level => {
   const min = ACTIVITY_LEVELS[level - 1];
   const next = ACTIVITY_LEVELS[level];
-  return next ? (next - 1 === min ? `${min} thẻ` : `${min}–${next - 1} thẻ`) : `từ ${min} thẻ`;
+  return next ? (next - 1 === min ? `${min}` : `${min}–${next - 1}`) : `từ ${min}`;
 };
 export function heatLegend() {
   const swatch = level => {
-    const tip = level ? `${ACTIVITY_NAMES[level - 1]} · ${levelRange(level)}` : 'Chưa học';
-    return `<span class="study-heat-swatch" data-level="${level}" title="${tip}" aria-label="${tip}"></span>`;
+    const tip = level ? `${ACTIVITY_NAMES[level - 1]} (${levelRange(level)})` : 'Chưa học (0)';
+    return `<span class="study-heat-swatch" data-level="${level}" data-tip="${tip}" aria-label="${tip}"></span>`;
   };
   return `<div class="study-heat-legend" aria-label="Chú thích màu"><span>Ít</span>${Array.from({ length: ACTIVITY_LEVELS.length + 1 }, (_, level) => swatch(level)).join('')}<span>Nhiều</span></div>`;
 }
@@ -787,7 +787,7 @@ export function mountStudyRoom(root, account) {
   const onHeatHover = event => {
     const tip = root.querySelector('[data-heat-tip]');
     if (!tip) return;
-    const cell = event.target.closest?.('.study-heat-cell');
+    const cell = event.target.closest?.('.study-heat-cell, .study-heat-swatch');
     if (!cell) { tip.hidden = true; return; }
     const panel = tip.parentElement.getBoundingClientRect();
     const box = cell.getBoundingClientRect();
@@ -800,6 +800,8 @@ export function mountStudyRoom(root, account) {
     tip.style.top = `${box.top - panel.top}px`;
   };
   root.addEventListener('mouseover', onHeatHover);
+  // Điện thoại: chạm vào ô cũng hiện gợi ý.
+  root.addEventListener('pointerdown', onHeatHover);
   root.addEventListener('click', onClick);
   const detachRich = attachRichFields(root);
   document.addEventListener('keydown', onKey);
@@ -809,6 +811,7 @@ export function mountStudyRoom(root, account) {
   return () => {
     active = false;
     root.removeEventListener('mouseover', onHeatHover);
+    root.removeEventListener('pointerdown', onHeatHover);
     root.removeEventListener('click', onClick);
     detachRich();
     document.removeEventListener('keydown', onKey);
