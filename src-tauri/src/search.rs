@@ -10,6 +10,9 @@ const MIN_QUERY_BYTES: usize = 2;
 const MAX_FILES: usize = 40;
 const HITS_PER_FILE: usize = 3;
 const SNIPPET_CHARS: usize = 70;
+const CONTEXT_BEFORE: usize = 6;
+const CONTEXT_AFTER: usize = 14;
+const CONTEXT_LINE_CHARS: usize = 1200;
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Hit {
@@ -180,6 +183,53 @@ pub fn vault_search(vault: String, query: String) -> Result<SearchResult, String
   Ok(search_vault(root, &query))
 }
 
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Context {
+  first_line: usize,
+  lines: Vec<String>,
+}
+
+// Dòng PDF có khi dài cả trang: chỉ giữ một đoạn quanh chỗ khớp.
+fn trim_long_line(line: &str, query: &str) -> String {
+  let count = line.chars().count();
+  if count <= CONTEXT_LINE_CHARS {
+    return line.to_string();
+  }
+  let (folded, origin) = fold(line);
+  let byte = folded.find(query).map_or(0, |start| origin[start]);
+  let center = line[..byte].chars().count();
+  let from = center.saturating_sub(CONTEXT_LINE_CHARS / 3).min(count - CONTEXT_LINE_CHARS);
+  let body: String = line.chars().skip(from).take(CONTEXT_LINE_CHARS).collect();
+  format!("{}{body}{}", if from > 0 { "…" } else { "" }, if from + CONTEXT_LINE_CHARS < count { "…" } else { "" })
+}
+
+// Đoạn văn quanh dòng khớp (dòng tính như kết quả tìm: bắt đầu từ 1), để xem trước ngay trong ô Tra cứu.
+fn context_of(text: &str, line: usize, query: &str) -> Context {
+  let (query, _) = fold(query.trim());
+  let first = line.saturating_sub(CONTEXT_BEFORE).max(1);
+  let lines = text.lines().skip(first - 1).take(line + CONTEXT_AFTER + 1 - first).map(|item| trim_long_line(item, &query)).collect();
+  Context { first_line: first, lines }
+}
+
+fn cached_pdf_text(root: &Path, file: &str) -> Option<String> {
+  fs::read_dir(root.join(PDF_CACHE)).ok()?.flatten().find_map(|entry| {
+    let cached: CachedPdf = serde_json::from_slice(&fs::read(entry.path()).ok()?).ok()?;
+    (cached.path == file).then_some(cached.text)
+  })
+}
+
+#[tauri::command(async)]
+pub fn vault_context(vault: String, file: String, line: usize, query: String) -> Result<Context, String> {
+  let root = Path::new(&vault);
+  let text = if file.ends_with(".md") {
+    fs::read_to_string(crate::vault::vault_file(&vault, &file)?).map_err(|error| error.to_string())?
+  } else {
+    crate::vault::vault_file(&vault, &file)?;
+    cached_pdf_text(root, &file).ok_or("Chưa có chữ của file PDF này.")?
+  };
+  Ok(context_of(&text, line, &query))
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
@@ -249,6 +299,38 @@ mod tests {
     assert_eq!(names, ["Thẻ lật/GPCN.md", "Sách/a.pdf"]);
     assert_eq!(result.pdfs_read, 1);
     assert_eq!(search_vault(&vault, " c ").total_files, 0);
+    fs::remove_dir_all(vault).unwrap();
+  }
+
+  #[test]
+  fn context_keeps_lines_around_the_hit() {
+    let text: String = (1..=40).map(|n| format!("dòng {n}\n")).collect();
+    let context = context_of(&text, 10, "dong 10");
+    assert_eq!(context.first_line, 4);
+    assert_eq!(context.lines.first().unwrap(), "dòng 4");
+    assert_eq!(context.lines.last().unwrap(), "dòng 24");
+    assert_eq!(context_of(&text, 2, "x").first_line, 1);
+  }
+
+  #[test]
+  fn long_pdf_lines_are_cut_around_the_match() {
+    let line = format!("{} cơ nhị đầu {}", "a".repeat(3000), "b".repeat(3000));
+    let trimmed = trim_long_line(&line, "co nhi dau");
+    assert!(trimmed.contains("cơ nhị đầu"));
+    assert!(trimmed.starts_with('…') && trimmed.ends_with('…'));
+    assert!(trimmed.chars().count() <= CONTEXT_LINE_CHARS + 2);
+  }
+
+  #[test]
+  fn context_reads_notes_and_cached_pdfs_inside_the_vault_only() {
+    let vault = temp_vault("context");
+    fs::write(vault.join("a.md"), "một\nhai\nba").unwrap();
+    fs::write(vault.join(PDF_CACHE).join("x.json"), r##"{"path":"Sách/x.pdf","text":"# Page 1^page=1\ncơ nhị đầu"}"##).unwrap();
+    let root = vault.to_str().unwrap().to_string();
+    assert_eq!(vault_context(root.clone(), "a.md".into(), 2, "hai".into()).unwrap().lines, ["một", "hai", "ba"]);
+    assert_eq!(vault_context(root.clone(), "Sách/x.pdf".into(), 2, "co".into()).unwrap().lines, ["# Page 1^page=1", "cơ nhị đầu"]);
+    assert!(vault_context(root.clone(), "../a.md".into(), 1, "x".into()).is_err());
+    assert!(vault_context(root, "Sách/khong-co.pdf".into(), 1, "x".into()).is_err());
     fs::remove_dir_all(vault).unwrap();
   }
 }

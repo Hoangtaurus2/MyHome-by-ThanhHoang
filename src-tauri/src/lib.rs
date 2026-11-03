@@ -27,7 +27,8 @@ pub fn run() {
       vault::vault_create,
       vault::vault_write,
       vault::vault_open,
-      search::vault_search
+      search::vault_search,
+      search::vault_context
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {

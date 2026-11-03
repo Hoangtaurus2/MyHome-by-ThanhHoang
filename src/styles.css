@@ -1148,3 +1148,15 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .vault-hit span { min-width: 0; overflow-wrap: anywhere; }
 .vault-hit:hover, .vault-hit.is-selected { background: var(--paper-2); }
 .vault-hit mark { padding: 0 2px; border-radius: 3px; background: #f3dfa8; color: inherit; }
+.vault-search-preview { min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 12px; padding: 4px 2px 6px; }
+.vault-search-preview[hidden], .vault-search-results[hidden] { display: none; }
+.vault-preview-head { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 6px 0 10px; border-bottom: 1px solid var(--line); background: var(--paper); }
+.vault-preview-head > div { flex: 1 1 180px; min-width: 0; display: grid; }
+.vault-preview-head strong { font-size: 14px; overflow-wrap: anywhere; }
+.vault-preview-head small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.vault-preview-head .outline-btn { min-height: 34px; padding: 0 12px; font-size: 13px; }
+.vault-context { display: grid; gap: 2px; font-size: 14px; line-height: 1.55; }
+.vault-context-line { padding: 1px 8px; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vault-context-line.is-hit { background: #fbf3dc; }
+.vault-context-line em { color: var(--muted); font-size: 12px; }
+.vault-context mark { padding: 0 2px; border-radius: 3px; background: #f3dfa8; color: inherit; }

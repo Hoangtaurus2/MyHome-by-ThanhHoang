@@ -36,6 +36,25 @@ export function splitMatch(line, query) {
   return { before: tail(plain.slice(0, from)), matched: plain.slice(from, to).trimEnd(), after: head(plain.slice(to)) };
 }
 
+const escapeText = value => String(value ?? '').replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]);
+
+// Một dòng chữ (đã thoát HTML) với mọi chỗ khớp được tô <mark>, dùng cho khung xem trước.
+export function highlightHtml(line, query) {
+  const text = String(line ?? '');
+  const needle = searchKey(query);
+  const { text: folded, origin } = foldLine(text);
+  let html = '';
+  let at = 0;
+  for (let start = needle ? folded.indexOf(needle) : -1; start >= 0; start = folded.indexOf(needle, start + needle.length)) {
+    const from = origin[start];
+    const to = origin[start + needle.length] ?? text.length;
+    if (from < at) continue;
+    html += `${escapeText(text.slice(at, from))}<mark>${escapeText(text.slice(from, to))}</mark>`;
+    at = to;
+  }
+  return html + escapeText(text.slice(at));
+}
+
 // decks: [{ id, label, cards }]. Bộ khớp nhiều hơn lên trên, thẻ ẩn không bao giờ hiện.
 export function searchDecks(decks, query) {
   const groups = (decks || []).flatMap(deck => {

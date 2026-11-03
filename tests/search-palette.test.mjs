@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeCard } from '../src/modules/anki-cards.js';
-import { searchDecks, searchableEntries, splitMatch } from '../src/modules/card-search.js';
-import { cardResultsHtml, deckSearchLabel, resultsSummary, vaultResultsHtml } from '../src/modules/search-palette.js';
+import { highlightHtml, searchDecks, searchableEntries, splitMatch } from '../src/modules/card-search.js';
+import { cardPreviewHtml, cardResultsHtml, deckSearchLabel, resultsSummary, vaultPreviewHtml, vaultResultsHtml } from '../src/modules/search-palette.js';
 
 // Kết quả trong kho: đúng file, đúng trang, không biến chữ tài liệu thành HTML.
 const vaultHtml = vaultResultsHtml([
@@ -13,7 +13,7 @@ assert.match(vaultHtml, /<strong>GPCN - Khuỷu\.md<\/strong><small class="searc
 assert.match(vaultHtml, /<small>Dòng 3<\/small>/);
 assert.match(vaultHtml, /<small>Trang 12<\/small>/);
 assert.match(vaultHtml, /<small>9 chỗ khớp<\/small>/);
-assert.match(vaultHtml, /data-file="Sách\/Giải phẫu\/Netter\.pdf" data-page="12"/);
+assert.match(vaultHtml, /data-file="Sách\/Giải phẫu\/Netter\.pdf" data-line="80" data-page="12"/);
 assert.match(vaultHtml, /&lt;b&gt;<mark>cơ nhị đầu<\/mark> &amp; &quot;x&quot;/);
 
 // Tô đúng chỗ khớp, bỏ dấu định dạng.
@@ -65,5 +65,28 @@ assert.match(store, /isPreviewRole\(role\) \? loadPreviewForSearch : loadDeckFor
 assert.match(palette, /const decksReady = import\('\.\/anki-store\.js'\)/);
 const study = readFileSync(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
 assert.match(study, /pendingCard && canViewDeckOverview\(role\)/);
+
+// Xem trước ngay trong ô Tra cứu: thẻ đủ mặt trước/sau có định dạng, đoạn văn trong kho có tô chỗ khớp.
+assert.equal(highlightHtml('<b>Cơ nhị đầu</b> và cơ nhị đầu', 'co nhi dau'), '&lt;b&gt;<mark>Cơ nhị đầu</mark>&lt;/b&gt; và <mark>cơ nhị đầu</mark>');
+assert.equal(highlightHtml('không khớp', 'xyz'), 'không khớp');
+const card = normalizeCard({ id: 'flip9', type: 'flip', front: 'Cơ **nhị đầu**?', back: 'Gấp khuỷu', backImage: 'img_123456' });
+const cardPreview = cardPreviewHtml({ label: 'Bộ <A>' }, card, 5);
+assert.match(cardPreview, /<strong>Bộ &lt;A&gt;<\/strong><small>Thẻ 5<\/small>/);
+assert.match(cardPreview, /Mặt trước[\s\S]*<strong>nhị đầu<\/strong>[\s\S]*Mặt sau[\s\S]*Gấp khuỷu/);
+assert.match(cardPreview, /data-anki-image="img_123456"/);
+assert.match(cardPreview, /data-open-deck>Mở bộ thẻ</);
+assert.match(cardPreview, /data-preview-back/);
+const vaultPreview = vaultPreviewHtml('Sách/Netter.pdf', { first_line: 9, lines: ['# Page 3^page=3', 'Cơ nhị đầu <gấp>', ''] }, 10, 'co nhi dau');
+assert.match(vaultPreview, /<em>Trang 3<\/em>/);
+assert.match(vaultPreview, /class="vault-context-line is-hit"><mark>Cơ nhị đầu<\/mark> &lt;gấp&gt;/);
+assert.match(vaultPreview, /data-open-vault>Mở trong Obsidian</);
+
+// Lớp nổi thuần: bắt phím từ window để phím tắt học thẻ và Esc của trang dưới không chạy;
+// bấm kết quả chỉ xem trước, không đổi trang; Esc lùi từ xem trước về danh sách rồi mới đóng.
+assert.match(palette, /window\.addEventListener\('keydown', onKey, true\)/);
+assert.match(palette, /event\.stopPropagation\(\)/);
+assert.match(palette, /if \(shown\) backToList\(\); else close\(\)/);
+assert.match(palette, /if \(hit\) showPreview\(hit\)/);
+assert.match(palette, /window\.removeEventListener\('keydown', onKey, true\)/);
 
 console.log('PASS search palette results and card search');

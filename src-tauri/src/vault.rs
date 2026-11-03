@@ -12,7 +12,7 @@ fn is_vault(path: &Path) -> bool {
   path.join(".obsidian").is_dir()
 }
 
-fn vault_file(vault: &str, file: &str) -> Result<PathBuf, String> {
+pub(crate) fn vault_file(vault: &str, file: &str) -> Result<PathBuf, String> {
   let root = Path::new(vault);
   if !is_vault(root) {
     return Err("Không thấy kho Obsidian ở đường dẫn đã chọn.".into());
