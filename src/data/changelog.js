@@ -3,6 +3,16 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.22',
+    date: '2026-11-03',
+    title: 'Bộ thẻ: khung theo lịch học, chỉ mở học kỳ đang học',
+    status: 'production',
+    changes: {
+      added: ['Cây Bộ thẻ có sẵn khung Trường › Học kỳ › Học phần › Giảng viên cho mọi học kỳ đã học và đang học (theo ngày bắt đầu học kỳ trong lịch học), không chỉ HK IV; bộ thẻ từng buổi nằm dưới giảng viên như trước.'],
+      improved: ['Mặc định học kỳ đang học mở, học kỳ đã học và các học phần đóng. Anh tự mở/đóng chỗ nào thì web nhớ chỗ đó; sang học kỳ mới cây tự mở đúng học kỳ đang học.'],
+    },
+  },
+  {
     version: '0.5.21',
     date: '2026-11-02',
     title: 'Lịch học: 10 cấp màu, ngày nào có học cũng hiện màu',

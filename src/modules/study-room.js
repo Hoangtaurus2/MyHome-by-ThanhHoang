@@ -11,17 +11,20 @@ import { icon } from '../components/icons.js';
 import { isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialDay, trialLimit, trialLimitMessage, trialRemaining } from './trial-usage.js';
 
 const ACTIVITY_KEY = 'myhome-study-activity';
-const TREE_STATE_KEY = 'myhome-study-tree-open';
+const TREE_STATE_KEY = 'myhome-study-tree-toggles';
 const LECTURER_PROFILES_KEY = 'myhome-lecturer-profiles';
 // Nút Anki trong Thư viện gửi bộ thẻ cần mở qua đây.
 const OPEN_REQUEST_KEY = 'myhome-study-open';
 const OPEN_CARD_KEY = 'myhome-study-open-card';
 const FLUSH_EVERY = 50;
-let guestOpenIds = null;
+let guestToggles = {};
 
 const zeroCounts = { newCount: 0, learningCount: 0, dueCount: 0 };
-// Học kỳ đang học, đọc lại mỗi lần để theo dữ liệu mới nhất từ database.
-const hk4Semester = () => libraryData.find(semester => semester.id === 'hoc-ky-4') || libraryData.find(semester => semester.status === 'current');
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const semesterLabel = semester => {
+  const number = Number(String(semester.id).match(/(\d+)$/)?.[1]) || 0;
+  return ROMAN[number] ? `HK ${ROMAN[number]}` : semester.name;
+};
 
 // Trạng thái Anki dùng chung giữa các lần vẽ lại.
 const anki = {
@@ -33,11 +36,11 @@ const anki = {
 const deckNodeId = deckId => `deck-${deckId}`;
 const deckLabel = meta => `Buổi ${meta.number || '?'}${meta.title ? `. ${meta.title.split('\n')[0]}` : ''}`;
 
+// Khung bộ thẻ theo lịch học: Trường › Học kỳ (đã học + đang học, tính theo ngày bắt đầu học kỳ) › Học phần › Giảng viên › Buổi.
+// Học kỳ sắp tới chỉ hiện khi đã có bộ thẻ.
 export function buildStudyTree(profiles = {}, decks = {}, { showDrafts = false } = {}) {
-  const tree = [
-    { id: 'hong-bang-k25-kp2', name: 'Hồng Bàng. K25-KP2', level: 0, parentId: null, ...zeroCounts },
-    { id: 'hk-iv', name: 'HK IV', level: 1, parentId: 'hong-bang-k25-kp2', ...zeroCounts }
-  ];
+  const root = 'hong-bang-k25-kp2';
+  const tree = [{ id: root, name: 'Hồng Bàng. K25-KP2', level: 0, parentId: null, ...zeroCounts }];
   const lecturersOf = course => {
     const saved = profiles[course.id] || {};
     const originalIds = new Set(course.lecturers.map(lecturer => lecturer.id));
@@ -46,28 +49,28 @@ export function buildStudyTree(profiles = {}, decks = {}, { showDrafts = false }
       ...Object.values(saved).filter(lecturer => lecturer.custom && !originalIds.has(lecturer.id))
     ];
   };
-  const addCourse = (course, parentId) => {
-    const courseId = `course-${course.id}`;
-    tree.push({ id: courseId, name: course.name, level: 2, parentId, ...zeroCounts });
-    lecturersOf(course).forEach(lecturer => tree.push({ id: `lecturer-${course.id}-${lecturer.id}`, name: lecturer.name, level: 3, parentId: courseId, ...zeroCounts }));
+  const addSemester = semester => {
+    const semesterNode = `sem-${semester.id}`;
+    tree.push({ id: semesterNode, name: semesterLabel(semester), level: 1, parentId: root, status: semester.status, ...zeroCounts });
+    semester.courses.forEach(course => {
+      const courseId = `course-${course.id}`;
+      tree.push({ id: courseId, name: course.name, level: 2, parentId: semesterNode, ...zeroCounts });
+      lecturersOf(course).forEach(lecturer => tree.push({ id: `lecturer-${course.id}-${lecturer.id}`, name: lecturer.name, level: 3, parentId: courseId, ...zeroCounts }));
+    });
   };
-  (hk4Semester()?.courses || []).forEach(course => addCourse(course, 'hk-iv'));
-  // Bộ thẻ của từng buổi nằm dưới giảng viên; học phần ngoài HK IV thì thêm học kỳ của nó.
   const visible = Object.entries(decks).filter(([, meta]) => meta && (meta.cards > 0) && (showDrafts || meta.status === 'published'));
+  const courseIdsWithDecks = new Set(visible.map(([, meta]) => meta.courseId));
+  libraryData
+    .filter(semester => semester.status === 'done' || semester.status === 'current' || semester.courses.some(course => courseIdsWithDecks.has(course.id)))
+    .forEach(addSemester);
+  // Bộ thẻ của từng buổi nằm dưới giảng viên.
   visible.sort(([, a], [, b]) => String(a.date).localeCompare(String(b.date)) || (a.number || 0) - (b.number || 0));
   for (const [deckId, meta] of visible) {
     const lecturerNode = `lecturer-${meta.courseId}-${meta.lecturerId}`;
     if (!tree.some(node => node.id === lecturerNode)) {
-      const semester = libraryData.find(item => item.courses.some(course => course.id === meta.courseId));
-      const course = semester?.courses.find(item => item.id === meta.courseId);
-      if (!semester || !course) continue;
-      const semesterNode = semester === hk4Semester() ? 'hk-iv' : `sem-${semester.id}`;
-      if (!tree.some(node => node.id === semesterNode)) tree.push({ id: semesterNode, name: semester.name, level: 1, parentId: 'hong-bang-k25-kp2', ...zeroCounts });
-      if (!tree.some(node => node.id === `course-${course.id}`)) {
-        tree.push({ id: `course-${course.id}`, name: course.name, level: 2, parentId: semesterNode, ...zeroCounts });
-        lecturersOf(course).forEach(lecturer => tree.push({ id: `lecturer-${course.id}-${lecturer.id}`, name: lecturer.name, level: 3, parentId: `course-${course.id}`, ...zeroCounts }));
-      }
-      if (!tree.some(node => node.id === lecturerNode)) tree.push({ id: lecturerNode, name: meta.lecturerId, level: 3, parentId: `course-${course.id}`, ...zeroCounts });
+      const courseNode = `course-${meta.courseId}`;
+      if (!tree.some(node => node.id === courseNode)) continue;
+      tree.push({ id: lecturerNode, name: meta.lecturerId, level: 3, parentId: courseNode, ...zeroCounts });
     }
     // Chèn ngay sau giảng viên và các buổi trước đó để cây giữ đúng thứ tự.
     let position = tree.findIndex(node => node.id === lecturerNode) + 1;
@@ -76,6 +79,15 @@ export function buildStudyTree(profiles = {}, decks = {}, { showDrafts = false }
   }
   return tree;
 }
+
+// Mặc định: Trường mở, học kỳ đang học mở, học kỳ đã học đóng, các học phần đóng (mở học phần là thấy luôn giảng viên và các buổi).
+export const defaultOpenIds = tree => tree.filter(node => node.level === 0 || node.level === 3 || (node.level === 1 && node.status === 'current')).map(node => node.id);
+// Anh tự mở/đóng thì chỉ nhớ những chỗ khác mặc định ({ id: true/false }), nên sang học kỳ mới cây vẫn tự mở đúng học kỳ đang học.
+export const treeOpenIds = (tree, toggles = {}) => {
+  const open = new Set(defaultOpenIds(tree));
+  for (const [id, value] of Object.entries(toggles || {})) value ? open.add(id) : open.delete(id);
+  return open;
+};
 
 export const STUDY_TREE = buildStudyTree();
 
@@ -194,6 +206,10 @@ const progressForDeck = deckId => {
   if (!meta) return {};
   return anki.progress[progressGroupFor(meta.courseId, meta.lecturerId)]?.[meta.slug] || {};
 };
+const treeToggles = role => {
+  const saved = isReadOnlyRole(role) ? guestToggles : readJson(TREE_STATE_KEY, {});
+  return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+};
 const currentTree = role => buildStudyTree(readJson(LECTURER_PROFILES_KEY, {}), canStudyAnki(role) ? anki.index : {}, { showDrafts: canEditAnki(role) });
 const deckIdsUnder = (tree, nodeId) => {
   const ids = [];
@@ -220,9 +236,7 @@ function withCounts(tree, now = Date.now()) {
 // ---------- Vẽ ----------
 function treeView(role, now) {
   const tree = withCounts(currentTree(role), now);
-  const defaultOpen = tree.filter(node => hasChild(tree, node.id)).map(node => node.id);
-  const savedOpen = isReadOnlyRole(role) && guestOpenIds ? guestOpenIds : readJson(TREE_STATE_KEY, defaultOpen);
-  const openIds = new Set(Array.isArray(savedOpen) ? savedOpen : defaultOpen);
+  const openIds = treeOpenIds(tree, treeToggles(role));
   const studyable = canStudyAnki(role);
   const rows = tree.filter(node => isVisible(tree, node, openIds)).map(node => {
     const branch = hasChild(tree, node.id);
@@ -729,13 +743,14 @@ export function mountStudyRoom(root, account) {
     const toggle = target.closest('[data-tree-toggle]');
     if (toggle) {
       const tree = currentTree(role);
-      const defaultOpen = tree.filter(node => hasChild(tree, node.id)).map(node => node.id);
-      const savedOpen = isReadOnlyRole(role) && guestOpenIds ? guestOpenIds : readJson(TREE_STATE_KEY, defaultOpen);
-      const openIds = new Set(Array.isArray(savedOpen) ? savedOpen : defaultOpen);
-      if (openIds.has(toggle.dataset.treeToggle)) openIds.delete(toggle.dataset.treeToggle);
-      else openIds.add(toggle.dataset.treeToggle);
-      if (!isReadOnlyRole(role)) localStorage.setItem(TREE_STATE_KEY, JSON.stringify([...openIds]));
-      else guestOpenIds = [...openIds];
+      const id = toggle.dataset.treeToggle;
+      const toggles = { ...treeToggles(role) };
+      const open = !treeOpenIds(tree, toggles).has(id);
+      // Trở về đúng mặc định thì bỏ ghi nhớ.
+      if (defaultOpenIds(tree).includes(id) === open) delete toggles[id];
+      else toggles[id] = open;
+      if (!isReadOnlyRole(role)) localStorage.setItem(TREE_STATE_KEY, JSON.stringify(toggles));
+      else guestToggles = toggles;
       rerender();
       return;
     }
