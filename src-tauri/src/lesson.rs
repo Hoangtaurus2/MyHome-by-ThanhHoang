@@ -109,7 +109,7 @@ pub async fn lesson_datalab(file: String) -> Result<String, String> {
     .text("mode", "balanced")
     .text("disable_image_extraction", "true")
     .text("disable_image_captions", "false")
-    .text("merge_cross_page_content", "true")
+    .text("merge_cross_page", "true")
     .text("skip_cache", "true")
     .part("file", reqwest::multipart::Part::bytes(bytes).file_name(name).mime_str(mime).map_err(|error| error.to_string())?);
   let key = datalab_key()?;
@@ -134,7 +134,13 @@ pub async fn lesson_datalab(file: String) -> Result<String, String> {
       return Err(format!("DataLab báo lỗi: {}", data["error"].as_str().unwrap_or("không rõ")));
     }
     if data["status"] == "complete" {
-      return data["markdown"].as_str().filter(|text| !text.trim().is_empty()).map(str::to_string).ok_or("DataLab trả về bản trống.".into());
+      if let Some(text) = data["markdown"].as_str().filter(|text| !text.trim().is_empty()) {
+        return Ok(text.to_string());
+      }
+      // Kết quả lớn có thể không trả kèm mà để ở result_url (tải không cần key).
+      let url = data["result_url"].as_str().ok_or("DataLab trả về bản trống.")?;
+      let result: serde_json::Value = client.get(url).send().await.map_err(|error| error.to_string())?.json().await.map_err(|error| error.to_string())?;
+      return result["markdown"].as_str().filter(|text| !text.trim().is_empty()).map(str::to_string).ok_or("DataLab trả về bản trống.".into());
     }
   }
 }
