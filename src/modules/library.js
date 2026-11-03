@@ -145,6 +145,7 @@ const SESSION_ICONS = {
   photo: '<svg class="session-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="4" fill="currentColor" opacity=".25"/><circle cx="9" cy="9.5" r="2.1" fill="currentColor"/><path d="M4.5 18.2 9.6 13a1.4 1.4 0 0 1 2 0l1.7 1.7 2.1-2.2a1.4 1.4 0 0 1 2 0l2.6 2.7v1.3a2.5 2.5 0 0 1-2.5 2.5H6.5c-.8 0-1.5-.3-2-.8z" fill="currentColor"/></svg>',
   audio: '<svg class="session-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" opacity=".22"/><path d="M7.5 10.5v3M10 8v8M12.5 9.5v5M15 7.5v9M17.3 10.8v2.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
   docs: '<svg class="session-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h6.6L19 8.4V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" fill="currentColor" opacity=".25"/><path d="M13.5 3v4a1.5 1.5 0 0 0 1.5 1.5h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.7 12.5h6.6M8.7 16h4.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  build: '<svg class="session-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="currentColor" opacity=".22"/><path d="M7.2 16.8 14.6 9.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15.6 5.6l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5zM18 11l.35.9.9.35-.9.35L18 13.5l-.35-.9-.9-.35.9-.35zM10.4 5.8l.3.8.8.3-.8.3-.3.8-.3-.8-.8-.3.8-.3z" fill="currentColor"/></svg>',
   anki: '<svg class="session-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="currentColor" opacity=".22"/><path d="M12 6.8l1.55 3.15 3.45.5-2.5 2.44.6 3.44L12 14.7l-3.1 1.63.6-3.44L7 10.45l3.45-.5z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg>'
 };
 
@@ -155,7 +156,7 @@ function sessionResourceStrip(item, { courseId, lecturer, label, editing, publis
   const admin = isAdmin();
   const links = driveLinks();
   const where = `${sessionLabel(item)}${lessonCount > 1 ? ` · Bài ${lessonIndex + 1}` : ''}`;
-  return `<span class="session-resource-strip">${SESSION_RESOURCES.map(resource => {
+  return `<span class="session-resource-strip">${admin ? lessonBuilderButton(item, { courseId, lecturer, label, where, lessonIndex, lessonTitle, slideUrl: links[sessionResourceKey(courseId, lecturer.id, item, 'slide', lessonIndex)] || '' }) : ''}${SESSION_RESOURCES.map(resource => {
     const name = SESSION_RESOURCE_LABELS[resource];
     const iconMarkup = SESSION_ICONS[resource];
     const tone = `is-${resource}`;
@@ -168,6 +169,13 @@ function sessionResourceStrip(item, { courseId, lecturer, label, editing, publis
     if (url) return `<a class="session-resource ${tone} is-active" href="${escapeAttribute(url)}" data-trial-link="${escapeAttribute(key)}" target="_blank" rel="noopener noreferrer" title="Mở ${tip}" aria-label="Mở ${tip}">${iconMarkup}</a>`;
     return `<span class="session-resource ${tone} is-disabled" title="${tip}: chưa có dữ liệu" aria-disabled="true">${iconMarkup}</span>`;
   }).join('')}</span>`;
+}
+
+// Soạn bài (chỉ Admin): slide → md → chuẩn hoá → thẻ lật. Chạy Claude nên chỉ dùng được trong app Mac.
+function lessonBuilderButton(item, { courseId, lecturer, label, where, lessonIndex, lessonTitle, slideUrl }) {
+  const tip = `Soạn bài · ${where}`;
+  const title = lessonTitle || (lessonIndex === 0 ? item.title || '' : '');
+  return `<button type="button" class="session-resource is-build is-active" data-lesson-build data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-lecturer-id="${escapeAttribute(lecturer.id)}" data-label="${escapeAttribute(sessionLabel(item))}" data-deck-label="${escapeAttribute(label)}" data-date="${escapeAttribute(item.date || '')}" data-number="${escapeAttribute(String(item.number || ''))}" data-title="${escapeAttribute(item.title || '')}" data-lesson-title="${escapeAttribute(title)}" data-slug="${escapeAttribute(lessonSlug(item, lessonIndex))}" data-slide="${escapeAttribute(slideUrl)}" title="${escapeAttribute(tip)}" aria-label="${escapeAttribute(tip)}">${SESSION_ICONS.build}</button>`;
 }
 
 // Nút Anki của một bài: Admin/Mod mở trình soạn bộ thẻ; Member mở Phòng học để học bộ thẻ đã đăng.
@@ -590,6 +598,23 @@ export function mountLibrary(root, account) {
       sessionToast(button, error?.message || 'Không mở được Obsidian.');
     } finally { button.disabled = false; }
   };
+  const openLessonBuild = async button => {
+    if (!isTauriApp()) { sessionToast(button, 'Soạn bài chỉ sử dụng được ở app.'); return; }
+    const data = button.dataset;
+    const semester = libraryData.find(item => courseById(item, data.course));
+    button.disabled = true;
+    try {
+      const { openLessonBuilder } = await import('./lesson-builder-dialog.js');
+      await openLessonBuilder({
+        session: { semester, course: courseById(semester, data.course), lecturerName: data.lecturer, label: data.label, date: data.date },
+        lessonTitle: data.lessonTitle, slideUrl: data.slide,
+        deck: { deckId: deckIdFor(data.course, data.lecturerId, data.slug), courseId: data.course, lecturerId: data.lecturerId, slug: data.slug, number: data.number, date: data.date, title: data.lessonTitle, label: data.deckLabel },
+        editor: { uid: account?.uid || '', name: account?.displayName || '', role: previewRole() }
+      });
+    } catch (error) {
+      sessionToast(button, error?.message || 'Không mở được Soạn bài.');
+    } finally { button.disabled = false; }
+  };
   const sessionToast = (anchor, message) => {
     const toast = driveEditorRoot?.querySelector('[data-copy-toast]');
     if (!toast) return;
@@ -846,6 +871,8 @@ export function mountLibrary(root, account) {
         });
         return;
       }
+      const build = event.target.closest('[data-lesson-build]');
+      if (build) { openLessonBuild(build); return; }
       const obsidian = event.target.closest('[data-obsidian-session]');
       if (obsidian) { openObsidianSession(obsidian); return; }
       const denied = event.target.closest('[data-session-denied]');

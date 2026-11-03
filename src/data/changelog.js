@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.25',
+    date: '2026-11-03',
+    title: 'Soạn bài: từ slide ra bài học chuẩn hoá và thẻ lật ngay trong app',
+    status: 'released',
+    changes: {
+      added: ['Trong Thư viện, mỗi bài có thêm nút Soạn bài (cây đũa phép, bên trái Slide, chỉ Admin thấy). Trong app Mac, nút mở ba chặng: đọc file Slide đã gán thành md, chuẩn hoá md (ý sửa gạch dưới, ý mới ở dưới, bảng tra chéo, mục Cần lưu tâm để tick học thêm), rồi soạn thẻ lật và nạp thay cả bộ (bộ cũ vào Lịch sử). Mỗi chặng dừng cho anh xem và sửa; bản md lưu trong kho Obsidian cạnh ghi chú buổi. Trên web, nút báo chỉ sử dụng được ở app.'],
+    },
+  },
+  {
     version: '0.5.24',
     date: '2026-11-03',
     title: 'Admin sửa được link Drive của giảng viên; chuẩn bị chống giả mạo cho database',

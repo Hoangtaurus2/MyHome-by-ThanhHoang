@@ -1,4 +1,5 @@
 mod google_auth;
+mod lesson;
 mod search;
 mod vault;
 
@@ -21,6 +22,8 @@ pub fn run() {
     .plugin(tauri_plugin_opener::init())
     .invoke_handler(tauri::generate_handler![
       google_auth::google_sign_in,
+      lesson::lesson_fetch_slide,
+      lesson::lesson_claude,
       vault::vault_default_path,
       vault::vault_check,
       vault::vault_read,

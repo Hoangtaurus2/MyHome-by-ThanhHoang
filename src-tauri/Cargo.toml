@@ -1,6 +1,6 @@
 [package]
 name = "myhome"
-version = "0.5.24"
+version = "0.5.25"
 description = "A Tauri App"
 authors = ["you"]
 license = ""
@@ -28,7 +28,7 @@ base64 = "0.22"
 rand = "0.9"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 sha2 = "0.10"
-tokio = { version = "1", features = ["io-util", "net", "time"] }
+tokio = { version = "1", features = ["fs", "io-util", "net", "process", "time"] }
 unicode-normalization = "0.1"
 url = "2"
 

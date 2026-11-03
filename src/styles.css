@@ -691,6 +691,7 @@ textarea.lecturer-session-title { display: block; resize: none; overflow: hidden
 .session-resource.is-audio { --tone: #8a5cf0; --soft: #f0eaff; }
 .session-resource.is-docs { --tone: #3c82ee; --soft: #e5efff; }
 .session-resource.is-anki { --tone: #ec5b84; --soft: #ffe8ef; }
+.session-resource.is-build { --tone: #6b7a52; --soft: #eef1e6; }
 .session-resource.is-active:hover { transform: translateY(-1px) scale(1.1); box-shadow: 0 4px 10px color-mix(in srgb, var(--tone) 28%, transparent); }
 .session-resource.is-empty { background: transparent; border: 1px dashed color-mix(in srgb, var(--tone) 45%, transparent); opacity: .7; }
 .session-resource.is-empty:hover { opacity: 1; background: var(--soft); }
@@ -1164,3 +1165,19 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .vault-context-line.is-hit { background: #fbf3dc; }
 .vault-context-line em { color: var(--muted); font-size: 12px; }
 .vault-context mark { padding: 0 2px; border-radius: 3px; background: #f3dfa8; color: inherit; }
+
+/* Soạn bài: slide → md → chuẩn hoá → thẻ lật */
+.lesson-builder-panel { width: min(920px, 96vw); max-height: 92vh; display: flex; flex-direction: column; gap: 12px; }
+.lesson-steps { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; flex-wrap: wrap; }
+.lesson-steps button { border: 1px solid var(--line, #ddd); background: transparent; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.lesson-steps button.is-current { background: #eef1e6; border-color: #6b7a52; font-weight: 600; }
+.lesson-steps button.is-done { color: #2e9d63; }
+.lesson-steps button:disabled { opacity: .45; cursor: default; }
+.lesson-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1; overflow: auto; }
+.lesson-body footer { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.lesson-md { width: 100%; min-height: 46vh; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px; border-radius: 10px; border: 1px solid var(--line, #ddd); resize: vertical; }
+.lesson-notices { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line, #ddd); border-radius: 10px; padding: 10px 12px; }
+.lesson-notices button { align-self: flex-start; }
+.lesson-cards { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; }
+.lesson-cards pre { margin: 4px 0 0; white-space: pre-wrap; font: inherit; color: var(--muted, #555); }
+.lesson-status { min-height: 1.2em; margin: 0; color: var(--muted, #555); }

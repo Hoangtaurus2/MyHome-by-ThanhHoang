@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { NOTICE_HEADING, STAGES, cardsPrompt, extractPrompt, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from '../src/modules/lesson-builder.js';
+
+// Ba chặng theo đúng thứ tự anh duyệt.
+assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'cards']);
+
+// Bản md nằm cạnh ghi chú buổi, mỗi bài một thư mục.
+const session = { semester: { name: 'Học kỳ 4', startDate: '03/09/2026' }, course: { name: 'Giải phẫu chức năng' }, lecturerName: 'ThS. Giảng Viên Nhật', label: 'Buổi 3', date: '2026-09-22' };
+const folder = lessonFolder(session, 'Thực hành. B1. Bụng');
+assert.equal(folder, 'HK4 2026-2027/Giải phẫu chức năng/Giảng Viên Nhật/Buổi 3 - 22.09.2026/Soạn bài - Thực hành. B1. Bụng');
+assert.equal(stageFile(folder, 'extract'), `${folder}/1. Trích slide.md`);
+assert.equal(stageFile(folder, 'normalize'), `${folder}/2. Chuẩn hoá.md`);
+assert.equal(lessonFolder(session), 'HK4 2026-2027/Giải phẫu chức năng/Giảng Viên Nhật/Buổi 3 - 22.09.2026/Soạn bài');
+
+// Link Slide → link tải file.
+assert.equal(slideDownloadUrl('https://drive.google.com/file/d/1AbC-x_9/view?usp=sharing'), 'https://drive.google.com/uc?export=download&id=1AbC-x_9');
+assert.equal(slideDownloadUrl('https://drive.google.com/open?id=1AbC'), 'https://drive.google.com/uc?export=download&id=1AbC');
+assert.equal(slideDownloadUrl('https://docs.google.com/presentation/d/1XyZ/edit#slide=id.p'), 'https://docs.google.com/presentation/d/1XyZ/export/pdf');
+assert.equal(slideDownloadUrl('https://drive.google.com/drive/folders/1Folder'), null);
+assert.equal(slideDownloadUrl('https://example.com/a.pdf'), null);
+assert.equal(slideDownloadUrl('http://drive.google.com/file/d/1A/view'), null);
+assert.equal(slideDownloadUrl(''), null);
+
+// Lời nhắc giữ đúng yêu cầu của anh.
+assert.match(extractPrompt('/tmp/a.pdf', { label: 'Buổi 3', title: 'Bụng' }), /\/tmp\/a\.pdf \(Buổi 3: Bụng\)[\s\S]*Không bịa[\s\S]*Không bỏ sót[\s\S]*Hình minh hoạ/);
+const normalize = normalizePrompt('# Bài', ['Cơ delta: NU-BT-TK-CN']);
+assert.match(normalize, /<u>…<\/u>[\s\S]*Tra chéo[\s\S]*Cần lưu tâm[\s\S]*- Cơ delta: NU-BT-TK-CN[\s\S]*# Bài$/);
+assert.doesNotMatch(normalizePrompt('# Bài'), /Anh đã chọn bổ sung/);
+assert.match(cardsPrompt('# Bài'), /cơ bản rồi tăng dần[\s\S]*NU-BT-TK-CN[\s\S]*mảng JSON/);
+
+// Mục "Cần lưu tâm" → danh sách để tick; mục sau đó không bị lẫn vào.
+const md = `# Bài\n\n## Tra chéo\n- [ ] không phải\n\n## ${NOTICE_HEADING}\n- [ ] Cơ delta: chưa có NU-BT-TK-CN\n- [x] Thần kinh nách\n- ghi chú thường\n\n## Khác\n- [ ] bỏ qua`;
+assert.deepEqual(noticeItems(md), ['Cơ delta: chưa có NU-BT-TK-CN', 'Thần kinh nách']);
+assert.deepEqual(noticeItems('# Không có mục'), []);
+
+// Kết quả của Claude → thẻ lật hợp lệ, bỏ thẻ thiếu mặt.
+const cards = parseCards('Đây là thẻ:\n```json\n[{"front":"Cơ thẳng bụng, NU-BT-TK-CN?","back":"- NU: Xương mu"},{"front":"","back":"x"}]\n```');
+assert.equal(cards.length, 1);
+assert.equal(cards[0].type, 'flip');
+assert.equal(cards[0].front, 'Cơ thẳng bụng, NU-BT-TK-CN?');
+assert.match(cards[0].id, /^[A-Za-z0-9]{10}$/);
+assert.equal(parseCards('[{"front":"a","back":"b"}]').length, 1);
+assert.throws(() => parseCards('không có thẻ'), /Không thấy danh sách thẻ/);
+assert.throws(() => parseCards('[{"front":"a"'), /Không thấy|không đúng dạng/);
+assert.throws(() => parseCards('[]'), /Không có thẻ hợp lệ/);
+
+// Nút chỉ Admin thấy, bên trái Slide; bản web chỉ báo "chỉ sử dụng được ở app" và không tải hộp thoại.
+const library = readFileSync(new URL('../src/modules/library.js', import.meta.url), 'utf8');
+assert.match(library, /session-resource-strip">\$\{admin \? lessonBuilderButton\(/);
+assert.match(library, /if \(!isTauriApp\(\)\) \{ sessionToast\(button, 'Soạn bài chỉ sử dụng được ở app\.'\); return; \}/);
+assert.match(library, /await import\('\.\/lesson-builder-dialog\.js'\)/);
+assert.doesNotMatch(library, /^import .*lesson-builder-dialog/m);
