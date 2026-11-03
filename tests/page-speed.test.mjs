@@ -5,7 +5,7 @@ const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'
 
 // Firestore bắt buộc App Check: bật ngay sau khi tạo app gốc, trước khi tạo Firestore.
 const firebaseSource = read('src/firebase.js');
-assert.match(firebaseSource, /initializeApp\(firebaseConfig\);\n(\/\/.*\n)*initializeFirebaseAppCheck\(rootApp\);\nconst sessionStack = \[createSession\(rootApp\)\];/);
+assert.match(firebaseSource, /initializeApp\(firebaseConfig\);\n(\/\/.*\n)*const rootAppCheck = initializeFirebaseAppCheck\(rootApp\);\nconst sessionStack = \[createSession\(rootApp\)\];/);
 assert.doesNotMatch(firebaseSource, /ensureAppCheck/);
 console.log('PASS App Check starts before the first Firestore request');
 
@@ -47,3 +47,8 @@ for (const site of hosting) {
   assert.deepEqual(header('{/,/index.html}'), { key: 'Cache-Control', value: 'no-cache' }, site.target);
 }
 console.log('PASS long cache for hashed assets, no-cache for index.html');
+
+// Không lấy được mã App Check thì báo người dùng thay vì để trang trống.
+assert.match(firebaseSource, /onTokenChanged\(rootAppCheck, \(\) => \{\}, callback\)/);
+assert.match(read('src/main.js'), /onAppCheckFailure\(\(\) => \{/);
+console.log('PASS App Check failure shows a notice');

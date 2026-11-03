@@ -1,6 +1,6 @@
 import './styles.css';
 import { icon } from './components/icons.js';
-import { db as rootDb, isDevelopment, isLocalEmulator } from './firebase.js';
+import { db as rootDb, isDevelopment, isLocalEmulator, onAppCheckFailure } from './firebase.js';
 import { renderLivingRoom, mountLivingRoom } from './modules/living-room.js';
 import {
   endSession,
@@ -236,6 +236,10 @@ function renderApp() {
   navigate(location.hash.slice(1), false);
 }
 
+onAppCheckFailure(() => {
+  if (document.querySelector('.app-check-notice')) return;
+  document.body.insertAdjacentHTML('beforeend', '<p class="app-check-notice" role="alert">Không xác minh được trình duyệt nên chưa tải được dữ liệu. Anh/chị kiểm tra mạng, tắt tiện ích chặn quảng cáo hoặc chặn theo dõi cho trang này rồi <button type="button" class="text-btn" onclick="location.reload()">Tải lại</button></p>');
+});
 startHiuImportListener();
 // Đọc chương trình đào tạo bằng kết nối gốc (luôn tồn tại); vẽ lại Thư viện/Phòng học khi database thay đổi.
 startCurriculumSync(rootDb);

@@ -1,5 +1,5 @@
 import { deleteApp, getApp, getApps, initializeApp } from 'firebase/app';
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
+import { initializeAppCheck, onTokenChanged, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { connectAuthEmulator, getAuth, inMemoryPersistence, setPersistence, signInWithCustomToken } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
@@ -55,8 +55,13 @@ function createSession(app) {
 const rootApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
 // Firestore và Cloud Functions bắt buộc App Check: bật ngay lúc khởi động, trước lần đọc/ghi đầu tiên,
 // nếu không các yêu cầu gửi đi khi chưa có token sẽ bị từ chối.
-initializeFirebaseAppCheck(rootApp);
+const rootAppCheck = initializeFirebaseAppCheck(rootApp);
 const sessionStack = [createSession(rootApp)];
+
+// Không lấy được mã App Check (mạng hoặc tiện ích chặn reCAPTCHA của Google): Firestore sẽ từ chối mọi đọc/ghi.
+export function onAppCheckFailure(callback) {
+  if (rootAppCheck) onTokenChanged(rootAppCheck, () => {}, callback);
+}
 
 export let auth = sessionStack[0].auth;
 export let db = sessionStack[0].db;
