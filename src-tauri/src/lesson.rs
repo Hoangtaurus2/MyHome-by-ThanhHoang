@@ -58,10 +58,35 @@ const DATALAB_URL: &str = "https://www.datalab.to/api/v1/convert";
 const BROWSER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126.0 Safari/537.36";
 const DATALAB_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 
-// Key anh tự cất ở ~/.config/myhome/datalab.key (quyền 600); không in ra, không lưu vào code.
-fn datalab_key() -> Result<String, String> {
+// Key anh nhập trong menu tài khoản, cất ở ~/.config/myhome/datalab.key (quyền 600); không trả về web, không lưu vào code.
+fn datalab_key_path() -> Result<PathBuf, String> {
   let home = std::env::var("HOME").map_err(|error| error.to_string())?;
-  let key = std::fs::read_to_string(PathBuf::from(home).join(".config/myhome/datalab.key"))
+  Ok(PathBuf::from(home).join(".config/myhome/datalab.key"))
+}
+
+#[tauri::command]
+pub fn lesson_datalab_key_saved() -> bool {
+  datalab_key().is_ok()
+}
+
+#[tauri::command]
+pub fn lesson_save_datalab_key(key: String) -> Result<(), String> {
+  use std::io::Write;
+  use std::os::unix::fs::OpenOptionsExt;
+  let key = key.trim();
+  if key.is_empty() || key.chars().any(char::is_whitespace) {
+    return Err("Key DataLab không hợp lệ.".into());
+  }
+  let path = datalab_key_path()?;
+  if let Some(dir) = path.parent() {
+    std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
+  }
+  let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&path).map_err(|error| error.to_string())?;
+  file.write_all(key.as_bytes()).map_err(|error| error.to_string())
+}
+
+fn datalab_key() -> Result<String, String> {
+  let key = std::fs::read_to_string(datalab_key_path()?)
     .map_err(|_| "Chưa có key DataLab ở ~/.config/myhome/datalab.key.".to_string())?;
   let key = key.trim().to_string();
   if key.is_empty() { Err("File key DataLab đang trống.".into()) } else { Ok(key) }

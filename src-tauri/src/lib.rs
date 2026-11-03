@@ -25,6 +25,8 @@ pub fn run() {
       lesson::lesson_fetch_slide,
       lesson::lesson_claude,
       lesson::lesson_datalab,
+      lesson::lesson_datalab_key_saved,
+      lesson::lesson_save_datalab_key,
       vault::vault_default_path,
       vault::vault_check,
       vault::vault_read,

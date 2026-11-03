@@ -51,3 +51,10 @@ assert.match(library, /session-resource-strip">\$\{admin \? lessonBuilderButton\
 assert.match(library, /if \(!isTauriApp\(\)\) \{ sessionToast\(button, 'Soạn bài chỉ sử dụng được ở app\.'\); return; \}/);
 assert.match(library, /await import\('\.\/lesson-builder-dialog\.js'\)/);
 assert.doesNotMatch(library, /^import .*lesson-builder-dialog/m);
+
+// Ô nhập key DataLab chỉ có trong menu tài khoản của app (cạnh Kho Obsidian), key không quay lại web.
+const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+assert.match(main, /canSwitchTypes && isTauriApp\(\) \?[^\n]*data-datalab-key>Key DataLab/);
+const lesson = readFileSync(new URL('../src-tauri/src/lesson.rs', import.meta.url), 'utf8');
+assert.match(lesson, /fn lesson_datalab_key_saved\(\) -> bool/);
+assert.match(lesson, /mode\(0o600\)/);

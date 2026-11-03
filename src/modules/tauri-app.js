@@ -21,6 +21,8 @@ export const vaultOpen = (vault, file, page = null) => call('vault_open', { vaul
 export const vaultSearch = (vault, query) => call('vault_search', { vault, query });
 export const lessonFetchSlide = url => call('lesson_fetch_slide', { url });
 export const lessonDatalab = file => call('lesson_datalab', { file });
+export const datalabKeySaved = () => call('lesson_datalab_key_saved');
+export const saveDatalabKey = key => call('lesson_save_datalab_key', { key });
 export const lessonClaude = prompt => call('lesson_claude', { prompt });
 export const vaultContext = (vault, file, line, query) => call('vault_context', { vault, file, line, query });
 
