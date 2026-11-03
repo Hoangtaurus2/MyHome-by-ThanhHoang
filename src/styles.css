@@ -818,6 +818,7 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .backup-summary { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
 .backup-note { color: var(--muted); font-size: 13px; }
 .backup-done { color: #2e8a58; font-weight: 700; }
+.backup-error { color: #c2412d; font-weight: 600; }
 
 /* Ngày lề trái, "Tuần …, Học kỳ …" lề phải */
 .date-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: 100%; flex-wrap: wrap; }

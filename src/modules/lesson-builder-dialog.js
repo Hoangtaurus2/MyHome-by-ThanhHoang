@@ -146,12 +146,21 @@ export async function openDatalabKeyDialog() {
   const close = () => root.remove();
   root.querySelector('[data-close-datalab]').addEventListener('click', close);
   root.addEventListener('click', event => { if (event.target === root) close(); });
-  root.querySelector('[data-datalab-save]').addEventListener('click', async () => {
+  // Bấm Lưu: nút đổi chữ ngay, lưu xong báo xanh rồi tự đóng để anh thấy rõ là đã xong.
+  root.querySelector('[data-datalab-save]').addEventListener('click', async event => {
+    const button = event.currentTarget;
     const field = root.querySelector('#datalab-key');
+    if (!field.value.trim()) { result.innerHTML = '<p class="backup-error">Anh chưa dán key.</p>'; field.focus(); return; }
+    button.disabled = true; button.textContent = 'Đang lưu…'; result.textContent = '';
     try {
       await saveDatalabKey(field.value);
       field.value = '';
-      result.textContent = 'Đã lưu key ✓';
-    } catch (error) { result.textContent = error?.message || 'Không lưu được key.'; }
+      button.textContent = 'Đã lưu ✓';
+      result.innerHTML = '<p class="backup-done">Đã lưu key DataLab ✓</p>';
+      setTimeout(close, 1500);
+    } catch (error) {
+      button.disabled = false; button.textContent = 'Lưu key';
+      result.innerHTML = `<p class="backup-error">${escapeHtml(error?.message || 'Không lưu được key.')}</p>`;
+    }
   });
 }
