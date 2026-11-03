@@ -24,6 +24,7 @@ pub fn run() {
       google_auth::google_sign_in,
       lesson::lesson_fetch_slide,
       lesson::lesson_claude,
+      lesson::lesson_datalab,
       vault::vault_default_path,
       vault::vault_check,
       vault::vault_read,

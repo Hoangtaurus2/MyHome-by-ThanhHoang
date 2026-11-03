@@ -23,7 +23,7 @@ assert.equal(slideDownloadUrl('http://drive.google.com/file/d/1A/view'), null);
 assert.equal(slideDownloadUrl(''), null);
 
 // Lời nhắc giữ đúng yêu cầu của anh.
-assert.match(extractPrompt('/tmp/a.pdf', { label: 'Buổi 3', title: 'Bụng' }), /\/tmp\/a\.pdf \(Buổi 3: Bụng\)[\s\S]*Không bịa[\s\S]*Không bỏ sót[\s\S]*Hình minh hoạ/);
+assert.match(extractPrompt('# Slide gốc', { label: 'Buổi 3', title: 'Bụng' }), /DataLab[\s\S]*\(Buổi 3: Bụng\)[\s\S]*Không bịa[\s\S]*Không bỏ sót[\s\S]*Hình minh hoạ[\s\S]*# Slide gốc$/);
 const normalize = normalizePrompt('# Bài', ['Cơ delta: NU-BT-TK-CN']);
 assert.match(normalize, /<u>…<\/u>[\s\S]*Tra chéo[\s\S]*Cần lưu tâm[\s\S]*- Cơ delta: NU-BT-TK-CN[\s\S]*# Bài$/);
 assert.doesNotMatch(normalizePrompt('# Bài'), /Anh đã chọn bổ sung/);

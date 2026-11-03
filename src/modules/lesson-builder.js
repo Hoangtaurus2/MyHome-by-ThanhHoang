@@ -37,13 +37,17 @@ export function slideDownloadUrl(value) {
 
 const lessonName = ({ title, label }) => [label, lessonLines(title)[0]].filter(Boolean).join(': ');
 
-export function extractPrompt(file, lesson) {
-  return `Đọc file bài giảng ${file} (${lessonName(lesson)}) và chuyển sang Markdown tiếng Việt.
+// DataLab đọc slide (cả chữ trong hình và chú thích hình); Claude chỉ sắp lại cho đúng yêu cầu, không thêm ý.
+export function extractPrompt(source, lesson) {
+  return `Dưới đây là bản Markdown DataLab đọc từ slide bài giảng (${lessonName(lesson)}). Sắp lại thành bản md tiếng Việt:
 - Đi đúng cấu trúc và thứ tự của slide. Mỗi slide một mục "## Slide N: <tiêu đề>".
-- Không bịa, không thêm ý ngoài slide. Không bỏ sót ý giảng nào, kể cả chữ nằm trong hình.
-- Hình minh hoạ: ghi "Hình:" rồi làm rõ hình thể hiện gì và ý nghĩa của nó với bài, chỉ theo những gì nhìn thấy chắc chắn.
-- Chữ mờ hay không chắc thì ghi "(cần kiểm tra)".
-Chỉ trả về nội dung Markdown, không giải thích thêm.`;
+- Không bịa, không thêm ý ngoài bản đọc. Không bỏ sót ý giảng nào, kể cả chữ nằm trong hình.
+- Hình minh hoạ: ghi "Hình:" rồi làm rõ hình thể hiện gì và ý nghĩa của nó với bài, chỉ theo chú thích và chữ DataLab đọc được.
+- Sửa lỗi chính tả/OCR nhưng không đổi nghĩa. Chỗ không chắc thì ghi "(cần kiểm tra)".
+Chỉ trả về nội dung Markdown, không giải thích thêm.
+
+---
+${source}`;
 }
 
 export function normalizePrompt(source, extras = []) {

@@ -4,7 +4,7 @@ import { escapeHtml } from './access-policy.js';
 import { loadDeckForEdit, saveDeck } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
 import { STAGES, cardsPrompt, extractPrompt, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from './lesson-builder.js';
-import { lessonClaude, lessonFetchSlide, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
+import { lessonClaude, lessonDatalab, lessonFetchSlide, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
 
 async function readyVault() {
   const vault = await vaultPath();
@@ -67,9 +67,10 @@ export async function openLessonBuilder({ session, lessonTitle, slideUrl, deck, 
     if (!link) throw new Error(slideUrl ? 'Link Slide là thư mục hoặc không phải file Google Drive. Gán link tới đúng file slide.' : 'Bài này chưa gán link Slide.');
     state.busy = 'Đang tải file Slide…'; draw();
     const file = await lessonFetchSlide(link);
-    if (!file.endsWith('.pdf')) throw new Error('File PowerPoint cần DataLab (chưa cài). Tạm thời gán bản PDF hoặc Google Slides.');
-    state.busy = 'Claude đang đọc slide, có thể mất vài phút…'; draw();
-    state.md.extract = await lessonClaude(extractPrompt(file, { title: lessonTitle, label: deck.label }));
+    state.busy = 'DataLab đang đọc slide…'; draw();
+    const raw = await lessonDatalab(file);
+    state.busy = 'Claude đang sắp lại bản md, có thể mất vài phút…'; draw();
+    state.md.extract = await lessonClaude(extractPrompt(raw, { title: lessonTitle, label: deck.label }));
     await save('extract');
   };
   const runNormalize = async extras => {

@@ -20,11 +20,16 @@ fn allowed(url: &url::Url) -> bool {
   url.scheme() == "https" && matches!(url.host_str(), Some("drive.google.com" | "docs.google.com"))
 }
 
-fn extension(content_type: &str) -> Option<&'static str> {
+// Drive hay trả "application/octet-stream" nên xem thêm mấy byte đầu của file.
+fn extension(content_type: &str, head: &[u8]) -> Option<&'static str> {
   match content_type.split(';').next().unwrap_or("").trim() {
     "application/pdf" => Some("pdf"),
     "application/vnd.openxmlformats-officedocument.presentationml.presentation" => Some("pptx"),
     "application/vnd.ms-powerpoint" => Some("ppt"),
+    "text/html" => None,
+    _ if head.starts_with(b"%PDF") => Some("pdf"),
+    _ if head.starts_with(b"PK\x03\x04") => Some("pptx"),
+    _ if head.starts_with(&[0xD0, 0xCF, 0x11, 0xE0]) => Some("ppt"),
     _ => None,
   }
 }
@@ -40,12 +45,68 @@ pub async fn lesson_fetch_slide(url: String) -> Result<String, String> {
     return Err(format!("Drive trả lỗi {} khi tải slide.", response.status().as_u16()));
   }
   let kind = response.headers().get(reqwest::header::CONTENT_TYPE).and_then(|value| value.to_str().ok()).unwrap_or("").to_string();
-  let ext = extension(&kind).ok_or("Không tải được file slide: hãy chia sẻ file ở chế độ \"Bất kỳ ai có đường liên kết\".")?;
   let bytes = response.bytes().await.map_err(|error| error.to_string())?;
+  let ext = extension(&kind, &bytes).ok_or("Không tải được file slide: hãy chia sẻ file ở chế độ \"Bất kỳ ai có đường liên kết\".")?;
   let name = format!("{:x}", Sha256::digest(url.as_bytes()));
   let target = cache_dir()?.join(format!("{}.{ext}", &name[..16]));
   tokio::fs::write(&target, &bytes).await.map_err(|error| error.to_string())?;
   Ok(target.to_string_lossy().into_owned())
+}
+
+const DATALAB_URL: &str = "https://www.datalab.to/api/v1/convert";
+// Cloudflare của DataLab chặn yêu cầu không có User-Agent trình duyệt (lỗi 403 1010).
+const BROWSER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126.0 Safari/537.36";
+const DATALAB_TIMEOUT: Duration = Duration::from_secs(15 * 60);
+
+// Key anh tự cất ở ~/.config/myhome/datalab.key (quyền 600); không in ra, không lưu vào code.
+fn datalab_key() -> Result<String, String> {
+  let home = std::env::var("HOME").map_err(|error| error.to_string())?;
+  let key = std::fs::read_to_string(PathBuf::from(home).join(".config/myhome/datalab.key"))
+    .map_err(|_| "Chưa có key DataLab ở ~/.config/myhome/datalab.key.".to_string())?;
+  let key = key.trim().to_string();
+  if key.is_empty() { Err("File key DataLab đang trống.".into()) } else { Ok(key) }
+}
+
+// Đọc slide bằng DataLab (giữ chú thích hình), chỉ nhận file đã tải vào thư mục Soạn bài.
+#[tauri::command]
+pub async fn lesson_datalab(file: String) -> Result<String, String> {
+  let path = PathBuf::from(&file);
+  let dir = cache_dir()?;
+  if path.parent() != Some(dir.as_path()) {
+    return Err("File slide không nằm trong thư mục Soạn bài.".into());
+  }
+  let name = path.file_name().and_then(|name| name.to_str()).unwrap_or("slide").to_string();
+  let bytes = tokio::fs::read(&path).await.map_err(|error| error.to_string())?;
+  let form = reqwest::multipart::Form::new()
+    .text("output_format", "markdown")
+    .text("mode", "balanced")
+    .text("disable_image_extraction", "true")
+    .text("disable_image_captions", "false")
+    .text("merge_cross_page_content", "true")
+    .text("skip_cache", "true")
+    .part("file", reqwest::multipart::Part::bytes(bytes).file_name(name));
+  let key = datalab_key()?;
+  let client = reqwest::Client::builder().user_agent(BROWSER_AGENT).build().map_err(|error| error.to_string())?;
+  let submit: serde_json::Value = client.post(DATALAB_URL).header("X-Api-Key", &key).multipart(form).send().await
+    .map_err(|error| error.to_string())?
+    .error_for_status().map_err(|error| format!("DataLab từ chối: {}", error.status().map_or(0, |code| code.as_u16())))?
+    .json().await.map_err(|error| error.to_string())?;
+  let check = submit["request_check_url"].as_str().ok_or("DataLab không trả link theo dõi.")?.to_string();
+  let started = std::time::Instant::now();
+  loop {
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    if started.elapsed() > DATALAB_TIMEOUT {
+      return Err("DataLab chạy quá 15 phút nên em dừng lại.".into());
+    }
+    let data: serde_json::Value = client.get(&check).header("X-Api-Key", &key).send().await
+      .map_err(|error| error.to_string())?.json().await.map_err(|error| error.to_string())?;
+    if data["success"] == serde_json::Value::Bool(false) {
+      return Err(format!("DataLab báo lỗi: {}", data["error"].as_str().unwrap_or("không rõ")));
+    }
+    if data["status"] == "complete" {
+      return data["markdown"].as_str().filter(|text| !text.trim().is_empty()).map(str::to_string).ok_or("DataLab trả về bản trống.".into());
+    }
+  }
 }
 
 fn claude_binary() -> Result<PathBuf, String> {
@@ -100,8 +161,11 @@ mod tests {
 
   #[test]
   fn slide_types() {
-    assert_eq!(extension("application/pdf"), Some("pdf"));
-    assert_eq!(extension("application/vnd.openxmlformats-officedocument.presentationml.presentation"), Some("pptx"));
-    assert_eq!(extension("text/html; charset=utf-8"), None);
+    assert_eq!(extension("application/pdf", b""), Some("pdf"));
+    assert_eq!(extension("application/vnd.openxmlformats-officedocument.presentationml.presentation", b""), Some("pptx"));
+    assert_eq!(extension("application/octet-stream", b"%PDF-1.7"), Some("pdf"));
+    assert_eq!(extension("application/octet-stream", b"PK\x03\x04rest"), Some("pptx"));
+    assert_eq!(extension("text/html; charset=utf-8", b"%PDF"), None);
+    assert_eq!(extension("application/octet-stream", b"<html>"), None);
   }
 }
