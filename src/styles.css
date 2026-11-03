@@ -384,6 +384,9 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
 .lecturer-resource-item.is-locked { opacity: .55; cursor: not-allowed; }
 .lecturer-resource-item.is-locked:hover { background: var(--paper); opacity: .75; }
 .lecturer-resource-item.is-locked.is-linked { opacity: 1; cursor: pointer; }
+.lecturer-resource-linked { position: relative; display: inline-grid; }
+.lecturer-resource-edit { position: absolute; top: 0; right: -4px; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 50%; color: var(--muted); background: var(--white); cursor: pointer; }
+.lecturer-resource-edit:hover { color: var(--ink); border-color: rgba(45,45,39,.25); }
 .drive-logo, .resource-icon { width: 32px; height: 32px; display: block; }
 .resource-icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .audio-icon { color: #7c5ce7; }

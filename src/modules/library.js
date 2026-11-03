@@ -19,6 +19,7 @@ const state = { semesterId: null, courseId: null, lecturerId: null, query: '' };
 const expandedCollapsedSemesters = new Set();
 const displayedSemesters = () => [...libraryData].sort((a, b) => Number(b.status === 'current') - Number(a.status === 'current'));
 const LIBRARY_DRIVE_KEY = 'root:library';
+const PENCIL_ICON = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 let sharedLibrary = { driveLinks: {}, lecturerProfiles: {} };
 // Danh sách buổi học dưới mỗi giảng viên:
 //   member — lịch HIU riêng + tên bài giảng riêng (chưa đặt thì dùng tên Admin đã đăng);
@@ -306,8 +307,14 @@ function lecturerDriveList(course) {
       }
       const legacyUrl = resource === 'sources' ? links[lecturerDriveKey(course.id, lecturer.id)] : '';
       const url = links[key] || legacyUrl;
-      const resourceLabel = `${label} · ${name}`;
-      if (url) return `<a class="lecturer-resource-item is-active" href="${escapeAttribute(url)}" data-trial-link="${escapeAttribute(key)}" target="_blank" rel="noopener noreferrer" aria-label="Mở ${name}">${iconMarkup}<span>${name === 'Sources' ? 'Drive' : name}</span></a>`;
+      const resourceLabel = `${label} · ${displayName}`;
+      if (url) {
+        const openLink = `<a class="lecturer-resource-item is-active" href="${escapeAttribute(url)}" data-trial-link="${escapeAttribute(key)}" target="_blank" rel="noopener noreferrer" aria-label="Mở ${name}">${iconMarkup}<span>${displayName}</span></a>`;
+        if (!admin) return openLink;
+        // Admin: nút bút chì nhỏ để sửa/thay/xóa link đã gắn (link cũ cấp giảng viên sẽ được chuyển sang khóa mới khi lưu).
+        const legacyKey = !links[key] && legacyUrl ? lecturerDriveKey(course.id, lecturer.id) : '';
+        return `<span class="lecturer-resource-linked">${openLink}<button type="button" class="lecturer-resource-edit" data-resource-link="${key}" data-resource-label="${escapeAttribute(resourceLabel)}"${legacyKey ? ` data-resource-legacy="${legacyKey}"` : ''} aria-label="Sửa link ${displayName}" title="Sửa link ${displayName}">${PENCIL_ICON}</button></span>`;
+      }
       if (admin) return `<button type="button" class="lecturer-resource-item is-empty" data-resource-link="${key}" data-resource-label="${escapeAttribute(resourceLabel)}" aria-label="Thêm link ${name}">${iconMarkup}<span>${name === 'Sources' ? 'Drive' : name}</span></button>`;
       return resourceItem(name === 'Sources' ? 'Drive' : name, iconMarkup);
     };
@@ -759,7 +766,7 @@ export function mountLibrary(root, account) {
     const list = driveEditorRoot.querySelector('[data-lecturer-list]');
     if (list) list.scrollTop = inner;
   };
-  const openStackedLinkEditor = (course, key, label, currentUrl = '') => {
+  const openStackedLinkEditor = (course, key, label, currentUrl = '', legacyKey = '') => {
     const root = openSubDialog(driveEditor(key, label, currentUrl));
     const form = root.querySelector('[data-drive-form]');
     const done = () => { closeSubDialog(); draw(); reopenLecturerList(course); };
@@ -771,10 +778,10 @@ export function mountLibrary(root, account) {
         error.textContent = 'Chỉ chấp nhận link Google Drive, Docs/Slides hoặc Google Photos.';
         return;
       }
-      if (await saveShared(() => updateDriveLinks(links => ({ ...links, [key]: url })), () => { error.textContent = 'Không thể lưu liên kết. Vui lòng thử lại.'; })) done();
+      if (await saveShared(() => updateDriveLinks(links => { if (legacyKey) delete links[legacyKey]; return { ...links, [key]: url }; }), () => { error.textContent = 'Không thể lưu liên kết. Vui lòng thử lại.'; })) done();
     });
     form.querySelector('[data-remove-drive]')?.addEventListener('click', async () => {
-      if (await saveShared(() => updateDriveLinks(links => { delete links[key]; return links; }))) done();
+      if (await saveShared(() => updateDriveLinks(links => { delete links[key]; if (legacyKey) delete links[legacyKey]; return links; }))) done();
     });
     form.elements.url.focus();
   };
@@ -928,7 +935,10 @@ export function mountLibrary(root, account) {
         toast.textContent = '';
       }, 2600);
     }));
-    driveEditorRoot.querySelectorAll('[data-resource-link]').forEach(button => button.addEventListener('click', () => openStackedLinkEditor(course, button.dataset.resourceLink, button.dataset.resourceLabel, driveLinks()[button.dataset.resourceLink] || '')));
+    driveEditorRoot.querySelectorAll('[data-resource-link]').forEach(button => button.addEventListener('click', () => {
+      const { resourceLink: key, resourceLabel: label, resourceLegacy: legacyKey = '' } = button.dataset;
+      openStackedLinkEditor(course, key, label, driveLinks()[key] || driveLinks()[legacyKey] || '', legacyKey);
+    }));
     driveEditorRoot.querySelectorAll('[data-missing-drive]').forEach(button => button.addEventListener('click', () => openSubDialog(driveNotice(button.dataset.missingDrive))));
     driveEditorRoot.querySelector('[data-lecturer-settings]')?.addEventListener('click', () => openLecturerSettings(course));
     driveEditorRoot.querySelector('[data-transfer-legacy]')?.addEventListener('click', () => {

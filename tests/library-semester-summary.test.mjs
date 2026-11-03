@@ -38,8 +38,14 @@ assert.match(lecturerModal, /lecturerResourceKey/);
 assert.match(lecturerModal, /resourceControl\('sources'/);
 assert.match(readFileSync(new URL('../src/modules/library.js', import.meta.url), 'utf8'), /function sessionResourceStrip/);
 assert.match(lecturerModal, /data-resource-link/);
-assert.match(lecturerModal, /if \(url\) return `<a class="lecturer-resource-item is-active"/);
+assert.match(lecturerModal, /const openLink = `<a class="lecturer-resource-item is-active"/);
 assert.match(lecturerModal, /target="_blank" rel="noopener noreferrer" aria-label="Mở \$\{name\}"/);
+// Admin: link Drive đã gắn có nút bút chì để sửa/thay; người khác chỉ thấy link mở.
+assert.match(lecturerModal, /if \(!admin\) return openLink;/);
+assert.match(lecturerModal, /class="lecturer-resource-edit" data-resource-link=/);
+assert.match(lecturerModal, /data-resource-legacy=/);
+assert.match(librarySource, /openStackedLinkEditor\(course, key, label, driveLinks\(\)\[key\] \|\| driveLinks\(\)\[legacyKey\] \|\| '', legacyKey\)/);
+assert.match(css, /\.lecturer-resource-edit \{[^}]*position: absolute;/);
 // Đầu thẻ giảng viên chỉ còn nút Drive: bỏ Audio/Docs/Anki và nút cài đặt bánh răng.
 assert.doesNotMatch(lecturerModal, /data-manage-resources/);
 assert.doesNotMatch(lecturerModal, /resourceItem\('(Audio|Docs|Anki)'/);

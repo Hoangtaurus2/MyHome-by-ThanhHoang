@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.24',
+    date: '2026-11-03',
+    title: 'Admin sửa được link Drive của giảng viên',
+    status: 'released',
+    changes: {
+      added: ['Trong Thư viện, nút Drive của giảng viên đã có link có thêm nút bút chì nhỏ (chỉ Admin thấy) để sửa, thay hoặc xóa link. Bấm vào biểu tượng Drive vẫn mở thư mục như cũ.'],
+    },
+  },
+  {
     version: '0.5.23',
     date: '2026-11-03',
     title: 'Tra cứu: xem trước ngay trong bảng tìm, không mất trang đang học',
