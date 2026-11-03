@@ -5,10 +5,11 @@ export const CHANGELOG = [
   {
     version: '0.5.24',
     date: '2026-11-03',
-    title: 'Admin sửa được link Drive của giảng viên',
-    status: 'released',
+    title: 'Admin sửa được link Drive của giảng viên; chuẩn bị chống giả mạo cho database',
+    status: 'production',
     changes: {
-      added: ['Trong Thư viện, nút Drive của giảng viên đã có link có thêm nút bút chì nhỏ (chỉ Admin thấy) để sửa, thay hoặc xóa link. Bấm vào biểu tượng Drive vẫn mở thư mục như cũ.'],
+      added: ['Trong Thư viện, nút Drive của giảng viên đã có link có thêm nút bút chì nhỏ (chỉ Admin thấy) để sửa, thay hoặc xóa link. Bấm vào biểu tượng Drive vẫn mở thư mục như cũ.', 'Khi trình duyệt không xác minh được (mạng hoặc tiện ích chặn reCAPTCHA), trang báo rõ và có nút Tải lại thay vì để trống.'],
+      improved: ['Phần chống giả mạo (App Check) bật ngay lúc mở trang, trước khi đọc dữ liệu, để sắp tới database chỉ nhận yêu cầu từ web và app My Home.'],
     },
   },
   {
