@@ -3,6 +3,16 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.23',
+    date: '2026-11-03',
+    title: 'Tra cứu: xem trước ngay trong bảng tìm, không mất trang đang học',
+    status: 'production',
+    changes: {
+      improved: ['Bấm kết quả Tra cứu (hoặc Enter) hiện nội dung ngay trong bảng tìm: thẻ đủ mặt trước, mặt sau và ảnh; trong app Mac, ghi chú/PDF hiện đoạn văn quanh chỗ khớp. Nút "Mở bộ thẻ" / "Mở trong Obsidian" khi cần rời trang.'],
+      fixed: ['Mở kết quả Tra cứu làm mất thẻ đang học; Esc trong ô tìm đóng luôn cửa sổ bên dưới; phím tắt học thẻ chạy khi đang tìm. Giờ Esc lùi từ xem trước về danh sách rồi mới đóng, trang đang xem giữ nguyên.'],
+    },
+  },
+  {
     version: '0.5.22',
     date: '2026-11-03',
     title: 'Bộ thẻ: khung theo lịch học, chỉ mở học kỳ đang học',
