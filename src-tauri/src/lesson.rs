@@ -102,6 +102,8 @@ pub async fn lesson_datalab(file: String) -> Result<String, String> {
   }
   let name = path.file_name().and_then(|name| name.to_str()).unwrap_or("slide").to_string();
   let bytes = tokio::fs::read(&path).await.map_err(|error| error.to_string())?;
+  // DataLab xét loại file theo MIME của phần đính kèm; để trống thì báo 400 "Invalid file type".
+  let mime = mime_for(path.extension().and_then(|ext| ext.to_str()).unwrap_or("")).ok_or("Chỉ đọc được file PDF hoặc PowerPoint.")?;
   let form = reqwest::multipart::Form::new()
     .text("output_format", "markdown")
     .text("mode", "balanced")
@@ -109,13 +111,16 @@ pub async fn lesson_datalab(file: String) -> Result<String, String> {
     .text("disable_image_captions", "false")
     .text("merge_cross_page_content", "true")
     .text("skip_cache", "true")
-    .part("file", reqwest::multipart::Part::bytes(bytes).file_name(name));
+    .part("file", reqwest::multipart::Part::bytes(bytes).file_name(name).mime_str(mime).map_err(|error| error.to_string())?);
   let key = datalab_key()?;
   let client = reqwest::Client::builder().user_agent(BROWSER_AGENT).build().map_err(|error| error.to_string())?;
-  let submit: serde_json::Value = client.post(DATALAB_URL).header("X-Api-Key", &key).multipart(form).send().await
-    .map_err(|error| error.to_string())?
-    .error_for_status().map_err(|error| format!("DataLab từ chối: {}", error.status().map_or(0, |code| code.as_u16())))?
-    .json().await.map_err(|error| error.to_string())?;
+  let response = client.post(DATALAB_URL).header("X-Api-Key", &key).multipart(form).send().await.map_err(|error| error.to_string())?;
+  let status = response.status();
+  let submit: serde_json::Value = response.json().await.unwrap_or_default();
+  if !status.is_success() {
+    let detail = submit["detail"].as_str().unwrap_or("");
+    return Err(format!("DataLab từ chối ({}): {detail}", status.as_u16()));
+  }
   let check = submit["request_check_url"].as_str().ok_or("DataLab không trả link theo dõi.")?.to_string();
   let started = std::time::Instant::now();
   loop {
@@ -131,6 +136,15 @@ pub async fn lesson_datalab(file: String) -> Result<String, String> {
     if data["status"] == "complete" {
       return data["markdown"].as_str().filter(|text| !text.trim().is_empty()).map(str::to_string).ok_or("DataLab trả về bản trống.".into());
     }
+  }
+}
+
+fn mime_for(ext: &str) -> Option<&'static str> {
+  match ext {
+    "pdf" => Some("application/pdf"),
+    "pptx" => Some("application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+    "ppt" => Some("application/vnd.ms-powerpoint"),
+    _ => None,
   }
 }
 
@@ -182,6 +196,13 @@ mod tests {
     assert!(allowed(&url::Url::parse("https://docs.google.com/presentation/d/1/export/pdf").unwrap()));
     assert!(!allowed(&url::Url::parse("http://drive.google.com/uc?id=1").unwrap()));
     assert!(!allowed(&url::Url::parse("https://example.com/a.pdf").unwrap()));
+  }
+
+  #[test]
+  fn upload_types() {
+    assert_eq!(mime_for("pdf"), Some("application/pdf"));
+    assert_eq!(mime_for("pptx"), Some("application/vnd.openxmlformats-officedocument.presentationml.presentation"));
+    assert_eq!(mime_for("bin"), None);
   }
 
   #[test]
