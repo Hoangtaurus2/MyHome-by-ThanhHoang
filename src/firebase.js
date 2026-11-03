@@ -53,17 +53,10 @@ function createSession(app) {
 }
 
 const rootApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
+// Firestore và Cloud Functions bắt buộc App Check: bật ngay lúc khởi động, trước lần đọc/ghi đầu tiên,
+// nếu không các yêu cầu gửi đi khi chưa có token sẽ bị từ chối.
+initializeFirebaseAppCheck(rootApp);
 const sessionStack = [createSession(rootApp)];
-
-// App Check tải reCAPTCHA (~450 KB) nên không bật lúc mở trang. Hiện chỉ Cloud Functions bắt buộc App Check
-// (Firestore chưa bật Enforce), nên bật ngay trước lần gọi Functions đầu tiên. Nếu sau này bật Enforce cho Firestore
-// thì phải gọi hàm này ngay khi khởi động.
-let rootAppCheckStarted = false;
-export function ensureAppCheck() {
-  if (rootAppCheckStarted) return;
-  rootAppCheckStarted = true;
-  initializeFirebaseAppCheck(rootApp);
-}
 
 export let auth = sessionStack[0].auth;
 export let db = sessionStack[0].db;

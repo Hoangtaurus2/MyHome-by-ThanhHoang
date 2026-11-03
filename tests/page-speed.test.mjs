@@ -3,14 +3,11 @@ import { existsSync, readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-// App Check (reCAPTCHA) chỉ bật ngay trước khi gọi Cloud Functions, không bật lúc mở trang.
+// Firestore bắt buộc App Check: bật ngay sau khi tạo app gốc, trước khi tạo Firestore.
 const firebaseSource = read('src/firebase.js');
-assert.doesNotMatch(firebaseSource, /^initializeFirebaseAppCheck\(rootApp\);/m);
-assert.match(firebaseSource, /export function ensureAppCheck\(\)/);
-const managedSource = read('src/modules/managed-accounts.js');
-assert.match(managedSource, /const callFunction = \(name, data\) => \{ ensureAppCheck\(\);/);
-assert.equal((managedSource.match(/httpsCallable\(/g) || []).length, 1, 'mọi lần gọi Functions đi qua callFunction');
-console.log('PASS App Check starts only before Cloud Functions calls');
+assert.match(firebaseSource, /initializeApp\(firebaseConfig\);\n(\/\/.*\n)*initializeFirebaseAppCheck\(rootApp\);\nconst sessionStack = \[createSession\(rootApp\)\];/);
+assert.doesNotMatch(firebaseSource, /ensureAppCheck/);
+console.log('PASS App Check starts before the first Firestore request');
 
 // Firestore lưu bản sao trong trình duyệt cho kết nối gốc (không áp dụng emulator và phiên phụ).
 assert.match(firebaseSource, /persistentLocalCache\(\{ tabManager: persistentMultipleTabManager\(\) \}\)/);

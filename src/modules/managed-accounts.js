@@ -1,12 +1,11 @@
 import { collection, getDocs, onSnapshot, query, where } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { db, ensureAppCheck, functions } from '../firebase.js';
+import { db, functions } from '../firebase.js';
 import { escapeHtml } from './access-policy.js';
 
 const roleLabels = { admin: 'Admin', mod: 'Mod', member: 'Member', user: 'User' };
 const requestId = action => `${action}_${crypto.randomUUID()}`;
-// Cloud Functions bắt buộc App Check: bật App Check (lần đầu) trước khi gọi.
-const callFunction = (name, data) => { ensureAppCheck(); return httpsCallable(functions, name)(data); };
+const callFunction = (name, data) => httpsCallable(functions, name)(data);
 
 export function allowedChildRoles(account) {
   if (account?.status !== 'active') return [];
