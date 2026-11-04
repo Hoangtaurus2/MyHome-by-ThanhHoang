@@ -24,6 +24,17 @@ export const lessonDatalab = file => call('lesson_datalab', { file });
 export const datalabKeySaved = () => call('lesson_datalab_key_saved');
 export const saveDatalabKey = key => call('lesson_save_datalab_key', { key });
 export const lessonClaude = prompt => call('lesson_claude', { prompt });
+export const openLink = url => call('open_link', { url });
+// Trong app, link mở tab mới (target="_blank") không tự mở: chuyển sang trình duyệt mặc định.
+// Nghe ở pha nổi bọt để các bộ chặn trước (giới hạn mở thử link) chạy trước và có thể huỷ.
+export function routeExternalLinks(root = document) {
+  root.addEventListener('click', event => {
+    const link = event.target.closest?.('a[target="_blank"][href]');
+    if (!link || event.defaultPrevented || !/^https?:/i.test(link.href)) return;
+    event.preventDefault();
+    openLink(link.href).catch(() => {});
+  });
+}
 export const vaultContext = (vault, file, line, query) => call('vault_context', { vault, file, line, query });
 
 const VAULT_STORAGE_KEY = 'myhome-obsidian-vault';

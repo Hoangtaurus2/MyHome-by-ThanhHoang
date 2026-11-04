@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.29',
+    date: '2026-11-04',
+    title: 'App Mac mở được link Slide, Photo, Doc',
+    status: 'released',
+    changes: {
+      fixed: ['Trong app Mac, bấm biểu tượng Slide, Photo, Doc, Drive… không mở gì. Giờ link mở bằng trình duyệt mặc định của máy.'],
+    },
+  },
+  {
     version: '0.5.28',
     date: '2026-11-04',
     title: 'Bỏ bánh răng buổi học: bấm đôi để đổi tag, sửa tên bài; nút Obsidian vào dãy biểu tượng',

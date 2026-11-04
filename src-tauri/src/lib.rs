@@ -33,6 +33,7 @@ pub fn run() {
       vault::vault_create,
       vault::vault_write,
       vault::vault_open,
+      vault::open_link,
       search::vault_search,
       search::vault_context
     ])

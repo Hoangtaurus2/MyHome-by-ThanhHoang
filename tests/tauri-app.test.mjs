@@ -35,3 +35,7 @@ assert.match(main, /title="\$\{searchHint\}" aria-label="\$\{searchHint\}"/);
 assert.match(main, /\[data-vault-search\]'\)\?\.addEventListener\('click', toggleSearch\)/);
 
 console.log('PASS tauri app detection and sign-in branch');
+
+// Link ngoài trong app mở bằng trình duyệt mặc định, sau khi bộ chặn mở thử link đã chạy.
+assert.match(main, /if \(isTauriApp\(\)\) routeExternalLinks\(\);/);
+assert.match(app, /a\[target="_blank"\]\[href\][\s\S]*event\.defaultPrevented[\s\S]*openLink\(link\.href\)/);

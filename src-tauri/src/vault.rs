@@ -115,6 +115,19 @@ pub fn vault_open(app: AppHandle, vault: String, file: String, page: Option<u32>
   app.opener().open_url(obsidian_url(&vault, &file, page)?, None::<&str>).map_err(|error| error.to_string())
 }
 
+// Link ngoài (Drive, Docs…) bấm trong app: WKWebView bỏ qua target="_blank" nên mở bằng trình duyệt mặc định.
+#[tauri::command]
+pub fn open_link(app: AppHandle, url: String) -> Result<(), String> {
+  if !is_web_link(&url) {
+    return Err("Chỉ mở được link http/https.".into());
+  }
+  app.opener().open_url(url, None::<&str>).map_err(|error| error.to_string())
+}
+
+fn is_web_link(url: &str) -> bool {
+  url::Url::parse(url).is_ok_and(|parsed| matches!(parsed.scheme(), "http" | "https"))
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
@@ -124,6 +137,13 @@ mod tests {
     let _ = fs::remove_dir_all(&path);
     fs::create_dir_all(path.join(".obsidian")).unwrap();
     path
+  }
+
+  #[test]
+  fn only_web_links_open() {
+    assert!(is_web_link("https://drive.google.com/file/d/1/view"));
+    assert!(!is_web_link("file:///etc/passwd"));
+    assert!(!is_web_link("obsidian://open?vault=x"));
   }
 
   #[test]
