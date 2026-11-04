@@ -31,7 +31,7 @@ export async function openLessonBuilder({ session, lessonTitle, slideUrl, headin
     const notices = id === 'normalize' ? noticeItems(state.md.normalize) : [];
     const noticeBox = notices.length ? `<fieldset class="lesson-notices"><legend>Cần lưu tâm: tick mục anh muốn học thêm</legend>${notices.map((item, index) => `<label><input type="checkbox" data-lesson-notice="${index}"${state.picked.has(item) ? ' checked' : ''}> ${escapeHtml(item)}</label>`).join('')}<button type="button" class="outline-btn" data-lesson-extend${state.picked.size && !state.busy ? '' : ' disabled'}>Bổ sung mục đã chọn</button></fieldset>` : '';
     const empty = id === 'extract' ? 'Bấm "Chạy" để đọc file Slide đã gán và chuyển sang md.' : 'Bấm "Chạy" để chuẩn hoá bản md của chặng 1.';
-    return `<textarea class="lesson-md" data-lesson-md spellcheck="false" placeholder="${empty}">${escapeHtml(state.md[id])}</textarea>${noticeBox}
+    return `<textarea class="lesson-md" data-lesson-md spellcheck="false" placeholder="${escapeHtml(empty)}">${escapeHtml(state.md[id])}</textarea>${noticeBox}
       <footer><button type="button" class="outline-btn" data-lesson-run${state.busy ? ' disabled' : ''}>${state.md[id] ? 'Chạy lại' : 'Chạy'}</button>
       ${state.md[id] ? `<button type="button" class="outline-btn" data-lesson-obsidian>Mở trong Obsidian</button><button type="button" class="primary-btn" data-lesson-next${state.busy ? ' disabled' : ''}>Duyệt, sang chặng ${state.stage + 2}</button>` : ''}</footer>`;
   };
@@ -43,7 +43,7 @@ export async function openLessonBuilder({ session, lessonTitle, slideUrl, headin
   };
   const draw = () => {
     const id = STAGES[state.stage].id;
-    panel.innerHTML = `<header><div><span class="eyebrow ink">Soạn bài · Admin</span><p class="lesson-heading-course">${escapeHtml(heading.course)}</p><p class="lesson-heading-lecturer">${escapeHtml(heading.lecturer)}</p><h2 id="lesson-builder-title">${escapeHtml(heading.lesson || deck.label)}</h2><p class="lesson-heading-folder">${escapeHtml(folder)}</p></div><button type="button" data-lesson-close aria-label="Đóng">×</button></header>
+    panel.innerHTML = `<header><div><span class="eyebrow ink">Soạn bài · Admin</span><p class="lesson-heading-course">${escapeHtml(heading.course)}</p><p class="lesson-heading-lecturer">${escapeHtml(heading.lecturer)}</p><h2 id="lesson-builder-title">${escapeHtml(heading.lesson || deck.label)}</h2><p class="lesson-heading-folder">Lưu trong Obsidian: ${escapeHtml(folder)}</p></div><button type="button" data-lesson-close aria-label="Đóng">×</button></header>
       ${stepper()}
       <div class="lesson-body">${id === 'cards' ? cardStage() : mdStage(id)}</div>
       <p class="lesson-status" role="status" aria-live="polite">${escapeHtml(state.busy)}</p>
