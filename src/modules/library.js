@@ -11,7 +11,7 @@ import { testAccountName } from './account-display.js';
 import { saveLessonTitle, subscribeLessonTitles, subscribePersonalTimetable } from './calendar-store.js';
 import { toIsoDate } from './calendar-data.js';
 import { deckIdFor } from './anki-cards.js';
-import { lessonHeading } from './lesson-builder.js';
+import { lessonHeading, sessionTimeLabel } from './lesson-builder.js';
 import { canEditAnki, canStudyAnki, subscribeAnkiIndex } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
 import { requestStudyNode, studyNodeForDeck, studyNodeForLecturer } from './study-room.js';
@@ -246,7 +246,7 @@ function sessionRows(sessions, { editable = false, planKeyValue = '', placeholde
       return `<div class="session-lesson${editingThis ? ' is-editing' : ''}">${field}${strip(index, line)}</div>`;
     }).join('');
     const number = item.number ? `Buổi ${item.number}.` : '';
-    return `<li class="lecturer-session is-tag-${escapeAttribute(item.tag || 'theory')}${item.date > today ? ' is-upcoming' : ''}"><div class="lecturer-session-meta"><span class="lecturer-session-number">${number}</span><span class="lecturer-session-date">${formatSessionDate(item.date)}</span>${sessionControls(item, controls)}${res ? obsidianSessionButton(item, res) : ''}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
+    return `<li class="lecturer-session is-tag-${escapeAttribute(item.tag || 'theory')}${item.date > today ? ' is-upcoming' : ''}"><div class="lecturer-session-meta"><span class="lecturer-session-number">${number}</span><span class="lecturer-session-date">${formatSessionDate(item.date)}</span>${sessionTimeLabel(item.start, item.end) ? `<span class="lecturer-session-time">${sessionTimeLabel(item.start, item.end)}</span>` : ''}${sessionControls(item, controls)}${res ? obsidianSessionButton(item, res) : ''}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
   }).join('')}</ol>`;
 }
 

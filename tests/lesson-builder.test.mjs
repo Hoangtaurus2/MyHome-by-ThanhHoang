@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NOTICE_HEADING, STAGES, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractPrompt, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from '../src/modules/lesson-builder.js';
+import { NOTICE_HEADING, STAGES, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractPrompt, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from '../src/modules/lesson-builder.js';
 
 // Ba chặng theo đúng thứ tự anh duyệt.
 assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'cards']);
@@ -74,3 +74,8 @@ assert.match(lesson, /mode\(0o600\)/);
 // Thứ tự trong cùng loại buổi (LT1, TH1, LT2…), buổi tạm ngưng không đếm.
 const { numberSessions } = await import('../src/modules/library-link.js');
 assert.deepEqual(numberSessions([{ tag: 'theory' }, { tag: 'practical' }, { tag: 'suspended' }, { tag: 'theory' }]).map(item => [item.number, item.tagNumber]), [[1, 1], [2, 1], [null, null], [3, 2]]);
+
+// Giờ bắt đầu + số tiết cạnh ngày buổi học.
+assert.equal(sessionTimeLabel('13:50', '17:30'), '13h50 (5t)');
+assert.equal(sessionTimeLabel('07:00', '08:30'), '7h (2t)');
+assert.equal(sessionTimeLabel('', ''), '');

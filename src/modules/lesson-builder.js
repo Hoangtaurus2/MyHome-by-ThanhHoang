@@ -39,6 +39,13 @@ const TAG_SHORT = { theory: 'LT', practical: 'TH', online: 'TT', test: 'KT', exa
 const minutes = time => { const [h, m] = String(time || '').split(':').map(Number); return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : NaN; };
 // Lịch HIU chỉ có giờ học, chưa có số tiết: ước theo tiết 45 phút (13:50–17:30 → 5 tiết, 07:30–09:00 → 2 tiết).
 export const periodCount = (start, end) => { const span = minutes(end) - minutes(start); return span > 0 ? Math.max(1, Math.round(span / 45)) : 0; };
+// Giờ bắt đầu + số tiết cạnh ngày buổi học: "13h50 (5t)", "7h (2t)".
+export function sessionTimeLabel(start, end) {
+  if (!/^\d{1,2}:\d{2}$/.test(String(start || ''))) return '';
+  const [h, m] = start.split(':').map(Number);
+  const periods = periodCount(start, end);
+  return `${h}h${m ? String(m).padStart(2, '0') : ''}${periods ? ` (${periods}t)` : ''}`;
+}
 // Tên bài thường có sẵn "Thực hành. B1." ở đầu: bỏ đi vì dòng tên bài đã ghi buổi và loại.
 export const bareLessonTitle = title => lessonLines(title)[0].replace(/^(?:(?:lý thuyết|thực hành|b\d+|lt\d*|th\d*)\s*[.:\-–]\s*)+/iu, '').trim();
 

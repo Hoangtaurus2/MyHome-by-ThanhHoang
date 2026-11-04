@@ -678,7 +678,7 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
 .lecturer-session-title.has-fallback::placeholder { color: var(--ink); font-style: normal; opacity: .75; }
 /* Tên bài giảng nhiều dòng */
 .lecturer-session { align-items: start; }
-.lecturer-session-number, .lecturer-session-date { padding-top: 5px; }
+.lecturer-session-number, .lecturer-session-date, .lecturer-session-time { padding-top: 5px; }
 textarea.lecturer-session-title { display: block; resize: none; overflow: hidden; line-height: 1.45; min-height: 30px; }
 .lecturer-session-text { white-space: pre-line; line-height: 1.45; }
 /* Tài nguyên từng buổi: Slide - Photo - Audio - Doc - Anki */
@@ -1185,3 +1185,4 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-heading-course { margin: 6px 0 0; font-weight: 700; }
 .lesson-heading-lecturer { margin: 2px 0 4px; color: var(--muted, #555); }
 .lesson-heading-folder { font-size: 12px; color: var(--muted, #777); }
+.lecturer-session-time { color: var(--muted, #6f6f68); font-size: .92em; white-space: nowrap; }
