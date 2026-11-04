@@ -693,6 +693,7 @@ textarea.lecturer-session-title { display: block; resize: none; overflow: hidden
 .session-resource.is-anki { --tone: #ec5b84; --soft: #ffe8ef; }
 .session-resource.is-build { --tone: #6b7a52; --soft: #eef1e6; }
 .session-resource.is-obsidian { --tone: #7b4fd6; --soft: #efe8fd; }
+.session-resource.is-drive { --tone: #1f8a5b; --soft: #e3f4ea; }
 .session-resource.is-active:hover { transform: translateY(-1px) scale(1.1); box-shadow: 0 4px 10px color-mix(in srgb, var(--tone) 28%, transparent); }
 .session-resource.is-empty { background: transparent; border: 1px dashed color-mix(in srgb, var(--tone) 45%, transparent); opacity: .7; }
 .session-resource.is-empty:hover { opacity: 1; background: var(--soft); }
@@ -1189,3 +1190,4 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lecturer-session-text[data-title-edit] { cursor: text; border-radius: 6px; }
 .lecturer-session-text[data-title-edit]:hover { background: #f4f5ef; }
 .session-resource.is-obsidian:disabled { opacity: .6; cursor: progress; }
+.lesson-heading-links { display: flex; gap: 8px; margin: 8px 0 0; }

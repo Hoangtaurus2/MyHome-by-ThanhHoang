@@ -1,7 +1,7 @@
 // Nối MyHome với kho Obsidian: tên thư mục/file an toàn, ghi chú buổi học, bộ thẻ → Markdown.
 // Không phụ thuộc Firebase/Tauri để kiểm thử được.
 import { CHOICE_LETTERS } from './anki-cards.js';
-import { TITLE_PREFIX, formatSessionDate, lessonLines } from './library-link.js';
+import { formatSessionDate, lessonLines } from './library-link.js';
 
 export const NOTE_TEMPLATE = '_Mẫu/Bài giảng.md';
 export const CARDS_FOLDER = 'Thẻ lật';
@@ -19,16 +19,14 @@ export function safeName(value, fallback = 'Chưa đặt tên') {
   return clean || fallback;
 }
 
-// "Học kỳ 4" bắt đầu 03/09/2026 → "HK4 2026-2027". Năm học đổi vào tháng 8.
+// Đặt thư mục giống Drive của anh: "Học kỳ 4" → "Học kì IV", giảng viên giữ học hàm ("ThS. Giảng Viên Nhật").
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 export function semesterFolder(semester) {
-  const number = String(semester?.name || '').match(/\d+/)?.[0] || '';
-  const [, month, year] = String(semester?.startDate || '').match(/^\d{2}\/(\d{2})\/(\d{4})$/) || [];
-  if (!year) return safeName(`HK${number}`);
-  const first = Number(month) >= 8 ? Number(year) : Number(year) - 1;
-  return safeName(`HK${number} ${first}-${first + 1}`);
+  const number = Number(String(semester?.name || '').match(/\d+/)?.[0] || 0);
+  return safeName(ROMAN.at(number) ? `Học kì ${ROMAN.at(number)}` : String(semester?.name || ''), 'Học kì khác');
 }
 
-const lecturerFolder = name => safeName(String(name || '').replace(TITLE_PREFIX, ''));
+const lecturerFolder = name => safeName(name);
 
 export function sessionNotePath({ semester, course, lecturerName, label, date }) {
   const session = safeName([label, formatSessionDate(date)].filter(Boolean).join(' - '));

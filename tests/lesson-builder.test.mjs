@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NOTICE_HEADING, STAGES, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractPrompt, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from '../src/modules/lesson-builder.js';
+import { NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractPrompt, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from '../src/modules/lesson-builder.js';
 
 // Ba chặng theo đúng thứ tự anh duyệt.
 assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'cards']);
 
-// Bản md nằm cạnh ghi chú buổi, mỗi bài một thư mục.
+// Bản md nằm cạnh ghi chú buổi; tên thư mục không phụ thuộc tên bài (đổi tên bài vẫn mở lại được).
 const session = { semester: { name: 'Học kỳ 4', startDate: '03/09/2026' }, course: { name: 'Giải phẫu chức năng' }, lecturerName: 'ThS. Giảng Viên Nhật', label: 'Buổi 3', date: '2026-09-22' };
-const folder = lessonFolder(session, 'Thực hành. B1. Bụng');
-assert.equal(folder, 'HK4 2026-2027/Giải phẫu chức năng/Giảng Viên Nhật/Buổi 3 - 22.09.2026/Soạn bài - Thực hành. B1. Bụng');
-assert.equal(stageFile(folder, 'extract'), `${folder}/1. Trích slide.md`);
-assert.equal(stageFile(folder, 'normalize'), `${folder}/2. Chuẩn hoá.md`);
-assert.equal(lessonFolder(session), 'HK4 2026-2027/Giải phẫu chức năng/Giảng Viên Nhật/Buổi 3 - 22.09.2026/Soạn bài');
+const folder = lessonFolder(session, 0);
+assert.equal(folder, 'Học kì IV/Giải phẫu chức năng/ThS. Giảng Viên Nhật/Buổi 3 - 22.09.2026/Soạn bài');
+assert.equal(lessonFolder(session, 1), `${folder} - Bài 2`);
+assert.deepEqual(STAGES.map(stage => stageFile(folder, stage.id).split('/').pop()), ['1. File → md.md', '2. Chuẩn hoá md.md', '3. Md → Anki.md']);
+assert.deepEqual(STAGES.map(stage => stage.label), ['File → md', 'Chuẩn hoá md', 'Md → Anki']);
+
+// Thẻ chặng 3 lưu ra md rồi đọc lại được.
+const back = cardsFromMarkdown(cardsToMarkdown([{ front: 'Cơ thẳng bụng, NU-BT-TK-CN?', back: '- NU: Xương mu\n- BT: Sụn sườn 5-7' }, { front: 'Thành bụng gồm những cơ nào?', back: '- Thẳng bụng' }]));
+assert.deepEqual(back.map(card => [card.type, card.front, card.back]), [['flip', 'Cơ thẳng bụng, NU-BT-TK-CN?', '- NU: Xương mu\n- BT: Sụn sườn 5-7'], ['flip', 'Thành bụng gồm những cơ nào?', '- Thẳng bụng']]);
+assert.deepEqual(cardsFromMarkdown(''), []);
 
 // Link Slide → link tải file.
 assert.equal(slideDownloadUrl('https://drive.google.com/file/d/1AbC-x_9/view?usp=sharing'), 'https://drive.google.com/uc?export=download&id=1AbC-x_9');

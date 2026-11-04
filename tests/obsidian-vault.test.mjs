@@ -12,12 +12,13 @@ assert.equal(safeName('dòng 1\ndòng 2'), 'dòng 1 dòng 2');
 assert.equal(safeName('a'.repeat(200)).length, 80);
 assert.equal(safeName('Cơ'.normalize('NFD')), 'Cơ'.normalize('NFC'));
 
-assert.equal(semesterFolder({ name: 'Học kỳ 4', startDate: '03/09/2026' }), 'HK4 2026-2027');
-assert.equal(semesterFolder({ name: 'Học kỳ 3', startDate: '13/04/2026' }), 'HK3 2025-2026');
-assert.equal(semesterFolder({ name: 'Học kỳ 5', startDate: null }), 'HK5');
+// Giống thư mục Drive của anh: "Học kì IV", giảng viên giữ học hàm.
+assert.equal(semesterFolder({ name: 'Học kỳ 4', startDate: '03/09/2026' }), 'Học kì IV');
+assert.equal(semesterFolder({ name: 'Học kỳ 11' }), 'Học kì XI');
+assert.equal(semesterFolder({ name: '' }), 'Học kì khác');
 
 const session = { semester: { name: 'Học kỳ 4', startDate: '03/09/2026' }, course: { name: 'Giải phẫu chức năng' }, lecturerName: 'ThS. Giảng Viên Nhật', label: 'Buổi 3', date: '2026-10-15', title: 'Khớp vai\nKhớp khuỷu' };
-assert.equal(sessionNotePath(session), 'HK4 2026-2027/Giải phẫu chức năng/Giảng Viên Nhật/Buổi 3 - 15.10.2026/Ghi chú.md');
+assert.equal(sessionNotePath(session), 'Học kì IV/Giải phẫu chức năng/ThS. Giảng Viên Nhật/Buổi 3 - 15.10.2026/Ghi chú.md');
 
 // Ghi chú buổi: điền đúng phần đầu file, giữ nguyên phần còn lại của mẫu.
 const template = '---\nhoc-phan: \ngiang-vien: \nbuoi: \nngay: \nnguon: \nmyhome: \n---\n\n# {{title}}\n\n## Mục tiêu bài\n';

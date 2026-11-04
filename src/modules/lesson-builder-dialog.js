@@ -1,10 +1,10 @@
 // Hộp thoại Soạn bài (Admin, app Mac): ba chặng, mỗi chặng chạy xong thì dừng cho anh xem, sửa, duyệt.
-// Bản md của chặng 1 và 2 lưu trong kho Obsidian; chặng 3 nạp thẳng vào bộ thẻ của bài (bản cũ vào lịch sử).
+// Cả 3 chặng lưu thành 3 file md trong kho Obsidian (mở lại vẫn thấy, đóng cửa sổ thì lưu lần cuối); chặng 3 nạp vào bộ thẻ của bài.
 import { escapeHtml } from './access-policy.js';
 import { loadDeckForEdit, saveDeck } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
-import { STAGES, cardsPrompt, stripFence, extractPrompt, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from './lesson-builder.js';
-import { datalabKeySaved, lessonClaude, lessonDatalab, saveDatalabKey, lessonFetchSlide, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
+import { STAGES, cardsFromMarkdown, cardsPrompt, cardsToMarkdown, stripFence, extractPrompt, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from './lesson-builder.js';
+import { datalabKeySaved, lessonClaude, lessonDatalab, saveDatalabKey, lessonFetchSlide, openLink, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
 
 async function readyVault() {
   const vault = await vaultPath();
@@ -12,16 +12,18 @@ async function readyVault() {
   return vault;
 }
 
-export async function openLessonBuilder({ session, lessonTitle, slideUrl, heading, deck, editor }) {
+export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, driveUrl = '', heading, deck, editor, icons = {} }) {
   document.querySelector('[data-lesson-builder]')?.remove();
-  const folder = lessonFolder(session, lessonTitle);
+  const folder = lessonFolder(session, lessonIndex);
   const state = { stage: 0, busy: '', error: '', md: { extract: '', normalize: '' }, picked: new Set(), cards: null, current: null, vault: '' };
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor lesson-builder" role="dialog" aria-modal="true" aria-labelledby="lesson-builder-title" data-lesson-builder><section class="drive-editor-panel lesson-builder-panel"></section></div>`);
   const root = document.body.lastElementChild;
   const panel = root.querySelector('section');
   document.body.classList.add('modal-open');
-  const close = () => {
+  const close = async () => {
     if (state.busy && !confirm('Claude đang chạy. Đóng luôn?')) return;
+    keepEdits();
+    try { if (state.vault) for (const stage of STAGES) await save(stage.id); } catch { /* đã lưu sau mỗi lần chạy, lần cuối lỗi thì bỏ qua */ }
     root.remove();
     if (!document.querySelector('.drive-editor')) document.body.classList.remove('modal-open');
   };
@@ -43,7 +45,8 @@ export async function openLessonBuilder({ session, lessonTitle, slideUrl, headin
   };
   const draw = () => {
     const id = STAGES[state.stage].id;
-    panel.innerHTML = `<header><div><span class="eyebrow ink">Soạn bài · Admin</span><p class="lesson-heading-course">${escapeHtml(heading.course)}</p><p class="lesson-heading-lecturer">${escapeHtml(heading.lecturer)}</p><h2 id="lesson-builder-title">${escapeHtml(heading.lesson || deck.label)}</h2><p class="lesson-heading-folder">Lưu trong Obsidian: ${escapeHtml(folder)}</p></div><button type="button" data-lesson-close aria-label="Đóng">×</button></header>
+    panel.innerHTML = `<header><div><span class="eyebrow ink">Soạn bài · Admin</span><p class="lesson-heading-course">${escapeHtml(heading.course)}</p><p class="lesson-heading-lecturer">${escapeHtml(heading.lecturer)}</p><h2 id="lesson-builder-title">${escapeHtml(heading.lesson || deck.label)}</h2><p class="lesson-heading-folder">Lưu trong Obsidian: ${escapeHtml(folder)}</p>
+      <p class="lesson-heading-links"><button type="button" class="session-resource is-obsidian is-active" data-lesson-open-obsidian title="Mở thư mục bài này trong Obsidian" aria-label="Mở trong Obsidian">${icons.obsidian || ''}</button>${driveUrl ? `<button type="button" class="session-resource is-drive is-active" data-lesson-open-drive title="Mở thư mục Drive của giảng viên" aria-label="Mở Drive">${icons.drive || ''}</button>` : ''}</p></div><button type="button" data-lesson-close aria-label="Đóng">×</button></header>
       ${stepper()}
       <div class="lesson-body">${id === 'cards' ? cardStage() : mdStage(id)}</div>
       <p class="lesson-status" role="status" aria-live="polite">${escapeHtml(state.busy)}</p>
@@ -54,7 +57,10 @@ export async function openLessonBuilder({ session, lessonTitle, slideUrl, headin
     const id = STAGES[state.stage].id;
     if (field && id !== 'cards') state.md[id] = field.value;
   };
-  const save = async id => { if (state.md[id].trim()) await vaultWrite(state.vault, stageFile(folder, id), `${state.md[id].trim()}\n`); };
+  const save = async id => {
+    const text = id === 'cards' ? (state.cards?.length ? cardsToMarkdown(state.cards) : '') : `${state.md[id].trim()}\n`;
+    if (text.trim()) await vaultWrite(state.vault, stageFile(folder, id), text);
+  };
   const work = async (message, task) => {
     keepEdits();
     state.busy = message; state.error = ''; draw();
@@ -82,6 +88,7 @@ export async function openLessonBuilder({ session, lessonTitle, slideUrl, headin
   const runCards = async () => {
     if (!state.md.normalize.trim()) throw new Error('Chặng 2 chưa có nội dung.');
     state.cards = parseCards(await lessonClaude(cardsPrompt(state.md.normalize)));
+    await save('cards');
   };
   const loadCards = async () => {
     const old = state.current?.cards?.length || 0;
@@ -96,6 +103,13 @@ export async function openLessonBuilder({ session, lessonTitle, slideUrl, headin
     const target = event.target.closest('button');
     if (!target || target.disabled) return;
     if (target.matches('[data-lesson-close]')) { close(); return; }
+    if (target.matches('[data-lesson-open-obsidian]')) {
+      // Mở file của chặng xa nhất đã có nội dung (chưa có gì thì mở file chặng 1).
+      const has = id => (id === 'cards' ? state.cards?.length : state.md[id]?.trim());
+      work('Đang mở Obsidian…', async () => { await save(STAGES[state.stage].id); await vaultOpen(state.vault, stageFile(folder, [...STAGES].reverse().find(stage => has(stage.id))?.id || 'extract')); });
+      return;
+    }
+    if (target.matches('[data-lesson-open-drive]')) { openLink(driveUrl).catch(() => {}); return; }
     if (target.matches('[data-lesson-step]')) { keepEdits(); state.stage = Number(target.dataset.lessonStep); state.error = ''; draw(); return; }
     if (target.matches('[data-lesson-obsidian]')) { work('Đang mở Obsidian…', async () => { await save(STAGES[state.stage].id); await vaultOpen(state.vault, stageFile(folder, STAGES[state.stage].id)); }); return; }
     if (target.matches('[data-lesson-next]')) { work('Đang lưu…', async () => { await save(STAGES[state.stage].id); state.stage += 1; }); return; }
@@ -123,6 +137,8 @@ export async function openLessonBuilder({ session, lessonTitle, slideUrl, headin
     state.vault = await readyVault();
     state.md.extract = (await vaultRead(state.vault, stageFile(folder, 'extract'))) || '';
     state.md.normalize = (await vaultRead(state.vault, stageFile(folder, 'normalize'))) || '';
+    const saved = cardsFromMarkdown(await vaultRead(state.vault, stageFile(folder, 'cards')));
+    state.cards = saved.length ? saved : null;
     state.current = await loadDeckForEdit(deck.deckId);
     state.stage = state.md.normalize ? 2 : state.md.extract ? 1 : 0;
   });

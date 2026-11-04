@@ -2,21 +2,29 @@
 // Không phụ thuộc Firebase/Tauri để kiểm thử được.
 import { newId, normalizeCard, validateCard } from './anki-cards.js';
 import { lessonLines, periodCount } from './library-link.js';
-import { safeName, sessionNotePath } from './obsidian-vault.js';
+import { sessionNotePath } from './obsidian-vault.js';
 
 export const STAGES = [
-  { id: 'extract', label: 'File → md', file: '1. Trích slide.md' },
-  { id: 'normalize', label: 'Chuẩn hoá md', file: '2. Chuẩn hoá.md' },
-  { id: 'cards', label: 'Md → thẻ lật', file: '' }
+  { id: 'extract', label: 'File → md', file: '1. File → md.md' },
+  { id: 'normalize', label: 'Chuẩn hoá md', file: '2. Chuẩn hoá md.md' },
+  { id: 'cards', label: 'Md → Anki', file: '3. Md → Anki.md' }
 ];
 export const APP_ONLY = 'Chỉ sử dụng được ở app.';
 export const NOTICE_HEADING = 'Cần lưu tâm';
 
-// Bản md của từng chặng nằm cạnh ghi chú buổi, mỗi bài một thư mục.
-export function lessonFolder(session, lessonTitle = '') {
+// Bản md của từng chặng nằm cạnh ghi chú buổi. Tên thư mục không theo tên bài, để đổi tên bài vẫn mở lại được.
+export function lessonFolder(session, lessonIndex = 0) {
   const base = sessionNotePath(session).replace(/\/[^/]+$/, '');
-  const title = lessonLines(lessonTitle)[0] || '';
-  return `${base}/Soạn bài${title ? ` - ${safeName(title)}` : ''}`;
+  return `${base}/Soạn bài${lessonIndex > 0 ? ` - Bài ${lessonIndex + 1}` : ''}`;
+}
+
+// Chặng 3 lưu thẻ ra md để xem trong Obsidian và mở lại được: mỗi thẻ "## mặt trước" rồi mặt sau.
+export const cardsToMarkdown = cards => `${cards.map(card => `## ${card.front.replace(/\n+/g, ' ')}\n\n${card.back}`).join('\n\n')}\n`;
+export function cardsFromMarkdown(markdown) {
+  const blocks = String(markdown || '').split(/^## /m).slice(1);
+  return blocks.map(block => { const [front, ...rest] = block.split('\n'); return { front: front.trim(), back: rest.join('\n').trim() }; })
+    .filter(card => card.front && card.back)
+    .map(card => normalizeCard({ id: newId(), type: 'flip', ...card }));
 }
 export const stageFile = (folder, stageId) => `${folder}/${STAGES.find(stage => stage.id === stageId).file}`;
 
