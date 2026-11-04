@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.31',
     date: '2026-11-04',
     title: 'Thư mục Obsidian bắt đầu từ thư mục gốc như Drive',
-    status: 'released',
+    status: 'production',
     changes: {
       improved: ['Ghi chú buổi học và Soạn bài nằm trong "Trần Thanh Hoàng. Hồng Bàng. K25-KP2 / Học kì IV / Học phần / Giảng viên / Buổi", đúng như Drive.'],
     },
