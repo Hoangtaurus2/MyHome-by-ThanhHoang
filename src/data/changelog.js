@@ -5,10 +5,11 @@ export const CHANGELOG = [
   {
     version: '0.5.25',
     date: '2026-11-03',
-    title: 'Soạn bài: từ slide ra bài học chuẩn hoá và thẻ lật ngay trong app',
-    status: 'released',
+    title: 'Soạn bài: từ slide ra bài học chuẩn hoá và thẻ lật ngay trong app; giờ học kèm số tiết',
+    status: 'production',
     changes: {
-      added: ['Trong Thư viện, mỗi bài có thêm nút Soạn bài (cây đũa phép, bên trái Slide, chỉ Admin thấy). Trong app Mac, nút mở ba chặng: đọc file Slide đã gán thành md, chuẩn hoá md (ý sửa gạch dưới, ý mới ở dưới, bảng tra chéo, mục Cần lưu tâm để tick học thêm), rồi soạn thẻ lật và nạp thay cả bộ (bộ cũ vào Lịch sử). Mỗi chặng dừng cho anh xem và sửa; bản md lưu trong kho Obsidian cạnh ghi chú buổi. Trên web, nút báo chỉ sử dụng được ở app.'],
+      added: ['Trong Thư viện, mỗi bài có thêm nút Soạn bài (cây đũa phép, bên trái Slide, chỉ Admin thấy). Trong app Mac, nút mở ba chặng: đọc file Slide đã gán thành md, chuẩn hoá md (ý sửa gạch dưới, ý mới ở dưới, bảng tra chéo, mục Cần lưu tâm để tick học thêm), rồi soạn thẻ lật và nạp thay cả bộ (bộ cũ vào Lịch sử). Mỗi chặng dừng cho anh xem và sửa; bản md lưu trong kho Obsidian cạnh ghi chú buổi. Trên web, nút báo chỉ sử dụng được ở app.', 'Chặng 1 đọc slide bằng DataLab (cả chữ và hình). Menu tài khoản trong app có mục Key DataLab để Admin dán key, key chỉ cất trên máy.', 'Tiêu đề Soạn bài theo cách anh ghi bài: tên học phần, tên giảng viên, "B3 – TH1 (5 tiết): Bụng".', 'Thư viện ghi giờ bắt đầu và số tiết cạnh ngày mỗi buổi (ví dụ 13h50 (4t)); lịch ngày ở Phòng khách ghi số tiết sau giờ học.'],
+      improved: ['Lấy lịch HIU giờ lưu luôn số tiết thật ("Tiết: 1 - 5"). Lịch lấy trước đây chưa có thì ước theo giờ học.'],
     },
   },
   {
