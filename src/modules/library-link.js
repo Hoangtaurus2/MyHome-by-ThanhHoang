@@ -42,6 +42,9 @@ export const numberSessions = sessions => {
 };
 // Áp tag Admin đã sửa (overrides theo khoá buổi) rồi đánh số lại.
 export const withTags = (sessions, overrides = {}) => numberSessions((sessions || []).map(item => ({ ...item, tag: isSessionTag(overrides?.[item.key]) ? overrides[item.key] : isSessionTag(item.tag) ? item.tag : autoSessionTag(item) })));
+const minutesOf = time => { const [h, m] = String(time || '').split(':').map(Number); return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : NaN; };
+// Lịch HIU chỉ có giờ học, chưa có số tiết: ước theo tiết 45 phút (13:50–17:30 → 5 tiết, 07:30–09:00 → 2 tiết).
+export const periodCount = (start, end) => { const span = minutesOf(end) - minutesOf(start); return span > 0 ? Math.max(1, Math.round(span / 45)) : 0; };
 export const sessionLabel = item => item?.number ? `Buổi ${item.number}` : 'Buổi tạm ngưng';
 
 // Danh sách buổi học của một giảng viên trong một học phần (lấy từ lịch HIU riêng), theo thứ tự thời gian.

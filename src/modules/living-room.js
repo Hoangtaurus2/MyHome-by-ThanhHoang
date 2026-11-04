@@ -32,7 +32,7 @@ import {
 import { addCommonEvent, removeCommonEvent, removeCustomItem, saveCustomItem, saveDeadlineEdit, saveLessonEdit, savePersonalTimetable, setLessonStarred, subscribeCommonEvents, subscribeCustomItems, subscribeDeadlineEdits, subscribeLessonEdits, subscribeLessonTitles, subscribePersonalTimetable, subscribeStarredLessons } from './calendar-store.js';
 import { findAdminMemberUid, subscribePublicPlans } from './lesson-plans.js';
 import { testAccountName } from './account-display.js';
-import { lessonTitleKey } from './library-link.js';
+import { lessonTitleKey, periodCount } from './library-link.js';
 import { PENDING_EVENT, PROGRESS_EVENT, clearPendingHiuImport, readPendingHiuImport } from './hiu-import.js';
 import { buildHiuBookmarklet, hiuTargetOrigin } from '../hiu/bookmarklet.js';
 import { removeNote, saveNote, subscribeNotes } from './notes-store.js';
@@ -125,7 +125,8 @@ function agendaHtml({ iso, todayIso, now, lessons, extras = [], hiddenLessons = 
   const lessonRows = dayLessons.map(item => {
     const start = minutesOf(item.start); const end = minutesOf(item.end);
     const current = iso === todayIso && start !== null && end !== null && nowMinutes >= start && nowMinutes < end;
-    const time = [item.start, item.end].filter(Boolean).join('–') || '--:--';
+    const periods = periodCount(item.start, item.end);
+    const time = `${[item.start, item.end].filter(Boolean).join('–') || '--:--'}${periods ? ` (${periods}t)` : ''}`;
     const order = ordinals.get(item);
     if (item.custom) {
       const meta = [LESSON_TYPE_LABELS[item.type], item.room, item.teacher].filter(Boolean).map(value => `<span>${escapeHtml(value)}</span>`).join('');

@@ -1,7 +1,7 @@
 // Soạn bài (Admin, app Mac): slide → md → md chuẩn hoá → thẻ lật. Ba chặng, dừng cho anh duyệt sau mỗi chặng.
 // Không phụ thuộc Firebase/Tauri để kiểm thử được.
 import { newId, normalizeCard, validateCard } from './anki-cards.js';
-import { lessonLines } from './library-link.js';
+import { lessonLines, periodCount } from './library-link.js';
 import { safeName, sessionNotePath } from './obsidian-vault.js';
 
 export const STAGES = [
@@ -36,9 +36,7 @@ export function slideDownloadUrl(value) {
 }
 
 const TAG_SHORT = { theory: 'LT', practical: 'TH', online: 'TT', test: 'KT', exam: 'Thi' };
-const minutes = time => { const [h, m] = String(time || '').split(':').map(Number); return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : NaN; };
-// Lịch HIU chỉ có giờ học, chưa có số tiết: ước theo tiết 45 phút (13:50–17:30 → 5 tiết, 07:30–09:00 → 2 tiết).
-export const periodCount = (start, end) => { const span = minutes(end) - minutes(start); return span > 0 ? Math.max(1, Math.round(span / 45)) : 0; };
+export { periodCount };
 // Giờ bắt đầu + số tiết cạnh ngày buổi học: "13h50 (5t)", "7h (2t)".
 export function sessionTimeLabel(start, end) {
   if (!/^\d{1,2}:\d{2}$/.test(String(start || ''))) return '';
