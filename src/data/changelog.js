@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.31',
+    date: '2026-11-04',
+    title: 'Thư mục Obsidian bắt đầu từ thư mục gốc như Drive',
+    status: 'released',
+    changes: {
+      improved: ['Ghi chú buổi học và Soạn bài nằm trong "Trần Thanh Hoàng. Hồng Bàng. K25-KP2 / Học kì IV / Học phần / Giảng viên / Buổi", đúng như Drive.'],
+    },
+  },
+  {
     version: '0.5.30',
     date: '2026-11-04',
     title: 'Soạn bài: ít token hơn, thư mục Obsidian giống Drive, lưu đủ 3 chặng',

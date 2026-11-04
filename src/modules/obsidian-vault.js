@@ -19,6 +19,9 @@ export function safeName(value, fallback = 'Chưa đặt tên') {
   return clean || fallback;
 }
 
+// Thư mục gốc trên Drive của anh; mọi học kì nằm trong đó.
+export const DRIVE_ROOT = 'Trần Thanh Hoàng. Hồng Bàng. K25-KP2';
+
 // Đặt thư mục giống Drive của anh: "Học kỳ 4" → "Học kì IV", giảng viên giữ học hàm ("ThS. Giảng Viên Nhật").
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 export function semesterFolder(semester) {
@@ -30,7 +33,7 @@ const lecturerFolder = name => safeName(name);
 
 export function sessionNotePath({ semester, course, lecturerName, label, date }) {
   const session = safeName([label, formatSessionDate(date)].filter(Boolean).join(' - '));
-  return `${semesterFolder(semester)}/${safeName(course?.name)}/${lecturerFolder(lecturerName)}/${session}/Ghi chú.md`;
+  return `${DRIVE_ROOT}/${semesterFolder(semester)}/${safeName(course?.name)}/${lecturerFolder(lecturerName)}/${session}/Ghi chú.md`;
 }
 
 export function fillLessonNote(template, { course, lecturerName, label, date, title }) {
