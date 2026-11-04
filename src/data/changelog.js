@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.26',
     date: '2026-11-04',
     title: 'Thư viện ghi đủ giờ học',
-    status: 'released',
+    status: 'production',
     changes: {
       improved: ['Cạnh ngày mỗi buổi trong Thư viện ghi cả giờ bắt đầu và kết thúc kèm số tiết, ví dụ 7:30-12:00 (5t).'],
     },
