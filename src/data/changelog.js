@@ -5,8 +5,8 @@ export const CHANGELOG = [
   {
     version: '0.5.30',
     date: '2026-11-04',
-    title: 'Soạn bài tốn ít token hơn nhiều',
-    status: 'released',
+    title: 'Soạn bài: ít token hơn, thư mục Obsidian giống Drive, lưu đủ 3 chặng',
+    status: 'production',
     changes: {
       improved: ['Soạn bài gọi Claude ở chế độ gọn (không công cụ, không plugin, lời nhắc hệ thống ngắn): phần nạp sẵn mỗi lần gọi giảm từ khoảng 44 nghìn xuống dưới 1 nghìn token. Bản md không còn bị bọc trong khung code.', 'Thư mục Obsidian đặt giống Drive: Học kì IV / Học phần / Giảng viên (có học hàm) / Buổi. Soạn bài lưu 3 file "1. File → md", "2. Chuẩn hoá md", "3. Md → Anki" trong thư mục "Soạn bài" của buổi; đổi tên bài vẫn mở lại được, đóng cửa sổ thì lưu lần cuối.', 'Cửa sổ Soạn bài có nút Obsidian (mở file bài này) và nút Drive (mở thư mục Drive của giảng viên). Chặng 3 đổi tên thành "Md → Anki".', 'Chặng 1 dùng đúng cấu hình DataLab anh chọn: hợp nhất nội dung giữa các trang, tắt chú thích hình, tắt trích xuất hình; chỉ lấy chữ trên slide cho gọn.'],
     },
