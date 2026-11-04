@@ -125,7 +125,7 @@ function agendaHtml({ iso, todayIso, now, lessons, extras = [], hiddenLessons = 
   const lessonRows = dayLessons.map(item => {
     const start = minutesOf(item.start); const end = minutesOf(item.end);
     const current = iso === todayIso && start !== null && end !== null && nowMinutes >= start && nowMinutes < end;
-    const periods = periodCount(item.start, item.end);
+    const periods = periodCount(item.start, item.end, item.periods);
     const time = `${[item.start, item.end].filter(Boolean).join('–') || '--:--'}${periods ? ` (${periods}t)` : ''}`;
     const order = ordinals.get(item);
     if (item.custom) {

@@ -38,19 +38,19 @@ export function slideDownloadUrl(value) {
 const TAG_SHORT = { theory: 'LT', practical: 'TH', online: 'TT', test: 'KT', exam: 'Thi' };
 export { periodCount };
 // Giờ bắt đầu + số tiết cạnh ngày buổi học: "13h50 (5t)", "7h (2t)".
-export function sessionTimeLabel(start, end) {
+export function sessionTimeLabel(start, end, periods = 0) {
   if (!/^\d{1,2}:\d{2}$/.test(String(start || ''))) return '';
   const [h, m] = start.split(':').map(Number);
-  const periods = periodCount(start, end);
-  return `${h}h${m ? String(m).padStart(2, '0') : ''}${periods ? ` (${periods}t)` : ''}`;
+  const count = periodCount(start, end, periods);
+  return `${h}h${m ? String(m).padStart(2, '0') : ''}${count ? ` (${count}t)` : ''}`;
 }
 // Tên bài thường có sẵn "Thực hành. B1." ở đầu: bỏ đi vì dòng tên bài đã ghi buổi và loại.
 export const bareLessonTitle = title => lessonLines(title)[0].replace(/^(?:(?:lý thuyết|thực hành|b\d+|lt\d*|th\d*)\s*[.:\-–]\s*)+/iu, '').trim();
 
 // Tiêu đề form theo cách anh ghi bài: tên học phần / tên giảng viên / "B1 – LT1 (2 tiết): Cẳng chân".
-export function lessonHeading({ courseName, lecturerName, number, tag, tagNumber, start, end, title }) {
+export function lessonHeading({ courseName, lecturerName, number, tag, tagNumber, start, end, periods: given = 0, title }) {
   const kind = TAG_SHORT[tag] ? `${TAG_SHORT[tag]}${tagNumber || ''}` : '';
-  const periods = periodCount(start, end);
+  const periods = periodCount(start, end, given);
   const head = [number ? `B${number}` : '', kind].filter(Boolean).join(' – ');
   const lesson = `${head}${periods ? ` (${periods} tiết)` : ''}`;
   const name = bareLessonTitle(title);

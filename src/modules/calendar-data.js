@@ -71,6 +71,9 @@ const isoFromVn = value => {
   return match ? `${match[3]}-${pad(match[2])}-${pad(match[1])}` : '';
 };
 
+// HIU ghi "Tiết: 1 - 5" → 5 tiết. Thiếu thì 0 (sẽ ước theo giờ).
+const hiuPeriods = (first, last) => { const a = Number(first), b = Number(last || first); return Number.isInteger(a) && Number.isInteger(b) && a > 0 && b >= a ? b - a + 1 : 0; };
+
 // Đọc file timetable.json của script HIU → danh sách buổi gọn, sắp theo ngày giờ.
 export function parseHiuTimetable(data) {
   const weeks = Array.isArray(data?.weeks) ? data.weeks : [];
@@ -89,6 +92,7 @@ export function parseHiuTimetable(data) {
         teacher: String(lesson.teacher || '').trim(),
         type: ['exam', 'official_exam'].includes(lesson.lessonType) ? 'exam' : ['theory', 'practical', 'online'].includes(lesson.lessonType) ? lesson.lessonType : 'theory',
         cancelled,
+        periods: hiuPeriods(lesson.tietStart, lesson.tietEnd),
         session: ['morning', 'afternoon', 'evening'].includes(lesson.session) ? lesson.session : ''
       });
     }

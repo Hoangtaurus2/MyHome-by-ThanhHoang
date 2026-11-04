@@ -24,13 +24,14 @@ assert.equal(slideDownloadUrl(''), null);
 
 // Lời nhắc giữ đúng yêu cầu của anh.
 // Tiêu đề theo cách anh ghi bài, không có mã học phần.
-const heading = lessonHeading({ courseName: 'Giải phẫu chức năng', lecturerName: 'ThS. Giảng Viên Nhật', number: 3, tag: 'practical', tagNumber: 1, start: '13:50', end: '17:30', title: 'Thực hành. B1. Bụng' });
+const heading = lessonHeading({ courseName: 'Giải phẫu chức năng', lecturerName: 'ThS. Giảng Viên Nhật', number: 3, tag: 'practical', tagNumber: 1, start: '07:30', end: '12:00', title: 'Thực hành. B1. Bụng' });
 assert.deepEqual(heading, { course: 'Giải phẫu chức năng', lecturer: 'ThS. Giảng Viên Nhật', lesson: 'B3 – TH1 (5 tiết): Bụng' });
-assert.equal(lessonHeading({ number: 1, tag: 'theory', tagNumber: 1, start: '07:30', end: '09:00', title: 'Cẳng chân' }).lesson, 'B1 – LT1 (2 tiết): Cẳng chân');
+assert.equal(lessonHeading({ number: 1, tag: 'theory', tagNumber: 1, start: '07:30', end: '09:20', title: 'Cẳng chân' }).lesson, 'B1 – LT1 (2 tiết): Cẳng chân');
 assert.equal(lessonHeading({ number: 2, tag: 'theory', tagNumber: 2, start: '', end: '', title: '' }).lesson, 'B2 – LT2');
 assert.equal(bareLessonTitle('Lý thuyết: B2. Chậu hông đùi'), 'Chậu hông đùi');
 assert.equal(bareLessonTitle('Cơ thân mình'), 'Cơ thân mình');
-assert.equal(periodCount('13:50', '17:30'), 5);
+assert.equal(periodCount('07:30', '12:00'), 5);
+assert.equal(periodCount('13:00', '16:40', 4), 4);
 assert.equal(periodCount('', ''), 0);
 const extract = extractPrompt('# Slide gốc', heading);
 assert.match(extract, /DataLab[\s\S]*Không bịa[\s\S]*Không bỏ sót[\s\S]*Hình minh hoạ[\s\S]*# Slide gốc$/);
@@ -76,6 +77,12 @@ const { numberSessions } = await import('../src/modules/library-link.js');
 assert.deepEqual(numberSessions([{ tag: 'theory' }, { tag: 'practical' }, { tag: 'suspended' }, { tag: 'theory' }]).map(item => [item.number, item.tagNumber]), [[1, 1], [2, 1], [null, null], [3, 2]]);
 
 // Giờ bắt đầu + số tiết cạnh ngày buổi học.
-assert.equal(sessionTimeLabel('13:50', '17:30'), '13h50 (5t)');
-assert.equal(sessionTimeLabel('07:00', '08:30'), '7h (2t)');
+assert.equal(sessionTimeLabel('07:30', '12:00'), '7h30 (5t)');
+assert.equal(sessionTimeLabel('13:50', '17:30', 4), '13h50 (4t)');
+assert.equal(sessionTimeLabel('07:00', '08:50'), '7h (2t)');
 assert.equal(sessionTimeLabel('', ''), '');
+
+// Lấy số tiết thật từ HIU ("Tiết: 1 - 5").
+const { parseHiuTimetable } = await import('../src/modules/calendar-data.js');
+const parsed = parseHiuTimetable({ weeks: [{ lessons: [{ date: '01/10/2026', timeStart: '07:30', timeEnd: '12:00', tietStart: '1', tietEnd: '5', subject: 'Khoa học vận động', lessonType: 'practical' }, { date: '01/10/2026', timeStart: '13:00', timeEnd: '16:40', subject: 'PPNC' }] }] });
+assert.deepEqual(parsed.map(item => item.periods), [5, 0]);
