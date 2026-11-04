@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.28',
+    date: '2026-11-04',
+    title: 'Bỏ bánh răng buổi học: bấm đôi để đổi tag, sửa tên bài',
+    status: 'released',
+    changes: {
+      improved: ['Bỏ nút bánh răng của buổi học. Bấm đôi vào tag (Lý thuyết, Thực hành…) để chọn tag khác; bấm đôi vào tên bài để sửa ngay tại chỗ, bấm ra ngoài là lưu. Cả hai lưu xong là đăng luôn.', 'Member luôn thấy tên bài Admin đã đặt; Member chỉ tự đặt tên cho bài Admin chưa đặt.'],
+    },
+  },
+  {
     version: '0.5.27',
     date: '2026-11-04',
     title: 'Sửa tên bài, đổi tag xong là đăng luôn',

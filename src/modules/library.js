@@ -199,8 +199,8 @@ const obsidianSessionButton = (item, { courseId, lecturer }) => isAdmin() && isT
   ? `<button type="button" class="session-obsidian" data-obsidian-session data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-label="${escapeAttribute(sessionLabel(item))}" data-date="${escapeAttribute(item.date || '')}" data-title="${escapeAttribute(item.title || '')}" title="Mở trong Obsidian" aria-label="Mở ${escapeAttribute(sessionLabel(item))} trong Obsidian">Obsidian</button>`
   : '';
 
-// Tag + bánh răng của một buổi (bánh răng chỉ Admin và Mod thấy).
-//   Admin: Sửa tên bài giảng của buổi này, đổi tag (lưu ngay, luôn thắng tag tự động).
+// Tag của một buổi. Admin/Mod bấm đôi vào tag để mở bảng chọn:
+//   Admin: đổi tag (lưu và đăng ngay, luôn thắng tag tự động).
 //   Mod  : đề xuất đổi tag, chờ Admin duyệt.
 function sessionControls(item, context) {
   const tag = isSessionTag(item.tag) ? item.tag : 'theory';
@@ -212,19 +212,17 @@ function sessionControls(item, context) {
   const proposal = context.proposals?.[item.key];
   const pending = proposal && isSessionTag(proposal.tag) && proposal.tag !== tag ? proposal : null;
   const open = sessionView.tagMenu === `${plan}::${item.key}`;
-  const editing = context.editing?.has(item.key);
   const tagButtons = SESSION_TAG_ORDER.map(value => `<button type="button" role="menuitem" class="session-tag is-${value}${value === tag ? ' is-current' : ''}" data-tag-set="${value}" ${attrs}>${SESSION_TAGS[value]}</button>`).join('');
   const menu = open ? `<div class="session-tag-menu" role="menu">
-    ${mode === 'admin' ? `<button type="button" role="menuitem" class="session-menu-action" data-session-edit ${attrs}>${editing ? 'Xong, thôi sửa' : 'Sửa tên bài giảng'}</button>` : ''}
     <span class="session-menu-label">${mode === 'admin' ? 'Đổi tag' : 'Đề xuất đổi tag (Admin duyệt)'}</span>
     <div class="session-tag-options">${tagButtons}</div>
     ${mode === 'admin' ? `<button type="button" role="menuitem" class="session-tag-auto" data-tag-set="" ${attrs}>Tag tự động theo lịch HIU</button>` : ''}
   </div>` : '';
-  const gear = `<span class="session-tag-wrap"><button type="button" class="session-gear${open ? ' is-open' : ''}" data-session-menu ${attrs} aria-haspopup="menu" aria-expanded="${open}" title="Cài đặt buổi học" aria-label="Cài đặt ${sessionLabel(item)}">${icon('settings', 14)}</button>${menu}</span>`;
+  const trigger = `<span class="session-tag-wrap"><button type="button" class="session-tag is-${tag} is-editable${open ? ' is-open' : ''}" data-session-menu ${attrs} aria-haspopup="menu" aria-expanded="${open}" title="Bấm đôi để ${mode === 'admin' ? 'đổi' : 'đề xuất đổi'} tag" aria-label="Tag ${SESSION_TAGS[tag]} – ${sessionLabel(item)}, bấm đôi để ${mode === 'admin' ? 'đổi' : 'đề xuất đổi'}">${SESSION_TAGS[tag]}</button>${menu}</span>`;
   let note = '';
   if (pending && mode === 'admin') note = `<span class="session-tag-proposal">${escapeAttribute(pending.byName || 'Mod')} đề xuất: <b>${SESSION_TAGS[pending.tag]}</b><button type="button" class="is-approve" data-tag-approve="${pending.tag}" ${attrs} title="Duyệt">✓</button><button type="button" class="is-reject" data-tag-reject ${attrs} title="Từ chối">✕</button></span>`;
   else if (pending && mode === 'mod') note = `<span class="session-tag-proposal">Chờ duyệt: <b>${SESSION_TAGS[pending.tag]}</b></span>`;
-  return `<span class="session-tag-line">${chip}${gear}</span>${note}`;
+  return `<span class="session-tag-line">${trigger}</span>${note}`;
 }
 
 // Mỗi bài giảng một ô riêng + hàng tài nguyên riêng. Đang sửa thì mỗi bài là một ô nhập:
@@ -242,7 +240,7 @@ function sessionRows(sessions, { editable = false, planKeyValue = '', placeholde
     const lessons = allLines.map((line, index) => {
       const field = editingThis
         ? `<input type="text" class="lecturer-session-title lesson-input${fallback && !title ? ' has-fallback' : ''}" data-lesson-input data-lesson-index="${index}" data-session-title="${escapeAttribute(item.key)}"${planKeyValue ? ` data-plan-key="${escapeAttribute(planKeyValue)}"` : ''} value="${escapeAttribute(title ? line : '')}" placeholder="${escapeAttribute((!title && fallbackLines[index]) || (index ? `Bài ${index + 1}` : 'Tên bài giảng'))}" maxlength="200" aria-label="Tên bài ${index + 1} – ${sessionLabel(item)}">`
-        : `<span class="lecturer-session-text${line ? '' : ' is-empty'}">${escapeAttribute(line || 'Chưa có tên bài giảng')}</span>`;
+        : `<span class="lecturer-session-text${line ? '' : ' is-empty'}"${controls?.mode === 'admin' ? ` data-title-edit="${escapeAttribute(`${controls.plan}::${item.key}`)}" data-lesson-index="${index}" title="Bấm đôi để sửa tên bài"` : ''}>${escapeAttribute(line || 'Chưa có tên bài giảng')}</span>`;
       return `<div class="session-lesson${editingThis ? ' is-editing' : ''}">${field}${strip(index, line)}</div>`;
     }).join('');
     const number = item.number ? `Buổi ${item.number}.` : '';
@@ -273,7 +271,9 @@ function lecturerSessionList(courseId, lecturer, courseLabel = '') {
   const derived = lecturerSessions(view.lessons, libraryData, courseId, lecturer.name);
   if (view.mode === 'member') {
     if (!derived.length) return published?.sessions?.length ? sessionRows(withTags(published.sessions), { resources }) : '<p class="lecturer-sessions-empty">Chưa có buổi học trong lịch HIU.</p>';
-    return sessionRows(withTags(withTitles(derived, view.titles), publishedTagMap(published)), { editable: true, placeholders: publishedTitles, resources });
+    // Tên bài Admin đã đăng luôn thắng; Member chỉ tự đặt tên cho bài Admin chưa đặt.
+    const adminTitles = Object.fromEntries(Object.entries(publishedTitles).filter(([, title]) => title));
+    return sessionRows(withTags(withTitles(derived, { ...view.titles, ...adminTitles }), publishedTagMap(published)), { editable: true, placeholders: publishedTitles, resources });
   }
   // admin — chưa có lịch HIU của Member thử nghiệm (ví dụ bản chưa có tài khoản thử nghiệm) thì dùng danh sách đã đăng.
   const adminPlan = view.adminPlans[key];
@@ -694,12 +694,6 @@ export function mountLibrary(root, account) {
       return;
     }
     sessionView.tagMenu = '';
-    if (button.hasAttribute('data-session-edit')) {
-      if (sessionView.editing.has(id)) { sessionView.editing.delete(id); delete sessionView.extraLessons[key]; } else sessionView.editing.add(id);
-      refreshSessions(true);
-      if (sessionView.editing.has(id)) focusLessonInput(key, 0);
-      return;
-    }
     const anchor = button.closest('.lecturer-session') || button;
     try {
       if (button.hasAttribute('data-tag-set') && isRootAdmin) {
@@ -888,10 +882,35 @@ export function mountLibrary(root, account) {
       if (obsidian) { openObsidianSession(obsidian); return; }
       const denied = event.target.closest('[data-session-denied]');
       if (denied) { sessionToast(denied, resourceDeniedMessage(previewRole())); return; }
-      const tagButton = event.target.closest('[data-session-menu], [data-session-edit], [data-tag-set], [data-tag-approve], [data-tag-reject]');
+      const tagButton = event.target.closest('[data-tag-set], [data-tag-approve], [data-tag-reject]');
       if (tagButton) { runTagAction(tagButton); return; }
       const next = menuButton ? (sessionView.menu === menuButton.dataset.planMenu ? '' : menuButton.dataset.planMenu) : '';
       if (next !== sessionView.menu || sessionView.tagMenu) { sessionView.menu = next; sessionView.tagMenu = ''; refreshSessions(); }
+    });
+    // Bấm đôi vào tag: mở bảng đổi tag. Bấm đôi vào tên bài (Admin): sửa ngay tại chỗ.
+    driveEditorRoot.addEventListener('dblclick', event => {
+      const tagChip = event.target.closest('[data-session-menu]');
+      if (tagChip) { runTagAction(tagChip); return; }
+      const title = event.target.closest('[data-title-edit]');
+      if (!title) return;
+      sessionView.editing.add(title.dataset.titleEdit);
+      sessionView.tagMenu = '';
+      refreshSessions(true);
+      focusLessonInput(title.dataset.titleEdit.split('::').slice(1).join('::'), Number(title.dataset.lessonIndex) || 0);
+    });
+    // Sửa xong (bấm ra ngoài buổi đó): thôi sửa, tên đã được lưu và đăng ở bước change.
+    driveEditorRoot.addEventListener('focusout', event => {
+      const input = event.target.closest?.('[data-lesson-input][data-plan-key]');
+      if (!input) return;
+      const key = input.dataset.sessionTitle;
+      const id = `${input.dataset.planKey}::${key}`;
+      setTimeout(() => {
+        const box = driveEditorRoot.querySelector(`[data-lesson-input][data-session-title="${CSS.escape(key)}"]`)?.closest('.lecturer-session-lessons');
+        if (!sessionView.editing.has(id) || box?.contains(document.activeElement)) return;
+        sessionView.editing.delete(id);
+        delete sessionView.extraLessons[key];
+        refreshSessions();
+      }, 300);
     });
     driveEditorRoot.addEventListener('change', async event => {
       const input = event.target.closest('[data-session-title]');

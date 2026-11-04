@@ -91,3 +91,8 @@ assert.deepEqual(parsed.map(item => item.periods), [5, 0]);
 // Admin sửa tên bài / đổi tag bằng bánh răng thì đăng luôn.
 assert.match(library, /saveAdminPlanTitle\(plan, key, value\);[\s\S]{0,250}await publishNow\(plan\);/);
 assert.match(library, /saveAdminPlanTag\(plan, key, button\.dataset\.tagSet\);[\s\S]{0,350}await publishNow\(plan\);/);
+
+// Không còn bánh răng: bấm đôi vào tag để đổi tag, bấm đôi vào tên bài (Admin) để sửa; Member theo tên Admin đã đăng.
+assert.doesNotMatch(library, /class="session-gear/);
+assert.match(library, /addEventListener\('dblclick'[\s\S]{0,200}\[data-session-menu\][\s\S]{0,200}\[data-title-edit\]/);
+assert.match(library, /withTitles\(derived, \{ \.\.\.view\.titles, \.\.\.adminTitles \}\)/);

@@ -1186,3 +1186,7 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-heading-lecturer { margin: 2px 0 4px; color: var(--muted, #555); }
 .lesson-heading-folder { font-size: 12px; color: var(--muted, #777); }
 .lecturer-session-time { color: var(--muted, #6f6f68); font-size: .92em; white-space: nowrap; }
+.session-tag.is-editable { border: 1px solid transparent; cursor: pointer; user-select: none; }
+.session-tag.is-editable:hover, .session-tag.is-editable.is-open { border-color: currentColor; }
+.lecturer-session-text[data-title-edit] { cursor: text; border-radius: 6px; }
+.lecturer-session-text[data-title-edit]:hover { background: #f4f5ef; }
