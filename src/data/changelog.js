@@ -8,7 +8,7 @@ export const CHANGELOG = [
     title: 'Soạn bài tốn ít token hơn nhiều',
     status: 'released',
     changes: {
-      improved: ['Soạn bài gọi Claude ở chế độ gọn (không công cụ, không plugin, lời nhắc hệ thống ngắn): phần nạp sẵn mỗi lần gọi giảm từ khoảng 44 nghìn xuống dưới 1 nghìn token. Bản md không còn bị bọc trong khung code.', 'Chặng 1 bỏ phần mô tả hình minh hoạ, chỉ lấy chữ trên slide cho gọn.'],
+      improved: ['Soạn bài gọi Claude ở chế độ gọn (không công cụ, không plugin, lời nhắc hệ thống ngắn): phần nạp sẵn mỗi lần gọi giảm từ khoảng 44 nghìn xuống dưới 1 nghìn token. Bản md không còn bị bọc trong khung code.', 'Chặng 1 dùng đúng cấu hình DataLab anh chọn: hợp nhất nội dung giữa các trang, tắt chú thích hình, tắt trích xuất hình; chỉ lấy chữ trên slide cho gọn.'],
     },
   },
   {

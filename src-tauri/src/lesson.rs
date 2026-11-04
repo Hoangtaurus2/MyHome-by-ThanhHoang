@@ -106,13 +106,14 @@ pub async fn lesson_datalab(file: String) -> Result<String, String> {
   let mime = mime_for(path.extension().and_then(|ext| ext.to_str()).unwrap_or("")).ok_or("Chỉ đọc được file PDF hoặc PowerPoint.")?;
   let form = reqwest::multipart::Form::new()
     .text("output_format", "markdown")
+    // Theo cấu hình anh chọn trên DataLab (2026-11-04): hợp nhất nội dung giữa các trang, tắt chú thích hình,
+    // tắt trích xuất hình; không phân trang, không giữ đầu/chân trang, không trích liên kết, dùng bộ nhớ đệm.
     .text("mode", "balanced")
-    .text("disable_image_extraction", "true")
-    // Bỏ phần DataLab tự mô tả hình (anh chọn cho gọn); chữ in trên slide vẫn đọc đủ.
-    .text("disable_image_captions", "true")
-    .text("token_efficient_markdown", "true")
     .text("merge_cross_page", "true")
-    .text("skip_cache", "true")
+    .text("disable_image_captions", "true")
+    .text("disable_image_extraction", "true")
+    .text("paginate", "false")
+    .text("skip_cache", "false")
     .part("file", reqwest::multipart::Part::bytes(bytes).file_name(name).mime_str(mime).map_err(|error| error.to_string())?);
   let key = datalab_key()?;
   let client = reqwest::Client::builder().user_agent(BROWSER_AGENT).build().map_err(|error| error.to_string())?;

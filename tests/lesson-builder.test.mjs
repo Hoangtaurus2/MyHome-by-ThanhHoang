@@ -107,3 +107,7 @@ assert.equal(stripFence('# Bài\n```js\nx\n```'), '# Bài\n```js\nx\n```');
 const rust = readFileSync(new URL('../src-tauri/src/lesson.rs', import.meta.url), 'utf8');
 assert.match(rust, /"--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--system-prompt"/);
 assert.match(rust, /\.text\("disable_image_captions", "true"\)/);
+
+// Cấu hình DataLab theo bảng anh chọn.
+for (const [field, value] of [['merge_cross_page', 'true'], ['disable_image_captions', 'true'], ['disable_image_extraction', 'true'], ['paginate', 'false'], ['skip_cache', 'false']]) assert.match(rust, new RegExp(`\\.text\\("${field}", "${value}"\\)`));
+assert.doesNotMatch(rust, /token_efficient_markdown/);
