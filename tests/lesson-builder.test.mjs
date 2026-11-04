@@ -77,9 +77,10 @@ const { numberSessions } = await import('../src/modules/library-link.js');
 assert.deepEqual(numberSessions([{ tag: 'theory' }, { tag: 'practical' }, { tag: 'suspended' }, { tag: 'theory' }]).map(item => [item.number, item.tagNumber]), [[1, 1], [2, 1], [null, null], [3, 2]]);
 
 // Giờ bắt đầu + số tiết cạnh ngày buổi học.
-assert.equal(sessionTimeLabel('07:30', '12:00'), '7h30 (5t)');
-assert.equal(sessionTimeLabel('13:50', '17:30', 4), '13h50 (4t)');
-assert.equal(sessionTimeLabel('07:00', '08:50'), '7h (2t)');
+assert.equal(sessionTimeLabel('07:30', '12:00'), '7:30-12:00 (5t)');
+assert.equal(sessionTimeLabel('13:50', '17:30', 4), '13:50-17:30 (4t)');
+assert.equal(sessionTimeLabel('08:00', ''), '8:00');
+assert.equal(sessionTimeLabel('07:00', '08:50'), '7:00-8:50 (2t)');
 assert.equal(sessionTimeLabel('', ''), '');
 
 // Lấy số tiết thật từ HIU ("Tiết: 1 - 5").

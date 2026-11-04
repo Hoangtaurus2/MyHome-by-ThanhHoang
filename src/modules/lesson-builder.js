@@ -37,12 +37,12 @@ export function slideDownloadUrl(value) {
 
 const TAG_SHORT = { theory: 'LT', practical: 'TH', online: 'TT', test: 'KT', exam: 'Thi' };
 export { periodCount };
-// Giờ bắt đầu + số tiết cạnh ngày buổi học: "13h50 (5t)", "7h (2t)".
+// Giờ học + số tiết cạnh ngày buổi học: "7:30-12:00 (5t)". Thiếu giờ kết thúc thì chỉ ghi giờ bắt đầu.
+const clock = time => /^\d{1,2}:\d{2}$/.test(String(time || '')) ? time.replace(/^0(?=\d)/, '') : '';
 export function sessionTimeLabel(start, end, periods = 0) {
-  if (!/^\d{1,2}:\d{2}$/.test(String(start || ''))) return '';
-  const [h, m] = start.split(':').map(Number);
+  if (!clock(start)) return '';
   const count = periodCount(start, end, periods);
-  return `${h}h${m ? String(m).padStart(2, '0') : ''}${count ? ` (${count}t)` : ''}`;
+  return `${[clock(start), clock(end)].filter(Boolean).join('-')}${count ? ` (${count}t)` : ''}`;
 }
 // Tên bài thường có sẵn "Thực hành. B1." ở đầu: bỏ đi vì dòng tên bài đã ghi buổi và loại.
 export const bareLessonTitle = title => lessonLines(title)[0].replace(/^(?:(?:lý thuyết|thực hành|b\d+|lt\d*|th\d*)\s*[.:\-–]\s*)+/iu, '').trim();
