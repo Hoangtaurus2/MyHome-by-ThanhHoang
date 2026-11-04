@@ -163,13 +163,20 @@ fn claude_binary() -> Result<PathBuf, String> {
     .ok_or("Không thấy Claude Code trên máy (lệnh claude).".into())
 }
 
-// Lời nhắc đi qua stdin; Claude chỉ được đọc file trong thư mục tải slide.
+// Lời nhắc ngắn thay cho lời nhắc mặc định rất dài của Claude Code.
+const CLAUDE_SYSTEM: &str = "Bạn biên tập tài liệu học tập tiếng Việt cho sinh viên. Làm đúng yêu cầu, chỉ trả về nội dung được yêu cầu, không giải thích thêm.";
+
+// Mọi nội dung đã nằm trong lời nhắc (đi qua stdin) nên chạy gọn: không công cụ, không MCP, không cài đặt/plugin,
+// không lưu phiên. Bỏ phần nạp sẵn này giảm từ khoảng 44 nghìn xuống dưới 1 nghìn token mỗi lần gọi.
+const CLAUDE_ARGS: [&str; 12] = [
+  "-p", "--output-format", "text", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--system-prompt", CLAUDE_SYSTEM, "--disable-slash-commands",
+];
+
 #[tauri::command]
 pub async fn lesson_claude(prompt: String) -> Result<String, String> {
   let dir = cache_dir()?;
   let mut child = Command::new(claude_binary()?)
-    .args(["-p", "--output-format", "text", "--allowedTools", "Read", "--add-dir"])
-    .arg(&dir)
+    .args(CLAUDE_ARGS)
     .current_dir(&dir)
     .stdin(Stdio::piped())
     .stdout(Stdio::piped())

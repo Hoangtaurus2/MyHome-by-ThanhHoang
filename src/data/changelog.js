@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.30',
+    date: '2026-11-04',
+    title: 'Soạn bài tốn ít token hơn nhiều',
+    status: 'released',
+    changes: {
+      improved: ['Soạn bài gọi Claude ở chế độ gọn (không công cụ, không plugin, lời nhắc hệ thống ngắn): phần nạp sẵn mỗi lần gọi giảm từ khoảng 44 nghìn xuống dưới 1 nghìn token. Bản md không còn bị bọc trong khung code.'],
+    },
+  },
+  {
     version: '0.5.29',
     date: '2026-11-04',
     title: 'App Mac mở được link Slide, Photo, Doc',

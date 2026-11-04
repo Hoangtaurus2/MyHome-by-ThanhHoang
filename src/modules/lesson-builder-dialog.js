@@ -3,7 +3,7 @@
 import { escapeHtml } from './access-policy.js';
 import { loadDeckForEdit, saveDeck } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
-import { STAGES, cardsPrompt, extractPrompt, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from './lesson-builder.js';
+import { STAGES, cardsPrompt, stripFence, extractPrompt, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from './lesson-builder.js';
 import { datalabKeySaved, lessonClaude, lessonDatalab, saveDatalabKey, lessonFetchSlide, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
 
 async function readyVault() {
@@ -70,12 +70,12 @@ export async function openLessonBuilder({ session, lessonTitle, slideUrl, headin
     state.busy = 'DataLab đang đọc slide…'; draw();
     const raw = await lessonDatalab(file);
     state.busy = 'Claude đang sắp lại bản md, có thể mất vài phút…'; draw();
-    state.md.extract = await lessonClaude(extractPrompt(raw, heading));
+    state.md.extract = stripFence(await lessonClaude(extractPrompt(raw, heading)));
     await save('extract');
   };
   const runNormalize = async extras => {
     if (!state.md.extract.trim()) throw new Error('Chặng 1 chưa có nội dung.');
-    state.md.normalize = await lessonClaude(normalizePrompt(extras.length ? state.md.normalize : state.md.extract, extras));
+    state.md.normalize = stripFence(await lessonClaude(normalizePrompt(extras.length ? state.md.normalize : state.md.extract, extras)));
     state.picked.clear();
     await save('normalize');
   };

@@ -102,6 +102,9 @@ Chỉ trả về một mảng JSON: [{"front": "…", "back": "…"}, …], khô
 ${source}`;
 }
 
+// Claude hay bọc cả bài trong ```md … ```: bỏ lớp bọc ngoài cùng, giữ nguyên phần trong.
+export const stripFence = text => String(text || '').trim().replace(/^```(?:markdown|md)?[ \t]*\n([\s\S]*?)\n```$/, '$1').trim();
+
 // Mục "Cần lưu tâm" của bản chuẩn hoá → danh sách để anh tick.
 export function noticeItems(markdown) {
   const [, section = ''] = String(markdown || '').split(new RegExp(`^##\\s+${NOTICE_HEADING}\\s*$`, 'm'));

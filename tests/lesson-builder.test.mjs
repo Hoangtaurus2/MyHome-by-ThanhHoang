@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NOTICE_HEADING, STAGES, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractPrompt, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from '../src/modules/lesson-builder.js';
+import { NOTICE_HEADING, STAGES, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractPrompt, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from '../src/modules/lesson-builder.js';
 
 // Ba chặng theo đúng thứ tự anh duyệt.
 assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'cards']);
@@ -100,3 +100,9 @@ assert.match(library, /withTitles\(derived, \{ \.\.\.view\.titles, \.\.\.adminTi
 // Nút Obsidian nằm trong dãy biểu tượng, ngay bên trái Doc (chỉ Admin trong app).
 assert.match(library, /if \(resource === 'docs'\) return `\$\{obsidianSessionButton\(item, \{ courseId, lecturer \}\)\}\$\{resourceButton\(resource\)\}`/);
 assert.match(library, /class="session-resource is-obsidian is-active" data-obsidian-session/);
+
+// Bỏ lớp ```md bọc ngoài; md bình thường giữ nguyên.
+assert.equal(stripFence('```md\n# Bài\n\n- Ý một\n```'), '# Bài\n\n- Ý một');
+assert.equal(stripFence('# Bài\n```js\nx\n```'), '# Bài\n```js\nx\n```');
+const rust = readFileSync(new URL('../src-tauri/src/lesson.rs', import.meta.url), 'utf8');
+assert.match(rust, /"--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--system-prompt"/);
