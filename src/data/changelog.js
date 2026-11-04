@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.26',
+    date: '2026-11-04',
+    title: 'Thư viện ghi đủ giờ học',
+    status: 'released',
+    changes: {
+      improved: ['Cạnh ngày mỗi buổi trong Thư viện ghi cả giờ bắt đầu và kết thúc kèm số tiết, ví dụ 7:30-12:00 (5t).'],
+    },
+  },
+  {
     version: '0.5.25',
     date: '2026-11-03',
     title: 'Soạn bài: từ slide ra bài học chuẩn hoá và thẻ lật ngay trong app; giờ học kèm số tiết',
