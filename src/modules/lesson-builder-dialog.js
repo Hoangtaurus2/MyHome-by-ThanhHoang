@@ -12,7 +12,7 @@ async function readyVault() {
   return vault;
 }
 
-export async function openLessonBuilder({ session, lessonTitle, slideUrl, deck, editor }) {
+export async function openLessonBuilder({ session, lessonTitle, slideUrl, heading, deck, editor }) {
   document.querySelector('[data-lesson-builder]')?.remove();
   const folder = lessonFolder(session, lessonTitle);
   const state = { stage: 0, busy: '', error: '', md: { extract: '', normalize: '' }, picked: new Set(), cards: null, current: null, vault: '' };
@@ -43,7 +43,7 @@ export async function openLessonBuilder({ session, lessonTitle, slideUrl, deck, 
   };
   const draw = () => {
     const id = STAGES[state.stage].id;
-    panel.innerHTML = `<header><div><span class="eyebrow ink">Soạn bài · Admin</span><h2 id="lesson-builder-title">${escapeHtml(deck.label)}${lessonTitle ? `: ${escapeHtml(lessonTitle)}` : ''}</h2><p>${escapeHtml(folder)}</p></div><button type="button" data-lesson-close aria-label="Đóng">×</button></header>
+    panel.innerHTML = `<header><div><span class="eyebrow ink">Soạn bài · Admin</span><p class="lesson-heading-course">${escapeHtml(heading.course)}</p><p class="lesson-heading-lecturer">${escapeHtml(heading.lecturer)}</p><h2 id="lesson-builder-title">${escapeHtml(heading.lesson || deck.label)}</h2><p class="lesson-heading-folder">${escapeHtml(folder)}</p></div><button type="button" data-lesson-close aria-label="Đóng">×</button></header>
       ${stepper()}
       <div class="lesson-body">${id === 'cards' ? cardStage() : mdStage(id)}</div>
       <p class="lesson-status" role="status" aria-live="polite">${escapeHtml(state.busy)}</p>
@@ -70,7 +70,7 @@ export async function openLessonBuilder({ session, lessonTitle, slideUrl, deck, 
     state.busy = 'DataLab đang đọc slide…'; draw();
     const raw = await lessonDatalab(file);
     state.busy = 'Claude đang sắp lại bản md, có thể mất vài phút…'; draw();
-    state.md.extract = await lessonClaude(extractPrompt(raw, { title: lessonTitle, label: deck.label }));
+    state.md.extract = await lessonClaude(extractPrompt(raw, heading));
     await save('extract');
   };
   const runNormalize = async extras => {

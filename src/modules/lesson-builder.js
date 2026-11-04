@@ -35,11 +35,30 @@ export function slideDownloadUrl(value) {
   return id && /^[\w-]+$/.test(id) ? `https://drive.google.com/uc?export=download&id=${id}` : null;
 }
 
-const lessonName = ({ title, label }) => [label, lessonLines(title)[0]].filter(Boolean).join(': ');
+const TAG_SHORT = { theory: 'LT', practical: 'TH', online: 'TT', test: 'KT', exam: 'Thi' };
+const minutes = time => { const [h, m] = String(time || '').split(':').map(Number); return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : NaN; };
+// Lịch HIU chỉ có giờ học, chưa có số tiết: ước theo tiết 45 phút (13:50–17:30 → 5 tiết, 07:30–09:00 → 2 tiết).
+export const periodCount = (start, end) => { const span = minutes(end) - minutes(start); return span > 0 ? Math.max(1, Math.round(span / 45)) : 0; };
+// Tên bài thường có sẵn "Thực hành. B1." ở đầu: bỏ đi vì dòng tên bài đã ghi buổi và loại.
+export const bareLessonTitle = title => lessonLines(title)[0].replace(/^(?:(?:lý thuyết|thực hành|b\d+|lt\d*|th\d*)\s*[.:\-–]\s*)+/iu, '').trim();
+
+// Tiêu đề form theo cách anh ghi bài: tên học phần / tên giảng viên / "B1 – LT1 (2 tiết): Cẳng chân".
+export function lessonHeading({ courseName, lecturerName, number, tag, tagNumber, start, end, title }) {
+  const kind = TAG_SHORT[tag] ? `${TAG_SHORT[tag]}${tagNumber || ''}` : '';
+  const periods = periodCount(start, end);
+  const head = [number ? `B${number}` : '', kind].filter(Boolean).join(' – ');
+  const lesson = `${head}${periods ? ` (${periods} tiết)` : ''}`;
+  const name = bareLessonTitle(title);
+  return { course: courseName || '', lecturer: lecturerName || '', lesson: name ? `${lesson}${lesson ? ': ' : ''}${name}` : lesson };
+}
+const headingLines = heading => [heading.course, heading.lecturer, heading.lesson].filter(Boolean);
 
 // DataLab đọc slide (cả chữ trong hình và chú thích hình); Claude chỉ sắp lại cho đúng yêu cầu, không thêm ý.
-export function extractPrompt(source, lesson) {
-  return `Dưới đây là bản Markdown DataLab đọc từ slide bài giảng (${lessonName(lesson)}). Sắp lại thành bản md tiếng Việt:
+export function extractPrompt(source, heading) {
+  const lines = headingLines(heading);
+  return `Dưới đây là bản Markdown DataLab đọc từ slide bài giảng (${lines.join(' · ')}). Sắp lại thành bản md tiếng Việt:
+- Mở đầu đúng ${lines.length} dòng sau, mỗi dòng một dòng riêng, không thêm mã học phần:
+${lines.join('\n')}
 - Đi đúng cấu trúc và thứ tự của slide. Mỗi slide một mục "## Slide N: <tiêu đề>".
 - Không bịa, không thêm ý ngoài bản đọc. Không bỏ sót ý giảng nào, kể cả chữ nằm trong hình.
 - Hình minh hoạ: ghi "Hình:" rồi làm rõ hình thể hiện gì và ý nghĩa của nó với bài, chỉ theo chú thích và chữ DataLab đọc được.

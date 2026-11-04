@@ -32,7 +32,14 @@ export const SESSION_TAG_ORDER = ['theory', 'practical', 'online', 'test', 'exam
 export const isSessionTag = tag => Object.hasOwn(SESSION_TAGS, String(tag || ''));
 export const autoSessionTag = item => item?.cancelled ? 'suspended' : item?.type === 'exam' ? 'exam' : ['practical', 'online'].includes(item?.type) ? item.type : 'theory';
 // Đánh số buổi theo thứ tự thời gian; buổi Tạm ngưng không có số (để số buổi khớp với lịch học thật).
-export const numberSessions = sessions => { let count = 0; return (sessions || []).map(item => ({ ...item, number: item.tag === 'suspended' ? null : ++count })); };
+// number: số buổi (bỏ buổi tạm ngưng); tagNumber: thứ tự trong cùng loại (LT1, LT2, TH1…).
+export const numberSessions = sessions => {
+  let count = 0;
+  const byTag = {};
+  return (sessions || []).map(item => item.tag === 'suspended'
+    ? { ...item, number: null, tagNumber: null }
+    : { ...item, number: ++count, tagNumber: (byTag[item.tag] = (byTag[item.tag] || 0) + 1) });
+};
 // Áp tag Admin đã sửa (overrides theo khoá buổi) rồi đánh số lại.
 export const withTags = (sessions, overrides = {}) => numberSessions((sessions || []).map(item => ({ ...item, tag: isSessionTag(overrides?.[item.key]) ? overrides[item.key] : isSessionTag(item.tag) ? item.tag : autoSessionTag(item) })));
 export const sessionLabel = item => item?.number ? `Buổi ${item.number}` : 'Buổi tạm ngưng';

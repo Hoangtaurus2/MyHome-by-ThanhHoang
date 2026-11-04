@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NOTICE_HEADING, STAGES, cardsPrompt, extractPrompt, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from '../src/modules/lesson-builder.js';
+import { NOTICE_HEADING, STAGES, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractPrompt, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from '../src/modules/lesson-builder.js';
 
 // Ba chặng theo đúng thứ tự anh duyệt.
 assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'cards']);
@@ -23,7 +23,19 @@ assert.equal(slideDownloadUrl('http://drive.google.com/file/d/1A/view'), null);
 assert.equal(slideDownloadUrl(''), null);
 
 // Lời nhắc giữ đúng yêu cầu của anh.
-assert.match(extractPrompt('# Slide gốc', { label: 'Buổi 3', title: 'Bụng' }), /DataLab[\s\S]*\(Buổi 3: Bụng\)[\s\S]*Không bịa[\s\S]*Không bỏ sót[\s\S]*Hình minh hoạ[\s\S]*# Slide gốc$/);
+// Tiêu đề theo cách anh ghi bài, không có mã học phần.
+const heading = lessonHeading({ courseName: 'Giải phẫu chức năng', lecturerName: 'ThS. Giảng Viên Nhật', number: 3, tag: 'practical', tagNumber: 1, start: '13:50', end: '17:30', title: 'Thực hành. B1. Bụng' });
+assert.deepEqual(heading, { course: 'Giải phẫu chức năng', lecturer: 'ThS. Giảng Viên Nhật', lesson: 'B3 – TH1 (5 tiết): Bụng' });
+assert.equal(lessonHeading({ number: 1, tag: 'theory', tagNumber: 1, start: '07:30', end: '09:00', title: 'Cẳng chân' }).lesson, 'B1 – LT1 (2 tiết): Cẳng chân');
+assert.equal(lessonHeading({ number: 2, tag: 'theory', tagNumber: 2, start: '', end: '', title: '' }).lesson, 'B2 – LT2');
+assert.equal(bareLessonTitle('Lý thuyết: B2. Chậu hông đùi'), 'Chậu hông đùi');
+assert.equal(bareLessonTitle('Cơ thân mình'), 'Cơ thân mình');
+assert.equal(periodCount('13:50', '17:30'), 5);
+assert.equal(periodCount('', ''), 0);
+const extract = extractPrompt('# Slide gốc', heading);
+assert.match(extract, /DataLab[\s\S]*Không bịa[\s\S]*Không bỏ sót[\s\S]*Hình minh hoạ[\s\S]*# Slide gốc$/);
+assert.match(extract, /\nGiải phẫu chức năng\nThS\. Giảng Viên Nhật\nB3 – TH1 \(5 tiết\): Bụng\n/);
+assert.doesNotMatch(extract, /RH3002/);
 const normalize = normalizePrompt('# Bài', ['Cơ delta: NU-BT-TK-CN']);
 assert.match(normalize, /<u>…<\/u>[\s\S]*Tra chéo[\s\S]*Cần lưu tâm[\s\S]*- Cơ delta: NU-BT-TK-CN[\s\S]*# Bài$/);
 assert.doesNotMatch(normalizePrompt('# Bài'), /Anh đã chọn bổ sung/);
@@ -58,3 +70,7 @@ assert.match(main, /canSwitchTypes && isTauriApp\(\) \?[^\n]*data-datalab-key>Ke
 const lesson = readFileSync(new URL('../src-tauri/src/lesson.rs', import.meta.url), 'utf8');
 assert.match(lesson, /fn lesson_datalab_key_saved\(\) -> bool/);
 assert.match(lesson, /mode\(0o600\)/);
+
+// Thứ tự trong cùng loại buổi (LT1, TH1, LT2…), buổi tạm ngưng không đếm.
+const { numberSessions } = await import('../src/modules/library-link.js');
+assert.deepEqual(numberSessions([{ tag: 'theory' }, { tag: 'practical' }, { tag: 'suspended' }, { tag: 'theory' }]).map(item => [item.number, item.tagNumber]), [[1, 1], [2, 1], [null, null], [3, 2]]);
