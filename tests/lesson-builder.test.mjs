@@ -87,3 +87,7 @@ assert.equal(sessionTimeLabel('', ''), '');
 const { parseHiuTimetable } = await import('../src/modules/calendar-data.js');
 const parsed = parseHiuTimetable({ weeks: [{ lessons: [{ date: '01/10/2026', timeStart: '07:30', timeEnd: '12:00', tietStart: '1', tietEnd: '5', subject: 'Khoa học vận động', lessonType: 'practical' }, { date: '01/10/2026', timeStart: '13:00', timeEnd: '16:40', subject: 'PPNC' }] }] });
 assert.deepEqual(parsed.map(item => item.periods), [5, 0]);
+
+// Admin sửa tên bài / đổi tag bằng bánh răng thì đăng luôn.
+assert.match(library, /saveAdminPlanTitle\(plan, key, value\);[\s\S]{0,250}await publishNow\(plan\);/);
+assert.match(library, /saveAdminPlanTag\(plan, key, button\.dataset\.tagSet\);[\s\S]{0,350}await publishNow\(plan\);/);

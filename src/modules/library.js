@@ -626,6 +626,14 @@ export function mountLibrary(root, account) {
     clearTimeout(sessionToast.timer);
     sessionToast.timer = setTimeout(() => toast.classList.remove('is-visible', 'is-wrap'), 2600);
   };
+  // Admin sửa tên bài/đổi tag bằng bánh răng: lưu xong đăng luôn để Member thấy ngay.
+  const publishNow = async key => {
+    const lecturer = effectiveLecturers(currentCourse).find(item => planKey(currentCourse.id, item.id) === key);
+    if (!lecturer) return;
+    const derived = lecturerSessions(sessionView.lessons, libraryData, currentCourse.id, lecturer.name);
+    const sessions = adminSessions(derived, sessionView.publicPlans[key], sessionView.adminPlans[key]);
+    await publishPlan(key, { courseId: currentCourse.id, lecturerId: lecturer.id, lecturerName: lecturer.name, sessions });
+  };
   const runPlanAction = async (button, action, key) => {
     sessionView.menu = '';
     if (action === 'edit') {
@@ -639,9 +647,7 @@ export function mountLibrary(root, account) {
     const anchor = button.closest('.lecturer-sessions') || button;
     try {
       if (action === 'publish') {
-        const derived = lecturerSessions(sessionView.lessons, libraryData, currentCourse.id, lecturer.name);
-        const sessions = adminSessions(derived, sessionView.publicPlans[key], sessionView.adminPlans[key]);
-        await publishPlan(key, { courseId: currentCourse.id, lecturerId: lecturer.id, lecturerName: lecturer.name, sessions });
+        await publishNow(key);
         sessionView.editing.delete(key);
         sessionToast(anchor, 'Đã đăng công khai, mọi người đều thấy.');
       } else if (action === 'hide') {
@@ -666,6 +672,7 @@ export function mountLibrary(root, account) {
       const saved = await saveAdminPlanTitle(plan, key, value);
       const current = sessionView.adminPlans[plan] || {};
       sessionView.adminPlans = { ...sessionView.adminPlans, [plan]: { ...current, titles: { ...(current.titles || {}), [key]: saved } } };
+      await publishNow(plan);
       return saved;
     }
     if (sessionsUid) {
@@ -701,7 +708,8 @@ export function mountLibrary(root, account) {
         const tags = { ...(current.tags || {}) };
         if (saved) tags[key] = saved; else delete tags[key];
         sessionView.adminPlans = { ...sessionView.adminPlans, [plan]: { ...current, tags } };
-        if (sessionView.publicPlans[plan]) sessionToast(anchor, 'Đã đổi tag. Bấm bánh răng → Đăng lại để mọi người thấy.');
+        await publishNow(plan);
+        sessionToast(anchor, 'Đã đổi tag và đăng, mọi người đều thấy.');
       } else if (button.hasAttribute('data-tag-set') && previewRole() === 'mod') {
         await proposeSessionTag(plan, key, button.dataset.tagSet, { uid: account?.uid || '', name: account?.displayName || '' });
         sessionToast(anchor, 'Đã gửi đề xuất, chờ Admin duyệt.');
@@ -712,7 +720,8 @@ export function mountLibrary(root, account) {
           const current = sessionView.adminPlans[plan] || {};
           sessionView.adminPlans = { ...sessionView.adminPlans, [plan]: { ...current, tags: { ...(current.tags || {}), [key]: button.dataset.tagApprove } } };
         }
-        sessionToast(anchor, approve ? 'Đã duyệt tag. Bấm bánh răng → Đăng lại để mọi người thấy.' : 'Đã từ chối đề xuất.');
+        if (approve) await publishNow(plan);
+        sessionToast(anchor, approve ? 'Đã duyệt tag và đăng, mọi người đều thấy.' : 'Đã từ chối đề xuất.');
       }
     } catch {
       sessionToast(anchor, 'Không lưu được tag. Vui lòng thử lại.');

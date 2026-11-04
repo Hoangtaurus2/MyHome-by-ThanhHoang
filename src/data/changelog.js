@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.27',
+    date: '2026-11-04',
+    title: 'Sửa tên bài, đổi tag xong là đăng luôn',
+    status: 'released',
+    changes: {
+      improved: ['Admin sửa tên bài giảng hoặc đổi tag bằng bánh răng của buổi học thì tự đăng luôn, Member thấy ngay, không phải bấm "Đăng lại bản mới".'],
+    },
+  },
+  {
     version: '0.5.26',
     date: '2026-11-04',
     title: 'Thư viện ghi đủ giờ học',
