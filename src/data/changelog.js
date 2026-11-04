@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.27',
     date: '2026-11-04',
     title: 'Sửa tên bài, đổi tag xong là đăng luôn',
-    status: 'released',
+    status: 'production',
     changes: {
       improved: ['Admin sửa tên bài giảng hoặc đổi tag bằng bánh răng của buổi học thì tự đăng luôn, Member thấy ngay, không phải bấm "Đăng lại bản mới".'],
     },
