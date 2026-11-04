@@ -92,7 +92,7 @@ fn datalab_key() -> Result<String, String> {
   if key.is_empty() { Err("File key DataLab đang trống.".into()) } else { Ok(key) }
 }
 
-// Đọc slide bằng DataLab (giữ chú thích hình), chỉ nhận file đã tải vào thư mục Soạn bài.
+// Đọc slide bằng DataLab (chỉ lấy chữ, không mô tả hình), chỉ nhận file đã tải vào thư mục Soạn bài.
 #[tauri::command]
 pub async fn lesson_datalab(file: String) -> Result<String, String> {
   let path = PathBuf::from(&file);
@@ -108,7 +108,9 @@ pub async fn lesson_datalab(file: String) -> Result<String, String> {
     .text("output_format", "markdown")
     .text("mode", "balanced")
     .text("disable_image_extraction", "true")
-    .text("disable_image_captions", "false")
+    // Bỏ phần DataLab tự mô tả hình (anh chọn cho gọn); chữ in trên slide vẫn đọc đủ.
+    .text("disable_image_captions", "true")
+    .text("token_efficient_markdown", "true")
     .text("merge_cross_page", "true")
     .text("skip_cache", "true")
     .part("file", reqwest::multipart::Part::bytes(bytes).file_name(name).mime_str(mime).map_err(|error| error.to_string())?);

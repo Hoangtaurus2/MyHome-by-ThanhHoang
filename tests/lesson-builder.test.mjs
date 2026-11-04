@@ -34,7 +34,7 @@ assert.equal(periodCount('07:30', '12:00'), 5);
 assert.equal(periodCount('13:00', '16:40', 4), 4);
 assert.equal(periodCount('', ''), 0);
 const extract = extractPrompt('# Slide gốc', heading);
-assert.match(extract, /DataLab[\s\S]*Không bịa[\s\S]*Không bỏ sót[\s\S]*Hình minh hoạ[\s\S]*# Slide gốc$/);
+assert.match(extract, /DataLab[\s\S]*Không bịa[\s\S]*Không bỏ sót[\s\S]*Bỏ qua hình minh hoạ[\s\S]*# Slide gốc$/);
 assert.match(extract, /\nGiải phẫu chức năng\nThS\. Giảng Viên Nhật\nB3 – TH1 \(5 tiết\): Bụng\n/);
 assert.doesNotMatch(extract, /RH3002/);
 const normalize = normalizePrompt('# Bài', ['Cơ delta: NU-BT-TK-CN']);
@@ -106,3 +106,4 @@ assert.equal(stripFence('```md\n# Bài\n\n- Ý một\n```'), '# Bài\n\n- Ý m�
 assert.equal(stripFence('# Bài\n```js\nx\n```'), '# Bài\n```js\nx\n```');
 const rust = readFileSync(new URL('../src-tauri/src/lesson.rs', import.meta.url), 'utf8');
 assert.match(rust, /"--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--system-prompt"/);
+assert.match(rust, /\.text\("disable_image_captions", "true"\)/);

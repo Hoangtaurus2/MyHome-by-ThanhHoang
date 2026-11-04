@@ -58,7 +58,7 @@ export function lessonHeading({ courseName, lecturerName, number, tag, tagNumber
 }
 const headingLines = heading => [heading.course, heading.lecturer, heading.lesson].filter(Boolean);
 
-// DataLab đọc slide (cả chữ trong hình và chú thích hình); Claude chỉ sắp lại cho đúng yêu cầu, không thêm ý.
+// DataLab chỉ đọc chữ trên slide (không mô tả hình); Claude chỉ sắp lại cho đúng yêu cầu, không thêm ý.
 export function extractPrompt(source, heading) {
   const lines = headingLines(heading);
   return `Dưới đây là bản Markdown DataLab đọc từ slide bài giảng (${lines.join(' · ')}). Sắp lại thành bản md tiếng Việt:
@@ -66,7 +66,7 @@ export function extractPrompt(source, heading) {
 ${lines.join('\n')}
 - Đi đúng cấu trúc và thứ tự của slide. Mỗi slide một mục "## Slide N: <tiêu đề>".
 - Không bịa, không thêm ý ngoài bản đọc. Không bỏ sót ý giảng nào, kể cả chữ nằm trong hình.
-- Hình minh hoạ: ghi "Hình:" rồi làm rõ hình thể hiện gì và ý nghĩa của nó với bài, chỉ theo chú thích và chữ DataLab đọc được.
+- Bỏ qua hình minh hoạ, không mô tả hình; chỉ giữ chữ có trên slide.
 - Sửa lỗi chính tả/OCR nhưng không đổi nghĩa. Chỗ không chắc thì ghi "(cần kiểm tra)".
 Chỉ trả về nội dung Markdown, không giải thích thêm.
 
