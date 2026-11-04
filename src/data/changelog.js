@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.29',
     date: '2026-11-04',
     title: 'App Mac mở được link Slide, Photo, Doc',
-    status: 'released',
+    status: 'production',
     changes: {
       fixed: ['Trong app Mac, bấm biểu tượng Slide, Photo, Doc, Drive… không mở gì. Giờ link mở bằng trình duyệt mặc định của máy.'],
     },
