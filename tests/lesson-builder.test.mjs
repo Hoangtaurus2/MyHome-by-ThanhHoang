@@ -96,3 +96,7 @@ assert.match(library, /saveAdminPlanTag\(plan, key, button\.dataset\.tagSet\);[\
 assert.doesNotMatch(library, /class="session-gear/);
 assert.match(library, /addEventListener\('dblclick'[\s\S]{0,200}\[data-session-menu\][\s\S]{0,200}\[data-title-edit\]/);
 assert.match(library, /withTitles\(derived, \{ \.\.\.view\.titles, \.\.\.adminTitles \}\)/);
+
+// Nút Obsidian nằm trong dãy biểu tượng, ngay bên trái Doc (chỉ Admin trong app).
+assert.match(library, /if \(resource === 'docs'\) return `\$\{obsidianSessionButton\(item, \{ courseId, lecturer \}\)\}\$\{resourceButton\(resource\)\}`/);
+assert.match(library, /class="session-resource is-obsidian is-active" data-obsidian-session/);

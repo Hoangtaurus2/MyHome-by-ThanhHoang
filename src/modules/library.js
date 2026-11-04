@@ -147,6 +147,7 @@ const SESSION_ICONS = {
   audio: '<svg class="session-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" opacity=".22"/><path d="M7.5 10.5v3M10 8v8M12.5 9.5v5M15 7.5v9M17.3 10.8v2.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
   docs: '<svg class="session-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h6.6L19 8.4V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" fill="currentColor" opacity=".25"/><path d="M13.5 3v4a1.5 1.5 0 0 0 1.5 1.5h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.7 12.5h6.6M8.7 16h4.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   build: '<svg class="session-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="currentColor" opacity=".22"/><path d="M7.2 16.8 14.6 9.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15.6 5.6l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5zM18 11l.35.9.9.35-.9.35L18 13.5l-.35-.9-.9-.35.9-.35zM10.4 5.8l.3.8.8.3-.8.3-.3.8-.3-.8-.8-.3.8-.3z" fill="currentColor"/></svg>',
+  obsidian: '<svg class="session-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 18.6 7.4 17.6 16.6 12 21.2 6.4 16.6 5.4 7.4z" fill="currentColor" opacity=".25"/><path d="M12 2.8 18.6 7.4 17.6 16.6 12 21.2 6.4 16.6 5.4 7.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 2.8 10.2 11.6 12 21.2M10.2 11.6 5.4 7.4M10.2 11.6 17.6 16.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M12 2.8 18.6 7.4 17.6 16.6 10.2 11.6z" fill="currentColor" opacity=".45"/></svg>',
   anki: '<svg class="session-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="currentColor" opacity=".22"/><path d="M12 6.8l1.55 3.15 3.45.5-2.5 2.44.6 3.44L12 14.7l-3.1 1.63.6-3.44L7 10.45l3.45-.5z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg>'
 };
 
@@ -158,6 +159,10 @@ function sessionResourceStrip(item, { courseId, lecturer, label, editing, publis
   const links = driveLinks();
   const where = `${sessionLabel(item)}${lessonCount > 1 ? ` · Bài ${lessonIndex + 1}` : ''}`;
   return `<span class="session-resource-strip">${admin ? lessonBuilderButton(item, { courseId, lecturer, label, where, lessonIndex, lessonTitle, slideUrl: links[sessionResourceKey(courseId, lecturer.id, item, 'slide', lessonIndex)] || '' }) : ''}${SESSION_RESOURCES.map(resource => {
+    if (resource === 'docs') return `${obsidianSessionButton(item, { courseId, lecturer })}${resourceButton(resource)}`;
+    return resourceButton(resource);
+  }).join('')}</span>`;
+  function resourceButton(resource) {
     const name = SESSION_RESOURCE_LABELS[resource];
     const iconMarkup = SESSION_ICONS[resource];
     const tone = `is-${resource}`;
@@ -169,7 +174,7 @@ function sessionResourceStrip(item, { courseId, lecturer, label, editing, publis
     if (admin && (editing || !url)) return `<button type="button" class="session-resource ${tone} ${url ? 'is-active' : 'is-empty'}" data-session-link="${escapeAttribute(key)}" data-session-link-url="${escapeAttribute(url)}" data-resource-label="${escapeAttribute(`${label} · ${where}${lessonTitle ? ` · ${lessonTitle}` : ''} · ${name}`)}" title="${url ? 'Sửa' : 'Thêm'} link ${tip}" aria-label="${url ? 'Sửa' : 'Thêm'} link ${tip}">${iconMarkup}</button>`;
     if (url) return `<a class="session-resource ${tone} is-active" href="${escapeAttribute(url)}" data-trial-link="${escapeAttribute(key)}" target="_blank" rel="noopener noreferrer" title="Mở ${tip}" aria-label="Mở ${tip}">${iconMarkup}</a>`;
     return `<span class="session-resource ${tone} is-disabled" title="${tip}: chưa có dữ liệu" aria-disabled="true">${iconMarkup}</span>`;
-  }).join('')}</span>`;
+  }
 }
 
 // Soạn bài (chỉ Admin): slide → md → chuẩn hoá → thẻ lật. Chạy Claude nên chỉ dùng được trong app Mac.
@@ -194,9 +199,9 @@ function ankiSessionButton(item, { courseId, lecturer, label, role, tone, tip, i
   return `<span class="session-resource ${tone} is-disabled" title="${tip}: chưa có thẻ" aria-disabled="true">${iconMarkup}</span>`;
 }
 
-// Chỉ Admin trong app Mac: mở (hoặc tạo) ghi chú của buổi trong kho Obsidian.
+// Chỉ Admin trong app Mac: mở (hoặc tạo) ghi chú của buổi trong kho Obsidian. Nằm trong dãy biểu tượng, bên trái Doc.
 const obsidianSessionButton = (item, { courseId, lecturer }) => isAdmin() && isTauriApp()
-  ? `<button type="button" class="session-obsidian" data-obsidian-session data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-label="${escapeAttribute(sessionLabel(item))}" data-date="${escapeAttribute(item.date || '')}" data-title="${escapeAttribute(item.title || '')}" title="Mở trong Obsidian" aria-label="Mở ${escapeAttribute(sessionLabel(item))} trong Obsidian">Obsidian</button>`
+  ? `<button type="button" class="session-resource is-obsidian is-active" data-obsidian-session data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-label="${escapeAttribute(sessionLabel(item))}" data-date="${escapeAttribute(item.date || '')}" data-title="${escapeAttribute(item.title || '')}" title="Mở ghi chú trong Obsidian" aria-label="Mở ${escapeAttribute(sessionLabel(item))} trong Obsidian">${SESSION_ICONS.obsidian}</button>`
   : '';
 
 // Tag của một buổi. Admin/Mod bấm đôi vào tag để mở bảng chọn:
@@ -244,7 +249,7 @@ function sessionRows(sessions, { editable = false, planKeyValue = '', placeholde
       return `<div class="session-lesson${editingThis ? ' is-editing' : ''}">${field}${strip(index, line)}</div>`;
     }).join('');
     const number = item.number ? `Buổi ${item.number}.` : '';
-    return `<li class="lecturer-session is-tag-${escapeAttribute(item.tag || 'theory')}${item.date > today ? ' is-upcoming' : ''}"><div class="lecturer-session-meta"><span class="lecturer-session-number">${number}</span><span class="lecturer-session-date">${formatSessionDate(item.date)}</span>${sessionTimeLabel(item.start, item.end, item.periods) ? `<span class="lecturer-session-time">${sessionTimeLabel(item.start, item.end, item.periods)}</span>` : ''}${sessionControls(item, controls)}${res ? obsidianSessionButton(item, res) : ''}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
+    return `<li class="lecturer-session is-tag-${escapeAttribute(item.tag || 'theory')}${item.date > today ? ' is-upcoming' : ''}"><div class="lecturer-session-meta"><span class="lecturer-session-number">${number}</span><span class="lecturer-session-date">${formatSessionDate(item.date)}</span>${sessionTimeLabel(item.start, item.end, item.periods) ? `<span class="lecturer-session-time">${sessionTimeLabel(item.start, item.end, item.periods)}</span>` : ''}${sessionControls(item, controls)}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
   }).join('')}</ol>`;
 }
 

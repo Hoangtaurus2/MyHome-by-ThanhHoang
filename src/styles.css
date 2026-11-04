@@ -692,6 +692,7 @@ textarea.lecturer-session-title { display: block; resize: none; overflow: hidden
 .session-resource.is-docs { --tone: #3c82ee; --soft: #e5efff; }
 .session-resource.is-anki { --tone: #ec5b84; --soft: #ffe8ef; }
 .session-resource.is-build { --tone: #6b7a52; --soft: #eef1e6; }
+.session-resource.is-obsidian { --tone: #7b4fd6; --soft: #efe8fd; }
 .session-resource.is-active:hover { transform: translateY(-1px) scale(1.1); box-shadow: 0 4px 10px color-mix(in srgb, var(--tone) 28%, transparent); }
 .session-resource.is-empty { background: transparent; border: 1px dashed color-mix(in srgb, var(--tone) 45%, transparent); opacity: .7; }
 .session-resource.is-empty:hover { opacity: 1; background: var(--soft); }
@@ -1135,9 +1136,6 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
   .study-overview-counts { gap: 20px; }
 }
 @media (max-width: 760px) { .rich-toolbar small { display: none; } }
-.session-obsidian { min-height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--muted); font-size: 12px; cursor: pointer; }
-.session-obsidian:hover { color: var(--ink); border-color: #b9cdb0; background: #f6f8f3; }
-.session-obsidian:disabled { opacity: .6; cursor: progress; }
 .vault-search { position: fixed; inset: 0; z-index: 100; display: flex; justify-content: center; align-items: flex-start; padding: 72px 16px 24px; background: rgba(27,28,24,.45); }
 .vault-search-panel { display: flex; flex-direction: column; width: min(720px, 100%); max-height: 100%; padding: 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); box-shadow: 0 30px 100px rgba(0,0,0,.25); }
 .vault-search-panel input { width: 100%; height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); font-size: 16px; }
@@ -1190,3 +1188,4 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .session-tag.is-editable:hover, .session-tag.is-editable.is-open { border-color: currentColor; }
 .lecturer-session-text[data-title-edit] { cursor: text; border-radius: 6px; }
 .lecturer-session-text[data-title-edit]:hover { background: #f4f5ef; }
+.session-resource.is-obsidian:disabled { opacity: .6; cursor: progress; }

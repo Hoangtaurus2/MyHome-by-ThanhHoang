@@ -5,10 +5,10 @@ export const CHANGELOG = [
   {
     version: '0.5.28',
     date: '2026-11-04',
-    title: 'Bỏ bánh răng buổi học: bấm đôi để đổi tag, sửa tên bài',
+    title: 'Bỏ bánh răng buổi học: bấm đôi để đổi tag, sửa tên bài; nút Obsidian vào dãy biểu tượng',
     status: 'released',
     changes: {
-      improved: ['Bỏ nút bánh răng của buổi học. Bấm đôi vào tag (Lý thuyết, Thực hành…) để chọn tag khác; bấm đôi vào tên bài để sửa ngay tại chỗ, bấm ra ngoài là lưu. Cả hai lưu xong là đăng luôn.', 'Member luôn thấy tên bài Admin đã đặt; Member chỉ tự đặt tên cho bài Admin chưa đặt.'],
+      improved: ['Bỏ nút bánh răng của buổi học. Bấm đôi vào tag (Lý thuyết, Thực hành…) để chọn tag khác; bấm đôi vào tên bài để sửa ngay tại chỗ, bấm ra ngoài là lưu. Cả hai lưu xong là đăng luôn.', 'Member luôn thấy tên bài Admin đã đặt; Member chỉ tự đặt tên cho bài Admin chưa đặt.', 'Nút Obsidian (trong app) chuyển vào dãy biểu tượng của bài, nằm bên trái Doc, có biểu tượng viên đá tím cùng kiểu với các nút khác.'],
     },
   },
   {
