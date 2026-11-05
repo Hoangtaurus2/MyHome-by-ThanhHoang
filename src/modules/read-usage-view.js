@@ -22,7 +22,7 @@ export function updateReadMeter() {
   document.querySelectorAll('[data-read-meter]').forEach(element => { element.hidden = !has; element.textContent = has ? `≈ ${fmt(shown(summary.today))}` : ''; });
   document.querySelectorAll('[data-read-meter-detail]').forEach(element => {
     element.hidden = !has;
-    if (has) element.innerHTML = `<strong>Lượt đọc Firebase</strong><small>Ước tính, đã cộng 20% chi phí phát sinh</small>${usageDetailMarkup(summary)}`;
+    if (has) element.innerHTML = `<strong>Token</strong>${usageDetailMarkup(summary)}`;
   });
 }
 

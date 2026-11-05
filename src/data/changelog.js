@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.34',
+    date: '2026-11-05',
+    title: 'Nhiều key DataLab, gọn mục Token',
+    status: 'production',
+    changes: {
+      added: ['Key DataLab thêm được nhiều key (app Mac): key 1 hết lượt thì Soạn bài tự dùng key 2, 3…; xem 4 kí tự cuối, đổi thứ tự, xoá từng key.'],
+      improved: ['Menu Tài khoản: "Lượt đọc Firebase" đổi tên thành Token, bỏ dòng ghi chú cộng 20%.'],
+      removed: ['Bỏ dòng thông báo và mô tả về nhật ký kiểm toán (audit) đang chờ Cloud Functions ở trang Quản trị › Người dùng.'],
+    },
+  },
+  {
     version: '0.5.33',
     date: '2026-11-05',
     title: 'Đếm ngược ngày thi trong Deadline',

@@ -23,6 +23,9 @@ export const lessonFetchSlide = url => call('lesson_fetch_slide', { url });
 export const lessonDatalab = file => call('lesson_datalab', { file });
 export const datalabKeySaved = () => call('lesson_datalab_key_saved');
 export const saveDatalabKey = key => call('lesson_save_datalab_key', { key });
+export const datalabKeys = () => call('lesson_datalab_keys');
+export const removeDatalabKey = index => call('lesson_remove_datalab_key', { index });
+export const moveDatalabKey = (index, up) => call('lesson_move_datalab_key', { index, up });
 export const lessonClaude = prompt => call('lesson_claude', { prompt });
 export const openLink = url => call('open_link', { url });
 // Trong app, link mở tab mới (target="_blank") không tự mở: chuyển sang trình duyệt mặc định.

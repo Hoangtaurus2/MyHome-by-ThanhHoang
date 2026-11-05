@@ -131,7 +131,7 @@ function renderApp() {
   // Thanh đầu trang chỉ còn 4 tab, luôn nằm trên cùng (cả máy tính lẫn điện thoại); tab Tài khoản mở cài đặt tài khoản.
   const accountTab = guestVisit
     ? `<button type="button" data-guest-login>${icon('user', 19)}<span>Đăng nhập</span></button>`
-    : `<button type="button" data-account-toggle aria-label="Tài khoản ${safeName}" aria-expanded="false">${icon('user', 19)}<span>Tài khoản</span></button>${account && !guestSession ? '<span class="read-meter" data-read-meter title="Lượt đọc Firebase hôm nay (ước tính, đã cộng 20%)" hidden></span>' : ''}`;
+    : `<button type="button" data-account-toggle aria-label="Tài khoản ${safeName}" aria-expanded="false">${icon('user', 19)}<span>Tài khoản</span></button>${account && !guestSession ? '<span class="read-meter" data-read-meter title="Token hôm nay" hidden></span>' : ''}`;
   const accountPopover = guestVisit ? '' : `<div class="account-popover" data-account-popover hidden><div class="account-heading"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div></div>${accountTypeSwitcher}${renderAppInfo()}${account && !guestSession ? '<section class="read-usage" data-read-meter-detail hidden></section>' : ''}${managedAccounts}${parentAction}${adminAction}${backupAction}${obsidianAction}${submissionAction}<button type="button" data-logout>Rời nhà</button></div>`;
   const searchHint = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Tra cứu (⌘K)' : 'Tra cứu (Ctrl+K)';
   const searchTab = `<button type="button" data-vault-search title="${searchHint}" aria-label="${searchHint}">${icon('search', 19)}<span>Tra cứu</span></button>`;

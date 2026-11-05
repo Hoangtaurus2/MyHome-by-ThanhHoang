@@ -4,7 +4,7 @@ import { escapeHtml } from './access-policy.js';
 import { loadDeckForEdit, saveDeck } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
 import { STAGES, cardsFromMarkdown, cardsPrompt, cardsToMarkdown, stripFence, extractPrompt, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from './lesson-builder.js';
-import { datalabKeySaved, lessonClaude, lessonDatalab, saveDatalabKey, lessonFetchSlide, openLink, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
+import { datalabKeys, moveDatalabKey, removeDatalabKey, lessonClaude, lessonDatalab, saveDatalabKey, lessonFetchSlide, openLink, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
 
 async function readyVault() {
   const vault = await vaultPath();
@@ -144,25 +144,43 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   });
 }
 
-// Menu tài khoản → Key DataLab (Admin, app Mac). Key chỉ đi một chiều xuống máy, ô nhập không hiện lại key cũ.
+// Menu tài khoản → Key DataLab (Admin, app Mac). Nhiều key: key 1 hết lượt thì app tự dùng key 2, 3…
+// Key chỉ đi một chiều xuống máy; danh sách chỉ hiện 4 kí tự cuối.
 export async function openDatalabKeyDialog() {
   document.querySelector('[data-datalab-dialog]')?.remove();
-  const saved = await datalabKeySaved();
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="datalab-title" data-datalab-dialog>
     <section class="drive-editor-panel backup-panel">
-      <header><div><span class="eyebrow ink">Admin · App Mac</span><h2 id="datalab-title">Key DataLab</h2><p>Dùng cho chặng 1 của Soạn bài. Key cất trên máy này, không lên database. Lấy key ở datalab.to/app/keys.</p></div><button type="button" data-close-datalab aria-label="Đóng">×</button></header>
-      <label for="datalab-key">${saved ? 'Đã có key. Dán key mới để thay' : 'Dán key DataLab'}</label>
+      <header><div><span class="eyebrow ink">Admin · App Mac</span><h2 id="datalab-title">Key DataLab</h2><p>Dùng cho chặng 1 của Soạn bài. App dùng key 1 trước, hết lượt thì tự chuyển sang key 2, 3… Key cất trên máy này, không lên database. Lấy key ở datalab.to/app/keys.</p></div><button type="button" data-close-datalab aria-label="Đóng">×</button></header>
+      <ol class="datalab-keys" data-datalab-list></ol>
+      <label for="datalab-key">Dán key mới để thêm vào cuối danh sách</label>
       <input id="datalab-key" type="password" spellcheck="false" autocomplete="off">
-      <div class="backup-actions"><button type="button" class="primary-btn" data-datalab-save>Lưu key</button></div>
+      <div class="backup-actions"><button type="button" class="primary-btn" data-datalab-save>Thêm key</button></div>
       <div class="backup-result" data-datalab-result role="status" aria-live="polite"></div>
     </section>
   </div>`);
   const root = document.body.lastElementChild;
   const result = root.querySelector('[data-datalab-result]');
+  const list = root.querySelector('[data-datalab-list]');
   const close = () => root.remove();
+  const render = async () => {
+    const keys = await datalabKeys();
+    list.innerHTML = keys.length ? keys.map((tail, index) => `<li><span>Key ${index + 1} <code>${escapeHtml(tail)}</code></span><span>${index ? `<button type="button" class="outline-btn" data-key-up="${index}" aria-label="Đưa lên">↑</button>` : ''}<button type="button" class="outline-btn" data-key-remove="${index}">Xoá</button></span></li>`).join('') : '<li class="admin-muted">Chưa có key nào.</li>';
+  };
+  await render();
   root.querySelector('[data-close-datalab]').addEventListener('click', close);
   root.addEventListener('click', event => { if (event.target === root) close(); });
-  // Bấm Lưu: nút đổi chữ ngay, lưu xong báo xanh rồi tự đóng để anh thấy rõ là đã xong.
+  list.addEventListener('click', async event => {
+    const up = event.target.closest('[data-key-up]');
+    const remove = event.target.closest('[data-key-remove]');
+    try {
+      if (up) await moveDatalabKey(Number(up.dataset.keyUp), true);
+      if (remove) {
+        if (!confirm(`Xoá key ${Number(remove.dataset.keyRemove) + 1}?`)) return;
+        await removeDatalabKey(Number(remove.dataset.keyRemove));
+      }
+      if (up || remove) { result.textContent = ''; await render(); }
+    } catch (error) { result.innerHTML = `<p class="backup-error">${escapeHtml(error?.message || 'Không sửa được danh sách key.')}</p>`; }
+  });
   root.querySelector('[data-datalab-save]').addEventListener('click', async event => {
     const button = event.currentTarget;
     const field = root.querySelector('#datalab-key');
@@ -171,12 +189,11 @@ export async function openDatalabKeyDialog() {
     try {
       await saveDatalabKey(field.value);
       field.value = '';
-      button.textContent = 'Đã lưu ✓';
-      result.innerHTML = '<p class="backup-done">Đã lưu key DataLab ✓</p>';
-      setTimeout(close, 1500);
+      result.innerHTML = '<p class="backup-done">Đã thêm key ✓</p>';
+      await render();
     } catch (error) {
-      button.disabled = false; button.textContent = 'Lưu key';
       result.innerHTML = `<p class="backup-error">${escapeHtml(error?.message || 'Không lưu được key.')}</p>`;
     }
+    button.disabled = false; button.textContent = 'Thêm key';
   });
 }

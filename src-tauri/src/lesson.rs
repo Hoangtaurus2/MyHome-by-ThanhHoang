@@ -58,38 +58,81 @@ const DATALAB_URL: &str = "https://www.datalab.to/api/v1/convert";
 const BROWSER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126.0 Safari/537.36";
 const DATALAB_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 
-// Key anh nhập trong menu tài khoản, cất ở ~/.config/myhome/datalab.key (quyền 600); không trả về web, không lưu vào code.
+// Các key anh nhập trong menu tài khoản, mỗi dòng một key, cất ở ~/.config/myhome/datalab.key (quyền 600);
+// không trả nguyên key về web, không lưu vào code. Key 1 hết lượt/bị từ chối thì tự chuyển sang key 2, 3…
 fn datalab_key_path() -> Result<PathBuf, String> {
   let home = std::env::var("HOME").map_err(|error| error.to_string())?;
   Ok(PathBuf::from(home).join(".config/myhome/datalab.key"))
 }
 
-#[tauri::command]
-pub fn lesson_datalab_key_saved() -> bool {
-  datalab_key().is_ok()
+fn datalab_keys() -> Vec<String> {
+  let Ok(path) = datalab_key_path() else { return Vec::new() };
+  std::fs::read_to_string(path).unwrap_or_default().lines().map(str::trim).filter(|line| !line.is_empty()).map(str::to_string).collect()
 }
 
-#[tauri::command]
-pub fn lesson_save_datalab_key(key: String) -> Result<(), String> {
+fn write_datalab_keys(keys: &[String]) -> Result<(), String> {
   use std::io::Write;
   use std::os::unix::fs::OpenOptionsExt;
-  let key = key.trim();
-  if key.is_empty() || key.chars().any(char::is_whitespace) {
-    return Err("Key DataLab không hợp lệ.".into());
-  }
   let path = datalab_key_path()?;
   if let Some(dir) = path.parent() {
     std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
   }
   let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&path).map_err(|error| error.to_string())?;
-  file.write_all(key.as_bytes()).map_err(|error| error.to_string())
+  file.write_all(keys.join("\n").as_bytes()).map_err(|error| error.to_string())
 }
 
-fn datalab_key() -> Result<String, String> {
-  let key = std::fs::read_to_string(datalab_key_path()?)
-    .map_err(|_| "Chưa có key DataLab ở ~/.config/myhome/datalab.key.".to_string())?;
+#[tauri::command]
+pub fn lesson_datalab_key_saved() -> bool {
+  !datalab_keys().is_empty()
+}
+
+// Chỉ trả 4 kí tự cuối của từng key để anh nhận ra key nào.
+#[tauri::command]
+pub fn lesson_datalab_keys() -> Vec<String> {
+  datalab_keys().iter().map(|key| { let tail: String = key.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect(); format!("…{tail}") }).collect()
+}
+
+// Thêm key vào cuối danh sách (trùng thì bỏ qua).
+#[tauri::command]
+pub fn lesson_save_datalab_key(key: String) -> Result<(), String> {
   let key = key.trim().to_string();
-  if key.is_empty() { Err("File key DataLab đang trống.".into()) } else { Ok(key) }
+  if key.is_empty() || key.chars().any(char::is_whitespace) {
+    return Err("Key DataLab không hợp lệ.".into());
+  }
+  let mut keys = datalab_keys();
+  if !keys.contains(&key) { keys.push(key); }
+  write_datalab_keys(&keys)
+}
+
+#[tauri::command]
+pub fn lesson_remove_datalab_key(index: usize) -> Result<(), String> {
+  let mut keys = datalab_keys();
+  if index >= keys.len() { return Err("Không tìm thấy key này.".into()); }
+  keys.remove(index);
+  write_datalab_keys(&keys)
+}
+
+#[tauri::command]
+pub fn lesson_move_datalab_key(index: usize, up: bool) -> Result<(), String> {
+  let mut keys = datalab_keys();
+  let target = if up { index.checked_sub(1) } else { Some(index + 1) };
+  match target { Some(target) if index < keys.len() && target < keys.len() => keys.swap(index, target), _ => return Ok(()) }
+  write_datalab_keys(&keys)
+}
+
+// Mỗi lần thử key phải dựng lại form (form chỉ gửi được một lần).
+fn form_for(bytes: &[u8], name: &str, mime: &str) -> Result<reqwest::multipart::Form, String> {
+  Ok(reqwest::multipart::Form::new()
+    .text("output_format", "markdown")
+    // Theo cấu hình anh chọn trên DataLab (2026-11-04): hợp nhất nội dung giữa các trang, tắt chú thích hình,
+    // tắt trích xuất hình; không phân trang, không giữ đầu/chân trang, không trích liên kết, dùng bộ nhớ đệm.
+    .text("mode", "balanced")
+    .text("merge_cross_page", "true")
+    .text("disable_image_captions", "true")
+    .text("disable_image_extraction", "true")
+    .text("paginate", "false")
+    .text("skip_cache", "false")
+    .part("file", reqwest::multipart::Part::bytes(bytes.to_vec()).file_name(name.to_string()).mime_str(mime).map_err(|error| error.to_string())?))
 }
 
 // Đọc slide bằng DataLab (chỉ lấy chữ, không mô tả hình), chỉ nhận file đã tải vào thư mục Soạn bài.
@@ -104,26 +147,26 @@ pub async fn lesson_datalab(file: String) -> Result<String, String> {
   let bytes = tokio::fs::read(&path).await.map_err(|error| error.to_string())?;
   // DataLab xét loại file theo MIME của phần đính kèm; để trống thì báo 400 "Invalid file type".
   let mime = mime_for(path.extension().and_then(|ext| ext.to_str()).unwrap_or("")).ok_or("Chỉ đọc được file PDF hoặc PowerPoint.")?;
-  let form = reqwest::multipart::Form::new()
-    .text("output_format", "markdown")
-    // Theo cấu hình anh chọn trên DataLab (2026-11-04): hợp nhất nội dung giữa các trang, tắt chú thích hình,
-    // tắt trích xuất hình; không phân trang, không giữ đầu/chân trang, không trích liên kết, dùng bộ nhớ đệm.
-    .text("mode", "balanced")
-    .text("merge_cross_page", "true")
-    .text("disable_image_captions", "true")
-    .text("disable_image_extraction", "true")
-    .text("paginate", "false")
-    .text("skip_cache", "false")
-    .part("file", reqwest::multipart::Part::bytes(bytes).file_name(name).mime_str(mime).map_err(|error| error.to_string())?);
-  let key = datalab_key()?;
-  let client = reqwest::Client::builder().user_agent(BROWSER_AGENT).build().map_err(|error| error.to_string())?;
-  let response = client.post(DATALAB_URL).header("X-Api-Key", &key).multipart(form).send().await.map_err(|error| error.to_string())?;
-  let status = response.status();
-  let submit: serde_json::Value = response.json().await.unwrap_or_default();
-  if !status.is_success() {
-    let detail = submit["detail"].as_str().unwrap_or("");
-    return Err(format!("DataLab từ chối ({}): {detail}", status.as_u16()));
+  let keys = datalab_keys();
+  if keys.is_empty() {
+    return Err("Chưa có key DataLab. Anh thêm key ở menu Tài khoản › Key DataLab.".into());
   }
+  let client = reqwest::Client::builder().user_agent(BROWSER_AGENT).build().map_err(|error| error.to_string())?;
+  // Thử lần lượt từng key: key hết lượt/hết tiền/không hợp lệ (401, 402, 403, 429) thì chuyển key kế tiếp.
+  let mut submit = serde_json::Value::Null;
+  let mut used = None;
+  let mut errors = Vec::new();
+  for (index, candidate) in keys.iter().enumerate() {
+    let form = form_for(&bytes, &name, mime)?;
+    let response = client.post(DATALAB_URL).header("X-Api-Key", candidate).multipart(form).send().await.map_err(|error| error.to_string())?;
+    let status = response.status();
+    let body: serde_json::Value = response.json().await.unwrap_or_default();
+    if status.is_success() { submit = body; used = Some(candidate.clone()); break; }
+    let detail = body["detail"].as_str().unwrap_or("").to_string();
+    errors.push(format!("key {} ({}): {detail}", index + 1, status.as_u16()));
+    if !matches!(status.as_u16(), 401 | 402 | 403 | 429) { break; }
+  }
+  let key = used.ok_or_else(|| format!("DataLab từ chối mọi key: {}", errors.join("; ")))?;
   let check = submit["request_check_url"].as_str().ok_or("DataLab không trả link theo dõi.")?.to_string();
   let started = std::time::Instant::now();
   loop {
