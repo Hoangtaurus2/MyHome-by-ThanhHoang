@@ -1,7 +1,16 @@
 // Nhật ký phiên bản My Home — mới nhất ở đầu. Mỗi lần thêm/sửa tính năng, ghi thêm vào phiên bản đang phát triển.
-//   status: 'released' (đang thử ở máy), 'dev' (đã lên bản Dev), 'production' (đã phát hành chính thức).
+//   status: 'production' (đang thử ở máy), 'dev' (đã lên bản Dev), 'production' (đã phát hành chính thức).
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
+  {
+    version: '0.5.35',
+    date: '2026-11-05',
+    title: 'Sửa lỗi mở học phần (Admin)',
+    status: 'production',
+    changes: {
+      fixed: ['Admin bấm vào học phần trong Thư viện không mở được danh sách giảng viên/buổi học (lỗi từ nút Soạn bài ở 0.5.30). Sửa xong thì biểu tượng Obsidian ở dãy icon từng bài (app Mac) hiện lại.'],
+    },
+  },
   {
     version: '0.5.34',
     date: '2026-11-05',

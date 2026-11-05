@@ -182,6 +182,7 @@ function sessionResourceStrip(item, { courseId, lecturer, label, editing, publis
 function lessonBuilderButton(item, { courseId, lecturer, label, where, lessonIndex, lessonTitle, slideUrl }) {
   const tip = `Soạn bài · ${where}`;
   const title = lessonTitle || (lessonIndex === 0 ? item.title || '' : '');
+  const links = driveLinks();
   return `<button type="button" class="session-resource is-build is-active" data-lesson-build data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-lecturer-id="${escapeAttribute(lecturer.id)}" data-label="${escapeAttribute(sessionLabel(item))}" data-deck-label="${escapeAttribute(label)}" data-date="${escapeAttribute(item.date || '')}" data-number="${escapeAttribute(String(item.number || ''))}" data-tag="${escapeAttribute(item.tag || '')}" data-tag-number="${escapeAttribute(String(item.tagNumber || ''))}" data-start="${escapeAttribute(item.start || '')}" data-end="${escapeAttribute(item.end || '')}" data-periods="${escapeAttribute(String(item.periods || ''))}" data-title="${escapeAttribute(item.title || '')}" data-lesson-title="${escapeAttribute(title)}" data-slug="${escapeAttribute(lessonSlug(item, lessonIndex))}" data-slide="${escapeAttribute(slideUrl)}" data-lesson-index="${lessonIndex}" data-drive="${escapeAttribute(links[lecturerResourceKey(courseId, lecturer.id, 'sources')] || links[lecturerDriveKey(courseId, lecturer.id)] || '')}" title="${escapeAttribute(tip)}" aria-label="${escapeAttribute(tip)}">${SESSION_ICONS.build}</button>`;
 }
 
