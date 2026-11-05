@@ -30,14 +30,14 @@ const readLocal = (now = new Date()) => {
 };
 
 async function usageRef(uid, kind, now) {
-  const [{ doc }, { db }] = await Promise.all([import('firebase/firestore'), import('../firebase.js')]);
+  const [{ doc }, { db }] = await Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
   return doc(db, 'users', uid, 'trialUsage', docIdFor(kind, now));
 }
 
 // { links, cards } — cards chỉ gồm thẻ đã học thử trong ngày hôm nay.
 export async function loadTrialUsage(uid, now = new Date()) {
   if (!uid) { const { links, cards } = readLocal(now); return { links, cards }; }
-  const { getDoc } = await import('firebase/firestore');
+  const { getDoc } = await import('./firestore-metered.js');
   const [main, today] = await Promise.all(TRIAL_KINDS.map(async kind => getDoc(await usageRef(uid, kind, now))));
   return { links: cleanList(main.data()?.links), cards: cleanList(today.data()?.cards) };
 }
@@ -51,6 +51,6 @@ export async function recordTrialUsage(uid, kind, keys, now = new Date()) {
     try { localStorage.setItem(LOCAL_KEY, JSON.stringify(usage)); } catch { /* trình duyệt chặn lưu */ }
     return;
   }
-  const { arrayUnion, setDoc } = await import('firebase/firestore');
+  const { arrayUnion, setDoc } = await import('./firestore-metered.js');
   await setDoc(await usageRef(uid, kind, now), { [kind]: arrayUnion(...list) }, { merge: true });
 }

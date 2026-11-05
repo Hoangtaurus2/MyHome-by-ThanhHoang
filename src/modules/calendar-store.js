@@ -3,7 +3,8 @@
 //   users/{uid}/timetable/hiu      — lịch riêng HIU của chính tài khoản (chỉ chủ tài khoản và Admin đọc).
 //   users/{uid}/timetable/lessonTitles — tên bài giảng từng buổi do chính tài khoản ghi (tách riêng để cập nhật lịch không xoá mất).
 //   users/{uid}/timetable/starred | custom | deadlines | lessonEdits — buổi có sao, nội dung tự thêm, deadline đã sửa, buổi học đã sửa.
-import { deleteField, doc, onSnapshot, runTransaction, serverTimestamp, setDoc } from 'firebase/firestore';
+import { deleteField, doc, runTransaction, serverTimestamp, setDoc } from './firestore-metered.js';
+import { listenDoc } from './live-listeners.js';
 import { db } from '../firebase.js';
 import { cleanLessonTitle } from './library-link.js';
 
@@ -20,7 +21,7 @@ const MAX_COMMON_EVENTS = 500;
 const cleanEvents = value => (Array.isArray(value) ? value : []).filter(item => item && /^\d{4}-\d{2}-\d{2}$/.test(item.date) && item.title);
 
 export function subscribeCommonEvents(onChange, onError) {
-  return onSnapshot(commonEventsRef(), snapshot => onChange(cleanEvents(snapshot.data()?.events)), onError);
+  return listenDoc(commonEventsRef(), snapshot => onChange(cleanEvents(snapshot.data()?.events)), onError);
 }
 
 export async function addCommonEvent({ date, title }, actorUid) {
@@ -47,7 +48,7 @@ export async function removeCommonEvent(eventId) {
 }
 
 export function subscribePersonalTimetable(uid, onChange, onError) {
-  return onSnapshot(personalTimetableRef(uid), snapshot => onChange(snapshot.exists() ? snapshot.data() : null), onError);
+  return listenDoc(personalTimetableRef(uid), snapshot => onChange(snapshot.exists() ? snapshot.data() : null), onError);
 }
 
 export async function savePersonalTimetable(uid, lessons, scrapedAt = '') {
@@ -55,7 +56,7 @@ export async function savePersonalTimetable(uid, lessons, scrapedAt = '') {
 }
 
 export function subscribeLessonTitles(uid, onChange, onError) {
-  return onSnapshot(lessonTitlesRef(uid), snapshot => onChange({ ...(snapshot.data()?.titles || {}) }), onError);
+  return listenDoc(lessonTitlesRef(uid), snapshot => onChange({ ...(snapshot.data()?.titles || {}) }), onError);
 }
 
 export async function saveLessonTitle(uid, key, title) {
@@ -66,7 +67,7 @@ export async function saveLessonTitle(uid, key, title) {
 
 // Buổi học được đánh dấu sao (ngày quan trọng) của chính tài khoản.
 export function subscribeStarredLessons(uid, onChange, onError) {
-  return onSnapshot(starredRef(uid), snapshot => onChange({ ...(snapshot.data()?.keys || {}) }), onError);
+  return listenDoc(starredRef(uid), snapshot => onChange({ ...(snapshot.data()?.keys || {}) }), onError);
 }
 
 export async function setLessonStarred(uid, key, starred) {
@@ -88,7 +89,7 @@ const cleanCustomItem = item => ({
 });
 
 export function subscribeCustomItems(uid, onChange, onError) {
-  return onSnapshot(customItemsRef(uid), snapshot => onChange((Array.isArray(snapshot.data()?.items) ? snapshot.data().items : []).map(item => ({ ...item, custom: true }))), onError);
+  return listenDoc(customItemsRef(uid), snapshot => onChange((Array.isArray(snapshot.data()?.items) ? snapshot.data().items : []).map(item => ({ ...item, custom: true }))), onError);
 }
 
 export async function saveCustomItem(uid, item) {
@@ -112,7 +113,7 @@ export async function removeCustomItem(uid, id) {
 
 // Deadline đã sửa/xoá: edits[key] = { title, note, hidden }.
 export function subscribeDeadlineEdits(uid, onChange, onError) {
-  return onSnapshot(deadlineEditsRef(uid), snapshot => onChange({ ...(snapshot.data()?.edits || {}) }), onError);
+  return listenDoc(deadlineEditsRef(uid), snapshot => onChange({ ...(snapshot.data()?.edits || {}) }), onError);
 }
 
 export async function saveDeadlineEdit(uid, key, edit) {
@@ -122,7 +123,7 @@ export async function saveDeadlineEdit(uid, key, edit) {
 
 // Buổi học anh tự sửa (xem applyLessonEdits): edits[key] = { base, value, hidden, detached }; null = bỏ bản sửa, về lịch HIU.
 export function subscribeLessonEdits(uid, onChange, onError) {
-  return onSnapshot(lessonEditsRef(uid), snapshot => onChange({ ...(snapshot.data()?.edits || {}) }), onError);
+  return listenDoc(lessonEditsRef(uid), snapshot => onChange({ ...(snapshot.data()?.edits || {}) }), onError);
 }
 
 export async function saveLessonEdit(uid, key, edit) {

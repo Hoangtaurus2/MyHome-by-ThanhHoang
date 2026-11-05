@@ -1,4 +1,4 @@
-import { collection, getDocs, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, getDocs, onSnapshot, query, where } from './firestore-metered.js';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../firebase.js';
 import { escapeHtml } from './access-policy.js';

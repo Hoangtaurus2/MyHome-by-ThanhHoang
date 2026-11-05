@@ -1,4 +1,5 @@
-import { doc, onSnapshot, runTransaction } from 'firebase/firestore';
+import { doc, runTransaction } from './firestore-metered.js';
+import { listenDoc } from './live-listeners.js';
 import { db } from '../firebase.js';
 import { canUseLibraryResource, filterPublicDriveLinks, splitLibraryLinks } from './library-resource-access.js';
 
@@ -53,14 +54,14 @@ function writeSplitLibrary(transaction, full) {
 }
 
 export function subscribeSharedLibrary(role, onChange, onError) {
-  if (role === 'guest') return onSnapshot(publicLibraryRef(), snapshot => onChange(readLibrary(snapshot)), onError);
-  if (!canUseLibraryResource(role, 'audio')) return onSnapshot(privateLibraryRef(), snapshot => onChange(readLibrary(snapshot)), onError);
+  if (role === 'guest') return listenDoc(publicLibraryRef(), snapshot => onChange(readLibrary(snapshot)), onError);
+  if (!canUseLibraryResource(role, 'audio')) return listenDoc(privateLibraryRef(), snapshot => onChange(readLibrary(snapshot)), onError);
   let privatePart = null;
   let memberPart = null;
   // Chỉ báo khi đã có đủ cả hai phần, để không hiện thiếu link Audio/Docs/Anki trong chốc lát.
   const emit = () => { if (privatePart && memberPart) onChange(mergeLibraries(privatePart, memberPart)); };
-  const stopPrivate = onSnapshot(privateLibraryRef(), snapshot => { privatePart = readLibrary(snapshot); emit(); }, onError);
-  const stopMember = onSnapshot(memberLibraryRef(), snapshot => { memberPart = readLibrary(snapshot); emit(); }, onError);
+  const stopPrivate = listenDoc(privateLibraryRef(), snapshot => { privatePart = readLibrary(snapshot); emit(); }, onError);
+  const stopMember = listenDoc(memberLibraryRef(), snapshot => { memberPart = readLibrary(snapshot); emit(); }, onError);
   return () => { stopPrivate(); stopMember(); };
 }
 

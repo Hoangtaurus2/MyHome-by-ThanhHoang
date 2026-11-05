@@ -9,6 +9,7 @@ import {
   STATUSES,
   TITLE_CODES
 } from './access-policy.js';
+import { adminReadsMarkup, buildReadRows } from './read-usage-view.js';
 
 const ALL = 'all';
 const titleLabels = {
@@ -86,6 +87,7 @@ export function renderAdminUsers() {
     <div class="page-heading"><div><span class="eyebrow">Quản trị</span><h1>Người dùng</h1><p>Quản lý hồ sơ và quyền truy cập. Nhật ký kiểm toán bất biến và tổng hợp usage đang chờ Cloud Functions.</p></div></div>
     <aside class="admin-backend-notice" role="status">Audit/usage backend đang chờ Cloud Functions. Giai đoạn local này chỉ cập nhật trực tiếp các trường hồ sơ được hiển thị.</aside>
     <section class="admin-summary" data-admin-summary aria-live="polite">Đang tải tổng quan…</section>
+    <section class="admin-read-usage" data-admin-reads aria-live="polite"><h2>Theo dõi lượt đọc</h2><p class="admin-muted">Đang tải…</p></section>
     <section class="admin-workspace">
       <div class="admin-list-panel"><div class="admin-filter-bar">
         <label>Tìm kiếm<input type="search" data-admin-filter="query" placeholder="Tên, email, chức danh"></label>
@@ -102,6 +104,9 @@ export function mountAdminUsers(root) {
   let users = [];
   let grants = [];
   let usageByUid = {};
+  let readsByUid = {};
+  let openReadUid = '';
+  const readsRoot = root.querySelector('[data-admin-reads]');
   let selectedUid = null;
   const filters = { query: '', role: ALL, status: ALL, accountType: ALL };
   let actor = null;
@@ -117,25 +122,29 @@ export function mountAdminUsers(root) {
     const visible = filterAdminUsers(users, filters);
     const counts = summarizeAdminUsers(users);
     summary.innerHTML = summaryMarkup(counts);
+    if (readsRoot) readsRoot.innerHTML = adminReadsMarkup(buildReadRows(readsByUid, users), openReadUid);
     list.innerHTML = visible.length ? visible.map(user => userRowMarkup(user, selectedUid === user.uid)).join('') : '<p class="admin-empty">Không có tài khoản phù hợp.</p>';
     const selected = users.find(user => user.uid === selectedUid);
     detail.innerHTML = selected ? detailMarkup(selected, grants.filter(grant => grant.uid === selected.uid), usageByUid[selected.uid]) : '<p class="admin-empty">Chọn một tài khoản để xem hồ sơ, quyền và usage.</p>';
   };
 
   const unsubs = [];
-  Promise.all([import('firebase/firestore'), import('../firebase.js'), import('./auth.js')]).then(([api, firebase, auth]) => {
+  Promise.all([import('./firestore-metered.js'), import('../firebase.js'), import('./auth.js'), import('./live-listeners.js')]).then(([api, firebase, auth, live]) => {
     if (!active) return;
     firestore = api; database = firebase.db; actor = auth.getSession();
     unsubs.push(
-      firestore.onSnapshot(firestore.collection(database, 'users'), snapshot => { users = snapshot.docs.map(item => normalizeProfile(item.data())).sort((a, b) => (a.email || '').localeCompare(b.email || '')); if (!selectedUid && users[0]) selectedUid = users[0].uid; render(); }, () => { if (active) list.textContent = 'Không thể tải danh sách người dùng.'; }),
-      firestore.onSnapshot(firestore.collection(database, 'accessGrants'), snapshot => { grants = snapshot.docs.map(item => ({ id: item.id, ...item.data() })); render(); }, () => { grants = []; render(); }),
-      firestore.onSnapshot(firestore.collection(database, 'userUsage'), snapshot => { usageByUid = Object.fromEntries(snapshot.docs.map(item => [item.id, item.data()])); render(); }, () => { usageByUid = {}; render(); })
+      live.listenQuery('users', firestore.collection(database, 'users'), snapshot => { users = snapshot.docs.map(item => normalizeProfile(item.data())).sort((a, b) => (a.email || '').localeCompare(b.email || '')); if (!selectedUid && users[0]) selectedUid = users[0].uid; render(); }, () => { if (active) list.textContent = 'Không thể tải danh sách người dùng.'; }),
+      live.listenQuery('accessGrants', firestore.collection(database, 'accessGrants'), snapshot => { grants = snapshot.docs.map(item => ({ id: item.id, ...item.data() })); render(); }, () => { grants = []; render(); }),
+      live.listenQuery('userUsage', firestore.collection(database, 'userUsage'), snapshot => { usageByUid = Object.fromEntries(snapshot.docs.map(item => [item.id, item.data()])); render(); }, () => { usageByUid = {}; render(); }),
+      live.listenQuery('readUsage', firestore.collection(database, 'readUsage'), snapshot => { readsByUid = Object.fromEntries(snapshot.docs.map(item => [item.id, item.data()])); render(); }, () => { readsByUid = {}; render(); })
     );
   });
 
   root.addEventListener('input', event => { if (event.target.matches('[data-admin-filter="query"]')) { filters.query = event.target.value; render(); } });
   root.addEventListener('change', event => { if (event.target.matches('[data-admin-filter]')) { filters[event.target.dataset.adminFilter] = event.target.value; render(); } });
   root.addEventListener('click', event => {
+    const readRow = event.target.closest('[data-read-user]');
+    if (readRow) { openReadUid = openReadUid === readRow.dataset.readUser ? '' : readRow.dataset.readUser; render(); return; }
     const row = event.target.closest('[data-admin-user-id]');
     if (row) { selectedUid = row.dataset.adminUserId; render(); return; }
     const edit = event.target.closest('[data-admin-edit-user]');

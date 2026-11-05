@@ -2,7 +2,7 @@
 // sự kiện lịch chung, danh sách buổi học, bộ thẻ Anki (kèm ảnh), và của tài khoản Member thử nghiệm: lịch HIU, tên bài giảng,
 // buổi có sao, nội dung tự thêm, deadline đã sửa, buổi học đã sửa, ghi chú, tiến độ và lịch học Anki; ghi chú của Admin.
 // Khôi phục = gộp vào dữ liệu đang có, không xoá gì.
-import { collection, doc, getDoc, getDocs, runTransaction, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, runTransaction, serverTimestamp, setDoc } from './firestore-metered.js';
 import { db, firebaseProjectId } from '../firebase.js';
 import { updateDriveLinks, updateLecturerProfiles } from './cloud-store.js';
 import { findAdminMemberUid } from './lesson-plans.js';

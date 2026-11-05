@@ -1,4 +1,4 @@
-import { doc, getDoc, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, runTransaction, serverTimestamp } from './firestore-metered.js';
 import { db } from '../firebase.js';
 import { createProfileFromGoogleUser } from './access-policy.js';
 

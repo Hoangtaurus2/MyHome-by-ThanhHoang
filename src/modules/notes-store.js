@@ -1,7 +1,8 @@
 // Ghi chú ở Phòng khách: mỗi ghi chú một thẻ riêng.
 //   Có tài khoản: users/{uid}/notes/list { items: [{ id, text, createdAt, updatedAt }] } (theo tài khoản, có trong sao lưu).
 //   Không có tài khoản (Guest): lưu trong trình duyệt.
-import { doc, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { doc, runTransaction, serverTimestamp } from './firestore-metered.js';
+import { listenDoc } from './live-listeners.js';
 import { db } from '../firebase.js';
 import { cleanNotes, upsertNote } from './notes-data.js';
 
@@ -28,7 +29,7 @@ export function subscribeNotes(uid, onChange, onError) {
     return () => {};
   }
   if (legacy) saveNote(uid, { text: legacy }).catch(() => {});
-  return onSnapshot(notesRef(uid), snapshot => onChange(cleanNotes(snapshot.data()?.items)), onError);
+  return listenDoc(notesRef(uid), snapshot => onChange(cleanNotes(snapshot.data()?.items)), onError);
 }
 
 async function updateNotes(uid, change) {

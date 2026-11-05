@@ -2,6 +2,9 @@ import './styles.css';
 import { icon } from './components/icons.js';
 import { db as rootDb, isDevelopment, isLocalEmulator, onAppCheckFailure } from './firebase.js';
 import { renderLivingRoom, mountLivingRoom } from './modules/living-room.js';
+import { closeAllListeners } from './modules/live-listeners.js';
+import { flushReads, watchOwnUsage } from './modules/read-meter.js';
+import { updateReadMeter } from './modules/read-usage-view.js';
 import {
   endSession,
   getRootAccount,
@@ -128,13 +131,15 @@ function renderApp() {
   // Thanh đầu trang chỉ còn 4 tab, luôn nằm trên cùng (cả máy tính lẫn điện thoại); tab Tài khoản mở cài đặt tài khoản.
   const accountTab = guestVisit
     ? `<button type="button" data-guest-login>${icon('user', 19)}<span>Đăng nhập</span></button>`
-    : `<button type="button" data-account-toggle aria-label="Tài khoản ${safeName}" aria-expanded="false">${icon('user', 19)}<span>Tài khoản</span></button>`;
-  const accountPopover = guestVisit ? '' : `<div class="account-popover" data-account-popover hidden><div class="account-heading"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div></div>${accountTypeSwitcher}${renderAppInfo()}${managedAccounts}${parentAction}${adminAction}${backupAction}${obsidianAction}${submissionAction}<button type="button" data-logout>Rời nhà</button></div>`;
+    : `<button type="button" data-account-toggle aria-label="Tài khoản ${safeName}" aria-expanded="false">${icon('user', 19)}<span>Tài khoản</span></button>${account && !guestSession ? '<span class="read-meter" data-read-meter title="Lượt đọc Firebase hôm nay (ước tính, đã cộng 20%)" hidden></span>' : ''}`;
+  const accountPopover = guestVisit ? '' : `<div class="account-popover" data-account-popover hidden><div class="account-heading"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div></div>${accountTypeSwitcher}${renderAppInfo()}${account && !guestSession ? '<section class="read-usage" data-read-meter-detail hidden></section>' : ''}${managedAccounts}${parentAction}${adminAction}${backupAction}${obsidianAction}${submissionAction}<button type="button" data-logout>Rời nhà</button></div>`;
   const searchHint = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Tra cứu (⌘K)' : 'Tra cứu (Ctrl+K)';
   const searchTab = `<button type="button" data-vault-search title="${searchHint}" aria-label="${searchHint}">${icon('search', 19)}<span>Tra cứu</span></button>`;
   app.innerHTML = `<header class="app-header">
     <nav aria-label="Điều hướng chính">${Object.entries(baseRoutes).map(([key, route]) => `<button data-route="${key}">${icon(route.icon, 19)}<span>${route.label}</span></button>`).join('')}${searchTab}${accountTab}</nav>${accountPopover}
   </header><main id="page-root"></main>`;
+  watchOwnUsage(account && !guestSession ? account.uid : '');
+  updateReadMeter();
   const pageRoot = document.querySelector('#page-root');
   const navigate = async (routeKey, updateHash = true) => {
     const key = routes[routeKey] ? routeKey : 'living-room'; const route = routes[key];
@@ -250,7 +255,10 @@ window.addEventListener(CURRICULUM_EVENT, () => {
   if (route === 'library' || route === 'study-room') renderApp();
 });
 let curriculumSeedChecked = false;
+let listenerOwner = account?.uid || '';
 onSessionChanged(nextAccount => {
+  // Đổi tài khoản / đăng xuất: đóng các kênh dữ liệu của tài khoản cũ (kênh giữ suốt phiên, xem live-listeners.js).
+  if ((nextAccount?.uid || '') !== listenerOwner) { flushReads(); closeAllListeners(); listenerOwner = nextAccount?.uid || ''; }
   account = nextAccount;
   renderApp();
   if (!curriculumSeedChecked && account?.role === 'admin' && account.status === 'active' && !hasParentSession()) {

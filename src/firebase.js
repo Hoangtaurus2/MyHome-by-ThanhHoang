@@ -63,6 +63,8 @@ export function onAppCheckFailure(callback) {
   if (rootAppCheck) onTokenChanged(rootAppCheck, () => {}, callback);
 }
 
+// Kết nối gốc (tài khoản đăng nhập thật), không đổi theo tài khoản con.
+export const rootFirestore = sessionStack[0].db;
 export let auth = sessionStack[0].auth;
 export let db = sessionStack[0].db;
 export let functions = sessionStack[0].functions;

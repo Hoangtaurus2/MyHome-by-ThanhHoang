@@ -3,6 +3,16 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.32',
+    date: '2026-11-05',
+    title: 'Tiết kiệm lượt đọc Firebase và đếm lượt đọc từng tài khoản',
+    status: 'production',
+    changes: {
+      improved: ['Dữ liệu chỉ tải một lần khi mở app: chuyển trang, mở lại Quản trị hay bấm ⌘K không đọc lại Firebase. Phòng học (Admin/Mod) chỉ kiểm tra bản xem trước của bộ thẻ vừa đổi.'],
+      added: ['Đếm lượt đọc Firebase (ước tính, cộng 20% chi phí phát sinh): số hôm nay cạnh nút Tài khoản, từng ngày trong tháng và tổng các tháng trước trong menu Tài khoản; trang Quản trị có mục Theo dõi lượt đọc của mọi tài khoản.'],
+    },
+  },
+  {
     version: '0.5.31',
     date: '2026-11-04',
     title: 'Thư mục Obsidian bắt đầu từ thư mục gốc như Drive',

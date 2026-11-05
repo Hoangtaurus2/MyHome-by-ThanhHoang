@@ -2,7 +2,7 @@
 //   - Ai cũng đọc được; chỉ Admin ghi (Firestore Rules).
 //   - libraryData là mảng dùng chung cho Thư viện/Phòng học; được cập nhật tại chỗ khi database thay đổi.
 //   - Lần đầu Admin mở web ở một môi trường chưa có dữ liệu, web tự chép dữ liệu khởi tạo trong code lên database.
-import { doc, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { doc, onSnapshot, runTransaction, serverTimestamp } from './firestore-metered.js';
 import { libraryData as bundledCurriculum } from '../data/mock-data.js';
 import { withDatedStatus } from './semester-calendar.js';
 

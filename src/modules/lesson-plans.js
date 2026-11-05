@@ -3,7 +3,8 @@
 //   shared/lessonPlans      — bản đã Đăng công khai, ai cũng đọc được (kể cả Guest), chỉ Admin ghi.
 //   shared/lessonTagProposals — Mod đề xuất đổi tag buổi học, chờ Admin duyệt (Admin/Mod đọc/ghi).
 // Ngày các buổi lấy từ lịch HIU của tài khoản thử nghiệm Member thuộc Admin.
-import { collection, deleteField, doc, getDocs, onSnapshot, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteField, doc, getDocs, query, serverTimestamp, setDoc, where, writeBatch } from './firestore-metered.js';
+import { listenDoc } from './live-listeners.js';
 import { db } from '../firebase.js';
 import { cleanLessonTitle, isSessionTag } from './library-link.js';
 
@@ -14,11 +15,11 @@ export const planKey = (courseId, lecturerId) => `${courseId}:${lecturerId}`;
 const cleanTitle = cleanLessonTitle;
 
 export function subscribePublicPlans(onChange, onError) {
-  return onSnapshot(publicPlansRef(), snapshot => onChange({ ...(snapshot.data()?.plans || {}) }), onError);
+  return listenDoc(publicPlansRef(), snapshot => onChange({ ...(snapshot.data()?.plans || {}) }), onError);
 }
 
 export function subscribeAdminPlans(onChange, onError) {
-  return onSnapshot(adminPlansRef(), snapshot => onChange({ ...(snapshot.data()?.plans || {}) }), onError);
+  return listenDoc(adminPlansRef(), snapshot => onChange({ ...(snapshot.data()?.plans || {}) }), onError);
 }
 
 export async function saveAdminPlanTitle(key, sessionKey, title) {
@@ -36,7 +37,7 @@ export async function saveAdminPlanTag(key, sessionKey, tag) {
 
 // Đề xuất đổi tag của Mod: chưa đổi gì cho tới khi Admin duyệt.
 export function subscribeTagProposals(onChange, onError) {
-  return onSnapshot(tagProposalsRef(), snapshot => onChange({ ...(snapshot.data()?.plans || {}) }), onError);
+  return listenDoc(tagProposalsRef(), snapshot => onChange({ ...(snapshot.data()?.plans || {}) }), onError);
 }
 
 export async function proposeSessionTag(key, sessionKey, tag, { uid = '', name = '' } = {}) {

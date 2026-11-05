@@ -1191,3 +1191,25 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lecturer-session-text[data-title-edit]:hover { background: #f4f5ef; }
 .session-resource.is-obsidian:disabled { opacity: .6; cursor: progress; }
 .lesson-heading-links { display: flex; gap: 8px; margin: 8px 0 0; }
+
+/* Lượt đọc Firebase */
+.app-header nav .read-meter { padding: 0 10px 0 2px; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.read-usage { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+.read-usage > small { color: var(--muted); font-size: 12px; }
+.read-usage-totals { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0; }
+.read-usage-totals dt { color: var(--muted); }
+.read-usage-totals dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.read-usage details summary, .read-usage-row-detail details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.read-usage-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 2px 12px; font-size: 13px; }
+.read-usage-list li { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+.admin-read-usage { margin: 16px 0; }
+.admin-read-usage h2 { font-size: 18px; margin: 0 0 4px; }
+.read-usage-table-wrap { overflow-x: auto; }
+.read-usage-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.read-usage-table th, .read-usage-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.read-usage-table th:first-child, .read-usage-table td:first-child, .read-usage-table th:nth-child(2), .read-usage-table td:nth-child(2) { text-align: left; }
+.read-usage-table td small { display: block; color: var(--muted); font-size: 12px; }
+.read-usage-table tr[data-read-user] { cursor: pointer; }
+.read-usage-table tr[data-read-user]:hover, .read-usage-table tr.is-open { background: rgba(174, 98, 72, .06); }
+.read-usage-row-detail td { text-align: left; }
+@media (max-width: 640px) { .app-header nav .read-meter { display: none; } }

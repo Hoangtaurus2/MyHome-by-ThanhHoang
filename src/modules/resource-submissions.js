@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where } from './firestore-metered.js';
 import { db } from '../firebase.js';
 import { canContributeResources, escapeHtml, grantApplies, hasActivePermission } from './access-policy.js';
 import { getSession } from './auth.js';

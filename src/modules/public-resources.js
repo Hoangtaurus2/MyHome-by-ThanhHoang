@@ -1,4 +1,4 @@
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, getDocs, query, where } from './firestore-metered.js';
 import { db } from '../firebase.js';
 import { escapeHtml } from './access-policy.js';
 

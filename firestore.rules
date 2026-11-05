@@ -261,6 +261,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Lượt đọc ước tính do app tự đếm (read-meter.js): chủ tài khoản hoặc Admin (ghi giùm tài khoản con) cộng dồn.
+    match /readUsage/{uid} {
+      allow read: if isAdmin() || ownsActiveProfile(uid);
+      allow create, update: if (ownsActiveProfile(uid) || isAdmin())
+        && request.resource.data.keys().hasOnly(['days', 'months', 'updatedAt']);
+    }
+
     match /userUsage/{uid} {
       allow read: if isAdmin() || ownsActiveProfile(uid);
       allow write: if false;

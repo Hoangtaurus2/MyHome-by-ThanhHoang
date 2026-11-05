@@ -9,7 +9,8 @@
 //   ankiDeckHistory/{deckId}__v{n}      — bản bộ thẻ trước mỗi lần sửa (chỉ thêm, không sửa/xoá), Admin xem và khôi phục
 //   ankiPreviews/{deckId}               — 10 câu đầu của bộ thẻ đã đăng cho Guest học thử (ghi cùng lúc với bộ thẻ)
 // Bộ thẻ và ảnh được nhớ trên máy (anki-cache.js): chỉ tải lại khi Admin/Mod sửa.
-import { collection, deleteField, doc, getDoc, getDocs, increment, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteField, doc, getDoc, getDocs, increment, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from './firestore-metered.js';
+import { listenDoc, listenQuery, sharedSnapshot } from './live-listeners.js';
 import { db, firebaseProjectId } from '../firebase.js';
 import { cacheGet, cacheSet } from './anki-cache.js';
 import { DEFAULT_TEMPLATES, PREVIEW_ITEMS, cleanTemplates, deckItemIds, deckPreview, isPreviewRole, newId, normalizeCard } from './anki-cards.js';
@@ -29,11 +30,13 @@ const previewDoc = (info, cards) => {
 const cacheKey = (kind, id) => `${kind}:${firebaseProjectId || 'local'}:${id}`;
 
 export function subscribeAnkiIndex(onChange, onError) {
-  return onSnapshot(indexRef(), snapshot => onChange({ ...(snapshot.data()?.decks || {}) }), onError);
+  return listenDoc(indexRef(), snapshot => onChange({ ...(snapshot.data()?.decks || {}) }), onError);
 }
 
 export async function loadAnkiIndex() {
-  return { ...((await getDoc(indexRef())).data()?.decks || {}) };
+  // Phòng học / Thư viện đang nghe mục lục thì dùng luôn bản đó, không đọc lại.
+  const snapshot = sharedSnapshot(indexRef()) || await getDoc(indexRef());
+  return { ...(snapshot.data()?.decks || {}) };
 }
 
 const cleanDeck = (deckId, data) => ({ ...data, id: deckId, cards: (data?.cards || []).map(normalizeCard) });
@@ -105,12 +108,18 @@ export async function loadSearchDecks(role) {
 }
 
 // Admin/Mod: bộ thẻ có từ trước (hoặc khôi phục từ file sao lưu) chưa có bản xem trước đúng phiên bản thì tạo lại.
+//   Chỉ kiểm tra bộ thẻ đổi phiên bản kể từ lần kiểm tra trước (nhớ trên máy), nên thường tốn 0 lượt đọc.
+const previewMark = meta => `${Number(meta?.version) || 0}|${meta?.status || ''}|${PREVIEW_ITEMS}`;
 export async function syncPreviews(index) {
   for (const [deckId, meta] of Object.entries(index || {})) {
+    const key = cacheKey('previewSync', deckId);
+    if ((await cacheGet(key)) === previewMark(meta)) continue;
     const preview = await getDoc(previewRef(deckId));
-    if (preview.exists() && preview.data().version === meta.version && preview.data().status === meta.status && preview.data().size === PREVIEW_ITEMS) continue;
-    const deck = await loadDeckForEdit(deckId);
-    if (deck) await setDoc(previewRef(deckId), previewDoc({ ...deck, version: Number(deck.version) || 0, status: deck.status === 'published' ? 'published' : 'draft' }, deck.cards));
+    if (!(preview.exists() && preview.data().version === meta.version && preview.data().status === meta.status && preview.data().size === PREVIEW_ITEMS)) {
+      const deck = await loadDeckForEdit(deckId);
+      if (deck) await setDoc(previewRef(deckId), previewDoc({ ...deck, version: Number(deck.version) || 0, status: deck.status === 'published' ? 'published' : 'draft' }, deck.cards));
+    }
+    await cacheSet(key, previewMark(meta));
   }
 }
 
@@ -236,7 +245,7 @@ export async function proposeCardEdit({ uid, name, deckId, base, card }) {
 }
 
 export function subscribePendingProposals(onChange, onError) {
-  return onSnapshot(query(collection(db, 'ankiCardProposals'), where('status', '==', 'pending')), snapshot => onChange(snapshot.docs.map(item => ({ id: item.id, ...item.data() }))), onError);
+  return listenQuery('ankiCardProposals:pending', query(collection(db, 'ankiCardProposals'), where('status', '==', 'pending')), snapshot => onChange(snapshot.docs.map(item => ({ id: item.id, ...item.data() }))), onError);
 }
 
 // Admin/Mod sửa thẳng một thẻ trong bộ thẻ (tăng phiên bản, cập nhật mục lục).
