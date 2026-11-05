@@ -170,11 +170,11 @@ function sessionResourceStrip(item, { courseId, lecturer, label, editing, publis
     const tip = `${name} · ${where}`;
     const key = sessionResourceKey(courseId, lecturer.id, item, resource, lessonIndex);
     if (resource === 'anki' && canStudyAnki(role)) return ankiSessionButton({ ...item, title: lessonTitle || (lessonIndex === 0 ? item.title || publishedTitles[item.key] || '' : '') }, { courseId, lecturer, label, role, tone, tip, iconMarkup, legacyUrl: links[key] || '', key, lessonIndex });
-    if (!canUseLibraryResource(role, resource)) return `<button type="button" class="session-resource ${tone} is-locked${hasLink(key) ? ' is-linked' : ''}" data-session-denied title="${tip}" aria-label="${tip}: chỉ hỗ trợ cho Member">${iconMarkup}</button>`;
+    if (!canUseLibraryResource(role, resource)) return `<button type="button" class="session-resource ${tone} is-locked${hasLink(key) ? ' is-linked' : ''}" data-session-denied title="${name}" aria-label="${tip}: chỉ hỗ trợ cho Member">${iconMarkup}</button>`;
     const url = links[key] || '';
-    if (admin && (editing || !url)) return `<button type="button" class="session-resource ${tone} ${url ? 'is-active' : 'is-empty'}" data-session-link="${escapeAttribute(key)}" data-session-link-url="${escapeAttribute(url)}" data-resource-label="${escapeAttribute(`${label} · ${where}${lessonTitle ? ` · ${lessonTitle}` : ''} · ${name}`)}" title="${url ? 'Sửa' : 'Thêm'} link ${tip}" aria-label="${url ? 'Sửa' : 'Thêm'} link ${tip}">${iconMarkup}</button>`;
-    if (url) return `<a class="session-resource ${tone} is-active" href="${escapeAttribute(url)}" data-trial-link="${escapeAttribute(key)}" target="_blank" rel="noopener noreferrer" title="Mở ${tip}" aria-label="Mở ${tip}">${iconMarkup}</a>`;
-    return `<span class="session-resource ${tone} is-disabled" title="${tip}: chưa có dữ liệu" aria-disabled="true">${iconMarkup}</span>`;
+    if (admin && (editing || !url)) return `<button type="button" class="session-resource ${tone} ${url ? 'is-active' : 'is-empty'}" data-session-link="${escapeAttribute(key)}" data-session-link-url="${escapeAttribute(url)}" data-resource-label="${escapeAttribute(`${label} · ${where}${lessonTitle ? ` · ${lessonTitle}` : ''} · ${name}`)}" title="${name}" aria-label="${url ? 'Sửa' : 'Thêm'} link ${tip}">${iconMarkup}</button>`;
+    if (url) return `<a class="session-resource ${tone} is-active" href="${escapeAttribute(url)}" data-trial-link="${escapeAttribute(key)}" target="_blank" rel="noopener noreferrer" title="${name}" aria-label="Mở ${tip}">${iconMarkup}</a>`;
+    return `<span class="session-resource ${tone} is-disabled" title="${name}" aria-label="${tip}: chưa có dữ liệu" aria-disabled="true">${iconMarkup}</span>`;
   }
 }
 
@@ -183,7 +183,7 @@ function lessonBuilderButton(item, { courseId, lecturer, label, where, lessonInd
   const tip = `Soạn bài · ${where}`;
   const title = lessonTitle || (lessonIndex === 0 ? item.title || '' : '');
   const links = driveLinks();
-  return `<button type="button" class="session-resource is-build is-active" data-lesson-build data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-lecturer-id="${escapeAttribute(lecturer.id)}" data-label="${escapeAttribute(sessionLabel(item))}" data-deck-label="${escapeAttribute(label)}" data-date="${escapeAttribute(item.date || '')}" data-number="${escapeAttribute(String(item.number || ''))}" data-tag="${escapeAttribute(item.tag || '')}" data-tag-number="${escapeAttribute(String(item.tagNumber || ''))}" data-start="${escapeAttribute(item.start || '')}" data-end="${escapeAttribute(item.end || '')}" data-periods="${escapeAttribute(String(item.periods || ''))}" data-title="${escapeAttribute(item.title || '')}" data-lesson-title="${escapeAttribute(title)}" data-slug="${escapeAttribute(lessonSlug(item, lessonIndex))}" data-slide="${escapeAttribute(slideUrl)}" data-lesson-index="${lessonIndex}" data-drive="${escapeAttribute(links[lecturerResourceKey(courseId, lecturer.id, 'sources')] || links[lecturerDriveKey(courseId, lecturer.id)] || '')}" title="${escapeAttribute(tip)}" aria-label="${escapeAttribute(tip)}">${SESSION_ICONS.build}</button>`;
+  return `<button type="button" class="session-resource is-build is-active" data-lesson-build data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-lecturer-id="${escapeAttribute(lecturer.id)}" data-label="${escapeAttribute(sessionLabel(item))}" data-deck-label="${escapeAttribute(label)}" data-date="${escapeAttribute(item.date || '')}" data-number="${escapeAttribute(String(item.number || ''))}" data-tag="${escapeAttribute(item.tag || '')}" data-tag-number="${escapeAttribute(String(item.tagNumber || ''))}" data-start="${escapeAttribute(item.start || '')}" data-end="${escapeAttribute(item.end || '')}" data-periods="${escapeAttribute(String(item.periods || ''))}" data-title="${escapeAttribute(item.title || '')}" data-lesson-title="${escapeAttribute(title)}" data-slug="${escapeAttribute(lessonSlug(item, lessonIndex))}" data-slide="${escapeAttribute(slideUrl)}" data-lesson-index="${lessonIndex}" data-drive="${escapeAttribute(links[lecturerResourceKey(courseId, lecturer.id, 'sources')] || links[lecturerDriveKey(courseId, lecturer.id)] || '')}" title="Soạn" aria-label="${escapeAttribute(tip)}">${SESSION_ICONS.build}</button>`;
 }
 
 // Nút Anki của một bài: Admin/Mod mở trình soạn bộ thẻ; Member mở Phòng học để học bộ thẻ đã đăng.
@@ -194,16 +194,16 @@ function ankiSessionButton(item, { courseId, lecturer, label, role, tone, tip, i
   if (canEditAnki(role)) {
     const state = meta?.cards ? (meta.status === 'published' ? 'is-active' : 'is-active is-draft') : 'is-empty';
     const action = meta?.cards ? `Soạn bộ thẻ ${tip} (${meta.cards} thẻ${meta.status === 'published' ? '' : ', nháp'})` : `Tạo bộ thẻ ${tip}`;
-    return `<button type="button" class="session-resource ${tone} ${state}" data-anki-edit="${escapeAttribute(deckId)}" data-anki-course="${escapeAttribute(courseId)}" data-anki-lecturer="${escapeAttribute(lecturer.id)}" data-anki-slug="${escapeAttribute(slug)}" data-anki-number="${escapeAttribute(String(item.number || ''))}" data-anki-date="${escapeAttribute(item.date || '')}" data-anki-title="${escapeAttribute(item.title || '')}" data-anki-label="${escapeAttribute(label)}" data-anki-legacy="${escapeAttribute(legacyUrl)}" title="${escapeAttribute(action)}" aria-label="${escapeAttribute(action)}">${iconMarkup}</button>`;
+    return `<button type="button" class="session-resource ${tone} ${state}" data-anki-edit="${escapeAttribute(deckId)}" data-anki-course="${escapeAttribute(courseId)}" data-anki-lecturer="${escapeAttribute(lecturer.id)}" data-anki-slug="${escapeAttribute(slug)}" data-anki-number="${escapeAttribute(String(item.number || ''))}" data-anki-date="${escapeAttribute(item.date || '')}" data-anki-title="${escapeAttribute(item.title || '')}" data-anki-label="${escapeAttribute(label)}" data-anki-legacy="${escapeAttribute(legacyUrl)}" title="Anki" aria-label="${escapeAttribute(action)}">${iconMarkup}</button>`;
   }
-  if (ankiDeckReady(meta, role)) return `<button type="button" class="session-resource ${tone} is-active" data-anki-study="${escapeAttribute(studyNodeForDeck(deckId))}" title="Học ${tip} (${meta.cards} thẻ)" aria-label="Học ${tip}">${iconMarkup}</button>`;
-  if (legacyUrl) return `<a class="session-resource ${tone} is-active" href="${escapeAttribute(legacyUrl)}" data-trial-link="${escapeAttribute(key)}" target="_blank" rel="noopener noreferrer" title="Mở ${tip}" aria-label="Mở ${tip}">${iconMarkup}</a>`;
-  return `<span class="session-resource ${tone} is-disabled" title="${tip}: chưa có thẻ" aria-disabled="true">${iconMarkup}</span>`;
+  if (ankiDeckReady(meta, role)) return `<button type="button" class="session-resource ${tone} is-active" data-anki-study="${escapeAttribute(studyNodeForDeck(deckId))}" title="Anki" aria-label="Học ${tip}">${iconMarkup}</button>`;
+  if (legacyUrl) return `<a class="session-resource ${tone} is-active" href="${escapeAttribute(legacyUrl)}" data-trial-link="${escapeAttribute(key)}" target="_blank" rel="noopener noreferrer" title="Anki" aria-label="Mở ${tip}">${iconMarkup}</a>`;
+  return `<span class="session-resource ${tone} is-disabled" title="Anki" aria-label="${tip}: chưa có thẻ" aria-disabled="true">${iconMarkup}</span>`;
 }
 
 // Chỉ Admin trong app Mac: mở (hoặc tạo) ghi chú của buổi trong kho Obsidian. Nằm trong dãy biểu tượng, bên trái Doc.
 const obsidianSessionButton = (item, { courseId, lecturer }) => isAdmin() && isTauriApp()
-  ? `<button type="button" class="session-resource is-obsidian is-active" data-obsidian-session data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-label="${escapeAttribute(sessionLabel(item))}" data-date="${escapeAttribute(item.date || '')}" data-title="${escapeAttribute(item.title || '')}" title="Mở ghi chú trong Obsidian" aria-label="Mở ${escapeAttribute(sessionLabel(item))} trong Obsidian">${SESSION_ICONS.obsidian}</button>`
+  ? `<button type="button" class="session-resource is-obsidian is-active" data-obsidian-session data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-label="${escapeAttribute(sessionLabel(item))}" data-date="${escapeAttribute(item.date || '')}" data-title="${escapeAttribute(item.title || '')}" title="Obsidian" aria-label="Mở ${escapeAttribute(sessionLabel(item))} trong Obsidian">${SESSION_ICONS.obsidian}</button>`
   : '';
 
 // Tag của một buổi. Admin/Mod bấm đôi vào tag để mở bảng chọn:
@@ -612,9 +612,12 @@ export function mountLibrary(root, account) {
     const semester = libraryData.find(item => courseById(item, data.course));
     button.disabled = true;
     try {
+      const session = { semester, course: courseById(semester, data.course), lecturerName: data.lecturer, label: data.label, date: data.date };
+      const { openLessonNoteInObsidian } = await import('./obsidian-dialog.js');
+      await openLessonNoteInObsidian(session, Number(data.lessonIndex) || 0, data.lessonTitle).catch(error => sessionToast(button, error?.message || 'Không tạo được file Obsidian.'));
       const { openLessonBuilder } = await import('./lesson-builder-dialog.js');
       await openLessonBuilder({
-        session: { semester, course: courseById(semester, data.course), lecturerName: data.lecturer, label: data.label, date: data.date },
+        session,
         lessonIndex: Number(data.lessonIndex) || 0, slideUrl: data.slide, driveUrl: data.drive,
         icons: { obsidian: SESSION_ICONS.obsidian, drive: SESSION_ICONS.drive },
         heading: lessonHeading({ courseName: courseById(semester, data.course)?.name, lecturerName: data.lecturer, number: Number(data.number) || 0, tag: data.tag, tagNumber: Number(data.tagNumber) || 0, start: data.start, end: data.end, periods: Number(data.periods) || 0, title: data.lessonTitle }),

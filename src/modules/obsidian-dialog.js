@@ -2,6 +2,7 @@
 import { escapeHtml } from './access-policy.js';
 import { canEditAnki, loadAnkiIndex, loadDeck } from './anki-store.js';
 import { libraryData } from './curriculum-store.js';
+import { lessonFolder } from './lesson-builder.js';
 import { NOTE_TEMPLATE, deckFilePaths, deckToMarkdown, fillLessonNote, sessionNotePath, visibleCards } from './obsidian-vault.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { saveVaultPath, vaultCheck, vaultCreate, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
@@ -16,6 +17,18 @@ export async function openSessionInObsidian(session) {
   const vault = await readyVault();
   const file = sessionNotePath(session);
   if (!(await vaultRead(vault, file))) await vaultCreate(vault, file, fillLessonNote(await vaultRead(vault, NOTE_TEMPLATE), session));
+  await vaultOpen(vault, file);
+}
+
+// Nút Soạn: tạo "Soạn bài.md" trong thư mục Soạn bài của buổi (đã có thì chỉ mở, không ghi đè) rồi mở trong Obsidian.
+export async function openLessonNoteInObsidian(session, lessonIndex = 0, title = '') {
+  const vault = await readyVault();
+  const folder = lessonFolder(session, lessonIndex);
+  const file = `${folder}/Soạn bài.md`;
+  if (!(await vaultRead(vault, file))) {
+    const head = [session.course?.name, session.lecturerName, [session.label, session.date].filter(Boolean).join(' - ')].filter(Boolean).join(' · ');
+    await vaultCreate(vault, file, `# ${title || 'Soạn bài'}\n\n${head}\n\n- [[${folder}/1. File → md|1. File → md]]\n- [[${folder}/2. Chuẩn hoá md|2. Chuẩn hoá md]]\n- [[${folder}/3. Md → Anki|3. Md → Anki]]\n`);
+  }
   await vaultOpen(vault, file);
 }
 

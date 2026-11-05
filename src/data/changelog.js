@@ -3,6 +3,16 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.36',
+    date: '2026-11-05',
+    title: 'Tooltip gọn, nút Soạn tạo file Obsidian',
+    status: 'production',
+    changes: {
+      improved: ['Dãy biểu tượng mỗi buổi: rê chuột chỉ hiện một chữ (Soạn, Slide, Photo, Audio, Obsidian, Doc, Anki).'],
+      added: ['App Mac: bấm Soạn tạo file "Soạn bài.md" trong thư mục Soạn bài của buổi trong kho Obsidian (đã có thì chỉ mở, không ghi đè), rồi mở cửa sổ Soạn bài như cũ.']
+    },
+  },
+  {
     version: '0.5.35',
     date: '2026-11-05',
     title: 'Sửa lỗi mở học phần (Admin)',
