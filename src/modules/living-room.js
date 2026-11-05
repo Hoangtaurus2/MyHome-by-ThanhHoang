@@ -172,6 +172,12 @@ function calendarHtml({ year, month, selectedIso, todayIso, events, lessons, mem
 
 // Deadline = buổi thi + buổi có sao; nút cờ lê để sửa tên, thông báo hoặc xoá khỏi danh sách.
 const deadlineMeta = item => item.note ? [item.note] : [item.starred ? `★ ${LESSON_TYPE_LABELS[item.type] || 'Buổi học'}${item.start ? ` lúc ${item.start}` : ''}` : (item.start ? `Thi lúc ${item.start}` : 'Thi'), item.room].filter(Boolean);
+// Đếm ngược tính tại máy, không đọc thêm Firestore.
+function countdownHtml(iso, todayIso, soonLimit) {
+  const days = Math.round((fromIsoDate(iso) - fromIsoDate(todayIso)) / 86_400_000);
+  const label = days <= 0 ? 'Hôm nay' : days === 1 ? 'Ngày mai' : `Còn ${days} ngày`;
+  return `<p class="deadline-countdown${iso <= soonLimit ? ' soon' : ''}">${label}</p>`;
+}
 function deadlinesHtml({ member, lessons, todayIso, starred = {}, edits = {} }) {
   if (!member) return '<p class="agenda-empty">Chưa có lịch thi.</p>';
   const items = upcomingDeadlines(lessons, todayIso, { starred, edits });
@@ -180,7 +186,7 @@ function deadlinesHtml({ member, lessons, todayIso, starred = {}, edits = {} }) 
   return items.map(item => {
     const date = fromIsoDate(item.date);
     const tool = `<button type="button" class="deadline-edit" data-edit-deadline="${escapeHtml(item.key)}" aria-label="Sửa deadline ${escapeHtml(item.title)}" title="Sửa / xoá">${icon('wrench', 17)}</button>`;
-    return `<div class="deadline-item${item.starred ? ' is-starred' : ''}"><div class="date-tile ${item.date <= soonLimit ? 'soon' : ''}"><strong>${date.getDate()}</strong><span>${SHORT_MONTHS[date.getMonth()]}</span></div><div><h4>${escapeHtml(item.title)}</h4><p class="day-lesson-meta">${deadlineMeta(item).map(value => `<span>${escapeHtml(value)}</span>`).join('')}</p></div>${tool}</div>`;
+    return `<div class="deadline-item${item.starred ? ' is-starred' : ''}"><div class="date-tile ${item.date <= soonLimit ? 'soon' : ''}"><strong>${date.getDate()}</strong><span>${SHORT_MONTHS[date.getMonth()]}</span></div><div><h4>${escapeHtml(item.title)}</h4><p class="day-lesson-meta">${deadlineMeta(item).map(value => `<span>${escapeHtml(value)}</span>`).join('')}</p>${countdownHtml(item.date, todayIso, soonLimit)}</div>${tool}</div>`;
   }).join('');
 }
 

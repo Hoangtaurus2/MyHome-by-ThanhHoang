@@ -3,6 +3,16 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.33',
+    date: '2026-11-05',
+    title: 'Đếm ngược ngày thi trong Deadline',
+    status: 'production',
+    changes: {
+      added: ['Mỗi mục Deadline có dòng đếm ngược "Còn N ngày" (Hôm nay / Ngày mai), đổi màu khi còn 7 ngày trở xuống. Tính tại máy, không tốn lượt đọc Firebase.'],
+      improved: ['Ô ngày to hơn một chút, ba dòng chữ sát hơn cho cân với ô ngày.'],
+    },
+  },
+  {
     version: '0.5.32',
     date: '2026-11-05',
     title: 'Tiết kiệm lượt đọc Firebase và đếm lượt đọc từng tài khoản',
