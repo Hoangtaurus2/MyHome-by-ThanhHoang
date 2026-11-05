@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractPrompt, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from '../src/modules/lesson-builder.js';
+import { NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from '../src/modules/lesson-builder.js';
 
 // Ba chặng theo đúng thứ tự anh duyệt.
 assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'cards']);
@@ -38,12 +38,11 @@ assert.equal(bareLessonTitle('Cơ thân mình'), 'Cơ thân mình');
 assert.equal(periodCount('07:30', '12:00'), 5);
 assert.equal(periodCount('13:00', '16:40', 4), 4);
 assert.equal(periodCount('', ''), 0);
-const extract = extractPrompt('# Slide gốc', heading);
-assert.match(extract, /DataLab[\s\S]*Không bịa[\s\S]*Không bỏ sót[\s\S]*Bỏ qua hình minh hoạ[\s\S]*# Slide gốc$/);
-assert.match(extract, /\nGiải phẫu chức năng\nThS\. Giảng Viên Nhật\nB3 – TH1 \(5 tiết\): Bụng\n/);
+const extract = extractMarkdown('# Slide gốc\n', heading);
+assert.equal(extract, 'Giải phẫu chức năng\nThS. Giảng Viên Nhật\nB3 – TH1 (5 tiết): Bụng\n\n# Slide gốc\n');
 assert.doesNotMatch(extract, /RH3002/);
 const normalize = normalizePrompt('# Bài', ['Cơ delta: NU-BT-TK-CN']);
-assert.match(normalize, /<u>…<\/u>[\s\S]*Tra chéo[\s\S]*Cần lưu tâm[\s\S]*- Cơ delta: NU-BT-TK-CN[\s\S]*# Bài$/);
+assert.match(normalize, /nguyên văn DataLab[\s\S]*## Slide N[\s\S]*<u>…<\/u>[\s\S]*Tra chéo[\s\S]*Cần lưu tâm[\s\S]*- Cơ delta: NU-BT-TK-CN[\s\S]*# Bài$/);
 assert.doesNotMatch(normalizePrompt('# Bài'), /Anh đã chọn bổ sung/);
 assert.match(cardsPrompt('# Bài'), /cơ bản rồi tăng dần[\s\S]*NU-BT-TK-CN[\s\S]*mảng JSON/);
 

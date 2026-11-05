@@ -66,25 +66,13 @@ export function lessonHeading({ courseName, lecturerName, number, tag, tagNumber
 }
 const headingLines = heading => [heading.course, heading.lecturer, heading.lesson].filter(Boolean);
 
-// DataLab chỉ đọc chữ trên slide (không mô tả hình); Claude chỉ sắp lại cho đúng yêu cầu, không thêm ý.
-export function extractPrompt(source, heading) {
-  const lines = headingLines(heading);
-  return `Dưới đây là bản Markdown DataLab đọc từ slide bài giảng (${lines.join(' · ')}). Sắp lại thành bản md tiếng Việt:
-- Mở đầu đúng ${lines.length} dòng sau, mỗi dòng một dòng riêng, không thêm mã học phần:
-${lines.join('\n')}
-- Đi đúng cấu trúc và thứ tự của slide. Mỗi slide một mục "## Slide N: <tiêu đề>".
-- Không bịa, không thêm ý ngoài bản đọc. Không bỏ sót ý giảng nào, kể cả chữ nằm trong hình.
-- Bỏ qua hình minh hoạ, không mô tả hình; chỉ giữ chữ có trên slide.
-- Sửa lỗi chính tả/OCR nhưng không đổi nghĩa. Chỗ không chắc thì ghi "(cần kiểm tra)".
-Chỉ trả về nội dung Markdown, không giải thích thêm.
-
----
-${source}`;
-}
+// Chặng 1: lấy nguyên văn bản md DataLab, chỉ chèn các dòng tiêu đề lên đầu (không qua Claude, không tốn token).
+export const extractMarkdown = (source, heading) => `${headingLines(heading).join('\n')}\n\n${String(source || '').trim()}\n`;
 
 export function normalizePrompt(source, extras = []) {
   const add = extras.length ? `\nAnh đã chọn bổ sung các mục sau, viết thêm vào đúng chỗ (ý mới đặt dưới ý cũ):\n${extras.map(item => `- ${item}`).join('\n')}\n` : '';
   return `Đây là bản Markdown trích từ slide bài giảng. Chuẩn hoá thành bài học để nắm được bài, trình bày kiểu sửa bài:
+- Bản gốc là nguyên văn DataLab đọc từ slide: giữ nguyên các dòng tiêu đề ở đầu, đi đúng thứ tự slide, mỗi slide một mục "## Slide N: <tiêu đề>"; sửa lỗi chính tả/OCR; bỏ mô tả hình, chỉ giữ chữ.
 - Giữ nguyên ý gốc. Ý nào sửa hay làm rõ thì bọc phần thay đổi bằng <u>…</u>. Ý mới đặt ngay dưới ý liên quan, mở đầu bằng "+ ".
 - Đề xuất thêm, bớt, làm rõ những nội dung cần học. Không đổi nghĩa học thuật.
 - Bài có nhiều cơ thì thêm mục "## Tra chéo" gồm các bảng như: thần kinh nào chi phối những cơ nào, xương/mốc nào là nguyên uỷ hoặc bám tận của những cơ nào, động tác nào do những cơ nào.

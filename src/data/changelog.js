@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.37',
+    date: '2026-11-05',
+    title: 'Soạn bài chặng 1 lấy nguyên văn DataLab',
+    status: 'production',
+    changes: {
+      improved: ['Soạn bài chặng 1 (File → md) lấy nguyên văn bản DataLab, chỉ chèn 3 dòng tiêu đề, không qua Claude nên xong ngay và không tốn token. Việc sửa chính tả, chia theo slide dồn sang chặng 2 (Chuẩn hoá).']
+    },
+  },
+  {
     version: '0.5.36',
     date: '2026-11-05',
     title: 'Tooltip gọn, nút Soạn tạo file Obsidian',

@@ -3,7 +3,7 @@
 import { escapeHtml } from './access-policy.js';
 import { loadDeckForEdit, saveDeck } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
-import { STAGES, cardsFromMarkdown, cardsPrompt, cardsToMarkdown, stripFence, extractPrompt, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from './lesson-builder.js';
+import { STAGES, cardsFromMarkdown, cardsPrompt, cardsToMarkdown, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from './lesson-builder.js';
 import { datalabKeys, moveDatalabKey, removeDatalabKey, lessonClaude, lessonDatalab, saveDatalabKey, lessonFetchSlide, openLink, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
 
 async function readyVault() {
@@ -75,8 +75,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const file = await lessonFetchSlide(link);
     state.busy = 'DataLab đang đọc slide…'; draw();
     const raw = await lessonDatalab(file);
-    state.busy = 'Claude đang sắp lại bản md, có thể mất vài phút…'; draw();
-    state.md.extract = stripFence(await lessonClaude(extractPrompt(raw, heading)));
+    state.md.extract = extractMarkdown(raw, heading);
     await save('extract');
   };
   const runNormalize = async extras => {
