@@ -19,7 +19,7 @@ async function readyVault() {
 
 export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, driveUrl = '', heading, deck, editor, icons = {} }) {
   document.querySelector('[data-lesson-builder]')?.remove();
-  const folder = lessonFolder(session, lessonIndex);
+  const folder = lessonFolder(session, lessonIndex, heading.lesson);
   // App chỉ hiển thị: nội dung thật nằm ở 3 file trong kho Obsidian. Chạy xong thì ghi vào Obsidian, sửa trong Obsidian,
   // bấm "Cập nhật từ Obsidian" để app đọc lại. Chặng sau luôn đọc file chặng trước từ Obsidian rồi mới chạy.
   const state = { stage: 0, busy: '', error: '', md: { extract: '', normalize: '' }, picked: new Set(), cards: null, current: null, vault: '', modeOpen: false, notice: '' };

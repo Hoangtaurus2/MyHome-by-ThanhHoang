@@ -613,9 +613,6 @@ export function mountLibrary(root, account) {
     button.disabled = true;
     try {
       const session = { semester, course: courseById(semester, data.course), lecturerName: data.lecturer, label: data.label, date: data.date };
-      // Bấm Soạn chỉ tạo file "Soạn bài.md" (chưa có thì tạo), không tự mở Obsidian.
-      const { openLessonNoteInObsidian } = await import('./obsidian-dialog.js');
-      await openLessonNoteInObsidian(session, Number(data.lessonIndex) || 0, data.lessonTitle, { open: false }).catch(error => sessionToast(button, error?.message || 'Không tạo được file Obsidian.'));
       const { openLessonBuilder } = await import('./lesson-builder-dialog.js');
       await openLessonBuilder({
         session,

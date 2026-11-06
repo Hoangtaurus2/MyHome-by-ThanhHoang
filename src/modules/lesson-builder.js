@@ -2,7 +2,7 @@
 // Không phụ thuộc Firebase/Tauri để kiểm thử được.
 import { newId, normalizeCard, validateCard } from './anki-cards.js';
 import { lessonLines, periodCount } from './library-link.js';
-import { sessionNotePath } from './obsidian-vault.js';
+import { safeName, sessionNotePath } from './obsidian-vault.js';
 
 export const STAGES = [
   { id: 'extract', label: 'File → md', file: '1. File → md.md' },
@@ -34,8 +34,10 @@ export const APP_ONLY = 'Chỉ sử dụng được ở app.';
 export const NOTICE_HEADING = 'Cần lưu tâm';
 
 // Bản md của từng chặng nằm cạnh ghi chú buổi. Tên thư mục không theo tên bài, để đổi tên bài vẫn mở lại được.
-export function lessonFolder(session, lessonIndex = 0) {
+// Thư mục mang tên bài lấy theo MyHome (vd "B1 – LT1 (5 tiết) Cảm giác"); chưa có tên thì "Soạn bài".
+export function lessonFolder(session, lessonIndex = 0, lessonName = '') {
   const base = sessionNotePath(session).replace(/\/[^/]+$/, '');
+  if (String(lessonName).trim()) return `${base}/${safeName(lessonName)}`;
   return `${base}/Soạn bài${lessonIndex > 0 ? ` - Bài ${lessonIndex + 1}` : ''}`;
 }
 

@@ -10,6 +10,7 @@ const session = { semester: { name: 'Học kỳ 4', startDate: '03/09/2026' }, c
 const folder = lessonFolder(session, 0);
 assert.equal(folder, 'Trần Thanh Hoàng. Hồng Bàng. K25-KP2/Học kì IV/Giải phẫu chức năng/ThS. Giảng Viên Nhật/Docs/Buổi 3 - 22.09.2026/Soạn bài');
 assert.equal(lessonFolder(session, 1), `${folder} - Bài 2`);
+assert.equal(lessonFolder(session, 0, 'B1 – LT1 (5 tiết): Cảm giác'), folder.replace(/Soạn bài$/, 'B1 – LT1 (5 tiết) Cảm giác'));
 assert.deepEqual(STAGES.map(stage => stageFile(folder, stage.id).split('/').pop()), ['1. File → md.md', '2. Chuẩn hoá md.md', '3. Md → Anki.md']);
 assert.deepEqual(STAGES.map(stage => stage.label), ['File → md', 'Chuẩn hoá md', 'Md → Anki']);
 

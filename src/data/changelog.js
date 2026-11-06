@@ -3,6 +3,16 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.44',
+    date: '2026-11-06',
+    title: 'Thư mục Soạn bài mang tên bài',
+    status: 'production',
+    changes: {
+      improved: ['Thư mục soạn bài trong Obsidian mang tên bài theo MyHome (vd "B1 – LT1 (5 tiết) Cảm giác") thay cho "Soạn bài".'],
+      removed: ['Bỏ file "Soạn bài.md" tự tạo khi bấm Soạn.']
+    },
+  },
+  {
     version: '0.5.43',
     date: '2026-11-06',
     title: 'Ghi thời gian soạn',
