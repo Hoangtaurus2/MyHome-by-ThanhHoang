@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.40',
+    date: '2026-11-06',
+    title: 'Chuẩn hoá md theo bài mẫu',
+    status: 'production',
+    changes: {
+      improved: ['Soạn bài chặng 2 (Chuẩn hoá) viết lại thành bài học theo mục tiêu như bài mẫu B1 Cảm giác: đầu bài 2 dòng, ## I./### 1. kèm (Slide N) chữ nhỏ, bảng so sánh, dòng (Bổ sung: …)/(Cần kiểm tra: …)/(Hay thi: …), Câu hỏi lượng giá, Tóm tắt. Không còn chia "## Slide N".']
+    },
+  },
+  {
     version: '0.5.39',
     date: '2026-11-06',
     title: 'Soạn bài lấy Obsidian làm bản chính',

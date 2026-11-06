@@ -77,15 +77,43 @@ const headingLines = heading => [heading.course, heading.lecturer, heading.lesso
 // Chặng 1: lấy nguyên văn bản md DataLab, chỉ chèn các dòng tiêu đề lên đầu (không qua Claude, không tốn token).
 export const extractMarkdown = (source, heading) => `${headingLines(heading).join('\n')}\n\n${String(source || '').trim()}\n`;
 
+// Chặng 2 theo skill chuan-hoa-md (anh duyệt bài mẫu B1 Cảm giác 2026-11-06): viết lại thành bài học theo mục tiêu, không theo slide.
+const SPAN = '<span style="margin-left:2em;font-size:0.6em;font-style:italic;font-weight:normal;color:var(--text-faint)">(Slide 5, 6)</span>';
 export function normalizePrompt(source, extras = []) {
-  const add = extras.length ? `\nAnh đã chọn bổ sung các mục sau, viết thêm vào đúng chỗ (ý mới đặt dưới ý cũ):\n${extras.map(item => `- ${item}`).join('\n')}\n` : '';
-  return `Đây là bản Markdown trích từ slide bài giảng. Chuẩn hoá thành bài học để nắm được bài, trình bày kiểu sửa bài:
-- Bản gốc là nguyên văn DataLab đọc từ slide: giữ nguyên các dòng tiêu đề ở đầu, đi đúng thứ tự slide, mỗi slide một mục "## Slide N: <tiêu đề>"; sửa lỗi chính tả/OCR; bỏ mô tả hình, chỉ giữ chữ.
-- Giữ nguyên ý gốc. Ý nào sửa hay làm rõ thì bọc phần thay đổi bằng <u>…</u>. Ý mới đặt ngay dưới ý liên quan, mở đầu bằng "+ ".
-- Đề xuất thêm, bớt, làm rõ những nội dung cần học. Không đổi nghĩa học thuật.
-- Bài có nhiều cơ thì thêm mục "## Tra chéo" gồm các bảng như: thần kinh nào chi phối những cơ nào, xương/mốc nào là nguyên uỷ hoặc bám tận của những cơ nào, động tác nào do những cơ nào.
-- Cuối bài thêm mục "## ${NOTICE_HEADING}": mỗi dòng "- [ ] …" là một thứ bài có nhắc tới nhưng chưa giảng đủ (ví dụ có nhắc cơ delta mà chưa có NU-BT-TK-CN). Không tự viết phần đó vào bài.${add}
-Chỉ trả về nội dung Markdown.
+  const add = extras.length ? `\nAnh đã chọn bổ sung các mục sau, viết thêm vào đúng chỗ trong bài (mỗi ý một dòng "- (Bổ sung: …)" ngay dưới ý liên quan), giữ nguyên phần còn lại:\n${extras.map(item => `- ${item}`).join('\n')}\n` : '';
+  return `Đây là bản Markdown nguyên văn slide bài giảng (DataLab đọc), 3 dòng đầu là Học phần / Giảng viên / Bài. Viết lại thành BÀI HỌC Obsidian để nắm bài, đi theo MỤC TIÊU, KHÔNG theo thứ tự slide. Đọc hết bản gốc trước khi viết.
+
+BỐ CỤC
+- "# TÊN BÀI IN HOA", ngay dưới đúng 2 dòng: "- Học phần: …" và "- Giảng viên: …". Không ghi Bài/Nguồn/Phạm vi, không có Từ khóa, không có "Cách học".
+- "## MỤC TIÊU": danh sách số thường lấy từ slide.
+- Rồi các phần nội dung: "## I. TỔNG QUAN …", "## II. …" (số La Mã, IN HOA), mỗi mục tiêu hoặc mỗi loại kiến thức lớn một ##. Trong mỗi ## là "### 1.", "### 2." (reset theo ##). Tối đa ####, không nhảy cấp, chỉ một #.
+- Bài Sinh lý: mỗi loại đi receptor → đường dẫn truyền → trung tâm → đặc điểm. Bài Giải phẫu: vùng → nhóm → từng cấu trúc (NU-BT-TK-CN, sờ nắn). Bài khác: định nghĩa → phân loại → chức năng → cơ chế → biểu hiện. Phần dùng chung cho nhiều loại gom vào một ## riêng đặt trước, phần sau trỏ lại ("xem III.2").
+- Cuối bài: "## CÂU HỎI LƯỢNG GIÁ" (6–10 câu bám mục tiêu, ưu tiên câu so sánh, câu trình bày đường dẫn truyền/cơ chế) rồi "## TÓM TẮT" (5–8 dòng ý cốt lõi trong khung "> [!summary]", đây là khung duy nhất trong bài).
+- Phần ngoài mục tiêu (slide có nhưng mục tiêu không yêu cầu) chỉ nhắc một dòng là không thuộc bài, không viết chi tiết.
+
+HEADING
+- Heading tự đủ nghĩa khi đứng một mình ("Receptor đau", không viết "Receptor").
+- Mỗi ### ghi nguồn slide ngay sau tên, đúng đoạn này (đổi số slide): ### 1. Phân loại cảm giác ${SPAN}
+
+NỘI DUNG
+- Gộp theo ý, không theo slide: slide lặp/xây dần gộp thành một khối; bỏ slide trống, slide cảm ơn, slide giới thiệu giảng viên. Tuyệt đối không còn "## Slide N".
+- Bỏ "Chữ trong hình" và mô tả hình; nhãn hình chỉ giữ khi là kiến thức, viết lại thành câu hoặc bảng.
+- Mỗi bullet là câu có chủ ngữ + động từ. Bullet đầu dưới heading nhắc lại chủ thể của heading. In đậm chỉ thuật ngữ, con số chính.
+- Sửa chính tả/OCR thẳng vào bài, không đánh dấu. Không dùng <u>, không dùng dòng "+ ".
+- Bullet con thụt 4 dấu cách, không dòng trống giữa cha và con. Chuỗi bước (đường dẫn truyền, cơ chế) viết bằng danh sách số.
+- Không làm mất fact, số liệu, ngoại lệ nào của slide trong phạm vi mục tiêu.
+
+BẢNG SO SÁNH (bắt buộc khi có cặp/nhóm khái niệm song song hay thi: hai hệ dẫn truyền, các loại receptor, đau nhanh/đau chậm…): bảng ở cấp gốc, một dòng trống trước và sau bảng; một số liệu chỉ nằm ở bảng hoặc bullet, không lặp.
+
+GHI CHÚ TRONG NGOẶC (không dùng khung callout): mọi thứ không phải nguyên ý slide là một dòng bullet riêng ngay dưới ý liên quan:
+- "- (Bổ sung: …)": kiến thức ngoài slide, ghi nguồn nếu có (vd "theo Guyton"); slide chỉ có tiêu đề thì "- (Bổ sung (slide chỉ có tiêu đề): …)". Bổ sung vừa đủ để làm rõ ý trong mục tiêu, mỗi ý một dòng.
+- "- (Cần kiểm tra: …)": số liệu mâu thuẫn giữa các slide hoặc với sách. Slide khác sách thì giữ slide và ghi dòng này.
+- "- (Hay thi: …)": điểm phân biệt dễ ra thi.
+
+KHOẢNG TRẮNG: giữa hai ## đúng 4 dòng trống, không dùng "---"; trước ### 1 dòng trống; trong một khối bullet không chèn dòng trống.
+
+Soát trước khi trả: mọi mục tiêu đều có phần trả lời; mỗi ### có (Slide …); không còn "## Slide N", <u>, "+ ", "Chữ trong hình", callout (trừ Tóm tắt).${add}
+Chỉ trả về nội dung Markdown của bài, không giải thích.
 
 ---
 ${source}`;
@@ -99,7 +127,7 @@ Thứ tự: đi từ lý thuyết cơ bản rồi tăng dần.
 3. Mỗi cơ: "Cơ X, NU-BT-TK-CN?" (4 dòng - NU: / - BT: / - TK: / - CN:) và "Cơ X, sờ nắn?" nếu bài có cách sờ.
 4. Thẻ tra chéo từ mục Tra chéo (ví dụ "Thần kinh đùi chi phối những cơ nào?").
 5. Cuối cùng: thẻ so sánh, phối hợp, phân tích động tác.
-Quy tắc: bám sát bài, không thêm ngoài bài; mặt trước ngắn, không kèm tiếng Anh; mặt sau chỉ có kiến thức, gạch đầu dòng "- …", mỗi ý một dòng; viết hoa chữ đầu mỗi mục; danh từ chính trước, chi tiết trong ngoặc; TK ghi tên dây + đoạn tuỷ trong ngoặc, không ghi chữ "TK" trong nội dung; không đưa "<u>", "+ " hay mục "${NOTICE_HEADING}" vào thẻ.
+Quy tắc: bám sát bài, không thêm ngoài bài; mặt trước ngắn, không kèm tiếng Anh; mặt sau chỉ có kiến thức, gạch đầu dòng "- …", mỗi ý một dòng; viết hoa chữ đầu mỗi mục; danh từ chính trước, chi tiết trong ngoặc; TK ghi tên dây + đoạn tuỷ trong ngoặc, không ghi chữ "TK" trong nội dung; không đưa "<u>", "+ ", mục "${NOTICE_HEADING}", đoạn <span>(Slide …)</span> hay dòng "(Cần kiểm tra: …)" vào thẻ; dòng "(Bổ sung: …)" được dùng như kiến thức của bài.
 Chỉ trả về một mảng JSON: [{"front": "…", "back": "…"}, …], không giải thích.
 
 ---

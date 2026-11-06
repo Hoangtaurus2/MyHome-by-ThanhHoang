@@ -42,7 +42,7 @@ const extract = extractMarkdown('# Slide gốc\n', heading);
 assert.equal(extract, 'Giải phẫu chức năng\nThS. Giảng Viên Nhật\nB3 – TH1 (5 tiết): Bụng\n\n# Slide gốc\n');
 assert.doesNotMatch(extract, /RH3002/);
 const normalize = normalizePrompt('# Bài', ['Cơ delta: NU-BT-TK-CN']);
-assert.match(normalize, /nguyên văn DataLab[\s\S]*## Slide N[\s\S]*<u>…<\/u>[\s\S]*Tra chéo[\s\S]*Cần lưu tâm[\s\S]*- Cơ delta: NU-BT-TK-CN[\s\S]*# Bài$/);
+assert.match(normalize, /MỤC TIÊU[\s\S]*\[!summary\][\s\S]*\(Slide 5, 6\)<\/span>[\s\S]*\(Bổ sung: …\)[\s\S]*- Cơ delta: NU-BT-TK-CN[\s\S]*# Bài$/);
 assert.doesNotMatch(normalizePrompt('# Bài'), /Anh đã chọn bổ sung/);
 assert.match(cardsPrompt('# Bài'), /cơ bản rồi tăng dần[\s\S]*NU-BT-TK-CN[\s\S]*mảng JSON/);
 
