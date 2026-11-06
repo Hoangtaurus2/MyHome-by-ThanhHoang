@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.45',
+    date: '2026-11-06',
+    title: 'Đồng hồ khi chạy Soạn bài',
+    status: 'production',
+    changes: {
+      added: ['Soạn bài: khi Chạy DataLab, Chuẩn hoá, Soạn thẻ có đồng hồ đếm phút:giây chạy liên tục để biết app không treo; xong báo "Xong sau mm:ss".']
+    },
+  },
+  {
     version: '0.5.44',
     date: '2026-11-06',
     title: 'Thư mục Soạn bài mang tên bài',

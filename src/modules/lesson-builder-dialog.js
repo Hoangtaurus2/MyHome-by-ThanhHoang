@@ -22,7 +22,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const folder = lessonFolder(session, lessonIndex, heading.lesson);
   // App chỉ hiển thị: nội dung thật nằm ở 3 file trong kho Obsidian. Chạy xong thì ghi vào Obsidian, sửa trong Obsidian,
   // bấm "Cập nhật từ Obsidian" để app đọc lại. Chặng sau luôn đọc file chặng trước từ Obsidian rồi mới chạy.
-  const state = { stage: 0, busy: '', error: '', md: { extract: '', normalize: '' }, picked: new Set(), cards: null, current: null, vault: '', modeOpen: false, notice: '' };
+  const state = { stage: 0, busy: '', error: '', md: { extract: '', normalize: '' }, picked: new Set(), cards: null, current: null, vault: '', modeOpen: false, notice: '', startedAt: 0 };
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor lesson-builder" role="dialog" aria-modal="true" aria-labelledby="lesson-builder-title" data-lesson-builder><section class="drive-editor-panel lesson-builder-panel"></section></div>`);
   const root = document.body.lastElementChild;
   const panel = root.querySelector('section');
@@ -63,7 +63,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       ${stepper()}
       <div class="lesson-toolbar">${actions(id)}</div>
       <div class="lesson-body">${id === 'cards' ? cardStage() : mdStage(id)}</div>
-      <p class="lesson-status" role="status" aria-live="polite">${escapeHtml(state.busy || state.notice)}</p>
+      <p class="lesson-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</p>
       ${state.error ? `<p class="anki-form-error" role="alert">${escapeHtml(state.error)}</p>` : ''}`;
   };
   const write = async (id, text) => { if (text.trim()) await vaultWrite(state.vault, stageFile(folder, id), text); };
@@ -86,10 +86,20 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       state.notice = 'Đã lưu Google Docs vào thư mục Docs trên Drive của giảng viên.';
     } catch (error) { state.error = `Chưa lưu được Google Docs: ${error?.message || error}`; }
   };
-  const work = async (message, task) => {
-    state.busy = message; state.error = ''; state.notice = ''; draw();
-    try { await task(); } catch (error) { state.error = error?.message || 'Lỗi không rõ.'; }
-    state.busy = ''; draw();
+  // Đồng hồ cho việc chạy lâu (DataLab, Chuẩn hoá, Soạn thẻ): đếm mỗi giây để biết app không treo, xong thì báo tổng thời gian.
+  const clock = ms => { const total = Math.floor(ms / 1000); return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`; };
+  const statusText = () => state.busy ? `${state.busy}${state.startedAt ? ` · ${clock(Date.now() - state.startedAt)}` : ''}` : state.notice;
+  const work = async (message, task, { timed = false } = {}) => {
+    state.busy = message; state.error = ''; state.notice = ''; state.startedAt = timed ? Date.now() : 0; draw();
+    const ticker = timed ? setInterval(() => { const line = panel.querySelector('[data-lesson-status]'); if (line) line.textContent = statusText(); }, 1000) : null;
+    let failed = false;
+    try { await task(); } catch (error) { failed = true; state.error = error?.message || 'Lỗi không rõ.'; }
+    if (ticker) clearInterval(ticker);
+    if (timed) {
+      const spent = `${failed ? 'Dừng' : 'Xong'} sau ${clock(Date.now() - state.startedAt)}.`;
+      state.notice = state.notice ? `${spent} ${state.notice}` : spent;
+    }
+    state.busy = ''; state.startedAt = 0; draw();
   };
 
   const runExtract = async () => {
@@ -161,10 +171,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     }
     if (target.matches('[data-lesson-sync]')) { work('Đang cập nhật từ Obsidian…', async () => { await sync(); if (STAGES[state.stage].id === 'normalize') await pushDoc(); }); return; }
     if (target.matches('[data-lesson-slide]')) { openLink(slideUrl).catch(() => {}); return; }
-    if (target.matches('[data-lesson-datalab]')) { work('Đang chuẩn bị…', runExtract); return; }
-    if (target.matches('[data-lesson-normalize]')) { work('Đang đọc file từ Obsidian…', () => runNormalize([])); return; }
-    if (target.matches('[data-lesson-extend]')) { work('Đang đọc file từ Obsidian…', () => runNormalize([...state.picked])); return; }
-    if (target.matches('[data-lesson-cards]')) { work('Đang đọc file từ Obsidian…', runCards); return; }
+    if (target.matches('[data-lesson-datalab]')) { work('Đang chuẩn bị…', runExtract, { timed: true }); return; }
+    if (target.matches('[data-lesson-normalize]')) { work('Đang đọc file từ Obsidian…', () => runNormalize([]), { timed: true }); return; }
+    if (target.matches('[data-lesson-extend]')) { work('Đang đọc file từ Obsidian…', () => runNormalize([...state.picked]), { timed: true }); return; }
+    if (target.matches('[data-lesson-cards]')) { work('Đang đọc file từ Obsidian…', runCards, { timed: true }); return; }
     if (target.matches('[data-lesson-load]')) { work('Đang tạo thẻ…', loadCards); }
   });
   panel.addEventListener('change', event => {
