@@ -93,6 +93,16 @@ export const extractMarkdown = (source, heading) => `${headingLines(heading).joi
 // Chặng 2 chạy skill "chuẩn hoá md": file SKILL.md nằm trong kho Obsidian (anh đọc, sửa trực tiếp), app gửi nguyên skill kèm bản md.
 export const NORMALIZE_SKILL = '_Skill/chuan-hoa-md/SKILL.md';
 export const skillBody = text => String(text || '').replace(/^---\n[\s\S]*?\n---\n/, '').trim();
+// Ghi thời gian soạn ngay dưới dòng Giảng viên (app ghi, không nhờ Claude) để biết file làm lúc nào.
+export function stampTime(markdown, date = new Date()) {
+  const pad = value => String(value).padStart(2, '0');
+  const line = `- Thời gian soạn: ${pad(date.getHours())}:${pad(date.getMinutes())} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
+  const lines = String(markdown || '').split('\n').filter(text => !/^- Thời gian soạn:/.test(text));
+  const at = lines.findIndex(text => /^-\s*Giảng viên:/.test(text));
+  const head = at >= 0 ? at : lines.findIndex(text => /^# /.test(text));
+  lines.splice(head + 1, 0, line);
+  return lines.join('\n');
+}
 export function normalizePrompt(skill, source, extras = []) {
   const add = extras.length ? `\n\nAnh đã chọn bổ sung các mục sau vào bài đã chuẩn hoá bên dưới (mỗi ý một dòng "- (Bổ sung: …)" ngay dưới ý liên quan), giữ nguyên phần còn lại:\n${extras.map(item => `- ${item}`).join('\n')}` : '';
   return `Làm theo đúng skill dưới đây.\n\n<skill name="chuan-hoa-md">\n${skillBody(skill)}\n</skill>${add}\n\nBản md cần chuẩn hoá:\n\n---\n${source}`;

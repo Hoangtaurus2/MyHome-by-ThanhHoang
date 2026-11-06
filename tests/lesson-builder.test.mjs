@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NORMALIZE_SKILL, NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from '../src/modules/lesson-builder.js';
+import { stampTime, NORMALIZE_SKILL, NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from '../src/modules/lesson-builder.js';
 
 // Ba chặng theo đúng thứ tự anh duyệt.
 assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'cards']);
@@ -118,3 +118,5 @@ for (const [field, value] of [['merge_cross_page', 'true'], ['disable_image_capt
 assert.doesNotMatch(rust, /token_efficient_markdown/);
 
 assert.equal(NORMALIZE_SKILL, '_Skill/chuan-hoa-md/SKILL.md');
+assert.equal(stampTime('# Bài\n- Học phần: A\n- Giảng viên: B\n\n## I', new Date(2026, 10, 6, 15, 7)), '# Bài\n- Học phần: A\n- Giảng viên: B\n- Thời gian soạn: 15:07 06.11.2026\n\n## I');
+assert.equal(stampTime('# Bài\n- Thời gian soạn: cũ\nx', new Date(2026, 0, 2, 3, 4)), '# Bài\n- Thời gian soạn: 03:04 02.01.2026\nx');

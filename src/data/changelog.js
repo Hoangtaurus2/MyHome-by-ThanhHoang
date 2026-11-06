@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.43',
+    date: '2026-11-06',
+    title: 'Ghi thời gian soạn',
+    status: 'production',
+    changes: {
+      added: ['Chuẩn hoá xong, app ghi dòng "- Thời gian soạn: giờ:phút ngày.tháng.năm" ngay dưới dòng Giảng viên.']
+    },
+  },
+  {
     version: '0.5.42',
     date: '2026-11-06',
     title: 'Chuẩn hoá chạy skill chuẩn hoá md',
