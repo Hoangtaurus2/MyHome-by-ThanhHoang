@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.42',
+    date: '2026-11-06',
+    title: 'Chuẩn hoá chạy skill chuẩn hoá md',
+    status: 'production',
+    changes: {
+      improved: ['Nút Chuẩn hoá chạy skill "chuẩn hoá md" (file _Skill/chuan-hoa-md/SKILL.md trong kho Obsidian, anh đọc và sửa được ngay trong Obsidian). Skill gọn: đọc hết, sửa chính tả, (Bổ sung: …), sắp từ tổng quan đến chi tiết; mục I/1/a.']
+    },
+  },
+  {
     version: '0.5.41',
     date: '2026-11-06',
     title: 'Soạn bài: Mở Slide, Google Docs, thư mục Docs',

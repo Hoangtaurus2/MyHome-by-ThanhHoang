@@ -3,7 +3,7 @@
 import { escapeHtml } from './access-policy.js';
 import { loadDeckForEdit, saveDeck } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
-import { MODELS, STAGES, cardsFromMarkdown, docMarkdown, driveFolderId, lessonDocKey, modelFor, cardsPrompt, cardsToMarkdown, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, cardsFromMarkdown, docMarkdown, driveFolderId, lessonDocKey, modelFor, cardsPrompt, cardsToMarkdown, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from './lesson-builder.js';
 import { driveSaveDoc, datalabKeys, moveDatalabKey, removeDatalabKey, lessonClaude, lessonDatalab, saveDatalabKey, lessonFetchSlide, openLink, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng chặng, nhớ trên máy này.
@@ -108,8 +108,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     await sync();
     if (!state.md.extract.trim()) throw new Error('File "1. File → md" trong Obsidian chưa có nội dung.');
     if (extras.length && !state.md.normalize.trim()) throw new Error('File "2. Chuẩn hoá md" trong Obsidian chưa có nội dung.');
-    state.busy = `Claude (${modelFor(readModel('normalize')).label}) đang ${extras.length ? 'bổ sung' : 'chuẩn hoá bài'}, có thể mất vài phút…`; draw();
-    const text = stripFence(await lessonClaude(normalizePrompt(extras.length ? state.md.normalize : state.md.extract, extras), readModel('normalize')));
+    state.busy = `Claude (${modelFor(readModel('normalize')).label}) chạy skill chuẩn hoá md${extras.length ? ' (bổ sung)' : ''}, có thể mất vài phút…`; draw();
+    const skill = await vaultRead(state.vault, NORMALIZE_SKILL);
+    if (!skill?.trim()) throw new Error(`Không thấy skill chuẩn hoá trong kho Obsidian: ${NORMALIZE_SKILL}`);
+    const text = stripFence(await lessonClaude(normalizePrompt(skill, extras.length ? state.md.normalize : state.md.extract, extras), readModel('normalize')));
     await write('normalize', `${text.trim()}\n`);
     await sync();
     state.stage = 1;

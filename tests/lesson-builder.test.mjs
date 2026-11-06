@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from '../src/modules/lesson-builder.js';
+import { NORMALIZE_SKILL, NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from '../src/modules/lesson-builder.js';
 
 // Ba chặng theo đúng thứ tự anh duyệt.
 assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'cards']);
@@ -41,9 +41,10 @@ assert.equal(periodCount('', ''), 0);
 const extract = extractMarkdown('# Slide gốc\n', heading);
 assert.equal(extract, 'Giải phẫu chức năng\nThS. Giảng Viên Nhật\nB3 – TH1 (5 tiết): Bụng\n\n# Slide gốc\n');
 assert.doesNotMatch(extract, /RH3002/);
-const normalize = normalizePrompt('# Bài', ['Cơ delta: NU-BT-TK-CN']);
-assert.match(normalize, /MỤC TIÊU[\s\S]*\[!summary\][\s\S]*\(Slide 5, 6\)<\/span>[\s\S]*\(Bổ sung: …\)[\s\S]*- Cơ delta: NU-BT-TK-CN[\s\S]*# Bài$/);
-assert.doesNotMatch(normalizePrompt('# Bài'), /Anh đã chọn bổ sung/);
+const normalize = normalizePrompt('---\nname: chuan-hoa-md\n---\n# Skill\nLuật A', '# Bài', ['Cơ delta: NU-BT-TK-CN']);
+assert.match(normalize, /<skill name="chuan-hoa-md">\n# Skill\nLuật A\n<\/skill>[\s\S]*- Cơ delta: NU-BT-TK-CN[\s\S]*# Bài$/);
+assert.doesNotMatch(normalize, /name: chuan-hoa-md/);
+assert.doesNotMatch(normalizePrompt('Luật', '# Bài'), /Anh đã chọn bổ sung/);
 assert.match(cardsPrompt('# Bài'), /cơ bản rồi tăng dần[\s\S]*NU-BT-TK-CN[\s\S]*mảng JSON/);
 
 // Mục "Cần lưu tâm" → danh sách để tick; mục sau đó không bị lẫn vào.
@@ -115,3 +116,5 @@ assert.match(rust, /\.text\("disable_image_captions", "true"\)/);
 // Cấu hình DataLab theo bảng anh chọn.
 for (const [field, value] of [['merge_cross_page', 'true'], ['disable_image_captions', 'true'], ['disable_image_extraction', 'true'], ['paginate', 'false'], ['skip_cache', 'false']]) assert.match(rust, new RegExp(`\\.text\\("${field}", "${value}"\\)`));
 assert.doesNotMatch(rust, /token_efficient_markdown/);
+
+assert.equal(NORMALIZE_SKILL, '_Skill/chuan-hoa-md/SKILL.md');
