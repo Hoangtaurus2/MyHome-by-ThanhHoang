@@ -3,6 +3,16 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.38',
+    date: '2026-11-06',
+    title: 'Soạn bài chọn được model Claude',
+    status: 'production',
+    changes: {
+      added: ['Soạn bài chặng 2 và 3: nút Mode chọn model Claude (Opus 5.5, Sonnet 5.5, Haiku 5.5), mặc định Sonnet 5.5, nhớ riêng từng chặng. Danh sách ghi rõ sức mạnh, tốc độ và việc phù hợp.'],
+      improved: ['Soạn bài: các nút Chạy lại, Mở trong Obsidian, Duyệt lên ngay dưới hàng 3 chặng, nằm lề phải.']
+    },
+  },
+  {
     version: '0.5.37',
     date: '2026-11-05',
     title: 'Soạn bài chặng 1 lấy nguyên văn DataLab',

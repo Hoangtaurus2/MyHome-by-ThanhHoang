@@ -26,7 +26,7 @@ export const saveDatalabKey = key => call('lesson_save_datalab_key', { key });
 export const datalabKeys = () => call('lesson_datalab_keys');
 export const removeDatalabKey = index => call('lesson_remove_datalab_key', { index });
 export const moveDatalabKey = (index, up) => call('lesson_move_datalab_key', { index, up });
-export const lessonClaude = prompt => call('lesson_claude', { prompt });
+export const lessonClaude = (prompt, model) => call('lesson_claude', { prompt, model });
 export const openLink = url => call('open_link', { url });
 // Trong app, link mở tab mới (target="_blank") không tự mở: chuyển sang trình duyệt mặc định.
 // Nghe ở pha nổi bọt để các bộ chặn trước (giới hạn mở thử link) chạy trước và có thể huỷ.

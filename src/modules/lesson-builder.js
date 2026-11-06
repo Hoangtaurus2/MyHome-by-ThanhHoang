@@ -9,6 +9,14 @@ export const STAGES = [
   { id: 'normalize', label: 'Chuẩn hoá md', file: '2. Chuẩn hoá md.md' },
   { id: 'cards', label: 'Md → Anki', file: '3. Md → Anki.md' }
 ];
+// Model Claude cho chặng 2, 3 (chặng 1 chạy DataLab). App chỉ nhận đúng các id này.
+export const MODELS = [
+  { id: 'claude-opus-5-5', label: 'Opus 5.5', power: 'Mạnh nhất', speed: 'Chậm nhất, tốn token nhất', hint: 'Bài khó, nhiều thuật ngữ, cần sắp xếp lại kỹ.' },
+  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', power: 'Mạnh', speed: 'Nhanh vừa, tốn vừa', hint: 'Dùng hằng ngày: chuẩn hoá md và soạn thẻ.' },
+  { id: 'claude-haiku-5-5', label: 'Haiku 5.5', power: 'Nhẹ', speed: 'Nhanh nhất, rẻ nhất', hint: 'Bài ngắn, việc đơn giản. Soạn thẻ dễ sót ý.' }
+];
+export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+export const modelFor = id => MODELS.find(model => model.id === id) || MODELS.find(model => model.id === DEFAULT_MODEL);
 export const APP_ONLY = 'Chỉ sử dụng được ở app.';
 export const NOTICE_HEADING = 'Cần lưu tâm';
 

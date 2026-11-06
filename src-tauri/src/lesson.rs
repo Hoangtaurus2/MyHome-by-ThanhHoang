@@ -218,11 +218,19 @@ const CLAUDE_ARGS: [&str; 12] = [
   "-p", "--output-format", "text", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--system-prompt", CLAUDE_SYSTEM, "--disable-slash-commands",
 ];
 
+const CLAUDE_MODELS: [&str; 3] = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
+
 #[tauri::command]
-pub async fn lesson_claude(prompt: String) -> Result<String, String> {
+pub async fn lesson_claude(prompt: String, model: Option<String>) -> Result<String, String> {
   let dir = cache_dir()?;
+  // Chỉ nhận model trong danh sách; không gửi thì dùng Sonnet 5.5.
+  let model = model.unwrap_or_else(|| CLAUDE_MODELS[1].into());
+  if !CLAUDE_MODELS.contains(&model.as_str()) {
+    return Err(format!("Model không hợp lệ: {model}"));
+  }
   let mut child = Command::new(claude_binary()?)
     .args(CLAUDE_ARGS)
+    .args(["--model", model.as_str()])
     .current_dir(&dir)
     .stdin(Stdio::piped())
     .stdout(Stdio::piped())
