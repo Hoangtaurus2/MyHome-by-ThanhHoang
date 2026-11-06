@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.39',
+    date: '2026-11-06',
+    title: 'Soạn bài lấy Obsidian làm bản chính',
+    status: 'production',
+    changes: {
+      improved: [
+        'Bấm Soạn chỉ mở cửa sổ Soạn bài, không tự mở Obsidian nữa.',
+        'Soạn bài: kết quả chạy ghi thẳng vào Obsidian, sửa trong Obsidian, app chỉ hiển thị (không sửa trong app). Nút mới: Chạy DataLab, Mở Obsidian, Cập nhật từ Obsidian, Mode, Chuẩn hoá (chặng 1) / Soạn thẻ (chặng 2) / Tạo thẻ (chặng 3). Bấm tên từng chặng để xem nhanh nội dung.',
+        'Chuẩn hoá và Soạn thẻ luôn đọc file chặng trước từ Obsidian, chạy xong hiện ở chặng kế. Tạo thẻ cũng lấy thẻ từ Obsidian.'
+      ]
+    },
+  },
+  {
     version: '0.5.38',
     date: '2026-11-06',
     title: 'Soạn bài chọn được model Claude',

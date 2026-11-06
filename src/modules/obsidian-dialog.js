@@ -21,7 +21,7 @@ export async function openSessionInObsidian(session) {
 }
 
 // Nút Soạn: tạo "Soạn bài.md" trong thư mục Soạn bài của buổi (đã có thì chỉ mở, không ghi đè) rồi mở trong Obsidian.
-export async function openLessonNoteInObsidian(session, lessonIndex = 0, title = '') {
+export async function openLessonNoteInObsidian(session, lessonIndex = 0, title = '', { open = true } = {}) {
   const vault = await readyVault();
   const folder = lessonFolder(session, lessonIndex);
   const file = `${folder}/Soạn bài.md`;
@@ -29,7 +29,7 @@ export async function openLessonNoteInObsidian(session, lessonIndex = 0, title =
     const head = [session.course?.name, session.lecturerName, [session.label, session.date].filter(Boolean).join(' - ')].filter(Boolean).join(' · ');
     await vaultCreate(vault, file, `# ${title || 'Soạn bài'}\n\n${head}\n\n- [[${folder}/1. File → md|1. File → md]]\n- [[${folder}/2. Chuẩn hoá md|2. Chuẩn hoá md]]\n- [[${folder}/3. Md → Anki|3. Md → Anki]]\n`);
   }
-  await vaultOpen(vault, file);
+  if (open) await vaultOpen(vault, file);
 }
 
 const courseNameOf = courseId => libraryData.flatMap(semester => semester.courses).find(course => course.id === courseId)?.name || '';

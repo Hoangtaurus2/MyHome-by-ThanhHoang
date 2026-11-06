@@ -1,5 +1,5 @@
 // Hộp thoại Soạn bài (Admin, app Mac): ba chặng, mỗi chặng chạy xong thì dừng cho anh xem, sửa, duyệt.
-// Cả 3 chặng lưu thành 3 file md trong kho Obsidian (mở lại vẫn thấy, đóng cửa sổ thì lưu lần cuối); chặng 3 nạp vào bộ thẻ của bài.
+// 3 chặng là 3 file md trong kho Obsidian: chạy xong ghi vào Obsidian, sửa trong Obsidian, app chỉ hiển thị; chặng 3 nạp vào bộ thẻ của bài.
 import { escapeHtml } from './access-policy.js';
 import { loadDeckForEdit, saveDeck } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
@@ -20,63 +20,62 @@ async function readyVault() {
 export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, driveUrl = '', heading, deck, editor, icons = {} }) {
   document.querySelector('[data-lesson-builder]')?.remove();
   const folder = lessonFolder(session, lessonIndex);
+  // App chỉ hiển thị: nội dung thật nằm ở 3 file trong kho Obsidian. Chạy xong thì ghi vào Obsidian, sửa trong Obsidian,
+  // bấm "Cập nhật từ Obsidian" để app đọc lại. Chặng sau luôn đọc file chặng trước từ Obsidian rồi mới chạy.
   const state = { stage: 0, busy: '', error: '', md: { extract: '', normalize: '' }, picked: new Set(), cards: null, current: null, vault: '', modeOpen: false };
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor lesson-builder" role="dialog" aria-modal="true" aria-labelledby="lesson-builder-title" data-lesson-builder><section class="drive-editor-panel lesson-builder-panel"></section></div>`);
   const root = document.body.lastElementChild;
   const panel = root.querySelector('section');
   document.body.classList.add('modal-open');
-  const close = async () => {
-    if (state.busy && !confirm('Claude đang chạy. Đóng luôn?')) return;
-    keepEdits();
-    try { if (state.vault) for (const stage of STAGES) await save(stage.id); } catch { /* đã lưu sau mỗi lần chạy, lần cuối lỗi thì bỏ qua */ }
+  const close = () => {
+    if (state.busy && !confirm('Đang chạy. Đóng luôn?')) return;
     root.remove();
     if (!document.querySelector('.drive-editor')) document.body.classList.remove('modal-open');
   };
 
-  const stepper = () => `<ol class="lesson-steps">${STAGES.map((stage, index) => `<li><button type="button" data-lesson-step="${index}" class="${index === state.stage ? 'is-current' : ''}${index < state.stage ? ' is-done' : ''}"${index > state.stage ? ' disabled' : ''}>${index + 1}. ${stage.label}</button></li>`).join('')}</ol>`;
+  const has = id => (id === 'cards' ? state.cards?.length : state.md[id]?.trim());
+  const stepper = () => `<ol class="lesson-steps">${STAGES.map((stage, index) => `<li><button type="button" data-lesson-step="${index}" class="${index === state.stage ? 'is-current' : ''}${index !== state.stage && has(stage.id) ? ' is-done' : ''}">${index + 1}. ${stage.label}</button></li>`).join('')}</ol>`;
   const mdStage = id => {
     const notices = id === 'normalize' ? noticeItems(state.md.normalize) : [];
     const noticeBox = notices.length ? `<fieldset class="lesson-notices"><legend>Cần lưu tâm: tick mục anh muốn học thêm</legend>${notices.map((item, index) => `<label><input type="checkbox" data-lesson-notice="${index}"${state.picked.has(item) ? ' checked' : ''}> ${escapeHtml(item)}</label>`).join('')}<button type="button" class="outline-btn" data-lesson-extend${state.picked.size && !state.busy ? '' : ' disabled'}>Bổ sung mục đã chọn</button></fieldset>` : '';
-    const empty = id === 'extract' ? 'Bấm "Chạy" để đọc file Slide đã gán và chuyển sang md.' : 'Bấm "Chạy" để chuẩn hoá bản md của chặng 1.';
-    return `<textarea class="lesson-md" data-lesson-md spellcheck="false" placeholder="${escapeHtml(empty)}">${escapeHtml(state.md[id])}</textarea>${noticeBox}`;
+    const empty = id === 'extract' ? 'Bấm "Chạy DataLab" để đọc file Slide đã gán và chuyển sang md.' : 'Ở chặng 1, chọn Mode rồi bấm "Chuẩn hoá".';
+    return `<textarea class="lesson-md" data-lesson-md readonly spellcheck="false" title="Chỉ xem. Sửa trong Obsidian rồi bấm Cập nhật từ Obsidian." placeholder="${escapeHtml(empty)}">${escapeHtml(state.md[id])}</textarea>${noticeBox}`;
   };
-  const mdActions = id => `<button type="button" class="outline-btn" data-lesson-run${state.busy ? ' disabled' : ''}>${state.md[id] ? 'Chạy lại' : 'Chạy'}</button>
-      ${state.md[id] ? `<button type="button" class="outline-btn" data-lesson-obsidian>Mở trong Obsidian</button><button type="button" class="primary-btn" data-lesson-next${state.busy ? ' disabled' : ''}>Duyệt, sang chặng ${state.stage + 2}</button>` : ''}`;
-  const cardActions = () => `<button type="button" class="outline-btn" data-lesson-run${state.busy ? ' disabled' : ''}>${state.cards ? 'Soạn lại' : 'Soạn thẻ'}</button>
-      ${state.cards ? `<button type="button" class="primary-btn" data-lesson-load${state.busy ? ' disabled' : ''}>Nạp bộ thẻ</button>` : ''}`;
-  // Nút Mode: chọn model Claude cho chặng đang mở (chặng 1 chạy DataLab nên không có).
-  const modePicker = id => {
-    if (id === 'extract') return '';
-    const current = modelFor(readModel(id));
+  // Nút Mode: chọn model Claude cho lần chạy kế tiếp (chặng 2 hoặc 3).
+  const modePicker = target => {
+    const current = modelFor(readModel(target));
     const list = state.modeOpen ? `<ul class="lesson-mode-list" role="listbox" aria-label="Chọn model">${MODELS.map(model => `<li><button type="button" role="option" aria-selected="${model.id === current.id}" class="${model.id === current.id ? 'is-current' : ''}" data-lesson-mode="${model.id}"><strong>${escapeHtml(model.label)}${model.id === current.id ? ' ✓' : ''}</strong><span>${escapeHtml(model.power)} · ${escapeHtml(model.speed)}</span><span>Hợp: ${escapeHtml(model.hint)}</span></button></li>`).join('')}</ul>` : '';
-    return `<div class="lesson-mode"><button type="button" class="outline-btn" data-lesson-mode-toggle aria-haspopup="listbox" aria-expanded="${state.modeOpen}"${state.busy ? ' disabled' : ''}>Mode: ${escapeHtml(current.label)} ▾</button>${list}</div>`;
+    return `<div class="lesson-mode"><button type="button" class="outline-btn" data-lesson-mode-toggle="${target}" aria-haspopup="listbox" aria-expanded="${state.modeOpen}"${state.busy ? ' disabled' : ''}>Mode: ${escapeHtml(current.label)} ▾</button>${list}</div>`;
   };
-  const cardStage = () => {
-    const list = state.cards ? `<p class="lesson-compare">${state.current?.cards?.length ? `Bộ hiện có ${state.current.cards.length} thẻ (v${state.current.version}) → bộ mới ${state.cards.length} thẻ. Nạp sẽ thay cả bộ, bộ cũ vào Lịch sử.` : `Bộ mới ${state.cards.length} thẻ.`}</p>
-      <ol class="lesson-cards">${state.cards.map(card => `<li><strong>${escapeHtml(card.front)}</strong><pre>${escapeHtml(card.back)}</pre></li>`).join('')}</ol>` : '<p class="lesson-empty">Bấm "Soạn thẻ" để tạo thẻ lật từ bản md đã chuẩn hoá.</p>';
-    return list;
+  const obsidianButtons = () => `<button type="button" class="outline-btn" data-lesson-obsidian${state.busy ? ' disabled' : ''}>Mở Obsidian</button><button type="button" class="outline-btn" data-lesson-sync${state.busy ? ' disabled' : ''}>Cập nhật từ Obsidian</button>`;
+  const actions = id => {
+    const busy = state.busy ? ' disabled' : '';
+    if (id === 'extract') return `<button type="button" class="outline-btn" data-lesson-datalab${busy}>Chạy DataLab</button>${obsidianButtons()}${modePicker('normalize')}<button type="button" class="primary-btn" data-lesson-normalize${busy}>Chuẩn hoá</button>`;
+    if (id === 'normalize') return `${obsidianButtons()}${modePicker('cards')}<button type="button" class="primary-btn" data-lesson-cards${busy}>Soạn thẻ</button>`;
+    return `${obsidianButtons()}<button type="button" class="primary-btn" data-lesson-load${busy || (state.cards?.length ? '' : ' disabled')}>Tạo thẻ</button>`;
   };
+  const cardStage = () => state.cards ? `<p class="lesson-compare">${state.current?.cards?.length ? `Bộ hiện có ${state.current.cards.length} thẻ (v${state.current.version}) → bộ mới ${state.cards.length} thẻ. Tạo thẻ sẽ thay cả bộ, bộ cũ vào Lịch sử.` : `Bộ mới ${state.cards.length} thẻ.`}</p>
+      <ol class="lesson-cards">${state.cards.map(card => `<li><strong>${escapeHtml(card.front)}</strong><pre>${escapeHtml(card.back)}</pre></li>`).join('')}</ol>` : '<p class="lesson-empty">Ở chặng 2, chọn Mode rồi bấm "Soạn thẻ".</p>';
   const draw = () => {
     const id = STAGES[state.stage].id;
     panel.innerHTML = `<header><div><span class="eyebrow ink">Soạn bài · Admin</span><p class="lesson-heading-course">${escapeHtml(heading.course)}</p><p class="lesson-heading-lecturer">${escapeHtml(heading.lecturer)}</p><h2 id="lesson-builder-title">${escapeHtml(heading.lesson || deck.label)}</h2><p class="lesson-heading-folder">Lưu trong Obsidian: ${escapeHtml(folder)}</p>
       <p class="lesson-heading-links"><button type="button" class="session-resource is-obsidian is-active" data-lesson-open-obsidian title="Mở thư mục bài này trong Obsidian" aria-label="Mở trong Obsidian">${icons.obsidian || ''}</button>${driveUrl ? `<button type="button" class="session-resource is-drive is-active" data-lesson-open-drive title="Mở thư mục Drive của giảng viên" aria-label="Mở Drive">${icons.drive || ''}</button>` : ''}</p></div><button type="button" data-lesson-close aria-label="Đóng">×</button></header>
       ${stepper()}
-      <div class="lesson-toolbar">${modePicker(id)}${id === 'cards' ? cardActions() : mdActions(id)}</div>
+      <div class="lesson-toolbar">${actions(id)}</div>
       <div class="lesson-body">${id === 'cards' ? cardStage() : mdStage(id)}</div>
       <p class="lesson-status" role="status" aria-live="polite">${escapeHtml(state.busy)}</p>
       ${state.error ? `<p class="anki-form-error" role="alert">${escapeHtml(state.error)}</p>` : ''}`;
   };
-  const keepEdits = () => {
-    const field = panel.querySelector('[data-lesson-md]');
-    const id = STAGES[state.stage].id;
-    if (field && id !== 'cards') state.md[id] = field.value;
-  };
-  const save = async id => {
-    const text = id === 'cards' ? (state.cards?.length ? cardsToMarkdown(state.cards) : '') : `${state.md[id].trim()}\n`;
-    if (text.trim()) await vaultWrite(state.vault, stageFile(folder, id), text);
+  const write = async (id, text) => { if (text.trim()) await vaultWrite(state.vault, stageFile(folder, id), text); };
+  // Đọc lại 3 file từ Obsidian (bản Obsidian là bản chính).
+  const sync = async () => {
+    state.md.extract = (await vaultRead(state.vault, stageFile(folder, 'extract'))) || '';
+    state.md.normalize = (await vaultRead(state.vault, stageFile(folder, 'normalize'))) || '';
+    const saved = cardsFromMarkdown(await vaultRead(state.vault, stageFile(folder, 'cards')));
+    state.cards = saved.length ? saved : null;
+    state.picked.clear();
   };
   const work = async (message, task) => {
-    keepEdits();
     state.busy = message; state.error = ''; draw();
     try { await task(); } catch (error) { state.error = error?.message || 'Lỗi không rõ.'; }
     state.busy = ''; draw();
@@ -85,27 +84,40 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const runExtract = async () => {
     const link = slideDownloadUrl(slideUrl);
     if (!link) throw new Error(slideUrl ? 'Link Slide là thư mục hoặc không phải file Google Drive. Gán link tới đúng file slide.' : 'Bài này chưa gán link Slide.');
+    if (state.md.extract.trim() && !confirm('Chạy DataLab lại sẽ ghi đè file "1. File → md" trong Obsidian (DataLab tính tiền mỗi lần). Chạy tiếp?')) return;
     state.busy = 'Đang tải file Slide…'; draw();
     const file = await lessonFetchSlide(link);
     state.busy = 'DataLab đang đọc slide…'; draw();
     const raw = await lessonDatalab(file);
-    state.md.extract = extractMarkdown(raw, heading);
-    await save('extract');
+    await write('extract', extractMarkdown(raw, heading));
+    await sync();
+    state.stage = 0;
   };
   const runNormalize = async extras => {
-    if (!state.md.extract.trim()) throw new Error('Chặng 1 chưa có nội dung.');
-    state.md.normalize = stripFence(await lessonClaude(normalizePrompt(extras.length ? state.md.normalize : state.md.extract, extras), readModel('normalize')));
-    state.picked.clear();
-    await save('normalize');
+    await sync();
+    if (!state.md.extract.trim()) throw new Error('File "1. File → md" trong Obsidian chưa có nội dung.');
+    if (extras.length && !state.md.normalize.trim()) throw new Error('File "2. Chuẩn hoá md" trong Obsidian chưa có nội dung.');
+    state.busy = `Claude (${modelFor(readModel('normalize')).label}) đang ${extras.length ? 'bổ sung' : 'chuẩn hoá bài'}, có thể mất vài phút…`; draw();
+    const text = stripFence(await lessonClaude(normalizePrompt(extras.length ? state.md.normalize : state.md.extract, extras), readModel('normalize')));
+    await write('normalize', `${text.trim()}\n`);
+    await sync();
+    state.stage = 1;
   };
   const runCards = async () => {
-    if (!state.md.normalize.trim()) throw new Error('Chặng 2 chưa có nội dung.');
-    state.cards = parseCards(await lessonClaude(cardsPrompt(state.md.normalize), readModel('cards')));
-    await save('cards');
+    await sync();
+    if (!state.md.normalize.trim()) throw new Error('File "2. Chuẩn hoá md" trong Obsidian chưa có nội dung.');
+    state.busy = `Claude (${modelFor(readModel('cards')).label}) đang soạn thẻ, có thể mất vài phút…`; draw();
+    const cards = parseCards(await lessonClaude(cardsPrompt(state.md.normalize), readModel('cards')));
+    if (cards.length) await write('cards', cardsToMarkdown(cards));
+    await sync();
+    state.stage = 2;
   };
   const loadCards = async () => {
+    await sync();
+    if (!state.cards?.length) throw new Error('File "3. Md → Anki" trong Obsidian chưa có thẻ.');
+    draw();
     const old = state.current?.cards?.length || 0;
-    if (!confirm(old ? `Thay ${old} thẻ cũ bằng ${state.cards.length} thẻ mới? Bộ cũ vẫn nằm trong Lịch sử.` : `Nạp ${state.cards.length} thẻ mới?`)) return;
+    if (!confirm(old ? `Thay ${old} thẻ cũ bằng ${state.cards.length} thẻ mới (lấy từ Obsidian)? Bộ cũ vẫn nằm trong Lịch sử.` : `Tạo ${state.cards.length} thẻ mới (lấy từ Obsidian)?`)) return;
     const meta = { courseId: deck.courseId, lecturerId: deck.lecturerId, slug: deck.slug, number: deck.number, date: deck.date, title: deck.title };
     await saveDeck(deck.deckId, meta, state.cards, state.current?.status || 'draft', { uid: editor.uid, name: editor.name });
     root.remove();
@@ -115,29 +127,30 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   panel.addEventListener('click', event => {
     const target = event.target.closest('button');
     // Bấm ra ngoài danh sách Mode thì đóng danh sách (nút vừa bấm vẫn chạy bình thường).
-    if (state.modeOpen && !target?.matches('[data-lesson-mode-toggle], [data-lesson-mode]')) { keepEdits(); state.modeOpen = false; draw(); }
+    if (state.modeOpen && !target?.matches('[data-lesson-mode-toggle], [data-lesson-mode]')) { state.modeOpen = false; draw(); }
     if (!target || target.disabled) return;
-    if (target.matches('[data-lesson-mode-toggle]')) { keepEdits(); state.modeOpen = !state.modeOpen; draw(); return; }
-    if (target.matches('[data-lesson-mode]')) { keepEdits(); writeModel(STAGES[state.stage].id, target.dataset.lessonMode); state.modeOpen = false; draw(); return; }
+    if (target.matches('[data-lesson-mode-toggle]')) { state.modeOpen = !state.modeOpen; draw(); return; }
+    if (target.matches('[data-lesson-mode]')) { writeModel(state.stage === 0 ? 'normalize' : 'cards', target.dataset.lessonMode); state.modeOpen = false; draw(); return; }
     if (target.matches('[data-lesson-close]')) { close(); return; }
     if (target.matches('[data-lesson-open-obsidian]')) {
       // Mở file của chặng xa nhất đã có nội dung (chưa có gì thì mở file chặng 1).
-      const has = id => (id === 'cards' ? state.cards?.length : state.md[id]?.trim());
-      work('Đang mở Obsidian…', async () => { await save(STAGES[state.stage].id); await vaultOpen(state.vault, stageFile(folder, [...STAGES].reverse().find(stage => has(stage.id))?.id || 'extract')); });
+      work('Đang mở Obsidian…', () => vaultOpen(state.vault, stageFile(folder, [...STAGES].reverse().find(stage => has(stage.id))?.id || 'extract')));
       return;
     }
     if (target.matches('[data-lesson-open-drive]')) { openLink(driveUrl).catch(() => {}); return; }
-    if (target.matches('[data-lesson-step]')) { keepEdits(); state.stage = Number(target.dataset.lessonStep); state.error = ''; draw(); return; }
-    if (target.matches('[data-lesson-obsidian]')) { work('Đang mở Obsidian…', async () => { await save(STAGES[state.stage].id); await vaultOpen(state.vault, stageFile(folder, STAGES[state.stage].id)); }); return; }
-    if (target.matches('[data-lesson-next]')) { work('Đang lưu…', async () => { await save(STAGES[state.stage].id); state.stage += 1; }); return; }
-    if (target.matches('[data-lesson-extend]')) { work('Claude đang bổ sung…', () => runNormalize([...state.picked])); return; }
-    if (target.matches('[data-lesson-load]')) { work('Đang nạp bộ thẻ…', loadCards); return; }
-    if (target.matches('[data-lesson-run]')) {
+    if (target.matches('[data-lesson-step]')) { state.stage = Number(target.dataset.lessonStep); state.error = ''; state.modeOpen = false; draw(); return; }
+    if (target.matches('[data-lesson-obsidian]')) {
       const id = STAGES[state.stage].id;
-      if (id === 'extract') work('Đang chuẩn bị…', runExtract);
-      else if (id === 'normalize') work('Claude đang chuẩn hoá bài, có thể mất vài phút…', () => runNormalize([]));
-      else work('Claude đang soạn thẻ, có thể mất vài phút…', runCards);
+      if (!has(id)) { state.error = 'Chặng này chưa có file trong Obsidian. Chạy chặng trước đã.'; draw(); return; }
+      work('Đang mở Obsidian…', () => vaultOpen(state.vault, stageFile(folder, id)));
+      return;
     }
+    if (target.matches('[data-lesson-sync]')) { work('Đang cập nhật từ Obsidian…', sync); return; }
+    if (target.matches('[data-lesson-datalab]')) { work('Đang chuẩn bị…', runExtract); return; }
+    if (target.matches('[data-lesson-normalize]')) { work('Đang đọc file từ Obsidian…', () => runNormalize([])); return; }
+    if (target.matches('[data-lesson-extend]')) { work('Đang đọc file từ Obsidian…', () => runNormalize([...state.picked])); return; }
+    if (target.matches('[data-lesson-cards]')) { work('Đang đọc file từ Obsidian…', runCards); return; }
+    if (target.matches('[data-lesson-load]')) { work('Đang tạo thẻ…', loadCards); }
   });
   panel.addEventListener('change', event => {
     const box = event.target.closest('[data-lesson-notice]');
@@ -148,16 +161,13 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   });
   root.addEventListener('click', event => { if (event.target === root) close(); });
 
-  // Mở lại thì nạp bản md đã lưu, đi tới chặng xa nhất đã có.
+  // Mở lại thì đọc 3 file từ Obsidian, đi tới chặng xa nhất đã có.
   draw();
   await work('Đang mở…', async () => {
     state.vault = await readyVault();
-    state.md.extract = (await vaultRead(state.vault, stageFile(folder, 'extract'))) || '';
-    state.md.normalize = (await vaultRead(state.vault, stageFile(folder, 'normalize'))) || '';
-    const saved = cardsFromMarkdown(await vaultRead(state.vault, stageFile(folder, 'cards')));
-    state.cards = saved.length ? saved : null;
+    await sync();
     state.current = await loadDeckForEdit(deck.deckId);
-    state.stage = state.md.normalize ? 2 : state.md.extract ? 1 : 0;
+    state.stage = state.cards ? 2 : state.md.normalize ? 1 : 0;
   });
 }
 
