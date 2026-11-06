@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.41',
+    date: '2026-11-06',
+    title: 'Soạn bài: Mở Slide, Google Docs, thư mục Docs',
+    status: 'production',
+    changes: {
+      added: [
+        'Soạn bài: nút Mở Slide (bên trái Mở Obsidian) mở file slide đã gán.',
+        'Chuẩn hoá xong thì lưu luôn thành Google Docs trong thư mục "Docs" của thư mục Drive giảng viên; ở chặng 2, bấm Cập nhật từ Obsidian thì Docs cũng được cập nhật. Lần đầu app mở trình duyệt xin quyền Google Drive.'
+      ],
+      improved: ['Kho Obsidian: thư mục từng buổi (ghi chú, Soạn bài) nằm trong "Docs" của giảng viên: …/Giảng viên/Docs/Buổi N - ngày/.']
+    },
+  },
+  {
     version: '0.5.40',
     date: '2026-11-06',
     title: 'Chuẩn hoá md theo bài mẫu',

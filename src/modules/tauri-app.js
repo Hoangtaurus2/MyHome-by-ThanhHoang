@@ -28,6 +28,7 @@ export const removeDatalabKey = index => call('lesson_remove_datalab_key', { ind
 export const moveDatalabKey = (index, up) => call('lesson_move_datalab_key', { index, up });
 export const lessonClaude = (prompt, model) => call('lesson_claude', { prompt, model });
 export const openLink = url => call('open_link', { url });
+export const driveSaveDoc = (parent, name, key, markdown) => call('drive_save_doc', { parent, name, key, markdown });
 // Trong app, link mở tab mới (target="_blank") không tự mở: chuyển sang trình duyệt mặc định.
 // Nghe ở pha nổi bọt để các bộ chặn trước (giới hạn mở thử link) chạy trước và có thể huỷ.
 export function routeExternalLinks(root = document) {

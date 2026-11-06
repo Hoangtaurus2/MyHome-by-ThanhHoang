@@ -8,7 +8,7 @@ assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'cards'
 // Bản md nằm cạnh ghi chú buổi; tên thư mục không phụ thuộc tên bài (đổi tên bài vẫn mở lại được).
 const session = { semester: { name: 'Học kỳ 4', startDate: '03/09/2026' }, course: { name: 'Giải phẫu chức năng' }, lecturerName: 'ThS. Giảng Viên Nhật', label: 'Buổi 3', date: '2026-09-22' };
 const folder = lessonFolder(session, 0);
-assert.equal(folder, 'Trần Thanh Hoàng. Hồng Bàng. K25-KP2/Học kì IV/Giải phẫu chức năng/ThS. Giảng Viên Nhật/Buổi 3 - 22.09.2026/Soạn bài');
+assert.equal(folder, 'Trần Thanh Hoàng. Hồng Bàng. K25-KP2/Học kì IV/Giải phẫu chức năng/ThS. Giảng Viên Nhật/Docs/Buổi 3 - 22.09.2026/Soạn bài');
 assert.equal(lessonFolder(session, 1), `${folder} - Bài 2`);
 assert.deepEqual(STAGES.map(stage => stageFile(folder, stage.id).split('/').pop()), ['1. File → md.md', '2. Chuẩn hoá md.md', '3. Md → Anki.md']);
 assert.deepEqual(STAGES.map(stage => stage.label), ['File → md', 'Chuẩn hoá md', 'Md → Anki']);

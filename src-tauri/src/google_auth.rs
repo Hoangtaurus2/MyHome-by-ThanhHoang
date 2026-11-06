@@ -13,7 +13,7 @@ use url::Url;
 
 const CLIENT_JSON: &str = include_str!("../google-oauth-client.json");
 const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
-const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
+pub(crate) const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(180);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_REQUEST_BYTES: usize = 8192;
@@ -24,9 +24,9 @@ struct ClientFile {
 }
 
 #[derive(Deserialize)]
-struct Client {
-  client_id: String,
-  client_secret: String,
+pub(crate) struct Client {
+  pub(crate) client_id: String,
+  pub(crate) client_secret: String,
 }
 
 #[derive(Deserialize)]
@@ -127,6 +127,35 @@ async fn exchange_code(
     .ok()
     .and_then(|token| token.id_token)
     .ok_or_else(|| "Google không trả về thông tin đăng nhập.".to_string())
+}
+
+pub(crate) fn client() -> Result<Client, String> {
+  Ok(serde_json::from_str::<ClientFile>(CLIENT_JSON).map_err(|_| "File cấu hình đăng nhập Google không hợp lệ.".to_string())?.installed)
+}
+
+// Xin thêm quyền (vd Drive) qua trình duyệt ngoài, trả nguyên phản hồi token (access_token, refresh_token).
+pub(crate) async fn authorize(app: &AppHandle, client: &Client, scope: &str, extra: &[(&str, &str)]) -> Result<serde_json::Value, String> {
+  let verifier = random_token();
+  let state = random_token();
+  let listener = TcpListener::bind(("127.0.0.1", 0)).await.map_err(|_| "Không mở được cổng đăng nhập trên máy.".to_string())?;
+  let port = listener.local_addr().map_err(|_| "Không mở được cổng đăng nhập trên máy.".to_string())?.port();
+  let redirect_uri = format!("http://127.0.0.1:{port}");
+  let challenge = code_challenge(&verifier);
+  let mut params = vec![
+    ("client_id", client.client_id.as_str()), ("redirect_uri", redirect_uri.as_str()), ("response_type", "code"), ("scope", scope),
+    ("state", state.as_str()), ("code_challenge", challenge.as_str()), ("code_challenge_method", "S256"),
+  ];
+  params.extend_from_slice(extra);
+  let auth_url = Url::parse_with_params(AUTH_URL, &params).map_err(|_| "Không tạo được liên kết đăng nhập.".to_string())?;
+  app.opener().open_url(auth_url.as_str(), None::<&str>).map_err(|_| "Không mở được trình duyệt.".to_string())?;
+  let code = timeout(SIGN_IN_TIMEOUT, wait_for_code(&listener, &state)).await.map_err(|_| "Hết 3 phút chờ cấp quyền, anh thử lại nhé.".to_string())??;
+  if let Some(window) = app.get_webview_window("main") { let _ = window.set_focus(); }
+  let response = reqwest::Client::new().post(TOKEN_URL)
+    .form(&[("client_id", client.client_id.as_str()), ("client_secret", client.client_secret.as_str()), ("code", code.as_str()),
+      ("code_verifier", verifier.as_str()), ("grant_type", "authorization_code"), ("redirect_uri", redirect_uri.as_str())])
+    .send().await.map_err(|_| "Không kết nối được tới Google.".to_string())?;
+  if !response.status().is_success() { return Err("Google từ chối cấp quyền, anh thử lại nhé.".to_string()); }
+  response.json::<serde_json::Value>().await.map_err(|_| "Google trả phản hồi không đọc được.".to_string())
 }
 
 #[tauri::command]

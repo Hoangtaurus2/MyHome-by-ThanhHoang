@@ -17,6 +17,19 @@ export const MODELS = [
 ];
 export const DEFAULT_MODEL = 'claude-sonnet-5-5';
 export const modelFor = id => MODELS.find(model => model.id === id) || MODELS.find(model => model.id === DEFAULT_MODEL);
+// Google Docs của bài (chặng 2): thư mục Drive giảng viên lấy từ link Drive; mã bài cố định theo thư mục Soạn bài.
+export function driveFolderId(value) {
+  let url;
+  try { url = new URL(String(value || '').trim()); } catch { return ''; }
+  return url.pathname.match(/\/folders\/([\w-]+)/)?.[1] || (url.pathname === '/open' ? url.searchParams.get('id') || '' : '');
+}
+export function lessonDocKey(folder) {
+  let a = 0x811c9dc5, b = 0x01000193;
+  for (const char of String(folder)) { const code = char.codePointAt(0); a = Math.imul(a ^ code, 0x01000193) >>> 0; b = Math.imul(b ^ code, 0x811c9dc5) >>> 0; }
+  return `l${a.toString(16).padStart(8, '0')}${b.toString(16).padStart(8, '0')}`;
+}
+// Docs không hiểu thẻ <span> của Obsidian: chỉ giữ chữ "(Slide …)".
+export const docMarkdown = markdown => String(markdown || '').replace(/\s*<span[^>]*>([\s\S]*?)<\/span>/g, '   $1');
 export const APP_ONLY = 'Chỉ sử dụng được ở app.';
 export const NOTICE_HEADING = 'Cần lưu tâm';
 

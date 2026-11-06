@@ -1,3 +1,4 @@
+mod drive;
 mod google_auth;
 mod lesson;
 mod search;
@@ -22,6 +23,7 @@ pub fn run() {
     .plugin(tauri_plugin_opener::init())
     .invoke_handler(tauri::generate_handler![
       google_auth::google_sign_in,
+      drive::drive_save_doc,
       lesson::lesson_fetch_slide,
       lesson::lesson_claude,
       lesson::lesson_datalab,

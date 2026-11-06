@@ -33,7 +33,7 @@ const lecturerFolder = name => safeName(name);
 
 export function sessionNotePath({ semester, course, lecturerName, label, date }) {
   const session = safeName([label, formatSessionDate(date)].filter(Boolean).join(' - '));
-  return `${DRIVE_ROOT}/${semesterFolder(semester)}/${safeName(course?.name)}/${lecturerFolder(lecturerName)}/${session}/Ghi chú.md`;
+  return `${DRIVE_ROOT}/${semesterFolder(semester)}/${safeName(course?.name)}/${lecturerFolder(lecturerName)}/Docs/${session}/Ghi chú.md`;
 }
 
 export function fillLessonNote(template, { course, lecturerName, label, date, title }) {

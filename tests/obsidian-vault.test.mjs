@@ -18,7 +18,7 @@ assert.equal(semesterFolder({ name: 'Học kỳ 11' }), 'Học kì XI');
 assert.equal(semesterFolder({ name: '' }), 'Học kì khác');
 
 const session = { semester: { name: 'Học kỳ 4', startDate: '03/09/2026' }, course: { name: 'Giải phẫu chức năng' }, lecturerName: 'ThS. Giảng Viên Nhật', label: 'Buổi 3', date: '2026-10-15', title: 'Khớp vai\nKhớp khuỷu' };
-assert.equal(sessionNotePath(session), 'Trần Thanh Hoàng. Hồng Bàng. K25-KP2/Học kì IV/Giải phẫu chức năng/ThS. Giảng Viên Nhật/Buổi 3 - 15.10.2026/Ghi chú.md');
+assert.equal(sessionNotePath(session), 'Trần Thanh Hoàng. Hồng Bàng. K25-KP2/Học kì IV/Giải phẫu chức năng/ThS. Giảng Viên Nhật/Docs/Buổi 3 - 15.10.2026/Ghi chú.md');
 
 // Ghi chú buổi: điền đúng phần đầu file, giữ nguyên phần còn lại của mẫu.
 const template = '---\nhoc-phan: \ngiang-vien: \nbuoi: \nngay: \nnguon: \nmyhome: \n---\n\n# {{title}}\n\n## Mục tiêu bài\n';
