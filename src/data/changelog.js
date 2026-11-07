@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.47',
+    date: '2026-11-07',
+    title: 'Bỏ chú thích hình trong bản DataLab',
+    status: 'production',
+    changes: {
+      fixed: ['Soạn bài chặng 1 (File → md): bỏ các đoạn tiếng Anh DataLab tự mô tả hình ("This diagram illustrates…", danh sách nhãn trong hình). App gửi thêm yêu cầu đánh dấu chú thích, không dùng bản cũ trong bộ nhớ đệm, và tự lọc những đoạn mô tả còn sót.']
+    },
+  },
+  {
     version: '0.5.46',
     date: '2026-11-07',
     title: 'App Mac mở Slide ngay trên máy',

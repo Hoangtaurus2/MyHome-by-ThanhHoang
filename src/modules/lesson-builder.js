@@ -90,7 +90,30 @@ export function lessonHeading({ courseName, lecturerName, number, tag, tagNumber
 const headingLines = heading => [heading.course, heading.lecturer, heading.lesson].filter(Boolean);
 
 // Chặng 1: lấy nguyên văn bản md DataLab, chỉ chèn các dòng tiêu đề lên đầu (không qua Claude, không tốn token).
-export const extractMarkdown = (source, heading) => `${headingLines(heading).join('\n')}\n\n${String(source || '').trim()}\n`;
+export const extractMarkdown = (source, heading) => `${headingLines(heading).join('\n')}\n\n${stripImageCaptions(source)}\n`;
+
+// DataLab đôi khi vẫn chèn đoạn tiếng Anh mô tả hình dù đã gửi disable_image_captions (gặp ở B1 Neuron, 2026-11-07).
+// Bỏ: chú thích được DataLab bọc <!-- -->, đoạn mở đầu kiểu "This diagram illustrates…", và các đoạn mô tả tiếng Anh nối tiếp ngay sau nó.
+const CAPTION_START = /^(?:\([a-z]\)\s*)?(?:this is (?:an?|the)\s+|this\s+|the\s+|an?\s+)?(?:[\w-]+\s+){0,3}?(?:diagram|image|figure|illustration|photo(?:graph)?|picture|drawing|schematic|infographic|chart|graph|rendering|micrograph|cartoon|screenshot)s?\b[^\n]*?\b(?:is|are|shows?|showing|illustrat\w*|depict\w*|display\w*|present\w*|contain\w*|feature\w*|consists?|represent\w*|classif\w*|of|with)\b/i;
+const CAPTION_FOLLOW = /\b(?:is|are) (?:shown|labeled|depicted|visible|highlighted|indicated)\b|\barrows? (?:point|indicate)|^labels?\b|\blabels? (?:include|indicate|identify)|^(?:an?|the) (?:inset|magnified|detailed|sagittal|cross[- ]section)/i;
+const VIETNAMESE = /[ăâđêôơưàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ]/i;
+const plain = block => block.replace(/[*_`#>]/g, '').trim();
+export function stripImageCaptions(source) {
+  const text = String(source || '').replace(/<!--[\s\S]*?-->/g, '');
+  const out = [];
+  let inCaption = false;
+  for (const block of text.split(/\n{2,}/)) {
+    const line = plain(block);
+    if (line.length >= 40 && CAPTION_START.test(line)) { inCaption = line.endsWith(':') ? 'list' : true; continue; }
+    // Chú thích kết thúc bằng ":" thường kèm danh sách nhãn tiếng Anh lấy từ hình: bỏ luôn nếu không có chữ tiếng Việt.
+    if (inCaption === 'list' && /^\s*(?:[-*+]|\d+[.)])\s/.test(block) && !VIETNAMESE.test(line)) continue;
+    // Sau một chú thích: bỏ tiếp câu mô tả tiếng Anh ("Orange arrows point…", "Labels: …") và tiêu đề đậm tiếng Anh kết thúc bằng ":".
+    if (inCaption && !VIETNAMESE.test(line) && (CAPTION_FOLLOW.test(line) || /^\*\*[^*\n]+:\*\*$/.test(block.trim()))) continue;
+    inCaption = false;
+    out.push(block);
+  }
+  return out.join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+}
 
 // Chặng 2 chạy skill "chuẩn hoá md": file SKILL.md nằm trong kho Obsidian (anh đọc, sửa trực tiếp), app gửi nguyên skill kèm bản md.
 export const NORMALIZE_SKILL = '_Skill/chuan-hoa-md/SKILL.md';

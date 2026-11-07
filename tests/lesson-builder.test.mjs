@@ -115,9 +115,26 @@ assert.match(rust, /"--tools", "", "--strict-mcp-config", "--setting-sources", "
 assert.match(rust, /\.text\("disable_image_captions", "true"\)/);
 
 // Cấu hình DataLab theo bảng anh chọn.
-for (const [field, value] of [['merge_cross_page', 'true'], ['disable_image_captions', 'true'], ['disable_image_extraction', 'true'], ['paginate', 'false'], ['skip_cache', 'false']]) assert.match(rust, new RegExp(`\\.text\\("${field}", "${value}"\\)`));
+for (const [field, value] of [['merge_cross_page', 'true'], ['disable_image_captions', 'true'], ['disable_image_extraction', 'true'], ['paginate', 'false'], ['skip_cache', 'true'], ['fence_synthetic_captions', 'true']]) assert.match(rust, new RegExp(`\\.text\\("${field}", "${value}"\\)`));
 assert.doesNotMatch(rust, /token_efficient_markdown/);
 
 assert.equal(NORMALIZE_SKILL, '_Skill/chuan-hoa-md/SKILL.md');
 assert.equal(stampTime('# Bài\n- Học phần: A\n- Giảng viên: B\n\n## I', new Date(2026, 10, 6, 15, 7)), '# Bài\n- Học phần: A\n- Giảng viên: B\n- Thời gian soạn: 15:07 06.11.2026\n\n## I');
 assert.equal(stampTime('# Bài\n- Thời gian soạn: cũ\nx', new Date(2026, 0, 2, 3, 4)), '# Bài\n- Thời gian soạn: 03:04 02.01.2026\nx');
+
+// DataLab có lúc vẫn chèn đoạn tiếng Anh mô tả hình: chặng 1 bỏ đi, giữ nội dung slide (kể cả chú thích sách in trên slide).
+{
+  const raw = ['- Chứa các sợi thần kinh của não và tủy sống.',
+    'This diagram illustrates the human brain and spinal cord from a posterior view. The brain is shown in a sagittal section.',
+    '**Brain Lobes and Structures:**',
+    '<!-- Image: a neuron with dendrites -->',
+    'A circular diagram showing the central nervous system in the center. Arrows indicate the path of each nerve:',
+    '- I. Olfactory (smell)\n- II. Optics (vision)',
+    'A detailed diagram of a neuron with labels pointing to its key parts:',
+    '- Hầu hết soma nằm ở TKTƯ.',
+    '**◀ FIGURE 21-35 An electric synapse.** (a) The plasma membranes are linked by gap junctions.',
+    'Anesthetic solution injected into spinal fluid'].join('\n\n');
+  const clean = extractMarkdown(raw, { course: 'Khoa học thần kinh' });
+  assert.ok(!/diagram|Brain Lobes|Olfactory|<!--/.test(clean));
+  for (const kept of ['Chứa các sợi thần kinh', 'Hầu hết soma', 'FIGURE 21-35', 'Anesthetic solution']) assert.ok(clean.includes(kept), kept);
+}

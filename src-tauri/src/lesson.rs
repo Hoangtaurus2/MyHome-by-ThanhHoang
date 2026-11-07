@@ -125,13 +125,16 @@ fn form_for(bytes: &[u8], name: &str, mime: &str) -> Result<reqwest::multipart::
   Ok(reqwest::multipart::Form::new()
     .text("output_format", "markdown")
     // Theo cấu hình anh chọn trên DataLab (2026-11-04): hợp nhất nội dung giữa các trang, tắt chú thích hình,
-    // tắt trích xuất hình; không phân trang, không giữ đầu/chân trang, không trích liên kết, dùng bộ nhớ đệm.
+    // tắt trích xuất hình; không phân trang, không giữ đầu/chân trang, không trích liên kết.
     .text("mode", "balanced")
     .text("merge_cross_page", "true")
     .text("disable_image_captions", "true")
+    // DataLab vẫn có lúc chèn mô tả hình (B1 Neuron 2026-11-07): bọc chú thích vào <!-- --> để app cắt bỏ (lesson-builder.js).
+    .text("fence_synthetic_captions", "true")
     .text("disable_image_extraction", "true")
     .text("paginate", "false")
-    .text("skip_cache", "false")
+    // Không dùng bản cũ trong bộ nhớ đệm (có thể làm từ cấu hình còn chú thích hình); DataLab vẫn tính tiền mỗi lần gửi.
+    .text("skip_cache", "true")
     .part("file", reqwest::multipart::Part::bytes(bytes.to_vec()).file_name(name.to_string()).mime_str(mime).map_err(|error| error.to_string())?))
 }
 
