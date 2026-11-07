@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.49',
+    date: '2026-11-07',
+    title: 'Soạn bài ghi số slide cạnh tiêu đề',
+    status: 'production',
+    changes: {
+      improved: ['Soạn bài chặng 1: DataLab chia trang trở lại, mỗi slide mở đầu bằng dòng "[Slide N]" trong file "1. File → md". Chặng 2 Chuẩn hoá dựa vào đó ghi (Slide N) nhỏ, xám cạnh tiêu đề mỗi mục con để anh kiểm lại.']
+    },
+  },
+  {
     version: '0.5.48',
     date: '2026-11-07',
     title: 'Hộp xác nhận chạy được trong app Mac',

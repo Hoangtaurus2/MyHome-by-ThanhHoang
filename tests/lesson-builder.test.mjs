@@ -115,7 +115,7 @@ assert.match(rust, /"--tools", "", "--strict-mcp-config", "--setting-sources", "
 assert.match(rust, /\.text\("disable_image_captions", "true"\)/);
 
 // Cấu hình DataLab theo bảng anh chọn.
-for (const [field, value] of [['merge_cross_page', 'true'], ['disable_image_captions', 'true'], ['disable_image_extraction', 'true'], ['paginate', 'false'], ['skip_cache', 'true'], ['fence_synthetic_captions', 'true']]) assert.match(rust, new RegExp(`\\.text\\("${field}", "${value}"\\)`));
+for (const [field, value] of [['merge_cross_page', 'true'], ['disable_image_captions', 'true'], ['disable_image_extraction', 'true'], ['paginate', 'true'], ['skip_cache', 'true'], ['fence_synthetic_captions', 'true']]) assert.match(rust, new RegExp(`\\.text\\("${field}", "${value}"\\)`));
 assert.doesNotMatch(rust, /token_efficient_markdown/);
 
 assert.equal(NORMALIZE_SKILL, '_Skill/chuan-hoa-md/SKILL.md');
@@ -137,4 +137,12 @@ assert.equal(stampTime('# Bài\n- Thời gian soạn: cũ\nx', new Date(2026, 0,
   const clean = extractMarkdown(raw, { course: 'Khoa học thần kinh' });
   assert.ok(!/diagram|Brain Lobes|Olfactory|<!--/.test(clean));
   for (const kept of ['Chứa các sợi thần kinh', 'Hầu hết soma', 'FIGURE 21-35', 'Anesthetic solution']) assert.ok(clean.includes(kept), kept);
+}
+
+// Phân trang DataLab "{N}-----" (đếm từ 0) thành "[Slide N]" để chặng 2 ghi nguồn slide.
+{
+  const { markSlides } = await import('../src/modules/lesson-builder.js');
+  const page = n => `{${n}}${'-'.repeat(48)}`;
+  assert.equal(markSlides(`${page(0)}\n\n# A\n\n${page(4)}\n\n- b`), '[Slide 1]\n\n# A\n\n[Slide 5]\n\n- b');
+  assert.equal(markSlides('- {1} không phải dấu trang'), '- {1} không phải dấu trang');
 }

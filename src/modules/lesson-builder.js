@@ -90,7 +90,9 @@ export function lessonHeading({ courseName, lecturerName, number, tag, tagNumber
 const headingLines = heading => [heading.course, heading.lecturer, heading.lesson].filter(Boolean);
 
 // Chặng 1: lấy nguyên văn bản md DataLab, chỉ chèn các dòng tiêu đề lên đầu (không qua Claude, không tốn token).
-export const extractMarkdown = (source, heading) => `${headingLines(heading).join('\n')}\n\n${stripImageCaptions(source)}\n`;
+// DataLab phân trang chèn dòng "{0}-----…" trước mỗi trang (đếm từ 0): đổi thành "[Slide N]" để chặng 2 ghi nguồn slide cạnh tiêu đề.
+export const markSlides = text => String(text || '').replace(/^\{(\d+)\}-{10,}[ \t]*$/gm, (_, page) => `[Slide ${Number(page) + 1}]`);
+export const extractMarkdown = (source, heading) => `${headingLines(heading).join('\n')}\n\n${markSlides(stripImageCaptions(source))}\n`;
 
 // DataLab đôi khi vẫn chèn đoạn tiếng Anh mô tả hình dù đã gửi disable_image_captions (gặp ở B1 Neuron, 2026-11-07).
 // Bỏ: chú thích được DataLab bọc <!-- -->, đoạn mở đầu kiểu "This diagram illustrates…", và các đoạn mô tả tiếng Anh nối tiếp ngay sau nó.
