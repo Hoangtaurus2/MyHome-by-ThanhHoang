@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.46',
     date: '2026-11-07',
     title: 'App Mac mở Slide ngay trên máy',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: ['App Mac: bấm icon Slide (và nút Mở Slide trong Soạn bài) thì mở file slide đã đồng bộ từ Google Drive trên máy bằng Preview. Không tìm thấy trên máy (file chia sẻ, Google Slides gốc…) mới mở link web. Không cần gán lại link.']
     },
