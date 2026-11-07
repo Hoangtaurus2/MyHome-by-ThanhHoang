@@ -7,6 +7,7 @@ import { listDeckHistory, loadDeckForEdit, loadTemplates, restoreDeckVersion, sa
 import { compressImage } from './anki-image.js';
 import { TYPE_SHORT, cardDetail, escapeText, hydrateImages, imageTag, occlusionStage } from './anki-view.js';
 import { attachRichFields, formatToolbar } from './anki-format.js';
+import { askConfirm } from './ask-confirm.js';
 
 const MIN_MASK = 1.5;
 const HISTORY_LABELS = { edit: 'Sửa thẻ', hide: 'Ẩn/hiện thẻ', review: 'Duyệt đề xuất', restore: 'Khôi phục' };
@@ -76,8 +77,8 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
   const panel = root.querySelector('.anki-editor-panel');
   document.body.classList.add('modal-open');
 
-  const close = () => {
-    if (state.dirty && !confirm('Thẻ đang sửa chưa được lưu. Đóng luôn?')) return;
+  const close = async () => {
+    if (state.dirty && !(await askConfirm('Thẻ đang sửa chưa được lưu. Đóng luôn?', { ok: 'Đóng' }))) return;
     root.remove();
     document.removeEventListener('paste', onPaste);
     document.removeEventListener('keydown', onKey);
@@ -138,12 +139,12 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
   };
 
   // Mẫu thẻ: điền nhanh phần chữ, con trỏ đặt ở chỗ "…" để gõ tiếp.
-  const useTemplate = id => {
+  const useTemplate = async id => {
     const template = (state.templates || []).find(item => item.id === id);
     if (!template || !state.draft) return;
     readForm();
     const hasText = Object.keys(template.fields).some(field => [].concat(state.draft[field] || '').some(value => String(value).trim()));
-    if (hasText && !confirm('Thay chữ đang có bằng mẫu này?')) return;
+    if (hasText && !(await askConfirm('Thay chữ đang có bằng mẫu này?', { ok: 'Thay' }))) return;
     state.draft = applyTemplate(state.draft, template);
     state.dirty = true; state.templateMenu = false;
     draw();
@@ -166,7 +167,7 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
   };
   const removeTemplate = async id => {
     const template = (state.templates || []).find(item => item.id === id);
-    if (!template || !confirm(`Xoá mẫu "${template.name}"?`)) return;
+    if (!template || !(await askConfirm(`Xoá mẫu "${template.name}"?`, { ok: 'Xoá' }))) return;
     readForm();
     await storeTemplates(state.templates.filter(item => item.id !== id));
   };
@@ -185,10 +186,10 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
     </div>`);
     const peek = root.lastElementChild;
     hydrateImages(peek);
-    peek.addEventListener('click', event => {
+    peek.addEventListener('click', async event => {
       if (event.target === peek || event.target.closest('[data-peek-close]')) return closePeek();
       const open = event.target.closest('[data-peek-open]');
-      if (open && confirm('Bỏ thẻ đang soạn để mở thẻ này?')) { closePeek(); state.dirty = false; selectCard(state.cards.find(item => item.id === open.dataset.peekOpen)); }
+      if (open && (await askConfirm('Bỏ thẻ đang soạn để mở thẻ này?', { ok: 'Mở thẻ' }))) { closePeek(); state.dirty = false; selectCard(state.cards.find(item => item.id === open.dataset.peekOpen)); }
     });
     peek.querySelector('[data-peek-close].primary-btn')?.focus();
   };
@@ -214,7 +215,7 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
       if (event.target === box || event.target.closest('[data-history-close]')) return closeHistory();
       const restore = event.target.closest('[data-history-restore]');
       const entry = restore && entries.find(item => item.id === restore.dataset.historyRestore);
-      if (!entry || state.busy || !confirm(`Khôi phục bộ thẻ về phiên bản ${entry.version}? Bản đang có sẽ được cất vào lịch sử.`)) return;
+      if (!entry || state.busy || !(await askConfirm(`Khôi phục bộ thẻ về phiên bản ${entry.version}? Bản đang có sẽ được cất vào lịch sử.`, { ok: 'Khôi phục' }))) return;
       state.busy = true; restore.disabled = true;
       try {
         const deck = await restoreDeckVersion(deckId, entry, editor);
@@ -280,8 +281,8 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
     }
   };
 
-  const selectCard = card => {
-    if (state.dirty && !confirm('Thẻ đang sửa chưa được lưu. Bỏ thay đổi?')) return;
+  const selectCard = async card => {
+    if (state.dirty && !(await askConfirm('Thẻ đang sửa chưa được lưu. Bỏ thay đổi?', { ok: 'Bỏ thay đổi' }))) return;
     state.draft = card ? structuredClone(card) : null;
     state.selected = card?.id || '';
     state.dirty = false; state.mask = '';
@@ -415,7 +416,7 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
       const saved = state.cards.some(card => card.id === state.draft.id);
       if (!saved) { state.dirty = false; return selectCard(null); }
       if (!canDelete) return;
-      if (!confirm('Xoá hẳn thẻ này khỏi bộ thẻ? (Vẫn khôi phục được trong Lịch sử.)')) return;
+      if (!(await askConfirm('Xoá hẳn thẻ này khỏi bộ thẻ? (Vẫn khôi phục được trong Lịch sử.)', { ok: 'Xoá' }))) return;
       const cards = state.cards.filter(card => card.id !== state.draft.id);
       await persist(cards, state.status, () => { state.draft = null; state.selected = ''; state.dirty = false; });
       return;

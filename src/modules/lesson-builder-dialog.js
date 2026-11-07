@@ -1,6 +1,7 @@
 // Hộp thoại Soạn bài (Admin, app Mac): ba chặng, mỗi chặng chạy xong thì dừng cho anh xem, sửa, duyệt.
 // 3 chặng là 3 file md trong kho Obsidian: chạy xong ghi vào Obsidian, sửa trong Obsidian, app chỉ hiển thị; chặng 3 nạp vào bộ thẻ của bài.
 import { escapeHtml } from './access-policy.js';
+import { askConfirm } from './ask-confirm.js';
 import { loadDeckForEdit, saveDeck } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
 import { MODELS, NORMALIZE_SKILL, STAGES, stampTime, cardsFromMarkdown, docMarkdown, driveFolderId, lessonDocKey, modelFor, cardsPrompt, cardsToMarkdown, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from './lesson-builder.js';
@@ -27,8 +28,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const root = document.body.lastElementChild;
   const panel = root.querySelector('section');
   document.body.classList.add('modal-open');
-  const close = () => {
-    if (state.busy && !confirm('Đang chạy. Đóng luôn?')) return;
+  const close = async () => {
+    if (state.busy && !(await askConfirm('Đang chạy. Đóng luôn?', { ok: 'Đóng' }))) return;
     root.remove();
     if (!document.querySelector('.drive-editor')) document.body.classList.remove('modal-open');
   };
@@ -105,7 +106,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const runExtract = async () => {
     const link = slideDownloadUrl(slideUrl);
     if (!link) throw new Error(slideUrl ? 'Link Slide là thư mục hoặc không phải file Google Drive. Gán link tới đúng file slide.' : 'Bài này chưa gán link Slide.');
-    if (state.md.extract.trim() && !confirm('Chạy DataLab lại sẽ ghi đè file "1. File → md" trong Obsidian (DataLab tính tiền mỗi lần). Chạy tiếp?')) return;
+    if (state.md.extract.trim() && !(await askConfirm('Chạy DataLab lại sẽ ghi đè file "1. File → md" trong Obsidian (DataLab tính tiền mỗi lần). Chạy tiếp?', { ok: 'Chạy lại' }))) { state.notice = 'Đã huỷ, chưa chạy DataLab.'; return; }
     state.busy = 'Đang tải file Slide…'; draw();
     const file = await lessonFetchSlide(link);
     state.busy = 'DataLab đang đọc slide…'; draw();
@@ -141,7 +142,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (!state.cards?.length) throw new Error('File "3. Md → Anki" trong Obsidian chưa có thẻ.');
     draw();
     const old = state.current?.cards?.length || 0;
-    if (!confirm(old ? `Thay ${old} thẻ cũ bằng ${state.cards.length} thẻ mới (lấy từ Obsidian)? Bộ cũ vẫn nằm trong Lịch sử.` : `Tạo ${state.cards.length} thẻ mới (lấy từ Obsidian)?`)) return;
+    if (!(await askConfirm(old ? `Thay ${old} thẻ cũ bằng ${state.cards.length} thẻ mới (lấy từ Obsidian)? Bộ cũ vẫn nằm trong Lịch sử.` : `Tạo ${state.cards.length} thẻ mới (lấy từ Obsidian)?`, { ok: 'Tạo thẻ' }))) return;
     const meta = { courseId: deck.courseId, lecturerId: deck.lecturerId, slug: deck.slug, number: deck.number, date: deck.date, title: deck.title };
     await saveDeck(deck.deckId, meta, state.cards, state.current?.status || 'draft', { uid: editor.uid, name: editor.name });
     root.remove();
@@ -227,7 +228,7 @@ export async function openDatalabKeyDialog() {
     try {
       if (up) await moveDatalabKey(Number(up.dataset.keyUp), true);
       if (remove) {
-        if (!confirm(`Xoá key ${Number(remove.dataset.keyRemove) + 1}?`)) return;
+        if (!(await askConfirm(`Xoá key ${Number(remove.dataset.keyRemove) + 1}?`, { ok: 'Xoá' }))) return;
         await removeDatalabKey(Number(remove.dataset.keyRemove));
       }
       if (up || remove) { result.textContent = ''; await render(); }

@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.48',
+    date: '2026-11-07',
+    title: 'Hộp xác nhận chạy được trong app Mac',
+    status: 'production',
+    changes: {
+      fixed: ['App Mac: hộp hỏi xác nhận (Chạy DataLab lại, Tạo thẻ, Xoá key, đóng khi đang chạy, các nút trong khung sửa thẻ, Học lại từ đầu) trước đây không hiện nên nút im lặng dừng ("Xong sau 00:00"). Nay hộp hỏi vẽ ngay trong app, có nút Huỷ và nút đồng ý; Enter để đồng ý, Esc để huỷ.']
+    },
+  },
+  {
     version: '0.5.47',
     date: '2026-11-07',
     title: 'Bỏ chú thích hình trong bản DataLab',

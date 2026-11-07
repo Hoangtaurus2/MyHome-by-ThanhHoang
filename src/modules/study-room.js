@@ -1,4 +1,5 @@
 import { libraryData } from './curriculum-store.js';
+import { askConfirm } from './ask-confirm.js';
 import { currentEffectiveRole, isReadOnlyRole } from './role-preview.js';
 import { CHOICE_LETTERS, PREVIEW_ITEMS, applyCardEdits, applyCardFields, canEditAnki, canProposeAnki, isPreviewRole, canReviewAnki, canStudyAnki, cardChanges, cardEditFields, choiceOrder, cardImages, progressGroupFor, resolveItem, validateCard } from './anki-cards.js';
 import { RATINGS, answerItem, buildQueue, countDeck, dateKey as ankiDateKey, isDueLearning, nextQueueItem, previewIntervals } from './anki-scheduler.js';
@@ -653,7 +654,7 @@ export function mountStudyRoom(root, account) {
     const deckIds = deckIdsUnder(tree, anki.nodeId);
     const studied = deckIds.reduce((sum, id) => sum + Object.keys(progressForDeck(id)).length, 0);
     if (!studied) { anki.message = 'Bộ thẻ này chưa học câu nào, không cần đặt lại.'; rerender(); return; }
-    if (!window.confirm(`Học lại từ đầu "${node?.name || 'bộ thẻ này'}"?\n\nTiến độ ${studied} câu đã học trong bộ thẻ sẽ bị xoá, mọi thẻ trở về Mới. Lịch học (số thẻ đã học mỗi ngày) vẫn giữ. Không hoàn tác được.`)) { rerender(); return; }
+    if (!(await askConfirm(`Học lại từ đầu "${node?.name || 'bộ thẻ này'}"?\n\nTiến độ ${studied} câu đã học trong bộ thẻ sẽ bị xoá, mọi thẻ trở về Mới. Lịch học (số thẻ đã học mỗi ngày) vẫn giữ. Không hoàn tác được.`, { ok: 'Học lại từ đầu' }))) { rerender(); return; }
     const slugsByGroup = {};
     for (const id of deckIds) {
       const meta = anki.index[id];
