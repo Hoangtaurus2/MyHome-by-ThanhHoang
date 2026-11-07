@@ -1,6 +1,7 @@
 mod drive;
 mod google_auth;
 mod lesson;
+mod local_drive;
 mod search;
 mod vault;
 
@@ -39,6 +40,7 @@ pub fn run() {
       vault::vault_write,
       vault::vault_open,
       vault::open_link,
+      local_drive::open_drive_file,
       search::vault_search,
       search::vault_context
     ])

@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.46',
+    date: '2026-11-07',
+    title: 'App Mac mở Slide ngay trên máy',
+    status: 'local',
+    changes: {
+      improved: ['App Mac: bấm icon Slide (và nút Mở Slide trong Soạn bài) thì mở file slide đã đồng bộ từ Google Drive trên máy bằng Preview. Không tìm thấy trên máy (file chia sẻ, Google Slides gốc…) mới mở link web. Không cần gán lại link.']
+    },
+  },
+  {
     version: '0.5.45',
     date: '2026-11-06',
     title: 'Đồng hồ khi chạy Soạn bài',

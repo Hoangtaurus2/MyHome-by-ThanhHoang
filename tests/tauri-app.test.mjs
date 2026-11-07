@@ -38,4 +38,11 @@ console.log('PASS tauri app detection and sign-in branch');
 
 // Link ngoài trong app mở bằng trình duyệt mặc định, sau khi bộ chặn mở thử link đã chạy.
 assert.match(main, /if \(isTauriApp\(\)\) routeExternalLinks\(\);/);
-assert.match(app, /a\[target="_blank"\]\[href\][\s\S]*event\.defaultPrevented[\s\S]*openLink\(link\.href\)/);
+assert.match(app, /a\[target="_blank"\]\[href\][\s\S]*event\.defaultPrevented[\s\S]*openLink\)\(link\.href\)/);
+
+// Icon Slide (và nút Mở Slide khi soạn bài) trong app: mở file Drive đã đồng bộ trên máy trước, không có mới mở web.
+assert.match(library, /resource === 'slide' \? ' data-local-file' : ''/);
+assert.match(app, /'localFile' in link\.dataset \? openDriveFile : openLink/);
+const builder = readFileSync(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
+assert.match(builder, /\[data-lesson-slide\]'\)\) \{ openDriveFile\(slideUrl\)/);
+console.log('PASS slide opens local Drive file first');

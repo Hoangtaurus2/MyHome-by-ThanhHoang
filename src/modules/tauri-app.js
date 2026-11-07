@@ -28,6 +28,8 @@ export const removeDatalabKey = index => call('lesson_remove_datalab_key', { ind
 export const moveDatalabKey = (index, up) => call('lesson_move_datalab_key', { index, up });
 export const lessonClaude = (prompt, model) => call('lesson_claude', { prompt, model });
 export const openLink = url => call('open_link', { url });
+// Link Drive của Slide: mở file đã đồng bộ trên máy (Preview…), không có trên máy thì mở link web.
+export const openDriveFile = url => call('open_drive_file', { url });
 export const driveSaveDoc = (parent, name, key, markdown) => call('drive_save_doc', { parent, name, key, markdown });
 // Trong app, link mở tab mới (target="_blank") không tự mở: chuyển sang trình duyệt mặc định.
 // Nghe ở pha nổi bọt để các bộ chặn trước (giới hạn mở thử link) chạy trước và có thể huỷ.
@@ -36,7 +38,7 @@ export function routeExternalLinks(root = document) {
     const link = event.target.closest?.('a[target="_blank"][href]');
     if (!link || event.defaultPrevented || !/^https?:/i.test(link.href)) return;
     event.preventDefault();
-    openLink(link.href).catch(() => {});
+    ('localFile' in link.dataset ? openDriveFile : openLink)(link.href).catch(() => {});
   });
 }
 export const vaultContext = (vault, file, line, query) => call('vault_context', { vault, file, line, query });
