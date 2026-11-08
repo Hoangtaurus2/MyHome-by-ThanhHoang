@@ -89,7 +89,9 @@ async fn docs_folder(http: &reqwest::Client, token: &str, parent: &str) -> Resul
 
 fn related(metadata: &Value, markdown: &str) -> (String, Vec<u8>) {
   let boundary = format!("myhome{}", rand::random::<u64>());
-  let body = format!("--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{metadata}\r\n--{boundary}\r\nContent-Type: text/markdown; charset=UTF-8\r\n\r\n{markdown}\r\n--{boundary}--\r\n");
+  // App gửi HTML (để Docs giữ đúng tiêu đề, danh sách, bảng, chữ Slide nhỏ); bản cũ gửi Markdown.
+  let kind = if markdown.trim_start().starts_with('<') { "text/html" } else { "text/markdown" };
+  let body = format!("--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{metadata}\r\n--{boundary}\r\nContent-Type: {kind}; charset=UTF-8\r\n\r\n{markdown}\r\n--{boundary}--\r\n");
   (format!("multipart/related; boundary={boundary}"), body.into_bytes())
 }
 

@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.52',
+    date: '2026-11-08',
+    title: 'Google Docs hiển thị giống Obsidian',
+    status: 'production',
+    changes: {
+      improved: ['Soạn bài: bản chuẩn hoá gửi lên Google Docs dưới dạng HTML nên Docs hiển thị giống Obsidian: các mục lớn (##) cách nhau 4 dòng trống như md, nội dung liền mạch, mỗi dòng đầu bài một dòng riêng, không còn khoảng trống lớn, bảng có khung, (Slide N) chữ nhỏ, nghiêng, xám cạnh tiêu đề.']
+    },
+  },
+  {
     version: '0.5.51',
     date: '2026-11-08',
     title: 'Nút Add Docs, icon Obsidian mở đúng bài',

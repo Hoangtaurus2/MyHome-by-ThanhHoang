@@ -30,6 +30,64 @@ export function lessonDocKey(folder) {
 }
 // Docs không hiểu thẻ <span> của Obsidian: chỉ giữ chữ "(Slide …)".
 export const docMarkdown = markdown => String(markdown || '').replace(/\s*<span[^>]*>([\s\S]*?)<\/span>/g, '   $1');
+
+// Google Docs đọc Markdown kém (dòng thường bị dính vào gạch đầu dòng, khoảng trống lớn, (Slide N) to bằng tiêu đề):
+// app tự đổi bản chuẩn hoá sang HTML rồi mới gửi lên Drive để Docs hiển thị giống trong Obsidian.
+const htmlText = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const SLIDE_STYLE = 'font-size:8pt;font-style:italic;font-weight:normal;color:#9a9a9a';
+function docInline(text) {
+  const notes = [];
+  // Đoạn <span>(Slide …)</span> của Obsidian → chữ nhỏ, nghiêng, xám.
+  const raw = String(text).replace(/\s*<span[^>]*>([\s\S]*?)<\/span>/g, (_, inner) => { notes.push(inner.replace(/<[^>]+>/g, '')); return `\u0000${notes.length - 1}\u0000`; });
+  return htmlText(raw)
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/__(.+?)__/g, '<u>$1</u>')
+    .replace(/~~(.+?)~~/g, '<s>$1</s>')
+    .replace(/==(.+?)==/g, '<span style="background:#fff3a3">$1</span>')
+    .replace(/(^|[^*\w])\*(?!\s)(.+?)\*(?!\w)/g, '$1<i>$2</i>')
+    .replace(/\u0000(\d+)\u0000/g, (_, index) => `&nbsp;&nbsp;&nbsp;<span style="${SLIDE_STYLE}">${htmlText(notes[Number(index)])}</span>`);
+}
+// Liền mạch như trong md: đoạn và danh sách không có khoảng cách; chỉ tiêu đề có khoảng trống phía trên.
+const HEADING_GAP = { 1: 0, 2: 4, 3: 10, 4: 6 };
+const tableCells = line => line.trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
+export function docHtml(markdown) {
+  const lines = String(markdown || '').replace(/\r/g, '').split('\n');
+  const out = [];
+  let list = '';
+  const closeList = () => { if (list) { out.push(`</${list}>`); list = ''; } };
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (!line.trim()) { closeList(); continue; }
+    const heading = line.match(/^(#{1,6})\s+(.*)$/);
+    if (heading) { closeList(); const level = heading[1].length;
+      // Mục lớn (##) cách mục trước đúng số dòng trống như trong md (skill để 4 dòng): chèn dòng trống thật.
+      if (level === 2 && out.length) { let blank = 0; while (blank < index && !lines[index - 1 - blank].trim()) blank += 1; for (let n = 0; n < Math.min(blank, 4); n += 1) out.push('<p style="margin:0">&nbsp;</p>'); }
+      out.push(`<h${level} style="margin:${HEADING_GAP[level] ?? 6}pt 0 2pt">${docInline(heading[2])}</h${level}>`); continue; }
+    // Bảng: các dòng bắt đầu bằng "|"; dòng "|---|---|" chỉ để ngăn tiêu đề.
+    if (/^\s*\|/.test(line)) {
+      closeList();
+      const rows = [];
+      while (index < lines.length && /^\s*\|/.test(lines[index])) { rows.push(lines[index]); index += 1; }
+      index -= 1;
+      const body = rows.filter(row => !/^\s*\|?\s*:?-{2,}/.test(row));
+      const hasHead = rows.length > 1 && /^\s*\|?\s*:?-{2,}/.test(rows[1]);
+      out.push(`<table style="border-collapse:collapse">${body.map((row, at) => `<tr>${tableCells(row).map(cell => { const tag = hasHead && at === 0 ? 'th' : 'td'; return `<${tag} style="border:1px solid #bbb;padding:4px 8px;vertical-align:top">${docInline(cell)}</${tag}>`; }).join('')}</tr>`).join('')}</table>`);
+      continue;
+    }
+    const bullet = line.match(/^\s*[-*+]\s+(.*)$/);
+    const number = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (bullet || number) {
+      const kind = bullet ? 'ul' : 'ol';
+      if (list !== kind) { closeList(); out.push(`<${kind} style="margin:0;padding-left:24pt">`); list = kind; }
+      out.push(`<li style="margin:0">${docInline((bullet || number)[1])}</li>`);
+      continue;
+    }
+    closeList();
+    out.push(`<p style="margin:0">${docInline(line)}</p>`);
+  }
+  closeList();
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${out.join('\n')}</body></html>`;
+}
 export const APP_ONLY = 'Chỉ sử dụng được ở app.';
 export const NOTICE_HEADING = 'Cần lưu tâm';
 

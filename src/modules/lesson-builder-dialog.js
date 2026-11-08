@@ -5,7 +5,7 @@ import { askConfirm } from './ask-confirm.js';
 import { loadDeckForEdit, saveDeck } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
 import { updateDriveLinks } from './cloud-store.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, stampTime, cardsFromMarkdown, docMarkdown, driveFolderId, googleDocId, rememberDeckFile, lessonDocKey, modelFor, cardsPrompt, cardsToMarkdown, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, stampTime, cardsFromMarkdown, docHtml, driveFolderId, googleDocId, rememberDeckFile, lessonDocKey, modelFor, cardsPrompt, cardsToMarkdown, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from './lesson-builder.js';
 import { driveSaveDoc, datalabKeys, moveDatalabKey, removeDatalabKey, lessonClaude, lessonDatalab, saveDatalabKey, lessonFetchSlide, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng chặng, nhớ trên máy này.
@@ -85,7 +85,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (!parent) { state.error = 'Chưa lưu được Google Docs: giảng viên chưa có link thư mục Drive (bấm bút chì cạnh Drive để gán).'; return; }
     state.busy = 'Đang lưu Google Docs trên Drive…'; draw();
     try {
-      const url = await driveSaveDoc(parent, `${heading.lesson || deck.label} - Chuẩn hoá`, lessonDocKey(folder), docMarkdown(state.md.normalize));
+      const url = await driveSaveDoc(parent, `${heading.lesson || deck.label} - Chuẩn hoá`, lessonDocKey(folder), docHtml(state.md.normalize));
       state.notice = await linkDoc(url);
     } catch (error) { state.error = `Chưa lưu được Google Docs: ${error?.message || error}`; }
   };
