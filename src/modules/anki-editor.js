@@ -8,6 +8,8 @@ import { compressImage } from './anki-image.js';
 import { TYPE_SHORT, cardDetail, escapeText, hydrateImages, imageTag, occlusionStage } from './anki-view.js';
 import { attachRichFields, formatToolbar } from './anki-format.js';
 import { askConfirm } from './ask-confirm.js';
+import { isTauriApp, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
+import { cardsFromMarkdown, cardsToMarkdown, deckFile, flipCardsForVault, mergeFlipCards } from './lesson-builder.js';
 
 const MIN_MASK = 1.5;
 const HISTORY_LABELS = { edit: 'Sửa thẻ', hide: 'Ẩn/hiện thẻ', review: 'Duyệt đề xuất', restore: 'Khôi phục' };
@@ -70,8 +72,9 @@ function cardForm(card, selectedMask, menu = '', { saved = false, canDelete = fa
 export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', name = '', role = '', onClose = () => {} }) {
   const editor = { uid, name };
   const canDelete = canDeleteAnki(role);
+  const canSyncObsidian = canDelete && isTauriApp();
   document.querySelector('[data-anki-editor]')?.remove();
-  const state = { cards: [], status: 'draft', selected: '', draft: null, dirty: false, busy: false, mask: '', loaded: false, message: '', searching: false, query: '', templates: null, templateMenu: false };
+  const state = { cards: [], status: 'draft', selected: '', draft: null, dirty: false, busy: false, mask: '', loaded: false, message: '', searching: false, query: '', templates: null, templateMenu: false, obsidianMenu: false };
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor anki-editor" role="dialog" aria-modal="true" aria-labelledby="anki-editor-title" data-anki-editor><section class="anki-editor-panel"><p class="anki-loading">Đang mở bộ thẻ…</p></section></div>`);
   const root = document.body.lastElementChild;
   const panel = root.querySelector('.anki-editor-panel');
@@ -106,6 +109,34 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
   const restoreListScroll = top => { const list = panel.querySelector('[data-anki-list] ol'); if (list) list.scrollTop = top; };
   const drawList = () => { const box = panel.querySelector('[data-anki-list]'); const top = listScroll(); if (box) box.innerHTML = listHtml(); restoreListScroll(top); };
 
+  // Đồng bộ với file "3. Md → Anki" trong Obsidian (Admin, app Mac): chọn chiều Obsidian → Anki hoặc Anki → Obsidian.
+  const obsidianSync = () => `<div class="lesson-mode anki-obsidian"><button type="button" class="outline-btn" data-anki-obsidian-toggle aria-haspopup="menu" aria-expanded="${state.obsidianMenu}"${state.busy ? ' disabled' : ''}>Đồng bộ Obsidian ▾</button>${state.obsidianMenu ? `<ul class="lesson-mode-list anki-obsidian-list" role="menu">
+      <li><button type="button" role="menuitem" data-anki-obsidian="pull"><strong>Lấy từ Obsidian → Anki</strong><span>Đọc file "3. Md → Anki" của bài, thay các thẻ lật trong bộ này. Bộ cũ vào Lịch sử.</span></button></li>
+      <li><button type="button" role="menuitem" data-anki-obsidian="push"><strong>Đẩy từ Anki → Obsidian</strong><span>Ghi các thẻ lật đang có ở đây đè lên file "3. Md → Anki" trong Obsidian.</span></button></li>
+    </ul>` : ''}</div>`;
+  const syncObsidian = async direction => {
+    const file = deckFile(deckId);
+    if (!file) { setStatus('Chưa biết file Obsidian của bộ này: mở Soạn bài (cây đũa) của bài một lần rồi thử lại.'); return; }
+    if (state.dirty) { setStatus('Lưu thẻ đang sửa trước đã.'); return; }
+    const vault = await vaultPath();
+    if (direction === 'pull') {
+      const cards = cardsFromMarkdown(await vaultRead(vault, file));
+      if (!cards.length) { setStatus('File "3. Md → Anki" trong Obsidian chưa có thẻ.'); return; }
+      const flips = state.cards.filter(card => card.type === 'flip').length;
+      if (!(await askConfirm(`Thay ${flips} thẻ lật trong bộ này bằng ${cards.length} thẻ lấy từ Obsidian? Thẻ trắc nghiệm / che ảnh giữ nguyên, bộ cũ vào Lịch sử.`, { ok: 'Lấy từ Obsidian' }))) return;
+      state.draft = null; state.selected = '';
+      if (await persist(mergeFlipCards(state.cards, cards), state.status)) setStatus(`Đã lấy ${cards.length} thẻ từ Obsidian.`);
+      return;
+    }
+    const { cards, skipped } = flipCardsForVault(state.cards);
+    if (!cards.length) { setStatus('Bộ này chưa có thẻ lật để đẩy sang Obsidian.'); return; }
+    if (!(await askConfirm(`Ghi ${cards.length} thẻ lật đè lên file "3. Md → Anki" trong Obsidian?${skipped ? ` (${skipped} thẻ ẩn / trắc nghiệm / che ảnh không ghi được sang md.)` : ''}`, { ok: 'Đẩy sang Obsidian' }))) return;
+    state.busy = true; setStatus('Đang ghi sang Obsidian…');
+    try { await vaultWrite(vault, file, cardsToMarkdown(cards)); setStatus(`Đã đẩy ${cards.length} thẻ sang Obsidian.`); }
+    catch (error) { setStatus(''); setError(`Không ghi được sang Obsidian: ${error?.message || error}`); }
+    state.busy = false;
+  };
+
   const draw = () => {
     const top = listScroll();
     const count = state.cards.filter(card => !card.hidden).length;
@@ -131,6 +162,7 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
         <span>${count} thẻ${hiddenCount ? ` (+${hiddenCount} ẩn)` : ''} · ${items} câu hỏi${legacyUrl ? ` · <a href="${escapeText(legacyUrl)}" target="_blank" rel="noopener noreferrer">File Anki gốc</a>` : ''}</span>
         <span class="anki-message" data-anki-message role="status">${escapeText(state.message)}</span>
         ${canDelete ? '<button type="button" class="outline-btn" data-anki-history>Lịch sử</button>' : ''}
+        ${canSyncObsidian ? obsidianSync() : ''}
         <button type="button" class="${published ? 'outline-btn' : 'primary-btn'}" data-anki-publish${state.busy ? ' disabled' : ''}>${published ? 'Ẩn khỏi Member' : 'Đăng cho Member'}</button>
       </footer>`;
     hydrateImages(panel);
@@ -403,6 +435,13 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
     const maskRow = target.closest('[data-mask-row]');
     if (maskRow && !target.closest('button')) { state.mask = maskRow.dataset.maskRow; panel.querySelectorAll('.occ-mask').forEach(item => item.classList.toggle('is-selected', item.dataset.maskId === state.mask)); panel.querySelectorAll('[data-mask-row]').forEach(item => item.classList.toggle('is-selected', item === maskRow)); return; }
     if (target.closest('[data-anki-history]')) return openHistory();
+    if (target.closest('[data-anki-obsidian-toggle]')) { readForm(); state.obsidianMenu = !state.obsidianMenu; draw(); return; }
+    const sync = target.closest('[data-anki-obsidian]');
+    if (sync) {
+      readForm(); state.obsidianMenu = false; draw();
+      try { await syncObsidian(sync.dataset.ankiObsidian); } catch (error) { state.busy = false; setStatus(''); setError(`Không đồng bộ được với Obsidian: ${error?.message || error}`); }
+      return;
+    }
     if (target.closest('[data-anki-hide]')) {
       if (!state.draft || state.busy) return;
       if (state.dirty) { setError('Lưu thẻ đang sửa trước đã.'); return; }

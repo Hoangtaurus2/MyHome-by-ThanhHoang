@@ -51,6 +51,25 @@ export function cardsFromMarkdown(markdown) {
 }
 export const stageFile = (folder, stageId) => `${folder}/${STAGES.find(stage => stage.id === stageId).file}`;
 
+// Bộ thẻ ↔ file "3. Md → Anki" trong Obsidian: app nhớ (trên máy này) file thẻ của mỗi bộ khi mở Soạn bài,
+// để khung sửa bộ thẻ có nút đồng bộ với Obsidian.
+const DECK_FILE_KEY = deckId => `myhome-deck-obsidian:${deckId}`;
+export function rememberDeckFile(deckId, file, storage = globalThis.localStorage) {
+  try { if (deckId && file) storage.setItem(DECK_FILE_KEY(deckId), file); } catch { /* bỏ qua */ }
+}
+export function deckFile(deckId, storage = globalThis.localStorage) {
+  try { return storage.getItem(DECK_FILE_KEY(deckId)) || ''; } catch { return ''; }
+}
+// Lấy thẻ từ Obsidian: thay các thẻ lật, giữ nguyên thẻ trắc nghiệm / che ảnh (Obsidian chỉ chứa thẻ lật).
+export const mergeFlipCards = (current, fromVault) => [...fromVault, ...(current || []).filter(card => card.type !== 'flip')];
+// Đẩy sang Obsidian: chỉ thẻ lật đang hiện; trả kèm số thẻ không ghi được (ẩn, trắc nghiệm, che ảnh).
+export function flipCardsForVault(cards) {
+  const list = (cards || []).filter(card => card.type === 'flip' && !card.hidden && String(card.front || '').trim() && String(card.back || '').trim());
+  return { cards: list, skipped: (cards || []).length - list.length };
+}
+// Mã file Google Docs trong link (để biết icon Doc đã trỏ đúng Docs này chưa).
+export const googleDocId = value => String(value || '').match(/\/document\/d\/([\w-]+)/)?.[1] || '';
+
 // Link Slide đã gán → link tải file. Google Slides xuất PDF; file Drive tải thẳng; thư mục thì không dùng được.
 export function slideDownloadUrl(value) {
   let url;

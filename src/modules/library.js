@@ -159,7 +159,7 @@ function sessionResourceStrip(item, { courseId, lecturer, label, editing, publis
   const admin = isAdmin();
   const links = driveLinks();
   const where = `${sessionLabel(item)}${lessonCount > 1 ? ` · Bài ${lessonIndex + 1}` : ''}`;
-  return `<span class="session-resource-strip">${admin ? lessonBuilderButton(item, { courseId, lecturer, label, where, lessonIndex, lessonTitle, slideUrl: links[sessionResourceKey(courseId, lecturer.id, item, 'slide', lessonIndex)] || '' }) : ''}${SESSION_RESOURCES.map(resource => {
+  return `<span class="session-resource-strip">${admin ? lessonBuilderButton(item, { courseId, lecturer, label, where, lessonIndex, lessonTitle, slideUrl: links[sessionResourceKey(courseId, lecturer.id, item, 'slide', lessonIndex)] || '', docsKey: sessionResourceKey(courseId, lecturer.id, item, 'docs', lessonIndex) }) : ''}${SESSION_RESOURCES.map(resource => {
     if (resource === 'docs') return `${obsidianSessionButton(item, { courseId, lecturer })}${resourceButton(resource)}`;
     return resourceButton(resource);
   }).join('')}</span>`;
@@ -179,11 +179,11 @@ function sessionResourceStrip(item, { courseId, lecturer, label, editing, publis
 }
 
 // Soạn bài (chỉ Admin): slide → md → chuẩn hoá → thẻ lật. Chạy Claude nên chỉ dùng được trong app Mac.
-function lessonBuilderButton(item, { courseId, lecturer, label, where, lessonIndex, lessonTitle, slideUrl }) {
+function lessonBuilderButton(item, { courseId, lecturer, label, where, lessonIndex, lessonTitle, slideUrl, docsKey }) {
   const tip = `Soạn bài · ${where}`;
   const title = lessonTitle || (lessonIndex === 0 ? item.title || '' : '');
   const links = driveLinks();
-  return `<button type="button" class="session-resource is-build is-active" data-lesson-build data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-lecturer-id="${escapeAttribute(lecturer.id)}" data-label="${escapeAttribute(sessionLabel(item))}" data-deck-label="${escapeAttribute(label)}" data-date="${escapeAttribute(item.date || '')}" data-number="${escapeAttribute(String(item.number || ''))}" data-tag="${escapeAttribute(item.tag || '')}" data-tag-number="${escapeAttribute(String(item.tagNumber || ''))}" data-start="${escapeAttribute(item.start || '')}" data-end="${escapeAttribute(item.end || '')}" data-periods="${escapeAttribute(String(item.periods || ''))}" data-title="${escapeAttribute(item.title || '')}" data-lesson-title="${escapeAttribute(title)}" data-slug="${escapeAttribute(lessonSlug(item, lessonIndex))}" data-slide="${escapeAttribute(slideUrl)}" data-lesson-index="${lessonIndex}" data-drive="${escapeAttribute(links[lecturerResourceKey(courseId, lecturer.id, 'sources')] || links[lecturerDriveKey(courseId, lecturer.id)] || '')}" title="Soạn" aria-label="${escapeAttribute(tip)}">${SESSION_ICONS.build}</button>`;
+  return `<button type="button" class="session-resource is-build is-active" data-lesson-build data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-lecturer-id="${escapeAttribute(lecturer.id)}" data-label="${escapeAttribute(sessionLabel(item))}" data-deck-label="${escapeAttribute(label)}" data-date="${escapeAttribute(item.date || '')}" data-number="${escapeAttribute(String(item.number || ''))}" data-tag="${escapeAttribute(item.tag || '')}" data-tag-number="${escapeAttribute(String(item.tagNumber || ''))}" data-start="${escapeAttribute(item.start || '')}" data-end="${escapeAttribute(item.end || '')}" data-periods="${escapeAttribute(String(item.periods || ''))}" data-title="${escapeAttribute(item.title || '')}" data-lesson-title="${escapeAttribute(title)}" data-slug="${escapeAttribute(lessonSlug(item, lessonIndex))}" data-slide="${escapeAttribute(slideUrl)}" data-docs-key="${escapeAttribute(docsKey)}" data-docs-url="${escapeAttribute(links[docsKey] || '')}" data-lesson-index="${lessonIndex}" data-drive="${escapeAttribute(links[lecturerResourceKey(courseId, lecturer.id, 'sources')] || links[lecturerDriveKey(courseId, lecturer.id)] || '')}" title="Soạn" aria-label="${escapeAttribute(tip)}">${SESSION_ICONS.build}</button>`;
 }
 
 // Nút Anki của một bài: Admin/Mod mở trình soạn bộ thẻ; Member mở Phòng học để học bộ thẻ đã đăng.
@@ -616,7 +616,7 @@ export function mountLibrary(root, account) {
       const { openLessonBuilder } = await import('./lesson-builder-dialog.js');
       await openLessonBuilder({
         session,
-        lessonIndex: Number(data.lessonIndex) || 0, slideUrl: data.slide, driveUrl: data.drive,
+        lessonIndex: Number(data.lessonIndex) || 0, slideUrl: data.slide, driveUrl: data.drive, docsKey: data.docsKey || '', docsUrl: data.docsUrl || '',
         icons: { obsidian: SESSION_ICONS.obsidian, drive: SESSION_ICONS.drive },
         heading: lessonHeading({ courseName: courseById(semester, data.course)?.name, lecturerName: data.lecturer, number: Number(data.number) || 0, tag: data.tag, tagNumber: Number(data.tagNumber) || 0, start: data.start, end: data.end, periods: Number(data.periods) || 0, title: data.lessonTitle }),
         deck: { deckId: deckIdFor(data.course, data.lecturerId, data.slug), courseId: data.course, lecturerId: data.lecturerId, slug: data.slug, number: data.number, date: data.date, title: data.lessonTitle, label: data.deckLabel },

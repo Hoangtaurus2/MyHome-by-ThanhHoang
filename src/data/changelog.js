@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.50',
+    date: '2026-11-08',
+    title: 'Add Anki, đồng bộ Obsidian, Docs gắn vào icon Doc',
+    status: 'production',
+    changes: {
+      added: [
+        'Soạn bài chặng 3: nút "Add Anki" bên phải "Tạo thẻ" nạp thẻ trong file "3. Md → Anki" vào bộ thẻ của bài (thay cả bộ, bộ cũ vào Lịch sử). "Tạo thẻ" giờ là cho Claude soạn (lại) thẻ vào file Obsidian, có nút Mode chọn model.',
+        'Khung sửa bộ thẻ (Admin, app Mac): nút "Đồng bộ Obsidian" chọn chiều "Lấy từ Obsidian → Anki" hoặc "Đẩy từ Anki → Obsidian" với file "3. Md → Anki" của bài.'
+      ],
+      improved: ['Soạn bài: bấm "Cập nhật từ Obsidian" ở chặng nào cũng lưu bản chuẩn hoá thành Google Docs và gán link vào icon Doc của bài trong Thư viện (icon đang trỏ Docs khác thì hỏi trước khi thay).']
+    },
+  },
+  {
     version: '0.5.49',
     date: '2026-11-07',
     title: 'Soạn bài ghi số slide cạnh tiêu đề',
