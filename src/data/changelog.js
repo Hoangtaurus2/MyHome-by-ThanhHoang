@@ -3,6 +3,16 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.51',
+    date: '2026-11-08',
+    title: 'Nút Add Docs, icon Obsidian mở đúng bài',
+    status: 'production',
+    changes: {
+      added: ['Soạn bài: nút "Add Docs" lưu bản chuẩn hoá thành Google Docs và gán link vào icon Doc của bài.'],
+      fixed: ['Thư viện (app Mac): icon Obsidian trên hàng mỗi bài mở file Soạn bài của đúng bài đó (chặng xa nhất đã có), không mở ghi chú chung của buổi nữa.']
+    },
+  },
+  {
     version: '0.5.50',
     date: '2026-11-08',
     title: 'Add Anki, đồng bộ Obsidian, Docs gắn vào icon Doc',

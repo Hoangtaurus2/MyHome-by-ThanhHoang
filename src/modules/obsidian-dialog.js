@@ -2,7 +2,7 @@
 import { escapeHtml } from './access-policy.js';
 import { canEditAnki, loadAnkiIndex, loadDeck } from './anki-store.js';
 import { libraryData } from './curriculum-store.js';
-import { lessonFolder } from './lesson-builder.js';
+import { STAGES, lessonFolder, stageFile } from './lesson-builder.js';
 import { NOTE_TEMPLATE, deckFilePaths, deckToMarkdown, fillLessonNote, sessionNotePath, visibleCards } from './obsidian-vault.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { saveVaultPath, vaultCheck, vaultCreate, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
@@ -18,6 +18,17 @@ export async function openSessionInObsidian(session) {
   const file = sessionNotePath(session);
   if (!(await vaultRead(vault, file))) await vaultCreate(vault, file, fillLessonNote(await vaultRead(vault, NOTE_TEMPLATE), session));
   await vaultOpen(vault, file);
+}
+
+// Icon Obsidian của một bài: mở file Soạn bài xa nhất đã có (3 → 2 → 1); chưa soạn gì thì mở ghi chú buổi.
+export async function openLessonInObsidian(session, lessonIndex = 0, lessonName = '') {
+  const vault = await readyVault();
+  const folder = lessonFolder(session, lessonIndex, lessonName);
+  for (const stage of [...STAGES].reverse()) {
+    const file = stageFile(folder, stage.id);
+    if ((await vaultRead(vault, file))?.trim()) { await vaultOpen(vault, file); return; }
+  }
+  await openSessionInObsidian(session);
 }
 
 // Nút Soạn: tạo "Soạn bài.md" trong thư mục Soạn bài của buổi (đã có thì chỉ mở, không ghi đè) rồi mở trong Obsidian.

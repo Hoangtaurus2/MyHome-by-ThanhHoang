@@ -49,7 +49,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const list = state.modeOpen ? `<ul class="lesson-mode-list" role="listbox" aria-label="Chọn model">${MODELS.map(model => `<li><button type="button" role="option" aria-selected="${model.id === current.id}" class="${model.id === current.id ? 'is-current' : ''}" data-lesson-mode="${model.id}"><strong>${escapeHtml(model.label)}${model.id === current.id ? ' ✓' : ''}</strong><span>${escapeHtml(model.power)} · ${escapeHtml(model.speed)}</span><span>Hợp: ${escapeHtml(model.hint)}</span></button></li>`).join('')}</ul>` : '';
     return `<div class="lesson-mode"><button type="button" class="outline-btn" data-lesson-mode-toggle="${target}" aria-haspopup="listbox" aria-expanded="${state.modeOpen}"${state.busy ? ' disabled' : ''}>Mode: ${escapeHtml(current.label)} ▾</button>${list}</div>`;
   };
-  const obsidianButtons = () => `<button type="button" class="outline-btn" data-lesson-slide${slideUrl ? '' : ' disabled title="Bài này chưa gán link Slide"'}>Mở Slide</button><button type="button" class="outline-btn" data-lesson-obsidian${state.busy ? ' disabled' : ''}>Mở Obsidian</button><button type="button" class="outline-btn" data-lesson-sync${state.busy ? ' disabled' : ''}>Cập nhật từ Obsidian</button>`;
+  const obsidianButtons = () => `<button type="button" class="outline-btn" data-lesson-slide${slideUrl ? '' : ' disabled title="Bài này chưa gán link Slide"'}>Mở Slide</button><button type="button" class="outline-btn" data-lesson-obsidian${state.busy ? ' disabled' : ''}>Mở Obsidian</button><button type="button" class="outline-btn" data-lesson-sync${state.busy ? ' disabled' : ''}>Cập nhật từ Obsidian</button><button type="button" class="outline-btn" data-lesson-docs${state.busy ? ' disabled' : ''} title="Lưu bản chuẩn hoá thành Google Docs và gán vào icon Doc của bài">Add Docs</button>`;
   const actions = id => {
     const busy = state.busy ? ' disabled' : '';
     if (id === 'extract') return `<button type="button" class="outline-btn" data-lesson-datalab${busy}>Chạy DataLab</button>${obsidianButtons()}${modePicker('normalize')}<button type="button" class="primary-btn" data-lesson-normalize${busy}>Chuẩn hoá</button>`;
@@ -185,6 +185,14 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     }
     // Cập nhật từ Obsidian: đọc lại 3 file, lưu bản chuẩn hoá thành Google Docs và gán vào icon Doc của bài.
     if (target.matches('[data-lesson-sync]')) { work('Đang cập nhật từ Obsidian…', async () => { await sync(); await pushDoc(); }); return; }
+    if (target.matches('[data-lesson-docs]')) {
+      work('Đang lưu Google Docs…', async () => {
+        await sync();
+        if (!state.md.normalize.trim()) throw new Error('File "2. Chuẩn hoá md" trong Obsidian chưa có nội dung.');
+        await pushDoc();
+      });
+      return;
+    }
     if (target.matches('[data-lesson-slide]')) { openDriveFile(slideUrl).catch(() => {}); return; }
     if (target.matches('[data-lesson-datalab]')) { work('Đang chuẩn bị…', runExtract, { timed: true }); return; }
     if (target.matches('[data-lesson-normalize]')) { work('Đang đọc file từ Obsidian…', () => runNormalize([]), { timed: true }); return; }
