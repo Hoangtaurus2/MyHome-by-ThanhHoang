@@ -153,7 +153,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const result = fixOutlineLinks(raw, state.md.normalize, target);
     await write('outline', `${stampTime(result.text.trim())}\n`);
     await sync();
-    state.notice = `File dàn ý: ${result.kept + result.fixed} link tới file chuẩn hoá${result.fixed ? ` (app sửa lại ${result.fixed} link cho khớp tiêu đề)` : ''}${result.dropped ? `, ${result.dropped} chỗ không khớp tiêu đề nào nên để chữ thường` : ''}.`;
+    state.notice = `File dàn ý: ${result.kept + result.fixed} link ý lớn tới file chuẩn hoá${result.fixed ? ` (app sửa lại ${result.fixed} link cho khớp tiêu đề)` : ''}${result.dropped ? `, ${result.dropped} chỗ không khớp tiêu đề nào nên để chữ thường` : ''}.`;
   };
   const runOutline = async () => {
     await sync();

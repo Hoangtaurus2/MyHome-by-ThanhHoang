@@ -218,7 +218,7 @@ export function outlinePrompt(skill, normalized) {
   return `Làm theo đúng skill dưới đây. Lần này chỉ viết file "4. Dàn ý & tổng kết" (theo phần "File dàn ý" của skill) từ bài đã chuẩn hoá bên dưới. Link phải ghi đúng tên tiêu đề có trong bài đã chuẩn hoá.\n\n<skill name="chuan-hoa-md">\n${skillBody(skill)}\n</skill>\n\nBài đã chuẩn hoá (file "2. Chuẩn hoá md"):\n\n---\n${normalized}`;
 }
 
-// Link trong file dàn ý trỏ tới tiêu đề bên file chuẩn hoá: [[đường dẫn file 2#I. Mục#1. Mục con|Nhãn]].
+// Link trong file dàn ý trỏ tới mục chính bên file chuẩn hoá: [[đường dẫn file 2#I. Mục|Nhãn]] (ý con không link).
 // Claude có thể ghi sai chữ tiêu đề: app đối chiếu với tiêu đề thật, sửa lại cho đúng; không tìm thấy thì để chữ thường (không link hỏng).
 const headingKey = text => String(text || '').normalize('NFC').replace(/<[^>]+>[^<]*<\/[^>]+>/g, '').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 const bareHeading = text => headingKey(text).replace(/^(?:[ivxlcdm]+|\d+|[a-zđ])[.)]\s+/i, '');
@@ -243,7 +243,7 @@ export function documentHeadings(markdown) {
 }
 export function fixOutlineLinks(outline, normalized, target) {
   const headings = documentHeadings(normalized);
-  let kept = 0, fixed = 0, dropped = 0;
+  let kept = 0, fixed = 0, dropped = 0, plain = 0;
   const text = String(outline || '').replace(/\[\[([^\]|#]*)((?:#[^\]|]*)?)(?:\|([^\]]*))?\]\]/g, (whole, file, sub, label) => {
     const parts = sub.split('#').map(part => part.trim()).filter(Boolean);
     if (!parts.length) return whole; // link tới file khác, không phải tiêu đề: giữ nguyên
@@ -255,11 +255,13 @@ export function fixOutlineLinks(outline, normalized, target) {
     let hit = found[0];
     if (!hit) { const want = bareHeading(shown) || bareHeading(last); hit = headings.find(item => bareHeading(item.text) === want); }
     if (!hit) { dropped += 1; return shown; }
+    // Anh chỉ muốn link ở ý lớn (mục chính I, II…); ý con (tiêu đề có mục cha) để chữ thường cho đỡ rối.
+    if (hit.parent) { plain += 1; return shown; }
     const link = `[[${target}#${hit.parent ? `${hit.parent.text}#` : ''}${hit.text}|${shown}]]`;
     if (link === whole) kept += 1; else fixed += 1;
     return link;
   });
-  return { text, kept, fixed, dropped };
+  return { text, kept, fixed, dropped, plain };
 }
 
 // Chặng 3 đọc file dàn ý trước (khung, thứ tự từ tổng quát đến chi tiết), rồi mới tới bản chuẩn hoá (nội dung).

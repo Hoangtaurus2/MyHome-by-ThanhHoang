@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.54',
+    date: '2026-11-09',
+    title: 'Dàn ý: chỉ link ý lớn',
+    status: 'production',
+    changes: {
+      improved: ['Soạn bài: file "4. Dàn ý & tổng kết" chỉ còn link ở ý lớn (mục I, II…); các ý con vẫn in đậm kèm tóm tắt nhưng không link, đỡ rối.']
+    },
+  },
+  {
     version: '0.5.53',
     date: '2026-11-09',
     title: 'Soạn bài: file Dàn ý & tổng kết',
