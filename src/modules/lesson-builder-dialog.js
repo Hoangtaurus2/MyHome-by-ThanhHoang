@@ -5,7 +5,7 @@ import { askConfirm } from './ask-confirm.js';
 import { loadDeckForEdit, saveDeck } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
 import { updateDriveLinks } from './cloud-store.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, stampTime, cardsFromMarkdown, docHtml, driveFolderId, googleDocId, rememberDeckFile, lessonDocKey, modelFor, cardsPrompt, cardsToMarkdown, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, stampTime, fixOutlineLinks, outlinePrompt, cardsFromMarkdown, docHtml, driveFolderId, googleDocId, rememberDeckFile, lessonDocKey, modelFor, cardsPrompt, cardsToMarkdown, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from './lesson-builder.js';
 import { driveSaveDoc, datalabKeys, moveDatalabKey, removeDatalabKey, lessonClaude, lessonDatalab, saveDatalabKey, lessonFetchSlide, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng chặng, nhớ trên máy này.
@@ -24,7 +24,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const folder = lessonFolder(session, lessonIndex, heading.lesson);
   // App chỉ hiển thị: nội dung thật nằm ở 3 file trong kho Obsidian. Chạy xong thì ghi vào Obsidian, sửa trong Obsidian,
   // bấm "Cập nhật từ Obsidian" để app đọc lại. Chặng sau luôn đọc file chặng trước từ Obsidian rồi mới chạy.
-  const state = { stage: 0, busy: '', error: '', md: { extract: '', normalize: '' }, picked: new Set(), cards: null, current: null, vault: '', modeOpen: false, notice: '', startedAt: 0, docsUrl };
+  const state = { stage: 0, busy: '', error: '', md: { extract: '', normalize: '', outline: '' }, picked: new Set(), cards: null, current: null, vault: '', modeOpen: false, modeTarget: 'normalize', notice: '', startedAt: 0, docsUrl };
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor lesson-builder" role="dialog" aria-modal="true" aria-labelledby="lesson-builder-title" data-lesson-builder><section class="drive-editor-panel lesson-builder-panel"></section></div>`);
   const root = document.body.lastElementChild;
   const panel = root.querySelector('section');
@@ -40,7 +40,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const mdStage = id => {
     const notices = id === 'normalize' ? noticeItems(state.md.normalize) : [];
     const noticeBox = notices.length ? `<fieldset class="lesson-notices"><legend>Cần lưu tâm: tick mục anh muốn học thêm</legend>${notices.map((item, index) => `<label><input type="checkbox" data-lesson-notice="${index}"${state.picked.has(item) ? ' checked' : ''}> ${escapeHtml(item)}</label>`).join('')}<button type="button" class="outline-btn" data-lesson-extend${state.picked.size && !state.busy ? '' : ' disabled'}>Bổ sung mục đã chọn</button></fieldset>` : '';
-    const empty = id === 'extract' ? 'Bấm "Chạy DataLab" để đọc file Slide đã gán và chuyển sang md.' : 'Ở chặng 1, chọn Mode rồi bấm "Chuẩn hoá".';
+    const empty = id === 'extract' ? 'Bấm "Chạy DataLab" để đọc file Slide đã gán và chuyển sang md.' : id === 'outline' ? 'Nút "Chuẩn hoá" ở chặng 1 tạo file này ngay sau file "2. Chuẩn hoá md". Đã có file 2 thì bấm "Tạo lại dàn ý".' : 'Ở chặng 1, chọn Mode rồi bấm "Chuẩn hoá".';
     return `<textarea class="lesson-md" data-lesson-md readonly spellcheck="false" title="Chỉ xem. Sửa trong Obsidian rồi bấm Cập nhật từ Obsidian." placeholder="${escapeHtml(empty)}">${escapeHtml(state.md[id])}</textarea>${noticeBox}`;
   };
   // Nút Mode: chọn model Claude cho lần chạy kế tiếp (chặng 2 hoặc 3).
@@ -53,6 +53,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const actions = id => {
     const busy = state.busy ? ' disabled' : '';
     if (id === 'extract') return `<button type="button" class="outline-btn" data-lesson-datalab${busy}>Chạy DataLab</button>${obsidianButtons()}${modePicker('normalize')}<button type="button" class="primary-btn" data-lesson-normalize${busy}>Chuẩn hoá</button>`;
+    if (id === 'outline') return `${obsidianButtons()}${modePicker('normalize')}<button type="button" class="primary-btn" data-lesson-outline${busy}>Tạo lại dàn ý</button>`;
     if (id === 'normalize') return `${obsidianButtons()}${modePicker('cards')}<button type="button" class="primary-btn" data-lesson-cards${busy}>Soạn thẻ</button>`;
     // Chặng 3: "Tạo thẻ" = Claude soạn (lại) thẻ vào file Obsidian; "Add Anki" = nạp thẻ trong file đó vào bộ thẻ của bài.
     return `${obsidianButtons()}${modePicker('cards')}<button type="button" class="outline-btn" data-lesson-cards${busy}>Tạo thẻ</button><button type="button" class="primary-btn" data-lesson-load${busy || (state.cards?.length ? '' : ' disabled')}>Add Anki</button>`;
@@ -74,6 +75,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const sync = async () => {
     state.md.extract = (await vaultRead(state.vault, stageFile(folder, 'extract'))) || '';
     state.md.normalize = (await vaultRead(state.vault, stageFile(folder, 'normalize'))) || '';
+    state.md.outline = (await vaultRead(state.vault, stageFile(folder, 'outline'))) || '';
     const saved = cardsFromMarkdown(await vaultRead(state.vault, stageFile(folder, 'cards')));
     state.cards = saved.length ? saved : null;
     state.picked.clear();
@@ -86,7 +88,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     state.busy = 'Đang lưu Google Docs trên Drive…'; draw();
     try {
       const url = await driveSaveDoc(parent, `${heading.lesson || deck.label} - Chuẩn hoá`, lessonDocKey(folder), docHtml(state.md.normalize));
-      state.notice = await linkDoc(url);
+      state.notice = [state.notice, await linkDoc(url)].filter(Boolean).join(' ');
     } catch (error) { state.error = `Chưa lưu được Google Docs: ${error?.message || error}`; }
   };
   // Gán link Google Docs vừa lưu vào icon Doc của bài (Thư viện). Icon đang trỏ Docs khác thì hỏi trước khi thay.
@@ -131,6 +133,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     await sync();
     if (!state.md.extract.trim()) throw new Error('File "1. File → md" trong Obsidian chưa có nội dung.');
     if (extras.length && !state.md.normalize.trim()) throw new Error('File "2. Chuẩn hoá md" trong Obsidian chưa có nội dung.');
+    if (!extras.length && (state.md.normalize.trim() || state.md.outline.trim()) && !(await askConfirm('Chuẩn hoá lại sẽ ghi đè file "2. Chuẩn hoá md" và "4. Dàn ý & tổng kết" (kể cả phần anh đã sửa trong Obsidian). Chạy tiếp?', { ok: 'Chuẩn hoá lại' }))) { state.notice = 'Đã huỷ, giữ nguyên file 2 và file 4.'; return; }
     state.busy = `Claude (${modelFor(readModel('normalize')).label}) chạy skill chuẩn hoá md${extras.length ? ' (bổ sung)' : ''}, có thể mất vài phút…`; draw();
     const skill = await vaultRead(state.vault, NORMALIZE_SKILL);
     if (!skill?.trim()) throw new Error(`Không thấy skill chuẩn hoá trong kho Obsidian: ${NORMALIZE_SKILL}`);
@@ -138,14 +141,35 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     await write('normalize', `${stampTime(text.trim())}\n`);
     await sync();
     state.stage = 1;
+    // Ngay sau file 2: viết file "4. Dàn ý & tổng kết" (lỗi ở bước này không làm mất file 2 vừa ghi).
+    try { await buildOutline(skill); } catch (error) { state.error = `Đã ghi file 2, nhưng chưa tạo được file dàn ý: ${error?.message || error}. Bấm chặng 4 → "Tạo lại dàn ý".`; }
     await pushDoc();
+  };
+  // Claude viết file dàn ý từ bản chuẩn hoá; app sửa link cho khớp tiêu đề thật của file 2 (đường dẫn đầy đủ để không nhầm bài khác).
+  const buildOutline = async skill => {
+    state.busy = `Claude (${modelFor(readModel('normalize')).label}) đang viết file "4. Dàn ý & tổng kết"…`; draw();
+    const raw = stripFence(await lessonClaude(outlinePrompt(skill, state.md.normalize), readModel('normalize')));
+    const target = stageFile(folder, 'normalize').replace(/\.md$/, '');
+    const result = fixOutlineLinks(raw, state.md.normalize, target);
+    await write('outline', `${stampTime(result.text.trim())}\n`);
+    await sync();
+    state.notice = `File dàn ý: ${result.kept + result.fixed} link tới file chuẩn hoá${result.fixed ? ` (app sửa lại ${result.fixed} link cho khớp tiêu đề)` : ''}${result.dropped ? `, ${result.dropped} chỗ không khớp tiêu đề nào nên để chữ thường` : ''}.`;
+  };
+  const runOutline = async () => {
+    await sync();
+    if (!state.md.normalize.trim()) throw new Error('File "2. Chuẩn hoá md" trong Obsidian chưa có nội dung.');
+    if (state.md.outline.trim() && !(await askConfirm('Tạo lại sẽ ghi đè file "4. Dàn ý & tổng kết" (kể cả phần anh đã sửa trong Obsidian). Chạy tiếp?', { ok: 'Tạo lại' }))) { state.notice = 'Đã huỷ, giữ nguyên file dàn ý.'; return; }
+    const skill = await vaultRead(state.vault, NORMALIZE_SKILL);
+    if (!skill?.trim()) throw new Error(`Không thấy skill chuẩn hoá trong kho Obsidian: ${NORMALIZE_SKILL}`);
+    await buildOutline(skill);
+    state.stage = 3;
   };
   const runCards = async () => {
     await sync();
     if (!state.md.normalize.trim()) throw new Error('File "2. Chuẩn hoá md" trong Obsidian chưa có nội dung.');
     if (state.stage === 2 && state.cards?.length && !(await askConfirm(`Claude soạn lại thẻ sẽ ghi đè file "3. Md → Anki" (${state.cards.length} thẻ, kể cả phần anh đã sửa trong Obsidian). Chạy tiếp?`, { ok: 'Tạo lại thẻ' }))) { state.notice = 'Đã huỷ, giữ nguyên thẻ cũ.'; return; }
     state.busy = `Claude (${modelFor(readModel('cards')).label}) đang soạn thẻ, có thể mất vài phút…`; draw();
-    const cards = parseCards(await lessonClaude(cardsPrompt(state.md.normalize), readModel('cards')));
+    const cards = parseCards(await lessonClaude(cardsPrompt(state.md.normalize, state.md.outline), readModel('cards')));
     if (cards.length) await write('cards', cardsToMarkdown(cards));
     await sync();
     state.stage = 2;
@@ -167,8 +191,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     // Bấm ra ngoài danh sách Mode thì đóng danh sách (nút vừa bấm vẫn chạy bình thường).
     if (state.modeOpen && !target?.matches('[data-lesson-mode-toggle], [data-lesson-mode]')) { state.modeOpen = false; draw(); }
     if (!target || target.disabled) return;
-    if (target.matches('[data-lesson-mode-toggle]')) { state.modeOpen = !state.modeOpen; draw(); return; }
-    if (target.matches('[data-lesson-mode]')) { writeModel(state.stage === 0 ? 'normalize' : 'cards', target.dataset.lessonMode); state.modeOpen = false; draw(); return; }
+    if (target.matches('[data-lesson-mode-toggle]')) { state.modeOpen = !state.modeOpen; state.modeTarget = target.dataset.lessonModeToggle; draw(); return; }
+    if (target.matches('[data-lesson-mode]')) { writeModel(state.modeTarget, target.dataset.lessonMode); state.modeOpen = false; draw(); return; }
     if (target.matches('[data-lesson-close]')) { close(); return; }
     if (target.matches('[data-lesson-open-obsidian]')) {
       // Mở file của chặng xa nhất đã có nội dung (chưa có gì thì mở file chặng 1).
@@ -197,6 +221,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (target.matches('[data-lesson-datalab]')) { work('Đang chuẩn bị…', runExtract, { timed: true }); return; }
     if (target.matches('[data-lesson-normalize]')) { work('Đang đọc file từ Obsidian…', () => runNormalize([]), { timed: true }); return; }
     if (target.matches('[data-lesson-extend]')) { work('Đang đọc file từ Obsidian…', () => runNormalize([...state.picked]), { timed: true }); return; }
+    if (target.matches('[data-lesson-outline]')) { work('Đang đọc file từ Obsidian…', runOutline, { timed: true }); return; }
     if (target.matches('[data-lesson-cards]')) { work('Đang đọc file từ Obsidian…', runCards, { timed: true }); return; }
     if (target.matches('[data-lesson-load]')) { work('Đang nạp thẻ vào Anki…', loadCards); }
   });

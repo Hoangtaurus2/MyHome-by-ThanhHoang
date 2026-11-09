@@ -3,6 +3,16 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.53',
+    date: '2026-11-09',
+    title: 'Soạn bài: file Dàn ý & tổng kết',
+    status: 'production',
+    changes: {
+      added: ['Soạn bài: bấm "Chuẩn hoá" giờ ra 2 file: "2. Chuẩn hoá md" (các mục xếp theo dàn ý) và "4. Dàn ý & tổng kết" (dàn ý đều 3 tầng, mỗi mục là link nhảy tới đúng tiêu đề bên file chuẩn hoá, trả lời mục tiêu học tập, ghi nhớ nhanh). App tự đối chiếu link với tiêu đề thật, sửa link sai. Chặng 4 có nút "Tạo lại dàn ý".'],
+      improved: ['Soạn bài chặng 3: Claude đọc file dàn ý trước (khung, thứ tự từ tổng quát đến chi tiết) rồi mới đọc bản chuẩn hoá để soạn thẻ.']
+    },
+  },
+  {
     version: '0.5.52',
     date: '2026-11-08',
     title: 'Google Docs hiển thị giống Obsidian',

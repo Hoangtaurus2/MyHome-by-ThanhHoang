@@ -7,7 +7,9 @@ import { safeName, sessionNotePath } from './obsidian-vault.js';
 export const STAGES = [
   { id: 'extract', label: 'File → md', file: '1. File → md.md' },
   { id: 'normalize', label: 'Chuẩn hoá md', file: '2. Chuẩn hoá md.md' },
-  { id: 'cards', label: 'Md → Anki', file: '3. Md → Anki.md' }
+  { id: 'cards', label: 'Md → Anki', file: '3. Md → Anki.md' },
+  // File 4 do nút Chuẩn hoá tạo ngay sau file 2 (đánh số 4 để thư mục xếp 1, 2, 3, 4).
+  { id: 'outline', label: 'Dàn ý & tổng kết', file: '4. Dàn ý & tổng kết.md' }
 ];
 // Model Claude cho chặng 2, 3 (chặng 1 chạy DataLab). App chỉ nhận đúng các id này.
 export const MODELS = [
@@ -209,11 +211,67 @@ export function stampTime(markdown, date = new Date()) {
 }
 export function normalizePrompt(skill, source, extras = []) {
   const add = extras.length ? `\n\nAnh đã chọn bổ sung các mục sau vào bài đã chuẩn hoá bên dưới (mỗi ý một dòng "- (Bổ sung: …)" ngay dưới ý liên quan), giữ nguyên phần còn lại:\n${extras.map(item => `- ${item}`).join('\n')}` : '';
-  return `Làm theo đúng skill dưới đây.\n\n<skill name="chuan-hoa-md">\n${skillBody(skill)}\n</skill>${add}\n\nBản md cần chuẩn hoá:\n\n---\n${source}`;
+  return `Làm theo đúng skill dưới đây. Lần này chỉ viết file "2. Chuẩn hoá md" (file dàn ý làm ở bước sau, chưa viết).\n\n<skill name="chuan-hoa-md">\n${skillBody(skill)}\n</skill>${add}\n\nBản md cần chuẩn hoá:\n\n---\n${source}`;
+}
+// Bước 2 của nút Chuẩn hoá: từ bản chuẩn hoá viết file "4. Dàn ý & tổng kết" theo phần "File dàn ý" của skill.
+export function outlinePrompt(skill, normalized) {
+  return `Làm theo đúng skill dưới đây. Lần này chỉ viết file "4. Dàn ý & tổng kết" (theo phần "File dàn ý" của skill) từ bài đã chuẩn hoá bên dưới. Link phải ghi đúng tên tiêu đề có trong bài đã chuẩn hoá.\n\n<skill name="chuan-hoa-md">\n${skillBody(skill)}\n</skill>\n\nBài đã chuẩn hoá (file "2. Chuẩn hoá md"):\n\n---\n${normalized}`;
 }
 
-export function cardsPrompt(source) {
-  return `Từ bài học Markdown đã chuẩn hoá dưới đây, soạn bộ thẻ lật (lý thuyết) cho MyHome.
+// Link trong file dàn ý trỏ tới tiêu đề bên file chuẩn hoá: [[đường dẫn file 2#I. Mục#1. Mục con|Nhãn]].
+// Claude có thể ghi sai chữ tiêu đề: app đối chiếu với tiêu đề thật, sửa lại cho đúng; không tìm thấy thì để chữ thường (không link hỏng).
+const headingKey = text => String(text || '').normalize('NFC').replace(/<[^>]+>[^<]*<\/[^>]+>/g, '').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+const bareHeading = text => headingKey(text).replace(/^(?:[ivxlcdm]+|\d+|[a-zđ])[.)]\s+/i, '');
+// Obsidian không cho các kí tự # | ^ : [ ] trong link tới tiêu đề: thay bằng khoảng trắng như Obsidian tự làm.
+const linkSafe = text => String(text).replace(/<[^>]+>[^<]*<\/[^>]+>/g, '').replace(/[#|^:\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+// Tiêu đề của bài chuẩn hoá kèm tiêu đề cha (mục chính chứa nó). Dòng "# Tên bài" đầu file không tính, trừ khi bài dùng "#" cho các mục chính.
+export function documentHeadings(markdown) {
+  const all = [];
+  for (const line of String(markdown || '').split('\n')) {
+    const match = line.match(/^(#{1,4})\s+(.*\S)\s*$/);
+    if (match) all.push({ level: match[1].length, text: linkSafe(match[2]) });
+  }
+  const useTop = all.filter(item => item.level === 1).length > 1;
+  const list = [];
+  const stack = [];
+  for (const item of all.filter(entry => useTop || entry.level > 1)) {
+    while (stack.length && stack[stack.length - 1].level >= item.level) stack.pop();
+    list.push({ ...item, parent: stack[stack.length - 1] || null });
+    stack.push(list[list.length - 1]);
+  }
+  return list;
+}
+export function fixOutlineLinks(outline, normalized, target) {
+  const headings = documentHeadings(normalized);
+  let kept = 0, fixed = 0, dropped = 0;
+  const text = String(outline || '').replace(/\[\[([^\]|#]*)((?:#[^\]|]*)?)(?:\|([^\]]*))?\]\]/g, (whole, file, sub, label) => {
+    const parts = sub.split('#').map(part => part.trim()).filter(Boolean);
+    if (!parts.length) return whole; // link tới file khác, không phải tiêu đề: giữ nguyên
+    const shown = (label || parts[parts.length - 1]).trim();
+    const last = headingKey(linkSafe(parts[parts.length - 1]));
+    const parentKey = parts.length > 1 ? headingKey(linkSafe(parts[parts.length - 2])) : '';
+    let found = headings.filter(item => headingKey(item.text) === last);
+    if (found.length > 1 && parentKey) found = found.filter(item => item.parent && headingKey(item.parent.text) === parentKey).concat(found).slice(0, 1);
+    let hit = found[0];
+    if (!hit) { const want = bareHeading(shown) || bareHeading(last); hit = headings.find(item => bareHeading(item.text) === want); }
+    if (!hit) { dropped += 1; return shown; }
+    const link = `[[${target}#${hit.parent ? `${hit.parent.text}#` : ''}${hit.text}|${shown}]]`;
+    if (link === whole) kept += 1; else fixed += 1;
+    return link;
+  });
+  return { text, kept, fixed, dropped };
+}
+
+// Chặng 3 đọc file dàn ý trước (khung, thứ tự từ tổng quát đến chi tiết), rồi mới tới bản chuẩn hoá (nội dung).
+export function cardsPrompt(source, outline = '') {
+  const frame = String(outline || '').trim() ? `Đọc file "4. Dàn ý & tổng kết" trước: đó là khung của bài. Thẻ đi theo đúng thứ tự dàn ý, từ tổng quát (phần, mục) đến chi tiết (mục con); nội dung thẻ lấy từ bài đã chuẩn hoá ở sau.
+
+<dan-y>
+${String(outline).replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, '$1')}
+</dan-y>
+
+` : '';
+  return `${frame}Từ bài học Markdown đã chuẩn hoá dưới đây, soạn bộ thẻ lật (lý thuyết) cho MyHome.
 Thứ tự: đi từ lý thuyết cơ bản rồi tăng dần.
 1. Thẻ tổng quan: "Vùng X có những lớp/nhóm cơ nào?".
 2. Mỗi nhóm một thẻ "… gồm những cơ nào?", liệt kê ĐỦ, mỗi cơ một dòng, tên trần, bỏ chữ "Cơ".
