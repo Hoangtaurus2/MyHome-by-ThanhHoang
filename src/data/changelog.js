@@ -3,6 +3,16 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.55',
+    date: '2026-11-09',
+    title: 'Soạn thẻ theo skill, câu hỏi rõ ràng',
+    status: 'production',
+    changes: {
+      added: ['Soạn bài chặng 3: soạn thẻ theo skill "soan-the-anki" trong kho Obsidian (_Skill/soan-the-anki/SKILL.md), anh sửa quy tắc ngay trong Obsidian; kho thiếu skill thì app dùng quy tắc có sẵn.'],
+      improved: ['Thẻ không còn câu chung chung "X là gì?": câu hỏi nêu khung các ý cần nhớ (vd "Hệ thần kinh: cấu tạo từ gì, sắp xếp ra sao, vai trò?").']
+    },
+  },
+  {
     version: '0.5.54',
     date: '2026-11-09',
     title: 'Dàn ý: chỉ link ý lớn',

@@ -5,7 +5,7 @@ import { askConfirm } from './ask-confirm.js';
 import { loadDeckForEdit, saveDeck } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
 import { updateDriveLinks } from './cloud-store.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, stampTime, fixOutlineLinks, outlinePrompt, cardsFromMarkdown, docHtml, driveFolderId, googleDocId, rememberDeckFile, lessonDocKey, modelFor, cardsPrompt, cardsToMarkdown, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, CARDS_SKILL, STAGES, stampTime, fixOutlineLinks, outlinePrompt, cardsFromMarkdown, docHtml, driveFolderId, googleDocId, rememberDeckFile, lessonDocKey, modelFor, cardsPrompt, cardsToMarkdown, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from './lesson-builder.js';
 import { driveSaveDoc, datalabKeys, moveDatalabKey, removeDatalabKey, lessonClaude, lessonDatalab, saveDatalabKey, lessonFetchSlide, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng chặng, nhớ trên máy này.
@@ -169,7 +169,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (!state.md.normalize.trim()) throw new Error('File "2. Chuẩn hoá md" trong Obsidian chưa có nội dung.');
     if (state.stage === 2 && state.cards?.length && !(await askConfirm(`Claude soạn lại thẻ sẽ ghi đè file "3. Md → Anki" (${state.cards.length} thẻ, kể cả phần anh đã sửa trong Obsidian). Chạy tiếp?`, { ok: 'Tạo lại thẻ' }))) { state.notice = 'Đã huỷ, giữ nguyên thẻ cũ.'; return; }
     state.busy = `Claude (${modelFor(readModel('cards')).label}) đang soạn thẻ, có thể mất vài phút…`; draw();
-    const cards = parseCards(await lessonClaude(cardsPrompt(state.md.normalize, state.md.outline), readModel('cards')));
+    const cardsSkill = await vaultRead(state.vault, CARDS_SKILL).catch(() => ''); // chưa có skill thì dùng quy tắc sẵn trong app
+    const cards = parseCards(await lessonClaude(cardsPrompt(state.md.normalize, state.md.outline, cardsSkill), readModel('cards')));
     if (cards.length) await write('cards', cardsToMarkdown(cards));
     await sync();
     state.stage = 2;

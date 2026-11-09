@@ -264,8 +264,19 @@ export function fixOutlineLinks(outline, normalized, target) {
   return { text, kept, fixed, dropped, plain };
 }
 
+export const CARDS_SKILL = '_Skill/soan-the-anki/SKILL.md';
+// Quy tắc soạn thẻ dự phòng khi kho chưa có skill soan-the-anki (bình thường app đọc skill trong kho, anh sửa ở Obsidian).
+const CARDS_RULES = `Thứ tự: đi từ lý thuyết cơ bản rồi tăng dần.
+1. Thẻ tổng quan: "Vùng X có những lớp/nhóm cơ nào?".
+2. Mỗi nhóm một thẻ "… gồm những cơ nào?", liệt kê ĐỦ, mỗi cơ một dòng, tên trần, bỏ chữ "Cơ".
+3. Mỗi cơ: "Cơ X, NU-BT-TK-CN?" (4 dòng - NU: / - BT: / - TK: / - CN:) và "Cơ X, sờ nắn?" nếu bài có cách sờ.
+4. Thẻ tra chéo từ mục Tra chéo (ví dụ "Thần kinh đùi chi phối những cơ nào?").
+5. Cuối cùng: thẻ so sánh, phối hợp, phân tích động tác.
+Câu hỏi phải rõ ràng: KHÔNG dùng dạng chung chung "X là gì?"; ghi tên khái niệm rồi nêu khung các ý cần nhớ, khớp đúng mặt sau, như "Cơ X, NU-BT-TK-CN?" (ví dụ "Hệ thần kinh: cấu tạo từ gì, sắp xếp ra sao, vai trò?", "Điện thế nghỉ: định nghĩa, giá trị?"). Viết "neuron", không viết "nơron".
+Quy tắc: bám sát bài, không thêm ngoài bài; mặt trước ngắn, không kèm tiếng Anh; mặt sau chỉ có kiến thức, gạch đầu dòng "- …", mỗi ý một dòng; viết hoa chữ đầu mỗi mục; danh từ chính trước, chi tiết trong ngoặc; TK ghi tên dây + đoạn tuỷ trong ngoặc, không ghi chữ "TK" trong nội dung; không đưa "<u>", "+ ", đoạn <span>(Slide …)</span> hay dòng "(Cần kiểm tra: …)" vào thẻ; dòng "(Bổ sung: …)" được dùng như kiến thức của bài.`;
+
 // Chặng 3 đọc file dàn ý trước (khung, thứ tự từ tổng quát đến chi tiết), rồi mới tới bản chuẩn hoá (nội dung).
-export function cardsPrompt(source, outline = '') {
+export function cardsPrompt(source, outline = '', skill = '') {
   const frame = String(outline || '').trim() ? `Đọc file "4. Dàn ý & tổng kết" trước: đó là khung của bài. Thẻ đi theo đúng thứ tự dàn ý, từ tổng quát (phần, mục) đến chi tiết (mục con); nội dung thẻ lấy từ bài đã chuẩn hoá ở sau.
 
 <dan-y>
@@ -273,14 +284,14 @@ ${String(outline).replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, '$1')}
 </dan-y>
 
 ` : '';
+  const rules = String(skill || '').trim() ? `Làm theo đúng skill dưới đây.
+
+<skill name="soan-the-anki">
+${skillBody(skill)}
+</skill>` : CARDS_RULES;
   return `${frame}Từ bài học Markdown đã chuẩn hoá dưới đây, soạn bộ thẻ lật (lý thuyết) cho MyHome.
-Thứ tự: đi từ lý thuyết cơ bản rồi tăng dần.
-1. Thẻ tổng quan: "Vùng X có những lớp/nhóm cơ nào?".
-2. Mỗi nhóm một thẻ "… gồm những cơ nào?", liệt kê ĐỦ, mỗi cơ một dòng, tên trần, bỏ chữ "Cơ".
-3. Mỗi cơ: "Cơ X, NU-BT-TK-CN?" (4 dòng - NU: / - BT: / - TK: / - CN:) và "Cơ X, sờ nắn?" nếu bài có cách sờ.
-4. Thẻ tra chéo từ mục Tra chéo (ví dụ "Thần kinh đùi chi phối những cơ nào?").
-5. Cuối cùng: thẻ so sánh, phối hợp, phân tích động tác.
-Quy tắc: bám sát bài, không thêm ngoài bài; mặt trước ngắn, không kèm tiếng Anh; mặt sau chỉ có kiến thức, gạch đầu dòng "- …", mỗi ý một dòng; viết hoa chữ đầu mỗi mục; danh từ chính trước, chi tiết trong ngoặc; TK ghi tên dây + đoạn tuỷ trong ngoặc, không ghi chữ "TK" trong nội dung; không đưa "<u>", "+ ", mục "${NOTICE_HEADING}", đoạn <span>(Slide …)</span> hay dòng "(Cần kiểm tra: …)" vào thẻ; dòng "(Bổ sung: …)" được dùng như kiến thức của bài.
+${rules}
+Không đưa mục "${NOTICE_HEADING}" vào thẻ.
 Chỉ trả về một mảng JSON: [{"front": "…", "back": "…"}, …], không giải thích.
 
 ---

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { STAGES, cardsPrompt, documentHeadings, fixOutlineLinks, normalizePrompt, outlinePrompt, stageFile } from '../src/modules/lesson-builder.js';
+import { CARDS_SKILL, STAGES, cardsPrompt, documentHeadings, fixOutlineLinks, normalizePrompt, outlinePrompt, stageFile } from '../src/modules/lesson-builder.js';
 
 // File 4 nằm cùng thư mục bài, sau 3 file cũ.
 assert.equal(stageFile('Học kì IV/Bài', 'outline'), 'Học kì IV/Bài/4. Dàn ý & tổng kết.md');
@@ -53,6 +53,13 @@ const prompt = cardsPrompt('NỘI DUNG', '- **[[Kho/Bài/2. Chuẩn hoá md#II. 
 assert.ok(prompt.indexOf('<dan-y>') < prompt.indexOf('NỘI DUNG'));
 assert.match(prompt, /- \*\*Synap\*\*/);
 assert.doesNotMatch(cardsPrompt('NỘI DUNG'), /dan-y/);
+// Câu hỏi rõ ràng: cấm dạng "X là gì?", câu hỏi nêu khung ý cần nhớ.
+assert.match(cardsPrompt('NỘI DUNG'), /KHÔNG dùng dạng chung chung "X là gì\?"/);
+// Có skill soan-the-anki trong kho thì dùng skill (bỏ frontmatter), không thì dùng quy tắc sẵn.
+assert.equal(CARDS_SKILL, '_Skill/soan-the-anki/SKILL.md');
+const withSkill = cardsPrompt('NỘI DUNG', '', '---\nname: soan-the-anki\n---\nLUẬT SKILL');
+assert.match(withSkill, /<skill name="soan-the-anki">\nLUẬT SKILL\n<\/skill>[\s\S]*mảng JSON[\s\S]*NỘI DUNG$/);
+assert.doesNotMatch(withSkill, /NU-BT-TK-CN/);
 console.log('lesson-builder-outline ok');
 
 // Tiêu đề #### có cha là ###; bài dùng "#" cho mục chính thì vẫn nhận đúng.
