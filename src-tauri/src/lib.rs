@@ -1,3 +1,4 @@
+mod ai;
 mod drive;
 mod google_auth;
 mod lesson;
@@ -41,6 +42,8 @@ pub fn run() {
       vault::vault_open,
       vault::open_link,
       local_drive::open_drive_file,
+      ai::ai_ask,
+      ai::ai_ask_extension,
       search::vault_search,
       search::vault_context
     ])

@@ -9,6 +9,7 @@ import { escapeText, hydrateImages, imageTag, occlusionStage, richText } from '.
 import { attachRichFields, fitTextareas, formatToolbar } from './anki-format.js';
 import { requestLibraryCourse } from './library-link.js';
 import { icon } from '../components/icons.js';
+import { aiButtons, askAi } from './ai-ask.js';
 import { isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialDay, trialLimit, trialLimitMessage, trialRemaining } from './trial-usage.js';
 
 const ACTIVITY_KEY = 'myhome-study-activity';
@@ -331,7 +332,7 @@ function overviewView(role, now) {
 
 function ratingButtons(state, suggested = 0) {
   const labels = previewIntervals(state, Date.now());
-  return `<div class="study-ratings" role="group" aria-label="Đánh giá">${RATINGS.map(rating => `<button type="button" class="study-rating is-${rating.key}${suggested === rating.value ? ' is-suggested' : ''}" data-study-rate="${rating.value}" title="Ôn lại sau ${labels[rating.value]}"><span class="study-rating-main"><kbd>${rating.value}</kbd><span>${rating.label}</span></span><small>${labels[rating.value]}</small></button>`).join('')}</div>`;
+  return `<div class="study-ratings" role="group" aria-label="Đánh giá">${RATINGS.map(rating => `<button type="button" class="study-rating is-${rating.key}${suggested === rating.value ? ' is-suggested' : ''}" data-study-rate="${rating.value}" aria-label="${rating.label}: ôn lại sau ${labels[rating.value]}" data-tip="Ôn lại sau ${labels[rating.value]}"><span class="study-rating-main"><kbd>${rating.value}</kbd><span>${rating.label}</span></span></button>`).join('')}</div>`;
 }
 
 function sessionCounts(session) {
@@ -387,7 +388,7 @@ function cardView() {
     <div class="study-card-bar"><button type="button" class="study-back" data-study-deck>← Bộ thẻ</button><span class="study-card-counts">${countsLine(sessionCounts(session), stateKind(state))}</span>${editing
       ? `<span class="study-edit-actions"><button type="button" class="text-btn" data-card-cancel>Huỷ</button><button type="button" class="primary-btn" data-card-save>${canEditAnki(session.role) ? 'Lưu' : 'Lưu và báo admin'}</button></span>`
       : canEditAnki(session.role) || canProposeAnki(session.role) ? '<button type="button" class="outline-btn study-edit-btn" data-card-edit>Sửa thẻ</button>' : ''}</div>
-    <article class="study-card is-${card.type}">${body}</article>
+    <article class="study-card is-${card.type}">${body}</article>${!editing && card.type !== 'occlusion' ? aiButtons() : ''}
     <div class="study-card-footer">${footer}</div>${session.notice ? `<p class="study-message" role="status">${escapeText(session.notice)}</p>` : ''}
   </section>`;
 }
@@ -769,6 +770,16 @@ export function mountStudyRoom(root, account) {
     if (target.closest('[data-card-save]')) return saveCardEdit();
     const review = target.closest('[data-proposal-approve], [data-proposal-reject]');
     if (review) return reviewCard(review.dataset.proposalApprove || review.dataset.proposalReject, Boolean(review.dataset.proposalApprove), review);
+    const aiButton = target.closest('[data-ai-ask]');
+    if (aiButton && anki.session?.current) {
+      const session = anki.session;
+      askAi(aiButton.dataset.aiAsk, session.current).then(notice => {
+        if (anki.session !== session || !notice) return;
+        session.notice = notice;
+        rerender();
+      });
+      return;
+    }
     if (target.closest('[data-study-reveal]')) return reveal();
     const choice = target.closest('[data-mcq-choice]');
     if (choice) return choose(Number(choice.dataset.mcqChoice));

@@ -3,6 +3,16 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.56',
+    date: '2026-11-10',
+    title: 'Hỏi AI ngay ở thẻ học',
+    status: 'production',
+    changes: {
+      added: ['Phòng học: dãy nút logo Gemini, Claude, Perplexity, DeepSeek, ChatGPT, Grok dưới thẻ (mọi vai, trừ thẻ che ảnh). Bấm là gửi câu hỏi + đáp án kèm lời dặn giải thích dễ hiểu, đáp án đúng ở đầu. App Mac mở trong một cửa sổ Chrome riêng, mỗi lần một tab mới, tự dán và Enter; web có tiện ích Chrome “MyHome” thì cũng y như app; chưa cài thì mở tab mới, trang nào không nhận link thì copy sẵn để dán.', 'Tiện ích Chrome “MyHome” (thư mục chrome-extension): tự gửi câu hỏi cho AI, bấm biểu tượng H mở menu Cập nhật TKB (lấy lịch HIU thay nút dấu trang) / Sửa Prompt (web và app Mac đều lấy prompt hỏi AI từ tiện ích) / Thông tin.'],
+      improved: ['Nút Lại/Khó/Được/Dễ gọn và cân hơn: bỏ dòng thời gian dưới nút; rê chuột hiện "Ôn lại sau …" nhanh gấp đôi.']
+    },
+  },
+  {
     version: '0.5.55',
     date: '2026-11-09',
     title: 'Soạn thẻ theo skill, câu hỏi rõ ràng',

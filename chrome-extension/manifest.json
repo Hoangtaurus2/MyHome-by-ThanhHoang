@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "MyHome",
+  "version": "1.0.0",
+  "description": "Tiện ích của MyHome: nút Hỏi AI ở Phòng học tự gửi câu hỏi; bấm biểu tượng để lấy lịch HIU về MyHome.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxLbiiCk53anMrWa+w3ieStymCsbGmSp8/ZvWB68AQ8HcSg5udZjWq6MnHR1HihRGKciZf/UfqMd5uACUc94dSz3T98YjYsfUm2n3tObTKTAJC/Dgh+oeGCnVmLtvhUplQNzwGf9VIdDiNlCLLmBIRb44HVl48s3S2/oRX+GMBW0aw6/6WQhKWIX6snaQ/dOqr9SlZA2VNHFQvVRYIVW/1qndi2Qf4NGZKYdh38nYIp5fm6qgf0TQ2xp+llymVJuL21mipfnPvi1GLx3FVSmFplMGRmNoSZj7Ce7yIQ3pttU2vtBXYbdJ2LYKBtCDn92hy8VW/FhF3/8mpJFXbVBKgwIDAQAB",
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "scripting",
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://gemini.google.com/*",
+    "https://claude.ai/*",
+    "https://www.perplexity.ai/*",
+    "https://chat.deepseek.com/*",
+    "https://chatgpt.com/*",
+    "https://grok.com/*",
+    "https://student.hiu.vn/*",
+    "https://thanhhoang.web.app/*"
+  ],
+  "externally_connectable": {
+    "matches": [
+      "https://thanhhoang.web.app/*",
+      "https://thanhhoang.firebaseapp.com/*",
+      "http://127.0.0.1/*",
+      "http://localhost/*"
+    ]
+  },
+  "icons": {
+    "32": "icon32.png",
+    "128": "icon128.png"
+  },
+  "action": {
+    "default_title": "MyHome",
+    "default_icon": {
+      "32": "icon32.png",
+      "128": "icon128.png"
+    },
+    "default_popup": "popup.html"
+  }
+}

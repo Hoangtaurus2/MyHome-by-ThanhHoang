@@ -102,7 +102,7 @@ function hiuDialogHtml() {
       <ol class="hiu-steps">
         <li><span>Đăng nhập <a href="https://student.hiu.vn" target="_blank" rel="noopener noreferrer">student.hiu.vn</a>.</span></li>
         <li><span>Ở trang HIU, bấm dấu trang <a class="hiu-bookmarklet" href="${escapeHtml(bookmarklet)}" data-hiu-bookmarklet draggable="true">Lấy lịch HIU</a> — lịch tự cập nhật vào đây.</span>
-          <small>Lần đầu: kéo nút “Lấy lịch HIU” lên thanh dấu trang (Ctrl+Shift+B hoặc ⌘+Shift+B để hiện thanh này). Lịch sẽ được gửi về <b>${escapeHtml(target.replace('https://', ''))}</b>.</small></li>
+          <small>Lần đầu: kéo nút “Lấy lịch HIU” lên thanh dấu trang (Ctrl+Shift+B hoặc ⌘+Shift+B để hiện thanh này). Lịch sẽ được gửi về <b>${escapeHtml(target.replace('https://', ''))}</b>. Đã cài tiện ích Chrome “MyHome” thì chỉ cần bấm biểu tượng MyHome trên thanh công cụ, không cần dấu trang.</small></li>
       </ol>
       <p class="hiu-tip" data-hiu-tip role="status"></p>
       <p class="hiu-file"><label class="text-btn">Dùng file timetable.json<input type="file" accept="application/json,.json" data-timetable-file hidden></label></p>

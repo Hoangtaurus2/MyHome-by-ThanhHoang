@@ -1,0 +1,15 @@
+# Tiện ích Chrome "MyHome"
+
+- **Hỏi AI:** nút logo AI ở Phòng học (web) mở Gemini / Claude / Perplexity / DeepSeek / ChatGPT / Grok trong MỘT cửa sổ Chrome riêng (lần sau mở tab mới trong cửa sổ đó), tự dán câu hỏi và gửi.
+- Bấm biểu tượng MyHome (chữ H) trên thanh công cụ → menu:
+  - **Cập nhật TKB:** đọc lịch student.hiu.vn và gửi về thanhhoang.web.app (giống nút dấu trang "Lấy lịch HIU").
+  - **Sửa Prompt:** prompt hỏi AI cho thẻ lật và trắc nghiệm, lưu trong tiện ích; web My Home và app Mac đều lấy prompt từ đây (app Mac mở chrome-extension://…/ask.html để chuyển thẻ cho tiện ích; máy chưa cài tiện ích thì app tự dán bằng AppleScript với prompt mặc định).
+  - **Thông tin:** phiên bản, ngày phát hành, thay đổi (chrome-extension/info.js), tác giả.
+
+## Cài (một lần)
+1. Chrome → gõ `chrome://extensions` → bật **Chế độ dành cho nhà phát triển** (góc phải trên).
+2. Bấm **Tải tiện ích đã giải nén** → chọn thư mục `HoangNote/chrome-extension`.
+3. Ghim biểu tượng MyHome lên thanh công cụ (biểu tượng mảnh ghép → ghim).
+
+Sửa `src/hiu/collector.js` thì chạy `node scripts/build-extension.mjs` rồi bấm ↻ ở chrome://extensions.
+Mã tiện ích cố định `bpibfbdknfeffjhbbacdplobebgpmfpo` (nhờ khoá "key" trong manifest), web dùng mã này để gọi.

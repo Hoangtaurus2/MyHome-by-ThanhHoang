@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main data-view="menu">
+    <header><img src="icon32.png" alt="" width="20" height="20"><b>MyHome</b><button type="button" class="back" data-go="menu" hidden>← Quay lại</button></header>
+    <section class="view view-menu">
+      <button type="button" class="item" data-go="hiu"><span>Cập nhật TKB</span><small>Lấy lịch student.hiu.vn về My Home</small></button>
+      <button type="button" class="item" data-go="prompt"><span>Sửa Prompt</span><small>Lời dặn gửi kèm thẻ khi hỏi AI</small></button>
+      <button type="button" class="item" data-go="info"><span>Thông tin</span><small>Phiên bản, thay đổi, tác giả</small></button>
+    </section>
+    <section class="view view-hiu">
+      <p>Tiện ích sẽ mở trang lịch HIU (cần đã đăng nhập), đọc lịch các tuần tới rồi gửi sang My Home.</p>
+      <button type="button" class="primary" data-run-hiu>Cập nhật ngay</button>
+      <p class="status" data-hiu-status></p>
+    </section>
+    <section class="view view-prompt">
+      <label>Thẻ lật<textarea data-prompt="flip" rows="9"></textarea></label>
+      <label>Trắc nghiệm<textarea data-prompt="mcq" rows="9"></textarea></label>
+      <div class="row"><button type="button" class="text" data-reset>Khôi phục mặc định</button><button type="button" class="primary" data-save>Lưu</button></div>
+      <p class="status" data-prompt-status></p>
+    </section>
+    <section class="view view-info" data-info></section>
+  </main>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
