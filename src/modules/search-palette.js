@@ -47,9 +47,10 @@ export function deckSearchLabel(meta) {
 
 const previewHead = (title, place, action) => `<header class="vault-preview-head"><button type="button" class="text-btn" data-preview-back>← Kết quả</button><div><strong>${escapeHtml(title)}</strong><small>${escapeHtml(place)}</small></div>${action}</header>`;
 
-export function cardPreviewHtml(deck, card, number) {
+export function cardPreviewHtml(deck, card, number, role = '') {
+  const note = role === 'user' ? '<p class="anki-hint">User chỉ xem câu hỏi khi tra cứu. Lên Member để xem đáp án.</p>' : '';
   return previewHead(deck.label, `Thẻ ${number}`, '<button type="button" class="outline-btn" data-open-deck>Mở bộ thẻ</button>')
-    + `<div class="anki-peek-body">${cardDetail(card)}</div>`;
+    + `<div class="anki-peek-body">${cardDetail(card)}${note}</div>`;
 }
 
 // Dòng PDF dạng "# Page 12^page=12" là mốc trang, hiện gọn thành "Trang 12".
@@ -120,7 +121,7 @@ export async function toggleSearchPalette() {
     if (hit.dataset.deck) {
       const deck = decks.find(item => item.id === hit.dataset.deck);
       const card = deck?.cards.find(item => item.id === hit.dataset.card);
-      preview.innerHTML = card ? cardPreviewHtml(deck, card, hit.dataset.number) : '<p class="vault-search-status">Không tìm thấy thẻ này.</p>';
+      preview.innerHTML = card ? cardPreviewHtml(deck, card, hit.dataset.number, currentEffectiveRole()) : '<p class="vault-search-status">Không tìm thấy thẻ này.</p>';
       hydrateImages(preview);
     } else {
       preview.innerHTML = '<p class="vault-search-status">Đang tải đoạn văn…</p>';

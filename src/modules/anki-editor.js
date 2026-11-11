@@ -163,7 +163,7 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
         <span class="anki-message" data-anki-message role="status">${escapeText(state.message)}</span>
         ${canDelete ? '<button type="button" class="outline-btn" data-anki-history>Lịch sử</button>' : ''}
         ${canSyncObsidian ? obsidianSync() : ''}
-        <button type="button" class="${published ? 'outline-btn' : 'primary-btn'}" data-anki-publish${state.busy ? ' disabled' : ''}>${published ? 'Ẩn khỏi Member' : 'Đăng cho Member'}</button>
+        ${published && !canDelete ? '' : `<button type="button" class="${published ? 'outline-btn' : 'primary-btn'}" data-anki-publish${state.busy ? ' disabled' : ''}>${published ? 'Ẩn khỏi Member' : 'Đăng cho Member'}</button>`}
       </footer>`;
     hydrateImages(panel);
     restoreListScroll(top);
@@ -463,6 +463,8 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
     if (target.closest('[data-anki-publish]')) {
       if (state.busy) return;
       const next = state.status === 'published' ? 'draft' : 'published';
+      // Chỉ Admin đưa bộ đã đăng về Nháp (luật Firestore cũng chặn Mod).
+      if (next === 'draft' && !canDelete) return;
       if (next === 'published' && !state.cards.length) { setStatus('Thêm và lưu ít nhất một thẻ trước khi đăng.'); return; }
       if (state.dirty) { setStatus('Lưu thẻ đang sửa trước đã.'); return; }
       target.closest('[data-anki-publish]').disabled = true;

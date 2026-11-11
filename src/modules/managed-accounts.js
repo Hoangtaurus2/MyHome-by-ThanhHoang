@@ -10,7 +10,6 @@ const callFunction = (name, data) => httpsCallable(functions, name)(data);
 export function allowedChildRoles(account) {
   if (account?.status !== 'active') return [];
   if (account.role === 'admin') return ['mod', 'member', 'user'];
-  if (account.role === 'mod' && Number(account.depth || 0) < 2) return ['member', 'user'];
   return [];
 }
 

@@ -40,8 +40,9 @@ import { requestLibraryCourse } from './library-link.js';
 import hiuCollectorSource from '../hiu/collector.js?raw';
 
 const previewRole = () => currentEffectiveRole();
-// Lịch riêng (lịch học/thi HIU) chỉ dành cho tài khoản Member.
-const hasPersonalTimetable = account => account?.role === 'member' && Boolean(account.uid);
+// Lịch riêng (lịch học/thi HIU) dành cho tài khoản Member và Mod (Admin dùng lịch chung).
+const PERSONAL_TIMETABLE_ROLES = ['member', 'mod'];
+export const hasPersonalTimetable = account => PERSONAL_TIMETABLE_ROLES.includes(account?.role) && Boolean(account.uid);
 const MONTH_NAMES = Array.from({ length: 12 }, (_, index) => `Tháng ${index + 1}`);
 const SHORT_MONTHS = Array.from({ length: 12 }, (_, index) => `THG ${index + 1}`);
 
@@ -292,8 +293,8 @@ export function mountLivingRoom(root, account = null) {
   view.mode = member ? readMode() : 'common';
   const personal = () => member && view.mode === 'personal';
   root.querySelectorAll('[data-calendar-mode]').forEach(button => button.addEventListener('click', () => {
-    // Mọi tài khoản đều thấy hai tab; Lịch học chỉ dành cho Member.
-    if (button.dataset.calendarMode === 'personal' && !member) { showStatus('Lịch học chỉ hỗ trợ tài khoản Member.'); return; }
+    // Mọi tài khoản đều thấy hai tab; Lịch học chỉ dành cho Member và Mod.
+    if (button.dataset.calendarMode === 'personal' && !member) { showStatus('Lịch học chỉ hỗ trợ tài khoản Member, Mod.'); return; }
     view.mode = button.dataset.calendarMode;
     try { localStorage.setItem(MODE_KEY, view.mode); } catch { /* chỉ là ghi nhớ lựa chọn */ }
     draw();

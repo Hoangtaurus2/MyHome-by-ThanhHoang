@@ -13,7 +13,7 @@ import { collection, deleteField, doc, getDoc, getDocs, increment, query, runTra
 import { listenDoc, listenQuery, sharedSnapshot } from './live-listeners.js';
 import { db, firebaseProjectId } from '../firebase.js';
 import { cacheGet, cacheSet } from './anki-cache.js';
-import { DEFAULT_TEMPLATES, PREVIEW_ITEMS, cleanTemplates, deckItemIds, deckPreview, isPreviewRole, newId, normalizeCard } from './anki-cards.js';
+import { DEFAULT_TEMPLATES, PREVIEW_ITEMS, cleanTemplates, deckItemIds, deckPreview, isPreviewRole, newId, normalizeCard, questionOnlyCard, questionOnlyRole } from './anki-cards.js';
 import { searchableEntries } from './card-search.js';
 
 export { canEditAnki, canStudyAnki } from './anki-cards.js';
@@ -102,7 +102,9 @@ export async function loadSearchDecks(role) {
   const load = isPreviewRole(role) ? loadPreviewForSearch : loadDeckForSearch;
   const decks = await Promise.all(searchableEntries(await loadIndexForSearch(), role).map(async ([id, meta]) => {
     const deck = await load(id, meta.version).catch(() => null);
-    return deck ? { id, meta, cards: (deck.cards || []).filter(card => !card.hidden) } : null;
+    if (!deck) return null;
+    const cards = (deck.cards || []).filter(card => !card.hidden);
+    return { id, meta, cards: questionOnlyRole(role) ? cards.map(questionOnlyCard) : cards };
   }));
   return decks.filter(Boolean);
 }

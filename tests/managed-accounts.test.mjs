@@ -14,18 +14,19 @@ const member = { uid: 'member-1', role: 'member', status: 'active', rootUid: 'ad
 const foreignUser = { uid: 'user-2', role: 'user', status: 'active', rootUid: 'other-root', parentUid: 'other-root', depth: 1, isManaged: true };
 
 assert.deepEqual(allowedManagedChildRoles(admin), ['mod', 'member', 'user']);
-assert.deepEqual(allowedManagedChildRoles(mod), ['member', 'user']);
+assert.deepEqual(allowedManagedChildRoles(mod), []);
 assert.deepEqual(allowedManagedChildRoles(member), []);
 assert.equal(canCreateManagedChild(admin, 'mod'), true);
 assert.equal(canCreateManagedChild(admin, 'admin'), false);
-assert.equal(canCreateManagedChild(mod, 'member'), true);
+assert.equal(canCreateManagedChild(mod, 'member'), false);
+assert.equal(canCreateManagedChild(mod, 'user'), false);
 assert.equal(canCreateManagedChild(mod, 'mod'), false);
 assert.equal(canCreateManagedChild({ ...mod, status: 'suspended' }, 'user'), false);
 assert.equal(canCreateManagedChild({ ...mod, depth: 2 }, 'user'), false);
 
 assert.equal(canIssueManagedToken(admin, mod), true);
 assert.equal(canIssueManagedToken(admin, member), true);
-assert.equal(canIssueManagedToken(mod, member), true);
+assert.equal(canIssueManagedToken(mod, member), false);
 assert.equal(canIssueManagedToken(mod, foreignUser), false);
 assert.equal(canIssueManagedToken(member, mod), false);
 assert.equal(canIssueManagedToken(admin, { ...member, status: 'disabled' }), false);

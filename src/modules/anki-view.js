@@ -44,8 +44,8 @@ export function cardDetail(card) {
   if (card.type === 'mcq') return block('Câu hỏi', richText(card.question) + imageTag(card.image, 'Ảnh câu hỏi'))
     + block('Lựa chọn', `<ol class="anki-peek-choices">${card.choices.map((choice, index) => !choice ? '' : `<li class="${index === card.correct ? 'is-correct' : ''}"><b>${CHOICE_LETTERS[index]}</b> ${richText(choice)}</li>`).join('')}</ol>`)
     + block('Giải thích', richText(card.explanation));
-  if (card.type === 'occlusion') return block('Tên ảnh', richText(card.title)) + block('Ảnh', occlusionStage(card, { revealed: true }))
-    + block('Đáp án các ô', `<ol>${card.masks.map(mask => `<li>${escapeText(mask.label)}</li>`).join('')}</ol>`);
+  if (card.type === 'occlusion') return block('Tên ảnh', richText(card.title)) + block('Ảnh', occlusionStage(card, { revealed: !card.questionOnly }))
+    + (card.masks.some(mask => mask.label) ? block('Đáp án các ô', `<ol>${card.masks.map(mask => `<li>${escapeText(mask.label)}</li>`).join('')}</ol>`) : '');
   return block('Mặt trước', richText(card.front) + imageTag(card.frontImage, 'Mặt trước')) + block('Mặt sau', richText(card.back) + imageTag(card.backImage, 'Mặt sau'))
     + (card.reverse ? '<p class="anki-hint">Có thẻ đảo chiều.</p>' : '');
 }

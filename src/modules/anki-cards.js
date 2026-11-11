@@ -201,6 +201,14 @@ export function moveCard(cards, fromIndex, toIndex) {
   return list;
 }
 
+// Tra cứu của User: chỉ giữ câu hỏi, bỏ đáp án (mặt sau, đáp án đúng, giải thích, nhãn ô che).
+export const questionOnlyRole = role => role === 'user';
+export function questionOnlyCard(card) {
+  if (card.type === 'mcq') return { ...card, correct: -1, explanation: '' };
+  if (card.type === 'occlusion') return { ...card, masks: card.masks.map(mask => ({ ...mask, label: '' })), questionOnly: true };
+  return { ...card, back: '', backImage: '', reverse: false };
+}
+
 // Tìm không dấu: "co thang bung" khớp "cơ thẳng bụng".
 export const searchKey = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim();
 

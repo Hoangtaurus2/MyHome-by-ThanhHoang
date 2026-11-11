@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.61',
+    date: '2026-11-11',
+    title: 'Chỉnh quyền Mod và User',
+    status: 'local',
+    changes: {
+      added: ['Phòng khách: Mod có Lịch học cá nhân như Member.'],
+      improved: ['Tra cứu: User chỉ thấy câu hỏi, không thấy đáp án (lên Member để xem đáp án).'],
+      removed: ['Mod không tạo và không chuyển sang tài khoản con nữa; chỉ Admin tạo tài khoản con và nâng vai.', 'Mod không đưa bộ thẻ đã đăng về Nháp được (chỉ Admin).']
+    },
+  },
+  {
     version: '0.5.60',
     date: '2026-11-11',
     title: 'Nút AI không mở trùng',

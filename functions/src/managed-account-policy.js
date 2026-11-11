@@ -1,6 +1,7 @@
 export const MANAGED_ROLE_CHILDREN = Object.freeze({
   admin: Object.freeze(['mod', 'member', 'user']),
-  mod: Object.freeze(['member', 'user']),
+  // Chỉ Admin tạo tài khoản con (và chỉ Admin nâng vai User → Member → Mod).
+  mod: Object.freeze([]),
   member: Object.freeze([]),
   user: Object.freeze([])
 });
@@ -20,9 +21,8 @@ export function canCreateManagedChild(actor, role) {
 export function canIssueManagedToken(actor, target) {
   if (!actor || !target || actor.status !== 'active' || target.status !== 'active' || !target.isManaged) return false;
   if (actor.rootUid !== target.rootUid || actor.uid === target.uid) return false;
-  if (actor.role === 'admin') return actor.depth < target.depth;
-  if (actor.role !== 'mod') return false;
-  return target.parentUid === actor.uid || target.ancestorUids?.includes(actor.uid) === true;
+  // Chỉ Admin đăng nhập thay tài khoản con.
+  return actor.role === 'admin' && actor.depth < target.depth;
 }
 
 export function normalizeManagedDisplayName(value) {

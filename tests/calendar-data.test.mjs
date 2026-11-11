@@ -51,7 +51,7 @@ console.log('PASS calendar data');
 import { readFileSync } from 'node:fs';
 const living = readFileSync(new URL('../src/modules/living-room.js', import.meta.url), 'utf8');
 const store = readFileSync(new URL('../src/modules/calendar-store.js', import.meta.url), 'utf8');
-assert.match(living, /const hasPersonalTimetable = account => account\?\.role === 'member'/);
+assert.match(living, /hasPersonalTimetable = account => PERSONAL_TIMETABLE_ROLES\.includes\(account\?\.role\)/);
 assert.match(living, /subscribeCommonEvents/);
 assert.match(living, /member \? subscribePersonalTimetable/);
 assert.match(living, /data-calendar-grid/);
@@ -96,7 +96,7 @@ assert.match(living, /if \(admin\) findAdminMemberUid[\s\S]*subscribePersonalTim
 assert.match(living, /data-calendar-mode="common">Sự kiện</);
 assert.match(living, /data-calendar-mode="personal">Lịch học</);
 assert.doesNotMatch(living, /\$\{member \? `<div class="overview-heading calendar-mode-bar">/, 'mọi tài khoản đều thấy hai tab');
-assert.match(living, /calendarMode === 'personal' && !member\) \{ showStatus\('Lịch học chỉ hỗ trợ tài khoản Member\.'\)/);
+assert.match(living, /calendarMode === 'personal' && !member\) \{ showStatus\('Lịch học chỉ hỗ trợ tài khoản Member, Mod\.'\)/);
 assert.match(living, /cancelled: 'Tạm ngưng', custom: 'Học thêm' \}/, 'Học thêm nằm sau Tạm ngưng');
 assert.match(living, /<\/div>\$\{wrench\}<\/div>`/, 'cờ lê buổi học nằm mép phải');
 assert.match(living, /const events = showPersonal \? \[\] : \[\.\.\.vnHolidays\(view\.year - 1\)[^\n]*view\.customEvents/, 'Sự kiện = ngày lễ lớn + sự kiện Admin thêm; Lịch học không có sự kiện');
