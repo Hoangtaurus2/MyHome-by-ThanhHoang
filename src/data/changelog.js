@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.62',
+    date: '2026-11-11',
+    title: 'Mod không xoá đề xuất tag',
+    status: 'local',
+    changes: {
+      improved: ['Thư viện: mỗi đề xuất đổi tag buổi học lưu riêng; Mod chỉ thêm hoặc sửa đề xuất của mình, không xoá được. Chỉ Admin duyệt hoặc từ chối.']
+    },
+  },
+  {
     version: '0.5.61',
     date: '2026-11-11',
     title: 'Đặt lại quyền Guest, User, Mod',

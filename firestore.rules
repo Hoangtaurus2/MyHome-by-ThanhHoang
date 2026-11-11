@@ -309,9 +309,27 @@ service cloud.firestore {
     match /shared/lessonPlansAdmin {
       allow read, write: if isAdmin();
     }
-    // Mod đề xuất đổi tag buổi học (Lý thuyết, Thực hành, …); chỉ có hiệu lực khi Admin duyệt.
+    // Bản cũ (một tài liệu chung) — chỉ còn để đọc lại, không ghi nữa.
     match /shared/lessonTagProposals {
-      allow read, write: if isAdmin() || isMod();
+      allow read: if isAdmin() || isMod();
+      allow write: if isAdmin();
+    }
+    // Mod đề xuất đổi tag buổi học (Lý thuyết, Thực hành, …); chỉ có hiệu lực khi Admin duyệt.
+    // Mỗi đề xuất một bản ghi: Mod thêm hoặc sửa đề xuất của chính mình, không xoá; Admin duyệt/từ chối thì xoá.
+    function validTagProposal(proposalId, data) {
+      return data.keys().hasOnly(['planKey', 'sessionKey', 'tag', 'byUid', 'byName', 'at'])
+        && data.planKey is string && data.sessionKey is string
+        && proposalId == data.planKey + '__' + data.sessionKey
+        && data.tag is string && data.tag.size() <= 40
+        && data.byUid == request.auth.uid
+        && data.byName is string && data.byName.size() <= 80
+        && data.at is string;
+    }
+    match /lessonTagProposals/{proposalId} {
+      allow read: if isAdmin() || isMod();
+      allow create: if isMod() && validTagProposal(proposalId, request.resource.data);
+      allow update: if isMod() && resource.data.byUid == request.auth.uid && validTagProposal(proposalId, request.resource.data);
+      allow delete: if isAdmin();
     }
 
     match /shared/libraryMember {

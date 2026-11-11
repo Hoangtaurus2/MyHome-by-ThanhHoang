@@ -1,16 +1,18 @@
 // Danh sách buổi học do Admin soạn cho từng giảng viên của học phần.
 //   shared/lessonPlansAdmin — bản làm việc của Admin (tên bài giảng, trạng thái), chỉ Admin đọc/ghi.
 //   shared/lessonPlans      — bản đã Đăng công khai, ai cũng đọc được (kể cả Guest), chỉ Admin ghi.
-//   shared/lessonTagProposals — Mod đề xuất đổi tag buổi học, chờ Admin duyệt (Admin/Mod đọc/ghi).
+//   lessonTagProposals/{planKey__sessionKey} — Mod đề xuất đổi tag buổi học, chờ Admin duyệt.
+//     Mỗi đề xuất một bản ghi: Mod chỉ thêm/sửa đề xuất của mình, không xoá; Admin duyệt hoặc từ chối (xoá).
 // Ngày các buổi lấy từ lịch HIU của tài khoản thử nghiệm Member thuộc Admin.
 import { collection, deleteField, doc, getDocs, query, serverTimestamp, setDoc, where, writeBatch } from './firestore-metered.js';
-import { listenDoc } from './live-listeners.js';
+import { listenDoc, listenQuery } from './live-listeners.js';
 import { db } from '../firebase.js';
 import { cleanLessonTitle, isSessionTag } from './library-link.js';
 
 const publicPlansRef = () => doc(db, 'shared', 'lessonPlans');
 const adminPlansRef = () => doc(db, 'shared', 'lessonPlansAdmin');
-const tagProposalsRef = () => doc(db, 'shared', 'lessonTagProposals');
+export const tagProposalId = (key, sessionKey) => `${key}__${sessionKey}`;
+const tagProposalRef = (key, sessionKey) => doc(db, 'lessonTagProposals', tagProposalId(key, sessionKey));
 export const planKey = (courseId, lecturerId) => `${courseId}:${lecturerId}`;
 const cleanTitle = cleanLessonTitle;
 
@@ -36,20 +38,30 @@ export async function saveAdminPlanTag(key, sessionKey, tag) {
 }
 
 // Đề xuất đổi tag của Mod: chưa đổi gì cho tới khi Admin duyệt.
+// Gom các bản ghi thành { planKey: { sessionKey: { tag, byUid, byName, at } } } như cũ.
+export function groupTagProposals(rows = []) {
+  const plans = {};
+  for (const row of rows) {
+    if (!row?.planKey || !row.sessionKey || !isSessionTag(row.tag)) continue;
+    plans[row.planKey] = { ...(plans[row.planKey] || {}), [row.sessionKey]: { tag: row.tag, byUid: row.byUid || '', byName: row.byName || '', at: row.at || '' } };
+  }
+  return plans;
+}
+
 export function subscribeTagProposals(onChange, onError) {
-  return listenDoc(tagProposalsRef(), snapshot => onChange({ ...(snapshot.data()?.plans || {}) }), onError);
+  return listenQuery('lessonTagProposals', collection(db, 'lessonTagProposals'), snapshot => onChange(groupTagProposals(snapshot.docs.map(item => item.data()))), onError);
 }
 
 export async function proposeSessionTag(key, sessionKey, tag, { uid = '', name = '' } = {}) {
   if (!isSessionTag(tag)) throw new Error('Tag không hợp lệ.');
-  await setDoc(tagProposalsRef(), { plans: { [key]: { [sessionKey]: { tag, byUid: uid, byName: String(name || '').slice(0, 80), at: new Date().toISOString() } } }, updatedAt: serverTimestamp() }, { merge: true });
+  await setDoc(tagProposalRef(key, sessionKey), { planKey: key, sessionKey, tag, byUid: uid, byName: String(name || '').slice(0, 80), at: new Date().toISOString() });
 }
 
 // Admin duyệt (áp tag vào bản làm việc) hoặc từ chối; cả hai đều xoá đề xuất.
 export async function resolveTagProposal(key, sessionKey, approve, tag = '') {
   const batch = writeBatch(db);
   if (approve && isSessionTag(tag)) batch.set(adminPlansRef(), { plans: { [key]: { tags: { [sessionKey]: tag } } }, updatedAt: serverTimestamp() }, { merge: true });
-  batch.set(tagProposalsRef(), { plans: { [key]: { [sessionKey]: deleteField() } }, updatedAt: serverTimestamp() }, { merge: true });
+  batch.delete(tagProposalRef(key, sessionKey));
   await batch.commit();
 }
 

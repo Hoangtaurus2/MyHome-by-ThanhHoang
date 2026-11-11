@@ -111,11 +111,18 @@ try {
   await assertFails(getDoc(doc(auth('member-1'), 'shared/lessonPlansAdmin')));
   await assertFails(getDoc(doc(guest(), 'shared/lessonPlansAdmin')));
   // Đề xuất đổi tag buổi học: Mod gửi, Admin duyệt; Member/User/Guest không đọc, không ghi.
-  await assertSucceeds(setDoc(doc(auth('mod-1'), 'shared/lessonTagProposals'), { plans: { p: { k: { tag: 'practical' } } } }));
-  await assertSucceeds(getDoc(doc(auth('mod-1'), 'shared/lessonTagProposals')));
-  await assertFails(setDoc(doc(auth('member-1'), 'shared/lessonTagProposals'), { plans: {} }));
-  await assertFails(getDoc(doc(auth('user-active'), 'shared/lessonTagProposals')));
-  await assertFails(getDoc(doc(guest(), 'shared/lessonTagProposals')));
+  // Đề xuất tag: Mod thêm/sửa của mình, không xoá; Admin xoá (duyệt/từ chối).
+  await seed('users/admin-1', profile('admin-1', 'admin'));
+  const tagProposal = { planKey: 'p', sessionKey: 'k', tag: 'practical', byUid: 'mod-lib', byName: 'Mod', at: '2026-11-11' };
+  await assertSucceeds(setDoc(doc(auth('mod-lib'), 'lessonTagProposals/p__k'), tagProposal));
+  await assertSucceeds(getDoc(doc(auth('mod-lib'), 'lessonTagProposals/p__k')));
+  await assertFails(deleteDoc(doc(auth('mod-lib'), 'lessonTagProposals/p__k')));
+  await assertFails(setDoc(doc(auth('mod-lib'), 'lessonTagProposals/p__x'), tagProposal));
+  await assertFails(setDoc(doc(auth('mod-lib'), 'shared/lessonTagProposals'), { plans: {} }));
+  await assertFails(setDoc(doc(auth('member-1'), 'lessonTagProposals/p__k'), { ...tagProposal, byUid: 'member-1' }));
+  await assertFails(getDoc(doc(auth('user-active'), 'lessonTagProposals/p__k')));
+  await assertFails(getDoc(doc(guest(), 'lessonTagProposals/p__k')));
+  await assertSucceeds(deleteDoc(doc(auth('admin-1'), 'lessonTagProposals/p__k')));
 
   await seed('users/user-1', profile('user-1'));
   await assertFails(setDoc(doc(auth('user-1'), 'resourceSubmissions/user-no-grant'), submission('user-1')));

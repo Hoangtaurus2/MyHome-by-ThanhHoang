@@ -30,4 +30,10 @@ const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8
 assert.match(rules, /!\(resource\.data\.status == 'published' && request\.resource\.data\.status == 'draft'\)/);
 assert.match(rules, /ankiPreviews: học 10 câu đầu/);
 
+// Đề xuất tag: Mod thêm/sửa của mình, chỉ Admin xoá.
+assert.match(rules, /match \/lessonTagProposals\/\{proposalId\} \{[^}]*allow delete: if isAdmin\(\);/s);
+assert.match(rules, /match \/shared\/lessonTagProposals \{\s*allow read: if isAdmin\(\) \|\| isMod\(\);\s*allow write: if isAdmin\(\);/);
+const plans = readFileSync(new URL('../src/modules/lesson-plans.js', import.meta.url), 'utf8');
+assert.match(plans, /batch\.delete\(tagProposalRef\(key, sessionKey\)\)/);
+
 console.log('role-permissions: ok');
