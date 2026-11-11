@@ -10,7 +10,7 @@ import { attachRichFields, fitTextareas, formatToolbar } from './anki-format.js'
 import { requestLibraryCourse } from './library-link.js';
 import { icon } from '../components/icons.js';
 import { aiButtons, askAi } from './ai-ask.js';
-import { isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialDay, trialLimit, trialLimitMessage, trialRemaining } from './trial-usage.js';
+import { isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialDay, trialLimit, trialLimitMessage, trialRemaining, trialStartMessage, useTrial } from './trial-usage.js';
 
 const ACTIVITY_KEY = 'myhome-study-activity';
 const TREE_STATE_KEY = 'myhome-study-tree-toggles';
@@ -201,8 +201,10 @@ function heatmap(days) {
 
 // ---------- Đếm thẻ ----------
 const deckItems = deckId => anki.index[deckId]?.itemIds || [];
-// Guest vẫn thấy đủ số câu nhưng chỉ làm được 300 câu đầu mỗi bài (PREVIEW_ITEMS); quá số đó thì báo.
+// Guest vẫn thấy đủ số câu nhưng chỉ làm được 10 câu đầu mỗi bài (PREVIEW_ITEMS); quá số đó thì báo.
 const GUEST_LIMIT_MESSAGE = 'Vui lòng đăng kí làm thành viên để mở rộng giới hạn sử dụng tài nguyên hệ thống.';
+const GUEST_START_MESSAGE = `Khách học thử ${PREVIEW_ITEMS} câu đầu mỗi bài. Đăng nhập để học nhiều hơn.`;
+const GUEST_AI_MESSAGE = 'Khách chưa dùng được nút hỏi AI. Đăng nhập tài khoản User để dùng 10 lần mỗi ngày.';
 const progressForDeck = deckId => {
   const meta = anki.index[deckId];
   if (!meta) return {};
@@ -627,9 +629,12 @@ export function mountStudyRoom(root, account) {
         queue.main = queue.main.filter(allowed);
         if (!queue.learning.length && !queue.main.length) { anki.message = trialLimitMessage(role, 'cards'); rerender(); return; }
       }
+      // Thông báo hạn mức ngay khi bắt đầu học (hết khi sang thẻ sau).
+      const startNotice = isPreviewRole(role) ? GUEST_START_MESSAGE : isTrialRole(role) ? trialStartMessage(role, 'cards', anki.trialCards) : '';
       anki.session = { decks: new Map(decks.map(deck => [deck.id, deck])), queue, current: null, answered: 0, role, cram, editing: false, editError: '', notice: '' };
       anki.message = '';
       anki.view = presentNext() ? 'study' : 'done';
+      anki.session.notice = startNotice;
     } catch {
       anki.message = 'Không tải được thẻ. Kiểm tra mạng rồi thử lại.';
     }
@@ -775,7 +780,13 @@ export function mountStudyRoom(root, account) {
     const aiButton = target.closest('[data-ai-ask]');
     if (aiButton && anki.session?.current) {
       const session = anki.session;
-      askAi(aiButton.dataset.aiAsk, session.current).then(notice => {
+      // Guest: báo hạn chế. User: 10 lần mỗi ngày (cùng thẻ + cùng AI hỏi lại không tính).
+      if (isPreviewRole(session.role)) { session.notice = GUEST_AI_MESSAGE; rerender(); return; }
+      const current = session.current;
+      useTrial(anki.trialUid, session.role, 'ai', `${current.deckId}:${current.itemId}:${aiButton.dataset.aiAsk}`).catch(() => '').then(limited => {
+        if (limited) { if (anki.session === session) { session.notice = limited; rerender(); } return null; }
+        return askAi(aiButton.dataset.aiAsk, current);
+      }).then(notice => {
         if (anki.session !== session || !notice) return;
         session.notice = notice;
         rerender();

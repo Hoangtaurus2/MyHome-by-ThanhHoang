@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  canOpenLibraryLink,
   canUseLibraryResource,
   filterPublicDriveLinks,
   isPublicDriveLinkKey,
@@ -48,17 +49,23 @@ for (const resource of ['sources', 'audio', 'docs', 'anki']) {
   assert.equal(canUseLibraryResource('guest', resource), false, `guest ${resource}`);
   for (const role of ['member', 'mod', 'admin']) assert.equal(canUseLibraryResource(role, resource), true, `${role} ${resource}`);
 }
-// User dùng mọi loại (giới hạn số link mở thử nằm ở trial-usage.js); Guest bấm thì báo.
-for (const resource of ['sources', 'slide', 'photo', 'audio', 'docs', 'anki']) assert.equal(canUseLibraryResource('user', resource), true, `user ${resource}`);
-assert.equal(resourceDeniedMessage('guest'), 'Chức năng này chỉ hỗ trợ tài khoản User, Member');
+// User: chỉ mở link Slide và học Anki ở Phòng học; còn lại báo chỉ dành cho Member. Guest bấm gì cũng báo.
+for (const resource of ['slide', 'anki']) assert.equal(canUseLibraryResource('user', resource), true, `user ${resource}`);
+for (const resource of ['sources', 'photo', 'audio', 'docs']) assert.equal(canUseLibraryResource('user', resource), false, `user ${resource}`);
+assert.equal(canOpenLibraryLink('user', 'slide'), true);
+for (const resource of ['sources', 'photo', 'audio', 'docs', 'anki']) assert.equal(canOpenLibraryLink('user', resource), false, `user link ${resource}`);
+for (const resource of ['slide', 'photo', 'sources']) assert.equal(canOpenLibraryLink('guest', resource), false);
+for (const resource of ['slide', 'photo', 'sources', 'anki']) assert.equal(canOpenLibraryLink('member', resource), true);
+assert.match(resourceDeniedMessage('guest'), /Khách chỉ xem được/);
+assert.equal(resourceDeniedMessage('user'), 'Tài nguyên này chỉ dành cho tài khoản Member.');
 
 // Thư viện hiển thị nút bị khóa + thông báo khi bấm
 const library = readFileSync(new URL('../src/modules/library.js', import.meta.url), 'utf8');
 assert.match(library, /canUseLibraryResource\(role, resource\)/);
 assert.match(library, /data-resource-denied/);
 assert.match(library, /resourceDeniedMessage\(/);
-assert.match(library, /data-trial-link=/);
-assert.match(library, /document\.addEventListener\('click', onTrialLink, true\)/);
+assert.match(library, /canOpenLibraryLink\(role, resource\)/);
+assert.doesNotMatch(library, /onTrialLink/);
 
 // Database: Audio/Docs/Anki nằm ở shared/libraryMember, tài khoản active đọc được (Guest thì không)
 const cloud = readFileSync(new URL('../src/modules/cloud-store.js', import.meta.url), 'utf8');

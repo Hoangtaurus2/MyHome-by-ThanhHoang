@@ -20,13 +20,15 @@ Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. C
 
 ## 2. Bảng quyền
 
+Ý chung: **Guest** là khách ghé thăm, thấy đủ mọi thứ nhưng không dùng được tài nguyên. **User** là tài khoản đã đăng kí, dùng ở mức cơ bản. **Member** dùng đầy đủ.
+
 | Việc | Admin | Mod | Member | User | Guest |
 |---|---|---|---|---|---|
-| Thấy Thư viện, icon tài nguyên | ✓ | ✓ | ✓ | ✓ | ✓ (bấm thì báo "chỉ hỗ trợ User, Member") |
-| Mở link Slide/Photo/Drive giảng viên | ✓ | ✓ | ✓ | 10 link tổng | ✗ |
-| Mở link Audio/Doc/Anki cũ | ✓ | ✓ | ✓ | (tính chung 10 link) | ✗ |
+| Thấy Thư viện, danh sách buổi, icon tài nguyên | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Mở link Slide | ✓ | ✓ | ✓ | ✓ không giới hạn | ✗ (báo hạn chế) |
+| Mở Photo, Drive giảng viên, Audio, Doc, link Anki cũ | ✓ | ✓ | ✓ | ✗ (báo "chỉ dành cho Member") | ✗ |
 | Sửa link Thư viện | ✓ | ✗ | ✗ | ✗ | ✗ |
-| Học thẻ Anki | ✓ | ✓ | ✓ | 100 thẻ/ngày | 300 câu đầu mỗi bài |
+| Học thẻ Anki | ✓ | ✓ | ✓ | 100 thẻ/ngày, mọi bài (báo khi bắt đầu) | 10 câu đầu mỗi bài (báo khi bắt đầu) |
 | Thấy bộ thẻ nháp | ✓ | ✓ | ✗ | ✗ | ✗ |
 | Thêm, sửa, ẩn thẻ | ✓ | ✓ (mỗi lần sửa tự lưu lịch sử) | ✗ | ✗ | ✗ |
 | Đăng bộ thẻ nháp | ✓ | ✓ | ✗ | ✗ | ✗ |
@@ -36,16 +38,19 @@ Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. C
 | Gửi đề xuất sửa thẻ | (sửa thẳng) | (sửa thẳng) | ✓ | ✗ | ✗ |
 | Duyệt đề xuất sửa thẻ | ✓ | ✓ | ✗ | ✗ | ✗ |
 | Mẫu soạn thẻ | ✓ | ✓ (xoá được, anh đã chấp nhận) | ✗ | ✗ | ✗ |
-| Tra cứu (⌘K) | mọi bộ | bộ đã đăng | bộ đã đăng | bộ đã đăng, **chỉ câu hỏi** | chỉ 300 câu xem trước (có đáp án) |
+| Tra cứu (⌘K): danh sách kết quả | mọi bộ | bộ đã đăng | bộ đã đăng | bộ đã đăng | thấy (tìm trong câu hỏi, tối đa 300 thẻ mỗi bài) |
+| Tra cứu: bấm vào xem thẻ | ✓ | ✓ | ✓ | 10 kết quả/ngày (xem lại không tính) | ✗ (báo hạn chế) |
+| Nút hỏi AI trong Phòng học | ✓ | ✓ | ✓ | 10 lần/ngày (cùng thẻ + cùng AI không tính lại) | thấy nút, bấm thì báo hạn chế |
 | Lịch chung (Sự kiện) | xem, thêm, xoá | xem | xem | xem | xem |
 | Lịch học cá nhân (TKB HIU) ở Phòng khách | lịch Admin | ✓ | ✓ | ✗ | ✗ |
 | Đặt tên bài, tag buổi học | ✓ | đề xuất tag | ✗ | ✗ | ✗ |
 | Gửi tài nguyên (Đóng góp) | ✓ | ✓ | ✓ | chỉ khi được cấp quyền riêng | ✗ |
 | Duyệt tài nguyên gửi lên | ✓ | khi Admin cấp quyền `review_submissions` | ✗ | ✗ | ✗ |
-| Quản lý người dùng, đổi vai | ✓ | ✗ | ✗ | ✗ | ✗ |
+| Quản lý người dùng, nâng vai User → Member → Mod | ✓ | ✗ | ✗ | ✗ | ✗ |
 | Tạo tài khoản con và đăng nhập thay | ✓ (Mod, Member, User) | ✗ | ✗ | ✗ | ✗ |
-| Nâng vai User → Member → Mod | ✓ | ✗ | ✗ | ✗ | ✗ |
 | Nút Obsidian, Soạn bài (app Mac) | ✓ | ✗ | ✗ | ✗ | ✗ |
+
+Hạn mức của User tính theo ngày (sang ngày mới tính lại) và chỉ chặn ở web. Thư mục "Tài liệu" chung và thư mục học phần vẫn mở được cho mọi người như trước.
 
 ## 3. Sửa quyền ở đâu
 
@@ -53,14 +58,14 @@ Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. C
 |---|---|---|
 | Ai là Admin/Mod/Member (hàm chung) | `src/modules/access-policy.js` | `isAdmin()`, `isMod()`, `isMember()` (đầu file) |
 | Vai mặc định khi đăng kí | `createProfileFromGoogleUser` trong `access-policy.js` | `match /users/{uid}` → `allow create` |
-| Giới hạn User (10 link, 100 thẻ) | `TRIAL_LIMITS` trong `src/modules/trial-usage.js` | không có (chỉ chặn trên web) |
-| Chặn link khi hết lượt | `onTrialLink` trong `src/modules/library.js` | không có |
-| Đếm thẻ User mỗi ngày | `src/modules/study-room.js` (dùng `trialLimit(role,'cards')`) | không có |
-| Loại tài nguyên Guest bị chặn | `src/modules/library-resource-access.js` (`FULL_ACCESS_ROLES`, `resourceDeniedMessage`) | `shared/libraryPrivate`, `shared/libraryMember` (cần `isActive()`) |
+| Hạn mức User (100 thẻ, 10 tra cứu, 10 AI mỗi ngày) | `TRIAL_LIMITS` trong `src/modules/trial-usage.js` | không có (chỉ chặn trên web) |
+| User chỉ mở Slide | `canOpenLibraryLink`, `USER_RESOURCES` trong `src/modules/library-resource-access.js` | không có |
+| Đếm thẻ User, báo khi bắt đầu, nút AI | `src/modules/study-room.js` (`startSession`, `startNotice`, `useTrial(…'ai'…)`, `GUEST_*_MESSAGE`) | không có |
+| Loại tài nguyên bị chặn, câu báo | `src/modules/library-resource-access.js` (`FULL_ACCESS_ROLES`, `canUseLibraryResource`, `resourceDeniedMessage`) | `shared/libraryPrivate`, `shared/libraryMember` (cần `isActive()`) |
 | Ai soạn, học, đề xuất thẻ | `ANKI_EDITOR_ROLES`, `ANKI_STUDY_ROLES`, `canProposeAnki` trong `src/modules/anki-cards.js` | `canEditAnki()`, `canStudyAnki()`, `match /ankiCardProposals` |
-| Số câu Guest học thử | `PREVIEW_ITEMS` trong `anki-cards.js` | `match /ankiPreviews` (`size() <= 300`) |
+| Số câu Guest học thử, số thẻ Guest tra cứu | `PREVIEW_ITEMS` (10), `PREVIEW_SEARCH_CARDS` (300), `deckPreview` trong `anki-cards.js` | `match /ankiPreviews` (`size() <= 300`) |
 | Mod không xoá thẻ | (giao diện ẩn nút xoá) | `modDeckUpdate()`, `match /ankiDeckHistory`, `match /shared/ankiIndex` |
-| Tra cứu | `searchableEntries` và `loadSearchDecks` trong `src/modules/anki-store.js`; User chỉ câu hỏi: `questionOnlyRole`, `questionOnlyCard` trong `anki-cards.js` | đọc `ankiDecks` / `ankiPreviews` |
+| Tra cứu | `searchableEntries`, `loadSearchDecks` trong `src/modules/anki-store.js`; khoá Guest và trừ lượt User: `showPreview` trong `src/modules/search-palette.js` | đọc `ankiDecks` / `ankiPreviews` |
 | Lịch học cá nhân | `PERSONAL_TIMETABLE_ROLES` trong `src/modules/living-room.js` | `match /users/{uid}/{subcollection}` (chủ tài khoản) |
 | Lịch chung, lịch học chung | `living-room.js` (biến `admin`) | `shared/calendarEvents`, `shared/commonTimetable` |
 | Tài khoản con | `allowedChildRoles` trong `src/modules/managed-accounts.js` | `functions/src/managed-account-policy.js` (`MANAGED_ROLE_CHILDREN`) + `match /managedAccounts` |
@@ -79,7 +84,7 @@ Lưu ý khi sửa:
 |---|---|---|
 | 1 | Mod không có Lịch học cá nhân | **Đã sửa ở 0.5.61**: Mod có Lịch học ở Phòng khách. Thư viện của Mod vẫn như cũ (danh sách buổi đã đăng + đề xuất tag). |
 | 2 | Mod tạo được tài khoản con và đăng nhập thay | **Đã sửa ở 0.5.61**: chỉ Admin tạo tài khoản con và nâng vai. Cần deploy functions mới có hiệu lực ở tầng máy chủ. |
-| 3 | Tra cứu cho User xem đủ đáp án | **Đã sửa ở 0.5.61**: User chỉ thấy câu hỏi (thẻ lật: mặt trước; trắc nghiệm: câu hỏi và các lựa chọn, không đánh dấu đáp án đúng, không giải thích; che ảnh: ảnh với ô che, không có nhãn). Tìm theo chữ ở đáp án cũng không ra. Guest vẫn tra cứu 300 câu xem trước, có đáp án. |
+| 3 | Tra cứu cho User xem đủ đáp án, không giới hạn | **Đã sửa ở 0.5.61** theo ý anh: User mở 10 kết quả mỗi ngày (xem đủ), Guest chỉ thấy danh sách. |
 | 4 | User tự xoá được bộ đếm lượt dùng thử | Giữ nguyên (giới hạn User chỉ chặn trên web). |
 | 5a | Mod đưa bộ đã đăng về Nháp được | **Đã sửa ở 0.5.61**: luật `modDeckUpdate` chặn, nút "Ẩn khỏi Member" chỉ Admin thấy. Còn chỗ hở nhỏ: mục lục `shared/ankiIndex` không kiểm từng bộ được bằng luật. |
 | 5b | Mod ghi đè bản xem trước của Guest | Giữ nguyên: bản xem trước tự tạo lại từ bộ thẻ khi Admin/Mod mở Phòng học. |

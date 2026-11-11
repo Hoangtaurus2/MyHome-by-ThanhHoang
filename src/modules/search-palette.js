@@ -8,6 +8,7 @@ import { formatSessionDate } from './library-link.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { isTauriApp, vaultContext, vaultOpen, vaultPath, vaultSearch } from './tauri-app.js';
 import { libraryData } from './curriculum-store.js';
+import { isTrialRole, loadTrialUsage, trialLimit, trialRemaining, useTrial } from './trial-usage.js';
 
 const DEBOUNCE_MS = 200;
 const MIN_QUERY = 2;
@@ -47,10 +48,15 @@ export function deckSearchLabel(meta) {
 
 const previewHead = (title, place, action) => `<header class="vault-preview-head"><button type="button" class="text-btn" data-preview-back>← Kết quả</button><div><strong>${escapeHtml(title)}</strong><small>${escapeHtml(place)}</small></div>${action}</header>`;
 
-export function cardPreviewHtml(deck, card, number, role = '') {
-  const note = role === 'user' ? '<p class="anki-hint">User chỉ xem câu hỏi khi tra cứu. Lên Member để xem đáp án.</p>' : '';
+export function cardPreviewHtml(deck, card, number, note = '') {
   return previewHead(deck.label, `Thẻ ${number}`, '<button type="button" class="outline-btn" data-open-deck>Mở bộ thẻ</button>')
-    + `<div class="anki-peek-body">${cardDetail(card)}${note}</div>`;
+    + `<div class="anki-peek-body">${cardDetail(card)}${note ? `<p class="anki-hint">${escapeHtml(note)}</p>` : ''}</div>`;
+}
+
+// Tra cứu: Guest thấy danh sách kết quả nhưng không mở được; User mở 10 kết quả mỗi ngày; Member trở lên không giới hạn.
+export const GUEST_SEARCH_MESSAGE = 'Khách chỉ xem được danh sách kết quả. Đăng nhập tài khoản User để mở 10 kết quả mỗi ngày.';
+export function lockedPreviewHtml(label, number, message) {
+  return previewHead(label, `Thẻ ${number}`, '') + `<p class="vault-search-status">${escapeHtml(message)}</p>`;
 }
 
 // Dòng PDF dạng "# Page 12^page=12" là mốc trang, hiện gọn thành "Trang 12".
@@ -121,7 +127,21 @@ export async function toggleSearchPalette() {
     if (hit.dataset.deck) {
       const deck = decks.find(item => item.id === hit.dataset.deck);
       const card = deck?.cards.find(item => item.id === hit.dataset.card);
-      preview.innerHTML = card ? cardPreviewHtml(deck, card, hit.dataset.number, currentEffectiveRole()) : '<p class="vault-search-status">Không tìm thấy thẻ này.</p>';
+      const role = currentEffectiveRole();
+      if (card && role === 'guest') { preview.innerHTML = lockedPreviewHtml(deck.label, hit.dataset.number, GUEST_SEARCH_MESSAGE); return; }
+      let note = '';
+      if (card && isTrialRole(role)) {
+        preview.innerHTML = '<p class="vault-search-status">Đang kiểm tra lượt tra cứu…</p>';
+        const key = `${deck.id}:${card.id}`;
+        const uid = (await import('../firebase.js').then(module => module.auth.currentUser?.uid).catch(() => '')) || '';
+        const limited = await useTrial(uid, role, 'search', key).catch(() => '');
+        if (shown !== hit) return;
+        if (limited) { preview.innerHTML = lockedPreviewHtml(deck.label, hit.dataset.number, limited); return; }
+        const used = (await loadTrialUsage(uid, new Date(), ['search']).catch(() => ({ search: [] }))).search;
+        if (shown !== hit) return;
+        note = `Lượt tra cứu hôm nay: còn ${trialRemaining(used, trialLimit(role, 'search'))}/${trialLimit(role, 'search')}.`;
+      }
+      preview.innerHTML = card ? cardPreviewHtml(deck, card, hit.dataset.number, note) : '<p class="vault-search-status">Không tìm thấy thẻ này.</p>';
       hydrateImages(preview);
     } else {
       preview.innerHTML = '<p class="vault-search-status">Đang tải đoạn văn…</p>';

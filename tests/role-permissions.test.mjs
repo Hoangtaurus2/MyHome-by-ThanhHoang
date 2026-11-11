@@ -1,11 +1,9 @@
 // Phân quyền theo docs/PHAN-QUYEN.md (0.5.61).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { normalizeCard, questionOnlyCard, questionOnlyRole, searchCards } from '../src/modules/anki-cards.js';
+import { normalizeCard, questionOnlyCard, searchCards } from '../src/modules/anki-cards.js';
 
-// Tra cứu: User chỉ thấy câu hỏi, không tìm ra và không thấy đáp án.
-assert.equal(questionOnlyRole('user'), true);
-for (const role of ['admin', 'mod', 'member', 'guest']) assert.equal(questionOnlyRole(role), false);
+// Bản xem trước của Guest: phần ngoài 10 câu chỉ có câu hỏi, tìm theo đáp án không ra.
 const flip = questionOnlyCard(normalizeCard({ id: 'flip1', front: 'Cơ thang, NU?', back: 'Ụ chẩm ngoài', backImage: 'img1' }));
 assert.equal(flip.front, 'Cơ thang, NU?');
 assert.equal(flip.back, '');
@@ -30,6 +28,6 @@ assert.match(livingRoom, /PERSONAL_TIMETABLE_ROLES = \['member', 'mod'\]/);
 // Luật: Mod không đưa bộ đã đăng về Nháp.
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 assert.match(rules, /!\(resource\.data\.status == 'published' && request\.resource\.data\.status == 'draft'\)/);
-assert.doesNotMatch(rules, /10 câu đầu/);
+assert.match(rules, /ankiPreviews: học 10 câu đầu/);
 
 console.log('role-permissions: ok');

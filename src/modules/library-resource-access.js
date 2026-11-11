@@ -1,9 +1,10 @@
 // Quyền dùng tài nguyên trong Thư viện.
 //   Giảng viên: Drive (sources) — thư mục chung của giảng viên.
 //   Từng buổi học: Slide, Photo, Audio, Doc, Anki.
-//   Guest           : thấy đủ biểu tượng, không dùng được loại nào.
-//   User            : dùng tất cả nhưng chỉ mở thử được 10 link (trial-usage.js).
+//   Guest           : thấy đủ biểu tượng, không dùng được loại nào (bấm thì báo).
+//   User            : chỉ mở Slide, và học Anki (100 thẻ/ngày ở Phòng học); Photo, Drive giảng viên, Audio, Doc báo "chỉ dành cho Member".
 //   Member/Mod/Admin: dùng tất cả, không giới hạn.
+//   Xem docs/PHAN-QUYEN.md.
 // Dữ liệu link được tách tương ứng để Firestore Rules chặn được ở tầng database:
 //   shared/libraryPublic  → chỉ link thư mục chung/học phần (không có link giảng viên)  — ai cũng đọc
 //   shared/libraryPrivate → mọi link trừ Audio/Docs/Anki                                 — tài khoản active
@@ -22,7 +23,9 @@ export const sessionSlug = item => `${String(item?.date || '').replace(/-/g, '')
 export const lessonSlug = (item, lessonIndex = 0) => lessonIndex > 0 ? `${sessionSlug(item)}-b${lessonIndex + 1}` : sessionSlug(item);
 export const sessionResourceKey = (courseId, lecturerId, item, resource, lessonIndex = 0) => `course:${courseId}:lecturer:${lecturerId}:session:${sessionSlug(item)}${lessonIndex > 0 ? `:lesson:${lessonIndex + 1}` : ''}:resource:${resource}`;
 const MEMBER_RESOURCES = ['audio', 'docs', 'anki'];
-const FULL_ACCESS_ROLES = ['admin', 'mod', 'member', 'user'];
+const FULL_ACCESS_ROLES = ['admin', 'mod', 'member'];
+// User: Slide mở link; Anki chỉ là nút học ở Phòng học (link Anki cũ thì không mở được).
+const USER_RESOURCES = ['slide', 'anki'];
 
 export function isMemberResourceKey(key) {
   const value = String(key || '');
@@ -52,10 +55,16 @@ export function visibleLibraryResources() {
 }
 
 export function canUseLibraryResource(role, resource) {
-  return FULL_ACCESS_ROLES.includes(role);
+  return FULL_ACCESS_ROLES.includes(role) || (role === 'user' && USER_RESOURCES.includes(resource));
 }
 
-export function resourceDeniedMessage() {
-  // Chỉ Guest bị chặn.
-  return 'Chức năng này chỉ hỗ trợ tài khoản User, Member';
+// Mở link Drive (không phải nút học Anki): User chỉ mở được Slide.
+export function canOpenLibraryLink(role, resource) {
+  return FULL_ACCESS_ROLES.includes(role) || (role === 'user' && resource === 'slide');
+}
+
+export function resourceDeniedMessage(role = 'guest') {
+  return role === 'guest'
+    ? 'Khách chỉ xem được. Đăng nhập tài khoản User để mở Slide; tài nguyên khác chỉ dành cho Member.'
+    : 'Tài nguyên này chỉ dành cho tài khoản Member.';
 }

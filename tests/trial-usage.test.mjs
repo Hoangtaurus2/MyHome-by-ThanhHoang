@@ -1,48 +1,58 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TRIAL_LIMITS, isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialLimit, trialLimitMessage, trialRemaining } from '../src/modules/trial-usage.js';
+import { TRIAL_LIMITS, isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialLimit, trialLimitMessage, trialRemaining, trialStartMessage, useTrial } from '../src/modules/trial-usage.js';
 
-// User: 10 link, 100 thẻ; Member/Mod/Admin không giới hạn; Guest không dùng thử (bị chặn hẳn ở Thư viện, Phòng học).
-assert.deepEqual(TRIAL_LIMITS, { user: { links: 10, cards: 100 } });
+// User: 100 thẻ, 10 lượt tra cứu, 10 lần hỏi AI mỗi ngày; Member/Mod/Admin không giới hạn; Guest bị chặn riêng.
+assert.deepEqual(TRIAL_LIMITS, { user: { cards: 100, search: 10, ai: 10 } });
 for (const role of ['member', 'mod', 'admin']) {
   assert.equal(isTrialRole(role), false, role);
-  assert.equal(trialLimit(role, 'links'), Infinity);
-  assert.equal(trialLimit(role, 'cards'), Infinity);
+  for (const kind of ['cards', 'search', 'ai']) assert.equal(trialLimit(role, kind), Infinity);
 }
 assert.equal(isTrialRole('guest'), false);
 assert.equal(isTrialRole('user'), true);
 
-// Mở lại link cũ không tốn lượt; hết lượt thì chỉ còn mở lại được link cũ.
+// Dùng lại thứ đã dùng không tốn lượt; hết lượt thì chỉ còn dùng lại được thứ cũ.
 assert.equal(trialAllows([], 'a', 2), true);
 assert.equal(trialAllows(['a'], 'b', 2), true);
 assert.equal(trialAllows(['a', 'b'], 'c', 2), false);
 assert.equal(trialAllows(['a', 'b'], 'a', 2), true);
 assert.equal(trialRemaining(['a'], 2), 1);
 assert.equal(trialRemaining(['a', 'b', 'c'], 2), 0);
-assert.match(trialLimitMessage('user', 'links'), /User chỉ mở thử được 10 link/);
-assert.match(trialLimitMessage('user', 'cards'), /User chỉ học thử được 100 thẻ/);
+assert.match(trialLimitMessage('user', 'cards'), /User học được 100 thẻ mỗi ngày/);
+assert.match(trialLimitMessage('user', 'search'), /10 kết quả tra cứu mỗi ngày/);
+assert.match(trialLimitMessage('user', 'ai'), /hỏi AI được 10 lần mỗi ngày/);
+assert.equal(trialStartMessage('user', 'cards', ['x']), 'Tài khoản User học được 100 thẻ mỗi ngày. Hôm nay còn 99/100.');
 
-// Không có tài khoản: lưu trong trình duyệt, không trùng.
+// Không có tài khoản: lưu trong trình duyệt, không trùng, sang ngày mới về 0.
 const memory = new Map();
 globalThis.localStorage = { getItem: key => memory.get(key) ?? null, setItem: (key, value) => memory.set(key, String(value)) };
-await recordTrialUsage('', 'links', 'k1');
-await recordTrialUsage('', 'links', 'k1');
 await recordTrialUsage('', 'cards', ['d:1', 'd:2']);
-assert.deepEqual(await loadTrialUsage(''), { links: ['k1'], cards: ['d:1', 'd:2'] });
-
-// Link tính tổng cộng; thẻ học thử tính theo ngày, sang ngày mới về 0.
+await recordTrialUsage('', 'cards', 'd:1');
+await recordTrialUsage('', 'search', 'd:c1');
+assert.deepEqual(await loadTrialUsage(''), { cards: ['d:1', 'd:2'], search: ['d:c1'], ai: [] });
 const tomorrow = new Date(Date.now() + 24 * 3600 * 1000);
-assert.deepEqual(await loadTrialUsage('', tomorrow), { links: ['k1'], cards: [] });
-await recordTrialUsage('', 'cards', 'd:3', tomorrow);
-assert.deepEqual(await loadTrialUsage('', tomorrow), { links: ['k1'], cards: ['d:3'] });
-assert.match(trialLimitMessage('user', 'cards'), /100 thẻ mỗi ngày/);
-const trialSource = readFileSync(new URL('../src/modules/trial-usage.js', import.meta.url), 'utf8');
-assert.match(trialSource, /kind === 'cards' \? `cards-\$\{trialDay\(now\)\}` : 'main'/);
+assert.deepEqual(await loadTrialUsage('', tomorrow), { cards: [], search: [], ai: [] });
 
-// Phòng học lọc thẻ mới theo số lượt còn lại và ghi lại thẻ đã học thử; Member không bị giới hạn.
+// useTrial: 10 lượt tra cứu, xem lại kết quả cũ không tính.
+for (let index = 2; index <= 10; index += 1) assert.equal(await useTrial('', 'user', 'search', `d:c${index}`), '');
+assert.match(await useTrial('', 'user', 'search', 'd:c11'), /hôm nay đã hết/);
+assert.equal(await useTrial('', 'user', 'search', 'd:c1'), '');
+assert.equal(await useTrial('', 'member', 'search', 'd:c99'), '');
+
+const trialSource = readFileSync(new URL('../src/modules/trial-usage.js', import.meta.url), 'utf8');
+assert.match(trialSource, /const docIdFor = \(kind, now\) => `\$\{kind\}-\$\{trialDay\(now\)\}`/);
+
+// Phòng học lọc thẻ mới theo số lượt còn lại, báo hạn mức khi bắt đầu; nút AI có hạn mức.
 const study = readFileSync(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
 assert.match(study, /if \(isTrialRole\(role\)\) \{/);
 assert.match(study, /recordTrialUsage\(anki\.trialUid, 'cards', trialKey\)/);
+assert.match(study, /anki\.session\.notice = startNotice/);
+assert.match(study, /useTrial\(anki\.trialUid, session\.role, 'ai'/);
+assert.match(study, /if \(isPreviewRole\(session\.role\)\) \{ session\.notice = GUEST_AI_MESSAGE/);
+// Tra cứu: Guest không mở được kết quả, User trừ lượt.
+const palette = readFileSync(new URL('../src/modules/search-palette.js', import.meta.url), 'utf8');
+assert.match(palette, /role === 'guest'\) \{ preview\.innerHTML = lockedPreviewHtml/);
+assert.match(palette, /useTrial\(uid, role, 'search', key\)/);
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 assert.match(rules, /match \/shared\/ankiIndex \{\s*allow read: if true;/);
 assert.match(rules, /allow get: if canEditAnki\(\) \|\| \(isActive\(\) && resource\.data\.status == 'published'\);/);

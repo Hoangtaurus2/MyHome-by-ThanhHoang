@@ -300,7 +300,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Link Audio/Docs/Anki: tài khoản active (User chỉ mở thử được một số link, giới hạn ở web). Guest không đọc được.
+    // Link Audio/Docs/Anki: tài khoản active (User chỉ mở Slide, chặn ở web). Guest không đọc được.
     // Danh sách buổi học: bản Admin đã Đăng (ai cũng đọc) và bản làm việc của Admin.
     match /shared/lessonPlans {
       allow read: if true;
@@ -325,7 +325,7 @@ service cloud.firestore {
     }
 
     // Anki trên web: Admin/Mod soạn thẻ; tài khoản active đọc bộ thẻ đã đăng (User chỉ học thử một số thẻ, giới hạn ở web).
-    // Guest đọc mục lục, ảnh thẻ và bản xem trước 300 câu đầu (ankiPreviews), không đọc được cả bộ thẻ.
+    // Guest đọc mục lục, ảnh thẻ và bản xem trước (ankiPreviews: học 10 câu đầu), không đọc được cả bộ thẻ.
     // Chỉ Member/Mod/Admin gửi đề xuất sửa thẻ.
     // Mod thêm, sửa, ẩn thẻ và duyệt đề xuất nhưng không xoá. Mỗi lần Mod sửa bộ thẻ phải cất bản cũ vào ankiDeckHistory.
     //   shared/ankiIndex — mục lục bộ thẻ · ankiDecks — cả bộ thẻ của một buổi · ankiImages — ảnh đã nén.
@@ -386,7 +386,7 @@ service cloud.firestore {
         || (isMod() && validModDeckHistory(historyId, request.resource.data));
       allow update, delete: if false;
     }
-    // Guest học thử: chỉ đọc bản xem trước (300 câu đầu) của bộ thẻ đã đăng, ghi cùng lúc với bộ thẻ.
+    // Guest học thử: chỉ đọc bản xem trước của bộ thẻ đã đăng (10 câu đầu đủ đáp án + câu hỏi không đáp án của tối đa 300 thẻ để Tra cứu), ghi cùng lúc với bộ thẻ.
     match /ankiPreviews/{deckId} {
       allow get: if resource.data.status == 'published' || canEditAnki();
       allow create, update: if canEditAnki()

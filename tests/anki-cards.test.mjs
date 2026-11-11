@@ -70,14 +70,16 @@ console.log('PASS anki cards');
   console.log('PASS member card edits and proposals');
 }
 
-// Guest: bản xem trước chỉ có 300 câu đầu và đúng các thẻ sinh ra chúng.
+// Guest: bản xem trước học được 10 câu đầu (đủ đáp án); các thẻ sau chỉ có câu hỏi, tổng tối đa 300 thẻ.
 {
   const { deckPreview, isPreviewRole, canStudyAnki } = await import('../src/modules/anki-cards.js');
   const cards = Array.from({ length: 304 }, (_, index) => normalizeCard({ id: `c${index}`, type: 'flip', front: `F${index}`, back: 'B', reverse: index === 0 }));
   const preview = deckPreview(cards);
-  assert.deepEqual(preview.itemIds, deckItemIds(cards).slice(0, 300));
-  assert.equal(preview.itemIds.length, 300);
-  assert.deepEqual(preview.cards.map(card => card.id), cards.slice(0, 299).map(card => card.id), 'thẻ lật chiều ngược tính 2 câu');
+  assert.deepEqual(preview.itemIds, deckItemIds(cards).slice(0, 10));
+  assert.equal(preview.itemIds.length, 10);
+  assert.equal(preview.cards.length, 300);
+  assert.deepEqual(preview.cards.slice(0, 9).map(card => card.back), Array(9).fill('B'), 'thẻ lật chiều ngược tính 2 câu');
+  assert.ok(preview.cards.slice(9).every(card => card.back === ''), 'thẻ ngoài 10 câu không có đáp án');
   const studySource = readFileSync(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
   assert.match(studySource, /Vui lòng đăng kí làm thành viên để mở rộng giới hạn sử dụng tài nguyên hệ thống\./);
   assert.equal(isPreviewRole('guest'), true);

@@ -3,8 +3,7 @@ import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { isTauriApp } from './tauri-app.js';
 import { migrateLocalLibraryIfEmpty, subscribeSharedLibrary, updateDriveLinks, updateLecturerProfiles } from './cloud-store.js';
-import { SESSION_RESOURCES, SESSION_RESOURCE_LABELS, canUseLibraryResource, lessonSlug, resourceDeniedMessage, sessionResourceKey } from './library-resource-access.js';
-import { isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialLimit, trialLimitMessage, trialRemaining } from './trial-usage.js';
+import { SESSION_RESOURCES, SESSION_RESOURCE_LABELS, canOpenLibraryLink, canUseLibraryResource, lessonSlug, resourceDeniedMessage, sessionResourceKey } from './library-resource-access.js';
 import { MAX_LESSON_TITLE, PLAN_STATUS_LABELS, SESSION_TAGS, SESSION_TAG_ORDER, findLibraryCourse, formatSessionDate, isSameLecturer, isSessionTag, lecturerSessions, lessonLines, planStatus, sessionLabel, takeLibraryCourseRequest, withTags, withTitles } from './library-link.js';
 import { findAdminMemberUid, hidePlan, planKey, proposeSessionTag, publishPlan, resolveTagProposal, saveAdminPlanTag, saveAdminPlanTitle, subscribeAdminPlans, subscribePublicPlans, subscribeTagProposals } from './lesson-plans.js';
 import { testAccountName } from './account-display.js';
@@ -197,6 +196,7 @@ function ankiSessionButton(item, { courseId, lecturer, label, role, tone, tip, i
     return `<button type="button" class="session-resource ${tone} ${state}" data-anki-edit="${escapeAttribute(deckId)}" data-anki-course="${escapeAttribute(courseId)}" data-anki-lecturer="${escapeAttribute(lecturer.id)}" data-anki-slug="${escapeAttribute(slug)}" data-anki-number="${escapeAttribute(String(item.number || ''))}" data-anki-date="${escapeAttribute(item.date || '')}" data-anki-title="${escapeAttribute(item.title || '')}" data-anki-label="${escapeAttribute(label)}" data-anki-legacy="${escapeAttribute(legacyUrl)}" title="Anki" aria-label="${escapeAttribute(action)}">${iconMarkup}</button>`;
   }
   if (ankiDeckReady(meta, role)) return `<button type="button" class="session-resource ${tone} is-active" data-anki-study="${escapeAttribute(studyNodeForDeck(deckId))}" title="Anki" aria-label="Học ${tip}">${iconMarkup}</button>`;
+  if (legacyUrl && !canOpenLibraryLink(role, 'anki')) return `<button type="button" class="session-resource ${tone} is-locked is-linked" data-session-denied title="Anki" aria-label="${tip}: chỉ hỗ trợ cho Member">${iconMarkup}</button>`;
   if (legacyUrl) return `<a class="session-resource ${tone} is-active" href="${escapeAttribute(legacyUrl)}" data-trial-link="${escapeAttribute(key)}" target="_blank" rel="noopener noreferrer" title="Anki" aria-label="Mở ${tip}">${iconMarkup}</a>`;
   return `<span class="session-resource ${tone} is-disabled" title="Anki" aria-label="${tip}: chưa có thẻ" aria-disabled="true">${iconMarkup}</span>`;
 }
@@ -324,6 +324,7 @@ function lecturerDriveList(course) {
       const legacyUrl = resource === 'sources' ? links[lecturerDriveKey(course.id, lecturer.id)] : '';
       const url = links[key] || legacyUrl;
       const resourceLabel = `${label} · ${displayName}`;
+      if (url && !canOpenLibraryLink(role, resource)) return `<button type="button" class="lecturer-resource-item is-locked is-linked" data-resource-denied aria-label="${displayName}: chỉ hỗ trợ cho Member">${iconMarkup}<span>${displayName}</span></button>`;
       if (url) {
         const openLink = `<a class="lecturer-resource-item is-active" href="${escapeAttribute(url)}" data-trial-link="${escapeAttribute(key)}" target="_blank" rel="noopener noreferrer" aria-label="Mở ${name}">${iconMarkup}<span>${displayName}</span></a>`;
         if (!admin) return openLink;
@@ -1052,30 +1053,9 @@ export function mountLibrary(root, account) {
       if (course) openLecturerDriveList(course);
     }));
   };
-  // User: mỗi link mới mở trừ một lượt dùng thử (mở lại link cũ không tính); hết lượt thì chặn và báo.
-  const trialRole = previewRole();
-  const linkLimit = trialLimit(trialRole, 'links');
-  let openedLinks = null;
-  if (isTrialRole(trialRole)) loadTrialUsage(account?.uid || '').then(usage => { openedLinks = usage.links; }, () => { openedLinks = []; });
-  const trialNotice = (link, message) => {
-    if (driveEditorRoot?.contains(link)) { sessionToast(link, message); return; }
-    const notice = root.querySelector('[data-library-cloud-error]');
-    if (notice) notice.textContent = message;
-  };
-  const onTrialLink = event => {
-    const link = event.target.closest?.('a[data-trial-link]');
-    if (!link || !isTrialRole(trialRole)) return;
-    const key = link.dataset.trialLink;
-    if (!openedLinks || !trialAllows(openedLinks, key, linkLimit)) { event.preventDefault(); if (openedLinks) trialNotice(link, trialLimitMessage(trialRole, 'links')); return; }
-    if (openedLinks.includes(key)) return;
-    openedLinks = [...openedLinks, key];
-    recordTrialUsage(account?.uid || '', 'links', key).catch(() => {});
-    trialNotice(link, `Còn ${trialRemaining(openedLinks, linkLimit)}/${linkLimit} lượt mở link thử.`);
-  };
-  document.addEventListener('click', onTrialLink, true);
   breadcrumbRoot.addEventListener('click', event => { const button = event.target.closest('[data-level]'); if (!button) return; if (button.dataset.level === 'root') Object.assign(state, { semesterId: null, courseId: null, lecturerId: null }); if (button.dataset.level === 'semester') Object.assign(state, { courseId: null, lecturerId: null }); if (button.dataset.level === 'course') state.lecturerId = null; state.query = ''; state.rawQuery = ''; draw(); });
   contentRoot.addEventListener('input', event => { if (event.target.id !== 'library-search') return; state.rawQuery = event.target.value; state.query = event.target.value.trim(); draw(); });
   bindContent();
   initializeCloud();
-  return () => { active = false; document.removeEventListener('click', onTrialLink, true); unsubscribeCloud?.(); stops.forEach(stop => stop?.()); sessionView = emptySessions(); ankiIndex = {}; closePicker(); closeDriveModal(); document.removeEventListener('keydown', onEscape); document.querySelector('[data-anki-editor]')?.remove(); };
+  return () => { active = false; unsubscribeCloud?.(); stops.forEach(stop => stop?.()); sessionView = emptySessions(); ankiIndex = {}; closePicker(); closeDriveModal(); document.removeEventListener('keydown', onEscape); document.querySelector('[data-anki-editor]')?.remove(); };
 }

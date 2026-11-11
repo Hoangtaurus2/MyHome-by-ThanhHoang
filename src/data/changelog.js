@@ -5,11 +5,16 @@ export const CHANGELOG = [
   {
     version: '0.5.61',
     date: '2026-11-11',
-    title: 'Chỉnh quyền Mod và User',
+    title: 'Đặt lại quyền Guest, User, Mod',
     status: 'local',
     changes: {
-      added: ['Phòng khách: Mod có Lịch học cá nhân như Member.'],
-      improved: ['Tra cứu: User chỉ thấy câu hỏi, không thấy đáp án (lên Member để xem đáp án).'],
+      added: ['Phòng khách: Mod có Lịch học cá nhân như Member.', 'Phòng học: bắt đầu học thì báo hạn mức (Guest 10 câu đầu mỗi bài, User 100 thẻ mỗi ngày).'],
+      improved: [
+        'Thư viện: User chỉ mở Slide (và học Anki); Photo, Drive giảng viên, Audio, Doc báo "chỉ dành cho Member". Bỏ giới hạn 10 link.',
+        'Guest học thử 10 câu đầu mỗi bài (trước là 300).',
+        'Tra cứu: Guest thấy danh sách kết quả nhưng không mở được; User mở 10 kết quả mỗi ngày; Member trở lên không giới hạn.',
+        'Nút hỏi AI: Guest bấm thì báo hạn chế; User hỏi 10 lần mỗi ngày.'
+      ],
       removed: ['Mod không tạo và không chuyển sang tài khoản con nữa; chỉ Admin tạo tài khoản con và nâng vai.', 'Mod không đưa bộ thẻ đã đăng về Nháp được (chỉ Admin).']
     },
   },
