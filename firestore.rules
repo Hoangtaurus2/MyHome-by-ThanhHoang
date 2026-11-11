@@ -325,7 +325,7 @@ service cloud.firestore {
     }
 
     // Anki trên web: Admin/Mod soạn thẻ; tài khoản active đọc bộ thẻ đã đăng (User chỉ học thử một số thẻ, giới hạn ở web).
-    // Guest đọc mục lục, ảnh thẻ và bản xem trước 10 câu đầu (ankiPreviews), không đọc được cả bộ thẻ.
+    // Guest đọc mục lục, ảnh thẻ và bản xem trước 300 câu đầu (ankiPreviews), không đọc được cả bộ thẻ.
     // Chỉ Member/Mod/Admin gửi đề xuất sửa thẻ.
     // Mod thêm, sửa, ẩn thẻ và duyệt đề xuất nhưng không xoá. Mỗi lần Mod sửa bộ thẻ phải cất bản cũ vào ankiDeckHistory.
     //   shared/ankiIndex — mục lục bộ thẻ · ankiDecks — cả bộ thẻ của một buổi · ankiImages — ảnh đã nén.
@@ -390,8 +390,8 @@ service cloud.firestore {
       allow create, update: if canEditAnki()
         && request.resource.data.keys().hasOnly(['courseId', 'lecturerId', 'slug', 'status', 'version', 'size', 'itemIds', 'cards'])
         && request.resource.data.status in ['draft', 'published']
-        && request.resource.data.itemIds is list && request.resource.data.itemIds.size() <= 10
-        && request.resource.data.cards is list && request.resource.data.cards.size() <= 10;
+        && request.resource.data.itemIds is list && request.resource.data.itemIds.size() <= 300
+        && request.resource.data.cards is list && request.resource.data.cards.size() <= 300;
       allow delete: if isAdmin();
     }
     match /ankiImages/{imageId} {

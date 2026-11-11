@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.58',
+    date: '2026-11-11',
+    title: 'Guest học thử 300 câu mỗi bài',
+    status: 'production',
+    changes: {
+      improved: ['Phòng học: Guest học thử được 300 câu đầu mỗi bài (trước là 10 câu).']
+    },
+  },
+  {
     version: '0.5.57',
     date: '2026-11-11',
     title: 'Trắc nghiệm 4 lựa chọn, Space hiện đáp án',

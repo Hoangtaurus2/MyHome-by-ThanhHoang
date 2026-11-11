@@ -7,7 +7,7 @@
 //   users/{uid}/ankiCardEdits/{deckId}  — thẻ Member tự sửa (chỉ người đó thấy) { cards: { cardId: { base, card } } }
 //   ankiCardProposals/{uid__deck__card} — đề xuất sửa thẻ gửi Admin/Mod (pending → approved / rejected)
 //   ankiDeckHistory/{deckId}__v{n}      — bản bộ thẻ trước mỗi lần sửa (chỉ thêm, không sửa/xoá), Admin xem và khôi phục
-//   ankiPreviews/{deckId}               — 10 câu đầu của bộ thẻ đã đăng cho Guest học thử (ghi cùng lúc với bộ thẻ)
+//   ankiPreviews/{deckId}               — 300 câu đầu của bộ thẻ đã đăng cho Guest học thử (ghi cùng lúc với bộ thẻ)
 // Bộ thẻ và ảnh được nhớ trên máy (anki-cache.js): chỉ tải lại khi Admin/Mod sửa.
 import { collection, deleteField, doc, getDoc, getDocs, increment, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from './firestore-metered.js';
 import { listenDoc, listenQuery, sharedSnapshot } from './live-listeners.js';
@@ -53,7 +53,7 @@ export async function loadDeck(deckId, version = 0) {
   return deck;
 }
 
-// Guest: chỉ đọc được bản xem trước (10 câu đầu) của bộ thẻ đã đăng.
+// Guest: chỉ đọc được bản xem trước (300 câu đầu) của bộ thẻ đã đăng.
 export async function loadPreview(deckId) {
   const snapshot = await getDoc(previewRef(deckId));
   return snapshot.exists() ? cleanDeck(deckId, snapshot.data()) : null;

@@ -201,7 +201,7 @@ function heatmap(days) {
 
 // ---------- Đếm thẻ ----------
 const deckItems = deckId => anki.index[deckId]?.itemIds || [];
-// Guest vẫn thấy đủ số câu nhưng chỉ làm được 10 câu đầu mỗi bài; tới câu thứ 11 thì báo.
+// Guest vẫn thấy đủ số câu nhưng chỉ làm được 300 câu đầu mỗi bài (PREVIEW_ITEMS); quá số đó thì báo.
 const GUEST_LIMIT_MESSAGE = 'Vui lòng đăng kí làm thành viên để mở rộng giới hạn sử dụng tài nguyên hệ thống.';
 const progressForDeck = deckId => {
   const meta = anki.index[deckId];
@@ -607,7 +607,7 @@ export function mountStudyRoom(root, account) {
       // Member: dùng bản thẻ mình đã sửa (nếu thẻ gốc chưa đổi).
       const { loadMyCardEdits } = await store();
       const decks = !canProposeAnki(role) ? loaded : await Promise.all(loaded.map(async deck => ({ ...deck, cards: applyCardEdits(deck.cards, await loadMyCardEdits(uid, deck.id).catch(() => ({}))) })));
-      // Guest: chỉ có 10 câu đầu (bản xem trước); câu đang học cũng đưa vào luôn để làm hết 10 câu một lượt.
+      // Guest: chỉ có 300 câu đầu (bản xem trước); câu đang học cũng đưa vào luôn để làm hết một lượt.
       const forQueue = decks.map(deck => ({ id: deck.id, itemIds: isPreviewRole(role) ? deck.itemIds || [] : deckItems(deck.id) }));
       const queue = cram ? { learning: [], main: forQueue.flatMap(deck => deck.itemIds.map(itemId => ({ deckId: deck.id, itemId }))) } : buildQueue(forQueue, progressForDeck, Date.now());
       // Học thử: thẻ đã học thử thì học lại được; thẻ mới chỉ lấy cho đủ số lượt còn lại.
