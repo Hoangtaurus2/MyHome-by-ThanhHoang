@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.61',
     date: '2026-11-11',
     title: 'Đặt lại quyền Guest, User, Mod',
-    status: 'local',
+    status: 'production',
     changes: {
       added: ['Phòng khách: Mod có Lịch học cá nhân như Member.', 'Phòng học: bắt đầu học thì báo hạn mức (Guest 10 câu đầu mỗi bài, User 100 thẻ mỗi ngày).'],
       improved: [
