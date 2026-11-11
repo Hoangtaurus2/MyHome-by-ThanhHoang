@@ -78,11 +78,12 @@ export function webUrl(site, message) {
 // Mã tiện ích cố định nhờ khoá "key" trong chrome-extension/manifest.json.
 export const EXTENSION_ID = 'bpibfbdknfeffjhbbacdplobebgpmfpo';
 
-function askExtension(payload) {
+// ping trả lời ngay; ask chỉ trả lời sau khi trang AI tải xong và đã dán + gửi (có khi vài chục giây) nên chờ lâu hơn.
+function askExtension(payload, timeout = 1500) {
   const runtime = typeof window !== 'undefined' ? window.chrome?.runtime : null;
   if (!runtime?.sendMessage) return Promise.resolve(null);
   return new Promise(resolve => {
-    const timer = setTimeout(() => resolve(null), 1500);
+    const timer = setTimeout(() => resolve(null), timeout);
     try {
       runtime.sendMessage(EXTENSION_ID, payload, response => {
         clearTimeout(timer);
@@ -126,9 +127,10 @@ export async function askAi(key, current) {
   const auto = site.autoSend && webUrl(site, message) !== site.home;
   // Có tiện ích MyHome thì để tiện ích mở cửa sổ AI riêng và tự gửi. (Chưa cài thì window.chrome.runtime không có, trả về ngay.)
   if (extension) {
-    const response = await askExtension({ type: 'ask', url: auto ? webUrl(site, message) : site.home, text: message, paste: !auto });
+    // Tiện ích đã nhận lệnh thì trang AI đã mở: KHÔNG mở thêm tab trên web nữa (trước đây chờ 1,5 giây là bỏ cuộc nên mở 2 tab).
+    const response = await askExtension({ type: 'ask', url: auto ? webUrl(site, message) : site.home, text: message, paste: !auto }, 60000);
     if (response?.ok && !/^no-input|^not-filled/.test(response.result || '')) return '';
-    if (response?.ok) { await copyText(message); return `${site.name} đã mở nhưng chưa dán được. Nội dung đã copy, anh bấm ⌘V rồi Enter.`; }
+    if (response?.ok || !response) { await copyText(message); return response ? `${site.name} đã mở nhưng chưa dán được. Nội dung đã copy, anh bấm ⌘V rồi Enter.` : ''; }
   }
   const copied = await copyText(message);
   const url = webUrl(site, message);

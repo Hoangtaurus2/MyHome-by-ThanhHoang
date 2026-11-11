@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.59',
+    date: '2026-11-11',
+    title: 'Hỏi AI chỉ mở một tab',
+    status: 'production',
+    changes: {
+      fixed: ['Web có tiện ích MyHome: bấm nút AI chỉ mở một tab (trước đây tiện ích trả lời chậm thì web mở thêm một tab nữa).']
+    },
+  },
+  {
     version: '0.5.58',
     date: '2026-11-11',
     title: 'Guest học thử 300 câu mỗi bài',

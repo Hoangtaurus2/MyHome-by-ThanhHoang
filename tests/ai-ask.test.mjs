@@ -56,3 +56,18 @@ console.log('PASS ai ask');
   assert.deepEqual(ext.DEFAULT_PROMPTS, DEFAULT_PROMPTS, 'prompt mặc định của tiện ích khớp web');
   console.log('PASS prompts from extension');
 }
+
+// Web có tiện ích MyHome: tiện ích trả lời chậm (trang AI tải + dán mất vài giây) thì vẫn KHÔNG mở thêm tab thứ hai.
+{
+  const { askAi } = await import('../src/modules/ai-ask.js');
+  const opened = [];
+  globalThis.window = {
+    open: url => opened.push(url),
+    chrome: { runtime: { lastError: null, sendMessage: (_id, payload, reply) => setTimeout(() => reply(payload.type === 'ping' ? { ok: true, prompts: null } : { ok: true, result: 'sent' }), payload.type === 'ping' ? 0 : 2500) } }
+  };
+  const note = await askAi('gemini', { resolved: { card: { type: 'flip', front: 'A', back: 'B' } } });
+  assert.equal(note, '');
+  assert.deepEqual(opened, [], 'tiện ích đã mở trang AI, web không mở thêm tab');
+  delete globalThis.window;
+  console.log('PASS extension slow reply opens one tab');
+}
