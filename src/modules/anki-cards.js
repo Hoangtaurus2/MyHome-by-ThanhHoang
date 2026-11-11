@@ -21,6 +21,9 @@ export const canDeleteAnki = role => role === 'admin';
 export const CARD_TYPES = ['mcq', 'flip', 'occlusion'];
 export const CARD_TYPE_LABELS = { mcq: 'Trắc nghiệm', flip: 'Thẻ lật', occlusion: 'Che ảnh' };
 export const MCQ_CHOICES = 5;
+export const MIN_MCQ_CHOICES = 4;
+// Các lựa chọn có chữ (bỏ ô E trống của đề 4 lựa chọn).
+export const filledChoices = card => (card.choices || []).map((_, index) => index).filter(index => card.choices[index]);
 export const CHOICE_LETTERS = ['A', 'B', 'C', 'D', 'E'];
 export const MAX_TEXT = 2000;
 const MAX_MASKS = 40;
@@ -77,9 +80,12 @@ export function validateCard(card) {
   const value = normalizeCard(card);
   if (value.type === 'mcq') {
     if (!value.question && !value.image) return 'Nhập câu hỏi.';
-    const missing = value.choices.findIndex(choice => !choice);
-    if (missing >= 0) return `Nhập đủ 5 lựa chọn (còn thiếu ${CHOICE_LETTERS[missing]}).`;
-    if (new Set(value.choices.map(choice => choice.toLocaleLowerCase('vi'))).size < MCQ_CHOICES) return 'Hai lựa chọn đang trùng nhau.';
+    // A–D bắt buộc, E để trống được (đề 4 lựa chọn).
+    const missing = value.choices.slice(0, MIN_MCQ_CHOICES).findIndex(choice => !choice);
+    if (missing >= 0) return `Nhập đủ lựa chọn A–D (còn thiếu ${CHOICE_LETTERS[missing]}).`;
+    if (!value.choices[value.correct]) return 'Đáp án đúng đang là lựa chọn trống.';
+    const filled = value.choices.filter(Boolean);
+    if (new Set(filled.map(choice => choice.toLocaleLowerCase('vi'))).size < filled.length) return 'Hai lựa chọn đang trùng nhau.';
     return '';
   }
   if (value.type === 'occlusion') {
@@ -125,7 +131,7 @@ export function resolveItem(cards, itemId) {
 
 // Xáo thứ tự 5 lựa chọn (trừ khi soạn thẻ yêu cầu giữ nguyên, ví dụ "Tất cả đều đúng").
 export function choiceOrder(card, random = Math.random) {
-  const order = Array.from({ length: MCQ_CHOICES }, (_, index) => index);
+  const order = filledChoices(card);
   if (card.keepOrder) return order;
   for (let index = order.length - 1; index > 0; index -= 1) {
     const swap = Math.floor(random() * (index + 1));

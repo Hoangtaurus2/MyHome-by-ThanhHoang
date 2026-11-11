@@ -1,7 +1,7 @@
 import { libraryData } from './curriculum-store.js';
 import { askConfirm } from './ask-confirm.js';
 import { currentEffectiveRole, isReadOnlyRole } from './role-preview.js';
-import { CHOICE_LETTERS, PREVIEW_ITEMS, applyCardEdits, applyCardFields, canEditAnki, canProposeAnki, isPreviewRole, canReviewAnki, canStudyAnki, cardChanges, cardEditFields, choiceOrder, cardImages, progressGroupFor, resolveItem, validateCard } from './anki-cards.js';
+import { PREVIEW_ITEMS, applyCardEdits, applyCardFields, canEditAnki, canProposeAnki, isPreviewRole, canReviewAnki, canStudyAnki, cardChanges, cardEditFields, choiceOrder, cardImages, progressGroupFor, resolveItem, validateCard } from './anki-cards.js';
 import { RATINGS, answerItem, buildQueue, countDeck, dateKey as ankiDateKey, isDueLearning, nextQueueItem, previewIntervals } from './anki-scheduler.js';
 // Firebase nạp khi mở Phòng học (để phần vẽ kiểm thử được không cần Firebase).
 const store = () => import('./anki-store.js');
@@ -355,15 +355,17 @@ function cardView() {
   let suggested = 0;
   if (card.type === 'mcq') {
     const correct = current.chosen === card.correct;
-    if (revealed) suggested = correct ? 3 : 1;
+    // Bấm Space chỉ tô đáp án đúng (không chọn): tự đánh giá như thẻ lật, gợi ý "Được".
+    const picked = current.chosen >= 0;
+    if (revealed) suggested = !picked || correct ? 3 : 1;
     body = `<div class="study-question">${richText(card.question)}</div>${imageTag(card.image, 'Ảnh câu hỏi')}
       <ol class="study-choices">${current.order.map((choice, position) => {
         const classes = ['study-choice'];
         if (revealed && choice === card.correct) classes.push('is-correct');
         if (revealed && choice === current.chosen && !correct) classes.push('is-wrong');
-        return `<li><button type="button" class="${classes.join(' ')}" data-mcq-choice="${choice}"${revealed ? ' disabled' : ''}><b>${CHOICE_LETTERS[position]}</b><span>${richText(card.choices[choice])}</span></button></li>`;
+        return `<li><button type="button" class="${classes.join(' ')}" data-mcq-choice="${choice}"${revealed ? ' disabled' : ''}><span>${richText(card.choices[choice])}</span></button></li>`;
       }).join('')}</ol>
-      ${revealed ? `<p class="study-verdict ${correct ? 'is-correct' : 'is-wrong'}">${correct ? 'Chính xác!' : `Chưa đúng. Đáp án: ${CHOICE_LETTERS[current.order.indexOf(card.correct)]}`}</p>${card.explanation ? `<div class="study-explanation">${richText(card.explanation)}</div>` : ''}` : ''}`;
+      ${revealed ? `${picked ? `<p class="study-verdict ${correct ? 'is-correct' : 'is-wrong'}">${correct ? 'Chính xác!' : 'Chưa đúng, đáp án đúng tô xanh.'}</p>` : ''}${card.explanation ? `<div class="study-explanation">${richText(card.explanation)}</div>` : ''}` : ''}`;
   } else if (card.type === 'occlusion') {
     body = `${card.title ? `<div class="study-question">${richText(card.title)}</div>` : ''}${occlusionStage(card, { target: mask.id, revealed })}
       ${revealed ? `<p class="study-answer-line">${escapeText(mask.label)}</p>` : ''}`;
@@ -383,7 +385,7 @@ function cardView() {
     ? `<p class="study-hint">${session.editError ? escapeText(session.editError) : canEditAnki(session.role) ? 'Sửa xong bấm Lưu: thẻ đổi cho mọi người học.' : 'Bản sửa chỉ dùng cho anh; Admin hoặc Mod đồng ý thì mọi Member mới thấy.'}</p>`
     : revealed
     ? ratingButtons(state, suggested)
-    : card.type === 'mcq' ? '<p class="study-hint">Chọn một đáp án (phím 1–5 hoặc A–E).</p>' : '<button type="button" class="primary-btn study-show" data-study-reveal>Hiện đáp án <kbd>Space</kbd></button>';
+    : card.type === 'mcq' ? '<button type="button" class="primary-btn study-show" data-study-reveal>Hiện đáp án đúng <kbd>Space</kbd></button>' : '<button type="button" class="primary-btn study-show" data-study-reveal>Hiện đáp án <kbd>Space</kbd></button>';
   return `<section class="study-card-screen${editing ? ' is-editing' : ''}" aria-live="polite">
     <div class="study-card-bar"><button type="button" class="study-back" data-study-deck>← Bộ thẻ</button><span class="study-card-counts">${countsLine(sessionCounts(session), stateKind(state))}</span>${editing
       ? `<span class="study-edit-actions"><button type="button" class="text-btn" data-card-cancel>Huỷ</button><button type="button" class="primary-btn" data-card-save>${canEditAnki(session.role) ? 'Lưu' : 'Lưu và báo admin'}</button></span>`
@@ -794,11 +796,6 @@ export function mountStudyRoom(root, account) {
     const current = anki.session.current;
     const key = event.key.toLowerCase();
     if (!current.revealed) {
-      if (current.resolved.card.type === 'mcq') {
-        const position = /^[1-5]$/.test(key) ? Number(key) - 1 : CHOICE_LETTERS.map(letter => letter.toLowerCase()).indexOf(key);
-        if (position >= 0 && position < current.order.length) { event.preventDefault(); choose(current.order[position]); }
-        return;
-      }
       if (key === ' ' || key === 'enter') { event.preventDefault(); reveal(); }
       return;
     }

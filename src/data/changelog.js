@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.57',
+    date: '2026-11-11',
+    title: 'Trắc nghiệm 4 lựa chọn, Space hiện đáp án',
+    status: 'production',
+    changes: {
+      improved: ['Thẻ trắc nghiệm có thể chỉ có 4 lựa chọn A–D (để trống ô E): khi học, xem thẻ, hỏi AI và xuất Obsidian đều không hiện ô trống.', 'Phòng học: thẻ trắc nghiệm bỏ chữ A–E trước lựa chọn; bấm Space (hoặc nút Hiện đáp án đúng) là tô xanh đáp án đúng, không cần chọn rồi tự bấm Lại/Khó/Được/Dễ. Vẫn bấm chọn một lựa chọn được nếu muốn.']
+    },
+  },
+  {
     version: '0.5.56',
     date: '2026-11-10',
     title: 'Hỏi AI ngay ở thẻ học',

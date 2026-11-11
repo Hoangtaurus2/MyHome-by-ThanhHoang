@@ -8,6 +8,13 @@ assert.equal(validateCard(mcq), '');
 assert.match(validateCard({ ...mcq, choices: ['A', 'B', '', 'D', 'E'] }), /thiếu C/);
 assert.match(validateCard({ ...mcq, choices: ['A', 'B', 'a', 'D', 'E'] }), /trùng/);
 assert.match(validateCard({ ...mcq, question: '' }), /câu hỏi/);
+// Đề 4 lựa chọn: E để trống được, khi học không hiện ô trống.
+const four = { ...mcq, choices: ['A', 'B', 'C', 'D', ''], correct: 1 };
+assert.equal(validateCard(four), '');
+assert.deepEqual([...choiceOrder(four)].sort(), [0, 1, 2, 3]);
+assert.deepEqual(choiceOrder({ ...four, keepOrder: true }), [0, 1, 2, 3]);
+assert.match(validateCard({ ...four, correct: 4 }), /trống/);
+assert.match(validateCard({ ...mcq, choices: ['A', 'B', 'C', '', 'E'] }), /thiếu D/);
 assert.equal(normalizeCard({ ...mcq, correct: 9 }).correct, 4);
 assert.equal(normalizeCard({ ...mcq, choices: ['A'] }).choices.length, 5);
 

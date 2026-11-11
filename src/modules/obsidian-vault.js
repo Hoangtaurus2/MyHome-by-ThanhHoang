@@ -59,7 +59,7 @@ function cardBlock(title, parts) {
 
 export function cardToMarkdown(card) {
   if (card.type === 'mcq') {
-    const choices = card.choices.map((choice, index) => `- ${CHOICE_LETTERS[index]}. ${choice.replace(/\s*\n\s*/g, ' ')}${index === card.correct ? ' ✓' : ''}`).join('\n');
+    const choices = card.choices.map((choice, index) => !choice ? '' : `- ${CHOICE_LETTERS[index]}. ${choice.replace(/\s*\n\s*/g, ' ')}${index === card.correct ? ' ✓' : ''}`).filter(Boolean).join('\n');
     return cardBlock(card.question, [card.question && card.image ? IMAGE : '', choices, bodyText(card.explanation)]);
   }
   if (card.type === 'occlusion') {

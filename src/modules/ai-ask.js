@@ -44,7 +44,7 @@ export function buildAiContent(current) {
   const { card, reverse } = current?.resolved || {};
   if (!card || card.type === 'occlusion') return null;
   if (card.type === 'mcq') {
-    const order = current.order?.length ? current.order : card.choices.map((_, index) => index);
+    const order = current.order?.length ? current.order : card.choices.map((_, index) => index).filter(index => card.choices[index]);
     const choices = order.map((choice, position) => `${CHOICE_LETTERS[position]}. ${plain(card.choices[choice])}`).join('\n');
     return { kind: 'mcq', content: `Dạng thẻ: Trắc nghiệm\nCâu hỏi: ${plain(card.question)}\n${choices}\nĐáp án đúng: ${CHOICE_LETTERS[order.indexOf(card.correct)]}${card.explanation ? `\nGiải thích trên thẻ: ${plain(card.explanation)}` : ''}` };
   }
