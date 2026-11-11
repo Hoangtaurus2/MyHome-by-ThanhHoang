@@ -97,11 +97,23 @@ async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 
+// Đang gửi cho trang AI nào thì bấm lại (hoặc trang lỡ nhận cú bấm 2 lần) cũng không mở thêm tab trong 4 giây.
+const pending = new Map();
+const BUSY_MS = 4000;
+
 // current: thẻ đang học. Trả về câu báo ngắn cho người dùng ('' nếu không cần báo).
 export async function askAi(key, current) {
   const site = AI_SITES.find(item => item.key === key);
   const card = buildAiContent(current);
   if (!site || !card) return '';
+  const busyKey = `${site.key}|${card.content}`;
+  const now = Date.now();
+  if (now - (pending.get(busyKey) || 0) < BUSY_MS) return '';
+  pending.set(busyKey, now);
+  return openAi(site, card);
+}
+
+async function openAi(site, card) {
   if (isTauriApp()) {
     const { invoke } = await import('@tauri-apps/api/core');
     // Có tiện ích MyHome trong Chrome: app chỉ chuyển nội dung thẻ, tiện ích ghép prompt anh đã lưu, mở tab và gửi.
@@ -130,7 +142,9 @@ export async function askAi(key, current) {
     // Tiện ích đã nhận lệnh thì trang AI đã mở: KHÔNG mở thêm tab trên web nữa (trước đây chờ 1,5 giây là bỏ cuộc nên mở 2 tab).
     const response = await askExtension({ type: 'ask', url: auto ? webUrl(site, message) : site.home, text: message, paste: !auto }, 60000);
     if (response?.ok && !/^no-input|^not-filled/.test(response.result || '')) return '';
-    if (response?.ok || !response) { await copyText(message); return response ? `${site.name} đã mở nhưng chưa dán được. Nội dung đã copy, anh bấm ⌘V rồi Enter.` : ''; }
+    // Tiện ích báo lỗi (trang AI tự chuyển hướng giữa chừng…): trang thường vẫn đã mở, chỉ copy để anh dán, không mở thêm tab.
+    await copyText(message);
+    return response?.ok || response?.error ? `${site.name} đã mở nhưng chưa dán được. Nội dung đã copy, anh bấm ⌘V rồi Enter.` : '';
   }
   const copied = await copyText(message);
   const url = webUrl(site, message);

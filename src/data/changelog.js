@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.60',
+    date: '2026-11-11',
+    title: 'Nút AI không mở trùng',
+    status: 'production',
+    changes: {
+      fixed: ['Phòng học: một lần bấm nút AI chỉ mở một trang (bấm trùng trong 4 giây bị bỏ qua; tiện ích MyHome báo lỗi thì chỉ copy nội dung, web không tự mở thêm tab).']
+    },
+  },
+  {
     version: '0.5.59',
     date: '2026-11-11',
     title: 'Hỏi AI chỉ mở một tab',

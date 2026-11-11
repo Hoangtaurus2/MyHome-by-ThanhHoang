@@ -68,6 +68,13 @@ console.log('PASS ai ask');
   const note = await askAi('gemini', { resolved: { card: { type: 'flip', front: 'A', back: 'B' } } });
   assert.equal(note, '');
   assert.deepEqual(opened, [], 'tiện ích đã mở trang AI, web không mở thêm tab');
+  // Một cú bấm bị nhận 2 lần (hoặc bấm liền 2 lần): chỉ gửi tiện ích 1 lần.
+  let asks = 0;
+  window.chrome.runtime.sendMessage = (_id, payload, reply) => { if (payload.type === 'ask') asks += 1; setTimeout(() => reply(payload.type === 'ping' ? { ok: true } : { ok: false, error: 'Frame was removed' }), 10); };
+  const twice = { resolved: { card: { type: 'flip', front: 'C', back: 'D' } } };
+  await Promise.all([askAi('claude', twice), askAi('claude', twice)]);
+  assert.equal(asks, 1);
+  assert.deepEqual(opened, [], 'tiện ích báo lỗi thì cũng không mở thêm tab');
   delete globalThis.window;
   console.log('PASS extension slow reply opens one tab');
 }
