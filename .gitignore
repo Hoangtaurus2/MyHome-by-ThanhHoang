@@ -6,7 +6,6 @@ src-tauri/appcheck-debug-token.txt
 .env
 .env.*
 !.env.example
-!.env.development
 !.env.production
 !.env.emulator
 !functions/.env.demo-my-home-local

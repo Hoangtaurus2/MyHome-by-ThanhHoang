@@ -1,7 +1,16 @@
 // Nhật ký phiên bản My Home — mới nhất ở đầu. Mỗi lần thêm/sửa tính năng, ghi thêm vào phiên bản đang phát triển.
-//   status: 'production' (đang thử ở máy), 'dev' (đã lên bản Dev), 'production' (đã phát hành chính thức).
+//   status: 'local' (đang thử ở máy), 'production' (đã phát hành chính thức).
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
+  {
+    version: '0.5.64',
+    date: '2026-11-12',
+    title: 'Bỏ bản Dev',
+    status: 'local',
+    changes: {
+      removed: ['Bỏ bản Dev (my-home-by-thanh-hoang-dev.web.app): giờ chỉ còn Local trên máy và web chính thức. Nút "Lấy lịch HIU" luôn gửi về web chính thức.']
+    },
+  },
   {
     version: '0.5.63',
     date: '2026-11-12',

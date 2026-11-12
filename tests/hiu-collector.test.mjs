@@ -63,13 +63,13 @@ assert.match(importer, /sessionStorage/);
 
 console.log('PASS HIU collector + bookmarklet');
 
-// Nút "Lấy lịch HIU" luôn gửi về web chính thức (kéo từ Local cũng vậy); chỉ nút kéo từ Dev gửi về Dev.
+// Nút "Lấy lịch HIU" luôn gửi về web chính thức (kéo từ Local cũng vậy).
 {
   const { hiuTargetOrigin, PRODUCTION_ORIGIN } = await import('../src/hiu/bookmarklet.js');
   assert.equal(PRODUCTION_ORIGIN, 'https://thanhhoang.web.app');
   assert.equal(hiuTargetOrigin('http://127.0.0.1:5173'), PRODUCTION_ORIGIN);
   assert.equal(hiuTargetOrigin('https://thanhhoang.web.app'), PRODUCTION_ORIGIN);
-  assert.equal(hiuTargetOrigin('https://my-home-by-thanh-hoang-dev.web.app'), 'https://my-home-by-thanh-hoang-dev.web.app');
+  assert.equal(hiuTargetOrigin('https://my-home-by-thanh-hoang-dev.web.app'), PRODUCTION_ORIGIN);
   const living = (await import('node:fs')).readFileSync(new URL('../src/modules/living-room.js', import.meta.url), 'utf8');
   assert.match(living, /buildHiuBookmarklet\(hiuCollectorSource, target\)/);
   console.log('PASS HIU bookmarklet targets the live site');

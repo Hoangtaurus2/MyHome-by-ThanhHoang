@@ -1,6 +1,6 @@
 import './styles.css';
 import { icon } from './components/icons.js';
-import { db as rootDb, isDevelopment, isLocalEmulator, onAppCheckFailure } from './firebase.js';
+import { db as rootDb, isLocalEmulator, onAppCheckFailure } from './firebase.js';
 import { renderLivingRoom, mountLivingRoom } from './modules/living-room.js';
 import { closeAllListeners } from './modules/live-listeners.js';
 import { flushReads, watchOwnUsage } from './modules/read-meter.js';
@@ -57,7 +57,7 @@ const adminRoute = { label: 'Quản trị', icon: 'users', load: () => import('.
 let navigationTicket = 0;
 const GUEST_VISIT_STORAGE_KEY = 'myhome-guest-visit';
 const app = document.querySelector('#app');
-if (isDevelopment || isLocalEmulator) document.body.insertAdjacentHTML('afterbegin', `<span class="environment-badge environment-badge-fixed">${isLocalEmulator ? 'LOCAL' : 'DEV'}</span>`);
+if (isLocalEmulator) document.body.insertAdjacentHTML('afterbegin', '<span class="environment-badge environment-badge-fixed">LOCAL</span>');
 let account = getSession();
 let managedChildren = [];
 let managedOwnerUid = null;

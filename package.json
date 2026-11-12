@@ -1,22 +1,19 @@
 {
   "name": "my-home",
   "private": true,
-  "version": "0.5.63",
+  "version": "0.5.64",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
+    "dev": "vite --host 127.0.0.1 --mode emulator",
     "local": "node scripts/local.mjs",
     "dev:emulator": "vite --host 127.0.0.1 --mode emulator",
     "build": "vite build",
-    "build:dev": "vite build --mode development",
     "app:dev": "tauri dev",
     "app:build": "tauri build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "for file in tests/*.test.mjs; do node \"$file\" || exit 1; done",
     "test:appcheck-emulator": "JAVA_HOME=/opt/homebrew/opt/openjdk@21 PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH firebase emulators:exec --project demo-my-home-appcheck --only functions,firestore --log-verbosity QUIET \"node tests/functions-appcheck-emulator.integration.mjs\"",
     "test:local-e2e": "JAVA_HOME=/opt/homebrew/opt/openjdk@21 PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH firebase emulators:exec --project demo-my-home-local --only auth,firestore,functions --log-verbosity QUIET \"node tests/managed-accounts-emulator.integration.mjs\"",
-    "deploy:dev": "npm run build:dev && firebase deploy --only hosting:dev,firestore:rules --project my-home-by-thanh-hoang-dev",
-    "deploy:dev:appcheck": "npm run build:dev && firebase deploy --only hosting:dev,functions --project my-home-by-thanh-hoang-dev",
     "deploy:production": "npm run build && firebase deploy --only hosting:production,firestore:rules --project my-home-by-thanh-hoang"
   },
   "devDependencies": {

@@ -3,13 +3,6 @@
     "default": "my-home-by-thanh-hoang"
   },
   "targets": {
-    "my-home-by-thanh-hoang-dev": {
-      "hosting": {
-        "dev": [
-          "my-home-by-thanh-hoang-dev"
-        ]
-      }
-    },
     "my-home-by-thanh-hoang": {
       "hosting": {
         "production": [

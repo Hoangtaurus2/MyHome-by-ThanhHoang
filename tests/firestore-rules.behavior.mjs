@@ -19,7 +19,7 @@ import {
   writeBatch
 } from 'firebase/firestore';
 
-const projectId = process.env.GCLOUD_PROJECT || 'my-home-by-thanh-hoang-dev';
+const projectId = process.env.GCLOUD_PROJECT || 'demo-my-home-local';
 const [host = '127.0.0.1', port = '8080'] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
 const env = await initializeTestEnvironment({ projectId, firestore: { host, port: Number(port) } });
 

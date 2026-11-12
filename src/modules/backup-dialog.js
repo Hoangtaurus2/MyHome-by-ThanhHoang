@@ -1,9 +1,9 @@
 // Hộp thoại Sao lưu / Khôi phục dữ liệu (Admin gốc).
 import { escapeHtml } from './access-policy.js';
 import { exportBackup, importBackup, summarizeBackup, validateBackup } from './data-backup.js';
-import { firebaseProjectId, isLocalEmulator } from '../firebase.js';
+import { isLocalEmulator } from '../firebase.js';
 
-const envLabel = () => isLocalEmulator ? 'Local' : /-dev$/.test(firebaseProjectId || '') ? 'Dev' : 'Production';
+const envLabel = () => isLocalEmulator ? 'Local' : 'Production';
 const summaryList = summary => `<ul class="backup-summary">
   <li><strong>${summary.links}</strong> link tài liệu</li>
   <li><strong>${summary.lecturerProfiles}</strong> thông tin giảng viên đã sửa</li>

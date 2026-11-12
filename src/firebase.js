@@ -121,6 +121,5 @@ export async function clearManagedFirebaseSessions() {
 }
 
 export const managedSessionDepth = () => sessionStack.length - 1;
-export const isDevelopment = import.meta.env.MODE === 'development';
 export const isLocalEmulator = useEmulators;
 export const firebaseProjectId = firebaseConfig.projectId;

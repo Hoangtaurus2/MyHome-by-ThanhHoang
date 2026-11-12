@@ -39,7 +39,7 @@ assert.match(rules, /match \/shared\/library \{/);
 assert.match(rules, /allow read: if isAdmin\(\)/);
 const hosting = JSON.parse(config).hosting;
 assert.ok(Array.isArray(hosting));
-assert.deepEqual(hosting.map(site => site.target).sort(), ['dev', 'production']);
+assert.deepEqual(hosting.map(site => site.target), ['production']);
 assert.ok(hosting.every(site => site.public === 'dist'));
 assert.ok(!prodEnv.includes('MEASUREMENT'));
 

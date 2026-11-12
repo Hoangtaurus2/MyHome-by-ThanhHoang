@@ -85,21 +85,18 @@ assert.match(rulesSource, /request\.resource\.data\.role == 'user' && request\.r
 assert.match(userStore, /titleCode: bootstrap \? 'administrator' : profile\.titleCode/);
 assert.match(userStore, /title: bootstrap \? 'Quản trị viên' : profile\.title/);
 
-const devEnv = readFileSync(new URL('../.env.development', import.meta.url), 'utf8');
 const prodEnv = readFileSync(new URL('../.env.production', import.meta.url), 'utf8');
-assert.match(devEnv, /VITE_FIREBASE_PROJECT_ID=my-home-by-thanh-hoang-dev/);
+assert.ok(!existsSync(new URL('../.env.development', import.meta.url)), 'bản Dev đã bỏ');
 assert.match(prodEnv, /VITE_FIREBASE_PROJECT_ID=my-home-by-thanh-hoang\n/);
-assert.ok(!devEnv.includes('MEASUREMENT'));
 assert.ok(!prodEnv.includes('MEASUREMENT'));
-assert.match(readFileSync(new URL('../.gitignore', import.meta.url), 'utf8'), /!\.env\.development/);
 const packageJson = readFileSync(new URL('../package.json', import.meta.url), 'utf8');
-assert.match(packageJson, /"deploy:dev": "npm run build:dev && firebase deploy --only hosting:dev,firestore:rules --project my-home-by-thanh-hoang-dev"/);
+assert.ok(!packageJson.includes('my-home-by-thanh-hoang-dev'));
 assert.match(packageJson, /"deploy:production": "npm run build && firebase deploy --only hosting:production,firestore:rules --project my-home-by-thanh-hoang"/);
 const firebaseRc = readFileSync(new URL('../.firebaserc', import.meta.url), 'utf8');
-assert.match(firebaseRc, /"dev": \[\s*"my-home-by-thanh-hoang-dev"/);
+assert.ok(!firebaseRc.includes('my-home-by-thanh-hoang-dev'));
 assert.match(firebaseRc, /"production": \[\s*"thanhhoang"/);
 const firebaseJson = readFileSync(new URL('../firebase.json', import.meta.url), 'utf8');
-assert.match(firebaseJson, /"target": "dev"/);
+assert.doesNotMatch(firebaseJson, /"target": "dev"/);
 assert.match(firebaseJson, /"target": "production"/);
 
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
