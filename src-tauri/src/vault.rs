@@ -6,7 +6,7 @@ use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 
 const DEFAULT_VAULT: &str =
-  "Library/CloudStorage/GoogleDrive-your-admin@gmail.com/Drive của tôi/Code/drive-data";
+  "Library/CloudStorage/GoogleDrive-your-admin@gmail.com/Drive của tôi/Data myhome";
 
 fn is_vault(path: &Path) -> bool {
   path.join(".obsidian").is_dir()

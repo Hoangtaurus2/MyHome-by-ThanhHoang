@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.63',
+    date: '2026-11-12',
+    title: 'Kho Obsidian ở chỗ mới',
+    status: 'local',
+    changes: {
+      improved: ['App Mac: kho Obsidian mặc định chuyển sang thư mục "Data myhome" trên Google Drive (trước là Code/drive-data).']
+    },
+  },
+  {
     version: '0.5.62',
     date: '2026-11-11',
     title: 'Mod không xoá đề xuất tag',

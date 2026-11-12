@@ -33,7 +33,7 @@ for (const [name, port] of Object.entries(PORTS)) {
   if (await portOpen(port)) {
     console.error(`Cổng ${port} (${name}) đang bị chiếm — thường do lần chạy trước tắt đột ngột còn sót tiến trình.`);
     console.error('Dọn rồi chạy lại bằng lệnh:');
-    console.error('  lsof -ti :8080 -ti :9099 -ti :5001 -ti :4000 -ti :4400 -ti :4500 -ti :9150 | xargs kill 2>/dev/null; sleep 2; cd ~/Projects/HoangNote && npm run local');
+    console.error('  lsof -ti :8080 -ti :9099 -ti :5001 -ti :4000 -ti :4400 -ti :4500 -ti :9150 | xargs kill 2>/dev/null; sleep 2; cd ~/Projects-by-Hoang/MyHome-by-Hoang && npm run local');
     process.exit(1);
   }
 }
