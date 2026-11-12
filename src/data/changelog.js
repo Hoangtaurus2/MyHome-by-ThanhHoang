@@ -1,5 +1,5 @@
 // Nhật ký phiên bản My Home — mới nhất ở đầu. Mỗi lần thêm/sửa tính năng, ghi thêm vào phiên bản đang phát triển.
-//   status: 'local' (đang thử ở máy), 'production' (đã phát hành chính thức).
+//   status: 'production' (đang thử ở máy), 'production' (đã phát hành chính thức).
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
