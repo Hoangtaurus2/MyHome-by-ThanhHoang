@@ -9,11 +9,11 @@
 //   ankiDeckHistory/{deckId}__v{n}      — bản bộ thẻ trước mỗi lần sửa (chỉ thêm, không sửa/xoá), Admin xem và khôi phục
 //   ankiPreviews/{deckId}               — 300 câu đầu của bộ thẻ đã đăng cho Guest học thử (ghi cùng lúc với bộ thẻ)
 // Bộ thẻ và ảnh được nhớ trên máy (anki-cache.js): chỉ tải lại khi Admin/Mod sửa.
-import { collection, deleteField, doc, getDoc, getDocs, increment, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from './firestore-metered.js';
+import { FieldPath, collection, deleteDoc, deleteField, doc, getDoc, getDocs, increment, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from './firestore-metered.js';
 import { listenDoc, listenQuery, sharedSnapshot } from './live-listeners.js';
 import { db, firebaseProjectId } from '../firebase.js';
 import { cacheGet, cacheSet } from './anki-cache.js';
-import { DEFAULT_TEMPLATES, PREVIEW_ITEMS, cleanTemplates, deckItemIds, deckPreview, isPreviewRole, newId, normalizeCard } from './anki-cards.js';
+import { DEFAULT_TEMPLATES, PREVIEW_ITEMS, cleanTemplates, deckItemIds, deckPreview, isPreviewRole, movedDeckVersion, newId, normalizeCard, progressGroupFor, swapEntries } from './anki-cards.js';
 import { searchableEntries } from './card-search.js';
 
 export { canEditAnki, canStudyAnki } from './anki-cards.js';
@@ -294,6 +294,86 @@ export async function listDeckHistory(deckId) {
 export function restoreDeckVersion(deckId, entry, editor) {
   const meta = { courseId: entry.courseId, lecturerId: entry.lecturerId, slug: entry.slug, number: entry.number, date: entry.date, title: entry.title };
   return saveDeck(deckId, meta, entry.cards || [], entry.status, editor, 'restore');
+}
+
+// ---------- Chuyển bộ thẻ sang bài khác trong buổi (Admin) ----------
+// Link tài nguyên và bộ thẻ gắn theo vị trí bài (Bài 1, Bài 2…). Đổi thứ tự bài thì dùng hàm này để đưa bộ thẻ theo bài.
+//   from/to: { deckId, slug, title }. Bài đích đã có bộ thẻ thì hai bộ đổi chỗ.
+//   Đi theo bộ thẻ: bản xem trước, mục lục, tiến độ học và thẻ tự sửa của mọi người, file Obsidian đã nhớ trên máy này.
+//   Lịch sử bộ thẻ cũ vẫn nằm ở chỗ cũ; trước khi chuyển, bản đang có ở mỗi chỗ được cất vào lịch sử của chỗ đó.
+export async function moveDeck(from, to, editorValue = '') {
+  const editor = editorOf(editorValue);
+  const ids = [from.deckId, to.deckId];
+  const pending = await getDocs(query(collection(db, 'ankiCardProposals'), where('status', '==', 'pending')));
+  if (pending.docs.some(item => ids.includes(item.data().deckId))) throw new Error('Còn đề xuất sửa thẻ chưa duyệt ở bộ thẻ này: duyệt xong rồi chuyển.');
+
+  const swapped = await runTransaction(db, async transaction => {
+    const [source, target] = await Promise.all(ids.map(id => transaction.get(deckRef(id))));
+    if (!source.exists()) throw new Error('Không tìm thấy bộ thẻ để chuyển.');
+    const snapshots = [source, target].filter(snapshot => snapshot.exists());
+    // Đọc hết trước khi ghi (luật của transaction).
+    const histories = await Promise.all(snapshots.map(snapshot => transaction.get(historyRef(snapshot.id, Number(snapshot.data().version) || 0))));
+    const version = movedDeckVersion(...snapshots.map(snapshot => snapshot.data().version));
+    snapshots.forEach((snapshot, index) => {
+      if (histories[index].exists()) return;
+      const data = snapshot.data();
+      transaction.set(histories[index].ref, {
+        deckId: snapshot.id, version: Number(data.version) || 0, courseId: data.courseId, lecturerId: data.lecturerId, slug: data.slug, number: Number(data.number) || 0,
+        date: String(data.date || ''), title: String(data.title || ''), status: data.status === 'published' ? 'published' : 'draft',
+        cards: data.cards || [], savedBy: editor.uid, savedByName: String(editor.name || '').slice(0, 120), action: 'edit', savedAt: serverTimestamp()
+      });
+    });
+    const place = (snapshot, spot) => {
+      const data = snapshot.data();
+      const cards = (data.cards || []).map(normalizeCard);
+      const info = {
+        courseId: String(data.courseId), lecturerId: String(data.lecturerId), slug: String(spot.slug),
+        number: Number(data.number) || 0, date: String(data.date || ''), title: String(spot.title ?? data.title ?? '').slice(0, 300),
+        status: data.status === 'published' ? 'published' : 'draft', version
+      };
+      transaction.set(deckRef(spot.deckId), { ...info, cards, updatedAt: serverTimestamp(), updatedBy: editor.uid });
+      transaction.set(previewRef(spot.deckId), previewDoc(info, cards));
+      return { ...info, cards: cards.length, itemIds: deckItemIds(cards), updatedAt: new Date().toISOString() };
+    };
+    const decks = { [to.deckId]: place(source, to) };
+    if (target.exists()) decks[from.deckId] = place(target, from);
+    else {
+      transaction.delete(deckRef(from.deckId));
+      transaction.delete(previewRef(from.deckId));
+      decks[from.deckId] = deleteField();
+    }
+    transaction.set(indexRef(), { decks, updatedAt: serverTimestamp() }, { merge: true });
+    return target.exists();
+  });
+
+  // Tiến độ học và thẻ tự sửa của từng người đi theo bộ thẻ.
+  const group = progressGroupFor(from.courseId, from.lecturerId);
+  const users = await getDocs(collection(db, 'users'));
+  let moved = 0;
+  for (const user of users.docs) {
+    const progressRef = doc(db, 'users', user.id, 'ankiProgress', group);
+    const progress = await getDoc(progressRef);
+    const changes = swapEntries(progress.data()?.decks, from.slug, to.slug);
+    if (changes) {
+      const fields = Object.entries(changes).flatMap(([slug, value]) => [new FieldPath('decks', slug), value === undefined ? deleteField() : value]);
+      await updateDoc(progressRef, ...fields, 'updatedAt', serverTimestamp());
+      moved += 1;
+    }
+    const [sourceEdits, targetEdits] = await Promise.all(ids.map(id => getDoc(cardEditsRef(user.id, id))));
+    if (!sourceEdits.exists() && !targetEdits.exists()) continue;
+    await Promise.all([[to.deckId, sourceEdits], [from.deckId, targetEdits]].map(([id, snapshot]) => snapshot.exists()
+      ? setDoc(cardEditsRef(user.id, id), { ...snapshot.data(), updatedAt: serverTimestamp() })
+      : deleteDoc(cardEditsRef(user.id, id))));
+  }
+  swapStoredValue(`myhome-deck-obsidian:${from.deckId}`, `myhome-deck-obsidian:${to.deckId}`);
+  return { swapped, learners: moved };
+}
+
+function swapStoredValue(fromKey, toKey, storage = globalThis.localStorage) {
+  try {
+    const changes = swapEntries({ [fromKey]: storage.getItem(fromKey) ?? undefined, [toKey]: storage.getItem(toKey) ?? undefined }, fromKey, toKey);
+    Object.entries(changes || {}).forEach(([key, value]) => value === undefined ? storage.removeItem(key) : storage.setItem(key, value));
+  } catch { /* máy không có bộ nhớ trình duyệt thì bỏ qua */ }
 }
 
 // Mẫu thẻ dùng chung cho người soạn (Admin/Mod): shared/ankiTemplates { items: [...] }. Chưa có thì dùng mẫu có sẵn.

@@ -1,0 +1,30 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { movedDeckVersion, swapEntries } from '../src/modules/anki-cards.js';
+
+// Chuyển bộ thẻ sang bài trống: tiến độ ở slug cũ sang slug mới, slug cũ bị xoá.
+assert.deepEqual(swapEntries({ a: { x: 1 } }, 'a', 'b'), { b: { x: 1 }, a: undefined });
+// Đổi chỗ hai bộ: hai tiến độ đổi chỗ cho nhau.
+assert.deepEqual(swapEntries({ a: { x: 1 }, b: { y: 2 }, c: { z: 3 } }, 'a', 'b'), { b: { x: 1 }, a: { y: 2 } });
+// Người chưa học bộ nào trong hai bộ: không cần ghi gì.
+assert.equal(swapEntries({ c: {} }, 'a', 'b'), null);
+assert.equal(swapEntries(undefined, 'a', 'b'), null);
+// Chỉ học bộ ở bài đích (bài nguồn chưa từng học): tiến độ quay về bài nguồn.
+assert.deepEqual(swapEntries({ b: { y: 2 } }, 'a', 'b'), { b: undefined, a: { y: 2 } });
+
+// Phiên bản mới lớn hơn mọi bản cũ ở cả hai chỗ (máy còn nhớ bộ cũ phải tải lại).
+assert.equal(movedDeckVersion(3, 7), 8);
+assert.equal(movedDeckVersion(5), 6);
+assert.equal(movedDeckVersion(undefined, '2'), 3);
+
+// Khung soạn bộ thẻ có nút "Chuyển sang bài…" chỉ cho Admin; Thư viện truyền các bài cùng buổi.
+const editor = readFileSync(new URL('../src/modules/anki-editor.js', import.meta.url), 'utf8');
+assert.match(editor, /canDelete && moveTargets\.length && state\.cards\.length \? moveMenu\(\)/);
+assert.match(editor, /moveDeck\(/);
+const library = readFileSync(new URL('../src/modules/library.js', import.meta.url), 'utf8');
+assert.match(library, /moveTargets,/);
+// Còn đề xuất chưa duyệt thì không chuyển (mã đề xuất chứa mã bộ thẻ, không đổi được).
+const store = readFileSync(new URL('../src/modules/anki-store.js', import.meta.url), 'utf8');
+assert.match(store, /Còn đề xuất sửa thẻ chưa duyệt/);
+assert.match(store, /new FieldPath\('decks', slug\)/);
+console.log('PASS anki move deck');

@@ -885,7 +885,12 @@ export function mountLibrary(root, account) {
       const ankiEdit = event.target.closest('[data-anki-edit]');
       if (ankiEdit) {
         const data = ankiEdit.dataset;
+        // Các bài khác trong cùng buổi: Admin chuyển bộ thẻ sang đó khi đổi thứ tự bài.
+        const moveTargets = [...(ankiEdit.closest('.lecturer-session-lessons')?.querySelectorAll('[data-anki-edit]') || [])]
+          .filter(button => button !== ankiEdit)
+          .map(button => ({ deckId: button.dataset.ankiEdit, slug: button.dataset.ankiSlug, title: button.dataset.ankiTitle, cards: Number(ankiIndex[button.dataset.ankiEdit]?.cards) || 0 }));
         openAnkiEditor({
+          moveTargets,
           deckId: data.ankiEdit,
           meta: { courseId: data.ankiCourse, lecturerId: data.ankiLecturer, slug: data.ankiSlug, number: data.ankiNumber, date: data.ankiDate, title: data.ankiTitle, label: data.ankiLabel },
           legacyUrl: data.ankiLegacy, uid: account?.uid || '', name: account?.displayName || '', role: previewRole()

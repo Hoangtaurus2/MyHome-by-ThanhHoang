@@ -3,7 +3,7 @@
 // Mod chỉ ẩn thẻ (không xoá); Admin xoá được và xem/khôi phục Lịch sử bộ thẻ.
 import { CARD_TYPE_LABELS, CHOICE_LETTERS, MCQ_CHOICES, DEFAULT_TEMPLATES, TEMPLATE_GAP, applyTemplate, canDeleteAnki, cardPreview, cleanTemplates, deckItemIds, emptyCard, moveCard, normalizeCard, searchCards, templateFromCard, validateCard } from './anki-cards.js';
 import { icon } from '../components/icons.js';
-import { listDeckHistory, loadDeckForEdit, loadTemplates, restoreDeckVersion, saveDeck, saveTemplates, uploadImage } from './anki-store.js';
+import { listDeckHistory, loadDeckForEdit, loadTemplates, moveDeck, restoreDeckVersion, saveDeck, saveTemplates, uploadImage } from './anki-store.js';
 import { compressImage } from './anki-image.js';
 import { TYPE_SHORT, cardDetail, escapeText, hydrateImages, imageTag, occlusionStage } from './anki-view.js';
 import { attachRichFields, formatToolbar } from './anki-format.js';
@@ -69,12 +69,13 @@ function cardForm(card, selectedMask, menu = '', { saved = false, canDelete = fa
     ${formActions(card, saved, canDelete)}`;
 }
 
-export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', name = '', role = '', onClose = () => {} }) {
+//   moveTargets: các bài khác trong cùng buổi [{ deckId, slug, title, cards }] — Admin chuyển bộ thẻ sang bài đó.
+export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', name = '', role = '', moveTargets = [], onClose = () => {} }) {
   const editor = { uid, name };
   const canDelete = canDeleteAnki(role);
   const canSyncObsidian = canDelete && isTauriApp();
   document.querySelector('[data-anki-editor]')?.remove();
-  const state = { cards: [], status: 'draft', selected: '', draft: null, dirty: false, busy: false, mask: '', loaded: false, message: '', searching: false, query: '', templates: null, templateMenu: false, obsidianMenu: false };
+  const state = { cards: [], status: 'draft', selected: '', draft: null, dirty: false, busy: false, mask: '', loaded: false, message: '', searching: false, query: '', templates: null, templateMenu: false, obsidianMenu: false, moveMenu: false };
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor anki-editor" role="dialog" aria-modal="true" aria-labelledby="anki-editor-title" data-anki-editor><section class="anki-editor-panel"><p class="anki-loading">Đang mở bộ thẻ…</p></section></div>`);
   const root = document.body.lastElementChild;
   const panel = root.querySelector('.anki-editor-panel');
@@ -114,6 +115,26 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
       <li><button type="button" role="menuitem" data-anki-obsidian="pull"><strong>Lấy từ Obsidian → Anki</strong><span>Đọc file "3. Md → Anki" của bài, thay các thẻ lật trong bộ này. Bộ cũ vào Lịch sử.</span></button></li>
       <li><button type="button" role="menuitem" data-anki-obsidian="push"><strong>Đẩy từ Anki → Obsidian</strong><span>Ghi các thẻ lật đang có ở đây đè lên file "3. Md → Anki" trong Obsidian.</span></button></li>
     </ul>` : ''}</div>`;
+  // Chuyển bộ thẻ sang bài khác trong buổi (Admin): dùng khi đổi thứ tự bài, để bộ thẻ đi theo đúng bài.
+  const moveMenu = () => `<div class="lesson-mode anki-obsidian"><button type="button" class="outline-btn" data-anki-move-toggle aria-haspopup="menu" aria-expanded="${state.moveMenu}"${state.busy || state.dirty ? ' disabled' : ''}>Chuyển sang bài… ▾</button>${state.moveMenu ? `<ul class="lesson-mode-list anki-obsidian-list" role="menu">
+      ${moveTargets.map((spot, index) => `<li><button type="button" role="menuitem" data-anki-move="${index}"><strong>${escapeText(spot.title || 'Chưa có tên bài')}</strong><span>${spot.cards ? `Đã có bộ ${spot.cards} thẻ: hai bộ đổi chỗ cho nhau.` : 'Chưa có bộ thẻ: chuyển bộ này sang.'}</span></button></li>`).join('')}
+    </ul>` : ''}</div>`;
+  const moveTo = async spot => {
+    const here = meta.title || 'bài này';
+    const question = spot.cards
+      ? `Đổi chỗ bộ thẻ của "${here}" với bộ ${spot.cards} thẻ của "${spot.title}"? Tiến độ học của mọi người đi theo bộ thẻ.`
+      : `Chuyển bộ thẻ này từ "${here}" sang "${spot.title}"? Tiến độ học của mọi người đi theo bộ thẻ.`;
+    if (!(await askConfirm(question, { ok: spot.cards ? 'Đổi chỗ' : 'Chuyển' }))) return;
+    state.busy = true; draw(); setStatus('Đang chuyển bộ thẻ…');
+    try {
+      const result = await moveDeck({ deckId, slug: meta.slug, title: meta.title, courseId: meta.courseId, lecturerId: meta.lecturerId }, spot, editor);
+      state.busy = false; state.dirty = false;
+      await close();
+      return result;
+    } catch (error) {
+      state.busy = false; draw(); setStatus(''); setError(`Không chuyển được bộ thẻ: ${error?.message || error}`);
+    }
+  };
   const syncObsidian = async direction => {
     const file = deckFile(deckId);
     if (!file) { setStatus('Chưa biết file Obsidian của bộ này: mở Soạn bài (cây đũa) của bài một lần rồi thử lại.'); return; }
@@ -162,6 +183,7 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
         <span>${count} thẻ${hiddenCount ? ` (+${hiddenCount} ẩn)` : ''} · ${items} câu hỏi${legacyUrl ? ` · <a href="${escapeText(legacyUrl)}" target="_blank" rel="noopener noreferrer">File Anki gốc</a>` : ''}</span>
         <span class="anki-message" data-anki-message role="status">${escapeText(state.message)}</span>
         ${canDelete ? '<button type="button" class="outline-btn" data-anki-history>Lịch sử</button>' : ''}
+        ${canDelete && moveTargets.length && state.cards.length ? moveMenu() : ''}
         ${canSyncObsidian ? obsidianSync() : ''}
         ${published && !canDelete ? '' : `<button type="button" class="${published ? 'outline-btn' : 'primary-btn'}" data-anki-publish${state.busy ? ' disabled' : ''}>${published ? 'Ẩn khỏi Member' : 'Đăng cho Member'}</button>`}
       </footer>`;
@@ -435,7 +457,10 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
     const maskRow = target.closest('[data-mask-row]');
     if (maskRow && !target.closest('button')) { state.mask = maskRow.dataset.maskRow; panel.querySelectorAll('.occ-mask').forEach(item => item.classList.toggle('is-selected', item.dataset.maskId === state.mask)); panel.querySelectorAll('[data-mask-row]').forEach(item => item.classList.toggle('is-selected', item === maskRow)); return; }
     if (target.closest('[data-anki-history]')) return openHistory();
-    if (target.closest('[data-anki-obsidian-toggle]')) { readForm(); state.obsidianMenu = !state.obsidianMenu; draw(); return; }
+    if (target.closest('[data-anki-move-toggle]')) { readForm(); state.moveMenu = !state.moveMenu; state.obsidianMenu = false; draw(); return; }
+    const move = target.closest('[data-anki-move]');
+    if (move) { state.moveMenu = false; draw(); await moveTo(moveTargets[Number(move.dataset.ankiMove)]); return; }
+    if (target.closest('[data-anki-obsidian-toggle]')) { readForm(); state.obsidianMenu = !state.obsidianMenu; state.moveMenu = false; draw(); return; }
     const sync = target.closest('[data-anki-obsidian]');
     if (sync) {
       readForm(); state.obsidianMenu = false; draw();

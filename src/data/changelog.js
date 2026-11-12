@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.65',
+    date: '2026-11-12',
+    title: 'Chuyển bộ thẻ sang bài khác',
+    status: 'local',
+    changes: {
+      added: ['Khung soạn bộ thẻ (Admin): nút "Chuyển sang bài…" đưa bộ thẻ sang bài khác trong cùng buổi; bài đích đã có bộ thẻ thì hai bộ đổi chỗ. Tiến độ học và thẻ tự sửa của mọi người đi theo bộ thẻ. Dùng khi chèn bài mới hoặc đổi thứ tự bài làm bộ thẻ bị lệch dòng.']
+    },
+  },
+  {
     version: '0.5.64',
     date: '2026-11-12',
     title: 'Bỏ bản Dev',

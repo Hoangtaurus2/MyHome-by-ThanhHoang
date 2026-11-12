@@ -46,6 +46,17 @@ export function newId(length = 10) {
 export const deckIdFor = (courseId, lecturerId, slug) => `${courseId}__${lecturerId}__${slug}`;
 export const progressGroupFor = (courseId, lecturerId) => `${courseId}__${lecturerId}`;
 
+// Chuyển bộ thẻ sang bài khác trong buổi (bài đích có bộ thẻ thì hai bộ đổi chỗ).
+//   Đổi chỗ hai mục theo khoá (slug trong tiến độ học): trả về { khoá: giá trị | undefined = xoá }, không có gì thì null.
+export function swapEntries(map, fromKey, toKey) {
+  const from = map?.[fromKey];
+  const to = map?.[toKey];
+  if (from === undefined && to === undefined) return null;
+  return { [toKey]: from, [fromKey]: to };
+}
+// Phiên bản sau khi chuyển: lớn hơn mọi bản cũ ở cả hai chỗ, để máy nào còn nhớ bộ thẻ cũ ở chỗ đó cũng phải tải lại.
+export const movedDeckVersion = (...versions) => Math.max(0, ...versions.map(value => Number(value) || 0)) + 1;
+
 export function emptyCard(type = 'flip') {
   const id = newId();
   if (type === 'mcq') return { id, type, question: '', choices: Array(MCQ_CHOICES).fill(''), correct: 0, explanation: '', image: '', keepOrder: false };
