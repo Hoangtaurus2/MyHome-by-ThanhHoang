@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.63',
     date: '2026-11-12',
     title: 'Kho Obsidian ở chỗ mới',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: ['App Mac: kho Obsidian mặc định chuyển sang thư mục "Data myhome" trên Google Drive (trước là Code/drive-data).']
     },
