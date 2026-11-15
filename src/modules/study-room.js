@@ -37,6 +37,12 @@ const anki = {
 
 const deckNodeId = deckId => `deck-${deckId}`;
 const deckLabel = meta => `Buổi ${meta.number || '?'}${meta.title ? `. ${meta.title.split('\n')[0]}` : ''}`;
+// Giảng viên chỉ có một buổi mà buổi đó chia nhiều bài (ví dụ thầy Phương: Practice Test 1–4) thì chỉ ghi tên bài, bỏ "Buổi N.".
+const treeDeckLabel = (meta, singleSession) => singleSession && meta.title ? meta.title.split('\n')[0] : deckLabel(meta);
+// Thứ tự bộ thẻ: ngày, số buổi, rồi giờ + thứ tự bài trong buổi theo slug ("20261115-0800" < "-b2" < "-b3" … "-b10").
+const compareDecks = ([idA, a], [idB, b]) => String(a.date).localeCompare(String(b.date))
+  || (a.number || 0) - (b.number || 0)
+  || String(a.slug || idA).localeCompare(String(b.slug || idB), 'en', { numeric: true });
 
 // Khung bộ thẻ theo lịch học: Trường › Học kỳ (đã học + đang học, tính theo ngày bắt đầu học kỳ) › Học phần › Giảng viên › Buổi.
 // Học kỳ sắp tới chỉ hiện khi đã có bộ thẻ.
@@ -66,7 +72,18 @@ export function buildStudyTree(profiles = {}, decks = {}, { showDrafts = false }
     .filter(semester => semester.status === 'done' || semester.status === 'current' || semester.courses.some(course => courseIdsWithDecks.has(course.id)))
     .forEach(addSemester);
   // Bộ thẻ của từng buổi nằm dưới giảng viên.
-  visible.sort(([, a], [, b]) => String(a.date).localeCompare(String(b.date)) || (a.number || 0) - (b.number || 0));
+  visible.sort(compareDecks);
+  const sessionsOf = {};
+  for (const [, meta] of visible) {
+    const key = `${meta.courseId}|${meta.lecturerId}`;
+    const sessions = sessionsOf[key] || (sessionsOf[key] = { keys: new Set(), decks: 0 });
+    sessions.keys.add(`${meta.date}|${meta.number}`);
+    sessions.decks += 1;
+  }
+  const singleSession = meta => {
+    const sessions = sessionsOf[`${meta.courseId}|${meta.lecturerId}`];
+    return sessions.keys.size === 1 && sessions.decks > 1;
+  };
   for (const [deckId, meta] of visible) {
     const lecturerNode = `lecturer-${meta.courseId}-${meta.lecturerId}`;
     if (!tree.some(node => node.id === lecturerNode)) {
@@ -77,7 +94,7 @@ export function buildStudyTree(profiles = {}, decks = {}, { showDrafts = false }
     // Chèn ngay sau giảng viên và các buổi trước đó để cây giữ đúng thứ tự.
     let position = tree.findIndex(node => node.id === lecturerNode) + 1;
     while (position < tree.length && tree[position].parentId === lecturerNode) position += 1;
-    tree.splice(position, 0, { id: deckNodeId(deckId), deckId, name: `${deckLabel(meta)}${meta.status === 'published' ? '' : ' · nháp'}`, level: 4, parentId: lecturerNode, ...zeroCounts });
+    tree.splice(position, 0, { id: deckNodeId(deckId), deckId, name: `${treeDeckLabel(meta, singleSession(meta))}${meta.status === 'published' ? '' : ' · nháp'}`, level: 4, parentId: lecturerNode, ...zeroCounts });
   }
   return tree;
 }

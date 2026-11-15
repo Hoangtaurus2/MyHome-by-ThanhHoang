@@ -8,7 +8,9 @@ export const CHANGELOG = [
     title: 'Chuyển bộ thẻ sang bài khác',
     status: 'local',
     changes: {
-      added: ['Khung soạn bộ thẻ (Admin): nút "Chuyển sang bài…" đưa bộ thẻ sang bài khác trong cùng buổi; bài đích đã có bộ thẻ thì hai bộ đổi chỗ. Tiến độ học và thẻ tự sửa của mọi người đi theo bộ thẻ. Dùng khi chèn bài mới hoặc đổi thứ tự bài làm bộ thẻ bị lệch dòng.']
+      added: ['Khung soạn bộ thẻ (Admin): nút "Chuyển sang bài…" đưa bộ thẻ sang bài khác trong cùng buổi; bài đích đã có bộ thẻ thì hai bộ đổi chỗ. Tiến độ học và thẻ tự sửa của mọi người đi theo bộ thẻ. Dùng khi chèn bài mới hoặc đổi thứ tự bài làm bộ thẻ bị lệch dòng.'],
+      fixed: ['Phòng học: các bộ thẻ cùng một buổi xếp đúng thứ tự bài (bài 1, 2, 3, 4…) thay vì lộn xộn.'],
+      improved: ['Phòng học: giảng viên chỉ có một buổi chia nhiều bài (ví dụ thầy Phương — Practice Test 1–4) thì chỉ ghi tên bài, không ghi "Buổi 1." phía trước.']
     },
   },
   {
