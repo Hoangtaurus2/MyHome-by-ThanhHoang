@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { restoreBlanks, splitSentences, cardCopyText, cardSpeechText, cardToolButtons, isVietnamese, speechChunks, translateCard, translateTarget, translatableFields, ttsUrl } from '../src/modules/card-tools.js';
+import { chunkText, clearGoogleBlock, googleBlockedUntil, myMemoryWait, waitText, restoreBlanks, splitSentences, cardCopyText, cardSpeechText, cardToolButtons, isVietnamese, speechChunks, translateCard, translateTarget, translatableFields, ttsUrl } from '../src/modules/card-tools.js';
 
 // Ba nút đứng trước logo AI.
 const html = cardToolButtons();
@@ -56,7 +56,46 @@ const merging = async url => { n += 1; const q = decodeURIComponent(new URL(url)
 const merged = await translateCard({ type: 'mcq', question: 'Q', choices: ['a', 'b', '', '', ''], correct: 0 }, { fetcher: merging });
 assert.equal(n, 4);
 assert.deepEqual(merged.choices, { 0: 'a', 1: 'b' });
-await assert.rejects(translateCard(flipCard, { fetcher: async () => ({ ok: false, status: 429 }) }), /429/);
+await assert.rejects(translateCard(flipCard, { fetcher: async () => ({ ok: false, status: 500 }), useCache: false }), /500/);
+
+// Google tạm chặn ("Load failed" trên WebKit = fetch ném lỗi) thì dự phòng MyMemory, và nghỉ gọi Google 10 phút.
+const store = new Map();
+const storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) };
+let clock = 1_000_000;
+const seen = [];
+const blockedGoogle = async url => {
+  seen.push(url);
+  if (url.includes('googleapis')) throw new TypeError('Load failed');
+  const q = new URL(url).searchParams.get('q');
+  return { ok: true, status: 200, json: async () => ({ responseStatus: 200, responseData: { translatedText: `<${q}>` } }) };
+};
+const fallback = await translateCard({ type: 'flip', front: 'One. Two.', back: 'x' }, { fetcher: blockedGoogle, storage, now: () => clock, useCache: false });
+assert.equal(fallback.provider, 'mymemory');
+assert.equal(fallback.front, '<One.> <Two.>');
+assert.equal(googleBlockedUntil(storage), clock + 10 * 60 * 1000);
+assert.ok(seen.every(url => !url.includes('googleapis') || seen.indexOf(url) === 0), 'chỉ thử Google một lần');
+seen.length = 0;
+await translateCard({ type: 'flip', front: 'Three.', back: 'y' }, { fetcher: blockedGoogle, storage, now: () => clock + 60_000, useCache: false });
+assert.ok(seen.every(url => !url.includes('googleapis')), 'đang nghỉ thì không gọi Google');
+// MyMemory cũng hết lượt: báo rõ cả hai và giờ mở lại.
+const quota = async url => url.includes('googleapis') ? { ok: false, status: 429 } : { ok: true, status: 200, json: async () => ({ responseStatus: 429, responseDetails: 'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY. NEXT AVAILABLE IN  10 HOURS 22 MINUTES 05 SECONDS', responseData: { translatedText: 'MYMEMORY WARNING' } }) };
+await assert.rejects(translateCard(flipCard, { fetcher: quota, storage, now: () => clock, forceGoogle: true, useCache: false }), error => {
+  assert.match(error.message, /Google Dịch đang tạm chặn.*10 phút/);
+  assert.match(error.message, /MyMemory.*hết 5\.000 ký tự.*10 giờ 23 phút/);
+  return true;
+});
+clearGoogleBlock(storage);
+assert.equal(googleBlockedUntil(storage), 0);
+assert.equal(myMemoryWait('NEXT AVAILABLE IN  1 HOURS 02 MINUTES 05 SECONDS'), 3_725_000);
+assert.equal(waitText(45_000), '45 giây');
+assert.equal(waitText(125 * 60_000), '2 giờ 5 phút');
+assert.ok(chunkText('word '.repeat(300)).every(part => new TextEncoder().encode(part).length <= 450));
+// Bản dịch đã có thì mở lại thẻ không gọi lại.
+let hits = 0;
+const counting = async url => { hits += 1; return fake(url); };
+await translateCard({ type: 'flip', front: 'Cache me.', back: 'z' }, { fetcher: counting, storage });
+await translateCard({ type: 'flip', front: 'Cache me.', back: 'z' }, { fetcher: counting, storage });
+assert.equal(hits, 1);
 
 // Tách câu: chỉ tách sau dấu kết câu + chữ hoa/số; viết tắt trong câu thường giữ nguyên.
 assert.deepEqual(splitSentences('Cloze: "In 1903, they flew. Before this, people ___ machines."'), ['Cloze: "In 1903, they flew.', 'Before this, people ___ machines."']);

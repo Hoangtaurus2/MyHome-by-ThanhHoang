@@ -783,6 +783,14 @@ export function mountStudyRoom(root, account) {
     requestGuide(payload).then(text => { Object.assign(guide, { text, loading: false }); }, error => { Object.assign(guide, { error: guideErrorMessage(error), loading: false }); })
       .then(() => { if (anki.session === session && session.current === current && guide.open) rerender(); });
   };
+  // Dịch thẻ: Google Dịch, Google tạm chặn thì dự phòng MyMemory (card-tools.js). force: anh bấm Thử lại thì hỏi lại Google ngay.
+  const loadTranslation = (session, current, { force = false } = {}) => {
+    const guide = current.guide = current.guide || {};
+    Object.assign(guide, { translating: true, translateError: '', translation: null });
+    if (force) rerender();
+    translateCard(current.resolved.card, { forceGoogle: force }).then(result => { guide.translation = result; }, error => { console.warn('Dịch thẻ', error); guide.translateError = error?.name === 'TranslateError' ? error.message : `Chưa dịch được (${error?.message || error}).`; })
+      .then(() => { guide.translating = false; if (anki.session === session && session.current === current && guide.open) rerender(); });
+  };
   // Nút Dịch (mọi vai, Google) và nút Hướng dẫn (Member+, Gemini) dùng chung một khung nổi; bấm lại nút đang bật thì tắt phần đó.
   const toggleGuidePart = (session, current, part) => {
     if (part === 'guide' && !canUseGeminiKey(session.role)) return;
@@ -792,11 +800,7 @@ export function mountStudyRoom(root, account) {
     else { guide[flag] = true; guide.min = false; }
     guide.open = Boolean(guide.showTranslate || guide.showGuide);
     rerender();
-    if (guide.showTranslate && !guide.translation && !guide.translating) {
-      guide.translating = true;
-      translateCard(current.resolved.card).then(result => { guide.translation = result; }, error => { guide.translateError = `Chưa dịch được (${error.message || error}).`; })
-        .then(() => { guide.translating = false; if (anki.session === session && session.current === current && guide.open) rerender(); });
-    }
+    if (guide.showTranslate && !guide.translation && !guide.translating) loadTranslation(session, current);
     // Đã có hướng dẫn cho đúng trạng thái lật thì dùng lại, không hỏi Gemini nữa.
     // Gợi ý từng lựa chọn trắc nghiệm (Gemini, khoá riêng): chỉ Member, Mod, Admin; lỗi thì bỏ qua, bản dịch vẫn hiện.
     const hintPayload = guide.showTranslate && canUseGeminiKey(session.role) ? hintsContent(current) : null;
@@ -880,6 +884,7 @@ export function mountStudyRoom(root, account) {
     if (target.closest('[data-guide-home]')) { resetGuidePos(); rerender(); return; }
     if (target.closest('[data-guide-min]') && anki.session?.current?.guide) { anki.session.current.guide.min = !anki.session.current.guide.min; rerender(); return; }
     if (target.closest('[data-guide-retry]') && anki.session?.current?.guide) return loadGuide(anki.session, anki.session.current);
+    if (target.closest('[data-translate-retry]') && anki.session?.current?.guide) return loadTranslation(anki.session, anki.session.current, { force: true });
     if (target.closest('[data-gemini-open]')) { import('./gemini-key.js').then(({ openGeminiKeyDialog }) => openGeminiKeyDialog()); return; }
     if (target.closest('[data-guide-dialog]')) return;
     const tool = target.closest('[data-card-tool]');

@@ -3,6 +3,16 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.67',
+    date: '2026-11-16',
+    title: 'Nút Dịch không còn báo Load failed',
+    status: 'production',
+    changes: {
+      fixed: ['Phòng học › Dịch: Google Dịch miễn phí chặn tạm khi gọi nhiều (app Mac chỉ báo "Load failed"). Giờ tự chuyển sang dịch dự phòng MyMemory (5.000 ký tự/ngày), nghỉ gọi Google 10 phút rồi thử lại; khung ghi rõ đang dùng dự phòng.'],
+      improved: ['Phòng học › Dịch: báo lỗi rõ ràng (Google tạm chặn, MyMemory hết lượt, mở lại sau bao lâu) và có nút Thử lại; bản dịch đã có được nhớ lại nên mở lại thẻ không gọi Google nữa; không còn gọi dồn nhiều lần cùng lúc.']
+    },
+  },
+  {
     version: '0.5.66',
     date: '2026-11-16',
     title: 'Copy, Dịch, Đọc ở Phòng học',

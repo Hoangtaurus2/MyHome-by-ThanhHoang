@@ -159,7 +159,11 @@ export function guideDialog(current) {
   const guide = current.guide || {};
   const translation = guide.translation
     ? translationBlock(current, guide.translation)
-    : `<p class="guide-wait">${escapeText(guide.translateError || 'Đang dịch…')}</p>`;
+    : guide.translateError
+      ? `<p class="guide-wait is-error">${escapeText(guide.translateError)}</p><div class="guide-actions"><button type="button" class="outline-btn" data-translate-retry>Thử lại</button></div>`
+      : '<p class="guide-wait">Đang dịch…</p>';
+  // Google Dịch tạm chặn nên đã dịch bằng MyMemory: ghi rõ để anh biết bản dịch có thể khác thường ngày.
+  const provider = guide.translation?.provider === 'mymemory' ? ' · dự phòng MyMemory (Google Dịch đang tạm chặn)' : '';
   const body = guide.text
     ? `<div class="guide-text">${richText(guide.text)}</div>`
     : guide.error
@@ -169,7 +173,7 @@ export function guideDialog(current) {
   const title = both ? 'Dịch và hướng dẫn' : guide.showGuide ? 'Hướng dẫn làm bài' : 'Dịch';
   const pos = currentGuidePos();
   const sections = [
-    guide.showTranslate ? `${both ? `<h3>Bản dịch${guide.translation ? ` <small>${guide.translation.target === 'en' ? 'tiếng Anh' : 'tiếng Việt'}</small>` : ''}</h3>` : `<p class="guide-note">${guide.translation ? `Bản dịch ${guide.translation.target === 'en' ? 'tiếng Anh' : 'tiếng Việt'}` : ''}</p>`}
+    guide.showTranslate ? `${both ? `<h3>Bản dịch${guide.translation ? ` <small>${guide.translation.target === 'en' ? 'tiếng Anh' : 'tiếng Việt'}${provider}</small>` : ''}</h3>` : `<p class="guide-note">${guide.translation ? `Bản dịch ${guide.translation.target === 'en' ? 'tiếng Anh' : 'tiếng Việt'}${provider}` : ''}</p>`}
         <div class="guide-translation">${translation}</div>` : '',
     guide.showGuide ? `${both ? '<h3>Hướng dẫn làm bài' : '<p class="guide-note">'}${current.revealed ? '' : ` <small>chưa lật thẻ nên không nêu đáp án</small>`}${both ? '</h3>' : '</p>'}
         ${body}` : ''

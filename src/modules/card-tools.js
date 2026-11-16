@@ -94,13 +94,122 @@ export const translateTarget = fields => {
   return isVietnamese(main || Object.values(fields).join('\n')) ? 'en' : 'vi';
 };
 
-// Google Dịch bản miễn phí (không cần khoá). Dịch từng dòng để giữ xuống dòng, thụt lề và gạch đầu dòng.
+// ---- Dịch: Google Dịch miễn phí trước, Google tạm chặn thì dự phòng MyMemory ----
+// Google Dịch bản miễn phí (translate.googleapis.com, client=gtx) là cổng KHÔNG chính thức, không công bố hạn mức.
+// Gọi dồn dập thì Google chặn tạm theo địa chỉ IP: trả 429 hoặc chuyển sang trang kiểm tra google.com/sorry.
+// Trang đó không có CORS nên WebKit (app Mac, Safari) chỉ báo "Load failed", Chrome báo "Failed to fetch" (đo 2026-11-16).
+// Thường mở lại sau vài phút đến khoảng một giờ. Trong lúc đó em nghỉ gọi Google GOOGLE_COOLDOWN và dịch bằng MyMemory.
+// MyMemory (api.mymemory.translated.net) là API công khai có CORS: không khoá thì 5.000 ký tự/ngày theo IP, mỗi lần ≤ 500 byte.
 const ENDPOINT = 'https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=auto';
+const MYMEMORY = 'https://api.mymemory.translated.net/get';
+const GOOGLE_COOLDOWN = 10 * 60 * 1000;
+const BLOCK_KEY = 'myhome.googleTranslateBlockedUntil';
+const CACHE_KEY = 'myhome.translateCache';
+const CACHE_SIZE = 200;
+
+export class TranslateError extends Error {
+  constructor(message, { kind = 'error', retryAt = 0, status = 0 } = {}) {
+    super(message);
+    Object.assign(this, { name: 'TranslateError', kind, retryAt, status });
+  }
+}
+
+const safeStorage = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+let memoryBlockedUntil = 0;
+export function googleBlockedUntil(storage = safeStorage()) {
+  let saved = 0;
+  try { saved = Number(storage?.getItem(BLOCK_KEY)) || 0; } catch { /* không đọc được */ }
+  return Math.max(saved, memoryBlockedUntil);
+}
+function markGoogleBlocked(storage, now) {
+  memoryBlockedUntil = now + GOOGLE_COOLDOWN;
+  try { storage?.setItem(BLOCK_KEY, String(memoryBlockedUntil)); } catch { /* bỏ qua */ }
+}
+export function clearGoogleBlock(storage = safeStorage()) {
+  memoryBlockedUntil = 0;
+  try { storage?.removeItem(BLOCK_KEY); } catch { /* bỏ qua */ }
+}
+
+// "N giây" / "N phút" / "N giờ M phút".
+export function waitText(ms) {
+  const seconds = Math.max(1, Math.ceil(ms / 1000));
+  if (seconds < 60) return `${seconds} giây`;
+  const minutes = Math.ceil(seconds / 60);
+  if (minutes < 60) return `${minutes} phút`;
+  const hours = Math.floor(minutes / 60);
+  return minutes % 60 ? `${hours} giờ ${minutes % 60} phút` : `${hours} giờ`;
+}
+
 async function googleTranslate(text, target, fetcher) {
-  const response = await fetcher(`${ENDPOINT}&tl=${target}&q=${encodeURIComponent(text)}`);
-  if (!response.ok) throw new Error(`Google Dịch trả lỗi ${response.status}`);
-  const data = await response.json();
+  let response;
+  try { response = await fetcher(`${ENDPOINT}&tl=${target}&q=${encodeURIComponent(text)}`); }
+  catch (error) { throw new TranslateError(`Google Dịch không trả lời (${error?.message || error})`, { kind: 'blocked' }); }
+  if ([403, 429, 503].includes(response.status)) throw new TranslateError(`Google Dịch báo ${response.status}`, { kind: 'blocked', status: response.status });
+  if (!response.ok) throw new TranslateError(`Google Dịch trả lỗi ${response.status}`, { status: response.status });
+  let data;
+  try { data = await response.json(); } catch { throw new TranslateError('Google Dịch trả về trang lạ', { kind: 'blocked' }); }
   return (data?.[0] || []).map(part => part?.[0] || '').join('');
+}
+
+// Cắt chữ dài thành các đoạn ≤ 450 byte ở khoảng trắng (MyMemory nhận tối đa 500 byte mỗi lần).
+const byteLength = text => new TextEncoder().encode(text).length;
+export function chunkText(text, limit = 450) {
+  if (byteLength(text) <= limit) return [text];
+  const chunks = [];
+  let currentChunk = '';
+  for (const word of String(text).split(/(\s+)/)) {
+    if (currentChunk && byteLength(currentChunk + word) > limit) { chunks.push(currentChunk.trim()); currentChunk = ''; }
+    currentChunk += word;
+  }
+  if (currentChunk.trim()) chunks.push(currentChunk.trim());
+  return chunks;
+}
+const decodeEntities = text => String(text).replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code))).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+// "NEXT AVAILABLE IN  10 HOURS 22 MINUTES 05 SECONDS" → số mili giây.
+export function myMemoryWait(details) {
+  const text = String(details || '').toUpperCase();
+  const read = unit => Number(text.match(new RegExp(`(\\d+)\\s*${unit}`))?.[1] || 0);
+  return ((read('HOUR') * 60 + read('MINUTE')) * 60 + read('SECOND')) * 1000;
+}
+
+async function myMemoryTranslate(text, target, fetcher, now) {
+  const source = isVietnamese(text) ? 'vi' : 'en';
+  if (source === target) return text;
+  const out = [];
+  for (const chunk of chunkText(text)) {
+    let response;
+    try { response = await fetcher(`${MYMEMORY}?langpair=${source}%7C${target}&q=${encodeURIComponent(chunk)}`); }
+    catch (error) { throw new TranslateError(`MyMemory không trả lời (${error?.message || error})`); }
+    let data = null;
+    try { data = await response.json(); } catch { /* trả về trang lạ */ }
+    const status = Number(data?.responseStatus || response.status);
+    const translated = data?.responseData?.translatedText || '';
+    if (status === 429 || /MYMEMORY WARNING/i.test(translated)) {
+      const wait = myMemoryWait(data?.responseDetails || translated);
+      throw new TranslateError('MyMemory đã hết 5.000 ký tự miễn phí hôm nay', { kind: 'quota', retryAt: wait ? now + wait : 0, status: 429 });
+    }
+    if (!response.ok || status !== 200 || !translated) throw new TranslateError(`MyMemory trả lỗi ${status || response.status}`, { status });
+    out.push(decodeEntities(translated));
+  }
+  return out.join(' ');
+}
+
+// Lưu bản dịch đã có (theo nội dung thẻ) để mở lại thẻ không phải gọi lại.
+const memoryCache = new Map();
+const cacheKey = (fields, target) => `${target}|${JSON.stringify(fields)}`;
+function cacheGet(key, storage) {
+  if (memoryCache.has(key)) return memoryCache.get(key);
+  try { const saved = JSON.parse(storage?.getItem(CACHE_KEY) || '{}')[key]; if (saved) memoryCache.set(key, saved); return saved; } catch { return undefined; }
+}
+function cachePut(key, value, storage) {
+  memoryCache.set(key, value);
+  try {
+    const saved = JSON.parse(storage?.getItem(CACHE_KEY) || '{}');
+    saved[key] = value;
+    const keys = Object.keys(saved);
+    keys.slice(0, Math.max(0, keys.length - CACHE_SIZE)).forEach(old => delete saved[old]);
+    storage?.setItem(CACHE_KEY, JSON.stringify(saved));
+  } catch { /* hết chỗ hoặc bị chặn thì chỉ nhớ trong phiên */ }
 }
 
 // Tách phần đầu dòng (thụt lề, "- ", "→ ", "1. ", "a) ") để giữ nguyên, chỉ dịch phần chữ.
@@ -117,42 +226,84 @@ export function splitSentences(text) {
 export const protectBlanks = text => String(text).replace(/_{2,}/g, '[___]');
 export const restoreBlanks = text => String(text).replace(/[[(]\s*_+\s*[\])]/g, '___');
 
+// Google: câu tiếng Việt một lần gọi, câu còn lại một lần gọi. Gộp chung thì Google có khi nhận cả khối là
+// tiếng Việt (vd giải thích tiếng Việt dài hơn câu hỏi tiếng Anh) và trả nguyên văn, không dịch.
+// Google gộp/tách câu khác đi thì dịch lần lượt từng câu (không gọi dồn cùng lúc, dễ bị chặn).
+async function translateWithGoogle(pieces, target, fetcher) {
+  const translated = [];
+  const groups = [[], []];
+  pieces.forEach((piece, index) => groups[isVietnamese(piece) ? 1 : 0].push(index));
+  for (const group of groups.filter(item => item.length)) {
+    const list = group.map(index => pieces[index]);
+    let out = (await googleTranslate(list.join(SEPARATOR), target, fetcher)).split(SEPARATOR);
+    if (out.length !== list.length) {
+      out = [];
+      for (const piece of list) out.push(await googleTranslate(piece, target, fetcher));
+    }
+    group.forEach((index, position) => { translated[index] = out[position]; });
+  }
+  return translated;
+}
+async function translateWithMyMemory(pieces, target, fetcher, now) {
+  const translated = [];
+  for (const [index, piece] of pieces.entries()) translated[index] = await myMemoryTranslate(piece, target, fetcher, now);
+  return translated;
+}
+
+// Câu báo lỗi cuối cùng cho anh (cả hai cách đều không dịch được).
+export function translateErrorMessage(error, { now = Date.now(), storage = safeStorage() } = {}) {
+  const blocked = googleBlockedUntil(storage);
+  const google = blocked > now
+    ? `Google Dịch đang tạm chặn máy này vì gọi nhiều (thường mở lại sau vài phút đến khoảng một giờ, em thử lại Google sau ${waitText(blocked - now)})`
+    : 'Google Dịch không trả lời';
+  if (error?.kind === 'quota') return `${google}; dịch dự phòng MyMemory cũng đã hết 5.000 ký tự miễn phí hôm nay${error.retryAt > now ? `, mở lại sau ${waitText(error.retryAt - now)}` : ''}.`;
+  return `${google}; dịch dự phòng cũng chưa được (${error?.message || error}).`;
+}
+
 // Dịch cả thẻ: mỗi câu dịch riêng để câu gốc và câu dịch khớp nhau (pairs), vẫn giữ thụt lề, đầu dòng và dòng trống.
 // result[key]: chữ dịch đủ (dòng nào ra dòng đó); result.pairs[key]: [{ head, sentences: [{ src, dst }] }] theo từng dòng (dòng trống: null).
-export async function translateCard(card, { fetcher = (...args) => fetch(...args) } = {}) {
+// result.provider: 'google' | 'mymemory'. forceGoogle: bỏ qua thời gian nghỉ (anh bấm Thử lại).
+export async function translateCard(card, { fetcher = (...args) => fetch(...args), storage = safeStorage(), now = () => Date.now(), forceGoogle = false, useCache = true } = {}) {
   const fields = translatableFields(card);
   const target = translateTarget(fields);
+  const key = cacheKey(fields, target);
+  const cached = useCache ? cacheGet(key, storage) : undefined;
+  if (cached) return cached;
   const entries = Object.entries(fields);
-  // Gom mọi câu của cả thẻ vào một lần gọi (ít lượt, nhanh).
+  // Gom mọi câu của cả thẻ để gọi ít lần nhất.
   const pieces = [];
-  const layout = entries.map(([key, value]) => ({
-    key,
+  const layout = entries.map(([field, value]) => ({
+    key: field,
     lines: String(value).split('\n').map(line => {
       const [, head, body] = line.match(LINE_HEAD);
       if (!body.trim()) return { blank: line };
       return { head, sentences: splitSentences(body).map(src => { pieces.push(protectBlanks(src)); return { src, index: pieces.length - 1 }; }) };
     })
   }));
-  // Gom theo ngôn ngữ: câu tiếng Việt một lần gọi, câu còn lại một lần gọi. Gộp chung thì Google có khi nhận cả khối là
-  // tiếng Việt (vd giải thích tiếng Việt dài hơn câu hỏi tiếng Anh) và trả nguyên văn, không dịch.
-  const translated = [];
-  const groups = [[], []];
-  pieces.forEach((piece, index) => groups[isVietnamese(piece) ? 1 : 0].push(index));
-  await Promise.all(groups.filter(group => group.length).map(async group => {
-    const list = group.map(index => pieces[index]);
-    let out = (await googleTranslate(list.join(SEPARATOR), target, fetcher)).split(SEPARATOR);
-    // Google gộp/tách câu khác đi thì dịch từng câu một cho chắc.
-    if (out.length !== list.length) out = await Promise.all(list.map(piece => googleTranslate(piece, target, fetcher)));
-    group.forEach((index, position) => { translated[index] = out[position]; });
-  }));
-  const result = { target, choices: {}, pairs: {} };
-  for (const { key, lines } of layout) {
+  let translated;
+  let provider = 'google';
+  let googleError = null;
+  if (forceGoogle || googleBlockedUntil(storage) <= now()) {
+    try { translated = await translateWithGoogle(pieces, target, fetcher); clearGoogleBlock(storage); }
+    catch (error) {
+      googleError = error;
+      if (error?.kind === 'blocked') markGoogleBlocked(storage, now());
+      else throw new TranslateError(`${error.message}.`, { status: error.status });
+    }
+  }
+  if (!translated) {
+    try { translated = await translateWithMyMemory(pieces, target, fetcher, now()); provider = 'mymemory'; }
+    catch (error) { throw new TranslateError(translateErrorMessage(error, { now: now(), storage }), { kind: error?.kind || 'error', retryAt: error?.retryAt || 0, status: error?.status || googleError?.status || 0 }); }
+  }
+  const result = { target, provider, choices: {}, pairs: {} };
+  for (const { key: field, lines } of layout) {
     const rows = lines.map(line => line.blank !== undefined ? null : { head: line.head, sentences: line.sentences.map(item => ({ src: item.src, dst: restoreBlanks(translated[item.index] || '').trim() })) });
     const text = lines.map((line, index) => line.blank !== undefined ? line.blank : `${line.head}${rows[index].sentences.map(item => item.dst).join(' ')}`).join('\n');
-    result.pairs[key] = rows;
-    if (key.startsWith('choices.')) result.choices[Number(key.slice(8))] = text;
-    else result[key] = text;
+    result.pairs[field] = rows;
+    if (field.startsWith('choices.')) result.choices[Number(field.slice(8))] = text;
+    else result[field] = text;
   }
+  if (useCache) cachePut(key, result, storage);
   return result;
 }
 
