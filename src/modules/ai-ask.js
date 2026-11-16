@@ -36,7 +36,7 @@ export const DEFAULT_PROMPTS = {
 };
 
 // Bỏ dấu định dạng của thẻ (==tô sáng==, __gạch chân__…) để AI đọc chữ sạch; giữ xuống dòng và thụt lề.
-const plain = value => String(value || '').replace(/==|__|~~/g, '').replace(/\*\*(.+?)\*\*/g, '$1').trim();
+const plain = value => String(value || '').replace(/(?<!_)__(?!_)(.+?)(?<!_)__(?!_)/g, '$1').replace(/==(.+?)==/g, '$1').replace(/~~(.+?)~~/g, '$1').replace(/\*\*(.+?)\*\*/g, '$1').trim();
 
 // Nội dung gửi AI: thẻ ở trên, lời dặn ở dưới. Thẻ che ảnh không hỏi AI (AI không thấy ảnh) → trả về ''.
 // Nội dung thẻ (chưa có prompt). Thẻ che ảnh không hỏi AI (AI không thấy ảnh) → null.
@@ -64,8 +64,9 @@ export function buildAiMessage(current, prompts = null) {
   return card ? composeAiMessage(card, prompts) : '';
 }
 
-export function aiButtons() {
-  return `<div class="study-ai" role="group" aria-label="Hỏi AI">${AI_SITES.map(site => `<button type="button" class="study-ai-btn" data-ai-ask="${site.key}" aria-label="Hỏi ${site.name}" data-tip="${site.name}"><img src="${logo(site.key)}" alt="" width="20" height="20"></button>`).join('')}</div>`;
+// before: các nút đứng trước dãy logo (Copy · Dịch · Đọc).
+export function aiButtons(before = '') {
+  return `<div class="study-ai" role="group" aria-label="Hỏi AI">${before}${AI_SITES.map(site => `<button type="button" class="study-ai-btn" data-ai-ask="${site.key}" aria-label="Hỏi ${site.name}" data-tip="${site.name}"><img src="${logo(site.key)}" alt="" width="20" height="20"></button>`).join('')}</div>`;
 }
 
 // Link mở trên web: trang nhận ?q= thì kèm câu hỏi (link quá dài thì thôi, dùng bản đã copy).

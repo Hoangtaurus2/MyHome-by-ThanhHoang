@@ -1,7 +1,18 @@
 // Nhật ký phiên bản My Home — mới nhất ở đầu. Mỗi lần thêm/sửa tính năng, ghi thêm vào phiên bản đang phát triển.
-//   status: 'local' (đang thử ở máy), 'production' (đã phát hành chính thức).
+//   status: 'production' (đang thử ở máy), 'production' (đã phát hành chính thức).
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
+  {
+    version: '0.5.66',
+    date: '2026-11-16',
+    title: 'Copy, Dịch, Đọc ở Phòng học',
+    status: 'production',
+    changes: {
+      added: ['Phòng học: ba nút Copy, Dịch, Đọc đứng trước dãy logo AI, mọi vai dùng được, không tính lượt. Copy chép câu hỏi + các lựa chọn (đã lật thì kèm đáp án đúng) hoặc mặt trước + mặt sau của thẻ lật. Dịch (mọi vai) mở khung nổi có bản dịch giữ đúng bố cục thẻ (thẻ tiếng Anh sang tiếng Việt và ngược lại), từng câu gốc đặt ngay trên câu dịch, chỗ trống ___ giữ nguyên; Member, Mod, Admin có thêm gợi ý ngắn sau mỗi lựa chọn trắc nghiệm, vd "are trying → đang cố gắng (Thì: hiện tại tiếp diễn)", không nêu đúng sai. Hướng dẫn (Member, Mod, Admin) cho Gemini dạy cách làm câu từ đầu, chưa lật thẻ thì không nêu đáp án; dùng khoá Gemini riêng của từng tài khoản, thêm ở Tài khoản › Khoá Gemini (khoá cất ở máy chủ, chỉ hiện 4 ký tự cuối). Bật cả hai thì cùng một khung; khung kéo đi được, đổi cỡ, thu nhỏ, mặc định đứng bên phải để không che thẻ gốc. Đọc đọc to phần đang bôi đen bằng giọng Google (tự chọn giọng Việt hoặc Anh), không bôi đen thì đọc câu hỏi và các lựa chọn; bấm lại để dừng.'],
+      improved: ['Phòng học: bôi đen được chữ trong ô lựa chọn trắc nghiệm mà không bị tính là chọn đáp án.'],
+      fixed: ['Nút hỏi AI: chỗ trống "___" trong câu hỏi không còn bị rút thành "_".']
+    },
+  },
   {
     version: '0.5.65',
     date: '2026-11-12',

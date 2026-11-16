@@ -123,6 +123,8 @@ function renderApp() {
   const accountTypeSwitcher = canSwitchTypes ? `<section class="managed-accounts" aria-label="Chuyển loại tài khoản"><strong>Loại tài khoản</strong><div class="managed-account-list">${ACCOUNT_TYPE_ORDER.map(type => `<button type="button" class="preview-role${type === role ? ' is-current' : ''}" data-account-type="${type}"${type === role ? ' aria-current="true"' : ''}><span><strong>${ACCOUNT_TYPE_LABELS[type]}</strong><small>${escapeHtml(typeHint(type))}</small></span>${type === role ? '<i aria-hidden="true">✓</i>' : ''}</button>`).join('')}</div><small data-account-type-message role="status"></small></section>` : '';
   const managedAccounts = account && !guestSession && !canSwitchTypes ? renderManagedAccounts(account, managedChildren) : '';
   const parentAction = hasParentSession() && !canSwitchTypes ? '<button type="button" class="admin-entry" data-return-parent>Trở về tài khoản cha</button>' : '';
+  // Khoá Gemini riêng của từng tài khoản (nút Dịch ở Phòng học): Member, Mod, Admin.
+  const geminiAction = account && !guestSession && ['member', 'mod', 'admin'].includes(role) ? '<button type="button" class="admin-entry" data-gemini-key>Khoá Gemini</button>' : '';
   const submissionAction = guestSession ? '' : '<button type="button" class="admin-entry" data-submission-area>Đóng góp tài liệu</button>';
   const adminAction = role === 'admin' ? '<button type="button" class="admin-entry" data-admin-area>Quản lý người dùng</button>' : '';
   const backupAction = role === 'admin' && canSwitchTypes ? '<button type="button" class="admin-entry" data-backup-area>Sao lưu dữ liệu</button>' : '';
@@ -132,7 +134,7 @@ function renderApp() {
   const accountTab = guestVisit
     ? `<button type="button" data-guest-login>${icon('user', 19)}<span>Đăng nhập</span></button>`
     : `<button type="button" data-account-toggle aria-label="Tài khoản ${safeName}" aria-expanded="false">${icon('user', 19)}<span>Tài khoản</span></button>${account && !guestSession ? '<span class="read-meter" data-read-meter title="Token hôm nay" hidden></span>' : ''}`;
-  const accountPopover = guestVisit ? '' : `<div class="account-popover" data-account-popover hidden><div class="account-heading"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div></div>${accountTypeSwitcher}${renderAppInfo()}${account && !guestSession ? '<section class="read-usage" data-read-meter-detail hidden></section>' : ''}${managedAccounts}${parentAction}${adminAction}${backupAction}${obsidianAction}${submissionAction}<button type="button" data-logout>Rời nhà</button></div>`;
+  const accountPopover = guestVisit ? '' : `<div class="account-popover" data-account-popover hidden><div class="account-heading"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div></div>${accountTypeSwitcher}${renderAppInfo()}${account && !guestSession ? '<section class="read-usage" data-read-meter-detail hidden></section>' : ''}${managedAccounts}${parentAction}${adminAction}${backupAction}${obsidianAction}${geminiAction}${submissionAction}<button type="button" data-logout>Rời nhà</button></div>`;
   const searchHint = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Tra cứu (⌘K)' : 'Tra cứu (Ctrl+K)';
   const searchTab = `<button type="button" data-vault-search title="${searchHint}" aria-label="${searchHint}">${icon('search', 19)}<span>Tra cứu</span></button>`;
   app.innerHTML = `<header class="app-header">
@@ -237,6 +239,7 @@ function renderApp() {
   document.querySelector('[data-datalab-key]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/lesson-builder-dialog.js').then(({ openDatalabKeyDialog }) => openDatalabKeyDialog()); });
   document.querySelector('[data-obsidian-area]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/obsidian-dialog.js').then(({ openObsidianDialog }) => openObsidianDialog()); });
   document.querySelector('[data-backup-area]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/backup-dialog.js').then(({ openBackupDialog }) => openBackupDialog(getRootAccount())); });
+  document.querySelector('[data-gemini-key]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/gemini-key.js').then(({ openGeminiKeyDialog }) => openGeminiKeyDialog()); });
   document.querySelector('[data-submission-area]')?.addEventListener('click', () => { setAccountMenu(false); navigate('submissions'); });
   document.querySelector('[data-guest-login]')?.addEventListener('click', () => { sessionStorage.removeItem(GUEST_VISIT_STORAGE_KEY); history.replaceState(null, '', location.pathname); renderApp(); });
   document.querySelector('[data-logout]')?.addEventListener('click', async () => { try { setAccountMenu(false); resetManagedWatch(); await endSession(); history.replaceState(null, '', location.pathname); } catch { popover.hidden = true; } });
