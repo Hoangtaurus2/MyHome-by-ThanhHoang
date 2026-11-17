@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.70',
+    date: '2026-11-17',
+    title: 'Dịch và hướng dẫn hiện ngay trên thẻ',
+    status: 'production',
+    changes: {
+      improved: [
+        'Phòng học › Dịch: bỏ cửa sổ phụ; bật nút Dịch thì câu hỏi hiện xen kẽ từng đoạn ngay trên thẻ (dòng gốc, ngay dưới là dòng dịch nhỏ, màu nhạt), mỗi lựa chọn hiện liền một dòng: bản gốc, bản dịch, gợi ý trong ngoặc. Bấm chọn đáp án như cũ.',
+        'Phòng học › Hướng dẫn: bật nút Hướng dẫn thì khung hướng dẫn hiện ngay trong thẻ, bên dưới các lựa chọn.',
+        'Hai nút là công tắc bật/tắt, giữ nguyên khi sang thẻ kế tiếp cho tới khi anh bấm tắt. Thẻ chưa có bản soạn sẵn vẫn dịch bằng Google, hiện cùng kiểu trên thẻ.'
+      ],
+      removed: ['Cửa sổ nổi Dịch/Hướng dẫn (kéo, thu nhỏ, đổi cỡ).']
+    },
+  },
+  {
     version: '0.5.69',
     date: '2026-11-17',
     title: 'Bản dịch tách từng đoạn',

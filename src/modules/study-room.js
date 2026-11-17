@@ -10,7 +10,7 @@ import { attachRichFields, fitTextareas, formatToolbar } from './anki-format.js'
 import { requestLibraryCourse } from './library-link.js';
 import { icon } from '../components/icons.js';
 import { aiButtons, askAi } from './ai-ask.js';
-import { aidDocId, aidFits, aidView, attachGuideDrag, fetchAid, fetchDeckAids, geminiLimit, guideDialog, guideDocked, guideErrorMessage, prepPayload, requestPrep, resetGuidePos } from './card-guide.js';
+import { aidDocId, aidFits, aidView, fetchAid, fetchDeckAids, geminiLimit, guideBox, guideErrorMessage, prepPayload, requestPrep, translatedParts } from './card-guide.js';
 import { canUseGeminiKey } from './gemini-key.js';
 import { canSpeak, cardCopyText, cardLanguage, cardSpeechText, cardToolButtons, copyToClipboard, speak, stopSpeaking, translateCard } from './card-tools.js';
 import { isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialDay, trialLimit, trialLimitMessage, trialRemaining, trialStartMessage, useTrial } from './trial-usage.js';
@@ -39,7 +39,9 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const anki = {
   owner: null, uid: '', trialUid: '', trialCards: null, trialDay: '', index: {}, progress: {}, loadingGroups: new Set(), activity: null,
   pending: {}, pendingActivity: {}, sinceFlush: 0,
-  view: 'tree', nodeId: '', session: null, message: '', proposals: [], menu: false, speaking: false
+  view: 'tree', nodeId: '', session: null, message: '', proposals: [], menu: false, speaking: false,
+  // Nút Dịch / Hướng dẫn là công tắc: bật thì giữ nguyên khi sang thẻ kế tiếp, tới khi anh bấm tắt.
+  showTranslate: false, showGuide: false
 };
 
 const deckNodeId = deckId => `deck-${deckId}`;
@@ -378,6 +380,12 @@ function cardView() {
   const state = progressForDeck(current.deckId)[current.itemId];
   const revealed = current.revealed;
   const text = key => card[key];
+  const editing = session.editing;
+  const aidsOn = !editing && card.type !== 'occlusion';
+  // Bật Dịch: chữ gốc xen kẽ chữ dịch ngay trên thẻ (translatedParts); bật Hướng dẫn: khung ngay dưới các lựa chọn.
+  const tr = aidsOn && anki.showTranslate ? translatedParts(current) : null;
+  const guided = aidsOn && anki.showGuide && canUseGeminiKey(session.role);
+  const guideHtml = guided ? guideBox(current, { prep: anki.prep?.deckId === current.deckId ? anki.prep : null, canPrep: session.role === 'admin' }) : '';
   let body = '';
   let suggested = 0;
   if (card.type === 'mcq') {
@@ -385,24 +393,23 @@ function cardView() {
     // Bấm Space chỉ tô đáp án đúng (không chọn): tự đánh giá như thẻ lật, gợi ý "Được".
     const picked = current.chosen >= 0;
     if (revealed) suggested = !picked || correct ? 3 : 1;
-    body = `<div class="study-question">${richText(text('question'))}</div>${imageTag(card.image, 'Ảnh câu hỏi')}
+    body = `<div class="study-question">${tr?.question ?? richText(text('question'))}</div>${tr?.note || ''}${imageTag(card.image, 'Ảnh câu hỏi')}
       <ol class="study-choices">${current.order.map((choice, position) => {
         const classes = ['study-choice'];
         if (revealed && choice === card.correct) classes.push('is-correct');
         if (revealed && choice === current.chosen && !correct) classes.push('is-wrong');
-        return `<li><button type="button" class="${classes.join(' ')}" data-mcq-choice="${choice}"${revealed ? ' disabled' : ''}><span>${richText(card.choices[choice])}</span></button></li>`;
+        return `<li><button type="button" class="${classes.join(' ')}" data-mcq-choice="${choice}"${revealed ? ' disabled' : ''}>${tr?.choices[choice] ? `<span class="tr-choice-line"><span>${richText(card.choices[choice])}</span>${tr.choices[choice]}</span>` : `<span>${richText(card.choices[choice])}</span>`}</button></li>`;
       }).join('')}</ol>
-      ${revealed ? `${picked ? `<p class="study-verdict ${correct ? 'is-correct' : 'is-wrong'}">${correct ? 'Chính xác!' : 'Chưa đúng, đáp án đúng tô xanh.'}</p>` : ''}${card.explanation ? `<div class="study-explanation">${richText(text('explanation'))}</div>` : ''}` : ''}`;
+      ${revealed ? `${picked ? `<p class="study-verdict ${correct ? 'is-correct' : 'is-wrong'}">${correct ? 'Chính xác!' : 'Chưa đúng, đáp án đúng tô xanh.'}</p>` : ''}${card.explanation ? `<div class="study-explanation">${tr?.explanation ?? richText(text('explanation'))}</div>` : ''}` : ''}${guideHtml}`;
   } else if (card.type === 'occlusion') {
     body = `${card.title ? `<div class="study-question">${richText(card.title)}</div>` : ''}${occlusionStage(card, { target: mask.id, revealed })}
       ${revealed ? `<p class="study-answer-line">${escapeText(mask.label)}</p>` : ''}`;
   } else {
     const front = reverse ? { text: text('back'), image: card.backImage } : { text: text('front'), image: card.frontImage };
     const back = reverse ? { text: text('front'), image: card.frontImage } : { text: text('back'), image: card.backImage };
-    body = `<div class="study-question">${richText(front.text)}</div>${imageTag(front.image, 'Mặt trước')}
-      ${revealed ? `<hr class="study-divider"><div class="study-answer is-flipped">${richText(back.text)}${imageTag(back.image, 'Mặt sau')}</div>` : ''}`;
+    body = `<div class="study-question">${tr?.front ?? richText(front.text)}</div>${tr?.note || ''}${imageTag(front.image, 'Mặt trước')}
+      ${revealed ? `<hr class="study-divider"><div class="study-answer is-flipped">${tr?.back ?? richText(back.text)}${imageTag(back.image, 'Mặt sau')}</div>` : ''}${guideHtml}`;
   }
-  const editing = session.editing;
   if (editing) {
     body = `<form class="study-edit" data-card-form>${cardEditFields(card).map(field => `<label><span>${escapeText(field.label)}</span>${field.options
       ? `<select name="${field.name}">${field.options.map((option, index) => `<option value="${index}"${String(index) === field.value ? ' selected' : ''}>${option}</option>`).join('')}</select>`
@@ -413,12 +420,12 @@ function cardView() {
     : revealed
     ? ratingButtons(state, suggested)
     : card.type === 'mcq' ? '<button type="button" class="primary-btn study-show" data-study-reveal>Hiện đáp án đúng <kbd>Space</kbd></button>' : '<button type="button" class="primary-btn study-show" data-study-reveal>Hiện đáp án <kbd>Space</kbd></button>';
-  return `<section class="study-card-screen${editing ? ' is-editing' : ''}${current.guide?.open && !current.guide.min && !editing && guideDocked() ? ' has-guide' : ''}" aria-live="polite">
+  return `<section class="study-card-screen${editing ? ' is-editing' : ''}" aria-live="polite">
     <div class="study-card-bar"><button type="button" class="study-back" data-study-deck>← Bộ thẻ</button><span class="study-card-counts">${countsLine(sessionCounts(session), stateKind(state))}</span>${editing
       ? `<span class="study-edit-actions"><button type="button" class="text-btn" data-card-cancel>Huỷ</button><button type="button" class="primary-btn" data-card-save>${canEditAnki(session.role) ? 'Lưu' : 'Lưu và báo admin'}</button></span>`
       : canEditAnki(session.role) || canProposeAnki(session.role) ? '<button type="button" class="outline-btn study-edit-btn" data-card-edit>Sửa thẻ</button>' : ''}</div>
-    <article class="study-card is-${card.type}">${body}</article>${!editing && card.type !== 'occlusion' ? aiButtons(cardToolButtons({ translated: Boolean(current.guide?.open && current.guide.showTranslate), guided: Boolean(current.guide?.open && current.guide.showGuide), speaking: anki.speaking, guide: canUseGeminiKey(session.role) })) : ''}
-    <div class="study-card-footer">${footer}</div>${session.notice ? `<p class="study-message" role="status">${escapeText(session.notice)}</p>` : ''}${current.guide?.open && !editing ? guideDialog(current, { prep: anki.prep?.deckId === current.deckId ? anki.prep : null, canPrep: session.role === 'admin' && canUseGeminiKey(session.role) }) : ''}
+    <article class="study-card is-${card.type}">${body}</article>${!editing && card.type !== 'occlusion' ? aiButtons(cardToolButtons({ translated: anki.showTranslate, guided: anki.showGuide && canUseGeminiKey(session.role), speaking: anki.speaking, guide: canUseGeminiKey(session.role) })) : ''}
+    <div class="study-card-footer">${footer}</div>${session.notice ? `<p class="study-message" role="status">${escapeText(session.notice)}</p>` : ''}
   </section>`;
 }
 
@@ -558,15 +565,13 @@ export function mountStudyRoom(root, account) {
   if (anki.owner !== owner) Object.assign(anki, { owner, uid, trialUid: uid, trialCards: null, index: {}, progress: {}, loadingGroups: new Set(), activity: null, pending: {}, pendingActivity: {}, sinceFlush: 0, view: 'tree', nodeId: '', session: null });
   anki.menu = false;
   let active = true;
-  let guideClick = null;
+  // Bật Dịch/Hướng dẫn thì nạp bản soạn sẵn cho thẻ đang hiện (gán ở dưới, sau khi các hàm nạp đã có).
+  let syncAids = () => {};
   const rerender = () => {
     if (!active) return;
     const page = root.querySelector('.study-room');
     if (!page) return;
     const scroll = root.querySelector('.study-deck-tree')?.scrollTop || 0;
-    const guideScroll = document.querySelector('[data-guide-scroll]')?.scrollTop || 0;
-    // Khung Dịch nằm thẳng trong <body> (trong trang có hiệu ứng nên position: fixed bị lệch): gỡ bản cũ trước khi vẽ.
-    document.querySelectorAll('body > [data-guide-dialog]').forEach(item => item.remove());
     // Thay phần bên trong, giữ nguyên khung trang để không chạy lại hiệu ứng mở trang mỗi lần lật thẻ.
     const template = document.createElement('template');
     template.innerHTML = renderStudyRoom();
@@ -577,14 +582,7 @@ export function mountStudyRoom(root, account) {
     fitTextareas(root);
     const tree = root.querySelector('.study-deck-tree');
     if (tree) tree.scrollTop = scroll;
-    // Khung Dịch: giữ chỗ đang đọc khi vẽ lại, gắn lại kéo/đổi cỡ.
-    const guidePanel = root.querySelector('[data-guide-dialog]');
-    if (guidePanel) {
-      document.body.append(guidePanel);
-      guidePanel.addEventListener('click', event => guideClick?.(event));
-      guidePanel.querySelector('[data-guide-scroll]').scrollTop = guideScroll;
-      attachGuideDrag(document.body, rerender);
-    }
+    syncAids();
   };
   const openNode = nodeId => { anki.nodeId = nodeId; anki.view = 'overview'; anki.message = ''; anki.menu = false; rerender(); window.scrollTo({ top: 0, behavior: 'instant' }); };
   let pendingRequest = null;
@@ -776,7 +774,7 @@ export function mountStudyRoom(root, account) {
       rerender();
       return;
     }
-    if (key === 'translate' || key === 'guide') return toggleGuidePart(session, current, key);
+    if (key === 'translate' || key === 'guide') return toggleAidPart(session, key);
   };
   // Nút Dịch + Hướng dẫn chỉ ĐỌC bản LÀM SẴN của thẻ (anh chốt 2026-11-17): bản dịch, gợi ý từng lựa chọn và hướng dẫn có đáp án
   // được soạn MỘT LẦN lúc soạn thẻ (Claude, nạp bằng sao-luu/tools/nap-lam-san.mjs) hoặc bằng nút "Làm sẵn cho cả bộ" (Admin),
@@ -786,7 +784,7 @@ export function mountStudyRoom(root, account) {
     const guide = current.guide = current.guide || {};
     const { card, reverse = false } = current.resolved;
     guide.lang = cardLanguage(card, reverse);
-    if (guide.view || guide.loading) return;
+    if (guide.view || guide.loading || guide.missing || guide.error) return maybeTranslate(session, current);
     const key = aidDocId(current.deckId, card.id, reverse);
     Object.assign(guide, { loading: true, error: '', missing: false });
     (async () => {
@@ -797,9 +795,13 @@ export function mountStudyRoom(root, account) {
     })().catch(error => { console.warn('Làm sẵn thẻ', error); guide.error = guideErrorMessage(error); })
       .finally(() => {
         guide.loading = false;
-        if (!guide.view && guide.showTranslate && guide.lang === 'en' && !guide.translation && !guide.translating) loadTranslation(session, current);
-        if (anki.session === session && session.current === current && guide.open) rerender();
+        if (anki.session === session && session.current === current) rerender();
       });
+  };
+  // Thẻ tiếng Anh chưa có bản soạn sẵn mà đang bật Dịch: dịch bằng Google (một lần cho mỗi thẻ, lỗi thì chờ anh bấm Thử lại).
+  const maybeTranslate = (session, current) => {
+    const guide = current.guide;
+    if (anki.showTranslate && !guide.view && !guide.loading && guide.lang === 'en' && !guide.translation && !guide.translating && !guide.translateError) loadTranslation(session, current);
   };
   // Dịch thẻ tiếng Anh bằng Google, Google tạm chặn thì dự phòng MyMemory (card-tools.js). force: anh bấm Thử lại thì hỏi lại Google ngay.
   const loadTranslation = (session, current, { force = false } = {}) => {
@@ -807,25 +809,27 @@ export function mountStudyRoom(root, account) {
     Object.assign(guide, { translating: true, translateError: '', translation: null });
     if (force) rerender();
     translateCard(current.resolved.card, { forceGoogle: force }).then(result => { guide.translation = result; }, error => { console.warn('Dịch thẻ', error); guide.translateError = error?.name === 'TranslateError' ? error.message : `Chưa dịch được (${error?.message || error}).`; })
-      .then(() => { guide.translating = false; if (anki.session === session && session.current === current && guide.open) rerender(); });
+      .then(() => { guide.translating = false; if (anki.session === session && session.current === current) rerender(); });
   };
-  // Nút Dịch (mọi vai) và nút Hướng dẫn (Member+, Gemini) dùng chung một khung nổi; bấm lại nút đang bật thì tắt phần đó.
-  const toggleGuidePart = (session, current, part) => {
+  // Nút Dịch (mọi vai) và nút Hướng dẫn (Member+) là công tắc bật/tắt, hiện ngay trên thẻ; trạng thái giữ khi sang thẻ kế tiếp.
+  const toggleAidPart = (session, part) => {
     if (part === 'guide' && !canUseGeminiKey(session.role)) return;
     const flag = part === 'guide' ? 'showGuide' : 'showTranslate';
-    const guide = current.guide = current.guide || {};
-    if (guide.open && guide[flag] && !guide.min) guide[flag] = false;
-    else { guide[flag] = true; guide.min = false; }
-    guide.open = Boolean(guide.showTranslate || guide.showGuide);
+    anki[flag] = !anki[flag];
     rerender();
-    if (guide.open) ensureAid(session, current);
+  };
+  syncAids = () => {
+    const session = anki.session;
+    const current = session?.current;
+    if (anki.view !== 'study' || !current || session.editing || current.resolved.card.type === 'occlusion') return;
+    if (anki.showTranslate || (anki.showGuide && canUseGeminiKey(session.role))) ensureAid(session, current);
   };
   // Nút "Làm sẵn cho cả bộ" (chỉ Admin, dự phòng khi thẻ chưa được soạn sẵn): làm lần lượt từng thẻ của bộ đang học, cách nhau PREP_GAP cho khỏi vượt giới hạn mỗi phút.
   // Gemini báo hết lượt theo phút thì đếm ngược rồi làm tiếp; hết lượt theo ngày hoặc lỗi khác thì dừng, mai bấm tiếp (thẻ đã xong được bỏ qua).
   const prepMessage = prep => {
-    const line = document.querySelector('[data-guide-dialog] .guide-prep span');
+    const line = root.querySelector('[data-card-guide] .guide-prep span');
     if (line && prep.running) line.textContent = prep.message;
-    else if (anki.session?.current?.guide?.open) rerender();
+    else if (anki.showGuide && anki.session?.current) rerender();
   };
   const runDeckPrep = async session => {
     const deckId = session.current?.deckId;
@@ -873,10 +877,9 @@ export function mountStudyRoom(root, account) {
     prep.running = false;
     // Thẻ đang mở đã có bản làm sẵn thì hiện luôn.
     const current = anki.session?.current;
-    if (current?.guide?.open && !current.guide.view) ensureAid(anki.session, current);
-    if (anki.session?.current?.guide?.open) rerender();
+    if (current?.guide && !current.guide.view) Object.assign(current.guide, { missing: false, error: '' });
+    if (current) rerender();
   };
-  const closeGuide = () => { const guide = anki.session?.current?.guide; if (guide?.open) { Object.assign(guide, { open: false, showTranslate: false, showGuide: false, min: false }); rerender(); } };
   const reveal = () => { const current = anki.session?.current; if (current && !current.revealed) { current.revealed = true; rerender(); } };
 
   // Sửa thẻ đang học: Admin/Mod lưu thẳng vào bộ thẻ; Member lưu bản riêng và gửi đề xuất.
@@ -945,15 +948,12 @@ export function mountStudyRoom(root, account) {
     if (target.closest('[data-card-save]')) return saveCardEdit();
     const review = target.closest('[data-proposal-approve], [data-proposal-reject]');
     if (review) return reviewCard(review.dataset.proposalApprove || review.dataset.proposalReject, Boolean(review.dataset.proposalApprove), review);
-    if (target.closest('[data-guide-close]')) return closeGuide();
-    if (target.closest('[data-guide-home]')) { resetGuidePos(); rerender(); return; }
-    if (target.closest('[data-guide-min]') && anki.session?.current?.guide) { anki.session.current.guide.min = !anki.session.current.guide.min; rerender(); return; }
-    if (target.closest('[data-guide-retry]') && anki.session?.current?.guide) return ensureAid(anki.session, anki.session.current);
+    if (target.closest('[data-guide-retry]') && anki.session?.current?.guide) { Object.assign(anki.session.current.guide, { error: '', missing: false }); return ensureAid(anki.session, anki.session.current); }
     if (target.closest('[data-prep-deck]') && anki.session?.current && anki.session.role === 'admin') { runDeckPrep(anki.session); return; }
     if (target.closest('[data-prep-stop]') && anki.prep?.running) { anki.prep.running = false; anki.prep.message = 'Đang dừng…'; rerender(); return; }
     if (target.closest('[data-translate-retry]') && anki.session?.current?.guide) return loadTranslation(anki.session, anki.session.current, { force: true });
     if (target.closest('[data-gemini-open]')) { import('./gemini-key.js').then(({ openGeminiKeyDialog }) => openGeminiKeyDialog()); return; }
-    if (target.closest('[data-guide-dialog]')) return;
+    if (target.closest('[data-card-guide]')) return;
     const tool = target.closest('[data-card-tool]');
     if (tool && anki.session?.current) return useCardTool(tool.dataset.cardTool);
     const aiButton = target.closest('[data-ai-ask]');
@@ -984,7 +984,6 @@ export function mountStudyRoom(root, account) {
     if (anki.view !== 'study' || !anki.session?.current) return;
     if (event.target.closest?.('input, textarea, select') || event.metaKey || event.ctrlKey || event.altKey) return;
     if (anki.session.editing) return;
-    if (anki.session.current.guide?.open && event.key === 'Escape') { closeGuide(); return; }
     const current = anki.session.current;
     const key = event.key.toLowerCase();
     if (!current.revealed) {
@@ -1019,21 +1018,19 @@ export function mountStudyRoom(root, account) {
   // Điện thoại: chạm vào ô cũng hiện gợi ý.
   root.addEventListener('pointerdown', onHeatHover);
   root.addEventListener('click', onClick);
-  guideClick = onClick;
   root.addEventListener('pointerdown', onToolDown, true);
   const detachRich = attachRichFields(root);
   document.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', flush);
   hydrateImages(root);
-  // Quay lại Phòng học khi khung Dịch đang mở: đưa khung ra <body> như lúc vẽ lại.
-  if (root.querySelector('[data-guide-dialog]')) rerender();
+  // Quay lại Phòng học khi Dịch/Hướng dẫn đang bật: nạp bản soạn sẵn cho thẻ đang hiện.
+  syncAids();
   return () => {
     active = false;
     root.removeEventListener('mouseover', onHeatHover);
     root.removeEventListener('pointerdown', onHeatHover);
     root.removeEventListener('click', onClick);
-    document.querySelectorAll('body > [data-guide-dialog]').forEach(item => item.remove());
     root.removeEventListener('pointerdown', onToolDown, true);
     stopSpeaking();
     anki.speaking = false;

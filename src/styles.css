@@ -1031,52 +1031,29 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .study-tool-btn.is-busy { opacity: .55; cursor: progress; }
 /* Cho bôi đen chữ trong ô lựa chọn để Đọc/Copy. */
 .study-choice span { user-select: text; -webkit-user-select: text; }
-/* Cửa sổ Dịch và hướng dẫn làm bài. */
-.guide-float { position: fixed; z-index: 60; display: flex; flex-direction: column; min-width: 300px; min-height: 220px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); resize: both; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); box-shadow: 0 18px 50px rgba(0, 0, 0, .22); }
-.guide-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); cursor: move; user-select: none; -webkit-user-select: none; touch-action: none; }
-.guide-head h2 { margin: 0; font-size: 15px; }
-.guide-head-actions { display: flex; gap: 6px; }
-.guide-x { width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
-.guide-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 14px; }
-.guide-scroll h3 { margin: 12px 0 6px; font-size: 14px; }
-.guide-scroll h3 small { margin-left: 6px; font-weight: 400; color: #8a8574; }
-.guide-translation { margin: 0; font-size: 14px; line-height: 1.5; }
-.tr-pair { padding: 5px 0; border-bottom: 1px dashed color-mix(in srgb, var(--line) 70%, transparent); }
-.tr-pair:last-child { border-bottom: 0; }
-.tr-src { color: #8a8574; font-size: 12.5px; }
-.tr-dst { color: var(--ink); }
+/* Dịch và hướng dẫn hiện ngay trên thẻ chính (0.5.70). */
+/* Xen kẽ: dòng gốc giữ kiểu chữ của thẻ, ngay dưới là dòng dịch nhỏ hơn, màu xanh nhạt; dòng dài tự xuống hàng theo khung thẻ. */
+.tr-stack { display: grid; gap: 0; }
+.tr-orig { overflow-wrap: anywhere; }
+.tr-trans { margin: 1px 0 6px; color: #4f7a8c; font-size: .86em; line-height: 1.45; overflow-wrap: anywhere; }
+.tr-trans:last-child { margin-bottom: 0; }
 .tr-gap { height: 8px; }
-.tr-choices { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
-.tr-choices li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
-.tr-choices li.is-correct { border-color: #7fb38f; background: #eef7f0; }
-.tr-choices .tr-src { font-size: 13px; }
-.tr-arrow { color: #b5b0a2; font-size: 12px; }
-.tr-hint { color: #8a6d2f; font-size: 12.5px; font-style: italic; }
-.tr-explain { margin-top: 8px; }
-/* Kiểu 3: khối gốc / khối dịch, mỗi đoạn một hàng không xuống dòng (cuộn ngang khi dài). */
-.tr-side { margin: 6px 0; padding-left: 10px; border-left: 3px solid var(--line); overflow-x: auto; }
-.tr-side.is-dst { border-left-color: #7fb38f; }
-.tr-label { margin-bottom: 2px; color: #8a8574; font-size: 11.5px; }
-.tr-line { padding: 2px 0; white-space: pre; }
-.tr-line .rich-text { white-space: pre; }
-.tr-side.is-src .tr-line { color: #8a8574; font-size: 13px; }
-.tr-choices li { display: block; }
-.tr-choices .tr-dst { font-size: 14px; }
-.tr-choices .tr-hint { display: block; }
-/* Thu nhỏ: chỉ còn thanh tiêu đề. */
-.guide-float.is-min { height: auto !important; min-height: 0; resize: none; }
-.guide-float.is-min .guide-head { border-bottom: 0; }
-.guide-note { margin: 12px 0 8px; font-size: 13px; color: #8a8574; }
-.guide-note small { font-size: 13px; }
-/* Khung Dịch đứng sát phải (chưa kéo đi): dời thẻ sang trái để không che chữ gốc. */
-@media (min-width: 900px) { .study-card-screen.has-guide { margin-right: calc(min(480px, 38vw) + 24px); } }
-.guide-choices .study-choice { cursor: default; }
+.tr-note { margin: 8px 0 0; color: #8a8574; font-size: 12.5px; }
+/* Lựa chọn khi bật Dịch: gốc, dịch, gợi ý nối liền trên một dòng. */
+.tr-choice-line { display: inline; }
+.tr-choice-line > span:first-child { margin-right: 8px; }
+.tr-inline-dst { margin-right: 8px; color: #4f7a8c; font-size: .9em; }
+.tr-inline-hint { color: #8a6d2f; font-size: .86em; font-style: italic; }
+/* Khung hướng dẫn ngay trong thẻ, dưới các lựa chọn. */
+.card-guide-box { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-left: 4px solid #e2b65a; border-radius: 14px; background: #fffaf0; text-align: left; }
+.card-guide-box h3 { margin: 0 0 6px; font-size: 14px; }
+.card-guide-box h3 small { margin-left: 6px; font-weight: 400; color: #8a8574; }
 .guide-text { line-height: 1.6; font-size: 14px; }
-.guide-wait { color: #8a8574; }
+.guide-wait { margin: 6px 0; color: #8a8574; font-size: 13.5px; }
 .guide-wait.is-error { color: #a4483e; }
 .guide-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-/* Làm sẵn cho cả bộ: dòng cuối khung Dịch/Hướng dẫn. */
-.guide-prep { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 16px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 12.5px; color: #8a8574; }
+/* Làm sẵn cho cả bộ: dòng cuối khung hướng dẫn (Admin). */
+.guide-prep { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 12.5px; color: #8a8574; }
 .guide-prep span { flex: 1 1 180px; }
 .guide-prep .outline-btn { padding: 6px 12px; font-size: 13px; }
 .gemini-key-status code { font-size: 13px; }

@@ -1,6 +1,6 @@
-// Nút Dịch ở Phòng học: mở cửa sổ gồm (1) bản dịch giữ ĐÚNG bố cục thẻ (dòng nào ra dòng đó, ô lựa chọn nào ra ô đó)
-// để tra nhanh, và (2) hướng dẫn làm bài từ Gemini (gọi qua Firebase Functions, khoá Gemini nằm ở máy chủ).
-// Chưa lật thẻ: không gửi đáp án cho Gemini, hướng dẫn không nêu đáp án. Đã lật: giải thích vì sao đúng.
+// Nút Dịch và Hướng dẫn ở Phòng học: hiện ngay trên thẻ chính (0.5.70). Dịch: xen kẽ từng đoạn gốc–dịch, mỗi lựa chọn kèm bản dịch + gợi ý;
+// Hướng dẫn: khung ngay dưới các lựa chọn. Bản soạn sẵn lưu ở cardAids (Gemini/Claude soạn một lần), chưa có thì dịch bằng Google.
+// Chưa lật thẻ: guideContent không gửi đáp án cho Gemini. Đã lật: giải thích vì sao đúng.
 import { CHOICE_LETTERS } from './anki-cards.js';
 import { escapeText, richText } from './anki-view.js';
 import { assembleTranslation, cardLanguage, plainText, translationLayout } from './card-tools.js';
@@ -124,146 +124,81 @@ export function guideErrorMessage(error) {
   return `Chưa lấy được hướng dẫn${error?.message ? ` (${error.message})` : ''}. Anh bấm Thử lại.`;
 }
 
-// Bản dịch theo đúng bố cục thẻ đang học.
-// Bản dịch gọn: từng câu một, chữ gốc (nhỏ, xám) ngay trên chữ dịch, nên câu nào ra câu đó.
-// Lựa chọn trắc nghiệm: mỗi lựa chọn một dòng "gốc → dịch", đúng thứ tự đang hiện trên thẻ.
-// Kiểu 3: khối "Bản gốc" ở trên, khối "Bản dịch" ở dưới; mỗi đoạn (cắt ở dấu chấm, phẩy) một hàng, không tự xuống dòng,
-// nên hàng thứ mấy của bản gốc ứng với hàng thứ mấy của bản dịch. Hàng dài thì cuộn ngang.
-// Đoạn văn in nghiêng *…* bị cắt thành nhiều hàng thì dấu * lẻ ở đầu/cuối hàng hiện ra như chữ: bỏ đi.
+// ---- Dịch và hướng dẫn hiện ngay trên thẻ chính (0.5.70, bỏ cửa sổ phụ) ----
+// Đoạn văn in nghiêng *…* bị cắt thành nhiều đoạn thì dấu * lẻ ở đầu/cuối đoạn hiện ra như chữ: bỏ đi.
 const loneStar = text => String(text || '').replace(/^\*(?!\*)|(?<!\*)\*$/g, '');
-const lineRows = (rows, side) => rows.map(row => row === null ? '<div class="tr-gap"></div>' : row.sentences.map((item, index) => `<div class="tr-line">${index ? '' : escapeText(row.head)}${richText(loneStar(item[side]))}</div>`).join('')).join('');
-const pairRows = rows => rows?.length ? `<div class="tr-side is-src"><div class="tr-label">Bản gốc</div>${lineRows(rows, 'src')}</div><div class="tr-side is-dst"><div class="tr-label">Bản dịch</div>${lineRows(rows, 'dst')}</div>` : '';
-// Thẻ tiếng Việt: không có bản dịch, trắc nghiệm vẫn có gợi ý sau mỗi lựa chọn.
+const wait = text => `<p class="guide-wait">${text}</p>`;
+const note = text => `<p class="tr-note">${text}</p>`;
+const errorBox = (message, retry) => `<div class="guide-error"><p class="guide-wait is-error">${escapeText(message)}</p><div class="guide-actions">${/khoá Gemini/i.test(message) ? '<button type="button" class="primary-btn" data-gemini-open>Thêm khoá Gemini</button>' : ''}<button type="button" class="outline-btn" ${retry}>Thử lại</button></div></div>`;
+const VI_NOTE = 'Thẻ tiếng Việt nên không dịch';
+
+// Xen kẽ từng đoạn: dòng gốc, ngay dưới là dòng dịch (nhỏ, nhạt), rồi tới đoạn kế tiếp. Dòng trống giữ khoảng cách.
+export function interleaveRows(rows = []) {
+  return `<div class="tr-stack">${rows.map(row => row === null ? '<div class="tr-gap"></div>'
+    : row.sentences.map((item, index) => `<div class="tr-orig">${index ? '' : escapeText(row.head)}${richText(loneStar(item.src))}</div>${item.dst ? `<div class="tr-trans">${richText(loneStar(item.dst))}</div>` : ''}`).join('')).join('')}</div>`;
+}
+
+// Bản dịch đang có của thẻ: bản soạn sẵn, chưa có thì bản Google Dịch.
+function translationData(guide) {
+  if (guide.view) return { translation: guide.view.lang === 'vi' ? null : guide.view.translation, hints: guide.view.hints || {}, provider: guide.view.lang === 'vi' ? '' : 'soạn sẵn' };
+  if (guide.translation) return { translation: guide.translation, hints: {}, provider: guide.translation.provider === 'mymemory' ? 'dự phòng MyMemory (Google Dịch đang tạm chặn)' : 'Google Dịch' };
+  return null;
+}
+
+// Các phần thay vào thẻ chính khi bật Dịch:
+//   question / explanation / front / back: HTML xen kẽ gốc–dịch (không có thì thẻ giữ chữ gốc);
+//   choices[chỉ số gốc]: phần nối sau lựa chọn trên cùng một dòng (bản dịch + gợi ý trong ngoặc);
+//   note: ghi chú nhỏ (nguồn bản dịch, thẻ tiếng Việt, đang tải, lỗi).
 // Thẻ lật mà mặt sau là tiếng Việt (thẻ từ vựng "tight" / "chặt chẽ"): bản dịch mặt trước chính là đáp án nên chưa lật thì chưa hiện.
-function translationBlock(current, translation, hints = {}) {
-  const { card, reverse } = current.resolved;
-  const pairs = translation?.pairs || {};
-  if (card.type === 'mcq') {
-    const order = mcqOrder(current, card);
-    const note = translation ? '' : '<p class="guide-note">Thẻ tiếng Việt nên không dịch.</p>';
-    return `${note}${translation ? `<div class="tr-block">${pairRows(pairs.question)}</div>` : ''}
-      <ol class="tr-choices">${order.map(choice => `<li class="${current.revealed && choice === card.correct ? 'is-correct' : ''}"><div class="tr-src">${richText(card.choices[choice])}</div>${translation?.choices?.[choice] ? `<div class="tr-dst">${richText(translation.choices[choice])}</div>` : ''}${hints[choice] ? `<div class="tr-hint">(${escapeText(hints[choice])})</div>` : ''}</li>`).join('')}</ol>
-      ${current.revealed && card.explanation && pairs.explanation ? `<div class="tr-block tr-explain">${pairRows(pairs.explanation)}</div>` : ''}`;
-  }
-  if (!translation) return '<p class="guide-note">Thẻ tiếng Việt nên không dịch.</p>';
-  const [frontKey, backKey] = reverse ? ['back', 'front'] : ['front', 'back'];
-  if (!current.revealed && !pairs[backKey]) return '<p class="guide-note">Thẻ từ vựng: nghĩa chính là đáp án, anh lật thẻ rồi bản dịch mới hiện.</p>';
-  return `<div class="tr-block">${pairRows(pairs[frontKey])}</div>${current.revealed && pairs[backKey] ? `<hr class="study-divider"><div class="tr-block">${pairRows(pairs[backKey])}</div>` : ''}`;
-}
-
-// ---- Khung nổi: kéo bằng thanh tiêu đề, kéo góc dưới phải để đổi cỡ; nhớ vị trí trong trình duyệt ----
-const POS_KEY = 'myhome-guide-pos';
-let guidePos = null; // { left, top, width, height, moved }
-const viewport = () => ({ w: typeof window !== 'undefined' ? window.innerWidth : 1280, h: typeof window !== 'undefined' ? window.innerHeight : 800 });
-// Mặc định: đứng sát mép phải, không che thẻ (màn hình hẹp thì nằm nửa dưới).
-export function defaultGuidePos({ w, h } = viewport()) {
-  if (w < 900) return { left: 8, top: Math.round(h * 0.42), width: w - 16, height: Math.round(h * 0.56), moved: false };
-  const width = Math.min(440, Math.round(w * 0.34));
-  return { left: w - width - 16, top: 84, width, height: Math.min(h - 100, 560), moved: false };
-}
-// Giữ khung trong màn hình (thanh tiêu đề luôn còn chỗ để kéo lại).
-export function clampGuidePos(pos, { w, h } = viewport()) {
-  const width = Math.min(Math.max(pos.width, 300), w - 16);
-  const height = Math.min(Math.max(pos.height, 220), h - 16);
-  return { ...pos, width, height, left: Math.min(Math.max(pos.left, 8 - width + 120), w - 120), top: Math.min(Math.max(pos.top, 8), h - 56) };
-}
-export function currentGuidePos() {
-  if (!guidePos) {
-    try { const saved = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); if (saved?.moved) guidePos = saved; } catch { /* không đọc được thì dùng mặc định */ }
-  }
-  return clampGuidePos(guidePos?.moved ? guidePos : defaultGuidePos());
-}
-export function saveGuidePos(pos) {
-  guidePos = { ...pos, moved: true };
-  try { localStorage.setItem(POS_KEY, JSON.stringify(guidePos)); } catch { /* trình duyệt chặn lưu */ }
-}
-export function resetGuidePos() {
-  guidePos = null;
-  try { localStorage.removeItem(POS_KEY); } catch { /* bỏ qua */ }
-}
-// Khung đang ở chỗ mặc định bên phải và màn hình đủ rộng: dời thẻ sang trái chừa chỗ (khỏi che chữ gốc).
-export const guideDocked = () => !guidePos?.moved && viewport().w >= 900;
-
-// Gắn kéo/đổi cỡ cho khung nổi (gọi sau mỗi lần vẽ lại). Trả về hàm gỡ.
-export function attachGuideDrag(root, onDockChange = () => {}) {
-  const panel = root.querySelector('[data-guide-dialog]');
-  const handle = panel?.querySelector('[data-guide-drag]');
-  if (!panel || !handle) return () => {};
-  const onDown = event => {
-    if (event.button !== 0 || event.target.closest('button')) return;
-    event.preventDefault();
-    const startX = event.clientX, startY = event.clientY;
-    const start = { left: panel.offsetLeft, top: panel.offsetTop };
-    const wasDocked = guideDocked();
-    const move = moveEvent => {
-      const pos = clampGuidePos({ left: start.left + moveEvent.clientX - startX, top: start.top + moveEvent.clientY - startY, width: panel.offsetWidth, height: panel.offsetHeight });
-      panel.style.left = `${pos.left}px`;
-      panel.style.top = `${pos.top}px`;
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      saveGuidePos({ left: panel.offsetLeft, top: panel.offsetTop, width: panel.offsetWidth, height: panel.offsetHeight });
-      if (wasDocked) onDockChange();
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-  };
-  // Đổi cỡ bằng góc dưới phải (CSS resize): lưu cỡ mới khi thả chuột.
-  let size = `${panel.offsetWidth}x${panel.offsetHeight}`;
-  const onResizeEnd = () => {
-    const now = `${panel.offsetWidth}x${panel.offsetHeight}`;
-    if (now === size) return;
-    size = now;
-    const wasDocked = guideDocked();
-    saveGuidePos({ left: panel.offsetLeft, top: panel.offsetTop, width: panel.offsetWidth, height: panel.offsetHeight });
-    if (wasDocked) onDockChange();
-  };
-  handle.addEventListener('pointerdown', onDown);
-  panel.addEventListener('pointerup', onResizeEnd);
-  return () => { handle.removeEventListener('pointerdown', onDown); panel.removeEventListener('pointerup', onResizeEnd); };
-}
-
-// guide: { showTranslate, showGuide, min, view (bản làm sẵn: { lang, translation, hints, text }), loading, error,
-//         translation (Google, khi chưa có bản làm sẵn), translating, translateError, lang }
-// prep: tiến độ nút "Làm sẵn cho cả bộ" { running, done, total, message } | null; canPrep: tài khoản có khoá Gemini (Member+).
-export function guideDialog(current, { prep = null, canPrep = false } = {}) {
+export function translatedParts(current) {
   const guide = current.guide || {};
-  const view = guide.view;
-  const lang = view?.lang || guide.lang || 'en';
-  const wait = text => `<p class="guide-wait">${text}</p>`;
-  const errorBox = (message, retry) => `<p class="guide-wait is-error">${escapeText(message)}</p><div class="guide-actions">${/khoá Gemini/i.test(message) ? '<button type="button" class="primary-btn" data-gemini-open>Thêm khoá Gemini</button>' : ''}<button type="button" class="outline-btn" ${retry}>Thử lại</button></div>`;
-  let translation;
-  if (view) translation = translationBlock(current, view.lang === 'vi' ? null : view.translation, view.hints);
-  else if (guide.translation) translation = translationBlock(current, guide.translation);
-  else if (lang === 'vi' && !guide.loading) translation = translationBlock(current, null);
-  else if (guide.translateError || (guide.error && !guide.translating)) translation = errorBox(guide.translateError || guide.error, guide.translateError ? 'data-translate-retry' : 'data-guide-retry');
-  else translation = wait(guide.loading ? 'Đang tải bản dịch…' : 'Đang dịch…');
-  const provider = view ? (view.lang === 'vi' ? '' : ' · soạn sẵn')
-    : guide.translation?.provider === 'mymemory' ? ' · dự phòng MyMemory (Google Dịch đang tạm chặn)' : guide.translation ? ' · Google Dịch' : '';
-  const body = view?.text
-    ? `<div class="guide-text">${richText(view.text)}</div>`
-    : guide.error ? errorBox(guide.error, 'data-guide-retry')
-    : guide.missing ? '<p class="guide-wait">Thẻ này chưa có hướng dẫn soạn sẵn.</p>'
-    : wait(guide.loading ? 'Đang tải hướng dẫn…' : 'Gemini đang soạn hướng dẫn, thường vài giây…');
-  const both = guide.showTranslate && guide.showGuide;
-  const title = both ? 'Dịch và hướng dẫn' : guide.showGuide ? 'Hướng dẫn làm bài' : 'Dịch';
-  const pos = currentGuidePos();
-  const translateHead = `Bản dịch${lang === 'vi' ? '' : ` <small>tiếng Việt${provider}</small>`}`;
-  const sections = [
-    guide.showTranslate ? `${both ? `<h3>${translateHead}</h3>` : lang === 'vi' ? '' : `<p class="guide-note">Bản dịch tiếng Việt${provider}</p>`}
-        <div class="guide-translation">${translation}</div>` : '',
-    guide.showGuide ? `${both ? '<h3>Hướng dẫn làm bài <small>có đáp án</small></h3>' : '<p class="guide-note">Có nêu đáp án</p>'}
-        ${body}` : '',
-    canPrep ? prepBar(prep) : ''
-  ].join('');
-  return `<section class="guide-float${guide.min ? ' is-min' : ''}" role="dialog" aria-labelledby="guide-title" data-guide-dialog style="left:${pos.left}px;top:${pos.top}px;width:${pos.width}px;height:${pos.height}px">
-      <header class="guide-head" data-guide-drag title="Kéo để di chuyển"><h2 id="guide-title">${title}</h2><span class="guide-head-actions"><button type="button" class="guide-x" data-guide-min aria-label="${guide.min ? 'Mở rộng' : 'Thu nhỏ'}" data-tip="${guide.min ? 'Mở rộng' : 'Thu nhỏ'}">${guide.min ? '▢' : '–'}</button><button type="button" class="guide-x" data-guide-home aria-label="Về chỗ cũ" data-tip="Về chỗ cũ">⤢</button><button type="button" class="guide-x" data-guide-close aria-label="Đóng (Esc)" data-tip="Đóng (Esc)">×</button></span></header>
-      ${guide.min ? '' : `<div class="guide-scroll" data-guide-scroll>${sections}</div>`}
-    </section>`;
+  const { card, reverse = false } = current.resolved;
+  const lang = guide.view?.lang || guide.lang || cardLanguage(card, reverse);
+  const parts = { choices: {}, note: '' };
+  const data = translationData(guide);
+  if (!data) {
+    if (lang === 'vi' && !guide.loading) parts.note = note(VI_NOTE);
+    else if (guide.translateError || (guide.error && !guide.translating)) parts.note = errorBox(guide.translateError || guide.error, guide.translateError ? 'data-translate-retry' : 'data-guide-retry');
+    else parts.note = wait(guide.loading ? 'Đang tải bản dịch…' : 'Đang dịch…');
+    return parts;
+  }
+  const { translation, hints, provider } = data;
+  const pairs = translation?.pairs || {};
+  const source = provider ? note(`Bản dịch tiếng Việt · ${provider}`) : '';
+  if (card.type === 'mcq') {
+    mcqOrder(current, card).forEach(choice => {
+      const dst = translation?.choices?.[choice];
+      const hint = hints[choice];
+      if (dst || hint) parts.choices[choice] = `${dst ? `<span class="tr-inline-dst">${richText(dst)}</span>` : ''}${hint ? `<span class="tr-inline-hint">(${escapeText(hint)})</span>` : ''}`;
+    });
+    if (!translation) { parts.note = note(VI_NOTE); return parts; }
+    if (pairs.question) parts.question = interleaveRows(pairs.question);
+    if (pairs.explanation) parts.explanation = interleaveRows(pairs.explanation);
+    parts.note = source;
+    return parts;
+  }
+  if (!translation) { parts.note = note(VI_NOTE); return parts; }
+  const [frontKey, backKey] = reverse ? ['back', 'front'] : ['front', 'back'];
+  if (!current.revealed && !pairs[backKey]) { parts.note = note('Thẻ từ vựng: nghĩa chính là đáp án, anh lật thẻ rồi bản dịch mới hiện.'); return parts; }
+  if (pairs[frontKey]) parts.front = interleaveRows(pairs[frontKey]);
+  if (current.revealed && pairs[backKey]) parts.back = interleaveRows(pairs[backKey]);
+  parts.note = source;
+  return parts;
 }
 
-// Dòng cuối khung: làm sẵn cả bộ thẻ đang học (chạy dần từng thẻ, Gemini giới hạn thì chờ rồi làm tiếp).
+// Khung hướng dẫn ngay trong thẻ, bên dưới các lựa chọn.
+// guide: { view (bản soạn sẵn: { lang, translation, hints, text }), loading, error, missing }
+// prep: tiến độ nút "Làm sẵn cho cả bộ" { running, done, total, message } | null; canPrep: Admin có khoá Gemini.
+export function guideBox(current, { prep = null, canPrep = false } = {}) {
+  const guide = current.guide || {};
+  const body = guide.view?.text ? `<div class="guide-text">${richText(guide.view.text)}</div>`
+    : guide.error ? errorBox(guide.error, 'data-guide-retry')
+    : guide.missing ? wait('Thẻ này chưa có hướng dẫn soạn sẵn.')
+    : wait('Đang tải hướng dẫn…');
+  return `<section class="card-guide-box" data-card-guide aria-label="Hướng dẫn làm bài"><h3>Hướng dẫn làm bài <small>có đáp án</small></h3>${body}${canPrep ? prepBar(prep) : ''}</section>`;
+}
+
+// Dòng cuối khung hướng dẫn: làm sẵn cả bộ thẻ đang học (chạy dần từng thẻ, Gemini giới hạn thì chờ rồi làm tiếp).
 function prepBar(prep) {
   if (prep?.running) return `<div class="guide-prep"><span>${escapeText(prep.message || `Đang làm sẵn ${prep.done}/${prep.total} thẻ…`)}</span><button type="button" class="text-btn" data-prep-stop>Dừng</button></div>`;
   return `<div class="guide-prep">${prep?.message ? `<span>${escapeText(prep.message)}</span>` : '<span>Admin: làm sẵn bằng Gemini cho các thẻ chưa có bản soạn sẵn của bộ này.</span>'}<button type="button" class="outline-btn" data-prep-deck>Làm sẵn cho cả bộ</button></div>`;
