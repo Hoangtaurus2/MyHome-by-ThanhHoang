@@ -2,7 +2,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { canUseGemini, guideInstruction, guideLimitFor, normalizeGeminiKey, normalizeGuideRequest } from './src/card-guide-prompt.js';
+import { PREP_SCHEMA, aidDocId, canUseGemini, guideInstruction, guideLimitFor, normalizeGeminiKey, normalizeGuideRequest, parsePrep } from './src/card-guide-prompt.js';
 import {
   canCreateManagedChild,
   canIssueManagedToken,
@@ -256,12 +256,15 @@ export const cardGuide = onCall(aiCallableOptions, async request => {
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: guideInstruction(input) }] },
     contents: [{ role: 'user', parts: [{ text: input.content }] }],
-    generationConfig: input.mode === 'hints'
+    generationConfig: input.mode === 'prep'
+      ? { temperature: 0.3, maxOutputTokens: 8192, responseMimeType: 'application/json', responseSchema: PREP_SCHEMA }
+      : input.mode === 'hints'
       ? { temperature: 0.2, maxOutputTokens: 1024, responseMimeType: 'application/json' }
       : { temperature: 0.4, maxOutputTokens: 4096 }
   });
   // Model đầu bận (503/429/500) hoặc quá 35 giây thì thử model sau.
   let last = null;
+  const limits = [];
   for (const model of GEMINI_MODELS) {
     let response;
     try {
@@ -270,14 +273,41 @@ export const cardGuide = onCall(aiCallableOptions, async request => {
     const data = await response.json().catch(() => ({}));
     if (response.ok) {
       const text = (data.candidates?.[0]?.content?.parts || []).filter(part => !part.thought).map(part => part.text || '').join('').trim();
+      if (text && input.mode === 'prep') return savePrep(uid, input, text, data.modelVersion || model);
       if (text) return { text, model: data.modelVersion || model };
       last = { status: 'empty', model };
       continue;
     }
-    console.error('Gemini error', model, response.status, JSON.stringify(data).slice(0, 300));
+    console.error('Gemini error', model, response.status, JSON.stringify(data).slice(0, 600));
     if (response.status === 400 || response.status === 401 || response.status === 403) throw new HttpsError('failed-precondition', 'Khoá Gemini không còn dùng được. Vào Tài khoản › Khoá Gemini để thay khoá mới.');
-    last = { status: response.status, model };
+    last = { status: response.status, model, ...(response.status === 429 ? geminiQuota(data) : {}) };
+    if (response.status === 429) limits.push(last);
   }
-  if (last?.status === 429) throw new HttpsError('resource-exhausted', 'Khoá Gemini của anh đã hết lượt miễn phí trong lúc này, anh thử lại sau ít phút.');
+  if (limits.length) {
+    // Mọi model đều hết lượt. Hết lượt theo NGÀY thì phải chờ sang ngày (giờ Mỹ), hết theo PHÚT thì chờ vài chục giây.
+    const daily = limits.every(item => item.daily);
+    const retryAfter = daily ? 0 : Math.max(5, Math.min(...limits.map(item => item.retryAfter || 60)));
+    throw new HttpsError('resource-exhausted', daily
+      ? 'Khoá Gemini của anh đã hết lượt miễn phí hôm nay (Google đặt lại lúc nửa đêm giờ Mỹ, khoảng 15 giờ chiều giờ Việt Nam).'
+      : `Gemini giới hạn số lượt mỗi phút của gói miễn phí, anh chờ khoảng ${retryAfter} giây rồi thử lại.`, { daily, retryAfter });
+  }
   throw new HttpsError('unavailable', 'Gemini đang quá tải, anh bấm Thử lại sau ít giây.');
 });
+
+// Google trả 429 kèm chi tiết: QuotaFailure (quotaId có "PerDay" là hết lượt trong ngày) và RetryInfo (chờ bao lâu, vd "37s").
+function geminiQuota(data) {
+  const details = Array.isArray(data?.error?.details) ? data.error.details : [];
+  const ids = details.flatMap(item => (item.violations || []).map(violation => String(violation.quotaId || violation.quotaMetric || '')));
+  const delay = details.find(item => item.retryDelay)?.retryDelay;
+  const retryAfter = Math.ceil(Number.parseFloat(String(delay || '').replace(/s$/, '')) || 0);
+  return { daily: ids.some(id => /PerDay/i.test(id)), retryAfter, quota: ids.join(',') };
+}
+
+// Lưu bản làm sẵn để mọi người học thẻ này dùng lại (trang web chỉ được đọc, không được ghi: xem firestore.rules).
+async function savePrep(uid, input, text, model) {
+  const parsed = parsePrep(text, { pieces: input.pieces, choices: input.choices });
+  if (!parsed.guide) throw new HttpsError('unavailable', 'Gemini trả về thiếu phần hướng dẫn, anh bấm Thử lại.');
+  const aid = { deckId: input.deckId, cardId: input.cardId, reverse: input.reverse, hash: input.hash, lang: input.lang, kind: input.kind, ...parsed, model, by: uid };
+  await db.doc(`cardAids/${aidDocId(input.deckId, input.cardId, input.reverse)}`).set({ ...aid, updatedAt: FieldValue.serverTimestamp() });
+  return { aid, model };
+}

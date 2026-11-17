@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { clampGuidePos, defaultGuidePos, guideContent, guideDialog, hintsContent, parseHints } from '../src/modules/card-guide.js';
-import { canUseGemini, guideInstruction, guideLimitFor, normalizeGeminiKey, normalizeGuideRequest } from '../functions/src/card-guide-prompt.js';
+import { aidFits, aidView, cardHash, clampGuidePos, defaultGuidePos, geminiLimit, guideContent, guideDialog, hintsContent, parseHints, prepPayload } from '../src/modules/card-guide.js';
+import { PREP_INSTRUCTION, aidDocId, canUseGemini, guideInstruction, guideLimitFor, normalizeGeminiKey, normalizeGuideRequest, parsePrep } from '../functions/src/card-guide-prompt.js';
+import { aidDocId as clientAidDocId } from '../src/modules/card-guide.js';
 import { canUseGeminiKey } from '../src/modules/gemini-key.js';
 import { cardToolButtons } from '../src/modules/card-tools.js';
 
@@ -25,7 +26,7 @@ assert.equal(guideContent({ resolved: { card: { type: 'occlusion' } } }), null);
 
 // Máy chủ kiểm tra dữ liệu và hạn mức.
 assert.equal(normalizeGuideRequest({ kind: 'x', content: 'a' }), null);
-assert.equal(normalizeGuideRequest({ kind: 'mcq', content: 'a'.repeat(7000) }), null);
+assert.equal(normalizeGuideRequest({ kind: 'mcq', content: 'a'.repeat(13000) }), null);
 assert.deepEqual(normalizeGuideRequest({ kind: 'flip', content: ' Hỏi ', revealed: 'yes' }), { kind: 'flip', revealed: false, content: 'Hỏi', mode: 'guide' });
 // Chỉ Member, Mod, Admin (khoá riêng); User, Guest không dùng và không thấy nút Dịch.
 for (const role of ['guest', 'user']) { assert.equal(guideLimitFor(role), 0); assert.ok(!canUseGemini(role) && !canUseGeminiKey(role)); }
@@ -78,6 +79,61 @@ assert.match(guideInstruction({ kind: 'mcq', mode: 'hints' }), /KHÔNG nói phư
 assert.deepEqual(parseHints('{"hints":["Thì: hiện tại tiếp diễn","(Tính từ)"]}', 3), ['Thì: hiện tại tiếp diễn', 'Tính từ', '']);
 assert.deepEqual(parseHints('```json\n["a"]\n```', 1), ['a']);
 assert.deepEqual(parseHints('rác', 2), ['', '']);
-assert.match(guideDialog({ ...mcq, guide: { open: true, showTranslate: true, translation: { target: 'vi', choices: {}, pairs: {} }, hints: ['Thì: hiện tại tiếp diễn'] } }), /class="tr-hint">\(Thì: hiện tại tiếp diễn\)/);
+
+// ---- Làm sẵn: một lượt Gemini mỗi thẻ (dịch + gợi ý + hướng dẫn có đáp án), lưu kèm thẻ ----
+const prep = prepPayload({ deckId: 'deckA', card: { ...mcqCard, id: 'card1' } });
+assert.equal(prep.mode, 'prep');
+assert.equal(prep.lang, 'en');
+assert.equal(prep.choices, 4);
+assert.equal(prep.pieces, 5, 'câu hỏi + 4 lựa chọn; giải thích tiếng Việt không dịch');
+assert.match(prep.content, /- have tried\n- tried\n- are trying\n- try\nĐáp án trên thẻ: "tried"/, 'phương án theo thứ tự gốc, có đáp án');
+assert.match(prep.content, /Các câu cần dịch \(5 câu, JSON\):\n\["People ___ many machines\."/);
+const request = normalizeGuideRequest(prep);
+assert.equal(request.mode, 'prep');
+assert.equal(guideInstruction(request), PREP_INSTRUCTION);
+assert.match(PREP_INSTRUCTION, /TUYỆT ĐỐI KHÔNG cho biết phương án nào đúng/);
+assert.match(PREP_INSTRUCTION, /\*\*5\. Đáp án và vì sao\*\*/);
+assert.match(PREP_INSTRUCTION, /KHÔNG dùng chữ cái A, B, C/);
+assert.equal(normalizeGuideRequest({ ...prep, deckId: '../x' }), null, 'id lạ thì từ chối');
+assert.equal(aidDocId('deckA', 'card1', true), clientAidDocId('deckA', 'card1', true));
+// Thẻ tiếng Việt: không có câu cần dịch.
+const viPrep = prepPayload({ deckId: 'deckA', card: { id: 'c2', type: 'flip', front: 'Cung phản xạ gồm mấy phần?', back: '5 phần' } });
+assert.equal(viPrep.lang, 'vi');
+assert.equal(viPrep.pieces, 0);
+assert.doesNotMatch(viPrep.content, /Các câu cần dịch/);
+// Đọc kết quả Gemini, thiếu thì để trống.
+assert.deepEqual(parsePrep('{"translations":["Một"],"hints":["(Tính từ)"],"guide":" G "}', { pieces: 2, choices: 2 }), { translations: ['Một', ''], hints: ['Tính từ', ''], guide: 'G' });
+assert.deepEqual(parsePrep('rác', { pieces: 1, choices: 0 }), { translations: [''], hints: [], guide: '' });
+// Sửa thẻ thì mã nội dung đổi, bản cũ không dùng nữa.
+const card = { ...mcqCard, id: 'card1' };
+const aid = { hash: cardHash(card), lang: 'en', guide: 'Hướng dẫn', translations: ['Người ta ___ nhiều máy.', 'đã thử', 'thử', 'đang thử', 'thử'], hints: ['Hiện tại hoàn thành', 'Quá khứ đơn', 'Hiện tại tiếp diễn', 'Hiện tại đơn'] };
+assert.ok(aidFits(aid, card));
+assert.ok(!aidFits(aid, { ...card, question: 'People ___ machines.' }));
+assert.ok(!aidFits(aid, card, true));
+// Gợi ý theo đúng lựa chọn dù thứ tự đang xáo; hướng dẫn có đáp án.
+const view = aidView(aid, card);
+const withAid = guideDialog({ ...mcq, guide: { open: true, showTranslate: true, showGuide: true, view } }, { canPrep: true });
+assert.match(withAid, /tried<\/span><\/span><span class="tr-arrow">→<\/span><span class="tr-dst"><span class="rich-text">thử<\/span><\/span><span class="tr-hint">\(Quá khứ đơn\)/, 'dòng 1 (tried) có gợi ý của tried');
+assert.match(withAid, /soạn sẵn/);
+assert.match(guideDialog({ ...mcq, guide: { open: true, showGuide: true, missing: true } }), /chưa có hướng dẫn soạn sẵn/);
+assert.match(withAid, /Hướng dẫn làm bài <small>có đáp án/);
+assert.match(withAid, /data-prep-deck/);
+assert.doesNotMatch(guideDialog({ ...mcq, guide: { open: true, showTranslate: true, view } }), /data-prep-deck/, 'không có khoá thì không có nút làm sẵn');
+assert.match(guideDialog({ ...mcq, guide: { open: true, showTranslate: true, view } }, { canPrep: true, prep: { running: true, done: 3, total: 50 } }), /Đang làm sẵn 3\/50 thẻ…[\s\S]*data-prep-stop/);
+// Thẻ tiếng Việt: không dịch, trắc nghiệm vẫn có gợi ý.
+const viCard = { id: 'c3', type: 'mcq', question: 'Cơ nào thuộc lớp nông?', choices: ['Cơ thang', 'Cơ dựng sống', '', '', ''], correct: 0 };
+const viView = aidView({ hash: cardHash(viCard), lang: 'vi', guide: 'G', translations: [], hints: ['Nhóm: cơ lớp nông', 'Nhóm: cơ lớp sâu'] }, viCard);
+const viHtml = guideDialog({ order: [1, 0], resolved: { card: viCard }, guide: { open: true, showTranslate: true, view: viView } });
+assert.match(viHtml, /Thẻ tiếng Việt nên không dịch/);
+assert.doesNotMatch(viHtml, /tr-arrow/);
+assert.match(viHtml, /Cơ dựng sống<\/span><\/span><span class="tr-hint">\(Nhóm: cơ lớp sâu\)/);
+// Thẻ lật từ vựng: chưa lật thì chưa hiện nghĩa.
+const vocab = { id: 'c4', type: 'flip', front: 'tight', back: 'chặt chẽ' };
+const vocabView = aidView({ hash: cardHash(vocab), lang: 'en', guide: 'G', translations: ['chặt chẽ'] }, vocab);
+assert.match(guideDialog({ resolved: { card: vocab }, guide: { open: true, showTranslate: true, view: vocabView } }), /lật thẻ rồi bản dịch mới hiện/);
+assert.match(guideDialog({ revealed: true, resolved: { card: vocab }, guide: { open: true, showTranslate: true, view: vocabView } }), /tr-dst"><span class="rich-text">chặt chẽ/);
+// Giới hạn Gemini do máy chủ gửi kèm.
+assert.deepEqual(geminiLimit({ code: 'functions/resource-exhausted', details: { daily: false, retryAfter: 37 } }), { daily: false, retryAfter: 37 });
+assert.equal(geminiLimit({ code: 'functions/unavailable' }), null);
 
 console.log('card-guide ok');

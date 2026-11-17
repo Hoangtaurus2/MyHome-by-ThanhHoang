@@ -3,6 +3,16 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.68',
+    date: '2026-11-17',
+    title: 'Dịch và hướng dẫn làm sẵn cho từng thẻ',
+    status: 'production',
+    changes: {
+      added: ['Phòng học › Dịch, Hướng dẫn: bản dịch, gợi ý sau từng lựa chọn và hướng dẫn làm bài được SOẠN SẴN một lần lúc soạn thẻ và lưu kèm thẻ. Người học (kể cả các bạn được chia sẻ) chỉ đọc bản đã lưu, không gọi AI, mở là có ngay. Sửa thẻ thì bản cũ không dùng nữa. Thẻ chưa có bản soạn sẵn: thẻ tiếng Anh vẫn dịch bằng Google như trước. Admin có thêm nút "Làm sẵn cho cả bộ" (Gemini) để làm bù cho thẻ chưa có.'],
+      improved: ['Hướng dẫn làm bài chỉ còn một bản: dạy cách làm ra đáp án đúng, có nêu đáp án, lý do và bẫy của từng phương án sai; tự nhận dạng bài (ngữ pháp, từ vựng, điền khuyết, đọc hiểu, y khoa, liệt kê, tính toán) để dạy cho hợp. Gợi ý sau từng lựa chọn vẫn không nói phương án nào đúng.', 'Chỉ dịch thẻ tiếng Anh: thẻ có từ 20% số từ có dấu tiếng Việt trở lên được coi là thẻ tiếng Việt và bỏ phần dịch (trắc nghiệm vẫn có gợi ý sau từng lựa chọn). Thẻ lật từ vựng (mặt sau là nghĩa tiếng Việt) chưa lật thì chưa hiện bản dịch.', 'Gemini báo giới hạn thì nói rõ là giới hạn theo phút (chờ bao nhiêu giây) hay hết lượt trong ngày.']
+    },
+  },
+  {
     version: '0.5.67',
     date: '2026-11-16',
     title: 'Nút Dịch không còn báo Load failed',

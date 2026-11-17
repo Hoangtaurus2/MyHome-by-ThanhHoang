@@ -3,7 +3,7 @@
 // Chưa lật thẻ: không gửi đáp án cho Gemini, hướng dẫn không nêu đáp án. Đã lật: giải thích vì sao đúng.
 import { CHOICE_LETTERS } from './anki-cards.js';
 import { escapeText, richText } from './anki-view.js';
-import { plainText } from './card-tools.js';
+import { assembleTranslation, cardLanguage, plainText, translationLayout } from './card-tools.js';
 
 const mcqOrder = (current, card) => current.order?.length ? current.order : card.choices.map((_, index) => index).filter(index => card.choices[index]);
 
@@ -48,6 +48,68 @@ export function parseHints(text, count) {
   return Array.from({ length: count }, (_, index) => String(list[index] ?? '').replace(/^\(|\)$/g, '').trim().slice(0, 80));
 }
 
+// ---- Làm sẵn Dịch + Hướng dẫn (anh chốt 2026-11-17) ----
+// Mỗi thẻ MỘT lượt Gemini: bản dịch (chỉ thẻ tiếng Anh) + gợi ý từng lựa chọn + hướng dẫn có đáp án; máy chủ lưu ở cardAids.
+// Lần sau ai bấm Dịch/Hướng dẫn thì đọc bản đã lưu (1 lượt đọc), không gọi Gemini. Sửa thẻ thì mã nội dung (hash) đổi nên làm lại.
+export const AID_VERSION = 1; // tăng khi đổi lời dặn Gemini để mọi bản cũ được làm lại
+export const aidDocId = (deckId, cardId, reverse = false) => `${deckId}__${cardId}${reverse ? '__r' : ''}`;
+// Mã nội dung thẻ (FNV-1a 32 bit), chỉ để biết thẻ đã sửa hay chưa.
+export function cardHash(card, reverse = false) {
+  const body = card?.type === 'mcq' ? [card.question, ...(card.choices || []), card.correct, card.explanation] : [card?.front, card?.back];
+  const text = JSON.stringify([AID_VERSION, card?.type, reverse, ...body]);
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) { hash ^= text.charCodeAt(index); hash = Math.imul(hash, 0x01000193) >>> 0; }
+  return `h${hash.toString(16).padStart(8, '0')}`;
+}
+const filledOrder = card => (card.choices || []).map((_, index) => index).filter(index => card.choices[index]);
+// Nội dung gửi Gemini cho lượt làm sẵn: cả thẻ kèm đáp án; phương án theo thứ tự gốc (không theo thứ tự đang xáo).
+export function prepPayload({ deckId, card, reverse = false }) {
+  if (!card || card.type === 'occlusion') return null;
+  const lang = cardLanguage(card, reverse);
+  const pieces = lang === 'en' ? translationLayout(card).pieces : [];
+  const lines = [];
+  let choices = 0;
+  if (card.type === 'mcq') {
+    const order = filledOrder(card);
+    choices = order.length;
+    lines.push('Dạng thẻ: Trắc nghiệm', `Câu hỏi:\n${plainText(card.question)}`, 'Các phương án (gợi ý trả về đúng thứ tự này):', ...order.map(index => `- ${plainText(card.choices[index])}`), `Đáp án trên thẻ: "${plainText(card.choices[card.correct])}"`);
+    if (card.explanation) lines.push(`Giải thích trên thẻ: ${plainText(card.explanation)}`);
+  } else {
+    const [front, back] = reverse ? [card.back, card.front] : [card.front, card.back];
+    lines.push('Dạng thẻ: Thẻ lật (hỏi - đáp)', `Câu hỏi:\n${plainText(front)}`, `Câu trả lời trên thẻ:\n${plainText(back)}`);
+  }
+  if (pieces.length) lines.push(`Các câu cần dịch (${pieces.length} câu, JSON):`, JSON.stringify(pieces));
+  return { mode: 'prep', kind: card.type, revealed: true, content: lines.join('\n'), deckId, cardId: card.id, reverse, hash: cardHash(card, reverse), lang, pieces: pieces.length, choices };
+}
+// Bản đã lưu còn dùng được cho thẻ này không (thẻ chưa sửa).
+export const aidFits = (aid, card, reverse = false) => Boolean(aid?.guide) && aid.hash === cardHash(card, reverse);
+// Đổi bản đã lưu thành dữ liệu cho khung nổi: { translation, hints (theo chỉ số lựa chọn gốc), text, lang }.
+export function aidView(aid, card) {
+  const lang = aid.lang === 'vi' ? 'vi' : 'en';
+  const translation = lang === 'en' ? assembleTranslation(translationLayout(card).layout, aid.translations || [], 'gemini') : null;
+  const hints = {};
+  if (card.type === 'mcq') filledOrder(card).forEach((choice, position) => { if (aid.hints?.[position]) hints[choice] = aid.hints[position]; });
+  return { lang, translation, hints, text: String(aid.guide || '') };
+}
+export async function fetchAid(deckId, cardId, reverse = false) {
+  const [{ doc, getDoc }, { db }] = await Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
+  const snapshot = await getDoc(doc(db, 'cardAids', aidDocId(deckId, cardId, reverse)));
+  return snapshot.exists() ? snapshot.data() : null;
+}
+// Mọi bản đã lưu của một bộ thẻ (nút "Làm sẵn cho cả bộ" bỏ qua thẻ đã có).
+export async function fetchDeckAids(deckId) {
+  const [{ collection, getDocs, query, where }, { db }] = await Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
+  const snapshot = await getDocs(query(collection(db, 'cardAids'), where('deckId', '==', deckId)));
+  return new Map(snapshot.docs.map(item => [item.id, item.data()]));
+}
+export async function requestPrep(payload) {
+  const [{ httpsCallable }, { functions }] = await Promise.all([import('firebase/functions'), import('../firebase.js')]);
+  const result = await httpsCallable(functions, 'cardGuide', { timeout: 95_000 })(payload);
+  return result.data?.aid || null;
+}
+// Gemini giới hạn: { daily, retryAfter } do máy chủ gửi kèm lỗi resource-exhausted.
+export const geminiLimit = error => String(error?.code || '').replace('functions/', '') === 'resource-exhausted' && error?.details ? { daily: error.details.daily === true, retryAfter: Number(error.details.retryAfter) || 60 } : null;
+
 export async function requestGuide(payload) {
   const [{ httpsCallable }, { functions }] = await Promise.all([import('firebase/functions'), import('../firebase.js')]);
   const result = await httpsCallable(functions, 'cardGuide', { timeout: 95_000 })(payload);
@@ -66,18 +128,22 @@ export function guideErrorMessage(error) {
 // Bản dịch gọn: từng câu một, chữ gốc (nhỏ, xám) ngay trên chữ dịch, nên câu nào ra câu đó.
 // Lựa chọn trắc nghiệm: mỗi lựa chọn một dòng "gốc → dịch", đúng thứ tự đang hiện trên thẻ.
 const pairRows = rows => (rows || []).map(row => row === null ? '<div class="tr-gap"></div>' : row.sentences.map((item, index) => `<div class="tr-pair"><div class="tr-src">${index ? '' : escapeText(row.head)}${richText(item.src)}</div><div class="tr-dst">${index ? '' : escapeText(row.head)}${richText(item.dst)}</div></div>`).join('')).join('');
-function translationBlock(current, translation) {
+// Thẻ tiếng Việt: không có bản dịch, trắc nghiệm vẫn có gợi ý sau mỗi lựa chọn.
+// Thẻ lật mà mặt sau là tiếng Việt (thẻ từ vựng "tight" / "chặt chẽ"): bản dịch mặt trước chính là đáp án nên chưa lật thì chưa hiện.
+function translationBlock(current, translation, hints = {}) {
   const { card, reverse } = current.resolved;
   const pairs = translation?.pairs || {};
   if (card.type === 'mcq') {
     const order = mcqOrder(current, card);
-    const hints = current.guide?.hints;
-    return `<div class="tr-block">${pairRows(pairs.question)}</div>
-      <ol class="tr-choices">${order.map((choice, position) => `<li class="${current.revealed && choice === card.correct ? 'is-correct' : ''}"><span class="tr-src">${richText(card.choices[choice])}</span><span class="tr-arrow">→</span><span class="tr-dst">${richText(translation?.choices?.[choice] ?? '')}</span>${hints?.[position] ? `<span class="tr-hint">(${escapeText(hints[position])})</span>` : ''}</li>`).join('')}</ol>
-      ${current.revealed && card.explanation ? `<div class="tr-block tr-explain">${pairRows(pairs.explanation)}</div>` : ''}`;
+    const note = translation ? '' : '<p class="guide-note">Thẻ tiếng Việt nên không dịch.</p>';
+    return `${note}${translation ? `<div class="tr-block">${pairRows(pairs.question)}</div>` : ''}
+      <ol class="tr-choices">${order.map(choice => `<li class="${current.revealed && choice === card.correct ? 'is-correct' : ''}"><span class="tr-src">${richText(card.choices[choice])}</span>${translation?.choices?.[choice] ? `<span class="tr-arrow">→</span><span class="tr-dst">${richText(translation.choices[choice])}</span>` : ''}${hints[choice] ? `<span class="tr-hint">(${escapeText(hints[choice])})</span>` : ''}</li>`).join('')}</ol>
+      ${current.revealed && card.explanation && pairs.explanation ? `<div class="tr-block tr-explain">${pairRows(pairs.explanation)}</div>` : ''}`;
   }
+  if (!translation) return '<p class="guide-note">Thẻ tiếng Việt nên không dịch.</p>';
   const [frontKey, backKey] = reverse ? ['back', 'front'] : ['front', 'back'];
-  return `<div class="tr-block">${pairRows(pairs[frontKey])}</div>${current.revealed ? `<hr class="study-divider"><div class="tr-block">${pairRows(pairs[backKey])}</div>` : ''}`;
+  if (!current.revealed && !pairs[backKey]) return '<p class="guide-note">Thẻ từ vựng: nghĩa chính là đáp án, anh lật thẻ rồi bản dịch mới hiện.</p>';
+  return `<div class="tr-block">${pairRows(pairs[frontKey])}</div>${current.revealed && pairs[backKey] ? `<hr class="study-divider"><div class="tr-block">${pairRows(pairs[backKey])}</div>` : ''}`;
 }
 
 // ---- Khung nổi: kéo bằng thanh tiêu đề, kéo góc dưới phải để đổi cỡ; nhớ vị trí trong trình duyệt ----
@@ -153,33 +219,47 @@ export function attachGuideDrag(root, onDockChange = () => {}) {
   return () => { handle.removeEventListener('pointerdown', onDown); panel.removeEventListener('pointerup', onResizeEnd); };
 }
 
-// guide: { translation, translateError, text, loading, error }
-// guide: { showTranslate, showGuide, min, translation, translateError, text, loading, error }
-export function guideDialog(current) {
+// guide: { showTranslate, showGuide, min, view (bản làm sẵn: { lang, translation, hints, text }), loading, error,
+//         translation (Google, khi chưa có bản làm sẵn), translating, translateError, lang }
+// prep: tiến độ nút "Làm sẵn cho cả bộ" { running, done, total, message } | null; canPrep: tài khoản có khoá Gemini (Member+).
+export function guideDialog(current, { prep = null, canPrep = false } = {}) {
   const guide = current.guide || {};
-  const translation = guide.translation
-    ? translationBlock(current, guide.translation)
-    : guide.translateError
-      ? `<p class="guide-wait is-error">${escapeText(guide.translateError)}</p><div class="guide-actions"><button type="button" class="outline-btn" data-translate-retry>Thử lại</button></div>`
-      : '<p class="guide-wait">Đang dịch…</p>';
-  // Google Dịch tạm chặn nên đã dịch bằng MyMemory: ghi rõ để anh biết bản dịch có thể khác thường ngày.
-  const provider = guide.translation?.provider === 'mymemory' ? ' · dự phòng MyMemory (Google Dịch đang tạm chặn)' : '';
-  const body = guide.text
-    ? `<div class="guide-text">${richText(guide.text)}</div>`
-    : guide.error
-      ? `<p class="guide-wait is-error">${escapeText(guide.error)}</p><div class="guide-actions">${/khoá Gemini/i.test(guide.error) ? '<button type="button" class="primary-btn" data-gemini-open>Thêm khoá Gemini</button>' : ''}<button type="button" class="outline-btn" data-guide-retry>Thử lại</button></div>`
-      : '<p class="guide-wait">Gemini đang soạn hướng dẫn, thường vài giây…</p>';
+  const view = guide.view;
+  const lang = view?.lang || guide.lang || 'en';
+  const wait = text => `<p class="guide-wait">${text}</p>`;
+  const errorBox = (message, retry) => `<p class="guide-wait is-error">${escapeText(message)}</p><div class="guide-actions">${/khoá Gemini/i.test(message) ? '<button type="button" class="primary-btn" data-gemini-open>Thêm khoá Gemini</button>' : ''}<button type="button" class="outline-btn" ${retry}>Thử lại</button></div>`;
+  let translation;
+  if (view) translation = translationBlock(current, view.lang === 'vi' ? null : view.translation, view.hints);
+  else if (guide.translation) translation = translationBlock(current, guide.translation);
+  else if (lang === 'vi' && !guide.loading) translation = translationBlock(current, null);
+  else if (guide.translateError || (guide.error && !guide.translating)) translation = errorBox(guide.translateError || guide.error, guide.translateError ? 'data-translate-retry' : 'data-guide-retry');
+  else translation = wait(guide.loading ? 'Đang tải bản dịch…' : 'Đang dịch…');
+  const provider = view ? (view.lang === 'vi' ? '' : ' · soạn sẵn')
+    : guide.translation?.provider === 'mymemory' ? ' · dự phòng MyMemory (Google Dịch đang tạm chặn)' : guide.translation ? ' · Google Dịch' : '';
+  const body = view?.text
+    ? `<div class="guide-text">${richText(view.text)}</div>`
+    : guide.error ? errorBox(guide.error, 'data-guide-retry')
+    : guide.missing ? '<p class="guide-wait">Thẻ này chưa có hướng dẫn soạn sẵn.</p>'
+    : wait(guide.loading ? 'Đang tải hướng dẫn…' : 'Gemini đang soạn hướng dẫn, thường vài giây…');
   const both = guide.showTranslate && guide.showGuide;
   const title = both ? 'Dịch và hướng dẫn' : guide.showGuide ? 'Hướng dẫn làm bài' : 'Dịch';
   const pos = currentGuidePos();
+  const translateHead = `Bản dịch${lang === 'vi' ? '' : ` <small>tiếng Việt${provider}</small>`}`;
   const sections = [
-    guide.showTranslate ? `${both ? `<h3>Bản dịch${guide.translation ? ` <small>${guide.translation.target === 'en' ? 'tiếng Anh' : 'tiếng Việt'}${provider}</small>` : ''}</h3>` : `<p class="guide-note">${guide.translation ? `Bản dịch ${guide.translation.target === 'en' ? 'tiếng Anh' : 'tiếng Việt'}${provider}` : ''}</p>`}
+    guide.showTranslate ? `${both ? `<h3>${translateHead}</h3>` : lang === 'vi' ? '' : `<p class="guide-note">Bản dịch tiếng Việt${provider}</p>`}
         <div class="guide-translation">${translation}</div>` : '',
-    guide.showGuide ? `${both ? '<h3>Hướng dẫn làm bài' : '<p class="guide-note">'}${current.revealed ? '' : ` <small>chưa lật thẻ nên không nêu đáp án</small>`}${both ? '</h3>' : '</p>'}
-        ${body}` : ''
+    guide.showGuide ? `${both ? '<h3>Hướng dẫn làm bài <small>có đáp án</small></h3>' : '<p class="guide-note">Có nêu đáp án</p>'}
+        ${body}` : '',
+    canPrep ? prepBar(prep) : ''
   ].join('');
   return `<section class="guide-float${guide.min ? ' is-min' : ''}" role="dialog" aria-labelledby="guide-title" data-guide-dialog style="left:${pos.left}px;top:${pos.top}px;width:${pos.width}px;height:${pos.height}px">
       <header class="guide-head" data-guide-drag title="Kéo để di chuyển"><h2 id="guide-title">${title}</h2><span class="guide-head-actions"><button type="button" class="guide-x" data-guide-min aria-label="${guide.min ? 'Mở rộng' : 'Thu nhỏ'}" data-tip="${guide.min ? 'Mở rộng' : 'Thu nhỏ'}">${guide.min ? '▢' : '–'}</button><button type="button" class="guide-x" data-guide-home aria-label="Về chỗ cũ" data-tip="Về chỗ cũ">⤢</button><button type="button" class="guide-x" data-guide-close aria-label="Đóng (Esc)" data-tip="Đóng (Esc)">×</button></span></header>
       ${guide.min ? '' : `<div class="guide-scroll" data-guide-scroll>${sections}</div>`}
     </section>`;
+}
+
+// Dòng cuối khung: làm sẵn cả bộ thẻ đang học (chạy dần từng thẻ, Gemini giới hạn thì chờ rồi làm tiếp).
+function prepBar(prep) {
+  if (prep?.running) return `<div class="guide-prep"><span>${escapeText(prep.message || `Đang làm sẵn ${prep.done}/${prep.total} thẻ…`)}</span><button type="button" class="text-btn" data-prep-stop>Dừng</button></div>`;
+  return `<div class="guide-prep">${prep?.message ? `<span>${escapeText(prep.message)}</span>` : '<span>Admin: làm sẵn bằng Gemini cho các thẻ chưa có bản soạn sẵn của bộ này.</span>'}<button type="button" class="outline-btn" data-prep-deck>Làm sẵn cho cả bộ</button></div>`;
 }

@@ -1,6 +1,6 @@
 // Ba nút Copy · Dịch · Đọc nằm trước dãy logo AI ở màn thẻ Phòng học (mọi vai dùng được, không tính lượt).
 // Copy: chép nội dung thẻ (trắc nghiệm: câu hỏi + các lựa chọn, đã lật thì kèm đáp án đúng; thẻ lật: mặt trước + mặt sau).
-// Dịch: thay chữ ngay trên thẻ, từng phần dịch riêng nên giữ bố cục; bấm lại về bản gốc. Thẻ tiếng Việt → tiếng Anh, còn lại → tiếng Việt.
+// Dịch: chỉ thẻ tiếng Anh (sang tiếng Việt); thẻ tiếng Việt bỏ phần dịch. Bản làm sẵn bằng Gemini ở card-guide.js, chưa có thì dùng Google.
 // Đọc: đọc phần đang bôi đen bằng giọng có sẵn của máy; không bôi đen thì đọc câu hỏi (+ các lựa chọn). Đang đọc bấm lại thì dừng.
 import { CHOICE_LETTERS } from './anki-cards.js';
 
@@ -71,6 +71,22 @@ export function cardSpeechText(current, texts = null) {
 const VIETNAMESE = /[ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
 export const isVietnamese = text => VIETNAMESE.test(String(text || ''));
 
+// Thẻ tiếng Việt hay tiếng Anh (anh chốt 2026-11-17): đếm số từ, từ 20% số từ có dấu tiếng Việt trở lên là tiếng Việt.
+// Câu tiếng Anh có kèm vài chữ Việt "(chọn từ đúng)" vẫn là tiếng Anh; "Cơ nhị đầu (biceps brachii)" là tiếng Việt.
+export const VIETNAMESE_SHARE = 0.2;
+const WORDS = /[\p{L}\p{N}]+/gu;
+export function vietnameseShare(text) {
+  const words = String(text || '').match(WORDS) || [];
+  return words.length ? words.filter(word => VIETNAMESE.test(word)).length / words.length : 0;
+}
+export const isVietnameseText = text => vietnameseShare(text) >= VIETNAMESE_SHARE;
+// Ngôn ngữ của thẻ: chỉ xét câu hỏi + các lựa chọn (thẻ lật: mặt đang hỏi), không xét giải thích. 'vi' thì bỏ phần dịch.
+export function cardLanguage(card, reverse = false) {
+  if (!card) return 'en';
+  const main = card.type === 'mcq' ? [card.question, ...(card.choices || [])].join('\n') : card.type === 'flip' ? (reverse ? card.back : card.front) : card.title;
+  return isVietnameseText(plainText(main)) ? 'vi' : 'en';
+}
+
 // Các phần cần dịch của thẻ (chữ gốc, còn định dạng). Trả về { key: text } với key 'question', 'choices.N', 'explanation', 'front', 'back'.
 export function translatableFields(card) {
   if (!card) return {};
@@ -91,7 +107,7 @@ export function translatableFields(card) {
 // Không tính phần giải thích: thẻ Anh văn thường có giải thích tiếng Việt nhưng vẫn cần dịch sang tiếng Việt.
 export const translateTarget = fields => {
   const main = Object.entries(fields).filter(([key]) => key !== 'explanation' && key !== 'back').map(([, value]) => value).join('\n');
-  return isVietnamese(main || Object.values(fields).join('\n')) ? 'en' : 'vi';
+  return isVietnameseText(main || Object.values(fields).join('\n')) ? 'en' : 'vi';
 };
 
 // ---- Dịch: Google Dịch miễn phí trước, Google tạm chặn thì dự phòng MyMemory ----
@@ -260,30 +276,49 @@ export function translateErrorMessage(error, { now = Date.now(), storage = safeS
   return `${google}; dịch dự phòng cũng chưa được (${error?.message || error}).`;
 }
 
-// Dịch cả thẻ: mỗi câu dịch riêng để câu gốc và câu dịch khớp nhau (pairs), vẫn giữ thụt lề, đầu dòng và dòng trống.
-// result[key]: chữ dịch đủ (dòng nào ra dòng đó); result.pairs[key]: [{ head, sentences: [{ src, dst }] }] theo từng dòng (dòng trống: null).
-// result.provider: 'google' | 'mymemory'. forceGoogle: bỏ qua thời gian nghỉ (anh bấm Thử lại).
-export async function translateCard(card, { fetcher = (...args) => fetch(...args), storage = safeStorage(), now = () => Date.now(), forceGoogle = false, useCache = true } = {}) {
-  const fields = translatableFields(card);
-  const target = translateTarget(fields);
-  const key = cacheKey(fields, target);
-  const cached = useCache ? cacheGet(key, storage) : undefined;
-  if (cached) return cached;
-  const entries = Object.entries(fields);
-  // Gom mọi câu của cả thẻ để gọi ít lần nhất.
+// Bố cục dịch của thẻ tiếng Anh: từng dòng, từng câu (giữ thụt lề, đầu dòng, dòng trống).
+// Phần nào đã là tiếng Việt (vd giải thích, mặt sau thẻ từ vựng) thì không dịch.
+// pieces: các câu cần dịch theo thứ tự (chữ gốc, chưa che "___").
+export function translationLayout(card) {
+  const fields = Object.fromEntries(Object.entries(translatableFields(card)).filter(([, value]) => !isVietnameseText(plainText(value))));
   const pieces = [];
-  const layout = entries.map(([field, value]) => ({
+  const layout = Object.entries(fields).map(([field, value]) => ({
     key: field,
     lines: String(value).split('\n').map(line => {
       const [, head, body] = line.match(LINE_HEAD);
       if (!body.trim()) return { blank: line };
-      return { head, sentences: splitSentences(body).map(src => { pieces.push(protectBlanks(src)); return { src, index: pieces.length - 1 }; }) };
+      return { head, sentences: splitSentences(body).map(src => { pieces.push(src); return { src, index: pieces.length - 1 }; }) };
     })
   }));
-  let translated;
+  return { fields, layout, pieces };
+}
+// Ghép câu đã dịch vào bố cục. result[key]: chữ dịch đủ; result.pairs[key]: [{ head, sentences: [{ src, dst }] }] (dòng trống: null).
+export function assembleTranslation(layout, translated, provider, target = 'vi') {
+  const result = { target, provider, choices: {}, pairs: {} };
+  for (const { key: field, lines } of layout) {
+    const rows = lines.map(line => line.blank !== undefined ? null : { head: line.head, sentences: line.sentences.map(item => ({ src: item.src, dst: restoreBlanks(translated[item.index] || '').trim() })) });
+    const text = lines.map((line, index) => line.blank !== undefined ? line.blank : `${line.head}${rows[index].sentences.map(item => item.dst).join(' ')}`).join('\n');
+    result.pairs[field] = rows;
+    if (field.startsWith('choices.')) result.choices[Number(field.slice(8))] = text;
+    else result[field] = text;
+  }
+  return result;
+}
+
+// Dịch thẻ tiếng Anh sang tiếng Việt bằng Google (dự phòng MyMemory) khi thẻ chưa có bản làm sẵn bằng Gemini.
+// Thẻ tiếng Việt không gọi hàm này (anh chốt 2026-11-17: thẻ tiếng Việt bỏ phần dịch).
+// result.provider: 'google' | 'mymemory'. forceGoogle: bỏ qua thời gian nghỉ (anh bấm Thử lại).
+export async function translateCard(card, { fetcher = (...args) => fetch(...args), storage = safeStorage(), now = () => Date.now(), forceGoogle = false, useCache = true } = {}) {
+  const { fields, layout, pieces: raw } = translationLayout(card);
+  const target = 'vi';
+  const key = cacheKey(fields, target);
+  const cached = useCache ? cacheGet(key, storage) : undefined;
+  if (cached) return cached;
+  const pieces = raw.map(protectBlanks);
+  let translated = pieces.length ? null : [];
   let provider = 'google';
   let googleError = null;
-  if (forceGoogle || googleBlockedUntil(storage) <= now()) {
+  if (!translated && (forceGoogle || googleBlockedUntil(storage) <= now())) {
     try { translated = await translateWithGoogle(pieces, target, fetcher); clearGoogleBlock(storage); }
     catch (error) {
       googleError = error;
@@ -295,14 +330,7 @@ export async function translateCard(card, { fetcher = (...args) => fetch(...args
     try { translated = await translateWithMyMemory(pieces, target, fetcher, now()); provider = 'mymemory'; }
     catch (error) { throw new TranslateError(translateErrorMessage(error, { now: now(), storage }), { kind: error?.kind || 'error', retryAt: error?.retryAt || 0, status: error?.status || googleError?.status || 0 }); }
   }
-  const result = { target, provider, choices: {}, pairs: {} };
-  for (const { key: field, lines } of layout) {
-    const rows = lines.map(line => line.blank !== undefined ? null : { head: line.head, sentences: line.sentences.map(item => ({ src: item.src, dst: restoreBlanks(translated[item.index] || '').trim() })) });
-    const text = lines.map((line, index) => line.blank !== undefined ? line.blank : `${line.head}${rows[index].sentences.map(item => item.dst).join(' ')}`).join('\n');
-    result.pairs[field] = rows;
-    if (field.startsWith('choices.')) result.choices[Number(field.slice(8))] = text;
-    else result[field] = text;
-  }
+  const result = assembleTranslation(layout, translated, provider, target);
   if (useCache) cachePut(key, result, storage);
   return result;
 }

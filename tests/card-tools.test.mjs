@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chunkText, clearGoogleBlock, googleBlockedUntil, myMemoryWait, waitText, restoreBlanks, splitSentences, cardCopyText, cardSpeechText, cardToolButtons, isVietnamese, speechChunks, translateCard, translateTarget, translatableFields, ttsUrl } from '../src/modules/card-tools.js';
+import { chunkText, clearGoogleBlock, googleBlockedUntil, myMemoryWait, waitText, restoreBlanks, splitSentences, cardCopyText, cardSpeechText, cardToolButtons, cardLanguage, isVietnamese, isVietnameseText, speechChunks, translationLayout, translateCard, translateTarget, translatableFields, ttsUrl } from '../src/modules/card-tools.js';
 
 // Ba nút đứng trước logo AI.
 const html = cardToolButtons();
@@ -56,7 +56,21 @@ const merging = async url => { n += 1; const q = decodeURIComponent(new URL(url)
 const merged = await translateCard({ type: 'mcq', question: 'Q', choices: ['a', 'b', '', '', ''], correct: 0 }, { fetcher: merging });
 assert.equal(n, 4);
 assert.deepEqual(merged.choices, { 0: 'a', 1: 'b' });
-await assert.rejects(translateCard(flipCard, { fetcher: async () => ({ ok: false, status: 500 }), useCache: false }), /500/);
+await assert.rejects(translateCard({ type: 'flip', front: 'Reflex arc?', back: 'Receptor' }, { fetcher: async () => ({ ok: false, status: 500 }), useCache: false }), /500/);
+
+// Thẻ tiếng Anh hay tiếng Việt: từ 20% số từ có dấu tiếng Việt trở lên là tiếng Việt (chỉ xét câu hỏi + lựa chọn / mặt trước).
+assert.equal(cardLanguage(mcqCard), 'en', 'giải thích tiếng Việt không làm thẻ thành tiếng Việt');
+assert.equal(cardLanguage({ ...mcqCard, question: 'She usually ___ to school by bus every morning (chọn từ đúng).' }), 'en', 'vài chữ Việt trong câu Anh');
+assert.equal(cardLanguage({ type: 'mcq', question: 'Cơ nhị đầu (biceps brachii) do thần kinh nào chi phối?', choices: ['Thần kinh cơ bì', 'Thần kinh quay', 'Thần kinh giữa', 'Thần kinh trụ', ''] }), 'vi');
+assert.equal(cardLanguage(flipCard), 'vi');
+assert.equal(cardLanguage({ type: 'flip', front: 'tight', back: 'chặt chẽ' }), 'en');
+assert.equal(cardLanguage({ type: 'flip', front: 'tight', back: 'chặt chẽ' }, true), 'vi', 'thẻ đảo chiều hỏi mặt sau');
+assert.ok(isVietnameseText('Định luật Pflüger'));
+assert.ok(!isVietnameseText('The patient was in a coma (hôn mê) after the accident.'));
+// Phần đã là tiếng Việt thì không đưa đi dịch (giải thích, mặt sau thẻ từ vựng).
+assert.deepEqual(translationLayout(mcqCard).pieces, ['People ___ many **machines**.', 'have tried', 'tried', 'are trying', 'try']);
+assert.deepEqual(translationLayout({ type: 'flip', front: 'tight', back: 'chặt chẽ' }).pieces, ['tight']);
+assert.deepEqual((await translateCard(flipCard, { fetcher: async () => { throw new Error('không được gọi'); }, useCache: false })).pairs, {}, 'thẻ tiếng Việt không gọi dịch');
 
 // Google tạm chặn ("Load failed" trên WebKit = fetch ném lỗi) thì dự phòng MyMemory, và nghỉ gọi Google 10 phút.
 const store = new Map();
@@ -79,7 +93,7 @@ await translateCard({ type: 'flip', front: 'Three.', back: 'y' }, { fetcher: blo
 assert.ok(seen.every(url => !url.includes('googleapis')), 'đang nghỉ thì không gọi Google');
 // MyMemory cũng hết lượt: báo rõ cả hai và giờ mở lại.
 const quota = async url => url.includes('googleapis') ? { ok: false, status: 429 } : { ok: true, status: 200, json: async () => ({ responseStatus: 429, responseDetails: 'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY. NEXT AVAILABLE IN  10 HOURS 22 MINUTES 05 SECONDS', responseData: { translatedText: 'MYMEMORY WARNING' } }) };
-await assert.rejects(translateCard(flipCard, { fetcher: quota, storage, now: () => clock, forceGoogle: true, useCache: false }), error => {
+await assert.rejects(translateCard({ type: 'flip', front: 'Reflex arc?', back: 'Receptor' }, { fetcher: quota, storage, now: () => clock, forceGoogle: true, useCache: false }), error => {
   assert.match(error.message, /Google Dịch đang tạm chặn.*10 phút/);
   assert.match(error.message, /MyMemory.*hết 5\.000 ký tự.*10 giờ 23 phút/);
   return true;
@@ -114,12 +128,12 @@ assert.match(sent[0], /people \[___\] many/);
 assert.equal(blanked.front, 'con người ___ many machines');
 assert.equal(restoreBlanks('con người (___) có'), 'con người ___ có');
 
-// Câu hỏi tiếng Anh + giải thích tiếng Việt: gọi Google riêng từng nhóm ngôn ngữ để câu tiếng Anh vẫn được dịch.
+// Câu hỏi tiếng Anh + giải thích tiếng Việt: giải thích đã là tiếng Việt nên không gửi đi dịch, câu tiếng Anh vẫn được dịch.
 const groupCalls = [];
 const groupFake = async url => { const q = new URL(url).searchParams.get('q'); groupCalls.push(q); return { ok: true, json: async () => [[[q.includes('Giải') ? q : q.replace('camera', 'máy ảnh')]]] }; };
 const mixed = await translateCard({ type: 'mcq', question: 'This camera is ___.', choices: ['a', 'b', '', '', ''], correct: 0, explanation: 'Giải thích tiếng Việt.' }, { fetcher: groupFake });
-assert.equal(groupCalls.length, 2);
-assert.ok(groupCalls.every(q => !(q.includes('camera') && q.includes('Giải'))));
+assert.equal(groupCalls.length, 1);
+assert.ok(groupCalls.every(q => !q.includes('Giải')));
 assert.equal(mixed.question, 'This máy ảnh is ___.');
 
 console.log('card-tools ok');

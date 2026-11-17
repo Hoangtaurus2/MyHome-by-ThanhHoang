@@ -443,6 +443,12 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Bản làm sẵn Dịch + Hướng dẫn của từng thẻ (Gemini, id = deckId__cardId[__r]). Chỉ hàm cardGuide ghi; tài khoản đang hoạt động đọc được.
+    match /cardAids/{aidId} {
+      allow get, list: if isActive();
+      allow write: if false;
+    }
+
     match /{document=**} { allow read, write: if false; }
   }
 }
