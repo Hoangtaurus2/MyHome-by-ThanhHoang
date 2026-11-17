@@ -51,7 +51,7 @@ export function parseHints(text, count) {
 // ---- Làm sẵn Dịch + Hướng dẫn (anh chốt 2026-11-17) ----
 // Mỗi thẻ MỘT lượt Gemini: bản dịch (chỉ thẻ tiếng Anh) + gợi ý từng lựa chọn + hướng dẫn có đáp án; máy chủ lưu ở cardAids.
 // Lần sau ai bấm Dịch/Hướng dẫn thì đọc bản đã lưu (1 lượt đọc), không gọi Gemini. Sửa thẻ thì mã nội dung (hash) đổi nên làm lại.
-export const AID_VERSION = 1; // tăng khi đổi lời dặn Gemini để mọi bản cũ được làm lại
+export const AID_VERSION = 2; // tăng khi đổi lời dặn Gemini hoặc cách cắt câu để mọi bản cũ được làm lại (2: cắt theo dấu phẩy)
 export const aidDocId = (deckId, cardId, reverse = false) => `${deckId}__${cardId}${reverse ? '__r' : ''}`;
 // Mã nội dung thẻ (FNV-1a 32 bit), chỉ để biết thẻ đã sửa hay chưa.
 export function cardHash(card, reverse = false) {
@@ -127,7 +127,12 @@ export function guideErrorMessage(error) {
 // Bản dịch theo đúng bố cục thẻ đang học.
 // Bản dịch gọn: từng câu một, chữ gốc (nhỏ, xám) ngay trên chữ dịch, nên câu nào ra câu đó.
 // Lựa chọn trắc nghiệm: mỗi lựa chọn một dòng "gốc → dịch", đúng thứ tự đang hiện trên thẻ.
-const pairRows = rows => (rows || []).map(row => row === null ? '<div class="tr-gap"></div>' : row.sentences.map((item, index) => `<div class="tr-pair"><div class="tr-src">${index ? '' : escapeText(row.head)}${richText(item.src)}</div><div class="tr-dst">${index ? '' : escapeText(row.head)}${richText(item.dst)}</div></div>`).join('')).join('');
+// Kiểu 3: khối "Bản gốc" ở trên, khối "Bản dịch" ở dưới; mỗi đoạn (cắt ở dấu chấm, phẩy) một hàng, không tự xuống dòng,
+// nên hàng thứ mấy của bản gốc ứng với hàng thứ mấy của bản dịch. Hàng dài thì cuộn ngang.
+// Đoạn văn in nghiêng *…* bị cắt thành nhiều hàng thì dấu * lẻ ở đầu/cuối hàng hiện ra như chữ: bỏ đi.
+const loneStar = text => String(text || '').replace(/^\*(?!\*)|(?<!\*)\*$/g, '');
+const lineRows = (rows, side) => rows.map(row => row === null ? '<div class="tr-gap"></div>' : row.sentences.map((item, index) => `<div class="tr-line">${index ? '' : escapeText(row.head)}${richText(loneStar(item[side]))}</div>`).join('')).join('');
+const pairRows = rows => rows?.length ? `<div class="tr-side is-src"><div class="tr-label">Bản gốc</div>${lineRows(rows, 'src')}</div><div class="tr-side is-dst"><div class="tr-label">Bản dịch</div>${lineRows(rows, 'dst')}</div>` : '';
 // Thẻ tiếng Việt: không có bản dịch, trắc nghiệm vẫn có gợi ý sau mỗi lựa chọn.
 // Thẻ lật mà mặt sau là tiếng Việt (thẻ từ vựng "tight" / "chặt chẽ"): bản dịch mặt trước chính là đáp án nên chưa lật thì chưa hiện.
 function translationBlock(current, translation, hints = {}) {
@@ -137,7 +142,7 @@ function translationBlock(current, translation, hints = {}) {
     const order = mcqOrder(current, card);
     const note = translation ? '' : '<p class="guide-note">Thẻ tiếng Việt nên không dịch.</p>';
     return `${note}${translation ? `<div class="tr-block">${pairRows(pairs.question)}</div>` : ''}
-      <ol class="tr-choices">${order.map(choice => `<li class="${current.revealed && choice === card.correct ? 'is-correct' : ''}"><span class="tr-src">${richText(card.choices[choice])}</span>${translation?.choices?.[choice] ? `<span class="tr-arrow">→</span><span class="tr-dst">${richText(translation.choices[choice])}</span>` : ''}${hints[choice] ? `<span class="tr-hint">(${escapeText(hints[choice])})</span>` : ''}</li>`).join('')}</ol>
+      <ol class="tr-choices">${order.map(choice => `<li class="${current.revealed && choice === card.correct ? 'is-correct' : ''}"><div class="tr-src">${richText(card.choices[choice])}</div>${translation?.choices?.[choice] ? `<div class="tr-dst">${richText(translation.choices[choice])}</div>` : ''}${hints[choice] ? `<div class="tr-hint">(${escapeText(hints[choice])})</div>` : ''}</li>`).join('')}</ol>
       ${current.revealed && card.explanation && pairs.explanation ? `<div class="tr-block tr-explain">${pairRows(pairs.explanation)}</div>` : ''}`;
   }
   if (!translation) return '<p class="guide-note">Thẻ tiếng Việt nên không dịch.</p>';

@@ -237,6 +237,11 @@ export function splitSentences(text) {
   const parts = String(text || '').split(/(?<=[.?!…]["”’')\]]*)\s+(?=["“‘(\[]?[A-ZÀ-Ỹ0-9])/u).map(item => item.trim()).filter(Boolean);
   return parts.length ? parts : [String(text || '').trim()];
 }
+// Kiểu 3 (anh chốt 2026-11-17): mỗi dấu phẩy, chấm phẩy cũng xuống dòng, để dòng gốc và dòng dịch tương ứng từng đoạn ngắn
+// (dấu câu, chỗ trống ___ nằm cùng một dòng ở cả hai bên). Chỉ cắt khi sau dấu là khoảng trắng (1,000 không bị cắt).
+export function splitClauses(text) {
+  return splitSentences(text).flatMap(sentence => sentence.split(/(?<=[,;])\s+/u).map(item => item.trim()).filter(Boolean));
+}
 
 // Chỗ trống "___" của câu điền từ: gửi Google dạng "[___]" (đo 2026-11-16: để "___" trần thì Google tự điền từ vào), dịch xong trả lại "___".
 export const protectBlanks = text => String(text).replace(/_{2,}/g, '[___]');
@@ -287,7 +292,7 @@ export function translationLayout(card) {
     lines: String(value).split('\n').map(line => {
       const [, head, body] = line.match(LINE_HEAD);
       if (!body.trim()) return { blank: line };
-      return { head, sentences: splitSentences(body).map(src => { pieces.push(src); return { src, index: pieces.length - 1 }; }) };
+      return { head, sentences: splitClauses(body).map(src => { pieces.push(src); return { src, index: pieces.length - 1 }; }) };
     })
   }));
   return { fields, layout, pieces };

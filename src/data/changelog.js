@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.69',
+    date: '2026-11-17',
+    title: 'Bản dịch tách từng đoạn',
+    status: 'production',
+    changes: {
+      improved: ['Phòng học › Dịch: câu được cắt ở mỗi dấu chấm, dấu phẩy; khối "Bản gốc" ở trên, khối "Bản dịch" ở dưới, mỗi đoạn nằm trọn một hàng (dài thì cuộn ngang) nên hàng gốc và hàng dịch tương ứng từng đoạn, dễ dò dấu câu và chỗ trống ___. Các lựa chọn xếp dọc: gốc, dịch, gợi ý.']
+    },
+  },
+  {
     version: '0.5.68',
     date: '2026-11-17',
     title: 'Dịch và hướng dẫn làm sẵn cho từng thẻ',

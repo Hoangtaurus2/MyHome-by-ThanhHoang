@@ -37,7 +37,8 @@ export const PREP_INSTRUCTION = `Bạn là gia sư kiên nhẫn, dạy người 
 Thẻ là trắc nghiệm hoặc thẻ lật (hỏi - đáp), có kèm đáp án. Chỉ trả về MỘT JSON đúng dạng:
 {"translations": [...], "hints": [...], "guide": "..."}
 
-translations: dịch sang tiếng Việt TỪNG câu trong mục "Các câu cần dịch", đúng thứ tự, đủ số câu, mỗi câu một chuỗi.
+translations: dịch sang tiếng Việt TỪNG mục trong "Các câu cần dịch", đúng thứ tự, đủ số mục, mỗi mục một chuỗi.
+- Mỗi mục là một ĐOẠN câu (câu dài đã được cắt ở dấu phẩy). Dịch đúng phần nghĩa của đoạn đó, giữ dấu câu cuối đoạn, sao cho ghép các đoạn dịch lại thành câu tiếng Việt tự nhiên.
 - Giữ nguyên chỗ trống "___", tên riêng, ký hiệu, số, công thức. Dịch tự nhiên, sát nghĩa, không giải thích thêm.
 - Không có mục "Các câu cần dịch" thì trả [].
 

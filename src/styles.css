@@ -1053,6 +1053,16 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .tr-arrow { color: #b5b0a2; font-size: 12px; }
 .tr-hint { color: #8a6d2f; font-size: 12.5px; font-style: italic; }
 .tr-explain { margin-top: 8px; }
+/* Kiểu 3: khối gốc / khối dịch, mỗi đoạn một hàng không xuống dòng (cuộn ngang khi dài). */
+.tr-side { margin: 6px 0; padding-left: 10px; border-left: 3px solid var(--line); overflow-x: auto; }
+.tr-side.is-dst { border-left-color: #7fb38f; }
+.tr-label { margin-bottom: 2px; color: #8a8574; font-size: 11.5px; }
+.tr-line { padding: 2px 0; white-space: pre; }
+.tr-line .rich-text { white-space: pre; }
+.tr-side.is-src .tr-line { color: #8a8574; font-size: 13px; }
+.tr-choices li { display: block; }
+.tr-choices .tr-dst { font-size: 14px; }
+.tr-choices .tr-hint { display: block; }
 /* Thu nhỏ: chỉ còn thanh tiêu đề. */
 .guide-float.is-min { height: auto !important; min-height: 0; resize: none; }
 .guide-float.is-min .guide-head { border-bottom: 0; }

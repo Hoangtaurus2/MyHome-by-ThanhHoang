@@ -42,11 +42,11 @@ assert.equal(normalizeGeminiKey('khoá có dấu tiếng Việt 1234567890'), ''
 // Cửa sổ: bản dịch giữ đủ ô lựa chọn theo thứ tự đang hiện.
 const html = guideDialog({ ...mcq, guide: { open: true, showTranslate: true, showGuide: true, translation: { target: 'vi', question: 'Người ta ___ nhiều máy.', choices: { 0: 'đã thử', 1: 'thử', 2: 'đang thử', 3: 'thử' } } } });
 assert.equal((html.match(/<li class=/g) || []).length, 4);
-assert.match(html, /tried<\/span><\/span><span class="tr-arrow">→<\/span><span class="tr-dst"><span class="rich-text">thử</, 'dòng 1 là lựa chọn số 1 (tried), gốc → dịch');
+assert.match(html, /tried<\/span><\/div><div class="tr-dst"><span class="rich-text">thử</, 'dòng 1 là lựa chọn số 1 (tried), gốc trên dịch dưới');
 // Câu gốc và câu dịch đi thành cặp, câu nào ra câu đó.
 const paired = guideDialog({ ...mcq, guide: { open: true, showTranslate: true, translation: { target: 'vi', choices: {}, pairs: { question: [{ head: '', sentences: [{ src: 'One.', dst: 'Một.' }, { src: 'Two?', dst: 'Hai?' }] }, null, { head: '- ', sentences: [{ src: 'Three', dst: 'Ba' }] }] } } } });
-assert.equal((paired.match(/class="tr-pair"/g) || []).length, 3);
-assert.match(paired, /One\.<\/span><\/div><div class="tr-dst"><span class="rich-text">Một\./);
+assert.equal((paired.match(/class="tr-line"/g) || []).length, 6, 'mỗi đoạn một hàng ở cả khối gốc và khối dịch');
+assert.match(paired, /Bản gốc[\s\S]*One\.[\s\S]*Two\?[\s\S]*Bản dịch[\s\S]*Một\.[\s\S]*Hai\?/);
 assert.match(paired, /tr-gap/);
 assert.match(html, /Gemini đang soạn/);
 assert.match(guideDialog({ ...mcq, guide: { open: true, showTranslate: true, showGuide: true, error: 'Hết lượt' } }), /data-guide-retry/);
@@ -113,7 +113,7 @@ assert.ok(!aidFits(aid, card, true));
 // Gợi ý theo đúng lựa chọn dù thứ tự đang xáo; hướng dẫn có đáp án.
 const view = aidView(aid, card);
 const withAid = guideDialog({ ...mcq, guide: { open: true, showTranslate: true, showGuide: true, view } }, { canPrep: true });
-assert.match(withAid, /tried<\/span><\/span><span class="tr-arrow">→<\/span><span class="tr-dst"><span class="rich-text">thử<\/span><\/span><span class="tr-hint">\(Quá khứ đơn\)/, 'dòng 1 (tried) có gợi ý của tried');
+assert.match(withAid, /tried<\/span><\/div><div class="tr-dst"><span class="rich-text">thử<\/span><\/div><div class="tr-hint">\(Quá khứ đơn\)/, 'dòng 1 (tried) có gợi ý của tried');
 assert.match(withAid, /soạn sẵn/);
 assert.match(guideDialog({ ...mcq, guide: { open: true, showGuide: true, missing: true } }), /chưa có hướng dẫn soạn sẵn/);
 assert.match(withAid, /Hướng dẫn làm bài <small>có đáp án/);
@@ -125,13 +125,13 @@ const viCard = { id: 'c3', type: 'mcq', question: 'Cơ nào thuộc lớp nông?
 const viView = aidView({ hash: cardHash(viCard), lang: 'vi', guide: 'G', translations: [], hints: ['Nhóm: cơ lớp nông', 'Nhóm: cơ lớp sâu'] }, viCard);
 const viHtml = guideDialog({ order: [1, 0], resolved: { card: viCard }, guide: { open: true, showTranslate: true, view: viView } });
 assert.match(viHtml, /Thẻ tiếng Việt nên không dịch/);
-assert.doesNotMatch(viHtml, /tr-arrow/);
-assert.match(viHtml, /Cơ dựng sống<\/span><\/span><span class="tr-hint">\(Nhóm: cơ lớp sâu\)/);
+assert.doesNotMatch(viHtml, /tr-dst/);
+assert.match(viHtml, /Cơ dựng sống<\/span><\/div><div class="tr-hint">\(Nhóm: cơ lớp sâu\)/);
 // Thẻ lật từ vựng: chưa lật thì chưa hiện nghĩa.
 const vocab = { id: 'c4', type: 'flip', front: 'tight', back: 'chặt chẽ' };
 const vocabView = aidView({ hash: cardHash(vocab), lang: 'en', guide: 'G', translations: ['chặt chẽ'] }, vocab);
 assert.match(guideDialog({ resolved: { card: vocab }, guide: { open: true, showTranslate: true, view: vocabView } }), /lật thẻ rồi bản dịch mới hiện/);
-assert.match(guideDialog({ revealed: true, resolved: { card: vocab }, guide: { open: true, showTranslate: true, view: vocabView } }), /tr-dst"><span class="rich-text">chặt chẽ/);
+assert.match(guideDialog({ revealed: true, resolved: { card: vocab }, guide: { open: true, showTranslate: true, view: vocabView } }), /Bản dịch<\/div><div class="tr-line"><span class="rich-text">chặt chẽ/);
 // Giới hạn Gemini do máy chủ gửi kèm.
 assert.deepEqual(geminiLimit({ code: 'functions/resource-exhausted', details: { daily: false, retryAfter: 37 } }), { daily: false, retryAfter: 37 });
 assert.equal(geminiLimit({ code: 'functions/unavailable' }), null);

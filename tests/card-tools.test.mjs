@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chunkText, clearGoogleBlock, googleBlockedUntil, myMemoryWait, waitText, restoreBlanks, splitSentences, cardCopyText, cardSpeechText, cardToolButtons, cardLanguage, isVietnamese, isVietnameseText, speechChunks, translationLayout, translateCard, translateTarget, translatableFields, ttsUrl } from '../src/modules/card-tools.js';
+import { chunkText, clearGoogleBlock, googleBlockedUntil, myMemoryWait, waitText, restoreBlanks, splitClauses, splitSentences, cardCopyText, cardSpeechText, cardToolButtons, cardLanguage, isVietnamese, isVietnameseText, speechChunks, translationLayout, translateCard, translateTarget, translatableFields, ttsUrl } from '../src/modules/card-tools.js';
 
 // Ba nút đứng trước logo AI.
 const html = cardToolButtons();
@@ -115,6 +115,8 @@ assert.equal(hits, 1);
 assert.deepEqual(splitSentences('Cloze: "In 1903, they flew. Before this, people ___ machines."'), ['Cloze: "In 1903, they flew.', 'Before this, people ___ machines."']);
 assert.deepEqual(splitSentences('Cung phản xạ? Gồm 5 phần.'), ['Cung phản xạ?', 'Gồm 5 phần.']);
 assert.deepEqual(splitSentences('e.g. one thing'), ['e.g. one thing']);
+// Kiểu 3: cắt thêm ở dấu phẩy, chấm phẩy (có khoảng trắng sau); 1,000 giữ nguyên.
+assert.deepEqual(splitClauses('Before this event, people ___ machines, but none flew. It cost 1,000 dollars; wow.'), ['Before this event,', 'people ___ machines,', 'but none flew.', 'It cost 1,000 dollars;', 'wow.']);
 // Dịch theo câu: cặp gốc/dịch.
 const paired = await translateCard({ type: 'flip', front: 'One. Two.', back: 'x' }, { fetcher: fake });
 assert.deepEqual(paired.pairs.front[0].sentences, [{ src: 'One.', dst: '[One.]' }, { src: 'Two.', dst: '[Two.]' }]);
