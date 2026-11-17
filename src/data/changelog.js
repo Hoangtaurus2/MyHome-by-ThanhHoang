@@ -3,6 +3,26 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.71',
+    date: '2026-11-17',
+    title: 'Đồng hồ cát Pomodoro, đảo lựa chọn trắc nghiệm',
+    status: 'production',
+    changes: {
+      added: [
+        'Đồng hồ cát Pomodoro nổi ở góc dưới bên trái mọi trang, mọi vai đều dùng được. Chỉ có đồng hồ, không chữ: cát chảy từ bầu trên xuống bầu dưới, bầu trên vơi bao nhiêu thì bầu dưới đầy bấy nhiêu, chảy hết thì chuông reo.',
+        'Bấm 1 lần: bắt đầu / tạm dừng / tiếp tục. Hết giờ bấm 1 lần để lật đồng hồ sang giai đoạn sau (học → nghỉ ngắn, 3 lần nghỉ ngắn thì đến nghỉ dài). Mặc định 25 – 5 – nghỉ dài 15 phút.',
+        'Bấm đôi: bảng cài đặt thời gian học, nghỉ ngắn, nghỉ dài, số lần nghỉ ngắn, 14 tiếng chuông có nghe thử, âm lượng, cỡ đồng hồ, chỗ Nhạc nền (sắp có), làm lại từ đầu, bỏ qua giai đoạn.',
+        'Rê chuột vào nửa trên đồng hồ: hiện thời gian còn lại (phút:giây); nửa dưới: thời gian đã học (đã nghỉ). Đổi thời gian trong cài đặt thì áp dụng ngay cho giai đoạn đang chạy, giữ phần đã chạy.',
+        '14 tiếng chuông: chuông đồng, chuông xoay, chuông gió, ding ding, bíp điện tử, chuông cửa, chuông xe đạp, hộp nhạc, marimba, đàn hạc, chim hót, chuông nhà thờ, gõ mõ, kẻng tam giác — đều có nút Nghe thử.',
+        'Đè giữ và kéo để dời đồng hồ; kéo chấm tròn ở góc trên bên phải để đổi cỡ (lưu trên từng máy).',
+        'Cài đặt và số phiên học lưu theo tài khoản. Đếm "phiên nghiêm túc": chạy đủ giờ học mà không rời màn hình học thẻ ở Phòng học quá 10 giây.'
+      ],
+      improved: [
+        'Phòng học – câu trắc nghiệm: lần đầu gặp giữ thứ tự A–E như lúc soạn; gặp lại (học lại trong lượt hoặc ôn ngày sau) thì các lựa chọn tự đảo ngẫu nhiên mỗi lần, ví dụ BACD hay ADBC. Thẻ đã chọn "Giữ nguyên thứ tự" thì không đảo.'
+      ]
+    },
+  },
+  {
     version: '0.5.70',
     date: '2026-11-17',
     title: 'Dịch và hướng dẫn hiện ngay trên thẻ',

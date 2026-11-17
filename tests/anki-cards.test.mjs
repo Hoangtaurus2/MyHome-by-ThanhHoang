@@ -41,6 +41,11 @@ assert.equal(deckIdFor('rh3002', 'rh3002-gv-1', '20260926-0730'), 'rh3002__rh300
 // Xáo lựa chọn nhưng luôn đủ 5; "giữ thứ tự" thì không xáo.
 assert.deepEqual([...choiceOrder(mcq, () => 0.3)].sort(), [0, 1, 2, 3, 4]);
 assert.deepEqual(choiceOrder({ ...mcq, keepOrder: true }), [0, 1, 2, 3, 4]);
+// Lần đầu gặp: giữ thứ tự gốc. Gặp lại: xáo, luôn khác thứ tự gốc (kể cả khi xáo ngẫu nhiên ra đúng thứ tự cũ).
+assert.deepEqual(choiceOrder(mcq, () => 0.3, false), [0, 1, 2, 3, 4]);
+for (let run = 0; run < 50; run += 1) assert.notDeepEqual(choiceOrder(four), [0, 1, 2, 3]);
+assert.notDeepEqual(choiceOrder(four, () => 0.99), [0, 1, 2, 3]);
+assert.deepEqual([...choiceOrder(four, () => 0.99)].sort(), [0, 1, 2, 3]);
 // Không nhận mã ảnh lạ (tránh chèn đường dẫn).
 assert.equal(normalizeCard({ ...flip, frontImage: '../x' }).frontImage, '');
 

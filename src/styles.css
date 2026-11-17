@@ -1274,3 +1274,48 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .datalab-keys .outline-btn { padding: 4px 10px; font-size: 12px; }
 /* Khung sửa bộ thẻ: menu "Đồng bộ Obsidian" ở chân, mở lên trên. */
 .anki-obsidian-list { top: auto; bottom: calc(100% + 6px); }
+
+/* ——— Đồng hồ Pomodoro (đồng hồ cát nổi, góc 7 giờ) ——— */
+.pomo { --pomo-wood: #8b6a48; --pomo-wood-dark: #6b4f36; --pomo-sand: #d3a85c; position: fixed; z-index: 80; display: block; padding: 0; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; filter: drop-shadow(0 6px 14px rgba(40,35,25,.18)); transition: opacity .16s, filter .16s; }
+.pomo:focus-visible { outline: 3px solid rgba(93,110,87,.28); outline-offset: 4px; border-radius: 12px; }
+.pomo[data-phase="short"], .pomo[data-phase="long"] { --pomo-sand: #a9b89a; }
+.pomo[data-status="paused"] { opacity: .72; }
+.pomo.is-dragging { cursor: grabbing; filter: drop-shadow(0 14px 26px rgba(40,35,25,.26)); }
+.pomo-body { width: 100%; height: 100%; transform-origin: 50% 50%; transition: transform .7s cubic-bezier(.6,.05,.3,1); }
+.pomo-body.is-flipping { transform: rotate(180deg); }
+.pomo-body.no-anim { transition: none; }
+.pomo svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pomo-wood { fill: var(--pomo-wood); }
+.pomo-wood-dark { fill: var(--pomo-wood-dark); }
+.pomo-glass { fill: rgba(255,254,250,.42); }
+.pomo-glass-edge { fill: none; stroke: rgba(45,45,39,.38); stroke-width: 1.3; }
+.pomo-shine { fill: none; stroke: rgba(255,255,255,.75); stroke-width: 2; stroke-linecap: round; }
+.pomo-sand { fill: var(--pomo-sand); transition: fill .4s; }
+.pomo-stream { stroke: var(--pomo-sand); stroke-width: 1.3; stroke-dasharray: 2.2 1.6; animation: pomo-fall .35s linear infinite; }
+@keyframes pomo-fall { to { stroke-dashoffset: -3.8; } }
+.pomo-resize { position: absolute; top: -6px; right: -6px; width: 14px; height: 14px; border: 1px solid var(--line); border-radius: 50%; background: var(--white); opacity: 0; cursor: nesw-resize; transition: opacity .16s; }
+.pomo:hover .pomo-resize, .pomo.is-dragging .pomo-resize { opacity: 1; }
+/* Đưa chuột vào đồng hồ: nhãn thời gian cạnh nửa trên (còn) hoặc nửa dưới (đã chạy). */
+.pomo-tip { position: absolute; left: calc(100% + 8px); top: 25%; transform: translateY(-50%); padding: 4px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--white); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 12px rgba(40,35,25,.12); }
+.pomo-tip[data-half="bottom"] { top: 75%; }
+.pomo-tip[hidden], .pomo.is-dragging .pomo-tip { display: none; }
+body.auth-view .pomo { display: none; }
+.pomo-dialog .drive-editor-panel { width: min(600px, 100%); max-height: calc(100vh - 48px); overflow: auto; }
+.pomo-form { display: grid; gap: 14px; margin-top: 18px; }
+.pomo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pomo-form label { min-width: 0; display: grid; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 700; }
+.pomo-form input[type="number"], .pomo-form select { box-sizing: border-box; width: 100%; min-height: 40px; padding: 0 11px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--white); font: inherit; font-size: 13px; }
+.pomo-form input[type="range"] { width: 100%; min-height: 40px; accent-color: var(--sage); }
+.pomo-inline { display: flex; gap: 8px; }
+.pomo-inline .outline-btn { flex: 0 0 auto; min-height: 40px; padding: 0 14px; font-size: 12px; }
+.pomo-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pomo-stats div { display: grid; gap: 2px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--white); }
+.pomo-stats strong { font-family: var(--serif); font-size: 24px; font-variant-numeric: tabular-nums; }
+.pomo-stats span { color: var(--muted); font-size: 11px; }
+.pomo-note { margin: 0; color: var(--muted); font-size: 11px; }
+.pomo-error { min-height: 0; margin: 0; color: var(--terracotta); font-size: 12px; }
+.pomo-error:empty { display: none; }
+.pomo-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 9px; }
+.pomo-actions .text-btn { margin-right: auto; }
+@media (max-width: 640px) { .pomo-grid, .pomo-stats { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .pomo-body, .pomo-sand, .pomo { transition: none; } .pomo-stream { animation: none; } }

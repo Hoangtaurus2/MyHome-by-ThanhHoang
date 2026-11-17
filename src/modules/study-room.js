@@ -507,7 +507,11 @@ function presentNext() {
       session.notice = '';
       stopSpeaking();
       anki.speaking = false;
-      session.current = { ...entry, resolved, revealed: false, chosen: -1, order: resolved.card.type === 'mcq' ? choiceOrder(resolved.card) : [], shownAt: Date.now() };
+      // Trắc nghiệm: lần đầu gặp giữ thứ tự gốc; đã từng trả lời (hoặc đã gặp trong lượt học này) thì xáo lựa chọn.
+      const seenKey = `${entry.deckId}/${entry.itemId}`;
+      const seen = (progressFor(entry.deckId)[entry.itemId]?.n || 0) > 0 || session.seen.has(seenKey);
+      session.seen.add(seenKey);
+      session.current = { ...entry, resolved, revealed: false, chosen: -1, order: resolved.card.type === 'mcq' ? choiceOrder(resolved.card, Math.random, seen) : [], shownAt: Date.now() };
       prefetchImages(session);
       return true;
     }
@@ -668,7 +672,7 @@ export function mountStudyRoom(root, account) {
       }
       // Thông báo hạn mức ngay khi bắt đầu học (hết khi sang thẻ sau).
       const startNotice = isPreviewRole(role) ? GUEST_START_MESSAGE : isTrialRole(role) ? trialStartMessage(role, 'cards', anki.trialCards) : '';
-      anki.session = { decks: new Map(decks.map(deck => [deck.id, deck])), queue, current: null, answered: 0, role, cram, editing: false, editError: '', notice: '' };
+      anki.session = { decks: new Map(decks.map(deck => [deck.id, deck])), queue, current: null, answered: 0, role, cram, editing: false, editError: '', notice: '', seen: new Set() };
       anki.message = '';
       anki.view = presentNext() ? 'study' : 'done';
       anki.session.notice = startNotice;

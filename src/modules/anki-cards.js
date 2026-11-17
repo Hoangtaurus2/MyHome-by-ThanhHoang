@@ -146,14 +146,18 @@ export function resolveItem(cards, itemId) {
   return { card, itemId };
 }
 
-// Xáo thứ tự 5 lựa chọn (trừ khi soạn thẻ yêu cầu giữ nguyên, ví dụ "Tất cả đều đúng").
-export function choiceOrder(card, random = Math.random) {
+// Thứ tự lựa chọn khi học. Lần đầu gặp thẻ (seen = false): giữ thứ tự A–E như lúc soạn.
+//   Gặp lại: xáo ngẫu nhiên mỗi lần, luôn khác thứ tự gốc. Soạn thẻ chọn "giữ nguyên" (ví dụ "Tất cả đều đúng") thì không xáo.
+//   Chỉ đổi cách hiện, không đổi dữ liệu thẻ: đáp án đúng, bản dịch, gợi ý vẫn đi theo chỉ số gốc của lựa chọn.
+export function choiceOrder(card, random = Math.random, seen = true) {
   const order = filledChoices(card);
-  if (card.keepOrder) return order;
+  if (card.keepOrder || !seen) return order;
+  const original = order.join();
   for (let index = order.length - 1; index > 0; index -= 1) {
     const swap = Math.floor(random() * (index + 1));
     [order[index], order[swap]] = [order[swap], order[index]];
   }
+  if (order.length > 1 && order.join() === original) order.push(order.shift());
   return order;
 }
 
