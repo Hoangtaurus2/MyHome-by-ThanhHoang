@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { VOICE_IDS } from '../src/modules/pomodoro-sounds.js';
-import { SOUNDS, addStudySession, bottomSandPath, cleanSettings, cleanStats, DEFAULT_SETTINGS, glassPath, isSerious, nextPhase, SAND_AREA, sandLevels, topSandPath } from '../src/modules/pomodoro-data.js';
+import { SAND_COLORS, SOUNDS, addStudySession, cleanSettings, cleanStats, DEFAULT_SETTINGS, isSerious, nextPhase } from '../src/modules/pomodoro-data.js';
 
 // Mặc định 25 – 5, 3 lần nghỉ ngắn rồi 1 lần nghỉ dài.
 const settings = cleanSettings();
@@ -24,14 +24,15 @@ for (let i = 0; i < 9; i += 1) {
 }
 assert.deepEqual(order, ['short', 'study', 'short', 'study', 'short', 'study', 'long', 'study', 'short']);
 
-// Cát: trên vơi bao nhiêu thì dưới đầy bấy nhiêu; hết giờ thì trên rỗng, dưới là đống cát.
-const full = sandLevels(1); const empty = sandLevels(0); const half = sandLevels(0.5);
-assert.ok(full.topY < half.topY && half.topY < empty.topY);
-assert.ok(full.bottomY > half.bottomY && half.bottomY > empty.bottomY);
-assert.equal(topSandPath(0, true), '');
-assert.equal(bottomSandPath(1).path, '');
-assert.ok(topSandPath(1, true).startsWith('M') && bottomSandPath(0).path.startsWith('M'));
-assert.ok(glassPath().endsWith('Z') && SAND_AREA > 0);
+assert.equal(cleanSettings().sandSound, true);
+assert.equal(cleanSettings().sandVolume, 25);
+assert.equal(cleanSettings({ sandSound: false, sandVolume: 140 }).sandSound, false);
+assert.equal(cleanSettings({ sandVolume: 140 }).sandVolume, 100);
+// Màu cát: mặc định trắng khi học, vàng khi nghỉ; màu lạ thì về mặc định.
+assert.deepEqual([cleanSettings().studyColor, cleanSettings().restColor], ['white', 'gold']);
+assert.equal(cleanSettings({ studyColor: 'teal', restColor: 'lạ' }).studyColor, 'teal');
+assert.equal(cleanSettings({ restColor: 'lạ' }).restColor, 'gold');
+assert.ok(SAND_COLORS.every(color => color.colors.length === 6 && color.colors.every(hex => /^#[0-9a-f]{6}$/.test(hex))));
 
 // Phiên nghiêm túc: rời trang học thẻ không quá 10 giây.
 assert.equal(isSerious(9_000), true);

@@ -5,8 +5,9 @@
 //   Vị trí, cỡ và trạng thái đang chạy: lưu trên từng máy (màn hình mỗi máy khác nhau).
 import { doc, getDoc, runTransaction, serverTimestamp, setDoc } from './firestore-metered.js';
 import { db } from '../firebase.js';
-import { addStudySession, bottomSandPath, cleanSettings, cleanStats, dayKey, GLASS, glassPath, isSerious, nextPhase, phaseMinutes, SERIOUS_OFF_LIMIT_MS, SOUNDS, topSandPath } from './pomodoro-data.js';
-import { audioContext, previewRing, scheduleRing } from './pomodoro-sounds.js';
+import { addStudySession, cleanSettings, cleanStats, dayKey, GLASS, halfWidth, isSerious, nextPhase, phaseMinutes, SAND_COLORS, SERIOUS_OFF_LIMIT_MS, SOUNDS } from './pomodoro-data.js';
+import { CELL, COLS, emitGrains, flipSand, FRAME_COLS, FRAME_ROWS, gateCells, GRAIN_COUNT, insideGlass, neckGrains, ROWS, settledSand, stepSand, X0, Y0 } from './pomodoro-sand.js';
+import { audioContext, previewRing, sandTicks, scheduleRing } from './pomodoro-sounds.js';
 
 const RUN_KEY = 'myhome-pomodoro-run';
 const PLACE_KEY = 'myhome-pomodoro-place';
@@ -14,7 +15,7 @@ const LOCAL_SETTINGS_KEY = 'myhome-pomodoro-settings';
 const LOCAL_STATS_KEY = 'myhome-pomodoro-stats';
 const MIN_SIZE = 44;
 const MAX_SIZE = 220;
-const DEFAULT_SIZE = 64;
+const DEFAULT_SIZE = 90;
 const RATIO = 1.7;
 
 const readJson = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
@@ -143,6 +144,8 @@ function flipToNext() {
     glass.classList.add('no-anim');
     glass.classList.remove('is-flipping');
     flipping = false;
+    // Cát đổi bầu theo đồng hồ (đảo lưới), cổ đổi theo thời gian giai đoạn mới; hạt tự rơi, lắng lại ở bầu trên.
+    if (sand) { sand = flipSand(sand, neckGrains(phaseMinutes(settings, next.phase) * 60)); passed = 0; drawFrame(sand.neck); }
     startPhase(next.phase, next.studyCount);
     requestAnimationFrame(() => glass.classList.remove('no-anim'));
   }, 720);
@@ -156,38 +159,139 @@ function singleTap() {
   else flipToNext();
 }
 
-function frameSvg() {
-  const pillar = x => `<rect x="${x}" y="15" width="5" height="140" rx="2.5" class="pomo-wood"/><rect x="${x - 1}" y="30" width="7" height="4" rx="2" class="pomo-wood-dark"/><rect x="${x - 1}" y="136" width="7" height="4" rx="2" class="pomo-wood-dark"/>`;
-  return `<svg viewBox="0 0 100 170" aria-hidden="true" focusable="false">
-    <defs><clipPath id="pomo-glass-clip"><path d="${glassPath()}"/></clipPath></defs>
-    <g class="pomo-glass-group">
-      <path class="pomo-glass" d="${glassPath()}"/>
-      <g clip-path="url(#pomo-glass-clip)">
-        <path class="pomo-sand" data-pomo-top/>
-        <path class="pomo-sand" data-pomo-bottom/>
-        <line class="pomo-stream" data-pomo-stream x1="${GLASS.cx}" x2="${GLASS.cx}" y1="${GLASS.neck - 1}" y2="${GLASS.bottom}"/>
-      </g>
-      <path class="pomo-shine" d="M31 30 Q24 48 36 70 M64 100 Q74 118 68 140"/>
-      <path class="pomo-glass-edge" d="${glassPath()}"/>
-    </g>
-    ${pillar(9)}${pillar(86)}
-    <rect x="3" y="4" width="94" height="12" rx="4" class="pomo-wood"/><rect x="7" y="14" width="86" height="3" rx="1.5" class="pomo-wood-dark"/>
-    <rect x="3" y="154" width="94" height="12" rx="4" class="pomo-wood"/><rect x="7" y="153" width="86" height="3" rx="1.5" class="pomo-wood-dark"/>
-  </svg>`;
+// Ba lớp canvas vẽ kiểu pixel trên cùng một lưới ô (CELL): thuỷ tinh (sau) → hạt cát → viền kính, vệt sáng, khung gỗ (trước).
+function frameHtml() {
+  const box = `left:${X0}%;top:${(Y0 / 170) * 100}%;width:${COLS * CELL}%;height:${((ROWS * CELL) / 170) * 100}%`;
+  return `<canvas class="pomo-px" data-pomo-back width="${FRAME_COLS}" height="${FRAME_ROWS}" aria-hidden="true"></canvas>
+    <canvas class="pomo-px pomo-grains" data-pomo-canvas width="${COLS}" height="${ROWS}" style="${box}" aria-hidden="true"></canvas>
+    <canvas class="pomo-px" data-pomo-front width="${FRAME_COLS}" height="${FRAME_ROWS}" aria-hidden="true"></canvas>`;
+}
+
+// ——— Khung đồng hồ kiểu pixel (vẽ lại khi cổ đổi bề rộng) ———
+const WOOD = { outline: '#4a3624', dark: '#6b4f36', base: '#8b6a48', light: '#a8845d' };
+const GLASS_FILL = 'rgba(255,254,250,0.42)';
+const GLASS_EDGE = 'rgba(58,52,42,0.62)';
+const GLASS_SHINE = 'rgba(255,255,255,0.85)';
+// Khối gỗ (toạ độ khung vẽ): viền đậm 1 ô, mặt trên sáng, mặt dưới tối; vertical = cột (sáng trái, tối phải).
+function woodBlock(ctx, x, y, w, h, vertical = false) {
+  const [c0, r0, cw, ch] = [x, y, w, h].map(v => Math.round(v / CELL));
+  ctx.fillStyle = WOOD.outline; ctx.fillRect(c0, r0, cw, ch);
+  ctx.fillStyle = WOOD.base; ctx.fillRect(c0 + 1, r0 + 1, cw - 2, ch - 2);
+  ctx.fillStyle = WOOD.light;
+  if (vertical) ctx.fillRect(c0 + 1, r0 + 1, 2, ch - 2); else ctx.fillRect(c0 + 1, r0 + 1, cw - 2, 2);
+  ctx.fillStyle = WOOD.dark;
+  if (vertical) ctx.fillRect(c0 + cw - 3, r0 + 1, 2, ch - 2); else ctx.fillRect(c0 + 1, r0 + ch - 4, cw - 2, 3);
+}
+let frameNeck = -1;
+function drawFrame(neck) {
+  if (neck === frameNeck) return;
+  frameNeck = neck;
+  const back = root.querySelector('[data-pomo-back]').getContext('2d');
+  const front = root.querySelector('[data-pomo-front]').getContext('2d');
+  back.clearRect(0, 0, FRAME_COLS, FRAME_ROWS);
+  front.clearRect(0, 0, FRAME_COLS, FRAME_ROWS);
+  const inside = new Uint8Array(FRAME_COLS * FRAME_ROWS);
+  for (let row = 0; row < FRAME_ROWS; row += 1) {
+    for (let col = 0; col < FRAME_COLS; col += 1) if (insideGlass((col + 0.5) * CELL, (row + 0.5) * CELL, neck)) inside[row * FRAME_COLS + col] = 1;
+  }
+  const isIn = (col, row) => col >= 0 && row >= 0 && col < FRAME_COLS && row < FRAME_ROWS && inside[row * FRAME_COLS + col] === 1;
+  back.fillStyle = GLASS_FILL; front.fillStyle = GLASS_EDGE;
+  for (let row = 0; row < FRAME_ROWS; row += 1) {
+    for (let col = 0; col < FRAME_COLS; col += 1) {
+      if (isIn(col, row)) { back.fillRect(col, row, 1, 1); continue; }
+      // Viền kính dày 2 ô, bậc thang theo ô.
+      let edge = false;
+      for (let dy = -2; dy <= 2 && !edge; dy += 1) for (let dx = -2; dx <= 2 && !edge; dx += 1) if (Math.abs(dx) + Math.abs(dy) <= 2 && isIn(col + dx, row + dy)) edge = true;
+      if (edge) front.fillRect(col, row, 1, 1);
+    }
+  }
+  // Vệt sáng trên kính: mép trái bầu trên, mép phải bầu dưới.
+  front.fillStyle = GLASS_SHINE;
+  const neckHalf = (gateCells(neck) * CELL) / 2;
+  for (let y = 30; y <= 68; y += CELL) {
+    const x = GLASS.cx - halfWidth(GLASS.neck - y, neckHalf) * 0.7;
+    front.fillRect(Math.round(x / CELL), Math.round(y / CELL), 2, 1);
+  }
+  for (let y = 102; y <= 140; y += CELL) {
+    const x = GLASS.cx + halfWidth(y - GLASS.neck, neckHalf) * 0.7;
+    front.fillRect(Math.round(x / CELL) - 2, Math.round(y / CELL), 2, 1);
+  }
+  // Khung gỗ: hai cột (có vòng nẹp), hai mặt đế.
+  [9, 86].forEach(x => {
+    woodBlock(front, x, 15, 5, 140, true);
+    woodBlock(front, x - 1, 30, 7, 4);
+    woodBlock(front, x - 1, 136, 7, 4);
+  });
+  woodBlock(front, 3, 4, 94, 12);
+  woodBlock(front, 3, 154, 94, 12);
+}
+
+// ——— Cát hạt thật ———
+//   Vòng vẽ chỉ chạy khi trang đang hiện (requestAnimationFrame, ~30 khung/giây) và dừng khi cát đã yên.
+//   Số hạt đã qua cổ luôn bám theo thời gian đã chạy; lệch nhiều (mở lại trang, đổi thời gian, làm lại…) thì dựng lại đống đã lắng.
+// Màu #rrggbb → số 32-bit cho ImageData (thứ tự byte RGBA).
+const pixelColor = hex => ((255 << 24) | (parseInt(hex.slice(5, 7), 16) << 16) | (parseInt(hex.slice(3, 5), 16) << 8) | parseInt(hex.slice(1, 3), 16)) >>> 0;
+const GRAIN_PIXELS = Object.fromEntries(SAND_COLORS.map(color => [color.id, color.colors.map(pixelColor)]));
+// Màu cát đang dùng: theo cài đặt, học một màu, nghỉ (ngắn và dài) một màu.
+const sandColorOf = () => SAND_COLORS.find(color => color.id === settings[run.phase === 'study' ? 'studyColor' : 'restColor']) || SAND_COLORS[0];
+const STEPS_PER_FRAME = 4; // hạt rơi khoảng 120 ô/giây
+let sand = null;
+let passed = 0;
+let frameId = 0;
+let lastFrame = 0;
+let stepFlip = false;
+let sandImage = null;
+const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+const phaseSeconds = () => (run.status === 'idle' ? phaseMinutes(settings, run.phase) * 60 : run.durationMs / 1000);
+const targetPassed = () => Math.round((1 - remainingFraction()) * GRAIN_COUNT);
+
+function rebuildSand() {
+  const neck = neckGrains(phaseSeconds());
+  const target = targetPassed();
+  const crater = (run.status === 'running' || run.status === 'paused') && target > 0 ? 0.8 : 0;
+  sand = settledSand(neck, GRAIN_COUNT - target, target, crater);
+  passed = target;
+  drawFrame(neck);
+}
+// Mỗi hạt là 1 điểm ảnh của canvas (phóng to kiểu pixel bằng CSS).
+function paintSand() {
+  const ctx = root.querySelector('[data-pomo-canvas]').getContext('2d');
+  sandImage ||= ctx.createImageData(COLS, ROWS);
+  const pixels = new Uint32Array(sandImage.data.buffer);
+  const palette = GRAIN_PIXELS[sandColorOf().id];
+  const { grid } = sand;
+  for (let cell = 0; cell < grid.length; cell += 1) { const shade = grid[cell] & 0x7f; pixels[cell] = shade ? palette[shade - 1] : 0; }
+  ctx.putImageData(sandImage, 0, 0);
+}
+function sandFrame(time) {
+  frameId = 0;
+  if (!root || document.visibilityState !== 'visible') return;
+  if (time - lastFrame < 30) { frameId = requestAnimationFrame(sandFrame); return; }
+  lastFrame = time;
+  if (flipping) { frameId = requestAnimationFrame(sandFrame); return; } // đang xoay: hạt quay theo đồng hồ
+  const target = targetPassed();
+  const neckChanged = sand && Math.abs(sand.neck - neckGrains(phaseSeconds())) > 0.01;
+  if (!sand || neckChanged || target < passed || target - passed > GRAIN_COUNT * 0.05) rebuildSand();
+  else if (target > passed) passed += emitGrains(sand, target - passed);
+  let landed = 0;
+  for (let step = 0; step < STEPS_PER_FRAME; step += 1) { stepFlip = !stepFlip; landed += stepSand(sand, Math.random, stepFlip); }
+  paintSand();
+  if (run.status === 'running' && settings.sandSound) sandTicks(landed, settings.sandVolume);
+  // Cát đã yên và không cần thả thêm hạt: nghỉ, đợi draw() đánh thức.
+  if (sand.moving || run.status === 'running' || targetPassed() !== passed) frameId = requestAnimationFrame(sandFrame);
+}
+function wakeSand() {
+  if (reducedMotion()) { rebuildSand(); paintSand(); return; } // giảm chuyển động: không có hạt bay, chỉ đổi lượng cát
+  if (!frameId) frameId = requestAnimationFrame(sandFrame);
 }
 
 function draw() {
   if (!root) return;
   const fraction = remainingFraction();
-  const flowing = run.status === 'running' && fraction > 0;
-  const bottom = bottomSandPath(fraction);
-  root.querySelector('[data-pomo-top]').setAttribute('d', topSandPath(fraction, flowing));
-  root.querySelector('[data-pomo-bottom]').setAttribute('d', bottom.path);
-  const stream = root.querySelector('[data-pomo-stream]');
-  stream.setAttribute('y2', String(bottom.peakY));
   root.dataset.status = run.status;
   root.dataset.phase = run.phase;
-  stream.style.display = flowing ? '' : 'none';
+  root.classList.toggle('is-light-sand', Boolean(sandColorOf().light));
+  wakeSand();
   const minutesLeft = Math.ceil((fraction * run.durationMs || phaseMinutes(settings, run.phase) * 60_000) / 60_000);
   const label = { study: 'Học', short: 'Nghỉ ngắn', long: 'Nghỉ dài' }[run.phase];
   drawTip();
@@ -278,6 +382,8 @@ async function saveSettings(next) {
   await setDoc(settingsRef(uid), { ...settings, updatedAt: serverTimestamp() });
 }
 
+const colorOptions = selected => SAND_COLORS.map(color => `<option value="${color.id}"${color.id === selected ? ' selected' : ''}>${color.label}</option>`).join('');
+
 function openSettings() {
   document.querySelector('[data-pomo-dialog]')?.remove();
   const today = stats.days[dayKey()] || { done: 0, serious: 0 };
@@ -289,7 +395,11 @@ function openSettings() {
         <div class="pomo-grid">${number('study', 'Học (phút)', 1, 180)}${number('short', 'Nghỉ ngắn (phút)', 1, 60)}${number('long', 'Nghỉ dài (phút)', 1, 120)}${number('shortBreaks', 'Số lần nghỉ ngắn trước nghỉ dài', 0, 10)}</div>
         <div class="pomo-grid">
           <label>Tiếng chuông<span class="pomo-inline"><select name="sound">${SOUNDS.map(sound => `<option value="${sound.id}"${sound.id === settings.sound ? ' selected' : ''}>${sound.label}</option>`).join('')}</select><button type="button" class="outline-btn" data-pomo-preview>Nghe thử</button></span></label>
-          <label>Âm lượng<input type="range" name="volume" min="0" max="100" value="${settings.volume}"></label>
+          <label>Âm lượng chuông<input type="range" name="volume" min="0" max="100" value="${settings.volume}"></label>
+          <label class="pomo-switch"><span><input type="checkbox" name="sandSound"${settings.sandSound ? ' checked' : ''}> Tiếng cát chảy</span></label>
+          <label>Âm lượng tiếng cát<input type="range" name="sandVolume" min="0" max="100" value="${settings.sandVolume}"></label>
+          <label>Màu cát khi học<select name="studyColor">${colorOptions(settings.studyColor)}</select></label>
+          <label>Màu cát khi nghỉ<select name="restColor">${colorOptions(settings.restColor)}</select></label>
           <label>Nhạc nền<select name="music" disabled><option>Sắp có</option></select></label>
           <label>Cỡ đồng hồ<input type="range" name="size" min="${MIN_SIZE}" max="${MAX_SIZE}" value="${Math.round(place.size)}"></label>
         </div>
@@ -326,7 +436,7 @@ function openSettings() {
   });
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    const data = Object.fromEntries(new FormData(form));
+    const data = { ...Object.fromEntries(new FormData(form)), sandSound: form.sandSound.checked };
     try { await saveSettings({ ...settings, ...data }); close(); if (run.status === 'idle') draw(); else applyNewDuration(); }
     catch (error) { dialog.querySelector('[data-pomo-error]').textContent = error?.message || 'Chưa lưu được cài đặt.'; }
   });
@@ -336,7 +446,7 @@ function openSettings() {
 // ——— Gắn vào trang ———
 export function mountPomodoro() {
   if (root) return;
-  document.body.insertAdjacentHTML('beforeend', `<div class="pomo" role="button" tabindex="0" data-pomo><div class="pomo-body" data-pomo-body>${frameSvg()}</div><span class="pomo-resize" data-pomo-resize aria-hidden="true"></span><span class="pomo-tip" data-pomo-tip aria-hidden="true" hidden></span></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="pomo" role="button" tabindex="0" data-pomo><div class="pomo-body" data-pomo-body>${frameHtml()}</div><span class="pomo-resize" data-pomo-resize aria-hidden="true"></span><span class="pomo-tip" data-pomo-tip aria-hidden="true" hidden></span></div>`);
   root = document.body.lastElementChild;
   applyPlace();
   bindPointer();
@@ -344,7 +454,8 @@ export function mountPomodoro() {
   // Trang vừa mở lại khi đồng hồ đang chạy: hẹn lại chuông cho phần còn lại.
   if (run.status === 'running' && run.endAt > Date.now()) ring((run.endAt - Date.now()) / 1000);
   setInterval(tick, 1000);
-  document.addEventListener('visibilitychange', tick);
+  // Quay lại tab: dựng lại cát đã lắng theo thời gian còn lại rồi chạy tiếp (lúc ẩn không mô phỏng gì).
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !flipping) sand = null; tick(); draw(); });
   tick();
 }
 

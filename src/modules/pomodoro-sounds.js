@@ -127,3 +127,38 @@ export function scheduleRing(sound, volume, delaySeconds = 0, times = 3) {
 }
 
 export const previewRing = (sound, volume) => scheduleRing(sound, volume, 0, 1);
+
+// ——— Tiếng cát chảy: mỗi hạt chạm đống là một tiếng "tách" rất nhỏ (tiếng ồn trắng lọc dải, dài ~20 ms) ———
+//   Nhiều hạt cùng lúc thì gộp lại (tối đa 4 tiếng mỗi khung hình, nhỏ dần) → thành tiếng rào rào êm; ít hạt thì lách tách.
+let noise = null;
+let sandOut = null;
+function noiseBuffer(ctx) {
+  if (noise) return noise;
+  noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.05), ctx.sampleRate);
+  const data = noise.getChannelData(0);
+  for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+  return noise;
+}
+export function sandTicks(landed, volume) {
+  if (!landed || volume <= 0 || !context || context.state !== 'running') return;
+  const ctx = context;
+  if (!sandOut) { sandOut = ctx.createGain(); sandOut.connect(ctx.destination); }
+  sandOut.gain.value = Math.min(1, volume / 100) * 0.5;
+  const ticks = Math.min(4, landed);
+  const level = Math.min(0.5, 0.18 * Math.sqrt(landed)) / ticks;
+  for (let i = 0; i < ticks; i += 1) {
+    const at = ctx.currentTime + Math.random() * 0.03;
+    const source = ctx.createBufferSource();
+    source.buffer = noiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 2500 + Math.random() * 4000;
+    filter.Q.value = 1.2 + Math.random();
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, at);
+    env.gain.exponentialRampToValueAtTime(level * (0.6 + Math.random() * 0.8), at + 0.002);
+    env.gain.exponentialRampToValueAtTime(0.0001, at + 0.012 + Math.random() * 0.02);
+    source.connect(filter).connect(env).connect(sandOut);
+    source.start(at, Math.random() * 0.02, 0.04);
+  }
+}

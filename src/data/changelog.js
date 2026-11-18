@@ -3,6 +3,21 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.72',
+    date: '2026-11-18',
+    title: 'Đồng hồ cát hạt thật, kiểu pixel',
+    status: 'production',
+    changes: {
+      improved: [
+        'Đồng hồ cát giờ là cát hạt thật, vẽ kiểu pixel đồng bộ (khung gỗ, kính và hạt cát cùng một lưới điểm ảnh): khoảng 8.400 hạt nhỏ rơi từng hạt qua cổ, vun thành đống hình nón ở bầu dưới, thỉnh thoảng sạt nhẹ; bầu trên rút ở giữa trước nên mặt cát lõm như phễu. Lật đồng hồ thì cát đổ sang và lắng lại tự nhiên. Số hạt đã chảy luôn khớp thời gian, hạt cuối qua cổ đúng lúc chuông reo.',
+        'Cổ đồng hồ rộng hẹp theo thời gian giai đoạn (tính theo luật dòng chảy hạt Beverloo): học 25 phút là dòng cát mảnh, nghỉ 5 phút dòng dày hơn, 1 phút chảy ào.',
+        'Màu cát: mặc định trắng ngà lúc học, vàng óng lúc nghỉ (nghỉ ngắn và nghỉ dài). Đổi được trong cài đặt (bấm đôi vào đồng hồ): 9 màu cho lúc học và lúc nghỉ, lưu theo tài khoản.',
+        'Tiếng cát chảy: mỗi hạt chạm đống kêu "tách" rất nhỏ, nhiều hạt thành tiếng rào rào êm. Mặc định bật, nhỏ; bật/tắt và chỉnh âm lượng riêng trong cài đặt (tách khỏi âm lượng chuông).',
+        'Cỡ đồng hồ mặc định to hơn (rộng 90px). Chỉ mô phỏng khi trang đang mở trước mắt; máy bật "giảm chuyển động" thì không có hạt bay, chỉ đổi lượng cát.'
+      ]
+    },
+  },
+  {
     version: '0.5.71',
     date: '2026-11-17',
     title: 'Đồng hồ cát Pomodoro, đảo lựa chọn trắc nghiệm',
