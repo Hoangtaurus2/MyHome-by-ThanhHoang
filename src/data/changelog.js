@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.74',
+    date: '2026-11-19',
+    title: 'Sửa khung đồng hồ cát mất trên điện thoại',
+    status: 'production',
+    changes: {
+      fixed: [
+        'Đồng hồ cát trên điện thoại: chuyển sang ứng dụng khác rồi quay lại thì mất khung gỗ, viền kính, chỉ còn đống cát. Do trình duyệt điện thoại xoá hình vẽ của trang khi ẩn, mà khung chỉ được vẽ một lần. Giờ mỗi khi trang hiện lại (kể cả quay lại bằng nút Back) đồng hồ vẽ lại cả khung lẫn cát.'
+      ]
+    },
+  },
+  {
     version: '0.5.73',
     date: '2026-11-19',
     title: 'Đếm số lần học xong bộ thẻ, đồng hồ cát báo hết giờ',

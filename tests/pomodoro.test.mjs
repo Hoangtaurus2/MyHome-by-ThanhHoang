@@ -51,4 +51,12 @@ stats = addStudySession(stats, false, new Date(2026, 10, 17, 10));
 assert.deepEqual(stats.days['2026-11-17'], { done: 2, serious: 1 });
 assert.deepEqual([stats.totalDone, stats.totalSerious], [2, 1]);
 assert.deepEqual(cleanStats({ days: { bad: 1 } }).days, {});
+// Điện thoại xoá canvas khi ẩn trang: hiện lại / quay lại từ bộ nhớ đệm / khôi phục ngữ cảnh đều vẽ lại khung (không chỉ cát).
+{
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../src/modules/pomodoro.js', import.meta.url), 'utf8');
+  const refresh = source.slice(source.indexOf('function refreshCanvases('), source.indexOf('function drawFrame('));
+  assert.match(refresh, /frameNeck = -1;/);
+  for (const event of ["'visibilitychange'", "'pageshow'", "'contextrestored'"]) assert.match(source, new RegExp(`${event}, \\(\\) => \\{ (if \\(document\\.visibilityState === 'visible'\\) )?refreshCanvases`));
+}
 console.log('PASS pomodoro hourglass');

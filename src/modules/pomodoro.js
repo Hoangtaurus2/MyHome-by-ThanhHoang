@@ -226,6 +226,13 @@ function woodBlock(ctx, ax, ay, aw, ah, vertical = false) {
   if (vertical) fillArt(ctx, ax + aw - 2, ay + 1, 1, ah - 2); else fillArt(ctx, ax + 1, ay + ah - 2, aw - 2, 1);
 }
 let frameNeck = -1;
+// Vẽ lại khung và cát từ đầu (canvas bị trình duyệt xoá khi ẩn trang / mất ngữ cảnh). resettle: dựng lại đống cát đã lắng.
+function refreshCanvases(resettle) {
+  frameNeck = -1;
+  sandImage = null;
+  if (resettle && !flipping) sand = null;
+  else if (sand && root) { drawFrame(sand.neck); paintSand(); }
+}
 function drawFrame(neck) {
   if (neck === frameNeck) return;
   frameNeck = neck;
@@ -498,7 +505,10 @@ export function mountPomodoro() {
   unlockAudioOnGesture(onAudioUnlocked);
   setInterval(tick, 1000);
   // Quay lại tab: dựng lại cát đã lắng theo thời gian còn lại rồi chạy tiếp (lúc ẩn không mô phỏng gì).
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !flipping) sand = null; tick(); draw(); });
+  //   Điện thoại có thể xoá sạch nội dung canvas khi trang bị ẩn → luôn vẽ lại cả khung lẫn cát khi trang hiện lại.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshCanvases(true); tick(); draw(); });
+  window.addEventListener('pageshow', () => { refreshCanvases(true); draw(); }); // quay lại trang từ bộ nhớ đệm (nút Back)
+  root.querySelectorAll('canvas').forEach(canvas => canvas.addEventListener('contextrestored', () => { refreshCanvases(false); draw(); }));
   tick();
 }
 
