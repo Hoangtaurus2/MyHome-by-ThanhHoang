@@ -1017,6 +1017,7 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .study-overview .primary-btn, .study-overview .outline-btn { margin: 4px; }
 .study-start { min-width: 170px; }
 .study-done-text { color: var(--ink); font-size: 14px; }
+.study-done-count { margin: -4px 0 4px; color: var(--ink); font-size: 15px; font-weight: 600; }
 .study-finish-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
 .study-message { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
 /* Dãy nút hỏi AI dưới thẻ: chỉ logo, tên hiện khi rê chuột. */
@@ -1276,24 +1277,43 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .anki-obsidian-list { top: auto; bottom: calc(100% + 6px); }
 
 /* ——— Đồng hồ Pomodoro (đồng hồ cát nổi, góc 7 giờ) ——— */
-.pomo { position: fixed; z-index: 80; display: block; padding: 0; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; filter: drop-shadow(0 6px 14px rgba(40,35,25,.18)); transition: opacity .16s, filter .16s; }
+.pomo { position: fixed; z-index: 80; display: block; padding: 0; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; filter: drop-shadow(2px 2px 0 rgba(40,35,25,.2)); transition: opacity .16s, filter .16s; }
 .pomo:focus-visible { outline: 3px solid rgba(93,110,87,.28); outline-offset: 4px; border-radius: 12px; }
 .pomo[data-status="paused"] { opacity: .72; }
-.pomo.is-dragging { cursor: grabbing; filter: drop-shadow(0 14px 26px rgba(40,35,25,.26)); }
+.pomo.is-dragging { cursor: grabbing; filter: drop-shadow(4px 4px 0 rgba(40,35,25,.24)); }
 .pomo-body { position: relative; width: 100%; height: 100%; transform-origin: 50% 50%; transition: transform .7s cubic-bezier(.6,.05,.3,1); }
 .pomo-body.is-flipping { transform: rotate(180deg); }
 .pomo-body.no-anim { transition: none; }
-/* Đồng hồ vẽ kiểu pixel: 3 lớp canvas cùng lưới ô, phóng to giữ nét vuông. Cát trắng (học) có bóng mờ để nổi trên kính sáng màu. */
+/* Đồng hồ vẽ kiểu pixel: 3 lớp canvas cùng lưới ô, phóng to giữ nét vuông. */
 .pomo-px { position: absolute; inset: 0; display: block; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
 .pomo-grains { inset: auto; }
-.pomo.is-light-sand .pomo-grains { filter: drop-shadow(0 0 .5px rgba(95,80,55,.7)) drop-shadow(0 .5px .6px rgba(95,80,55,.25)); }
-.pomo-resize { position: absolute; top: -6px; right: -6px; width: 14px; height: 14px; border: 1px solid var(--line); border-radius: 50%; background: var(--white); opacity: 0; cursor: nesw-resize; transition: opacity .16s; }
+.pomo-resize { position: absolute; top: -6px; right: -6px; width: 14px; height: 14px; border: 2px solid #4a3624; border-radius: 0; background: #fbf6ea; opacity: 0; cursor: nesw-resize; transition: opacity .16s; }
 .pomo:hover .pomo-resize, .pomo.is-dragging .pomo-resize { opacity: 1; }
 /* Đưa chuột vào đồng hồ: nhãn thời gian cạnh nửa trên (còn) hoặc nửa dưới (đã chạy). */
-.pomo-tip { position: absolute; left: calc(100% + 8px); top: 25%; transform: translateY(-50%); padding: 4px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--white); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 12px rgba(40,35,25,.12); }
+.pomo-tip { position: absolute; left: calc(100% + 10px); top: 25%; transform: translateY(-50%); padding: 3px 8px; border: 0; border-radius: 0; color: #4a3624; background: #fbf6ea; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
+  /* Khung kiểu pixel: viền 2px không bo, góc khuyết bậc thang, bóng cứng lệch 2px. */
+  box-shadow: 0 -2px 0 0 #4a3624, 0 2px 0 0 #4a3624, -2px 0 0 0 #4a3624, 2px 0 0 0 #4a3624, 4px 4px 0 0 rgba(40,35,25,.2); }
 .pomo-tip[data-half="bottom"] { top: 75%; }
 .pomo-tip[hidden], .pomo.is-dragging .pomo-tip { display: none; }
 body.auth-view .pomo { display: none; }
+/* Hết giờ: rung + nảy 3 nhịp (mỗi đợt 0.9 giây, JS lặp 3 đợt), viền cả trang sáng nhẹ màu cát rồi tắt. */
+.pomo.is-alerting { transform-origin: 50% 100%; animation: pomo-hop .9s ease-in-out; }
+@keyframes pomo-hop {
+  0%, 100% { transform: none; }
+  8% { transform: translateY(-14%) rotate(-6deg); }
+  16% { transform: translateY(0) rotate(5deg); }
+  22% { transform: rotate(-3deg); }
+  30% { transform: translateY(-14%) rotate(6deg); }
+  38% { transform: translateY(0) rotate(-5deg); }
+  44% { transform: rotate(3deg); }
+  52% { transform: translateY(-14%) rotate(-6deg); }
+  60% { transform: translateY(0) rotate(4deg); }
+  68% { transform: rotate(-2deg); }
+  76% { transform: none; }
+}
+.pomo-glow { --pomo-glow: #e3b24f; position: fixed; inset: 0; z-index: 85; pointer-events: none; opacity: 0; box-shadow: inset 0 0 0 4px var(--pomo-glow), inset 0 0 56px 14px var(--pomo-glow); }
+.pomo-glow.is-on { animation: pomo-glow .9s ease-out; }
+@keyframes pomo-glow { 0% { opacity: 0; } 25% { opacity: .95; } 100% { opacity: 0; } }
 .pomo-dialog .drive-editor-panel { width: min(600px, 100%); max-height: calc(100vh - 48px); overflow: auto; }
 .pomo-form { display: grid; gap: 14px; margin-top: 18px; }
 .pomo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -1314,4 +1334,4 @@ body.auth-view .pomo { display: none; }
 .pomo-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 9px; }
 .pomo-actions .text-btn { margin-right: auto; }
 @media (max-width: 640px) { .pomo-grid, .pomo-stats { grid-template-columns: 1fr; } }
-@media (prefers-reduced-motion: reduce) { .pomo-body, .pomo { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pomo-body, .pomo { transition: none; } .pomo.is-alerting { animation: none; } }

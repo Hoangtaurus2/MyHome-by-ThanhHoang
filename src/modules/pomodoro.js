@@ -5,9 +5,9 @@
 //   Vị trí, cỡ và trạng thái đang chạy: lưu trên từng máy (màn hình mỗi máy khác nhau).
 import { doc, getDoc, runTransaction, serverTimestamp, setDoc } from './firestore-metered.js';
 import { db } from '../firebase.js';
-import { addStudySession, cleanSettings, cleanStats, dayKey, GLASS, halfWidth, isSerious, nextPhase, phaseMinutes, SAND_COLORS, SERIOUS_OFF_LIMIT_MS, SOUNDS } from './pomodoro-data.js';
-import { CELL, COLS, emitGrains, flipSand, FRAME_COLS, FRAME_ROWS, gateCells, GRAIN_COUNT, insideGlass, neckGrains, ROWS, settledSand, stepSand, X0, Y0 } from './pomodoro-sand.js';
-import { audioContext, previewRing, sandTicks, scheduleRing } from './pomodoro-sounds.js';
+import { addStudySession, alertPlan, cleanSettings, cleanStats, dayKey, GLASS, halfWidth, isSerious, nextPhase, phaseMinutes, SAND_COLORS, SERIOUS_OFF_LIMIT_MS, SOUNDS } from './pomodoro-data.js';
+import { ART, CELL, COLS, emitGrains, flipSand, FRAME_COLS, FRAME_ROWS, gateCells, GRAIN_COUNT, insideGlass, neckGrains, ROWS, settledSand, stepSand, X0, Y0 } from './pomodoro-sand.js';
+import { audioContext, audioReady, previewRing, sandTicks, scheduleRing, unlockAudioOnGesture } from './pomodoro-sounds.js';
 
 const RUN_KEY = 'myhome-pomodoro-run';
 const PLACE_KEY = 'myhome-pomodoro-place';
@@ -64,7 +64,41 @@ function ring(delaySeconds) {
   cancelRing?.();
   cancelRing = scheduleRing(settings.sound, settings.volume, delaySeconds);
 }
-function stopRing() { cancelRing?.(); cancelRing = null; }
+function stopRing() { cancelRing?.(); cancelRing = null; pendingRing = false; }
+// Hết giờ lúc bộ âm thanh đang bị khoá (vừa tải lại trang, chưa bấm gì): chờ mở khoá rồi reo bù.
+let pendingRing = false;
+function onAudioUnlocked() {
+  if (run.status === 'running') ring(Math.max(0, run.endAt - Date.now()) / 1000); // hẹn lại theo đồng hồ âm thanh đã chạy
+  else if (run.status === 'done' && pendingRing) { pendingRing = false; ring(0); }
+}
+
+// ——— Báo hết giờ: rung + nảy, viền app sáng nhẹ (bấm vào đồng hồ là dừng ngay) ———
+let alertTimers = [];
+function stopAlert() {
+  alertTimers.forEach(clearTimeout);
+  alertTimers = [];
+  root?.classList.remove('is-alerting');
+  document.querySelector('[data-pomo-glow]')?.classList.remove('is-on');
+}
+function glowEdges() {
+  let glow = document.querySelector('[data-pomo-glow]');
+  if (!glow) { document.body.insertAdjacentHTML('beforeend', '<div class="pomo-glow" data-pomo-glow aria-hidden="true"></div>'); glow = document.body.lastElementChild; }
+  const color = sandColorOf();
+  // Cát màu sáng (trắng, hồng) thì pha thêm tông gỗ để viền sáng vẫn thấy được trên nền kem.
+  glow.style.setProperty('--pomo-glow', color.light ? `color-mix(in srgb, ${color.colors[4]} 45%, #b08a52)` : color.colors[1]);
+  glow.classList.remove('is-on');
+  void glow.offsetWidth; // chạy lại hiệu ứng từ đầu
+  glow.classList.add('is-on');
+}
+function startAlert() {
+  stopAlert();
+  if (!settings.finishAlert || !root) return;
+  alertTimers = alertPlan(reducedMotion()).map(({ at, kind }) => setTimeout(() => {
+    if (kind === 'hop') { root.classList.remove('is-alerting'); void root.offsetWidth; root.classList.add('is-alerting'); }
+    else if (kind === 'glow') glowEdges();
+    else root.classList.remove('is-alerting');
+  }, at));
+}
 
 function startPhase(phase, studyCount) {
   const durationMs = phaseMinutes(settings, phase) * 60_000;
@@ -115,9 +149,12 @@ function finish({ ringNow }) {
     recordStudy(isSerious(run.offMs));
   }
   run = { ...run, status: 'done', remainingMs: 0 };
-  // Chuông đã hẹn sẵn lúc bắt đầu; chỉ reo bù khi trang vừa mở lại (chuông hẹn của trang cũ đã mất).
-  if (ringNow) ring(0);
+  // Chuông đã hẹn sẵn lúc bắt đầu; reo bù khi trang vừa mở lại (chuông hẹn của trang cũ đã mất).
+  //   Bộ âm thanh còn bị khoá thì chuông hẹn không reo được: chờ lần bấm/gõ đầu tiên rồi reo bù.
+  if (!audioReady()) pendingRing = true;
+  else if (ringNow) ring(0);
   saveRun(); draw();
+  startAlert();
 }
 
 function tick() {
@@ -152,6 +189,7 @@ function flipToNext() {
 }
 
 function singleTap() {
+  stopAlert();
   audioContext(); // trình duyệt chỉ cho phát tiếng sau một lần bấm
   if (run.status === 'idle') startPhase(run.phase, run.studyCount);
   else if (run.status === 'running') pause();
@@ -168,19 +206,24 @@ function frameHtml() {
 }
 
 // ——— Khung đồng hồ kiểu pixel (vẽ lại khi cổ đổi bề rộng) ———
+//   Vẽ theo điểm ảnh lớn ART (= 4 × 4 ô cát): gỗ 3 tông có viền đậm, kính viền bậc thang, vệt sáng từng điểm.
 const WOOD = { outline: '#4a3624', dark: '#6b4f36', base: '#8b6a48', light: '#a8845d' };
 const GLASS_FILL = 'rgba(255,254,250,0.42)';
-const GLASS_EDGE = 'rgba(58,52,42,0.62)';
+const GLASS_EDGE = 'rgba(58,52,42,0.8)';
 const GLASS_SHINE = 'rgba(255,255,255,0.85)';
-// Khối gỗ (toạ độ khung vẽ): viền đậm 1 ô, mặt trên sáng, mặt dưới tối; vertical = cột (sáng trái, tối phải).
-function woodBlock(ctx, x, y, w, h, vertical = false) {
-  const [c0, r0, cw, ch] = [x, y, w, h].map(v => Math.round(v / CELL));
-  ctx.fillStyle = WOOD.outline; ctx.fillRect(c0, r0, cw, ch);
-  ctx.fillStyle = WOOD.base; ctx.fillRect(c0 + 1, r0 + 1, cw - 2, ch - 2);
+const SCALE = ART / CELL; // số ô cát trong 1 điểm ảnh lớn
+const ART_COLS = FRAME_COLS / SCALE;
+const ART_ROWS = FRAME_ROWS / SCALE;
+const NECK_ROW = Math.floor(GLASS.neck / ART);
+const fillArt = (ctx, ax, ay, aw = 1, ah = 1) => ctx.fillRect(ax * SCALE, ay * SCALE, aw * SCALE, ah * SCALE);
+// Khối gỗ (đơn vị điểm ảnh lớn): viền đậm, mặt trên (hoặc trái) sáng, mặt dưới (hoặc phải) tối.
+function woodBlock(ctx, ax, ay, aw, ah, vertical = false) {
+  ctx.fillStyle = WOOD.outline; fillArt(ctx, ax, ay, aw, ah);
+  ctx.fillStyle = WOOD.base; fillArt(ctx, ax + 1, ay + 1, aw - 2, ah - 2);
   ctx.fillStyle = WOOD.light;
-  if (vertical) ctx.fillRect(c0 + 1, r0 + 1, 2, ch - 2); else ctx.fillRect(c0 + 1, r0 + 1, cw - 2, 2);
+  if (vertical) fillArt(ctx, ax + 1, ay + 1, 1, ah - 2); else fillArt(ctx, ax + 1, ay + 1, aw - 2, 1);
   ctx.fillStyle = WOOD.dark;
-  if (vertical) ctx.fillRect(c0 + cw - 3, r0 + 1, 2, ch - 2); else ctx.fillRect(c0 + 1, r0 + ch - 4, cw - 2, 3);
+  if (vertical) fillArt(ctx, ax + aw - 2, ay + 1, 1, ah - 2); else fillArt(ctx, ax + 1, ay + ah - 2, aw - 2, 1);
 }
 let frameNeck = -1;
 function drawFrame(neck) {
@@ -190,40 +233,38 @@ function drawFrame(neck) {
   const front = root.querySelector('[data-pomo-front]').getContext('2d');
   back.clearRect(0, 0, FRAME_COLS, FRAME_ROWS);
   front.clearRect(0, 0, FRAME_COLS, FRAME_ROWS);
-  const inside = new Uint8Array(FRAME_COLS * FRAME_ROWS);
-  for (let row = 0; row < FRAME_ROWS; row += 1) {
-    for (let col = 0; col < FRAME_COLS; col += 1) if (insideGlass((col + 0.5) * CELL, (row + 0.5) * CELL, neck)) inside[row * FRAME_COLS + col] = 1;
-  }
-  const isIn = (col, row) => col >= 0 && row >= 0 && col < FRAME_COLS && row < FRAME_ROWS && inside[row * FRAME_COLS + col] === 1;
+  const center = a => (a + 0.5) * ART;
+  const isIn = (ax, ay) => ax >= 0 && ay >= 0 && ax < ART_COLS && ay < ART_ROWS && ay !== NECK_ROW && insideGlass(center(ax), center(ay), neck);
   back.fillStyle = GLASS_FILL; front.fillStyle = GLASS_EDGE;
-  for (let row = 0; row < FRAME_ROWS; row += 1) {
-    for (let col = 0; col < FRAME_COLS; col += 1) {
-      if (isIn(col, row)) { back.fillRect(col, row, 1, 1); continue; }
-      // Viền kính dày 2 ô, bậc thang theo ô.
-      let edge = false;
-      for (let dy = -2; dy <= 2 && !edge; dy += 1) for (let dx = -2; dx <= 2 && !edge; dx += 1) if (Math.abs(dx) + Math.abs(dy) <= 2 && isIn(col + dx, row + dy)) edge = true;
-      if (edge) front.fillRect(col, row, 1, 1);
+  for (let ay = 0; ay < ART_ROWS; ay += 1) {
+    if (ay === NECK_ROW) continue;
+    for (let ax = 0; ax < ART_COLS; ax += 1) {
+      if (isIn(ax, ay)) { fillArt(back, ax, ay); continue; }
+      // Viền kính: 1 điểm ảnh lớn quanh lòng kính (bậc thang).
+      if (isIn(ax - 1, ay) || isIn(ax + 1, ay) || isIn(ax, ay - 1) || isIn(ax, ay + 1)) fillArt(front, ax, ay);
     }
   }
-  // Vệt sáng trên kính: mép trái bầu trên, mép phải bầu dưới.
+  // Hàng cổ: vẽ mịn theo ô cát để thấy cổ rộng hẹp theo thời gian.
+  for (let row = NECK_ROW * SCALE; row < (NECK_ROW + 1) * SCALE; row += 1) {
+    for (let col = 0; col < FRAME_COLS; col += 1) {
+      const x = (col + 0.5) * CELL;
+      if (insideGlass(x, (row + 0.5) * CELL, neck)) back.fillRect(col, row, 1, 1);
+      else if (Math.abs(x - GLASS.cx) < 3 * ART) front.fillRect(col, row, 1, 1);
+    }
+  }
+  // Vệt sáng: một đường điểm ảnh lớn bên trái bầu trên, bên phải bầu dưới.
   front.fillStyle = GLASS_SHINE;
   const neckHalf = (gateCells(neck) * CELL) / 2;
-  for (let y = 30; y <= 68; y += CELL) {
-    const x = GLASS.cx - halfWidth(GLASS.neck - y, neckHalf) * 0.7;
-    front.fillRect(Math.round(x / CELL), Math.round(y / CELL), 2, 1);
-  }
-  for (let y = 102; y <= 140; y += CELL) {
-    const x = GLASS.cx + halfWidth(y - GLASS.neck, neckHalf) * 0.7;
-    front.fillRect(Math.round(x / CELL) - 2, Math.round(y / CELL), 2, 1);
-  }
+  for (let ay = 14; ay < 30; ay += 1) fillArt(front, Math.floor((GLASS.cx - halfWidth(GLASS.neck - center(ay), neckHalf) * 0.66) / ART), ay);
+  for (let ay = 55; ay <= 70; ay += 1) fillArt(front, Math.floor((GLASS.cx + halfWidth(center(ay) - GLASS.neck, neckHalf) * 0.66) / ART), ay);
   // Khung gỗ: hai cột (có vòng nẹp), hai mặt đế.
-  [9, 86].forEach(x => {
-    woodBlock(front, x, 15, 5, 140, true);
-    woodBlock(front, x - 1, 30, 7, 4);
-    woodBlock(front, x - 1, 136, 7, 4);
+  [4, 42].forEach(ax => {
+    woodBlock(front, ax, 7, 4, 71, true);
+    woodBlock(front, ax - 1, 15, 6, 3);
+    woodBlock(front, ax - 1, 67, 6, 3);
   });
-  woodBlock(front, 3, 4, 94, 12);
-  woodBlock(front, 3, 154, 94, 12);
+  woodBlock(front, 1, 2, 48, 6);
+  woodBlock(front, 1, 77, 48, 6);
 }
 
 // ——— Cát hạt thật ———
@@ -397,6 +438,7 @@ function openSettings() {
           <label>Tiếng chuông<span class="pomo-inline"><select name="sound">${SOUNDS.map(sound => `<option value="${sound.id}"${sound.id === settings.sound ? ' selected' : ''}>${sound.label}</option>`).join('')}</select><button type="button" class="outline-btn" data-pomo-preview>Nghe thử</button></span></label>
           <label>Âm lượng chuông<input type="range" name="volume" min="0" max="100" value="${settings.volume}"></label>
           <label class="pomo-switch"><span><input type="checkbox" name="sandSound"${settings.sandSound ? ' checked' : ''}> Tiếng cát chảy</span></label>
+          <label class="pomo-switch"><span><input type="checkbox" name="finishAlert"${settings.finishAlert ? ' checked' : ''}> Rung và sáng viền khi hết giờ</span></label>
           <label>Âm lượng tiếng cát<input type="range" name="sandVolume" min="0" max="100" value="${settings.sandVolume}"></label>
           <label>Màu cát khi học<select name="studyColor">${colorOptions(settings.studyColor)}</select></label>
           <label>Màu cát khi nghỉ<select name="restColor">${colorOptions(settings.restColor)}</select></label>
@@ -423,12 +465,12 @@ function openSettings() {
   dialog.querySelector('[data-pomo-preview]').addEventListener('click', () => previewRing(form.sound.value, Number(form.volume.value)));
   form.size.addEventListener('input', () => { place.size = Number(form.size.value); applyPlace(true); });
   dialog.querySelector('[data-pomo-reset]').addEventListener('click', () => {
-    stopRing();
+    stopRing(); stopAlert();
     run = { phase: 'study', studyCount: 0, status: 'idle', endAt: 0, remainingMs: 0, durationMs: 0, offMs: 0 };
     saveRun(); draw(); close();
   });
   dialog.querySelector('[data-pomo-skip]').addEventListener('click', () => {
-    stopRing();
+    stopRing(); stopAlert();
     // Bỏ qua: không tính là phiên học đã xong.
     const next = nextPhase(run.phase, run.phase === 'study' ? run.studyCount + 1 : run.studyCount, settings);
     run = { phase: next.phase, studyCount: next.studyCount, status: 'idle', endAt: 0, remainingMs: 0, durationMs: 0, offMs: 0 };
@@ -436,7 +478,7 @@ function openSettings() {
   });
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    const data = { ...Object.fromEntries(new FormData(form)), sandSound: form.sandSound.checked };
+    const data = { ...Object.fromEntries(new FormData(form)), sandSound: form.sandSound.checked, finishAlert: form.finishAlert.checked };
     try { await saveSettings({ ...settings, ...data }); close(); if (run.status === 'idle') draw(); else applyNewDuration(); }
     catch (error) { dialog.querySelector('[data-pomo-error]').textContent = error?.message || 'Chưa lưu được cài đặt.'; }
   });
@@ -453,6 +495,7 @@ export function mountPomodoro() {
   draw();
   // Trang vừa mở lại khi đồng hồ đang chạy: hẹn lại chuông cho phần còn lại.
   if (run.status === 'running' && run.endAt > Date.now()) ring((run.endAt - Date.now()) / 1000);
+  unlockAudioOnGesture(onAudioUnlocked);
   setInterval(tick, 1000);
   // Quay lại tab: dựng lại cát đã lắng theo thời gian còn lại rồi chạy tiếp (lúc ẩn không mô phỏng gì).
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !flipping) sand = null; tick(); draw(); });

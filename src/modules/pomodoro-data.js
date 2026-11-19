@@ -44,6 +44,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   sandVolume: 25,
   studyColor: 'white',
   restColor: 'gold',
+  finishAlert: true,
   music: 'none'
 });
 
@@ -66,8 +67,24 @@ export function cleanSettings(raw = {}) {
     sandVolume: clampInt(value.sandVolume, 0, 100, DEFAULT_SETTINGS.sandVolume),
     studyColor: sandColor(value.studyColor, DEFAULT_SETTINGS.studyColor),
     restColor: sandColor(value.restColor, DEFAULT_SETTINGS.restColor),
+    // Hết giờ: đồng hồ rung, nảy và viền app sáng nhẹ. Mặc định bật.
+    finishAlert: value.finishAlert !== false && value.finishAlert !== 'false',
     music: 'none'
   };
+}
+
+// Báo hết giờ: 3 đợt, mỗi đợt đồng hồ rung + nảy 3 nhịp (HOP_MS) rồi nghỉ một chút; cuối mỗi đợt viền app sáng lên rồi tắt.
+//   Giảm chuyển động: không rung nảy, chỉ sáng viền. Trả về danh sách việc theo thời gian (ms tính từ lúc hết giờ).
+export const ALERT = Object.freeze({ sets: 3, setMs: 1500, hopMs: 900 });
+export function alertPlan(reduced = false) {
+  const plan = [];
+  for (let set = 0; set < ALERT.sets; set += 1) {
+    const at = set * ALERT.setMs;
+    if (!reduced) plan.push({ at, kind: 'hop' });
+    plan.push({ at: at + ALERT.hopMs, kind: 'glow' });
+  }
+  plan.push({ at: ALERT.sets * ALERT.setMs, kind: 'end' });
+  return plan;
 }
 
 export const phaseMinutes = (settings, phase) => settings[phase] ?? settings.study;

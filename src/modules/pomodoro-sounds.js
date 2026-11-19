@@ -27,6 +27,19 @@ function tone(ctx, out, { at, freq, type = 'sine', gain = 0.3, attack = 0.005, d
   osc.stop(at + attack + decay + 0.05);
 }
 
+// Trình duyệt chỉ cho phát tiếng sau khi người dùng bấm/gõ vào trang. Tải lại trang thì bộ âm thanh bị "khoá" (suspended):
+//   chuông hẹn lúc đó không reo, đồng hồ âm thanh cũng đứng yên. Bắt lần bấm/gõ đầu tiên ở bất kỳ đâu để mở khoá,
+//   rồi gọi onUnlock để hẹn lại chuông cho đúng giờ (hoặc reo bù nếu đã hết giờ mà chưa reo được).
+export const audioReady = () => context?.state === 'running';
+export function unlockAudioOnGesture(onUnlock) {
+  const unlock = () => {
+    if (audioReady()) return;
+    const ctx = audioContext();
+    ctx?.resume().then(() => { if (audioReady()) onUnlock(); }).catch(() => {});
+  };
+  ['pointerdown', 'keydown', 'touchend'].forEach(type => window.addEventListener(type, unlock, { capture: true, passive: true }));
+}
+
 // Mỗi tiếng: một lần "reo" bắt đầu ở thời điểm at (giây theo đồng hồ âm thanh). Trả về độ dài lần reo.
 const VOICES = {
   bell(ctx, out, at) {

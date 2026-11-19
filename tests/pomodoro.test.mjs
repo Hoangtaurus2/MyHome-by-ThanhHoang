@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { VOICE_IDS } from '../src/modules/pomodoro-sounds.js';
-import { SAND_COLORS, SOUNDS, addStudySession, cleanSettings, cleanStats, DEFAULT_SETTINGS, isSerious, nextPhase } from '../src/modules/pomodoro-data.js';
+import { ALERT, alertPlan, SAND_COLORS, SOUNDS, addStudySession, cleanSettings, cleanStats, DEFAULT_SETTINGS, isSerious, nextPhase } from '../src/modules/pomodoro-data.js';
 
 // Mặc định 25 – 5, 3 lần nghỉ ngắn rồi 1 lần nghỉ dài.
 const settings = cleanSettings();
@@ -28,6 +28,15 @@ assert.equal(cleanSettings().sandSound, true);
 assert.equal(cleanSettings().sandVolume, 25);
 assert.equal(cleanSettings({ sandSound: false, sandVolume: 140 }).sandSound, false);
 assert.equal(cleanSettings({ sandVolume: 140 }).sandVolume, 100);
+// Báo hết giờ: mặc định bật; 3 đợt rung + nảy, cuối mỗi đợt sáng viền; giảm chuyển động thì chỉ sáng viền.
+assert.equal(cleanSettings().finishAlert, true);
+assert.equal(cleanSettings({ finishAlert: false }).finishAlert, false);
+const plan = alertPlan();
+assert.equal(plan.filter(step => step.kind === 'hop').length, ALERT.sets);
+assert.equal(plan.filter(step => step.kind === 'glow').length, ALERT.sets);
+assert.ok(plan.every((step, i) => i === 0 || step.at >= plan[i - 1].at));
+assert.equal(alertPlan(true).filter(step => step.kind === 'hop').length, 0);
+assert.equal(alertPlan(true).filter(step => step.kind === 'glow').length, ALERT.sets);
 // Màu cát: mặc định trắng khi học, vàng khi nghỉ; màu lạ thì về mặc định.
 assert.deepEqual([cleanSettings().studyColor, cleanSettings().restColor], ['white', 'gold']);
 assert.equal(cleanSettings({ studyColor: 'teal', restColor: 'lạ' }).studyColor, 'teal');

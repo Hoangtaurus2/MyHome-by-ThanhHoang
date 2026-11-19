@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { COLS, countGrains, emitGrains, flipSand, GATE, GRAIN_COUNT, NECK_MAX, NECK_MIN, neckGrains, ROWS, settledSand, stepSand } from '../src/modules/pomodoro-sand.js';
+import { COLS, countGrains, gateCells, glassMask, emitGrains, flipSand, GATE, GRAIN_COUNT, NECK_MAX, NECK_MIN, neckGrains, ROWS, settledSand, stepSand } from '../src/modules/pomodoro-sand.js';
 
 // Luật Beverloo: giai đoạn càng dài thì cổ càng hẹp; 25 phút ≈ 2 hạt, có giới hạn trên / dưới.
 assert.ok(Math.abs(neckGrains(25 * 60) - 2) < 1e-9);
@@ -34,6 +34,15 @@ assert.equal(sand.moving, false);
 // Đống dưới vun ở giữa: cột giữa cao hơn sát thành.
 const heightAt = (grid, col) => { for (let row = GATE; row < ROWS; row += 1) if (grid[row * COLS + col]) return ROWS - row; return 0; };
 assert.ok(heightAt(sand.grid, COLS / 2) > heightAt(sand.grid, 14));
+
+// Kính đối xứng hai bên và trên dưới (để lật không lệch), cổ mở đúng số ô theo thời gian.
+const mask = glassMask(neckGrains(25 * 60));
+let mirrored = true;
+for (let cell = 0; cell < mask.length; cell += 1) if (mask[cell] !== mask[mask.length - 1 - cell]) { mirrored = false; break; }
+assert.ok(mirrored);
+const gateOpen = cols => { let open = 0; for (let col = 0; col < COLS; col += 1) open += cols[GATE * COLS + col]; return open; };
+assert.equal(gateOpen(mask), gateCells(neckGrains(25 * 60)));
+assert.ok(gateOpen(glassMask(neckGrains(60))) > gateOpen(mask));
 
 // Lật: toàn bộ cát sang bầu trên (kể cả khi cổ hẹp lại), không mất hạt.
 const flipped = flipSand(sand, neckGrains(25 * 60));

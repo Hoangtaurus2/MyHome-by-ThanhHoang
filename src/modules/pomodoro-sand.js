@@ -39,11 +39,18 @@ const index = (col, row) => row * COLS + col;
 export const cellX = col => X0 + (col + 0.5) * CELL;
 export const cellY = row => Y0 + (row + 0.5) * CELL;
 
-// Ô (theo toạ độ khung vẽ x, y) có nằm trong lòng thuỷ tinh không. Cổ mở đúng gateCells(neck) ô.
-//   Dùng chung cho cát (mask) và cho hình kính vẽ kiểu pixel, nên cát luôn khớp viền kính.
+// Khung, kính vẽ bằng "điểm ảnh lớn" ART = 2 đơn vị (4 × 4 ô cát) cho rõ chất pixel ở cỡ nhỏ.
+export const ART = 2;
+const gateHalf = neck => (gateCells(neck) * CELL) / 2;
+// Ô (theo toạ độ khung vẽ x, y) có nằm trong lòng thuỷ tinh không.
+//   Thành bầu bậc thang theo điểm ảnh lớn; riêng hàng cổ (y 84 → 86) mở mịn đúng gateCells(neck) ô cát.
+//   Dùng chung cho cát (mask) và cho hình kính, nên cát luôn khớp viền kính.
 export const insideGlass = (x, y, neck) => {
-  const d = Math.abs(y - GLASS.neck);
-  return d <= GLASS.neck - GLASS.top && Math.abs(x - GLASS.cx) < halfWidth(d, (gateCells(neck) * CELL) / 2);
+  if (Math.abs(y - GLASS.neck) < ART / 2) return Math.abs(x - GLASS.cx) < gateHalf(neck);
+  const px = (Math.floor(x / ART) + 0.5) * ART;
+  const py = (Math.floor(y / ART) + 0.5) * ART;
+  const d = Math.abs(py - GLASS.neck);
+  return d <= GLASS.neck - GLASS.top && Math.abs(px - GLASS.cx) < halfWidth(d, gateHalf(neck));
 };
 
 // mask[i] = 1 nếu ô nằm trong lòng thuỷ tinh.

@@ -227,6 +227,17 @@ export async function addActivity(uid, days) {
   await Promise.all(Object.entries(byYear).map(([year, values]) => setDoc(doc(db, 'users', uid, 'ankiActivity', year), { days: values, updatedAt: serverTimestamp() }, { merge: true })));
 }
 
+// Số lần học xong mỗi bộ thẻ (theo mục đang mở trên cây): { nodeId: số lần }.
+const completionsRef = uid => doc(db, 'users', uid, 'ankiStats', 'completions');
+export async function loadCompletions(uid) {
+  const snapshot = await getDoc(completionsRef(uid));
+  return snapshot.data()?.nodes || {};
+}
+
+export async function addCompletion(uid, nodeId) {
+  await setDoc(completionsRef(uid), { nodes: { [nodeId]: increment(1) }, updatedAt: serverTimestamp() }, { merge: true });
+}
+
 // ---------- Member sửa thẻ, Admin duyệt ----------
 const cardEditsRef = (uid, deckId) => doc(db, 'users', uid, 'ankiCardEdits', deckId);
 const proposalRef = id => doc(db, 'ankiCardProposals', id);

@@ -38,9 +38,9 @@ const PREP_GAP = 4500; // ~13 thẻ mỗi phút, dưới giới hạn mỗi phú
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const anki = {
   owner: null, uid: '', trialUid: '', trialCards: null, trialDay: '', index: {}, progress: {}, loadingGroups: new Set(), activity: null,
-  pending: {}, pendingActivity: {}, sinceFlush: 0,
+  pending: {}, pendingActivity: {}, sinceFlush: 0, completions: null, completionsLoading: false,
   view: 'tree', nodeId: '', session: null, message: '', proposals: [], menu: false, speaking: false,
-  // Nút Dịch / Hướng dẫn là công tắc: bật thì giữ nguyên khi sang thẻ kế tiếp, tới khi anh bấm tắt.
+  // Nút Dịch / Hướng dẫn là công tắc cho thẻ đang hiện; sang câu hỏi mới thì tự tắt (lật xem đáp án vẫn giữ).
   showTranslate: false, showGuide: false
 };
 
@@ -429,13 +429,22 @@ function cardView() {
   </section>`;
 }
 
+// Dòng dưới "Chúc mừng!": số lần đã học xong bộ thẻ (cộng dồn) và số thẻ của bộ.
+export function completionLine(times, cards) {
+  return times > 0 ? `Bạn đã hoàn thành bộ thẻ này ${times} lần (${cards} thẻ)` : '';
+}
+
+const nodeCardCount = (tree, nodeId) => deckIdsUnder(tree, nodeId).reduce((sum, deckId) => sum + deckItems(deckId).length, 0);
+
 function doneView(role, now) {
   const tree = withCounts(currentTree(role), now);
   const node = tree.find(item => item.id === anki.nodeId);
   const waiting = anki.session?.queue.learning.length || 0;
+  const completed = node && !isPreviewRole(role) ? completionLine(Number(anki.completions?.[anki.nodeId]) || 0, nodeCardCount(tree, anki.nodeId)) : '';
   return `<section class="study-overview study-finished">
     <div class="study-overview-top"><button type="button" class="study-back" data-study-deck>← Bộ thẻ</button></div>
-    <h2>Chúc mừng!</h2>
+    <h2>Chúc mừng!</h2>${completed ? `
+    <p class="study-done-count">${completed}</p>` : ''}
     <p class="study-done-text">${anki.session?.answered ? `Bạn vừa học ${anki.session.answered} thẻ. ` : ''}${isPreviewRole(role) ? GUEST_LIMIT_MESSAGE : waiting ? `Còn ${waiting} thẻ đang học, quay lại sau ít phút nhé.` : 'Đã học xong bộ thẻ này cho hôm nay.'}</p>
     ${node ? `<div class="study-finish-actions"><button type="button" class="primary-btn" data-study-again>Học, học nữa, học mãi</button><button type="button" class="outline-btn" data-study-library>Biết đủ là hạnh phúc</button></div>` : ''}
   </section>`;
@@ -511,6 +520,9 @@ function presentNext() {
       const seenKey = `${entry.deckId}/${entry.itemId}`;
       const seen = (progressFor(entry.deckId)[entry.itemId]?.n || 0) > 0 || session.seen.has(seenKey);
       session.seen.add(seenKey);
+      // Câu hỏi mới: tắt Dịch và Hướng dẫn, anh muốn xem thì bấm lại.
+      anki.showTranslate = false;
+      anki.showGuide = false;
       session.current = { ...entry, resolved, revealed: false, chosen: -1, order: resolved.card.type === 'mcq' ? choiceOrder(resolved.card, Math.random, seen) : [], shownAt: Date.now() };
       prefetchImages(session);
       return true;
@@ -551,7 +563,16 @@ function answer(rating) {
   }
   if (next && isDueLearning(next, now, Infinity)) session.queue.learning.push({ deckId: current.deckId, itemId: current.itemId });
   if (anki.sinceFlush >= FLUSH_EVERY) flush();
-  if (!presentNext()) { anki.view = 'done'; flush(); }
+  if (!presentNext()) { anki.view = 'done'; recordCompletion(); flush(); }
+}
+
+// Học xong cả bộ (không còn thẻ chờ ôn lại trong lượt): cộng 1 lần cho mục đang mở, lưu theo tài khoản.
+function recordCompletion() {
+  const session = anki.session;
+  if (!anki.uid || !anki.nodeId || !session?.answered || session.queue.learning.length || isPreviewRole(session.role)) return;
+  const nodeId = anki.nodeId;
+  anki.completions = { ...(anki.completions || {}), [nodeId]: (Number(anki.completions?.[nodeId]) || 0) + 1 };
+  store().then(module => module.addCompletion(anki.uid, nodeId)).catch(() => {});
 }
 
 // ---------- Gắn sự kiện ----------
@@ -566,7 +587,7 @@ export function mountStudyRoom(root, account) {
   const studyable = canStudyAnki(role);
   const uid = studyable && account?.uid ? account.uid : '';
   const owner = `${role}:${uid}`;
-  if (anki.owner !== owner) Object.assign(anki, { owner, uid, trialUid: uid, trialCards: null, index: {}, progress: {}, loadingGroups: new Set(), activity: null, pending: {}, pendingActivity: {}, sinceFlush: 0, view: 'tree', nodeId: '', session: null });
+  if (anki.owner !== owner) Object.assign(anki, { owner, uid, trialUid: uid, trialCards: null, index: {}, progress: {}, loadingGroups: new Set(), activity: null, pending: {}, pendingActivity: {}, sinceFlush: 0, completions: null, completionsLoading: false, view: 'tree', nodeId: '', session: null });
   anki.menu = false;
   let active = true;
   // Bật Dịch/Hướng dẫn thì nạp bản soạn sẵn cho thẻ đang hiện (gán ở dưới, sau khi các hàm nạp đã có).
@@ -636,6 +657,19 @@ export function mountStudyRoom(root, account) {
       if (!active) return;
       stops.push(subscribePendingProposals(items => { anki.proposals = items; if (anki.view === 'tree') rerender(); }, () => {}));
     });
+    // Số lần học xong: tải một lần cho mỗi tài khoản (mở lại trang khi đang tải thì không tải lặp).
+    if (uid && !anki.completions && !anki.completionsLoading) {
+      anki.completionsLoading = true;
+      store().then(module => module.loadCompletions(uid)).then(nodes => {
+        if (anki.owner !== owner) return;
+        // Lỡ học xong một lần trước khi tải kịp: cộng thêm phần đó (đã gửi lên riêng).
+        const local = anki.completions || {};
+        anki.completions = { ...nodes };
+        for (const [nodeId, times] of Object.entries(local)) anki.completions[nodeId] = (Number(nodes[nodeId]) || 0) + times;
+        anki.completionsLoading = false;
+        if (anki.view === 'done') rerender();
+      }, () => { anki.completionsLoading = false; });
+    }
     if (uid && !anki.activity) store().then(module => module.loadActivity(uid, new Date().getFullYear())).then(days => { anki.activity = days; if (anki.view === 'tree') rerender(); }, () => {});
   }
 
@@ -815,7 +849,7 @@ export function mountStudyRoom(root, account) {
     translateCard(current.resolved.card, { forceGoogle: force }).then(result => { guide.translation = result; }, error => { console.warn('Dịch thẻ', error); guide.translateError = error?.name === 'TranslateError' ? error.message : `Chưa dịch được (${error?.message || error}).`; })
       .then(() => { guide.translating = false; if (anki.session === session && session.current === current) rerender(); });
   };
-  // Nút Dịch (mọi vai) và nút Hướng dẫn (Member+) là công tắc bật/tắt, hiện ngay trên thẻ; trạng thái giữ khi sang thẻ kế tiếp.
+  // Nút Dịch (mọi vai) và nút Hướng dẫn (Member+) là công tắc bật/tắt, hiện ngay trên thẻ; sang câu hỏi mới thì tự tắt (presentNext).
   const toggleAidPart = (session, part) => {
     if (part === 'guide' && !canUseGeminiKey(session.role)) return;
     const flag = part === 'guide' ? 'showGuide' : 'showTranslate';

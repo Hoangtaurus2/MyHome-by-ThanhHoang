@@ -3,6 +3,25 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.73',
+    date: '2026-11-19',
+    title: 'Đếm số lần học xong bộ thẻ, đồng hồ cát báo hết giờ',
+    status: 'production',
+    changes: {
+      added: [
+        'Phòng học – màn "Chúc mừng!" hiện thêm dòng "Bạn đã hoàn thành bộ thẻ này x lần (yy thẻ)": mỗi lần học xong cả bộ (không còn thẻ chờ ôn lại) cộng 1 lần, cộng dồn qua các ngày; yy là số thẻ của bộ. Đếm riêng cho mục đang mở (một buổi, hay cả giảng viên/học phần). Lưu theo tài khoản nên web và app Mac thấy cùng một số. Guest không đếm.',
+        'Đồng hồ cát – hết giờ: đồng hồ rung và nảy lên 3 nhịp rồi nghỉ một chút, lặp 3 lần thì dừng; mỗi lần như vậy viền cả trang sáng nhẹ lên theo màu cát rồi tắt. Bấm vào đồng hồ để lật là dừng ngay. Có công tắc "Rung và sáng viền khi hết giờ" trong cài đặt (mặc định bật). Máy bật giảm chuyển động thì chỉ sáng viền.'
+      ],
+      improved: [
+        'Phòng học: nút Dịch và Hướng dẫn làm bài tự tắt khi sang câu hỏi mới (lật xem đáp án thì vẫn giữ); muốn xem ở câu mới thì bấm lại.',
+        'Đồng hồ cát: khung gỗ, viền kính, vệt sáng vẽ bằng điểm ảnh to hơn cho rõ chất pixel, khớp với hạt cát; bóng đổ, nhãn số giây và nút đổi cỡ cũng đổi sang kiểu pixel (góc vuông, viền đậm, bóng cứng).'
+      ],
+      fixed: [
+        'Đồng hồ cát: có lúc hết giờ mà không nghe chuông (sau khi tải lại trang, trình duyệt khoá âm thanh đến khi anh bấm vào trang). Giờ lần bấm/gõ đầu tiên ở bất kỳ đâu sẽ mở khoá và hẹn lại chuông cho đúng giờ; nếu đã hết giờ mà chưa reo được thì reo bù ngay khi mở khoá. Chuông không phụ thuộc công tắc tiếng cát.'
+      ]
+    },
+  },
+  {
     version: '0.5.72',
     date: '2026-11-18',
     title: 'Đồng hồ cát hạt thật, kiểu pixel',
