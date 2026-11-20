@@ -133,7 +133,7 @@ assert.match(publicResources, /where\('visibility', '==', 'public'\)/);
 assert.match(publicResources, /data-public-login/);
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 assert.match(main, /escapeHtml\(viewingAccount.name\)/);
-assert.match(main, /escapeHtml\(accountSubtitle\(viewingAccount\)\)/);
+assert.match(main, /escapeHtml\(ACCOUNT_TYPE_LABELS\[role\] \|\| role\)/);
 assert.match(main, /document\.body\.insertAdjacentHTML\('afterbegin'.*environment-badge/s);
 assert.ok(existsSync(new URL('../src/modules/admin-users.js', import.meta.url)));
 assert.ok(existsSync(new URL('../src/modules/public-resources.js', import.meta.url)));

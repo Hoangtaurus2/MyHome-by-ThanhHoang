@@ -3,8 +3,11 @@ import { icon } from './components/icons.js';
 import { db as rootDb, isLocalEmulator, onAppCheckFailure } from './firebase.js';
 import { renderLivingRoom, mountLivingRoom } from './modules/living-room.js';
 import { closeAllListeners } from './modules/live-listeners.js';
-import { flushReads, watchOwnUsage } from './modules/read-meter.js';
+import { READ_EVENT, flushReads, ownUsage, watchOwnUsage } from './modules/read-meter.js';
 import { updateReadMeter } from './modules/read-usage-view.js';
+import { accountInfoMarkup, accountSection, presenceLine, studyHistoryMarkup, todayLine, todayStudy } from './modules/account-menu.js';
+import { loadPresenceCounts, startPresence } from './modules/presence.js';
+import { studyActivityFor } from './modules/study-today.js';
 import {
   endSession,
   getRootAccount,
@@ -19,7 +22,9 @@ import {
   switchToAccountType
 } from './modules/auth.js';
 import { escapeHtml } from './modules/access-policy.js';
-import { renderAppInfo } from './modules/app-info.js';
+import { renderLatestInfo } from './modules/app-info.js';
+import { CHANGELOG } from './data/changelog.js';
+import { formatVersionDate } from './modules/app-info.js';
 import { isTauriApp, routeExternalLinks } from './modules/tauri-app.js';
 import { mountPomodoro, setPomodoroAccount } from './modules/pomodoro.js';
 if (isTauriApp()) routeExternalLinks();
@@ -40,7 +45,7 @@ const accountSwitchErrorText = error => {
 };
 import { startHiuImportListener } from './modules/hiu-import.js';
 import { CURRICULUM_EVENT, ensureCurriculumSeeded, startCurriculumSync } from './modules/curriculum-store.js';
-import { ACCOUNT_TYPE_LABELS, ACCOUNT_TYPE_ORDER, accountInitial, accountSubtitle, testAccountName } from './modules/account-display.js';
+import { ACCOUNT_TYPE_LABELS, ACCOUNT_TYPE_ORDER, accountInitial, testAccountName } from './modules/account-display.js';
 import {
   createManagedChild,
   renderManagedAccounts,
@@ -65,6 +70,12 @@ let managedOwnerUid = null;
 let activeRouteCleanup = null;
 let managedCleanup = null;
 let accountMenuOpen = false;
+// Menu Tài khoản thu gọn: đã bấm dòng tên để hiện các mục chưa, và mục nào đang mở (giữ khi giao diện vẽ lại).
+let accountExpanded = false; // bấm dòng tên: hiện phần chuyển loại / thông tin tài khoản
+const openAccountSections = new Set();
+// Lịch học của tài khoản đang xem (đọc 1 lượt khi mở mục, nhớ 1 phút).
+let studyDaysCache = { uid: '', at: 0, days: null };
+let historyUid = '';
 let closeAccountMenuOutside = null;
 let managedNotice = '';
 let accountTypeError = '';
@@ -115,13 +126,14 @@ function renderApp() {
     ...(role === 'admin' ? { admin: adminRoute } : {})
   };
   const safeName = escapeHtml(viewingAccount.name);
-  const safeSubtitle = escapeHtml(accountSubtitle(viewingAccount));
+  // Dưới tên chỉ ghi loại tài khoản (anh dặn 2026-11-20).
+  const safeSubtitle = escapeHtml(ACCOUNT_TYPE_LABELS[role] || role);
   const initial = escapeHtml(accountInitial(viewingAccount));
   // Admin gốc: danh sách đủ các loại tài khoản để chuyển nhanh (mỗi loại là tài khoản độc lập; Guest là phiên không đăng nhập).
   const rootAccount = getRootAccount();
   const canSwitchTypes = Boolean(account) && rootAccount?.role === 'admin' && rootAccount.status === 'active';
   const typeHint = type => type === 'admin' ? (rootAccount?.name || 'Tài khoản chính') : type === 'guest' ? 'Chỉ xem, không đăng nhập' : testAccountName(rootAccount, type);
-  const accountTypeSwitcher = canSwitchTypes ? `<section class="managed-accounts" aria-label="Chuyển loại tài khoản"><strong>Loại tài khoản</strong><div class="managed-account-list">${ACCOUNT_TYPE_ORDER.map(type => `<button type="button" class="preview-role${type === role ? ' is-current' : ''}" data-account-type="${type}"${type === role ? ' aria-current="true"' : ''}><span><strong>${ACCOUNT_TYPE_LABELS[type]}</strong><small>${escapeHtml(typeHint(type))}</small></span>${type === role ? '<i aria-hidden="true">✓</i>' : ''}</button>`).join('')}</div><small data-account-type-message role="status"></small></section>` : '';
+  const accountTypeSwitcher = canSwitchTypes ? `<div class="managed-account-list" aria-label="Chuyển loại tài khoản">${ACCOUNT_TYPE_ORDER.map(type => `<button type="button" class="preview-role${type === role ? ' is-current' : ''}" data-account-type="${type}"${type === role ? ' aria-current="true"' : ''}><span><strong>${ACCOUNT_TYPE_LABELS[type]}</strong><small>${escapeHtml(typeHint(type))}</small></span>${type === role ? '<i aria-hidden="true">✓</i>' : ''}</button>`).join('')}</div><small data-account-type-message role="status"></small>` : '';
   const managedAccounts = account && !guestSession && !canSwitchTypes ? renderManagedAccounts(account, managedChildren) : '';
   const parentAction = hasParentSession() && !canSwitchTypes ? '<button type="button" class="admin-entry" data-return-parent>Trở về tài khoản cha</button>' : '';
   // Khoá Gemini riêng của từng tài khoản (nút Dịch ở Phòng học): Member, Mod, Admin.
@@ -135,7 +147,15 @@ function renderApp() {
   const accountTab = guestVisit
     ? `<button type="button" data-guest-login>${icon('user', 19)}<span>Đăng nhập</span></button>`
     : `<button type="button" data-account-toggle aria-label="Tài khoản ${safeName}" aria-expanded="false">${icon('user', 19)}<span>Tài khoản</span></button>${account && !guestSession ? '<span class="read-meter" data-read-meter title="Token hôm nay" hidden></span>' : ''}`;
-  const accountPopover = guestVisit ? '' : `<div class="account-popover" data-account-popover hidden><div class="account-heading"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div></div>${accountTypeSwitcher}${renderAppInfo()}${account && !guestSession ? '<section class="read-usage" data-read-meter-detail hidden></section>' : ''}${managedAccounts}${parentAction}${adminAction}${backupAction}${obsidianAction}${geminiAction}${submissionAction}<button type="button" data-logout>Rời nhà</button></div>`;
+  // Mở menu chỉ thấy tên + loại tài khoản; bấm vào đó mới hiện 3 mục Tài khoản · Lịch sử · Thông tin.
+  const hasHistory = Boolean(account && !guestSession && account.uid);
+  historyUid = hasHistory ? account.uid : '';
+  const accountBody = `${canSwitchTypes ? accountTypeSwitcher : accountInfoMarkup(viewingAccount)}${managedAccounts}${parentAction}${adminAction}${backupAction}${obsidianAction}${geminiAction}${submissionAction}`;
+  const sections = [
+    hasHistory ? accountSection('history', 'Lịch sử', 'Đang tải…', '<p class="account-muted">Đang tải…</p>', openAccountSections.has('history')) : '',
+    accountSection('info', 'Thông tin', `My Home (${escapeHtml(formatVersionDate(CHANGELOG[0]?.date))}) · <span data-presence-line>${presenceLine(null)}</span>`, renderLatestInfo(), openAccountSections.has('info'))
+  ].join('');
+  const accountPopover = guestVisit ? '' : `<div class="account-popover${accountExpanded ? ' is-expanded' : ''}" data-account-popover hidden><button type="button" class="account-heading" data-account-expand aria-expanded="${accountExpanded}"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div><i class="version-chevron" aria-hidden="true">›</i></button><div class="account-details" data-account-details${accountExpanded ? '' : ' hidden'}>${accountBody}</div><div class="account-sections" data-account-sections>${sections}<button type="button" class="account-logout" data-logout>Rời nhà</button></div></div>`;
   const searchHint = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Tra cứu (⌘K)' : 'Tra cứu (Ctrl+K)';
   const searchTab = `<button type="button" data-vault-search title="${searchHint}" aria-label="${searchHint}">${icon('search', 19)}<span>Tra cứu</span></button>`;
   app.innerHTML = `<header class="app-header">
@@ -175,11 +195,24 @@ function renderApp() {
     toggle?.classList.toggle('active', accountMenuOpen);
   };
   setAccountMenu(accountMenuOpen);
+  const expandButton = document.querySelector('[data-account-expand]');
+  const setExpanded = expanded => {
+    accountExpanded = expanded;
+    popover?.classList.toggle('is-expanded', expanded);
+    expandButton?.setAttribute('aria-expanded', String(expanded));
+    const details = document.querySelector('[data-account-details]');
+    if (details) details.hidden = !expanded;
+  };
+  expandButton?.addEventListener('click', () => setExpanded(!accountExpanded));
+  document.querySelectorAll('[data-account-section]').forEach(section => section.addEventListener('toggle', () => {
+    if (section.open) openAccountSections.add(section.dataset.accountSection); else openAccountSections.delete(section.dataset.accountSection);
+  }));
+  if (accountMenuOpen) { paintHistory(); refreshStudyDays(); paintPresence(); }
   const noticeTarget = document.querySelector('[data-managed-message]');
   if (noticeTarget) noticeTarget.textContent = managedNotice;
   const accountTypeMessage = document.querySelector('[data-account-type-message]');
   if (accountTypeMessage) accountTypeMessage.textContent = accountTypeError;
-  toggle?.addEventListener('click', () => setAccountMenu(!accountMenuOpen));
+  toggle?.addEventListener('click', () => { setAccountMenu(!accountMenuOpen); if (accountMenuOpen) { paintHistory(); refreshStudyDays(); paintPresence(); } });
   // Bấm ra ngoài menu tài khoản (hoặc Esc) để đóng.
   if (closeAccountMenuOutside) document.removeEventListener('pointerdown', closeAccountMenuOutside);
   closeAccountMenuOutside = event => { if (accountMenuOpen && popover && !popover.contains(event.target) && !toggle?.contains(event.target)) setAccountMenu(false); };
@@ -246,6 +279,46 @@ function renderApp() {
   document.querySelector('[data-logout]')?.addEventListener('click', async () => { try { setAccountMenu(false); resetManagedWatch(); await endSession(); history.replaceState(null, '', location.pathname); } catch { popover.hidden = true; } });
   navigate(location.hash.slice(1), false);
 }
+
+// ---------- Menu Tài khoản › Lịch sử và Thông tin ----------
+function historyActivity(uid) {
+  return studyActivityFor(uid) || (studyDaysCache.uid === uid ? studyDaysCache.days : null);
+}
+function paintHistory() {
+  const uid = historyUid;
+  const summary = document.querySelector('[data-account-section-summary="history"]');
+  const body = document.querySelector('[data-account-section-body="history"]');
+  if (!uid || !summary || !body) return;
+  const activity = historyActivity(uid);
+  if (!activity) return;
+  const usage = ownUsage();
+  summary.textContent = todayLine(todayStudy(activity, usage));
+  body.innerHTML = studyHistoryMarkup(activity, usage);
+}
+async function refreshStudyDays() {
+  const uid = historyUid;
+  if (!uid || studyActivityFor(uid) || (studyDaysCache.uid === uid && Date.now() - studyDaysCache.at < 60000)) return;
+  try {
+    const { loadActivity } = await import('./modules/anki-store.js');
+    const days = await loadActivity(uid, new Date().getFullYear());
+    studyDaysCache = { uid, at: Date.now(), days };
+    if (uid === historyUid) paintHistory();
+  } catch {
+    const summary = document.querySelector('[data-account-section-summary="history"]');
+    if (summary && summary.textContent === 'Đang tải…') summary.textContent = 'Chưa tải được lịch sử, mở lại menu để thử lại';
+  }
+}
+async function paintPresence() {
+  try {
+    const counts = await loadPresenceCounts();
+    document.querySelectorAll('[data-presence-line]').forEach(element => { element.textContent = presenceLine(counts); });
+  } catch {
+    document.querySelectorAll('[data-presence-line]').forEach(element => { element.textContent = 'chưa đếm được người online'; });
+  }
+}
+// Token tăng trong lúc menu đang mở: vẽ lại dòng Lịch sử (không đọc thêm database).
+if (typeof window !== 'undefined') window.addEventListener(READ_EVENT, () => { if (accountMenuOpen) paintHistory(); });
+startPresence();
 
 onAppCheckFailure(() => {
   if (document.querySelector('.app-check-notice')) return;

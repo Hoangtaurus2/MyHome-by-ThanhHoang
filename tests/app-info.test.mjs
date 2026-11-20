@@ -24,7 +24,7 @@ assert.match(html, /Thêm mới/);
 assert.equal(formatVersionDate('2026-10-16'), '16.10.2026');
 assert.ok(!renderAppInfo([{ version: '9.9.9', date: '2026-01-01', title: '<b>x</b>', status: 'local', changes: { added: ['<img>'] } }]).includes('<img>'), 'Nội dung được escape');
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-assert.match(main, /\$\{accountTypeSwitcher\}\$\{renderAppInfo\(\)\}/, 'Thông tin nằm ngay dưới Loại tài khoản');
+assert.match(main, /accountSection\('info', 'Thông tin'/, 'Thông tin là mục cuối trong menu Tài khoản');
 console.log('PASS app info changelog');
 
 // Mặc định chỉ hiện 2 phiên bản mới nhất, phần còn lại nằm trong "Xem tất cả".

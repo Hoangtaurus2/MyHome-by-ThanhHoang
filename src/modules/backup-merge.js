@@ -158,6 +158,8 @@ export function mergeAnkiActivity(existing = {}, incoming = {}) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isObject(entry)) continue;
       const old = current[date] || {};
       merged[date] = { cards: Math.max(Number(old.cards) || 0, Number(entry.cards) || 0), seconds: Math.max(Number(old.seconds) || 0, Number(entry.seconds) || 0) };
+      const decks = [...new Set([...(Array.isArray(old.decks) ? old.decks : []), ...(Array.isArray(entry.decks) ? entry.decks : [])].filter(item => typeof item === 'string'))];
+      if (decks.length) merged[date].decks = decks;
     }
     if (Object.keys(merged).length) next[year] = merged;
   }

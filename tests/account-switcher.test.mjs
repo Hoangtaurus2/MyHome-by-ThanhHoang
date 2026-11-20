@@ -27,7 +27,7 @@ assert.equal(testAccountName({ name: '', email: 'a@b.c' }, 'mod'), 'Admin Mod');
 const main = read('src/main.js');
 assert.doesNotMatch(main, /UID: \$\{/);
 assert.doesNotMatch(main, /Đang dùng: \$\{roleLabels\[role\]\}/);
-assert.match(main, /accountSubtitle\(viewingAccount\)/);
+assert.match(main, /escapeHtml\(ACCOUNT_TYPE_LABELS\[role\] \|\| role\)/, 'dưới tên chỉ ghi loại tài khoản');
 assert.match(main, /accountInitial\(viewingAccount\)/);
 assert.match(main, /data-account-type=/);
 assert.match(main, /switchToAccountType\(/);

@@ -1,4 +1,5 @@
 import { libraryData } from './curriculum-store.js';
+import { setStudyActivityProvider, unionDecks } from './study-today.js';
 import { askConfirm } from './ask-confirm.js';
 import { currentEffectiveRole, isReadOnlyRole } from './role-preview.js';
 import { PREVIEW_ITEMS, applyCardEdits, applyCardFields, canEditAnki, canProposeAnki, isPreviewRole, canReviewAnki, canStudyAnki, cardChanges, cardEditFields, choiceOrder, cardImages, progressGroupFor, resolveItem, validateCard } from './anki-cards.js';
@@ -199,10 +200,12 @@ function activityData() {
   const merged = { ...anki.activity };
   for (const [date, entry] of Object.entries(anki.pendingActivity)) {
     const current = merged[date] || {};
-    merged[date] = { cards: (Number(current.cards) || 0) + entry.cards, seconds: (Number(current.seconds) || 0) + entry.seconds };
+    merged[date] = { cards: (Number(current.cards) || 0) + entry.cards, seconds: (Number(current.seconds) || 0) + entry.seconds, decks: unionDecks(current.decks, entry.decks) };
   }
   return merged;
 }
+// Menu Tài khoản › Lịch sử dùng số liệu này khi Phòng học đã tải lịch học của đúng tài khoản.
+setStudyActivityProvider(uid => (anki.uid === uid && anki.activity ? activityData() : null));
 
 const hasChild = (tree, id) => tree.some(node => node.parentId === id);
 const isVisible = (tree, node, openIds) => {
@@ -489,7 +492,7 @@ async function flush() {
       anki.activity = { ...(anki.activity || {}) };
       for (const [date, entry] of Object.entries(activity)) {
         const current = anki.activity[date] || {};
-        anki.activity[date] = { cards: (Number(current.cards) || 0) + entry.cards, seconds: (Number(current.seconds) || 0) + entry.seconds };
+        anki.activity[date] = { cards: (Number(current.cards) || 0) + entry.cards, seconds: (Number(current.seconds) || 0) + entry.seconds, decks: unionDecks(current.decks, entry.decks) };
       }
     }
   } catch {
@@ -500,7 +503,7 @@ async function flush() {
     }
     for (const [date, entry] of Object.entries(activity)) {
       const current = anki.pendingActivity[date] || { cards: 0, seconds: 0 };
-      anki.pendingActivity[date] = { cards: current.cards + entry.cards, seconds: current.seconds + entry.seconds };
+      anki.pendingActivity[date] = { cards: current.cards + entry.cards, seconds: current.seconds + entry.seconds, decks: unionDecks(current.decks, entry.decks) };
     }
   }
 }
@@ -553,7 +556,7 @@ function answer(rating) {
   const today = ankiDateKey(now);
   const spent = Math.min(60, Math.max(1, Math.round((now - current.shownAt) / 1000)));
   const entry = anki.pendingActivity[today] || { cards: 0, seconds: 0 };
-  anki.pendingActivity[today] = { cards: entry.cards + 1, seconds: entry.seconds + spent };
+  anki.pendingActivity[today] = { cards: entry.cards + 1, seconds: entry.seconds + spent, decks: unionDecks(entry.decks, [current.deckId]) };
   session.answered += 1;
   anki.sinceFlush += 1;
   const trialKey = trialCardKey(current);

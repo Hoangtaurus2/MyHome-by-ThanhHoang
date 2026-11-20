@@ -3,6 +3,21 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.75',
+    date: '2026-11-20',
+    title: 'Thu gọn menu Tài khoản: Tài khoản · Lịch sử · Thông tin',
+    status: 'production',
+    changes: {
+      added: [
+        'Menu Tài khoản – Lịch sử: dòng "Hôm nay đã học x bộ thẻ, y thẻ và dùng z token"; bấm vào xem lịch sử tổng: cả năm, từng tháng, từng ngày trong tháng (bộ thẻ, thẻ, thời gian học, token). Số bộ thẻ bắt đầu đếm từ bản này (các ngày trước chỉ có số thẻ và thời gian).',
+        'Menu Tài khoản – Thông tin: số người đang online (có thao tác trong 30 phút gần nhất) và số lượt truy cập (quay lại sau hơn 30 phút không hoạt động là lượt mới), tính cả Guest chưa đăng nhập, ngày ra mắt bản hiện tại và nội dung bản cập nhật mới nhất.'
+      ],
+      improved: [
+        'Menu Tài khoản gọn lại: dưới tên chỉ ghi loại tài khoản (Admin, Member…), kèm 2 mục Lịch sử và Thông tin. Bấm vào tên: Admin chuyển Admin/Mod/Member/User/Guest, vai khác xem thông tin tài khoản; các nút Quản lý người dùng, Sao lưu, Khoá Gemini, Đóng góp tài liệu… cũng nằm ở đây.'
+      ]
+    },
+  },
+  {
     version: '0.5.74',
     date: '2026-11-19',
     title: 'Sửa khung đồng hồ cát mất trên điện thoại',

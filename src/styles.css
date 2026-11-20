@@ -1335,3 +1335,39 @@ body.auth-view .pomo { display: none; }
 .pomo-actions .text-btn { margin-right: auto; }
 @media (max-width: 640px) { .pomo-grid, .pomo-stats { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .pomo-body, .pomo { transition: none; } .pomo.is-alerting { animation: none; } }
+
+/* Menu Tài khoản thu gọn (0.5.75): dòng tên bấm để mở 3 mục Tài khoản · Lịch sử · Thông tin */
+.account-popover { padding: 22px; }
+button.account-heading { width: 100%; grid-template-columns: 62px minmax(0, 1fr) auto; padding: 4px; border: 0; border-radius: 18px; color: var(--ink); background: transparent; cursor: pointer; text-align: left; font: inherit; }
+button.account-heading:hover { background: var(--paper); }
+.account-popover.is-expanded .account-heading .version-chevron { transform: rotate(90deg); }
+.account-sections { display: grid; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.account-sections[hidden] { display: none; }
+.account-details { display: grid; gap: 10px; margin-top: 12px; }
+.account-details[hidden] { display: none; }
+.account-details .admin-entry { margin: 0; }
+.account-details .managed-accounts { border: 0; padding: 0; }
+.account-section { border: 1px solid var(--line); border-radius: 14px; background: #fff; overflow: hidden; }
+.account-section[open] { border-color: rgba(111,128,105,.45); background: var(--paper); }
+.account-section > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; list-style: none; }
+.account-section > summary::-webkit-details-marker { display: none; }
+.account-section[open] > summary .version-chevron { transform: rotate(90deg); }
+.account-section-copy { display: grid; gap: 2px; min-width: 0; }
+.account-section-copy strong { font-size: 14px; }
+.account-section-copy small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.account-section-body { display: grid; gap: 10px; padding: 2px 14px 14px; }
+.account-section-body .admin-entry { margin: 0; }
+.account-section-body .managed-accounts { border: 0; padding: 0; }
+.account-muted { margin: 0; color: var(--muted); font-size: 13px; }
+.account-info-list { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 0; font-size: 13px; }
+.account-info-list dt { color: var(--muted); }
+.account-info-list dd { margin: 0; overflow-wrap: anywhere; }
+.account-history-total { margin: 0; font-size: 13px; }
+.account-history-wrap { overflow-x: auto; }
+.account-history { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.account-history th, .account-history td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.account-history th:first-child, .account-history td:first-child { text-align: left; }
+.account-history th { color: var(--muted); font-weight: 600; }
+.account-history-days > summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+.account-section-body .version-list { gap: 6px; }
+.account-logout { width: 100%; min-height: 46px; border: 1px solid var(--line); border-radius: 13px; background: transparent; color: var(--ink); cursor: pointer; }
