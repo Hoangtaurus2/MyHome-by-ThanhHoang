@@ -5,7 +5,7 @@
 //   Vị trí, cỡ và trạng thái đang chạy: lưu trên từng máy (màn hình mỗi máy khác nhau).
 import { doc, getDoc, runTransaction, serverTimestamp, setDoc } from './firestore-metered.js';
 import { db } from '../firebase.js';
-import { addStudySession, alertPlan, cleanSettings, cleanStats, dayKey, GLASS, halfWidth, isSerious, nextPhase, phaseMinutes, SAND_COLORS, SERIOUS_OFF_LIMIT_MS, SOUNDS } from './pomodoro-data.js';
+import { addStudySession, alertPlan, cleanSettings, colourPhase, cleanStats, dayKey, GLASS, halfWidth, isSerious, nextPhase, phaseMinutes, SAND_COLORS, SERIOUS_OFF_LIMIT_MS, SOUNDS } from './pomodoro-data.js';
 import { ART, CELL, COLS, emitGrains, flipSand, FRAME_COLS, FRAME_ROWS, gateCells, GRAIN_COUNT, insideGlass, neckGrains, ROWS, settledSand, stepSand, X0, Y0 } from './pomodoro-sand.js';
 import { audioContext, audioReady, previewRing, sandTicks, scheduleRing, unlockAudioOnGesture } from './pomodoro-sounds.js';
 
@@ -74,6 +74,17 @@ function onAudioUnlocked() {
 
 // ——— Báo hết giờ: rung + nảy, viền app sáng nhẹ (bấm vào đồng hồ là dừng ngay) ———
 let alertTimers = [];
+// Đã báo xong (hoặc đã bấm lật): cát mang màu của lượt kế tiếp.
+let alertDone = true;
+let fade = null; // đổi màu cát từ từ: { from: bảng màu cũ, start }
+const FADE_MS = 700;
+function showNextColour(animate) {
+  if (alertDone) return;
+  const from = GRAIN_PIXELS[sandColorOf().id];
+  alertDone = true;
+  fade = animate && !reducedMotion() ? { from, start: performance.now() } : null;
+  draw();
+}
 function stopAlert() {
   alertTimers.forEach(clearTimeout);
   alertTimers = [];
@@ -90,13 +101,16 @@ function glowEdges() {
   void glow.offsetWidth; // chạy lại hiệu ứng từ đầu
   glow.classList.add('is-on');
 }
+// Báo 3 đợt theo màu của lượt vừa xong, xong đợt cuối thì cát đổi dần sang màu lượt kế tiếp.
 function startAlert() {
   stopAlert();
-  if (!settings.finishAlert || !root) return;
+  alertDone = false;
+  if (!root) return;
+  if (!settings.finishAlert) { showNextColour(true); return; }
   alertTimers = alertPlan(reducedMotion()).map(({ at, kind }) => setTimeout(() => {
     if (kind === 'hop') { root.classList.remove('is-alerting'); void root.offsetWidth; root.classList.add('is-alerting'); }
     else if (kind === 'glow') glowEdges();
-    else root.classList.remove('is-alerting');
+    else { root.classList.remove('is-alerting'); showNextColour(true); }
   }, at));
 }
 
@@ -190,6 +204,7 @@ function flipToNext() {
 
 function singleTap() {
   stopAlert();
+  if (run.status === 'done') showNextColour(false); // bấm lật sớm: đổi màu ngay
   audioContext(); // trình duyệt chỉ cho phát tiếng sau một lần bấm
   if (run.status === 'idle') startPhase(run.phase, run.studyCount);
   else if (run.status === 'running') pause();
@@ -281,7 +296,13 @@ function drawFrame(neck) {
 const pixelColor = hex => ((255 << 24) | (parseInt(hex.slice(5, 7), 16) << 16) | (parseInt(hex.slice(3, 5), 16) << 8) | parseInt(hex.slice(1, 3), 16)) >>> 0;
 const GRAIN_PIXELS = Object.fromEntries(SAND_COLORS.map(color => [color.id, color.colors.map(pixelColor)]));
 // Màu cát đang dùng: theo cài đặt, học một màu, nghỉ (ngắn và dài) một màu.
-const sandColorOf = () => SAND_COLORS.find(color => color.id === settings[run.phase === 'study' ? 'studyColor' : 'restColor']) || SAND_COLORS[0];
+const sandColorOf = () => SAND_COLORS.find(color => color.id === settings[colourPhase(run.phase, run.status, alertDone) === 'study' ? 'studyColor' : 'restColor']) || SAND_COLORS[0];
+// Trộn hai màu ImageData (32-bit) theo tỉ lệ t (0 → a, 1 → b).
+const mixPixel = (a, b, t) => {
+  let out = 0xff000000;
+  for (const shift of [0, 8, 16]) out |= Math.round(((a >>> shift) & 255) * (1 - t) + ((b >>> shift) & 255) * t) << shift;
+  return out >>> 0;
+};
 const STEPS_PER_FRAME = 4; // hạt rơi khoảng 120 ô/giây
 let sand = null;
 let passed = 0;
@@ -306,7 +327,12 @@ function paintSand() {
   const ctx = root.querySelector('[data-pomo-canvas]').getContext('2d');
   sandImage ||= ctx.createImageData(COLS, ROWS);
   const pixels = new Uint32Array(sandImage.data.buffer);
-  const palette = GRAIN_PIXELS[sandColorOf().id];
+  let palette = GRAIN_PIXELS[sandColorOf().id];
+  if (fade) {
+    const t = (performance.now() - fade.start) / FADE_MS;
+    if (t >= 1) fade = null;
+    else palette = palette.map((color, shade) => mixPixel(fade.from[shade], color, t));
+  }
   const { grid } = sand;
   for (let cell = 0; cell < grid.length; cell += 1) { const shade = grid[cell] & 0x7f; pixels[cell] = shade ? palette[shade - 1] : 0; }
   ctx.putImageData(sandImage, 0, 0);
@@ -326,7 +352,7 @@ function sandFrame(time) {
   paintSand();
   if (run.status === 'running' && settings.sandSound) sandTicks(landed, settings.sandVolume);
   // Cát đã yên và không cần thả thêm hạt: nghỉ, đợi draw() đánh thức.
-  if (sand.moving || run.status === 'running' || targetPassed() !== passed) frameId = requestAnimationFrame(sandFrame);
+  if (sand.moving || fade || run.status === 'running' || targetPassed() !== passed) frameId = requestAnimationFrame(sandFrame);
 }
 function wakeSand() {
   if (reducedMotion()) { rebuildSand(); paintSand(); return; } // giảm chuyển động: không có hạt bay, chỉ đổi lượng cát

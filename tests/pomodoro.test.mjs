@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { VOICE_IDS } from '../src/modules/pomodoro-sounds.js';
-import { ALERT, alertPlan, SAND_COLORS, SOUNDS, addStudySession, cleanSettings, cleanStats, DEFAULT_SETTINGS, isSerious, nextPhase } from '../src/modules/pomodoro-data.js';
+import { ALERT, alertPlan, colourPhase, SAND_COLORS, SOUNDS, addStudySession, cleanSettings, cleanStats, DEFAULT_SETTINGS, isSerious, nextPhase } from '../src/modules/pomodoro-data.js';
 
 // Mặc định 25 – 5, 3 lần nghỉ ngắn rồi 1 lần nghỉ dài.
 const settings = cleanSettings();
@@ -38,9 +38,19 @@ assert.ok(plan.every((step, i) => i === 0 || step.at >= plan[i - 1].at));
 assert.equal(alertPlan(true).filter(step => step.kind === 'hop').length, 0);
 assert.equal(alertPlan(true).filter(step => step.kind === 'glow').length, ALERT.sets);
 // Màu cát: mặc định trắng khi học, vàng khi nghỉ; màu lạ thì về mặc định.
-assert.deepEqual([cleanSettings().studyColor, cleanSettings().restColor], ['white', 'gold']);
+// Mặc định mới (0.5.76): học vàng, nghỉ xanh lá; cặp mặc định cũ trắng/vàng được đổi sang mặc định mới, màu tự chọn giữ nguyên.
+assert.deepEqual([cleanSettings().studyColor, cleanSettings().restColor], ['gold', 'sage']);
+assert.deepEqual([cleanSettings({ studyColor: 'white', restColor: 'gold' }).studyColor, cleanSettings({ studyColor: 'white', restColor: 'gold' }).restColor], ['gold', 'sage']);
+assert.deepEqual([cleanSettings({ studyColor: 'white', restColor: 'teal' }).studyColor, cleanSettings({ studyColor: 'white', restColor: 'teal' }).restColor], ['white', 'teal']);
 assert.equal(cleanSettings({ studyColor: 'teal', restColor: 'lạ' }).studyColor, 'teal');
-assert.equal(cleanSettings({ restColor: 'lạ' }).restColor, 'gold');
+assert.equal(cleanSettings({ restColor: 'lạ' }).restColor, 'sage');
+// Màu cát đang hiện: đang chạy theo lượt; hết giờ còn đang báo thì giữ màu lượt vừa xong; báo xong thì sang màu lượt kế.
+assert.equal(colourPhase('study', 'running', true), 'study');
+assert.equal(colourPhase('short', 'running', true), 'rest');
+assert.equal(colourPhase('study', 'done', false), 'study');
+assert.equal(colourPhase('study', 'done', true), 'rest');
+assert.equal(colourPhase('long', 'done', true), 'study');
+assert.equal(colourPhase('short', 'idle', true), 'rest');
 assert.ok(SAND_COLORS.every(color => color.colors.length === 6 && color.colors.every(hex => /^#[0-9a-f]{6}$/.test(hex))));
 
 // Phiên nghiêm túc: rời trang học thẻ không quá 10 giây.

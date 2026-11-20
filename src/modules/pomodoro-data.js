@@ -33,6 +33,8 @@ export const SAND_COLORS = [
 ];
 const sandColor = (value, fallback) => (SAND_COLORS.some(color => color.id === value) ? value : fallback);
 
+const oldDefaultColours = value => value.studyColor === 'white' && value.restColor === 'gold';
+
 export const DEFAULT_SETTINGS = Object.freeze({
   study: 25,
   short: 5,
@@ -42,8 +44,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   volume: 70,
   sandSound: true,
   sandVolume: 25,
-  studyColor: 'white',
-  restColor: 'gold',
+  studyColor: 'gold', // học: cát vàng
+  restColor: 'sage', // nghỉ: cát xanh lá
   finishAlert: true,
   music: 'none'
 });
@@ -65,8 +67,9 @@ export function cleanSettings(raw = {}) {
     // Tiếng cát chảy: mặc định bật, nhỏ; tắt được trong cài đặt.
     sandSound: value.sandSound !== false && value.sandSound !== 'false',
     sandVolume: clampInt(value.sandVolume, 0, 100, DEFAULT_SETTINGS.sandVolume),
-    studyColor: sandColor(value.studyColor, DEFAULT_SETTINGS.studyColor),
-    restColor: sandColor(value.restColor, DEFAULT_SETTINGS.restColor),
+    // Cặp màu mặc định cũ (trắng học / vàng nghỉ, trước 0.5.76) coi như chưa chọn → dùng mặc định mới.
+    studyColor: oldDefaultColours(value) ? DEFAULT_SETTINGS.studyColor : sandColor(value.studyColor, DEFAULT_SETTINGS.studyColor),
+    restColor: oldDefaultColours(value) ? DEFAULT_SETTINGS.restColor : sandColor(value.restColor, DEFAULT_SETTINGS.restColor),
     // Hết giờ: đồng hồ rung, nảy và viền app sáng nhẹ. Mặc định bật.
     finishAlert: value.finishAlert !== false && value.finishAlert !== 'false',
     music: 'none'
@@ -85,6 +88,14 @@ export function alertPlan(reduced = false) {
   }
   plan.push({ at: ALERT.sets * ALERT.setMs, kind: 'end' });
   return plan;
+}
+
+// Màu cát đang hiện ('study' = màu học, 'rest' = màu nghỉ). Hết giờ và đã báo xong 3 đợt thì cát đổi sang màu của
+//   lượt kế tiếp (học xong → màu nghỉ, nghỉ xong → màu học), để nhìn màu là biết lần lật tới là học hay nghỉ.
+export function colourPhase(phase, status, alertDone) {
+  const resting = phase !== 'study';
+  const next = status === 'done' && alertDone;
+  return resting !== next ? 'rest' : 'study';
 }
 
 export const phaseMinutes = (settings, phase) => settings[phase] ?? settings.study;

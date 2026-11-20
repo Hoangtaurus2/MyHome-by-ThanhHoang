@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.76',
+    date: '2026-11-20',
+    title: 'Đồng hồ cát báo lượt kế tiếp bằng màu cát',
+    status: 'production',
+    changes: {
+      improved: [
+        'Đồng hồ cát: màu mặc định đổi thành cát vàng khi học (25 phút), cát xanh lá khi nghỉ. Ai đang để màu mặc định cũ (trắng / vàng) sẽ tự sang màu mới; màu anh tự chọn trong cài đặt vẫn giữ.',
+        'Hết giờ: đồng hồ báo 3 đợt (rung, nảy, viền sáng) theo màu lượt vừa xong, rồi cát đổi dần sang màu của lượt kế tiếp — học xong thành xanh (lần lật tới là nghỉ), nghỉ xong thành vàng (lần lật tới là học). Bấm lật sớm thì đổi màu ngay.'
+      ]
+    },
+  },
+  {
     version: '0.5.75',
     date: '2026-11-20',
     title: 'Thu gọn menu Tài khoản: Tài khoản · Lịch sử · Thông tin',
