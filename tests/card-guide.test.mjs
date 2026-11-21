@@ -44,7 +44,7 @@ const google = translatedParts({ ...mcq, guide: { translation: { target: 'vi', p
 assert.equal(Object.keys(google.choices).length, 4);
 assert.match(google.choices[0], /tr-inline-dst"><span class="rich-text">đã thử</);
 assert.equal(google.question, undefined, 'không có cặp đoạn thì thẻ giữ chữ gốc');
-assert.match(google.note, /Google Dịch/);
+assert.equal(google.note, '', 'không còn dòng ghi nguồn Google Dịch');
 // Xen kẽ từng đoạn: gốc rồi dịch ngay dưới, dòng trống giữ khoảng cách.
 const rows = [{ head: '', sentences: [{ src: 'One.', dst: 'Một.' }, { src: 'Two?', dst: 'Hai?' }] }, null, { head: '- ', sentences: [{ src: 'Three', dst: 'Ba' }] }];
 const stack = interleaveRows(rows);
@@ -107,9 +107,10 @@ const view = aidView(aid, card);
 const aidParts = translatedParts({ ...mcq, guide: { view } });
 assert.equal(aidParts.choices[1], '<span class="tr-inline-dst"><span class="rich-text">thử</span></span><span class="tr-inline-hint">(Quá khứ đơn)</span>', 'lựa chọn tried: dịch rồi gợi ý trong ngoặc, cùng một dòng');
 assert.match(aidParts.question, /tr-orig[\s\S]*People ___ many machines\.[\s\S]*tr-trans[\s\S]*Người ta ___ nhiều máy\./);
-assert.match(aidParts.note, /soạn sẵn/);
+assert.equal(aidParts.note, '', 'bản soạn sẵn không còn dòng nhãn "Bản dịch tiếng Việt · soạn sẵn"');
 const withAid = guideBox({ ...mcq, guide: { view } }, { canPrep: true });
-assert.match(withAid, /Hướng dẫn làm bài <small>có đáp án[\s\S]*Hướng dẫn/);
+assert.doesNotMatch(withAid, /<h3>/, 'khung hướng dẫn không còn tiêu đề');
+assert.match(withAid, /guide-text/);
 assert.match(guideBox({ ...mcq, guide: { missing: true } }), /chưa có hướng dẫn soạn sẵn/);
 assert.match(withAid, /data-prep-deck/);
 assert.doesNotMatch(guideBox({ ...mcq, guide: { view } }), /data-prep-deck/, 'không phải Admin thì không có nút làm sẵn');

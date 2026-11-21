@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.77',
+    date: '2026-11-21',
+    title: 'Phòng học: bỏ dòng nhãn ở Dịch và Hướng dẫn',
+    status: 'production',
+    changes: {
+      removed: [
+        'Phòng học: bỏ dòng "Bản dịch tiếng Việt · soạn sẵn" dưới bản dịch và tiêu đề "Hướng dẫn làm bài · có đáp án" trên khung hướng dẫn; nội dung dịch và hướng dẫn giữ nguyên. Thẻ dịch bằng Google cũng bỏ dòng ghi nguồn.'
+      ]
+    },
+  },
+  {
     version: '0.5.76',
     date: '2026-11-20',
     title: 'Đồng hồ cát báo lượt kế tiếp bằng màu cát',

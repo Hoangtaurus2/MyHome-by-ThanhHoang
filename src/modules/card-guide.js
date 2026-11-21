@@ -140,7 +140,7 @@ export function interleaveRows(rows = []) {
 
 // Bản dịch đang có của thẻ: bản soạn sẵn, chưa có thì bản Google Dịch.
 function translationData(guide) {
-  if (guide.view) return { translation: guide.view.lang === 'vi' ? null : guide.view.translation, hints: guide.view.hints || {}, provider: guide.view.lang === 'vi' ? '' : 'soạn sẵn' };
+  if (guide.view) return { translation: guide.view.lang === 'vi' ? null : guide.view.translation, hints: guide.view.hints || {}, provider: '' };
   if (guide.translation) return { translation: guide.translation, hints: {}, provider: guide.translation.provider === 'mymemory' ? 'dự phòng MyMemory (Google Dịch đang tạm chặn)' : 'Google Dịch' };
   return null;
 }
@@ -162,9 +162,8 @@ export function translatedParts(current) {
     else parts.note = wait(guide.loading ? 'Đang tải bản dịch…' : 'Đang dịch…');
     return parts;
   }
-  const { translation, hints, provider } = data;
+  const { translation, hints } = data;
   const pairs = translation?.pairs || {};
-  const source = provider ? note(`Bản dịch tiếng Việt · ${provider}`) : '';
   if (card.type === 'mcq') {
     mcqOrder(current, card).forEach(choice => {
       const dst = translation?.choices?.[choice];
@@ -174,7 +173,7 @@ export function translatedParts(current) {
     if (!translation) { parts.note = note(VI_NOTE); return parts; }
     if (pairs.question) parts.question = interleaveRows(pairs.question);
     if (pairs.explanation) parts.explanation = interleaveRows(pairs.explanation);
-    parts.note = source;
+    parts.note = '';
     return parts;
   }
   if (!translation) { parts.note = note(VI_NOTE); return parts; }
@@ -182,7 +181,7 @@ export function translatedParts(current) {
   if (!current.revealed && !pairs[backKey]) { parts.note = note('Thẻ từ vựng: nghĩa chính là đáp án, anh lật thẻ rồi bản dịch mới hiện.'); return parts; }
   if (pairs[frontKey]) parts.front = interleaveRows(pairs[frontKey]);
   if (current.revealed && pairs[backKey]) parts.back = interleaveRows(pairs[backKey]);
-  parts.note = source;
+  parts.note = '';
   return parts;
 }
 
@@ -195,7 +194,7 @@ export function guideBox(current, { prep = null, canPrep = false } = {}) {
     : guide.error ? errorBox(guide.error, 'data-guide-retry')
     : guide.missing ? wait('Thẻ này chưa có hướng dẫn soạn sẵn.')
     : wait('Đang tải hướng dẫn…');
-  return `<section class="card-guide-box" data-card-guide aria-label="Hướng dẫn làm bài"><h3>Hướng dẫn làm bài <small>có đáp án</small></h3>${body}${canPrep ? prepBar(prep) : ''}</section>`;
+  return `<section class="card-guide-box" data-card-guide aria-label="Hướng dẫn làm bài">${body}${canPrep ? prepBar(prep) : ''}</section>`;
 }
 
 // Dòng cuối khung hướng dẫn: làm sẵn cả bộ thẻ đang học (chạy dần từng thẻ, Gemini giới hạn thì chờ rồi làm tiếp).
