@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.78',
+    date: '2026-11-21',
+    title: 'Rút gọn dòng Theo dõi lượt đọc, User học 200 thẻ/ngày',
+    status: 'production',
+    changes: {
+      improved: [
+        'Quản trị – Theo dõi lượt đọc: chỉ còn một dòng "Hôm nay toàn app … / 50.000 · Tháng này …"; bỏ câu chú thích ước tính, chữ "lượt miễn phí" và phần chi phí ước tính tháng này.',
+        'Tài khoản User: hạn mức học thử Anki nâng từ 100 lên 200 thẻ mỗi ngày.'
+      ]
+    },
+  },
+  {
     version: '0.5.77',
     date: '2026-11-21',
     title: 'Phòng học: bỏ dòng nhãn ở Dịch và Hướng dẫn',

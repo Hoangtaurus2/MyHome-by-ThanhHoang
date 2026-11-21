@@ -2,7 +2,7 @@
 //   Giảng viên: Drive (sources) — thư mục chung của giảng viên.
 //   Từng buổi học: Slide, Photo, Audio, Doc, Anki.
 //   Guest           : thấy đủ biểu tượng, không dùng được loại nào (bấm thì báo).
-//   User            : chỉ mở Slide, và học Anki (100 thẻ/ngày ở Phòng học); Photo, Drive giảng viên, Audio, Doc báo "chỉ dành cho Member".
+//   User            : chỉ mở Slide, và học Anki (200 thẻ/ngày ở Phòng học); Photo, Drive giảng viên, Audio, Doc báo "chỉ dành cho Member".
 //   Member/Mod/Admin: dùng tất cả, không giới hạn.
 //   Xem docs/PHAN-QUYEN.md.
 // Dữ liệu link được tách tương ứng để Firestore Rules chặn được ở tầng database:

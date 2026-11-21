@@ -4,7 +4,7 @@
 //   ai     — số lần hỏi AI (mỗi thẻ + mỗi AI) trong ngày       → users/{uid}/trialUsage/ai-YYYY-MM-DD { ai: [...] }
 //   Không có tài khoản thì lưu trong trình duyệt.
 //   Guest không dùng hạn mức này (bị chặn riêng); Member, Mod, Admin không giới hạn. Xem docs/PHAN-QUYEN.md.
-export const TRIAL_LIMITS = { user: { cards: 100, search: 10, ai: 10 } };
+export const TRIAL_LIMITS = { user: { cards: 200, search: 10, ai: 10 } };
 export const TRIAL_KINDS = ['cards', 'search', 'ai'];
 const LOCAL_KEY = 'myhome-trial-usage';
 

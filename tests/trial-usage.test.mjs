@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TRIAL_LIMITS, isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialLimit, trialLimitMessage, trialRemaining, trialStartMessage, useTrial } from '../src/modules/trial-usage.js';
 
-// User: 100 thẻ, 10 lượt tra cứu, 10 lần hỏi AI mỗi ngày; Member/Mod/Admin không giới hạn; Guest bị chặn riêng.
-assert.deepEqual(TRIAL_LIMITS, { user: { cards: 100, search: 10, ai: 10 } });
+// User: 200 thẻ, 10 lượt tra cứu, 10 lần hỏi AI mỗi ngày; Member/Mod/Admin không giới hạn; Guest bị chặn riêng.
+assert.deepEqual(TRIAL_LIMITS, { user: { cards: 200, search: 10, ai: 10 } });
 for (const role of ['member', 'mod', 'admin']) {
   assert.equal(isTrialRole(role), false, role);
   for (const kind of ['cards', 'search', 'ai']) assert.equal(trialLimit(role, kind), Infinity);
@@ -18,10 +18,10 @@ assert.equal(trialAllows(['a', 'b'], 'c', 2), false);
 assert.equal(trialAllows(['a', 'b'], 'a', 2), true);
 assert.equal(trialRemaining(['a'], 2), 1);
 assert.equal(trialRemaining(['a', 'b', 'c'], 2), 0);
-assert.match(trialLimitMessage('user', 'cards'), /User học được 100 thẻ mỗi ngày/);
+assert.match(trialLimitMessage('user', 'cards'), /User học được 200 thẻ mỗi ngày/);
 assert.match(trialLimitMessage('user', 'search'), /10 kết quả tra cứu mỗi ngày/);
 assert.match(trialLimitMessage('user', 'ai'), /hỏi AI được 10 lần mỗi ngày/);
-assert.equal(trialStartMessage('user', 'cards', ['x']), 'Tài khoản User học được 100 thẻ mỗi ngày. Hôm nay còn 99/100.');
+assert.equal(trialStartMessage('user', 'cards', ['x']), 'Tài khoản User học được 200 thẻ mỗi ngày. Hôm nay còn 199/200.');
 
 // Không có tài khoản: lưu trong trình duyệt, không trùng, sang ngày mới về 0.
 const memory = new Map();
