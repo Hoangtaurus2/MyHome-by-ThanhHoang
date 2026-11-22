@@ -5,7 +5,8 @@ import {
   PERMISSIONS,
   ROLES,
   SCOPE_TYPES,
-  STATUSES
+  STATUSES,
+  TITLE_OPTIONS
 } from './access-policy.js';
 import { adminReadsMarkup, adminReadsTotals, buildReadRows } from './read-usage-view.js';
 
@@ -15,6 +16,20 @@ const titleLabels = {
   moderator: 'Kiểm duyệt viên', administrator: 'Quản trị viên', class_leader: 'Lớp trưởng',
   club_member: 'Thành viên CLB', custom: 'Khác'
 };
+
+// Chức danh đang hiện của một tài khoản: chữ đã lưu, rồi tới nhãn của mã; chưa có thì rỗng.
+export function accountTitle(user) {
+  return user.title || (user.titleCode && user.titleCode !== 'custom' ? labelValue(user.titleCode) : '');
+}
+// Mã lưu kèm chức danh; chức danh ngoài danh sách (giữ nguyên, không đổi) thì giữ mã cũ.
+export function titleCodeFor(title, current) {
+  return TITLE_OPTIONS[title] || (title && title === accountTitle(current) ? current.titleCode : 'custom');
+}
+// Danh sách chọn, đầu tiên là "Chưa chọn"; chức danh đang có mà ngoài danh sách (vd Quản trị viên, Người dùng) vẫn là một lựa chọn để không bị mất.
+export function titleChoices(title) {
+  const options = ['', ...Object.keys(TITLE_OPTIONS)];
+  return options.includes(title) ? options : [...options, title];
+}
 
 export function summarizeAdminUsers(users = []) {
   const roles = Object.fromEntries(ROLES.map(role => [role, 0]));
@@ -27,7 +42,7 @@ export function filterAdminUsers(users = [], filters = {}) {
   const query = String(filters.query || '').trim().toLocaleLowerCase('vi');
   return users.filter(user => {
     const profile = normalizeProfile(user);
-    const matchesQuery = !query || [profile.displayName, profile.email, profile.title].some(value => String(value || '').toLocaleLowerCase('vi').includes(query));
+    const matchesQuery = !query || [profile.displayName, profile.email, accountTitle(profile)].some(value => String(value || '').toLocaleLowerCase('vi').includes(query));
     return matchesQuery
       && (!filters.role || filters.role === ALL || profile.role === filters.role)
       && (!filters.status || filters.status === ALL || profile.status === filters.status)
@@ -54,6 +69,11 @@ export function buildAdminUserUpdate(current, next, actorUid, timestamp = () => 
     update.approvedBy = actorUid;
   }
   return update;
+}
+
+// Tài khoản con: chỉ lưu chức danh (firestore.rules từ chối các trường khác).
+export function buildManagedTitleUpdate(next, timestamp = () => null) {
+  return { titleCode: next.titleCode, title: String(next.title || '').trim(), updatedAt: timestamp() };
 }
 
 export function buildGrantId(uid, permission, scopeType, scopeId) {
@@ -161,13 +181,14 @@ export function mountAdminUsers(root) {
     form.addEventListener('submit', event => {
       event.preventDefault();
       const values = Object.fromEntries(new FormData(form));
-      // 0.5.79: chỉ sửa Vai trò, Trạng thái, Chức danh; Loại tài khoản và chức danh preset giữ nguyên.
-      const next = { role: values.role, status: values.status, accountType: current.accountType, titleCode: current.titleCode, title: values.title };
+      // 0.5.79: chỉ sửa Vai trò, Trạng thái, Chức danh; Loại tài khoản giữ nguyên.
+      // Ô bị khoá (tài khoản con) không có trong FormData → giữ vai trò, trạng thái đang có.
+      const next = { role: values.role || current.role, status: values.status || current.status, accountType: current.accountType, titleCode: titleCodeFor(values.title, current), title: values.title };
       if (!canChangeUserRoleOrStatus(actor, current, { ...current, ...next })) return;
       const save = async button => {
         button.disabled = true;
         try {
-          await firestore.updateDoc(firestore.doc(database, 'users', current.uid), buildAdminUserUpdate(current, next, actor.uid, firestore.serverTimestamp));
+          await firestore.updateDoc(firestore.doc(database, 'users', current.uid), current.isManaged ? buildManagedTitleUpdate(next, firestore.serverTimestamp) : buildAdminUserUpdate(current, next, actor.uid, firestore.serverTimestamp));
           dialogRoot.innerHTML = '';
         } catch { button.disabled = false; dialogRoot.querySelector('[data-admin-dialog-error]').textContent = 'Không thể cập nhật hồ sơ. Vui lòng thử lại.'; }
       };
@@ -233,9 +254,9 @@ export function summaryMarkup(counts, reads = null) {
 }
 export const needsConfirmation = (current, next) => current.role !== next.role || current.status !== next.status;
 function userRowMarkup(user, selected) { return `<button type="button" class="admin-user-row ${selected ? 'is-selected' : ''}" data-admin-user-id="${escapeHtml(user.uid)}"><span><strong>${escapeHtml(user.displayName || 'Chưa đặt tên')}</strong><small>${escapeHtml(user.email)}</small></span><b>${escapeHtml(labelValue(user.role))}</b><b>${escapeHtml(labelValue(user.status))}</b></button>`; }
-function detailMarkup(user, grants) { const title = user.title || (user.titleCode ? labelValue(user.titleCode) : ''); const grantList = grants; return `<header class="admin-detail-header"><div><h2>${escapeHtml(user.displayName || 'Chưa đặt tên')}</h2><p>${escapeHtml(user.email)}</p></div><button class="outline-btn" type="button" data-admin-edit-user="${escapeHtml(user.uid)}">Chỉnh sửa</button></header><section class="admin-detail-section"><dl><dt>Vai trò</dt><dd>${escapeHtml(labelValue(user.role))}</dd><dt>Trạng thái</dt><dd>${escapeHtml(labelValue(user.status))}</dd>${title ? `<dt>Chức danh</dt><dd>${escapeHtml(title)}</dd>` : ''}</dl></section>${grantList.length ? `<section class="admin-detail-section"><div class="admin-section-heading"><h3>Quyền theo phạm vi</h3><button type="button" class="outline-btn" data-admin-add-grant="${escapeHtml(user.uid)}">Cấp quyền</button></div><ul class="admin-grants">${grantList.map(grant => `<li><span><strong>${escapeHtml(grant.permission || '')}</strong><small>${escapeHtml(grant.scopeType || '')}: ${escapeHtml(grant.scopeId || '')} · ${escapeHtml(grant.status || '')}</small></span>${grant.status === 'active' ? `<button type="button" data-admin-revoke-grant="${escapeHtml(grant.id)}">Thu hồi</button>` : ''}</li>`).join('')}</ul></section>` : `<button type="button" class="admin-grant-link" data-admin-add-grant="${escapeHtml(user.uid)}">+ Cấp quyền</button>`}`; }
-function editorMarkup(user) { return `<div class="admin-dialog-backdrop"><section class="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-edit-title"><header><div><h2 id="admin-edit-title">${escapeHtml(user.email)}</h2></div><button type="button" data-admin-close-dialog aria-label="Đóng">×</button></header><form data-admin-user-form><div class="admin-form-grid">${selectField('role', 'Vai trò', ROLES, user.role)}${selectField('status', 'Trạng thái', STATUSES, user.status)}<label>Chức danh<input name="title" maxlength="80" value="${escapeHtml(user.title || (user.titleCode ? labelValue(user.titleCode) : ''))}"></label></div><p class="admin-dialog-error" data-admin-dialog-error></p><footer><button type="button" class="outline-btn" data-admin-close-dialog>Hủy</button><button type="submit" class="primary-btn">Lưu</button></footer></form></section></div>`; }
-function selectField(name, label, values, selected) { return `<label>${label}<select name="${name}">${values.map(value => `<option value="${value}" ${value === selected ? 'selected' : ''}>${escapeHtml(labelValue(value))}</option>`).join('')}</select></label>`; }
+function detailMarkup(user, grants) { const title = accountTitle(user); const grantList = grants; return `<header class="admin-detail-header"><div><h2>${escapeHtml(user.displayName || 'Chưa đặt tên')}</h2><p>${escapeHtml(user.email)}</p></div><button class="outline-btn" type="button" data-admin-edit-user="${escapeHtml(user.uid)}">Chỉnh sửa</button></header><section class="admin-detail-section"><dl><dt>Vai trò</dt><dd>${escapeHtml(labelValue(user.role))}</dd><dt>Trạng thái</dt><dd>${escapeHtml(labelValue(user.status))}</dd>${title ? `<dt>Chức danh</dt><dd>${escapeHtml(title)}</dd>` : ''}</dl></section>${grantList.length ? `<section class="admin-detail-section"><div class="admin-section-heading"><h3>Quyền theo phạm vi</h3><button type="button" class="outline-btn" data-admin-add-grant="${escapeHtml(user.uid)}">Cấp quyền</button></div><ul class="admin-grants">${grantList.map(grant => `<li><span><strong>${escapeHtml(grant.permission || '')}</strong><small>${escapeHtml(grant.scopeType || '')}: ${escapeHtml(grant.scopeId || '')} · ${escapeHtml(grant.status || '')}</small></span>${grant.status === 'active' ? `<button type="button" data-admin-revoke-grant="${escapeHtml(grant.id)}">Thu hồi</button>` : ''}</li>`).join('')}</ul></section>` : `<button type="button" class="admin-grant-link" data-admin-add-grant="${escapeHtml(user.uid)}">+ Cấp quyền</button>`}`; }
+function editorMarkup(user) { return `<div class="admin-dialog-backdrop"><section class="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-edit-title"><header><div><h2 id="admin-edit-title">${escapeHtml(user.email)}</h2></div><button type="button" data-admin-close-dialog aria-label="Đóng">×</button></header><form data-admin-user-form><div class="admin-form-grid">${selectField('role', 'Vai trò', ROLES, user.role, user.isManaged)}${selectField('status', 'Trạng thái', STATUSES, user.status, user.isManaged)}<label>Chức danh<select name="title">${titleChoices(accountTitle(user)).map(title => `<option value="${escapeHtml(title)}" ${title === accountTitle(user) ? 'selected' : ''}>${escapeHtml(title || '— Chưa chọn —')}</option>`).join('')}</select></label></div>${user.isManaged ? '<p class="admin-dialog-note">Tài khoản con: ở đây chỉ đổi được chức danh.</p>' : ''}<p class="admin-dialog-error" data-admin-dialog-error></p><footer><button type="button" class="outline-btn" data-admin-close-dialog>Hủy</button><button type="submit" class="primary-btn">Lưu</button></footer></form></section></div>`; }
+function selectField(name, label, values, selected, locked = false) { return `<label>${label}<select name="${name}"${locked ? ' disabled' : ''}>${values.map(value => `<option value="${value}" ${value === selected ? 'selected' : ''}>${escapeHtml(labelValue(value))}</option>`).join('')}</select></label>`; }
 function confirmationMarkup(current, next) { const rows = [['Vai trò', current.role, next.role], ['Trạng thái', current.status, next.status]].filter(([, before, after]) => before !== after); return `<div class="admin-dialog-backdrop"><section class="admin-dialog" role="dialog" aria-modal="true"><header><div><h2>Xác nhận thay đổi</h2><p>${escapeHtml(current.email)}</p></div><button type="button" data-admin-close-dialog aria-label="Đóng">×</button></header><dl class="admin-change-list">${rows.map(([key, before, after]) => `<dt>${key}</dt><dd>${escapeHtml(labelValue(before))} → <strong>${escapeHtml(labelValue(after))}</strong></dd>`).join('')}</dl><p class="admin-dialog-error" data-admin-dialog-error></p><footer><button type="button" class="outline-btn" data-admin-close-dialog>Quay lại</button><button type="button" class="primary-btn" data-admin-confirm-update>Xác nhận</button></footer></section></div>`; }
 function grantEditorMarkup(user) { return `<div class="admin-dialog-backdrop"><section class="admin-dialog" role="dialog" aria-modal="true"><header><div><span class="eyebrow">Cấp quyền</span><h2>${escapeHtml(user.email)}</h2></div><button type="button" data-admin-close-dialog aria-label="Đóng">×</button></header><form data-admin-grant-form><div class="admin-form-grid">${selectField('permission', 'Quyền', PERMISSIONS, 'contribute_resources')}${selectField('scopeType', 'Phạm vi', SCOPE_TYPES, 'course')}<label>Mã phạm vi<input name="scopeId" required placeholder="Ví dụ: rh3002"></label><label>Hết hạn<input name="expiresAt" type="datetime-local"></label></div><label>Lý do bắt buộc<textarea name="reason" required></textarea></label><p class="admin-dialog-error" data-admin-dialog-error></p><footer><button type="button" class="outline-btn" data-admin-close-dialog>Hủy</button><button type="submit" class="primary-btn">Cấp grant</button></footer></form></section></div>`; }
 function revokeGrantMarkup(grant) { return `<div class="admin-dialog-backdrop"><section class="admin-dialog" role="dialog" aria-modal="true"><header><div><span class="eyebrow">Thu hồi quyền</span><h2>${escapeHtml(grant.permission)}</h2></div><button type="button" data-admin-close-dialog aria-label="Đóng">×</button></header><form data-admin-revoke-form><p>${escapeHtml(grant.scopeType)}: ${escapeHtml(grant.scopeId)}</p><label>Lý do bắt buộc<textarea name="reason" required></textarea></label><p class="admin-dialog-error" data-admin-dialog-error></p><footer><button type="button" class="outline-btn" data-admin-close-dialog>Hủy</button><button type="submit" class="primary-btn">Thu hồi grant</button></footer></form></section></div>`; }

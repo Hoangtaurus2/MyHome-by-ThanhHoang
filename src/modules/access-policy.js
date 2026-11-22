@@ -2,6 +2,9 @@ export const ROLES = ['admin', 'mod', 'member', 'user'];
 export const STATUSES = ['pending', 'active', 'suspended', 'disabled'];
 export const ACCOUNT_TYPES = ['personal', 'contributor', 'staff'];
 export const TITLE_CODES = ['student', 'lecturer', 'contributor', 'moderator', 'administrator', 'class_leader', 'club_member', 'custom'];
+// Chức danh: ghi chú để mọi người biết nhau, không liên quan quyền (quyền theo vai trò). Kèm mã titleCode;
+//   firestore.rules chỉ nhận mã trong TITLE_CODES, chức danh không có mã riêng thì dùng custom.
+export const TITLE_OPTIONS = Object.freeze({ 'Giảng viên': 'lecturer', 'Ban cán sự': 'class_leader', 'Sinh viên': 'student', 'Cựu sinh viên': 'custom' });
 export const PERMISSIONS = ['manage_resources', 'review_submissions', 'contribute_resources'];
 export const SCOPE_TYPES = ['global', 'semester', 'course', 'lecturer'];
 export const BOOTSTRAP_EMAIL = 'your-admin@gmail.com';

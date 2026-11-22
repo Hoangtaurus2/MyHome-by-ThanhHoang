@@ -26,7 +26,6 @@ import { renderLatestInfo } from './modules/app-info.js';
 import { CHANGELOG } from './data/changelog.js';
 import { formatVersionDate } from './modules/app-info.js';
 import { isTauriApp, routeExternalLinks } from './modules/tauri-app.js';
-import { mountPomodoro, setPomodoroAccount } from './modules/pomodoro.js';
 if (isTauriApp()) routeExternalLinks();
 
 // ⌘K / Ctrl+K mở ô Tra cứu khi đã có thanh tab (không chạy ở màn hình đăng nhập).
@@ -322,9 +321,6 @@ onAppCheckFailure(() => {
   document.body.insertAdjacentHTML('beforeend', '<p class="app-check-notice" role="alert">Không xác minh được trình duyệt nên chưa tải được dữ liệu. Anh/chị kiểm tra mạng, tắt tiện ích chặn quảng cáo hoặc chặn theo dõi cho trang này rồi <button type="button" class="text-btn" onclick="location.reload()">Tải lại</button></p>');
 });
 startHiuImportListener();
-// Đồng hồ cát Pomodoro nổi ở mọi trang (ẩn ở màn hình đăng nhập).
-mountPomodoro();
-setPomodoroAccount(account && !account.isGuestSession ? account.uid : '');
 // Đọc chương trình đào tạo bằng kết nối gốc (luôn tồn tại); vẽ lại Thư viện/Phòng học khi database thay đổi.
 startCurriculumSync(rootDb);
 window.addEventListener(CURRICULUM_EVENT, () => {
@@ -337,7 +333,6 @@ onSessionChanged(nextAccount => {
   // Đổi tài khoản / đăng xuất: đóng các kênh dữ liệu của tài khoản cũ (kênh giữ suốt phiên, xem live-listeners.js).
   if ((nextAccount?.uid || '') !== listenerOwner) { flushReads(); closeAllListeners(); listenerOwner = nextAccount?.uid || ''; }
   account = nextAccount;
-  setPomodoroAccount(account && !account.isGuestSession && account.status === 'active' ? account.uid : '');
   renderApp();
   if (!curriculumSeedChecked && account?.role === 'admin' && account.status === 'active' && !hasParentSession()) {
     curriculumSeedChecked = true;

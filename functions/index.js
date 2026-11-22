@@ -131,8 +131,8 @@ export const createManagedAccount = onCall(callableOptions, async request => {
     const ancestorUids = [...(actor.ancestorUids || []), actor.uid];
     const userData = {
       uid: user.uid, email: '', displayName: name, photoURL: '', role, status: 'active',
-      accountType: role === 'mod' ? 'staff' : 'personal', titleCode: role === 'mod' ? 'moderator' : 'student',
-      title: role === 'mod' ? 'Kiểm duyệt viên' : role === 'member' ? 'Thành viên' : 'Người dùng',
+      accountType: role === 'mod' ? 'staff' : 'personal', titleCode: 'student',
+      title: 'Sinh viên', // chức danh chỉ là ghi chú, không theo vai trò
       isManaged: true, parentUid: actor.uid, rootUid, depth, ancestorUids, createdBy: actor.uid,
       createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(), approvedAt: FieldValue.serverTimestamp(),
       approvedBy: actor.uid, lastLoginAt: null, lastActiveAt: null, schemaVersion: 3

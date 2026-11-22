@@ -292,6 +292,19 @@ try {
   await assertFails(getDoc(doc(auth('mod-1'), 'users/member-1/ankiProgress/rh3002__rh3002-gv-1')));
 
   assert.ok(true);
+  // Tài khoản con (0.5.80): Admin chỉ đổi được chức danh; vai trò, trạng thái và trường riêng giữ nguyên. Tài khoản Google giữ luật cũ.
+  await seed('users/child-1', profile('child-1', 'user', 'active', '', { isManaged: true, parentUid: 'admin-1', rootUid: 'admin-1', depth: 1, ancestorUids: ['admin-1'], createdBy: 'admin-1' }));
+  const child = uid => doc(auth(uid), 'users/child-1');
+  await assertSucceeds(updateDoc(child('admin-1'), { titleCode: 'lecturer', title: 'Giảng viên', updatedAt: serverTimestamp() }));
+  for (const change of [{ role: 'mod' }, { status: 'disabled' }, { isManaged: false }, { parentUid: 'x' }, { ancestorUids: [] }, { email: 'x@example.com' }, { accountType: 'staff' }, { schemaVersion: 2 }, { extra: 1 }, { title: 'x'.repeat(81) }, { titleCode: 'lạ' }]) {
+    await assertFails(updateDoc(child('admin-1'), { title: 'Sinh viên', updatedAt: serverTimestamp(), ...change }));
+  }
+  for (const uid of ['member-1', 'mod-1', 'user-active', 'child-1']) await assertFails(updateDoc(child(uid), { title: 'Sinh viên', updatedAt: serverTimestamp() }));
+  const google = { uid: 'google-1', email: 'google-1@example.com', displayName: 'g', photoURL: '', role: 'user', status: 'active', accountType: 'personal', titleCode: 'student', title: 'Sinh viên', createdAt: stamp, updatedAt: stamp, approvedAt: null, approvedBy: null, lastLoginAt: null, lastActiveAt: null, schemaVersion: 2 };
+  await seed('users/google-1', google);
+  await assertSucceeds(updateDoc(doc(auth('admin-1'), 'users/google-1'), { role: 'member', status: 'suspended', titleCode: 'class_leader', title: 'Ban cán sự', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(auth('admin-1'), 'users/google-1'), { isManaged: true }));
+  await assertFails(updateDoc(doc(auth('mod-1'), 'users/google-1'), { title: 'Giảng viên' }));
   console.log('PASS Firestore Rules behavior matrix');
 } finally {
   await env.cleanup();

@@ -32,12 +32,21 @@ service cloud.firestore {
       return data.role in ['admin', 'mod', 'member', 'user']
         && data.status in ['pending', 'active', 'suspended', 'disabled'];
     }
+    function validTitle(data) {
+      return data.titleCode in ['student', 'lecturer', 'contributor', 'moderator', 'administrator', 'class_leader', 'club_member', 'custom']
+        && data.title is string
+        && data.title.size() <= 80;
+    }
     function validProfileMetadata(data) {
       return data.accountType in ['personal', 'contributor', 'staff']
-        && data.titleCode in ['student', 'lecturer', 'contributor', 'moderator', 'administrator', 'class_leader', 'club_member', 'custom']
-        && data.title is string
-        && data.title.size() <= 80
+        && validTitle(data)
         && data.schemaVersion == 2;
+    }
+    // Tài khoản con: Admin chỉ đổi được chức danh. Vai trò, trạng thái còn nằm ở managedAccounts và Auth nên phải qua máy chủ.
+    function validManagedTitleUpdate() {
+      return resource.data.get('isManaged', false) == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['titleCode', 'title', 'updatedAt'])
+        && validTitle(request.resource.data);
     }
     function validProfile() {
       return request.resource.data.keys().hasOnly([
@@ -183,7 +192,8 @@ service cloud.firestore {
         && ((isBootstrapAdmin() && !exists(/databases/$(database)/documents/users/$(uid))
           && request.resource.data.role == 'admin' && request.resource.data.status == 'active')
           || (!isBootstrapAdmin() && request.resource.data.role == 'user' && request.resource.data.status == 'active'));
-      allow update: if (isAdmin() && validAdminProfileUpdate() && bootstrapAdminRemainsActive(uid)) || isBootstrapRecovery(uid);
+      allow update: if (isAdmin() && validAdminProfileUpdate() && bootstrapAdminRemainsActive(uid))
+        || (isAdmin() && validManagedTitleUpdate()) || isBootstrapRecovery(uid);
       allow delete: if false;
 
       match /privateData/{document=**} {

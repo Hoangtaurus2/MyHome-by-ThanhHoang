@@ -1,13 +1,19 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createProfileFromGoogleUser, TITLE_CODES, TITLE_OPTIONS } from '../src/modules/access-policy.js';
 import {
+  accountTitle,
   buildAdminUserUpdate,
   buildGrantId,
   buildGrantRecord,
+  buildManagedTitleUpdate,
   buildRevokedGrant,
   filterAdminUsers,
   needsConfirmation,
   summarizeAdminUsers,
-  summaryMarkup
+  summaryMarkup,
+  titleChoices,
+  titleCodeFor
 } from '../src/modules/admin-users.js';
 
 const users = [
@@ -66,5 +72,27 @@ assert.doesNotMatch(line, /Vô hiệu|Đang hoạt động/);
 assert.match(line, /Hôm nay <b>1\.234<\/b> \/ 50\.000 lượt đọc · Tháng này <b>5\.678<\/b>/);
 assert.equal(needsConfirmation({ role: 'user', status: 'active' }, { role: 'user', status: 'active', title: 'x' }), false);
 assert.equal(needsConfirmation({ role: 'user', status: 'active' }, { role: 'member', status: 'active' }), true);
+
+// 0.5.80: chức danh chọn từ danh sách, tách khỏi vai trò; mã luôn nằm trong danh sách firestore.rules cho phép.
+assert.deepEqual(Object.keys(TITLE_OPTIONS), ['Giảng viên', 'Ban cán sự', 'Sinh viên', 'Cựu sinh viên']);
+const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+for (const code of Object.values(TITLE_OPTIONS)) { assert.ok(TITLE_CODES.includes(code)); assert.ok(rules.includes(`'${code}'`)); }
+assert.equal(createProfileFromGoogleUser({ uid: 'x' }).title, 'Sinh viên');
+assert.match(readFileSync(new URL('../functions/index.js', import.meta.url), 'utf8'), /titleCode: 'student',\n\s+title: 'Sinh viên'/);
+assert.doesNotMatch(readFileSync(new URL('../src/modules/admin-users.js', import.meta.url), 'utf8'), /form\.role\.addEventListener/);
+assert.equal(accountTitle({ role: 'user', titleCode: 'custom', title: '' }), '');
+assert.equal(accountTitle({ role: 'user', titleCode: 'student', title: 'Người dùng' }), 'Người dùng');
+assert.equal(accountTitle({ role: 'admin', titleCode: 'administrator', title: '' }), 'Quản trị viên');
+assert.equal(accountTitle({ role: 'user', titleCode: 'student', title: 'Sinh viên' }), 'Sinh viên');
+assert.equal(titleCodeFor('Giảng viên', { titleCode: 'custom', title: '' }), 'lecturer');
+assert.equal(titleCodeFor('Cựu sinh viên', { titleCode: 'student', title: 'Sinh viên' }), 'custom');
+assert.equal(titleCodeFor('', { titleCode: 'student', title: 'Sinh viên' }), 'custom');
+assert.equal(titleCodeFor('Người dùng', { titleCode: 'student', title: 'Người dùng' }), 'student');
+assert.equal(titleCodeFor('Quản trị viên', { role: 'admin', titleCode: 'administrator', title: 'Quản trị viên' }), 'administrator');
+assert.deepEqual(titleChoices('Quản trị viên'), ['', 'Giảng viên', 'Ban cán sự', 'Sinh viên', 'Cựu sinh viên', 'Quản trị viên']);
+assert.equal(titleChoices('').length, 5);
+
+// Tài khoản con: chỉ lưu chức danh.
+assert.deepEqual(buildManagedTitleUpdate({ role: 'admin', status: 'disabled', titleCode: 'lecturer', title: ' Giảng viên ' }, () => 'TS'), { titleCode: 'lecturer', title: 'Giảng viên', updatedAt: 'TS' });
 
 console.log('PASS admin user dashboard model');

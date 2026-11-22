@@ -3,6 +3,23 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.80',
+    date: '2026-11-22',
+    title: 'Gỡ đồng hồ Pomodoro, chọn chức danh từ danh sách',
+    status: 'production',
+    changes: {
+      improved: [
+        'Quản lý người dùng – Chỉnh sửa: chức danh chọn từ danh sách (Giảng viên, Ban cán sự, Sinh viên, Cựu sinh viên). Chức danh chỉ là ghi chú để mọi người biết nhau, tách khỏi vai trò: đổi vai trò không đổi chức danh. Tài khoản mới mặc định là Sinh viên.'
+      ],
+      fixed: [
+        'Quản lý người dùng: lưu được chức danh của tài khoản con (trước đây bấm Lưu bị báo lỗi). Vai trò và trạng thái của tài khoản con hiện nhưng khoá lại.'
+      ],
+      removed: [
+        'Gỡ đồng hồ Pomodoro (đồng hồ cát) khỏi web; dữ liệu phiên học vẫn giữ.'
+      ]
+    },
+  },
+  {
     version: '0.5.79',
     date: '2026-11-22',
     title: 'Làm gọn trang Quản lý người dùng, đồng hồ cát nét mảnh',
