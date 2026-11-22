@@ -5,7 +5,7 @@
 //   - Bề rộng cổ tính theo luật Beverloo (dòng chảy hạt): Q = C·(D − k)^2.5. Giai đoạn càng dài thì cổ càng hẹp.
 import { GLASS, halfWidth } from './pomodoro-data.js';
 
-// Lưới điểm ảnh dùng chung cho cả hạt cát lẫn khung gỗ, kính (vẽ kiểu pixel): 1 ô = 0.5 đơn vị khung vẽ 100 × 170,
+// Lưới ô của hạt cát: 1 ô = 0.5 đơn vị khung vẽ 100 × 170,
 //   tức 200 × 340 ô cho cả đồng hồ — đồng hồ rộng 90px trên màn Retina thì mỗi hạt khoảng 1 điểm ảnh thật.
 export const CELL = 0.5;
 export const FRAME_COLS = 200;
@@ -18,6 +18,7 @@ export const Y0 = GLASS.neck - (ROWS * CELL) / 2;
 // Cổ nằm giữa hàng GATE − 1 (cuối bầu trên) và GATE (đầu bầu dưới).
 export const GATE = ROWS / 2;
 const FILL_DEPTH = 52; // cát đầy khoảng 3/4 bầu, như đồng hồ thật
+const SLUMP = 0.5; // xác suất sạt xa 2 ô mỗi bước
 const SHADES = 6; // số sắc màu khác nhau của hạt (1…6); bit 0x80 = hạt đang rơi
 
 // ——— Luật Beverloo: bề rộng cổ D (tính bằng số hạt) để N hạt chảy hết trong `seconds` giây ———
@@ -39,18 +40,16 @@ const index = (col, row) => row * COLS + col;
 export const cellX = col => X0 + (col + 0.5) * CELL;
 export const cellY = row => Y0 + (row + 0.5) * CELL;
 
-// Khung, kính vẽ bằng "điểm ảnh lớn" ART = 2 đơn vị (4 × 4 ô cát) cho rõ chất pixel ở cỡ nhỏ.
+// Bề rộng lớp cổ (đơn vị khung): hàng cổ mở đúng gateCells(neck) ô cát.
 export const ART = 2;
 const gateHalf = neck => (gateCells(neck) * CELL) / 2;
 // Ô (theo toạ độ khung vẽ x, y) có nằm trong lòng thuỷ tinh không.
-//   Thành bầu bậc thang theo điểm ảnh lớn; riêng hàng cổ (y 84 → 86) mở mịn đúng gateCells(neck) ô cát.
+//   0.5.79: thành bầu mượt theo halfWidth() (bỏ bậc thang pixel), trùng đúng viền kính vẽ ở pomodoro-frame.js.
 //   Dùng chung cho cát (mask) và cho hình kính, nên cát luôn khớp viền kính.
 export const insideGlass = (x, y, neck) => {
   if (Math.abs(y - GLASS.neck) < ART / 2) return Math.abs(x - GLASS.cx) < gateHalf(neck);
-  const px = (Math.floor(x / ART) + 0.5) * ART;
-  const py = (Math.floor(y / ART) + 0.5) * ART;
-  const d = Math.abs(py - GLASS.neck);
-  return d <= GLASS.neck - GLASS.top && Math.abs(px - GLASS.cx) < halfWidth(d, gateHalf(neck));
+  const d = Math.abs(y - GLASS.neck);
+  return d <= GLASS.neck - GLASS.top && Math.abs(x - GLASS.cx) < halfWidth(d, gateHalf(neck)) - CELL / 2;
 };
 
 // mask[i] = 1 nếu ô nằm trong lòng thuỷ tinh.
@@ -74,7 +73,7 @@ export const GRAIN_COUNT = (() => {
 })();
 
 // Thứ tự đổ cát cho đống "đã lắng sẵn" (dựng lại khi mở trang, quay lại tab, đổi thời gian…).
-//   Bầu dưới: thấp trước, giữa trước → đống hình nón dốc khoảng 35°.
+//   Bầu dưới: thấp trước, giữa trước → đống hình nón dốc khoảng 27–30°.
 //   Bầu trên: gần cổ trước; khi đang chảy (crater > 0) mép được đổ cao hơn giữa → mặt cát lõm như phễu.
 function fillOrder(mask, bottom, crater) {
   const cells = [];
@@ -83,7 +82,7 @@ function fillOrder(mask, bottom, crater) {
     for (let col = 0; col < COLS; col += 1) {
       if (!mask[index(col, row)]) continue;
       const dx = Math.abs(cellX(col) - GLASS.cx);
-      const key = bottom ? (Y0 + ROWS * CELL - cellY(row)) + dx * 0.7 : (GLASS.neck - cellY(row)) - dx * crater;
+      const key = bottom ? (Y0 + ROWS * CELL - cellY(row)) + dx * 0.5 : (GLASS.neck - cellY(row)) - dx * crater;
       cells.push([key + col * 1e-6, index(col, row)]);
     }
   }
@@ -139,6 +138,18 @@ export function stepSand(sand, random = Math.random, flip = false) {
         const diagonal = index(nextCol, below);
         if (mask[diagonal] && !grid[diagonal] && !grid[index(nextCol, row)] && random() < 0.85) {
           grid[diagonal] = grain | 0x80; grid[here] = 0; moved = true; moving += 1; break;
+        }
+      }
+      // Sạt lở (0.5.79): đi xa 2 ô ngang khi đường trống → dốc thoải ~27–35° như cát thật (chỉ trượt chéo thì cát bám dốc 45°,
+      //   bầu trên còn dính cát trên thành kính tới gần hết giờ).
+      if (!moved) {
+        for (const side of [first, -first]) {
+          const nextCol = col + 2 * side;
+          if (nextCol < 0 || nextCol >= COLS) continue;
+          const far = index(nextCol, below);
+          if (mask[far] && !grid[far] && !grid[index(col + side, row)] && random() < SLUMP) {
+            grid[far] = grain | 0x80; grid[here] = 0; moved = true; moving += 1; break;
+          }
         }
       }
       if (moved) continue;
@@ -198,4 +209,24 @@ export function flipSand(sand, neck) {
     if (mask[cell] && !grid[cell]) grid[cell] = strays.pop() | 0x80;
   }
   return { grid, mask, neck };
+}
+
+// Dòng cát liền (0.5.79, chỉ để nhìn): cát thật có hàng trăm nghìn hạt nên dòng rơi qua cổ trông liền một dải;
+//   đồng hồ chỉ có ~6.500 hạt (25 phút ≈ 4 hạt/giây) nên vẽ thêm một dòng hạt lấp lánh từ cổ tới đỉnh đống cát bên dưới.
+//   Không đổi lưới cát nên số hạt, giờ đếm vẫn đúng. Trả về các ô cần tô (ô trống trên đường rơi), ~density ô được tô mỗi khung.
+export function streamCells(sand, random = Math.random, density = 0.7) {
+  const { grid, mask, neck } = sand;
+  const width = Math.max(1, Math.round(gateCells(neck) * 0.75));
+  const first = Math.floor(COLS / 2 - width / 2);
+  const cells = [];
+  for (let col = first; col < first + width; col += 1) {
+    for (let row = GATE; row < ROWS; row += 1) {
+      const cell = index(col, row);
+      if (!mask[cell]) break;
+      const grain = grid[cell];
+      if (grain && !(grain & 0x80)) break; // tới đỉnh đống cát đã lắng
+      if (!grain && random() < density) cells.push(cell);
+    }
+  }
+  return cells;
 }

@@ -3,6 +3,24 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.79',
+    date: '2026-11-22',
+    title: 'Làm gọn trang Quản lý người dùng, đồng hồ cát nét mảnh',
+    status: 'production',
+    changes: {
+      improved: [
+        'Tài khoản – Thông tin: dưới dòng "My Home (ngày)" hiện hai dòng riêng "Đang online …" và "Tổng lượt truy cập …".',
+        'Quản lý người dùng gọn hơn: 9 ô tổng quan và khung lượt đọc gộp thành một dòng (Chờ duyệt / Tạm đình chỉ chỉ hiện khi có); bảng lượt đọc từng tài khoản gập lại; bộ lọc chỉ còn Tìm kiếm và Vai trò.',
+        'Chi tiết tài khoản chỉ còn Vai trò, Trạng thái, Chức danh (bỏ UID, Loại, khối Usage); khối Quyền theo phạm vi chỉ hiện khi có quyền, còn lại là nút "+ Cấp quyền".',
+        'Chỉnh sửa tài khoản: chỉ còn Vai trò, Trạng thái, Chức danh; không bắt buộc ghi lý do; chỉ hỏi xác nhận khi đổi vai hoặc trạng thái.',
+        'Đồng hồ cát Pomodoro vẽ lại nét mảnh, mượt cho hợp phong cách web: đế gỗ bo tròn, cột mảnh, bầu kính trong mờ viền mảnh, hạt cát nhỏ mềm (bỏ kiểu pixel); nhãn thời gian và nút đổi cỡ bo tròn.'
+      ],
+      removed: [
+        'Bỏ nút "Khoá Gemini" trong menu Tài khoản và nút "Làm sẵn cho cả bộ" ở Phòng học: dịch và hướng dẫn đã được soạn sẵn kèm thẻ nên không còn cần khoá Gemini.'
+      ]
+    },
+  },
+  {
     version: '0.5.78',
     date: '2026-11-21',
     title: 'Rút gọn dòng Theo dõi lượt đọc, User học 200 thẻ/ngày',

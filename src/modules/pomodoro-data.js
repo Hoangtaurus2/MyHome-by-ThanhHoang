@@ -145,9 +145,15 @@ export const GLASS = Object.freeze({ cx: 50, top: 18, neck: 85, bottom: 152, nec
 const DEPTH = GLASS.neck - GLASS.top; // 67
 
 // Nửa bề rộng bầu thuỷ tinh ở khoảng cách d (tính từ cổ ra phía đáy bầu). neckHalf: nửa bề rộng cổ (đổi theo tốc độ chảy).
+//   0.5.79, theo dáng đồng hồ cát thật: eo là một ống ngắn hẹp, từ eo kính loe ra êm như miệng kèn (độ dốc tăng dần),
+//   phình tròn ở giữa bầu rồi khép nhẹ vào đế. Không còn hình chữ V nhọn ở cổ.
+const WAIST = 2.5; // nửa chiều dài ống eo
 export function halfWidth(d, neckHalf = GLASS.neckHalf) {
-  const t = Math.min(1, Math.max(0, d / DEPTH));
-  let width = neckHalf + (GLASS.maxHalf - neckHalf) * Math.sin(Math.min(1, t / 0.78) * Math.PI / 2) ** 0.85;
-  if (t > 0.9) width *= 1 - ((t - 0.9) / 0.1) ** 2 * 0.14; // bo tròn vào đế
+  const tube = neckHalf + 0.9;
+  if (d <= WAIST) return tube;
+  const t = Math.min(1, (d - WAIST) / (DEPTH - WAIST));
+  const rise = (1 - Math.cos(Math.PI * Math.min(1, t / 0.72))) / 2; // loe êm → phình tròn
+  let width = tube + (GLASS.maxHalf - tube) * rise;
+  if (t > 0.86) width *= 1 - ((t - 0.86) / 0.14) ** 2 * 0.12; // bo tròn vào đế
   return width;
 }

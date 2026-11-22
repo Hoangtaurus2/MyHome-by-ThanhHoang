@@ -48,12 +48,15 @@ export function estimateMonthCost(rows) {
   return { perDay, over, usd: over / 100000 * USD_PER_100K_READS };
 }
 
+// Tổng lượt đọc toàn app (đã cộng 20%), hiện trên dòng tổng quan trang Quản trị.
+export function adminReadsTotals(rows = []) {
+  return { today: rows.reduce((sum, row) => sum + shown(row.today), 0), month: rows.reduce((sum, row) => sum + shown(row.month), 0), limit: FREE_READS_PER_DAY };
+}
+
+// Bảng lượt đọc từng tài khoản: gập sẵn (0.5.79), tổng đã nằm trên dòng tổng quan.
 export function adminReadsMarkup(rows, openUid = '') {
-  if (!rows.length) return '<h2>Theo dõi lượt đọc</h2><p class="admin-muted">Chưa có số liệu. Số liệu xuất hiện sau khi tài khoản dùng app vài phút.</p>';
-  const today = rows.reduce((sum, row) => sum + shown(row.today), 0);
-  const month = rows.reduce((sum, row) => sum + shown(row.month), 0);
-  const head = `<h2>Theo dõi lượt đọc</h2><p class="admin-muted">Hôm nay toàn app <b>${fmt(today)}</b> / ${fmt(FREE_READS_PER_DAY)} · Tháng này <b>${fmt(month)}</b></p>`;
+  if (!rows.length) return '';
   const body = rows.map(row => `<tr data-read-user="${escapeHtml(row.uid)}" class="${row.uid === openUid ? 'is-open' : ''}"><td><strong>${escapeHtml(row.name)}</strong><small>${escapeHtml(row.email)}</small></td><td>${escapeHtml(row.role)}</td><td>${fmt(shown(row.today))}</td><td>${fmt(shown(row.month))}</td><td>${fmt(shown(row.lastMonth))}</td></tr>`
     + (row.uid === openUid ? `<tr class="read-usage-row-detail"><td colspan="5">${usageDetailMarkup(row.summary)}</td></tr>` : '')).join('');
-  return `${head}<div class="read-usage-table-wrap"><table class="read-usage-table"><thead><tr><th>Tài khoản</th><th>Vai trò</th><th>Hôm nay</th><th>Tháng này</th><th>Tháng trước</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  return `<details class="admin-read-details"><summary>Lượt đọc từng tài khoản</summary><div class="read-usage-table-wrap"><table class="read-usage-table"><thead><tr><th>Tài khoản</th><th>Vai trò</th><th>Hôm nay</th><th>Tháng này</th><th>Tháng trước</th></tr></thead><tbody>${body}</tbody></table></div></details>`;
 }

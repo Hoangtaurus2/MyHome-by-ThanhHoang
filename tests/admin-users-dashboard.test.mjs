@@ -5,7 +5,9 @@ import {
   buildGrantRecord,
   buildRevokedGrant,
   filterAdminUsers,
-  summarizeAdminUsers
+  needsConfirmation,
+  summarizeAdminUsers,
+  summaryMarkup
 } from '../src/modules/admin-users.js';
 
 const users = [
@@ -55,5 +57,14 @@ assert.deepEqual(grant, {
 assert.deepEqual(buildRevokedGrant(grant, 'admin-1', 'Không còn phụ trách', () => 'REVOKED_TIME'), {
   status: 'revoked', revokedBy: 'admin-1', revokedAt: 'REVOKED_TIME', reason: 'Không còn phụ trách'
 });
+
+// 0.5.79: tổng quan một dòng, trạng thái lạ chỉ hiện khi có, kèm lượt đọc
+const line = summaryMarkup(summarizeAdminUsers(users), { today: 1234, month: 5678, limit: 50000 });
+assert.match(line, /<b>4<\/b> tài khoản · Admin <b>1<\/b> · Mod <b>0<\/b> · Member <b>1<\/b> · User <b>2<\/b>/);
+assert.match(line, /Chờ duyệt <b>1<\/b>/); assert.match(line, /Tạm đình chỉ <b>1<\/b>/);
+assert.doesNotMatch(line, /Vô hiệu|Đang hoạt động/);
+assert.match(line, /Hôm nay <b>1\.234<\/b> \/ 50\.000 lượt đọc · Tháng này <b>5\.678<\/b>/);
+assert.equal(needsConfirmation({ role: 'user', status: 'active' }, { role: 'user', status: 'active', title: 'x' }), false);
+assert.equal(needsConfirmation({ role: 'user', status: 'active' }, { role: 'member', status: 'active' }), true);
 
 console.log('PASS admin user dashboard model');

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { COLS, countGrains, gateCells, glassMask, emitGrains, flipSand, GATE, GRAIN_COUNT, NECK_MAX, NECK_MIN, neckGrains, ROWS, settledSand, stepSand } from '../src/modules/pomodoro-sand.js';
+import { COLS, countGrains, gateCells, glassMask, emitGrains, flipSand, GATE, GRAIN_COUNT, NECK_MAX, NECK_MIN, neckGrains, ROWS, settledSand, stepSand, streamCells } from '../src/modules/pomodoro-sand.js';
 
 // Luật Beverloo: giai đoạn càng dài thì cổ càng hẹp; 25 phút ≈ 2 hạt, có giới hạn trên / dưới.
 assert.ok(Math.abs(neckGrains(25 * 60) - 2) < 1e-9);
@@ -47,4 +47,12 @@ assert.ok(gateOpen(glassMask(neckGrains(60))) > gateOpen(mask));
 // Lật: toàn bộ cát sang bầu trên (kể cả khi cổ hẹp lại), không mất hạt.
 const flipped = flipSand(sand, neckGrains(25 * 60));
 assert.equal(countGrains(flipped.grid, 0, GATE), GRAIN_COUNT);
+// Dòng cát liền: chỉ tô ô trống dưới cổ, dừng ở đỉnh đống cát, không đổi lưới
+const flowing = settledSand(neckGrains(1500), GRAIN_COUNT - 3000, 3000, 0.5);
+const before = flowing.grid.slice();
+const stream = streamCells(flowing, () => 0);
+assert.ok(stream.length > 20, 'có dòng cát');
+assert.ok(stream.every(cell => Math.floor(cell / COLS) >= GATE && !flowing.grid[cell]));
+assert.deepEqual(flowing.grid, before);
+
 console.log('PASS pomodoro sand grains');

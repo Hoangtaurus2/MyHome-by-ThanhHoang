@@ -136,8 +136,6 @@ function renderApp() {
   const accountTypeSwitcher = canSwitchTypes ? `<div class="managed-account-list" aria-label="Chuyển loại tài khoản">${ACCOUNT_TYPE_ORDER.map(type => `<button type="button" class="preview-role${type === role ? ' is-current' : ''}" data-account-type="${type}"${type === role ? ' aria-current="true"' : ''}><span><strong>${ACCOUNT_TYPE_LABELS[type]}</strong><small>${escapeHtml(typeHint(type))}</small></span>${type === role ? '<i aria-hidden="true">✓</i>' : ''}</button>`).join('')}</div><small data-account-type-message role="status"></small>` : '';
   const managedAccounts = account && !guestSession && !canSwitchTypes ? renderManagedAccounts(account, managedChildren) : '';
   const parentAction = hasParentSession() && !canSwitchTypes ? '<button type="button" class="admin-entry" data-return-parent>Trở về tài khoản cha</button>' : '';
-  // Khoá Gemini riêng của từng tài khoản (nút Dịch ở Phòng học): Member, Mod, Admin.
-  const geminiAction = account && !guestSession && ['member', 'mod', 'admin'].includes(role) ? '<button type="button" class="admin-entry" data-gemini-key>Khoá Gemini</button>' : '';
   const submissionAction = guestSession ? '' : '<button type="button" class="admin-entry" data-submission-area>Đóng góp tài liệu</button>';
   const adminAction = role === 'admin' ? '<button type="button" class="admin-entry" data-admin-area>Quản lý người dùng</button>' : '';
   const backupAction = role === 'admin' && canSwitchTypes ? '<button type="button" class="admin-entry" data-backup-area>Sao lưu dữ liệu</button>' : '';
@@ -150,10 +148,10 @@ function renderApp() {
   // Mở menu chỉ thấy tên + loại tài khoản; bấm vào đó mới hiện 3 mục Tài khoản · Lịch sử · Thông tin.
   const hasHistory = Boolean(account && !guestSession && account.uid);
   historyUid = hasHistory ? account.uid : '';
-  const accountBody = `${canSwitchTypes ? accountTypeSwitcher : accountInfoMarkup(viewingAccount)}${managedAccounts}${parentAction}${adminAction}${backupAction}${obsidianAction}${geminiAction}${submissionAction}`;
+  const accountBody = `${canSwitchTypes ? accountTypeSwitcher : accountInfoMarkup(viewingAccount)}${managedAccounts}${parentAction}${adminAction}${backupAction}${obsidianAction}${submissionAction}`;
   const sections = [
     hasHistory ? accountSection('history', 'Lịch sử', 'Đang tải…', '<p class="account-muted">Đang tải…</p>', openAccountSections.has('history')) : '',
-    accountSection('info', 'Thông tin', `My Home (${escapeHtml(formatVersionDate(CHANGELOG[0]?.date))}) · <span data-presence-line>${presenceLine(null)}</span>`, renderLatestInfo(), openAccountSections.has('info'))
+    accountSection('info', 'Thông tin', `My Home (${escapeHtml(formatVersionDate(CHANGELOG[0]?.date))})<br><span class="presence-lines" data-presence-line>${presenceLine(null)}</span>`, renderLatestInfo(), openAccountSections.has('info'))
   ].join('');
   const accountPopover = guestVisit ? '' : `<div class="account-popover${accountExpanded ? ' is-expanded' : ''}" data-account-popover hidden><button type="button" class="account-heading" data-account-expand aria-expanded="${accountExpanded}"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div><i class="version-chevron" aria-hidden="true">›</i></button><div class="account-details" data-account-details${accountExpanded ? '' : ' hidden'}>${accountBody}</div><div class="account-sections" data-account-sections>${sections}<button type="button" class="account-logout" data-logout>Rời nhà</button></div></div>`;
   const searchHint = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Tra cứu (⌘K)' : 'Tra cứu (Ctrl+K)';
@@ -273,7 +271,6 @@ function renderApp() {
   document.querySelector('[data-datalab-key]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/lesson-builder-dialog.js').then(({ openDatalabKeyDialog }) => openDatalabKeyDialog()); });
   document.querySelector('[data-obsidian-area]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/obsidian-dialog.js').then(({ openObsidianDialog }) => openObsidianDialog()); });
   document.querySelector('[data-backup-area]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/backup-dialog.js').then(({ openBackupDialog }) => openBackupDialog(getRootAccount())); });
-  document.querySelector('[data-gemini-key]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/gemini-key.js').then(({ openGeminiKeyDialog }) => openGeminiKeyDialog()); });
   document.querySelector('[data-submission-area]')?.addEventListener('click', () => { setAccountMenu(false); navigate('submissions'); });
   document.querySelector('[data-guest-login]')?.addEventListener('click', () => { sessionStorage.removeItem(GUEST_VISIT_STORAGE_KEY); history.replaceState(null, '', location.pathname); renderApp(); });
   document.querySelector('[data-logout]')?.addEventListener('click', async () => { try { setAccountMenu(false); resetManagedWatch(); await endSession(); history.replaceState(null, '', location.pathname); } catch { popover.hidden = true; } });

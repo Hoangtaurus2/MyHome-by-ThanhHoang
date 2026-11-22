@@ -38,7 +38,7 @@ const section = accountSection('account', 'Tài khoản', 'tóm tắt', '<p>x</p
 assert.match(section, /<details class="account-section" data-account-section="account" open>/);
 assert.ok(!accountInfoMarkup({ name: '<img>', role: 'member', status: 'active' }).includes('<img>'));
 assert.match(accountInfoMarkup({ name: 'Hoàng Member', role: 'member', status: 'active' }), /Member.*Đang hoạt động/);
-assert.equal(presenceLine({ online: 3, total: 120, visits: 1450 }), '3 đang online · 1.450 lượt truy cập');
+assert.equal(presenceLine({ online: 3, total: 120, visits: 1450 }), 'Đang online 3\nTổng lượt truy cập 1.450');
 
 // Thông tin: bản mới nhất mở sẵn, các bản cũ trong "Xem tất cả"
 const many = [1, 2, 3].map(n => ({ version: `0.0.${4 - n}`, date: '2026-10-20', title: `Bản ${n}`, status: 'released', changes: { added: ['x'] } }));
@@ -61,7 +61,7 @@ assert.match(main, /data-account-expand/);
 assert.match(main, /data-account-details\$\{accountExpanded \? '' : ' hidden'\}/, 'bấm dòng tên mới hiện phần chuyển loại / thông tin tài khoản');
 assert.doesNotMatch(main, /accountSection\('account'/, 'không còn ô Tài khoản riêng');
 assert.ok(main.indexOf("accountSection('history'") < main.indexOf("accountSection('info'"), 'thứ tự Lịch sử → Thông tin');
-assert.match(main, /My Home \(\$\{escapeHtml\(formatVersionDate\(CHANGELOG\[0\]\?\.date\)\)\}\) · /);
+assert.match(main, /My Home \(\$\{escapeHtml\(formatVersionDate\(CHANGELOG\[0\]\?\.date\)\)\}\)<br><span class=\"presence-lines\" data-presence-line>/, 'Thông tin: dòng My Home rồi hai dòng online / tổng lượt');
 assert.match(main, /canSwitchTypes \? accountTypeSwitcher : accountInfoMarkup\(viewingAccount\)/);
 
 // Đếm online: mã máy ngẫu nhiên, luật chỉ cho ghi giờ máy chủ

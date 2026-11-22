@@ -55,7 +55,7 @@ assert.match(translatedParts({ ...mcq, guide: { translation: { target: 'vi', cho
 // Đang tải / lỗi: ghi chú nhỏ trên thẻ, có nút Thử lại.
 assert.match(translatedParts({ ...mcq, guide: { loading: true } }).note, /Đang tải bản dịch/);
 assert.match(translatedParts({ ...mcq, guide: { translateError: 'Google chặn' } }).note, /data-translate-retry/);
-assert.match(translatedParts({ ...mcq, guide: { error: 'Anh chưa thêm khoá Gemini.' } }).note, /data-gemini-open/);
+assert.doesNotMatch(translatedParts({ ...mcq, guide: { error: 'Anh chưa thêm khoá Gemini.' } }).note, /data-gemini-open/, '0.5.79: bỏ nút Thêm khoá Gemini');
 // Hướng dẫn: khung ngay trong thẻ, không còn cửa sổ nổi.
 assert.match(guideBox({ ...mcq, guide: { loading: true } }), /class="card-guide-box" data-card-guide[\s\S]*Đang tải hướng dẫn/);
 assert.match(guideBox({ ...mcq, guide: { error: 'Hết lượt' } }), /data-guide-retry/);
@@ -108,13 +108,11 @@ const aidParts = translatedParts({ ...mcq, guide: { view } });
 assert.equal(aidParts.choices[1], '<span class="tr-inline-dst"><span class="rich-text">thử</span></span><span class="tr-inline-hint">(Quá khứ đơn)</span>', 'lựa chọn tried: dịch rồi gợi ý trong ngoặc, cùng một dòng');
 assert.match(aidParts.question, /tr-orig[\s\S]*People ___ many machines\.[\s\S]*tr-trans[\s\S]*Người ta ___ nhiều máy\./);
 assert.equal(aidParts.note, '', 'bản soạn sẵn không còn dòng nhãn "Bản dịch tiếng Việt · soạn sẵn"');
-const withAid = guideBox({ ...mcq, guide: { view } }, { canPrep: true });
+const withAid = guideBox({ ...mcq, guide: { view } });
 assert.doesNotMatch(withAid, /<h3>/, 'khung hướng dẫn không còn tiêu đề');
 assert.match(withAid, /guide-text/);
 assert.match(guideBox({ ...mcq, guide: { missing: true } }), /chưa có hướng dẫn soạn sẵn/);
-assert.match(withAid, /data-prep-deck/);
-assert.doesNotMatch(guideBox({ ...mcq, guide: { view } }), /data-prep-deck/, 'không phải Admin thì không có nút làm sẵn');
-assert.match(guideBox({ ...mcq, guide: { view } }, { canPrep: true, prep: { running: true, done: 3, total: 50 } }), /Đang làm sẵn 3\/50 thẻ…[\s\S]*data-prep-stop/);
+assert.doesNotMatch(withAid, /data-prep-deck/, '0.5.79: bỏ nút Làm sẵn cho cả bộ');
 // Thẻ tiếng Việt: không dịch, trắc nghiệm vẫn có gợi ý.
 const viCard = { id: 'c3', type: 'mcq', question: 'Cơ nào thuộc lớp nông?', choices: ['Cơ thang', 'Cơ dựng sống', '', '', ''], correct: 0 };
 const viView = aidView({ hash: cardHash(viCard), lang: 'vi', guide: 'G', translations: [], hints: ['Nhóm: cơ lớp nông', 'Nhóm: cơ lớp sâu'] }, viCard);

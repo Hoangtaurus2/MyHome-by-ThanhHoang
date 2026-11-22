@@ -129,7 +129,7 @@ export function guideErrorMessage(error) {
 const loneStar = text => String(text || '').replace(/^\*(?!\*)|(?<!\*)\*$/g, '');
 const wait = text => `<p class="guide-wait">${text}</p>`;
 const note = text => `<p class="tr-note">${text}</p>`;
-const errorBox = (message, retry) => `<div class="guide-error"><p class="guide-wait is-error">${escapeText(message)}</p><div class="guide-actions">${/khoá Gemini/i.test(message) ? '<button type="button" class="primary-btn" data-gemini-open>Thêm khoá Gemini</button>' : ''}<button type="button" class="outline-btn" ${retry}>Thử lại</button></div></div>`;
+const errorBox = (message, retry) => `<div class="guide-error"><p class="guide-wait is-error">${escapeText(message)}</p><div class="guide-actions"><button type="button" class="outline-btn" ${retry}>Thử lại</button></div></div>`;
 const VI_NOTE = 'Thẻ tiếng Việt nên không dịch';
 
 // Xen kẽ từng đoạn: dòng gốc, ngay dưới là dòng dịch (nhỏ, nhạt), rồi tới đoạn kế tiếp. Dòng trống giữ khoảng cách.
@@ -185,20 +185,13 @@ export function translatedParts(current) {
   return parts;
 }
 
-// Khung hướng dẫn ngay trong thẻ, bên dưới các lựa chọn.
+// Khung hướng dẫn ngay trong thẻ, bên dưới các lựa chọn (chỉ đọc bản soạn sẵn; 0.5.79 bỏ nút "Làm sẵn cho cả bộ").
 // guide: { view (bản soạn sẵn: { lang, translation, hints, text }), loading, error, missing }
-// prep: tiến độ nút "Làm sẵn cho cả bộ" { running, done, total, message } | null; canPrep: Admin có khoá Gemini.
-export function guideBox(current, { prep = null, canPrep = false } = {}) {
+export function guideBox(current) {
   const guide = current.guide || {};
   const body = guide.view?.text ? `<div class="guide-text">${richText(guide.view.text)}</div>`
     : guide.error ? errorBox(guide.error, 'data-guide-retry')
     : guide.missing ? wait('Thẻ này chưa có hướng dẫn soạn sẵn.')
     : wait('Đang tải hướng dẫn…');
-  return `<section class="card-guide-box" data-card-guide aria-label="Hướng dẫn làm bài">${body}${canPrep ? prepBar(prep) : ''}</section>`;
-}
-
-// Dòng cuối khung hướng dẫn: làm sẵn cả bộ thẻ đang học (chạy dần từng thẻ, Gemini giới hạn thì chờ rồi làm tiếp).
-function prepBar(prep) {
-  if (prep?.running) return `<div class="guide-prep"><span>${escapeText(prep.message || `Đang làm sẵn ${prep.done}/${prep.total} thẻ…`)}</span><button type="button" class="text-btn" data-prep-stop>Dừng</button></div>`;
-  return `<div class="guide-prep">${prep?.message ? `<span>${escapeText(prep.message)}</span>` : '<span>Admin: làm sẵn bằng Gemini cho các thẻ chưa có bản soạn sẵn của bộ này.</span>'}<button type="button" class="outline-btn" data-prep-deck>Làm sẵn cho cả bộ</button></div>`;
+  return `<section class="card-guide-box" data-card-guide aria-label="Hướng dẫn làm bài">${body}</section>`;
 }

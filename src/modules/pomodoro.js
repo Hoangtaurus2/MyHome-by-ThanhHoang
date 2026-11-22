@@ -5,8 +5,9 @@
 //   Vị trí, cỡ và trạng thái đang chạy: lưu trên từng máy (màn hình mỗi máy khác nhau).
 import { doc, getDoc, runTransaction, serverTimestamp, setDoc } from './firestore-metered.js';
 import { db } from '../firebase.js';
-import { addStudySession, alertPlan, cleanSettings, colourPhase, cleanStats, dayKey, GLASS, halfWidth, isSerious, nextPhase, phaseMinutes, SAND_COLORS, SERIOUS_OFF_LIMIT_MS, SOUNDS } from './pomodoro-data.js';
-import { ART, CELL, COLS, emitGrains, flipSand, FRAME_COLS, FRAME_ROWS, gateCells, GRAIN_COUNT, insideGlass, neckGrains, ROWS, settledSand, stepSand, X0, Y0 } from './pomodoro-sand.js';
+import { addStudySession, alertPlan, cleanSettings, colourPhase, cleanStats, dayKey, isSerious, nextPhase, phaseMinutes, SAND_COLORS, SERIOUS_OFF_LIMIT_MS, SOUNDS } from './pomodoro-data.js';
+import { CELL, COLS, emitGrains, flipSand, gateCells, GRAIN_COUNT, neckGrains, ROWS, settledSand, stepSand, streamCells, X0, Y0 } from './pomodoro-sand.js';
+import { drawHourglassFrame, FRAME_H, FRAME_W } from './pomodoro-frame.js';
 import { audioContext, audioReady, previewRing, sandTicks, scheduleRing, unlockAudioOnGesture } from './pomodoro-sounds.js';
 
 const RUN_KEY = 'myhome-pomodoro-run';
@@ -212,34 +213,15 @@ function singleTap() {
   else flipToNext();
 }
 
-// Ba lớp canvas vẽ kiểu pixel trên cùng một lưới ô (CELL): thuỷ tinh (sau) → hạt cát → viền kính, vệt sáng, khung gỗ (trước).
+// Ba lớp canvas: thuỷ tinh (sau) → hạt cát → viền kính, vệt sáng, khung gỗ (trước). Khung vẽ nét mượt (pomodoro-frame.js).
 function frameHtml() {
   const box = `left:${X0}%;top:${(Y0 / 170) * 100}%;width:${COLS * CELL}%;height:${((ROWS * CELL) / 170) * 100}%`;
-  return `<canvas class="pomo-px" data-pomo-back width="${FRAME_COLS}" height="${FRAME_ROWS}" aria-hidden="true"></canvas>
+  return `<canvas class="pomo-px" data-pomo-back width="${FRAME_W}" height="${FRAME_H}" aria-hidden="true"></canvas>
     <canvas class="pomo-px pomo-grains" data-pomo-canvas width="${COLS}" height="${ROWS}" style="${box}" aria-hidden="true"></canvas>
-    <canvas class="pomo-px" data-pomo-front width="${FRAME_COLS}" height="${FRAME_ROWS}" aria-hidden="true"></canvas>`;
+    <canvas class="pomo-px" data-pomo-front width="${FRAME_W}" height="${FRAME_H}" aria-hidden="true"></canvas>`;
 }
 
-// ——— Khung đồng hồ kiểu pixel (vẽ lại khi cổ đổi bề rộng) ———
-//   Vẽ theo điểm ảnh lớn ART (= 4 × 4 ô cát): gỗ 3 tông có viền đậm, kính viền bậc thang, vệt sáng từng điểm.
-const WOOD = { outline: '#4a3624', dark: '#6b4f36', base: '#8b6a48', light: '#a8845d' };
-const GLASS_FILL = 'rgba(255,254,250,0.42)';
-const GLASS_EDGE = 'rgba(58,52,42,0.8)';
-const GLASS_SHINE = 'rgba(255,255,255,0.85)';
-const SCALE = ART / CELL; // số ô cát trong 1 điểm ảnh lớn
-const ART_COLS = FRAME_COLS / SCALE;
-const ART_ROWS = FRAME_ROWS / SCALE;
-const NECK_ROW = Math.floor(GLASS.neck / ART);
-const fillArt = (ctx, ax, ay, aw = 1, ah = 1) => ctx.fillRect(ax * SCALE, ay * SCALE, aw * SCALE, ah * SCALE);
-// Khối gỗ (đơn vị điểm ảnh lớn): viền đậm, mặt trên (hoặc trái) sáng, mặt dưới (hoặc phải) tối.
-function woodBlock(ctx, ax, ay, aw, ah, vertical = false) {
-  ctx.fillStyle = WOOD.outline; fillArt(ctx, ax, ay, aw, ah);
-  ctx.fillStyle = WOOD.base; fillArt(ctx, ax + 1, ay + 1, aw - 2, ah - 2);
-  ctx.fillStyle = WOOD.light;
-  if (vertical) fillArt(ctx, ax + 1, ay + 1, 1, ah - 2); else fillArt(ctx, ax + 1, ay + 1, aw - 2, 1);
-  ctx.fillStyle = WOOD.dark;
-  if (vertical) fillArt(ctx, ax + aw - 2, ay + 1, 1, ah - 2); else fillArt(ctx, ax + 1, ay + ah - 2, aw - 2, 1);
-}
+// ——— Khung đồng hồ (vẽ lại khi cổ đổi bề rộng) ———
 let frameNeck = -1;
 // Vẽ lại khung và cát từ đầu (canvas bị trình duyệt xoá khi ẩn trang / mất ngữ cảnh). resettle: dựng lại đống cát đã lắng.
 function refreshCanvases(resettle) {
@@ -251,42 +233,7 @@ function refreshCanvases(resettle) {
 function drawFrame(neck) {
   if (neck === frameNeck) return;
   frameNeck = neck;
-  const back = root.querySelector('[data-pomo-back]').getContext('2d');
-  const front = root.querySelector('[data-pomo-front]').getContext('2d');
-  back.clearRect(0, 0, FRAME_COLS, FRAME_ROWS);
-  front.clearRect(0, 0, FRAME_COLS, FRAME_ROWS);
-  const center = a => (a + 0.5) * ART;
-  const isIn = (ax, ay) => ax >= 0 && ay >= 0 && ax < ART_COLS && ay < ART_ROWS && ay !== NECK_ROW && insideGlass(center(ax), center(ay), neck);
-  back.fillStyle = GLASS_FILL; front.fillStyle = GLASS_EDGE;
-  for (let ay = 0; ay < ART_ROWS; ay += 1) {
-    if (ay === NECK_ROW) continue;
-    for (let ax = 0; ax < ART_COLS; ax += 1) {
-      if (isIn(ax, ay)) { fillArt(back, ax, ay); continue; }
-      // Viền kính: 1 điểm ảnh lớn quanh lòng kính (bậc thang).
-      if (isIn(ax - 1, ay) || isIn(ax + 1, ay) || isIn(ax, ay - 1) || isIn(ax, ay + 1)) fillArt(front, ax, ay);
-    }
-  }
-  // Hàng cổ: vẽ mịn theo ô cát để thấy cổ rộng hẹp theo thời gian.
-  for (let row = NECK_ROW * SCALE; row < (NECK_ROW + 1) * SCALE; row += 1) {
-    for (let col = 0; col < FRAME_COLS; col += 1) {
-      const x = (col + 0.5) * CELL;
-      if (insideGlass(x, (row + 0.5) * CELL, neck)) back.fillRect(col, row, 1, 1);
-      else if (Math.abs(x - GLASS.cx) < 3 * ART) front.fillRect(col, row, 1, 1);
-    }
-  }
-  // Vệt sáng: một đường điểm ảnh lớn bên trái bầu trên, bên phải bầu dưới.
-  front.fillStyle = GLASS_SHINE;
-  const neckHalf = (gateCells(neck) * CELL) / 2;
-  for (let ay = 14; ay < 30; ay += 1) fillArt(front, Math.floor((GLASS.cx - halfWidth(GLASS.neck - center(ay), neckHalf) * 0.66) / ART), ay);
-  for (let ay = 55; ay <= 70; ay += 1) fillArt(front, Math.floor((GLASS.cx + halfWidth(center(ay) - GLASS.neck, neckHalf) * 0.66) / ART), ay);
-  // Khung gỗ: hai cột (có vòng nẹp), hai mặt đế.
-  [4, 42].forEach(ax => {
-    woodBlock(front, ax, 7, 4, 71, true);
-    woodBlock(front, ax - 1, 15, 6, 3);
-    woodBlock(front, ax - 1, 67, 6, 3);
-  });
-  woodBlock(front, 1, 2, 48, 6);
-  woodBlock(front, 1, 77, 48, 6);
+  drawHourglassFrame(root.querySelector('[data-pomo-back]').getContext('2d'), root.querySelector('[data-pomo-front]').getContext('2d'), (gateCells(neck) * CELL) / 2);
 }
 
 // ——— Cát hạt thật ———
@@ -317,12 +264,12 @@ const targetPassed = () => Math.round((1 - remainingFraction()) * GRAIN_COUNT);
 function rebuildSand() {
   const neck = neckGrains(phaseSeconds());
   const target = targetPassed();
-  const crater = (run.status === 'running' || run.status === 'paused') && target > 0 ? 0.8 : 0;
+  const crater = (run.status === 'running' || run.status === 'paused') && target > 0 ? 0.5 : 0;
   sand = settledSand(neck, GRAIN_COUNT - target, target, crater);
   passed = target;
   drawFrame(neck);
 }
-// Mỗi hạt là 1 điểm ảnh của canvas (phóng to kiểu pixel bằng CSS).
+// Mỗi hạt là 1 điểm ảnh của canvas; CSS phóng to mượt nên hạt nhỏ, mềm (không còn ô vuông).
 function paintSand() {
   const ctx = root.querySelector('[data-pomo-canvas]').getContext('2d');
   sandImage ||= ctx.createImageData(COLS, ROWS);
@@ -335,6 +282,10 @@ function paintSand() {
   }
   const { grid } = sand;
   for (let cell = 0; cell < grid.length; cell += 1) { const shade = grid[cell] & 0x7f; pixels[cell] = shade ? palette[shade - 1] : 0; }
+  // Dòng cát liền từ cổ xuống đống cát khi đang chạy và bầu trên còn cát (chỉ để nhìn, không đổi số hạt).
+  if (run.status === 'running' && !flipping && passed < GRAIN_COUNT && !reducedMotion()) {
+    for (const cell of streamCells(sand)) pixels[cell] = palette[Math.floor(Math.random() * palette.length)];
+  }
   ctx.putImageData(sandImage, 0, 0);
 }
 function sandFrame(time) {
