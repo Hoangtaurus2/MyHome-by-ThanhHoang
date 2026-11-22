@@ -1,5 +1,6 @@
 import { libraryData } from './curriculum-store.js';
 import { setStudyActivityProvider, unionDecks } from './study-today.js';
+import { clockText, createStudyTime, dayOf, studySeconds, withLocalTime } from './study-time.js';
 import { askConfirm } from './ask-confirm.js';
 import { currentEffectiveRole, isReadOnlyRole } from './role-preview.js';
 import { PREVIEW_ITEMS, applyCardEdits, applyCardFields, canEditAnki, canProposeAnki, isPreviewRole, canReviewAnki, canStudyAnki, cardChanges, cardEditFields, choiceOrder, cardImages, progressGroupFor, resolveItem, validateCard } from './anki-cards.js';
@@ -171,10 +172,11 @@ const formatSeconds = seconds => {
   return rest ? `${minutes} phút ${rest} giây` : `${minutes} phút`;
 };
 
+// Thời gian và giây/thẻ tính theo giờ ngồi học (study-time.js).
 export function todaySummary(activity = {}, now = new Date()) {
   const entry = activity[dateKey(now)] || {};
   const cards = Number(entry.cards) || 0;
-  const seconds = Number(entry.seconds) || 0;
+  const seconds = studySeconds(entry);
   const average = cards ? Math.round(seconds / cards) : 0;
   return `Đã học ${cards} thẻ trong ${formatSeconds(seconds)} hôm nay (${average} giây/thẻ)`;
 }
@@ -198,12 +200,12 @@ function activityData() {
   const merged = { ...anki.activity };
   for (const [date, entry] of Object.entries(anki.pendingActivity)) {
     const current = merged[date] || {};
-    merged[date] = { cards: (Number(current.cards) || 0) + entry.cards, seconds: (Number(current.seconds) || 0) + entry.seconds, decks: unionDecks(current.decks, entry.decks) };
+    merged[date] = { ...current, cards: (Number(current.cards) || 0) + entry.cards, seconds: (Number(current.seconds) || 0) + entry.seconds, decks: unionDecks(current.decks, entry.decks) };
   }
   return merged;
 }
 // Menu Tài khoản › Lịch sử dùng số liệu này khi Phòng học đã tải lịch học của đúng tài khoản.
-setStudyActivityProvider(uid => (anki.uid === uid && anki.activity ? activityData() : null));
+setStudyActivityProvider(uid => (anki.uid === uid && anki.activity ? withLocalTime(uid, activityData()) : null));
 
 const hasChild = (tree, id) => tree.some(node => node.parentId === id);
 const isVisible = (tree, node, openIds) => {
@@ -297,7 +299,7 @@ function treeView(role, now) {
     </div>
     ${note}
     ${proposalsHtml(role)}
-    <p class="study-today-summary">${todaySummary(activity, new Date(now))}</p>`;
+    <p class="study-today-summary">${todaySummary(withLocalTime(anki.uid, activity), new Date(now))}</p>`;
 }
 
 // User: số thẻ học thử còn lại.
@@ -426,7 +428,7 @@ function cardView() {
       ? `<span class="study-edit-actions"><button type="button" class="text-btn" data-card-cancel>Huỷ</button><button type="button" class="primary-btn" data-card-save>${canEditAnki(session.role) ? 'Lưu' : 'Lưu và báo admin'}</button></span>`
       : canEditAnki(session.role) || canProposeAnki(session.role) ? '<button type="button" class="outline-btn study-edit-btn" data-card-edit>Sửa thẻ</button>' : ''}</div>
     <article class="study-card is-${card.type}">${body}</article>${!editing && card.type !== 'occlusion' ? aiButtons(cardToolButtons({ translated: anki.showTranslate, guided: anki.showGuide && canUseGeminiKey(session.role), speaking: anki.speaking, guide: canUseGeminiKey(session.role) })) : ''}
-    <div class="study-card-footer">${footer}</div>${session.notice ? `<p class="study-message" role="status">${escapeText(session.notice)}</p>` : ''}
+    <div class="study-card-footer"><span class="study-clock" data-study-clock role="timer" aria-live="off" title="Thời gian học hôm nay" hidden></span>${footer}</div>${session.notice ? `<p class="study-message" role="status">${escapeText(session.notice)}</p>` : ''}
   </section>`;
 }
 
@@ -490,7 +492,7 @@ async function flush() {
       anki.activity = { ...(anki.activity || {}) };
       for (const [date, entry] of Object.entries(activity)) {
         const current = anki.activity[date] || {};
-        anki.activity[date] = { cards: (Number(current.cards) || 0) + entry.cards, seconds: (Number(current.seconds) || 0) + entry.seconds, decks: unionDecks(current.decks, entry.decks) };
+        anki.activity[date] = { ...current, cards: (Number(current.cards) || 0) + entry.cards, seconds: (Number(current.seconds) || 0) + entry.seconds, decks: unionDecks(current.decks, entry.decks) };
       }
     }
   } catch {
@@ -593,6 +595,8 @@ export function mountStudyRoom(root, account) {
   let active = true;
   // Bật Dịch/Hướng dẫn thì nạp bản soạn sẵn cho thẻ đang hiện (gán ở dưới, sau khi các hàm nạp đã có).
   let syncAids = () => {};
+  // Giờ ngồi học (luật ở study-time.js); gán ở dưới.
+  let syncClock = () => {};
   const rerender = () => {
     if (!active) return;
     const page = root.querySelector('.study-room');
@@ -609,6 +613,7 @@ export function mountStudyRoom(root, account) {
     const tree = root.querySelector('.study-deck-tree');
     if (tree) tree.scrollTop = scroll;
     syncAids();
+    syncClock();
   };
   const openNode = nodeId => { anki.nodeId = nodeId; anki.view = 'overview'; anki.message = ''; anki.menu = false; rerender(); window.scrollTo({ top: 0, behavior: 'instant' }); };
   let pendingRequest = null;
@@ -942,6 +947,7 @@ export function mountStudyRoom(root, account) {
       // Guest: báo hạn chế. User: 10 lần mỗi ngày (cùng thẻ + cùng AI hỏi lại không tính).
       if (isPreviewRole(session.role)) { session.notice = GUEST_AI_MESSAGE; rerender(); return; }
       const current = session.current;
+      aiAt = Date.now();
       useTrial(anki.trialUid, session.role, 'ai', `${current.deckId}:${current.itemId}:${aiButton.dataset.aiAsk}`).catch(() => '').then(limited => {
         if (limited) { if (anki.session === session) { session.notice = limited; rerender(); } return null; }
         return askAi(aiButton.dataset.aiAsk, current);
@@ -978,7 +984,61 @@ export function mountStudyRoom(root, account) {
       rerender();
     }
   };
-  const onHide = () => { if (document.visibilityState === 'hidden') flush(); };
+  const onHide = () => { comeBack(); syncClock(); if (document.visibilityState === 'hidden') flush(); };
+  // ---------- Giờ ngồi học ----------
+  const timer = uid && !isPreviewRole(role) ? createStudyTime({ uid }) : null;
+  let counting = false;
+  let saving = false;
+  let retryAt = 0;
+  let lastActivity = 0;
+  let lastPoint = '';
+  // Nút AI: rời trang trong 10 giây sau khi bấm thì coi là sang trang AI (away).
+  let aiAt = 0;
+  let away = false;
+  const leftForAi = now => { if (!away && counting && now - aiAt <= 10_000) { timer.leaveForAi(now); away = true; } return away; };
+  const comeBack = () => { if (!away || document.visibilityState !== 'visible') return; away = false; timer.activity(Date.now()); lastActivity = Date.now(); syncClock(); };
+  const saveTime = async () => {
+    const days = timer.unsaved();
+    if (saving || !Object.keys(days).length) return;
+    saving = true;
+    try { await (await store()).saveStudyTime(uid, days); timer.markSaved(days, Date.now()); }
+    catch { retryAt = Date.now() + 60_000; /* mạng lỗi: số vẫn nằm trên máy, lần sau ghi lại */ }
+    finally { saving = false; }
+  };
+  const stopClock = () => { if (counting) { timer.stop(Date.now()); counting = false; away = false; } };
+  if (timer) syncClock = () => {
+    const now = Date.now();
+    const cardOpen = active && anki.view === 'study' && Boolean(anki.session?.current);
+    const onCard = cardOpen && document.visibilityState === 'visible';
+    if (onCard && !counting) { timer.activity(now); counting = true; lastActivity = now; }
+    if (!onCard && !(cardOpen && leftForAi(now))) stopClock();
+    const clock = root.querySelector('[data-study-clock]');
+    if (clock) {
+      // Máy khác của cùng tài khoản: số đã lưu lúc mở Phòng học.
+      const others = Object.entries(anki.activity?.[dayOf(now)]?.room || {}).reduce((sum, [device, seconds]) => sum + (device === timer.device() ? 0 : Number(seconds) || 0), 0);
+      const paused = timer.paused(now);
+      clock.hidden = false;
+      clock.classList.toggle('is-paused', paused);
+      clock.textContent = `${paused ? '‖ ' : ''}${clockText(timer.todayMs(now) + others * 1000)}`;
+    }
+    if (timer.saveDue(now) && now >= retryAt) saveTime();
+  };
+  const onActivity = event => {
+    // Chuột đứng yên mà trang đổi bên dưới thì trình duyệt vẫn báo di chuột: bỏ qua.
+    if (event.type === 'pointermove') { const point = `${event.screenX},${event.screenY}`; if (point === lastPoint) return; lastPoint = point; }
+    const now = Date.now();
+    // Đang ở trang AI mà chuột chỉ lướt qua cửa sổ học: chưa phải quay lại.
+    if (!counting || (away && !document.hasFocus()) || now - lastActivity < 1000) return;
+    away = false;
+    lastActivity = now;
+    timer.activity(now);
+  };
+  const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'touchmove', 'wheel', 'keydown'];
+  const onBlur = () => { if (timer) leftForAi(Date.now()); };
+  const onFocus = () => { if (timer) comeBack(); };
+  const onLeave = () => { if (!timer) return; stopClock(); saveTime(); };
+  const clockInterval = timer ? setInterval(() => syncClock(), 1000) : 0;
+  if (timer) ACTIVITY_EVENTS.forEach(type => document.addEventListener(type, onActivity, { capture: true, passive: true }));
   const onHeatHover = event => {
     const tip = root.querySelector('[data-heat-tip]');
     if (!tip) return;
@@ -1003,6 +1063,10 @@ export function mountStudyRoom(root, account) {
   document.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', flush);
+  window.addEventListener('pagehide', onLeave);
+  window.addEventListener('blur', onBlur);
+  window.addEventListener('focus', onFocus);
+  syncClock();
   hydrateImages(root);
   // Quay lại Phòng học khi Dịch/Hướng dẫn đang bật: nạp bản soạn sẵn cho thẻ đang hiện.
   syncAids();
@@ -1018,6 +1082,12 @@ export function mountStudyRoom(root, account) {
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onHide);
     window.removeEventListener('pagehide', flush);
+    window.removeEventListener('pagehide', onLeave);
+    window.removeEventListener('blur', onBlur);
+    window.removeEventListener('focus', onFocus);
+    ACTIVITY_EVENTS.forEach(type => document.removeEventListener(type, onActivity, { capture: true }));
+    clearInterval(clockInterval);
+    onLeave();
     stops.forEach(stop => stop?.());
     flush();
   };

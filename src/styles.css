@@ -1126,6 +1126,11 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .study-explanation { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: var(--paper-2); font-size: 14px; text-align: left; }
 .study-answer-line { margin: 34px 0 0; color: #c63d66; font-weight: 700; }
 .study-card-footer { display: flex; justify-content: center; margin-top: 16px; }
+.study-card-footer { flex-direction: column; align-items: center; gap: 8px; }
+.study-card-footer > :last-child { min-height: 48px; }
+/* Đồng hồ luôn ở một chỗ: hàng riêng ngay trên hàng nút, sát lề trái. */
+.study-clock { align-self: flex-start; min-height: 20px; color: var(--muted); font-size: 13px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.study-clock.is-paused { opacity: .5; }
 .study-hint { color: var(--muted); font-size: 13px; }
 .study-show { min-width: 220px; }
 .study-show kbd, .study-rating kbd { padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.18); font: inherit; font-size: 11px; }

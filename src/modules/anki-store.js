@@ -3,7 +3,7 @@
 //   ankiDecks/{deckId}                  — cả bộ thẻ của một buổi trong 1 tài liệu, có số phiên bản
 //   ankiImages/{imageId}                — ảnh đã nén, không bao giờ sửa (sửa ảnh = ảnh mới)
 //   users/{uid}/ankiProgress/{group}    — tiến độ của từng người, gom theo học phần + giảng viên
-//   users/{uid}/ankiActivity/{year}     — số thẻ / thời gian / các bộ thẻ đã học mỗi ngày (lịch học, Lịch sử)
+//   users/{uid}/ankiActivity/{year}     — số thẻ / thời gian làm thẻ / các bộ thẻ / giờ ngồi học từng máy mỗi ngày (lịch học, Lịch sử)
 //   users/{uid}/ankiCardEdits/{deckId}  — thẻ Member tự sửa (chỉ người đó thấy) { cards: { cardId: { base, card } } }
 //   ankiCardProposals/{uid__deck__card} — đề xuất sửa thẻ gửi Admin/Mod (pending → approved / rejected)
 //   ankiDeckHistory/{deckId}__v{n}      — bản bộ thẻ trước mỗi lần sửa (chỉ thêm, không sửa/xoá), Admin xem và khôi phục
@@ -226,6 +226,13 @@ export async function addActivity(uid, days) {
     if (entry.decks?.length) value.decks = arrayUnion(...entry.decks);
     byYear[year] = { ...(byYear[year] || {}), [date]: value };
   }
+  await Promise.all(Object.entries(byYear).map(([year, values]) => setDoc(doc(db, 'users', uid, 'ankiActivity', year), { days: values, updatedAt: serverTimestamp() }, { merge: true })));
+}
+
+// Giờ ngồi học (study-time.js): mỗi máy ghi đè tổng giây của mình trong ngày. days: { ngày: { room: { mã máy: giây } } }.
+export async function saveStudyTime(uid, days) {
+  const byYear = {};
+  for (const [date, entry] of Object.entries(days)) (byYear[date.slice(0, 4)] ||= {})[date] = entry;
   await Promise.all(Object.entries(byYear).map(([year, values]) => setDoc(doc(db, 'users', uid, 'ankiActivity', year), { days: values, updatedAt: serverTimestamp() }, { merge: true })));
 }
 

@@ -17,16 +17,17 @@ const activity = {
 };
 const usage = { today: 100, days: { '2026-11-20': 100, '2026-11-18': 50 }, months: { '2026-11': 150, '2026-10': 1000 } };
 const today = todayStudy(activity, usage, now);
-assert.deepEqual(today, { decks: 3, cards: 42, seconds: 900, tokens: 120 });
-assert.equal(todayLine({ decks: 2, cards: 42, tokens: 1200 }), 'Hôm nay đã học 2 bộ thẻ, 42 thẻ và dùng 1.200 token');
+assert.deepEqual(today, { decks: 3, cards: 42, seconds: 0, tokens: 120 });
+assert.equal(todayLine({ decks: 2, cards: 42, seconds: 2520, tokens: 1200 }), 'Hôm nay học 42 phút, 2 bộ thẻ, 42 thẻ và dùng 1.200 token');
+assert.equal(todayStudy({ '2026-11-20': { cards: 1, seconds: 60, room: { da: 1000, db: 500 } } }, {}, now).seconds, 1500);
 assert.deepEqual(todayStudy({}, {}, now), { decks: 0, cards: 0, seconds: 0, tokens: 0 });
 
 // Lịch sử tổng: năm, từng tháng, từng ngày trong tháng (gồm cả ngày chỉ có token)
 const history = studyHistoryMarkup(activity, usage, now);
 assert.match(history, /Năm 2026/);
 assert.match(history, /<td>11\/2026<\/td><td>3<\/td><td>52<\/td>/);
-assert.match(history, /<td>10\/2026<\/td><td>0<\/td><td>5<\/td><td>30 giây<\/td><td>1\.200<\/td>/);
-assert.match(history, /<td>18\/11<\/td><td>0<\/td><td>0<\/td><td>0 giây<\/td><td>60<\/td>/);
+assert.match(history, /<td>10\/2026<\/td><td>0<\/td><td>5<\/td><td>—<\/td><td>1\.200<\/td>/);
+assert.match(history, /<td>18\/11<\/td><td>0<\/td><td>0<\/td><td>—<\/td><td>60<\/td>/);
 assert.ok(history.indexOf('20/11') < history.indexOf('19/11'), 'ngày mới nhất ở trên');
 assert.match(studyHistoryMarkup({}, {}, now), /Chưa có lịch sử học/);
 assert.equal(formatDuration(45), '45 giây');

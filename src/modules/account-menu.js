@@ -3,6 +3,7 @@
 import { escapeHtml } from './access-policy.js';
 import { ACCOUNT_TYPE_LABELS } from './account-display.js';
 import { shown } from './read-meter.js';
+import { studySeconds } from './study-time.js';
 
 const fmt = value => Number(value || 0).toLocaleString('vi-VN');
 const pad = value => String(value).padStart(2, '0');
@@ -17,6 +18,9 @@ export function formatDuration(seconds) {
   const hours = Math.floor(total / 3600); const minutes = Math.floor((total % 3600) / 60);
   return hours ? `${hours} giờ${minutes ? ` ${minutes} phút` : ''}` : `${minutes} phút`;
 }
+
+// Ô Thời gian: chưa có giờ ngồi học (ngày trước 0.5.81) thì để gạch.
+const timeCell = seconds => (seconds ? formatDuration(seconds) : '—');
 
 // Một mục gập/mở trong menu.
 export function accountSection(key, title, summary, body, open = false) {
@@ -38,30 +42,30 @@ export function accountInfoMarkup(account = {}) {
 // Hôm nay: số bộ thẻ, số thẻ, thời gian học, token.
 export function todayStudy(activity = {}, usage = {}, now = new Date()) {
   const entry = activity?.[dayKeyOf(now)] || {};
-  return { decks: deckList(entry).length, cards: Number(entry.cards) || 0, seconds: Number(entry.seconds) || 0, tokens: shown(usage?.today) };
+  return { decks: deckList(entry).length, cards: Number(entry.cards) || 0, seconds: studySeconds(entry), tokens: shown(usage?.today) };
 }
-export const todayLine = ({ decks = 0, cards = 0, tokens = 0 } = {}) => `Hôm nay đã học ${fmt(decks)} bộ thẻ, ${fmt(cards)} thẻ và dùng ${fmt(tokens)} token`;
+export const todayLine = ({ decks = 0, cards = 0, seconds = 0, tokens = 0 } = {}) => `Hôm nay học ${formatDuration(seconds)}, ${fmt(decks)} bộ thẻ, ${fmt(cards)} thẻ và dùng ${fmt(tokens)} token`;
 
 // Lịch sử tổng: tháng này từng ngày, các tháng trước trong năm, tổng cả năm.
-// activity: { 'YYYY-MM-DD': { cards, seconds, decks } } của năm nay; usage: summarizeUsage() (token = lượt đọc × 1,2).
+// activity: { 'YYYY-MM-DD': { cards, seconds, decks, room } } của năm nay (thời gian = giờ ngồi học, xem study-time.js); usage: summarizeUsage() (token = lượt đọc × 1,2).
 export function studyHistoryMarkup(activity = {}, usage = {}, now = new Date()) {
   const month = dayKeyOf(now).slice(0, 7); const year = month.slice(0, 4);
   const tokenDays = usage?.days || {}; const tokenMonths = usage?.months || {};
   const dates = [...new Set([...Object.keys(activity || {}), ...Object.keys(tokenDays)])].filter(day => day.startsWith(month)).sort().reverse();
   const dayRows = dates.map(day => {
     const entry = activity?.[day] || {};
-    return `<tr><td>${dayLabel(day)}</td><td>${fmt(deckList(entry).length)}</td><td>${fmt(entry.cards)}</td><td>${formatDuration(entry.seconds)}</td><td>${fmt(shown(tokenDays[day]))}</td></tr>`;
+    return `<tr><td>${dayLabel(day)}</td><td>${fmt(deckList(entry).length)}</td><td>${fmt(entry.cards)}</td><td>${timeCell(studySeconds(entry))}</td><td>${fmt(shown(tokenDays[day]))}</td></tr>`;
   }).join('');
   const byMonth = {};
   for (const [day, entry] of Object.entries(activity || {})) {
     if (!day.startsWith(year)) continue;
     const key = day.slice(0, 7); const item = byMonth[key] ||= { decks: new Set(), cards: 0, seconds: 0 };
-    deckList(entry).forEach(id => item.decks.add(id)); item.cards += Number(entry.cards) || 0; item.seconds += Number(entry.seconds) || 0;
+    deckList(entry).forEach(id => item.decks.add(id)); item.cards += Number(entry.cards) || 0; item.seconds += studySeconds(entry);
   }
   for (const key of Object.keys(tokenMonths)) if (key.startsWith(year)) byMonth[key] ||= { decks: new Set(), cards: 0, seconds: 0 };
   const monthKeys = Object.keys(byMonth).sort().reverse();
   const yearTotal = monthKeys.reduce((sum, key) => ({ decks: new Set([...sum.decks, ...byMonth[key].decks]), cards: sum.cards + byMonth[key].cards, seconds: sum.seconds + byMonth[key].seconds, tokens: sum.tokens + shown(tokenMonths[key]) }), { decks: new Set(), cards: 0, seconds: 0, tokens: 0 });
-  const monthRow = key => `<tr><td>${monthLabel(key)}</td><td>${fmt(byMonth[key].decks.size)}</td><td>${fmt(byMonth[key].cards)}</td><td>${formatDuration(byMonth[key].seconds)}</td><td>${fmt(shown(tokenMonths[key]))}</td></tr>`;
+  const monthRow = key => `<tr><td>${monthLabel(key)}</td><td>${fmt(byMonth[key].decks.size)}</td><td>${fmt(byMonth[key].cards)}</td><td>${timeCell(byMonth[key].seconds)}</td><td>${fmt(shown(tokenMonths[key]))}</td></tr>`;
   const head = first => `<thead><tr><th>${first}</th><th>Bộ thẻ</th><th>Thẻ</th><th>Thời gian</th><th>Token</th></tr></thead>`;
   if (!dates.length && !monthKeys.length) return '<p class="account-muted">Chưa có lịch sử học.</p>';
   return `<p class="account-history-total">Năm ${year}: <b>${fmt(yearTotal.decks.size)}</b> bộ thẻ · <b>${fmt(yearTotal.cards)}</b> thẻ · <b>${formatDuration(yearTotal.seconds)}</b> · <b>${fmt(yearTotal.tokens)}</b> token</p>`

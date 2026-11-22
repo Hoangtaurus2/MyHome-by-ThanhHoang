@@ -3,6 +3,21 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.81',
+    date: '2026-11-22',
+    title: 'Đếm giờ ngồi học ở Phòng học',
+    status: 'production',
+    changes: {
+      added: [
+        'Phòng học đếm giờ ngồi học (mọi vai trò trừ Guest): chỉ đếm khi đang mở thẻ học và trang đang hiện; quá 2 phút không thao tác thì tạm dừng, quãng đó chỉ tính 1 phút; sang trang AI bằng nút AI thì tính tối đa 2 phút; thao tác lại thì đếm tiếp. Đồng hồ giờ học hôm nay ở phía dưới, lề trái.',
+        'Quản lý người dùng: bấm vào một tài khoản thấy giờ học hôm nay và tháng này.'
+      ],
+      improved: [
+        'Tài khoản – Lịch sử: cột Thời gian chỉ hiện giờ ngồi học (ngày chưa đếm để gạch); dòng tóm tắt hôm nay có thêm thời gian học. Dòng "Đã học … thẻ trong … hôm nay" ở Phòng học cũng tính theo giờ ngồi học.'
+      ]
+    },
+  },
+  {
     version: '0.5.80',
     date: '2026-11-22',
     title: 'Gỡ đồng hồ Pomodoro, chọn chức danh từ danh sách',

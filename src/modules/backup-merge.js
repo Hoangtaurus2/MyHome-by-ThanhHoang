@@ -160,6 +160,10 @@ export function mergeAnkiActivity(existing = {}, incoming = {}) {
       merged[date] = { cards: Math.max(Number(old.cards) || 0, Number(entry.cards) || 0), seconds: Math.max(Number(old.seconds) || 0, Number(entry.seconds) || 0) };
       const decks = [...new Set([...(Array.isArray(old.decks) ? old.decks : []), ...(Array.isArray(entry.decks) ? entry.decks : [])].filter(item => typeof item === 'string'))];
       if (decks.length) merged[date].decks = decks;
+      // Giờ ngồi học theo từng máy: cũng lấy số lớn hơn.
+      const room = {};
+      for (const source of [old.room, entry.room]) if (isObject(source)) for (const [device, value] of Object.entries(source)) if (/^d[a-z0-9]{1,16}$/.test(device)) room[device] = Math.max(room[device] || 0, Number(value) || 0);
+      if (Object.keys(room).length) merged[date].room = room;
     }
     if (Object.keys(merged).length) next[year] = merged;
   }

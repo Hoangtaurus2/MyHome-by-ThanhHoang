@@ -8,6 +8,7 @@ import { updateReadMeter } from './modules/read-usage-view.js';
 import { accountInfoMarkup, accountSection, presenceLine, studyHistoryMarkup, todayLine, todayStudy } from './modules/account-menu.js';
 import { loadPresenceCounts, startPresence } from './modules/presence.js';
 import { studyActivityFor } from './modules/study-today.js';
+import { withLocalTime } from './modules/study-time.js';
 import {
   endSession,
   getRootAccount,
@@ -278,7 +279,7 @@ function renderApp() {
 
 // ---------- Menu Tài khoản › Lịch sử và Thông tin ----------
 function historyActivity(uid) {
-  return studyActivityFor(uid) || (studyDaysCache.uid === uid ? studyDaysCache.days : null);
+  return studyActivityFor(uid) || (studyDaysCache.uid === uid ? withLocalTime(uid, studyDaysCache.days) : null);
 }
 function paintHistory() {
   const uid = historyUid;

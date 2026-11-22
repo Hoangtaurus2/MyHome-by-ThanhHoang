@@ -8,6 +8,8 @@ import {
   STATUSES,
   TITLE_OPTIONS
 } from './access-policy.js';
+import { formatDuration } from './account-menu.js';
+import { studyTotals } from './study-time.js';
 import { adminReadsMarkup, adminReadsTotals, buildReadRows } from './read-usage-view.js';
 
 const ALL = 'all';
@@ -48,6 +50,12 @@ export function filterAdminUsers(users = [], filters = {}) {
       && (!filters.status || filters.status === ALL || profile.status === filters.status)
       && (!filters.accountType || filters.accountType === ALL || profile.accountType === filters.accountType);
   });
+}
+
+// Giờ học của một tài khoản: hôm nay và tháng này.
+export function studyTimeLine(days, now = new Date()) {
+  const totals = studyTotals(days, now);
+  return `Hôm nay ${formatDuration(totals.today)} · Tháng này ${formatDuration(totals.month)}`;
 }
 
 export function buildAdminUserUpdate(current, next, actorUid, timestamp = () => null) {
@@ -124,6 +132,7 @@ export function mountAdminUsers(root) {
   let openReadUid = '';
   const readsRoot = root.querySelector('[data-admin-reads]');
   let selectedUid = null;
+  const studyCache = new Map(); // uid → { at, text }: giờ học, đọc khi bấm vào tài khoản (nhớ 1 phút)
   const filters = { query: '', role: ALL, status: ALL, accountType: ALL };
   let actor = null;
   let firestore = null;
@@ -142,7 +151,16 @@ export function mountAdminUsers(root) {
     if (readsRoot) { const wasOpen = readsRoot.querySelector('details')?.open; readsRoot.innerHTML = adminReadsMarkup(readRows, openReadUid); const box = readsRoot.querySelector('details'); if (box && (wasOpen || openReadUid)) box.open = true; }
     list.innerHTML = visible.length ? visible.map(user => userRowMarkup(user, selectedUid === user.uid)).join('') : '<p class="admin-empty">Không có tài khoản phù hợp.</p>';
     const selected = users.find(user => user.uid === selectedUid);
-    detail.innerHTML = selected ? detailMarkup(selected, grants.filter(grant => grant.uid === selected.uid)) : '<p class="admin-empty">Chọn một tài khoản để xem.</p>';
+    detail.innerHTML = selected ? detailMarkup(selected, grants.filter(grant => grant.uid === selected.uid), studyCache.get(selected.uid)?.text) : '<p class="admin-empty">Chọn một tài khoản để xem.</p>';
+    if (selected) loadStudyTime(selected.uid);
+  };
+  const loadStudyTime = async uid => {
+    if (!firestore || Date.now() - (studyCache.get(uid)?.at || 0) < 60_000) return;
+    studyCache.set(uid, { at: Date.now(), text: studyCache.get(uid)?.text });
+    let text = 'Chưa tải được';
+    try { text = studyTimeLine((await firestore.getDoc(firestore.doc(database, 'users', uid, 'ankiActivity', String(new Date().getFullYear())))).data()?.days); } catch { /* giữ dòng báo lỗi */ }
+    studyCache.set(uid, { at: Date.now(), text });
+    if (active && selectedUid === uid) { const cell = detail.querySelector('[data-admin-study]'); if (cell) cell.textContent = text; }
   };
 
   const unsubs = [];
@@ -254,7 +272,7 @@ export function summaryMarkup(counts, reads = null) {
 }
 export const needsConfirmation = (current, next) => current.role !== next.role || current.status !== next.status;
 function userRowMarkup(user, selected) { return `<button type="button" class="admin-user-row ${selected ? 'is-selected' : ''}" data-admin-user-id="${escapeHtml(user.uid)}"><span><strong>${escapeHtml(user.displayName || 'Chưa đặt tên')}</strong><small>${escapeHtml(user.email)}</small></span><b>${escapeHtml(labelValue(user.role))}</b><b>${escapeHtml(labelValue(user.status))}</b></button>`; }
-function detailMarkup(user, grants) { const title = accountTitle(user); const grantList = grants; return `<header class="admin-detail-header"><div><h2>${escapeHtml(user.displayName || 'Chưa đặt tên')}</h2><p>${escapeHtml(user.email)}</p></div><button class="outline-btn" type="button" data-admin-edit-user="${escapeHtml(user.uid)}">Chỉnh sửa</button></header><section class="admin-detail-section"><dl><dt>Vai trò</dt><dd>${escapeHtml(labelValue(user.role))}</dd><dt>Trạng thái</dt><dd>${escapeHtml(labelValue(user.status))}</dd>${title ? `<dt>Chức danh</dt><dd>${escapeHtml(title)}</dd>` : ''}</dl></section>${grantList.length ? `<section class="admin-detail-section"><div class="admin-section-heading"><h3>Quyền theo phạm vi</h3><button type="button" class="outline-btn" data-admin-add-grant="${escapeHtml(user.uid)}">Cấp quyền</button></div><ul class="admin-grants">${grantList.map(grant => `<li><span><strong>${escapeHtml(grant.permission || '')}</strong><small>${escapeHtml(grant.scopeType || '')}: ${escapeHtml(grant.scopeId || '')} · ${escapeHtml(grant.status || '')}</small></span>${grant.status === 'active' ? `<button type="button" data-admin-revoke-grant="${escapeHtml(grant.id)}">Thu hồi</button>` : ''}</li>`).join('')}</ul></section>` : `<button type="button" class="admin-grant-link" data-admin-add-grant="${escapeHtml(user.uid)}">+ Cấp quyền</button>`}`; }
+function detailMarkup(user, grants, study = '') { const title = accountTitle(user); const grantList = grants; return `<header class="admin-detail-header"><div><h2>${escapeHtml(user.displayName || 'Chưa đặt tên')}</h2><p>${escapeHtml(user.email)}</p></div><button class="outline-btn" type="button" data-admin-edit-user="${escapeHtml(user.uid)}">Chỉnh sửa</button></header><section class="admin-detail-section"><dl><dt>Vai trò</dt><dd>${escapeHtml(labelValue(user.role))}</dd><dt>Trạng thái</dt><dd>${escapeHtml(labelValue(user.status))}</dd>${title ? `<dt>Chức danh</dt><dd>${escapeHtml(title)}</dd>` : ''}<dt>Giờ học</dt><dd data-admin-study>${escapeHtml(study || 'Đang tải…')}</dd></dl></section>${grantList.length ? `<section class="admin-detail-section"><div class="admin-section-heading"><h3>Quyền theo phạm vi</h3><button type="button" class="outline-btn" data-admin-add-grant="${escapeHtml(user.uid)}">Cấp quyền</button></div><ul class="admin-grants">${grantList.map(grant => `<li><span><strong>${escapeHtml(grant.permission || '')}</strong><small>${escapeHtml(grant.scopeType || '')}: ${escapeHtml(grant.scopeId || '')} · ${escapeHtml(grant.status || '')}</small></span>${grant.status === 'active' ? `<button type="button" data-admin-revoke-grant="${escapeHtml(grant.id)}">Thu hồi</button>` : ''}</li>`).join('')}</ul></section>` : `<button type="button" class="admin-grant-link" data-admin-add-grant="${escapeHtml(user.uid)}">+ Cấp quyền</button>`}`; }
 function editorMarkup(user) { return `<div class="admin-dialog-backdrop"><section class="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-edit-title"><header><div><h2 id="admin-edit-title">${escapeHtml(user.email)}</h2></div><button type="button" data-admin-close-dialog aria-label="Đóng">×</button></header><form data-admin-user-form><div class="admin-form-grid">${selectField('role', 'Vai trò', ROLES, user.role, user.isManaged)}${selectField('status', 'Trạng thái', STATUSES, user.status, user.isManaged)}<label>Chức danh<select name="title">${titleChoices(accountTitle(user)).map(title => `<option value="${escapeHtml(title)}" ${title === accountTitle(user) ? 'selected' : ''}>${escapeHtml(title || '— Chưa chọn —')}</option>`).join('')}</select></label></div>${user.isManaged ? '<p class="admin-dialog-note">Tài khoản con: ở đây chỉ đổi được chức danh.</p>' : ''}<p class="admin-dialog-error" data-admin-dialog-error></p><footer><button type="button" class="outline-btn" data-admin-close-dialog>Hủy</button><button type="submit" class="primary-btn">Lưu</button></footer></form></section></div>`; }
 function selectField(name, label, values, selected, locked = false) { return `<label>${label}<select name="${name}"${locked ? ' disabled' : ''}>${values.map(value => `<option value="${value}" ${value === selected ? 'selected' : ''}>${escapeHtml(labelValue(value))}</option>`).join('')}</select></label>`; }
 function confirmationMarkup(current, next) { const rows = [['Vai trò', current.role, next.role], ['Trạng thái', current.status, next.status]].filter(([, before, after]) => before !== after); return `<div class="admin-dialog-backdrop"><section class="admin-dialog" role="dialog" aria-modal="true"><header><div><h2>Xác nhận thay đổi</h2><p>${escapeHtml(current.email)}</p></div><button type="button" data-admin-close-dialog aria-label="Đóng">×</button></header><dl class="admin-change-list">${rows.map(([key, before, after]) => `<dt>${key}</dt><dd>${escapeHtml(labelValue(before))} → <strong>${escapeHtml(labelValue(after))}</strong></dd>`).join('')}</dl><p class="admin-dialog-error" data-admin-dialog-error></p><footer><button type="button" class="outline-btn" data-admin-close-dialog>Quay lại</button><button type="button" class="primary-btn" data-admin-confirm-update>Xác nhận</button></footer></section></div>`; }
