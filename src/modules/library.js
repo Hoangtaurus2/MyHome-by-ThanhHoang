@@ -171,6 +171,8 @@ function sessionResourceStrip(item, { courseId, lecturer, label, editing, publis
     if (resource === 'anki' && canStudyAnki(role)) return ankiSessionButton({ ...item, title: lessonTitle || (lessonIndex === 0 ? item.title || publishedTitles[item.key] || '' : '') }, { courseId, lecturer, label, role, tone, tip, iconMarkup, legacyUrl: links[key] || '', key, lessonIndex });
     if (!canUseLibraryResource(role, resource)) return `<button type="button" class="session-resource ${tone} is-locked${hasLink(key) ? ' is-linked' : ''}" data-session-denied title="${name}" aria-label="${tip}: chỉ hỗ trợ cho Member">${iconMarkup}</button>`;
     const url = links[key] || '';
+    // Audio: mở trình ghi âm bài giảng (Admin đang sửa thì vẫn là sửa link Drive).
+    if (resource === 'audio' && !(admin && editing)) return `<button type="button" class="session-resource ${tone} is-active" data-lecture-record="${escapeAttribute(key)}" data-record-title="${escapeAttribute(`${label} · ${where}${lessonTitle ? ` · ${lessonTitle}` : ''}`)}" data-record-url="${escapeAttribute(url)}" title="Ghi âm" aria-label="Ghi âm ${tip}">${iconMarkup}</button>`;
     if (admin && (editing || !url)) return `<button type="button" class="session-resource ${tone} ${url ? 'is-active' : 'is-empty'}" data-session-link="${escapeAttribute(key)}" data-session-link-url="${escapeAttribute(url)}" data-resource-label="${escapeAttribute(`${label} · ${where}${lessonTitle ? ` · ${lessonTitle}` : ''} · ${name}`)}" title="${name}" aria-label="${url ? 'Sửa' : 'Thêm'} link ${tip}">${iconMarkup}</button>`;
     if (url) return `<a class="session-resource ${tone} is-active" href="${escapeAttribute(url)}" data-trial-link="${escapeAttribute(key)}"${resource === 'slide' ? ' data-local-file' : ''} target="_blank" rel="noopener noreferrer" title="${name}" aria-label="Mở ${tip}">${iconMarkup}</a>`;
     return `<span class="session-resource ${tone} is-disabled" title="${name}" aria-label="${tip}: chưa có dữ liệu" aria-disabled="true">${iconMarkup}</span>`;
@@ -895,6 +897,12 @@ export function mountLibrary(root, account) {
           meta: { courseId: data.ankiCourse, lecturerId: data.ankiLecturer, slug: data.ankiSlug, number: data.ankiNumber, date: data.ankiDate, title: data.ankiTitle, label: data.ankiLabel },
           legacyUrl: data.ankiLegacy, uid: account?.uid || '', name: account?.displayName || '', role: previewRole()
         });
+        return;
+      }
+      const record = event.target.closest('[data-lecture-record]');
+      if (record) {
+        const data = record.dataset;
+        import('./lecture-recorder.js').then(({ openLectureRecorder }) => openLectureRecorder({ lessonKey: data.lectureRecord, title: data.recordTitle, driveUrl: data.recordUrl }), error => sessionToast(record, error?.message || 'Không mở được trình ghi âm.'));
         return;
       }
       const build = event.target.closest('[data-lesson-build]');

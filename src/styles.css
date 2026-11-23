@@ -1325,3 +1325,55 @@ button.account-heading:hover { background: var(--paper); }
 .account-history-days > summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
 .account-section-body .version-list { gap: 6px; }
 .account-logout { width: 100%; min-height: 46px; border: 1px solid var(--line); border-radius: 13px; background: transparent; color: var(--ink); cursor: pointer; }
+
+/* Ghi âm bài giảng (nút Audio từng bài trong Thư viện) */
+.recorder-root { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.recorder-backdrop { z-index: 120; }
+.recorder-dialog { width: min(560px, 100%); }
+.recorder-kicker { color: #8a5cf0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.recorder-dialog > header h2 { font-size: 24px; }
+.recorder-clocks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.recorder-clocks > div { padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); display: grid; gap: 2px; }
+.recorder-clocks span, .recorder-clocks small { color: var(--muted); font-size: 11px; font-weight: 700; }
+.recorder-clocks strong { font-size: 30px; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.recorder-root.is-recording .recorder-clocks > div:first-child strong { color: var(--terracotta); }
+.recorder-root.is-paused .recorder-clocks > div:first-child strong { color: var(--gold); }
+.recorder-meter { position: relative; height: 14px; margin-top: 16px; border-radius: 999px; background: linear-gradient(90deg, rgba(178,138,67,.18) 0 35%, rgba(111,128,105,.2) 35% 90%, rgba(174,98,72,.2) 90%); overflow: hidden; }
+.recorder-meter-bar { height: 100%; width: 0; border-radius: 999px; background: var(--gold); transition: width .08s linear; }
+.recorder-meter-bar[data-zone="good"] { background: var(--sage); }
+.recorder-meter-bar[data-zone="high"] { background: var(--terracotta); }
+.recorder-meter-mark { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(37,39,34,.25); }
+.recorder-meter-mark.is-low { left: 35%; } .recorder-meter-mark.is-high { left: 90%; }
+.recorder-hint { min-height: 20px; margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+.recorder-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.recorder-actions button { min-height: 44px; padding: 0 16px; border-radius: 999px; cursor: pointer; font-weight: 700; }
+.recorder-main { flex: 1 1 100%; min-height: 54px !important; font-size: 16px; background: var(--terracotta) !important; border-color: var(--terracotta) !important; }
+.recorder-main:disabled { opacity: .45; cursor: not-allowed; }
+.recorder-stop { color: var(--terracotta) !important; }
+.recorder-marks, .recorder-item-marks { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.recorder-marks li { padding: 8px 12px; border-radius: 12px; background: #f0eaff; font-variant-numeric: tabular-nums; }
+.recorder-marks span, .recorder-item-marks span { color: var(--muted); }
+.recorder-saved h3 { margin: 22px 0 10px; font-size: 15px; }
+.recorder-item { padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); margin-bottom: 10px; }
+.recorder-item header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 13px; }
+.recorder-item header span { color: var(--muted); }
+.recorder-item audio { width: 100%; margin-top: 10px; }
+.recorder-item-marks button { width: 100%; padding: 8px 12px; border: 0; border-radius: 12px; background: #f0eaff; color: var(--ink); text-align: left; cursor: pointer; font: inherit; font-variant-numeric: tabular-nums; }
+.recorder-item-marks em { float: right; color: #8a5cf0; font-style: normal; font-weight: 700; }
+.recorder-item footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.recorder-item footer button { min-height: 36px; padding: 0 12px; border-radius: 999px; cursor: pointer; font-size: 12px; }
+.recorder-delete { color: var(--terracotta) !important; }
+.recorder-drive { margin: 12px 0 0; font-size: 13px; }
+.recorder-dark { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; align-items: center; padding: max(54px, env(safe-area-inset-top)) 24px max(18px, env(safe-area-inset-bottom)); background: #000; color: rgba(255,255,255,.62); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif; touch-action: none; transition: transform .12s ease-out; }
+.recorder-dark[hidden] { display: none; }
+.recorder-lock-top { color: rgba(255,255,255,.45); }
+.recorder-lock-date { margin-top: 14px; font-size: 19px; font-weight: 500; letter-spacing: .01em; }
+.recorder-lock-time { margin-top: -4px; font-size: clamp(84px, 26vw, 128px); font-weight: 600; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.66); }
+.recorder-lock-bottom { margin-top: auto; display: grid; justify-items: center; gap: 10px; padding: 14px 40px 6px; color: rgba(255,255,255,.4); font-size: 13px; cursor: pointer; }
+.recorder-lock-bottom i { width: 134px; height: 5px; border-radius: 999px; background: rgba(255,255,255,.55); }
+.recorder-lock-bottom.is-holding i { background: #fff; transition: background .9s linear; }
+.recorder-root.is-flash .recorder-dialog { animation: recorder-flash-light .45s ease-out; }
+@keyframes recorder-flash-light { from { box-shadow: 0 0 0 6px #8a5cf0; } to { box-shadow: 0 30px 100px rgba(0,0,0,.25); } }
+@media (max-width: 560px) { .recorder-clocks strong { font-size: 24px; } }
+.recorder-actions [hidden] { display: none !important; }
+.recorder-haptic { position: fixed; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }

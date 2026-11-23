@@ -4,5 +4,7 @@
 <dict>
   <key>NSAppleEventsUsageDescription</key>
   <string>MyHome mở Google Chrome để gửi câu hỏi của thẻ học cho AI.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>MyHome dùng micro để ghi âm bài giảng.</string>
 </dict>
 </plist>

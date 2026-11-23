@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.83',
+    date: '2026-11-23',
+    title: 'Ghi âm bài giảng',
+    status: 'production',
+    changes: {
+      added: [
+        'Thư viện: bấm biểu tượng Audio (sóng tím) của từng bài để ghi âm bài giảng. Thanh cường độ âm chạy ngay để kiểm tra micro; hai đồng hồ song song (thời gian ghi và giờ thực tế); tự lưu vào máy mỗi 5 giây.',
+        'Bấm đôi vào màn hình để đánh dấu đoạn quan trọng (rung nhẹ một nhịp); mỗi mốc nghe lại từ 2 phút trước lúc bấm. Chế độ màn hình đen giống màn hình khoá, vuốt lên để mở lại.',
+        'Danh sách bản đã ghi trên máy: phát theo mốc, tải file âm thanh và danh sách mốc, xoá.'
+      ]
+    },
+  },
+  {
     version: '0.5.82',
     date: '2026-11-23',
     title: 'Gọn dòng Thông tin',
