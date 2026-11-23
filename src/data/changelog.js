@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.82',
+    date: '2026-11-23',
+    title: 'Gọn dòng Thông tin',
+    status: 'production',
+    changes: {
+      improved: [
+        'Tài khoản – Thông tin: tên bản theo dạng năm.ngày.tháng.lượt phát hành trong ngày (ví dụ 26.22.11.v02); hai dòng dưới gọn lại thành "Online" và "Lượt truy cập".'
+      ]
+    },
+  },
+  {
     version: '0.5.81',
     date: '2026-11-22',
     title: 'Đếm giờ ngồi học ở Phòng học',

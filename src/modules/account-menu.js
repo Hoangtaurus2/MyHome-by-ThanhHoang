@@ -73,5 +73,5 @@ export function studyHistoryMarkup(activity = {}, usage = {}, now = new Date()) 
     + (dayRows ? `<details class="account-history-days" open><summary>Từng ngày tháng ${monthLabel(month)}</summary><div class="account-history-wrap"><table class="account-history">${head('Ngày')}<tbody>${dayRows}</tbody></table></div></details>` : '');
 }
 
-// Hai dòng (0.5.79): "Đang online x" và "Tổng lượt truy cập y" (span có white-space: pre-line).
-export const presenceLine = counts => (counts ? `Đang online ${fmt(counts.online)}\nTổng lượt truy cập ${fmt(counts.visits)}` : 'Đang đếm người online…');
+// Hai dòng: "Online x" và "Lượt truy cập y" (span có white-space: pre-line).
+export const presenceLine = counts => (counts ? `Online ${fmt(counts.online)}\nLượt truy cập ${fmt(counts.visits)}` : 'Đang đếm người online…');

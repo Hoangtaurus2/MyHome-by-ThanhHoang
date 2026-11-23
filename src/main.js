@@ -23,9 +23,7 @@ import {
   switchToAccountType
 } from './modules/auth.js';
 import { escapeHtml } from './modules/access-policy.js';
-import { renderLatestInfo } from './modules/app-info.js';
-import { CHANGELOG } from './data/changelog.js';
-import { formatVersionDate } from './modules/app-info.js';
+import { buildLabel, renderLatestInfo } from './modules/app-info.js';
 import { isTauriApp, routeExternalLinks } from './modules/tauri-app.js';
 if (isTauriApp()) routeExternalLinks();
 
@@ -151,7 +149,7 @@ function renderApp() {
   const accountBody = `${canSwitchTypes ? accountTypeSwitcher : accountInfoMarkup(viewingAccount)}${managedAccounts}${parentAction}${adminAction}${backupAction}${obsidianAction}${submissionAction}`;
   const sections = [
     hasHistory ? accountSection('history', 'Lịch sử', 'Đang tải…', '<p class="account-muted">Đang tải…</p>', openAccountSections.has('history')) : '',
-    accountSection('info', 'Thông tin', `My Home (${escapeHtml(formatVersionDate(CHANGELOG[0]?.date))})<br><span class="presence-lines" data-presence-line>${presenceLine(null)}</span>`, renderLatestInfo(), openAccountSections.has('info'))
+    accountSection('info', 'Thông tin', `My Home ${escapeHtml(buildLabel())}<br><span class="presence-lines" data-presence-line>${presenceLine(null)}</span>`, renderLatestInfo(), openAccountSections.has('info'))
   ].join('');
   const accountPopover = guestVisit ? '' : `<div class="account-popover${accountExpanded ? ' is-expanded' : ''}" data-account-popover hidden><button type="button" class="account-heading" data-account-expand aria-expanded="${accountExpanded}"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div><i class="version-chevron" aria-hidden="true">›</i></button><div class="account-details" data-account-details${accountExpanded ? '' : ' hidden'}>${accountBody}</div><div class="account-sections" data-account-sections>${sections}<button type="button" class="account-logout" data-logout>Rời nhà</button></div></div>`;
   const searchHint = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Tra cứu (⌘K)' : 'Tra cứu (Ctrl+K)';

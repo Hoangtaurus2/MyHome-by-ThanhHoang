@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { accountInfoMarkup, accountSection, formatDuration, presenceLine, studyHistoryMarkup, todayLine, todayStudy } from '../src/modules/account-menu.js';
-import { renderLatestInfo } from '../src/modules/app-info.js';
+import { buildLabel, renderLatestInfo } from '../src/modules/app-info.js';
 import { mergeAnkiActivity } from '../src/modules/backup-merge.js';
 import { unionDecks } from '../src/modules/study-today.js';
 import { VISITOR_ID_PATTERN, isNewVisit } from '../src/modules/presence.js';
@@ -39,10 +39,14 @@ const section = accountSection('account', 'Tài khoản', 'tóm tắt', '<p>x</p
 assert.match(section, /<details class="account-section" data-account-section="account" open>/);
 assert.ok(!accountInfoMarkup({ name: '<img>', role: 'member', status: 'active' }).includes('<img>'));
 assert.match(accountInfoMarkup({ name: 'Hoàng Member', role: 'member', status: 'active' }), /Member.*Đang hoạt động/);
-assert.equal(presenceLine({ online: 3, total: 120, visits: 1450 }), 'Đang online 3\nTổng lượt truy cập 1.450');
+assert.equal(presenceLine({ online: 3, total: 120, visits: 1450 }), 'Online 3\nLượt truy cập 1.450');
 
 // Thông tin: bản mới nhất mở sẵn, các bản cũ trong "Xem tất cả"
 const many = [1, 2, 3].map(n => ({ version: `0.0.${4 - n}`, date: '2026-10-20', title: `Bản ${n}`, status: 'released', changes: { added: ['x'] } }));
+// Tên bản: yy.dd.mm.vxx, xx = lượt phát hành trong ngày.
+assert.equal(buildLabel([{ date: '2026-11-22' }, { date: '2026-11-22' }, { date: '2026-11-21' }]), '26.22.11.v02');
+assert.equal(buildLabel([{ date: '2026-11-23' }, { date: '2026-11-22' }]), '26.23.11.v01');
+assert.equal(buildLabel([]), '');
 const info = renderLatestInfo(many);
 assert.match(info.split('version-more')[0], /class="version-item" data-latest open/);
 assert.match(info, /Xem tất cả 3 phiên bản/);
@@ -62,7 +66,7 @@ assert.match(main, /data-account-expand/);
 assert.match(main, /data-account-details\$\{accountExpanded \? '' : ' hidden'\}/, 'bấm dòng tên mới hiện phần chuyển loại / thông tin tài khoản');
 assert.doesNotMatch(main, /accountSection\('account'/, 'không còn ô Tài khoản riêng');
 assert.ok(main.indexOf("accountSection('history'") < main.indexOf("accountSection('info'"), 'thứ tự Lịch sử → Thông tin');
-assert.match(main, /My Home \(\$\{escapeHtml\(formatVersionDate\(CHANGELOG\[0\]\?\.date\)\)\}\)<br><span class=\"presence-lines\" data-presence-line>/, 'Thông tin: dòng My Home rồi hai dòng online / tổng lượt');
+assert.match(main, /My Home \$\{escapeHtml\(buildLabel\(\)\)\}<br><span class=\"presence-lines\" data-presence-line>/, 'Thông tin: dòng My Home rồi hai dòng online / tổng lượt');
 assert.match(main, /canSwitchTypes \? accountTypeSwitcher : accountInfoMarkup\(viewingAccount\)/);
 
 // Đếm online: mã máy ngẫu nhiên, luật chỉ cho ghi giờ máy chủ
