@@ -127,7 +127,7 @@ export async function openLectureRecorder({ lessonKey, title, driveUrl = '' }) {
       <ol class="recorder-marks" data-rec-marks></ol>
       <div class="recorder-saved" data-rec-saved></div>
       ${driveUrl ? `<p class="recorder-drive"><a href="${escapeHtml(driveUrl)}" target="_blank" rel="noopener noreferrer">Mở bản ghi âm trên Drive</a></p>` : ''}
-      <p class="admin-dialog-note">Bấm đôi vào bất kỳ chỗ nào trên màn hình để đánh dấu. Mỗi mốc nghe lại từ 2 phút trước lúc bấm. Bản ghi lưu ngay trên máy này, nhớ tải file về để giữ lâu dài.</p>
+      <p class="admin-dialog-note">Bấm đôi vào bất kỳ chỗ nào trên màn hình để đánh dấu. Vuốt 2 ngón xuống để tắt màn hình (màn hình đen), vuốt 2 ngón lên để mở lại; trên máy tính vuốt 2 ngón trên bàn di chuột hoặc bấm phím ↓ / ↑. Mỗi mốc nghe lại từ 2 phút trước lúc bấm. Bản ghi lưu ngay trên máy này, nhớ tải file về để giữ lâu dài.</p>
     </section>
   </div>
   <div class="recorder-dark" data-rec-darkview hidden>
@@ -135,7 +135,7 @@ export async function openLectureRecorder({ lessonKey, title, driveUrl = '' }) {
     <div class="recorder-lock-date" data-rec-lock-date></div>
     <div class="recorder-lock-time" data-rec-lock-time>00:00</div>
     <label class="recorder-haptic" aria-hidden="true"><input type="checkbox" switch tabindex="-1" data-rec-haptic></label>
-    <div class="recorder-lock-bottom" data-rec-dark-exit><span>Vuốt lên để mở</span><i></i></div>
+    <div class="recorder-lock-bottom" data-rec-dark-exit><span>Vuốt 2 ngón lên để mở</span><i></i></div>
   </div>`;
   document.body.appendChild(root);
   document.body.classList.add('modal-open');
@@ -301,22 +301,45 @@ export async function openLectureRecorder({ lessonKey, title, driveUrl = '' }) {
     ui.lockTime.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     ui.lockDate.textContent = `${WEEKDAYS[d.getDay()]}, ${d.getDate()} tháng ${d.getMonth() + 1}`;
   }
-  let swipeStart = null, holdTimer = 0;
+  let lastTap = { time: 0, x: 0, y: 0 };
+  // Vuốt 2 ngón: xuống = màn hình đen, lên = mở lại.
+  //   Điện thoại: chạm 2 ngón. Mac/laptop: vuốt 2 ngón trên trackpad (sự kiện cuộn, kiểu cuộn tự nhiên của Mac).
+  //   Dự phòng: giữ thanh dưới cùng ~1 giây, hoặc phím ↓ / ↑ (Esc cũng mở lại).
+  const active = () => state === 'recording' || state === 'paused';
+  const SWIPE_PX = 70;
+  let twoFinger = null, holdTimer = 0;
+  const avgY = touches => (touches[0].clientY + touches[1].clientY) / 2;
+  root.addEventListener('touchstart', event => {
+    if (event.touches.length === 2) { twoFinger = { y: avgY(event.touches), done: false }; lastTap.time = 0; }
+    else if (event.touches.length > 2) twoFinger = null;
+  }, { passive: true });
+  root.addEventListener('touchmove', event => {
+    if (!twoFinger || event.touches.length !== 2) return;
+    event.preventDefault(); // vuốt 2 ngón thì không cuộn, không phóng to
+    if (twoFinger.done || !active()) return;
+    const dy = avgY(event.touches) - twoFinger.y;
+    if (dy > SWIPE_PX && ui.darkView.hidden) { twoFinger.done = true; enterDark(); }
+    else if (dy < -SWIPE_PX && !ui.darkView.hidden) { twoFinger.done = true; exitDark(); }
+  }, { passive: false });
+  root.addEventListener('touchend', event => { if (event.touches.length < 2) twoFinger = null; }, { passive: true });
+  const wheel = { sum: 0, at: 0, cooldown: 0 };
+  root.addEventListener('wheel', event => {
+    if (!active() || event.ctrlKey) return;
+    const now = Date.now();
+    const darkOn = !ui.darkView.hidden;
+    // Đang cuộn danh sách trong hộp lên đầu thì để cuộn bình thường, chạm đỉnh rồi vuốt tiếp mới vào màn hình đen.
+    if (!darkOn && event.deltaY < 0 && root.querySelector('.recorder-dialog').scrollTop > 0) { wheel.sum = 0; return; }
+    event.preventDefault();
+    if (now < wheel.cooldown) return;
+    if (now - wheel.at > 250) wheel.sum = 0;
+    wheel.at = now;
+    wheel.sum += event.deltaY;
+    if (!darkOn && wheel.sum < -120) { wheel.sum = 0; wheel.cooldown = now + 900; enterDark(); }
+    else if (darkOn && wheel.sum > 120) { wheel.sum = 0; wheel.cooldown = now + 900; exitDark(); }
+  }, { passive: false });
   const exitBar = $('[data-rec-dark-exit]');
-  ui.darkView.addEventListener('pointerdown', event => {
-    swipeStart = { y: event.clientY, time: Date.now() };
-    if (event.target.closest('[data-rec-dark-exit]')) { exitBar.classList.add('is-holding'); holdTimer = setTimeout(exitDark, 900); }
-  });
-  ui.darkView.addEventListener('pointermove', event => {
-    if (!swipeStart) return;
-    const lift = Math.max(0, swipeStart.y - event.clientY);
-    ui.darkView.style.transform = lift > 20 ? `translateY(${-Math.min(lift, 200) / 3}px)` : '';
-    if (lift > 140) { swipeStart = null; ui.darkView.style.transform = ''; exitDark(); }
-  });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(name => ui.darkView.addEventListener(name, () => {
-    swipeStart = null; ui.darkView.style.transform = '';
-    exitBar.classList.remove('is-holding'); clearTimeout(holdTimer);
-  }));
+  exitBar.addEventListener('pointerdown', () => { exitBar.classList.add('is-holding'); holdTimer = setTimeout(exitDark, 900); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(name => exitBar.addEventListener(name, () => { exitBar.classList.remove('is-holding'); clearTimeout(holdTimer); }));
   function flash() {
     root.classList.remove('is-flash');
     void root.offsetWidth;
@@ -324,9 +347,9 @@ export async function openLectureRecorder({ lessonKey, title, driveUrl = '' }) {
   }
 
   // --- Bấm đôi ở bất kỳ đâu (tự đo, vì dblclick trên điện thoại hay bị phóng to/không bắt) ---
-  let lastTap = { time: 0, x: 0, y: 0 };
   root.addEventListener('pointerdown', event => {
     if (state !== 'recording' && state !== 'paused') return;
+    if (!event.isPrimary) { lastTap.time = 0; return; } // ngón thứ hai của thao tác vuốt 2 ngón
     if (event.target.closest('button, a, audio, input')) { lastTap.time = 0; return; }
     const now = Date.now();
     if (now - lastTap.time < DOUBLE_TAP_MS && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < DOUBLE_TAP_PX) {
@@ -439,7 +462,10 @@ export async function openLectureRecorder({ lessonKey, title, driveUrl = '' }) {
     }
   });
   const onKey = event => {
-    if (event.key === 'Escape' && !ui.darkView.hidden) { exitDark(); event.stopPropagation(); }
+    if (event.key === 'Escape' && !ui.darkView.hidden) { exitDark(); event.stopPropagation(); return; }
+    if (!active() || event.target.closest?.('input, textarea, select')) return;
+    if (event.key === 'ArrowDown' && ui.darkView.hidden) { event.preventDefault(); enterDark(); }
+    else if (event.key === 'ArrowUp' && !ui.darkView.hidden) { event.preventDefault(); exitDark(); }
   };
   document.addEventListener('keydown', onKey, true);
 

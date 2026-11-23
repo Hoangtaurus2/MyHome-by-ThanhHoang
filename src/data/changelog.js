@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.85',
+    date: '2026-11-23',
+    title: 'Ghi âm: vuốt 2 ngón',
+    status: 'production',
+    changes: {
+      improved: [
+        'Ghi âm bài giảng: vuốt 2 ngón xuống để vào màn hình đen, vuốt 2 ngón lên để mở lại (điện thoại và bàn di chuột Mac); máy tính có thêm phím ↓ / ↑. Màn hình khoá ghi "Vuốt 2 ngón lên để mở"; vuốt 2 ngón không bị tính nhầm thành bấm đôi.'
+      ]
+    },
+  },
+  {
     version: '0.5.84',
     date: '2026-11-23',
     title: 'Gọn trang Quản trị: Thống kê chi tiết',
