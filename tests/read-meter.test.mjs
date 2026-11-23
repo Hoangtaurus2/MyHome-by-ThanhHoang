@@ -19,3 +19,19 @@ assert.equal(rows[0].lastMonth, 900);
 assert.equal(estimateMonthCost(rows).usd, 0);
 assert.ok(estimateMonthCost([{ summary: { days: { '2026-11-05': 50000 } } }]).usd > 0);
 console.log('PASS read meter');
+
+// 0.5.84: sắp bảng Thống kê chi tiết
+{
+  const { sortReadRows } = await import('../src/modules/read-usage-view.js');
+  const rows = [
+    { uid: 'u', role: 'user', today: 50, month: 100, lastMonth: 9 },
+    { uid: 'a', role: 'admin', today: 1, month: 900, lastMonth: 0 },
+    { uid: 'm', role: 'member', today: 20, month: 500, lastMonth: 30 },
+    { uid: 'd', role: 'mod', today: 0, month: 10, lastMonth: 0 }
+  ];
+  const ids = key => sortReadRows(rows, key).map(row => row.uid).join('');
+  assert.equal(ids('role'), 'admu');
+  assert.equal(ids('today'), 'umad');
+  assert.equal(ids('month'), 'amud');
+  assert.equal(ids('lastMonth'), 'muad');
+}

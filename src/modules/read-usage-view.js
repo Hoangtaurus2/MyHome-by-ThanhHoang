@@ -53,10 +53,23 @@ export function adminReadsTotals(rows = []) {
   return { today: rows.reduce((sum, row) => sum + shown(row.today), 0), month: rows.reduce((sum, row) => sum + shown(row.month), 0), limit: FREE_READS_PER_DAY };
 }
 
-// Bảng lượt đọc từng tài khoản: gập sẵn (0.5.79), tổng đã nằm trên dòng tổng quan.
-export function adminReadsMarkup(rows, openUid = '') {
-  if (!rows.length) return '';
-  const body = rows.map(row => `<tr data-read-user="${escapeHtml(row.uid)}" class="${row.uid === openUid ? 'is-open' : ''}"><td><strong>${escapeHtml(row.name)}</strong><small>${escapeHtml(row.email)}</small></td><td>${escapeHtml(row.role)}</td><td>${fmt(shown(row.today))}</td><td>${fmt(shown(row.month))}</td><td>${fmt(shown(row.lastMonth))}</td></tr>`
-    + (row.uid === openUid ? `<tr class="read-usage-row-detail"><td colspan="5">${usageDetailMarkup(row.summary)}</td></tr>` : '')).join('');
-  return `<details class="admin-read-details"><summary>Lượt đọc từng tài khoản</summary><div class="read-usage-table-wrap"><table class="read-usage-table"><thead><tr><th>Tài khoản</th><th>Vai trò</th><th>Hôm nay</th><th>Tháng này</th><th>Tháng trước</th></tr></thead><tbody>${body}</tbody></table></div></details>`;
+// Thứ tự vai khi sắp theo cột Vai trò.
+export const ROLE_ORDER = ['admin', 'mod', 'member', 'user'];
+const SORT_COLUMNS = [['role', 'Vai trò'], ['today', 'Hôm nay'], ['month', 'Tháng này'], ['lastMonth', 'Tháng trước']];
+
+// Sắp bảng Thống kê chi tiết: Vai trò admin → mod → member → user; các cột số từ cao xuống thấp.
+export function sortReadRows(rows, key = 'month') {
+  const rank = role => { const index = ROLE_ORDER.indexOf(role); return index < 0 ? ROLE_ORDER.length : index; };
+  const byUsage = (a, b) => (b.month || 0) - (a.month || 0) || (b.today || 0) - (a.today || 0);
+  const compare = key === 'role' ? (a, b) => rank(a.role) - rank(b.role) || byUsage(a, b) : (a, b) => (b[key] || 0) - (a[key] || 0) || byUsage(a, b);
+  return [...rows].sort(compare);
+}
+
+// Bảng Thống kê chi tiết (0.5.84): mỗi tài khoản một hàng; bấm tên mở thêm thông tin + lượt đọc từng ngày ở dưới.
+export function adminReadsMarkup(rows, { openUid = '', sortKey = 'month', detail = () => '' } = {}) {
+  const head = '<th>Tài khoản</th>' + SORT_COLUMNS.map(([key, label]) => `<th${key === sortKey ? ' aria-sort="descending"' : ''}><button type="button" class="read-sort${key === sortKey ? ' is-active' : ''}" data-read-sort="${key}">${label}${key === sortKey ? ' ▾' : ''}</button></th>`).join('');
+  const body = rows.length ? rows.map(row => `<tr data-read-user="${escapeHtml(row.uid)}" class="${row.uid === openUid ? 'is-open' : ''}"><td><strong>${escapeHtml(row.name)}</strong><small>${escapeHtml(row.email)}</small></td><td>${escapeHtml(row.role)}</td><td>${fmt(shown(row.today))}</td><td>${fmt(shown(row.month))}</td><td>${fmt(shown(row.lastMonth))}</td></tr>`
+    + (row.uid === openUid ? `<tr class="read-usage-row-detail"><td colspan="5"><div class="admin-row-detail"><div>${detail(row)}</div><div>${row.summary ? usageDetailMarkup(row.summary) : '<p class="admin-empty">Chưa có lượt đọc.</p>'}</div></div></td></tr>` : '')).join('')
+    : '<tr><td colspan="5" class="admin-empty">Không có tài khoản phù hợp.</td></tr>';
+  return `<div class="read-usage-table-wrap"><table class="read-usage-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }

@@ -1377,3 +1377,15 @@ button.account-heading:hover { background: var(--paper); }
 @media (max-width: 560px) { .recorder-clocks strong { font-size: 24px; } }
 .recorder-actions [hidden] { display: none !important; }
 .recorder-haptic { position: fixed; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+
+/* 0.5.84 Quản trị: chỉ nhãn "Quản trị", bảng Thống kê chi tiết là danh sách tài khoản, bấm tiêu đề cột để sắp. */
+.admin-users > .admin-eyebrow { display: block; margin: 8px 0 14px; }
+.admin-read-details[open] > summary { margin-bottom: 6px; }
+.admin-read-details .admin-filter-bar { grid-template-columns: minmax(0, 1fr) 180px; padding: 6px 0 10px; border-bottom: 0; }
+.read-sort { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: inherit; cursor: pointer; white-space: nowrap; }
+.read-sort:hover, .read-sort.is-active { color: var(--terracotta); }
+.admin-row-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; padding: 6px 0 10px; }
+.admin-row-detail .admin-detail-section { padding: 0; border: 0; }
+.admin-row-actions { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+.admin-row-actions .outline-btn { min-height: 34px; padding-inline: 12px; font-size: 12px; }
+@media (max-width: 640px) { .admin-row-detail { grid-template-columns: 1fr; } .admin-read-details .admin-filter-bar { grid-template-columns: 1fr; } }

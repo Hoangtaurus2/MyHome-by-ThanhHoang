@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.84',
+    date: '2026-11-23',
+    title: 'Gọn trang Quản trị: Thống kê chi tiết',
+    status: 'production',
+    changes: {
+      improved: [
+        'Quản trị: bỏ tiêu đề lớn "Người dùng", chỉ giữ nhãn Quản trị.',
+        'Bảng "Lượt đọc từng tài khoản" đổi thành "Thống kê chi tiết" và là danh sách tài khoản (bỏ khung danh sách + chi tiết cũ). Bấm tên một tài khoản để mở thông tin, giờ học và lượt đọc từng ngày ngay bên dưới.',
+        'Bấm tiêu đề cột để sắp: Vai trò theo thứ tự Admin → Mod → Member → User; Hôm nay, Tháng này, Tháng trước từ cao xuống thấp.'
+      ]
+    },
+  },
+  {
     version: '0.5.83',
     date: '2026-11-23',
     title: 'Ghi âm bài giảng',
