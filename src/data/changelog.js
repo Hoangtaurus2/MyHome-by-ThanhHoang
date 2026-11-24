@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.89',
     date: '2026-11-25',
     title: 'Phím mũi tên trong Phòng học',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Phòng học: phím → giống Space (hiện đáp án / Được), ↓ = Lại, ↑ = Dễ, ← quay lại thẻ vừa chấm để chấm lại (hoàn tác được nhiều lần liên tiếp).'
