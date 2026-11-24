@@ -9,7 +9,6 @@ import { RATINGS, answerItem, buildQueue, countDeck, dateKey as ankiDateKey, isD
 const store = () => import('./anki-store.js');
 import { escapeText, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
 import { attachRichFields, fitTextareas, formatToolbar } from './anki-format.js';
-import { requestLibraryCourse } from './library-link.js';
 import { icon } from '../components/icons.js';
 import { aiButtons, askAi } from './ai-ask.js';
 import { aidDocId, aidFits, aidView, fetchAid, guideBox, guideErrorMessage, translatedParts } from './card-guide.js';
@@ -277,7 +276,7 @@ function treeView(role, now) {
     const expanded = openIds.has(node.id);
     const hasDecks = studyable && (node.deckId || deckIdsUnder(tree, node.id).length);
     const name = hasDecks ? `<button type="button" class="study-deck-open" data-open-node="${node.id}">${escapeText(node.name)}</button>` : `<strong>${escapeText(node.name)}</strong>`;
-    return `<div class="study-deck-row${node.deckId ? ' is-deck' : ''}" style="--deck-level:${node.level}" role="treeitem"${branch ? ` aria-expanded="${expanded}"` : ''}>
+    return `<div class="study-deck-row${node.deckId ? ' is-deck' : ''}${node.id === anki.focusNode ? ' is-focus' : ''}" data-node-row="${node.id}" style="--deck-level:${node.level}" role="treeitem"${branch ? ` aria-expanded="${expanded}"` : ''}>
       <span class="study-deck-name">${branch ? `<button type="button" class="study-tree-toggle" data-tree-toggle="${node.id}" aria-label="${expanded ? 'Thu gọn' : 'Mở'} ${escapeText(node.name)}">${expanded ? '−' : '+'}</button>` : '<span class="study-tree-spacer"></span>'}${name}</span>
       <span class="study-count is-new${node.newCount ? '' : ' is-zero'}">${node.newCount}</span>
       <span class="study-count is-learning${node.learningCount ? '' : ' is-zero'}">${node.learningCount}</span>
@@ -656,7 +655,7 @@ export function mountStudyRoom(root, account) {
     syncAids();
     syncClock();
   };
-  const openNode = nodeId => { anki.nodeId = nodeId; anki.view = 'overview'; anki.message = ''; anki.menu = false; rerender(); window.scrollTo({ top: 0, behavior: 'instant' }); };
+  const openNode = nodeId => { anki.nodeId = nodeId; anki.focusNode = ''; anki.view = 'overview'; anki.message = ''; anki.menu = false; rerender(); window.scrollTo({ top: 0, behavior: 'instant' }); };
   let pendingRequest = null;
   let pendingCard = '';
   try { pendingRequest = sessionStorage.getItem(OPEN_REQUEST_KEY); pendingCard = sessionStorage.getItem(OPEN_CARD_KEY) || ''; sessionStorage.removeItem(OPEN_REQUEST_KEY); sessionStorage.removeItem(OPEN_CARD_KEY); } catch { pendingRequest = null; }
@@ -765,18 +764,22 @@ export function mountStudyRoom(root, account) {
     }
     rerender();
   };
-  // "Biết đủ là hạnh phúc": về Thư viện, mở đúng học phần (và giảng viên) của bộ thẻ vừa học.
-  const openLibraryCourse = () => {
-    const tree = currentTree(role);
-    const meta = anki.index[deckIdsUnder(tree, anki.nodeId)[0]];
-    const course = meta && libraryData.flatMap(semester => semester.courses).find(item => item.id === meta.courseId);
-    const lecturer = meta && tree.find(node => node.id === `lecturer-${meta.courseId}-${meta.lecturerId}`);
-    flush();
-    anki.view = 'tree'; anki.session = null; anki.message = '';
-    if (course) requestLibraryCourse({ subject: course.name, teacher: lecturer?.name || '' });
-    document.querySelector('[data-route="library"]')?.click();
-  };
+  const saveToggles = toggles => { if (!isReadOnlyRole(role)) localStorage.setItem(TREE_STATE_KEY, JSON.stringify(toggles)); else guestToggles = toggles; };
   const backToTree = () => { anki.view = 'tree'; anki.session = null; anki.message = ''; flush(); rerender(); };
+  // "Biết đủ là hạnh phúc": về cây Bộ thẻ, mở sẵn các thư mục chứa bài vừa học, tô sáng và cuộn tới dòng đó (anh dặn 2026-11-25).
+  const backToTreeAtNode = () => {
+    const nodeId = anki.nodeId;
+    const tree = currentTree(role);
+    const defaults = defaultOpenIds(tree);
+    const toggles = { ...treeToggles(role) };
+    for (let id = tree.find(node => node.id === nodeId)?.parentId; id; id = tree.find(node => node.id === id)?.parentId) {
+      if (defaults.includes(id)) delete toggles[id]; else toggles[id] = true;
+    }
+    saveToggles(toggles);
+    anki.focusNode = nodeId;
+    backToTree();
+    root.querySelector(`[data-node-row="${CSS.escape(nodeId)}"]`)?.scrollIntoView({ block: 'center' });
+  };
   // Từ màn Thẻ (hoặc Chúc mừng) lùi một bậc về trang Bộ thẻ, không nhảy thẳng ra Phòng học.
   const backToDeck = () => { anki.view = 'overview'; anki.session = null; anki.message = ''; flush(); rerender(); window.scrollTo({ top: 0, behavior: 'instant' }); };
 
@@ -961,8 +964,7 @@ export function mountStudyRoom(root, account) {
       // Trở về đúng mặc định thì bỏ ghi nhớ.
       if (defaultOpenIds(tree).includes(id) === open) delete toggles[id];
       else toggles[id] = open;
-      if (!isReadOnlyRole(role)) localStorage.setItem(TREE_STATE_KEY, JSON.stringify(toggles));
-      else guestToggles = toggles;
+      saveToggles(toggles);
       rerender();
       return;
     }
@@ -974,7 +976,7 @@ export function mountStudyRoom(root, account) {
     if (target.closest('[data-deck-overview-open]')) return showOverview();
     if (target.closest('[data-study-start]')) return startSession();
     if (target.closest('[data-study-again]')) return startSession(true);
-    if (target.closest('[data-study-library]')) return openLibraryCourse();
+    if (target.closest('[data-study-library]')) return backToTreeAtNode();
     if (target.closest('[data-card-edit]')) { anki.session.current.guide = null; Object.assign(anki.session, { editing: true, editError: '', notice: '' }); rerender(); root.querySelector('[data-card-form] textarea, [data-card-form] input')?.focus(); return; }
     if (target.closest('[data-card-cancel]')) { Object.assign(anki.session, { editing: false, editError: '' }); rerender(); return; }
     if (target.closest('[data-card-save]')) return saveCardEdit();

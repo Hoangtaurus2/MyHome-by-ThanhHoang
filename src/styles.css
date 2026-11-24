@@ -486,7 +486,7 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
 .study-deck-header { min-height: 58px; padding: 0 18px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; text-align: right; }
 .study-deck-header strong { color: var(--ink); font-family: var(--serif); font-size: 20px; font-weight: 400; text-align: left; }
 .study-deck-row { min-height: 48px; padding: 6px 18px; border-radius: 12px; }
-.study-deck-row:hover { background: var(--paper-2); }
+.study-deck-row:hover, .study-deck-row.is-focus { background: var(--paper-2); }
 .study-deck-name { min-width: 0; padding-left: calc(var(--deck-level) * 22px); display: flex; align-items: center; gap: 7px; }
 .study-deck-name strong { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
 .study-tree-toggle, .study-tree-spacer { width: 24px; height: 24px; flex: 0 0 24px; display: grid; place-items: center; }
