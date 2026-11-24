@@ -203,7 +203,9 @@ export async function loadProgress(uid, group) {
 // Chỉ ghi các câu vừa học (gộp vào bản đang có).
 export async function saveProgress(uid, group, changes) {
   if (!Object.keys(changes).length) return;
-  await setDoc(doc(db, 'users', uid, 'ankiProgress', group), { decks: changes, updatedAt: serverTimestamp() }, { merge: true });
+  // null = thẻ trở về Mới (hoàn tác lần chấm đầu tiên): xoá khỏi tiến độ.
+  const decks = Object.fromEntries(Object.entries(changes).map(([slug, items]) => [slug, Object.fromEntries(Object.entries(items).map(([id, state]) => [id, state === null ? deleteField() : state]))]));
+  await setDoc(doc(db, 'users', uid, 'ankiProgress', group), { decks, updatedAt: serverTimestamp() }, { merge: true });
 }
 
 // Học lại từ đầu: xoá tiến độ của các bộ thẻ (slug) trong một nhóm, mọi thẻ trở về Mới.

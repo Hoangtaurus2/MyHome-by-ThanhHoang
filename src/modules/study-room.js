@@ -364,7 +364,7 @@ function overviewView(role, now) {
 
 function ratingButtons(state, suggested = 0) {
   const labels = previewIntervals(state, Date.now());
-  return `<div class="study-ratings" role="group" aria-label="Đánh giá">${RATINGS.map(rating => `<button type="button" class="study-rating is-${rating.key}${suggested === rating.value ? ' is-suggested' : ''}" data-study-rate="${rating.value}" aria-label="${rating.label}: ôn lại sau ${labels[rating.value]}" data-tip="Ôn lại sau ${labels[rating.value]}"><span class="study-rating-main"><kbd>${rating.value}</kbd><span>${rating.label}</span></span></button>`).join('')}</div>`;
+  return `<div class="study-ratings" role="group" aria-label="Đánh giá">${RATINGS.map(rating => `<button type="button" class="study-rating is-${rating.key}${suggested === rating.value ? ' is-suggested' : ''}" data-study-rate="${rating.value}" aria-label="${rating.label}: ôn lại sau ${labels[rating.value]}" data-tip="Ôn lại sau ${labels[rating.value]}"><span class="study-rating-main"><span>${rating.label}</span></span></button>`).join('')}</div>`;
 }
 
 function sessionCounts(session) {
@@ -423,7 +423,7 @@ function cardView() {
     ? `<p class="study-hint">${session.editError ? escapeText(session.editError) : canEditAnki(session.role) ? 'Sửa xong bấm Lưu: thẻ đổi cho mọi người học.' : 'Bản sửa chỉ dùng cho anh; Admin hoặc Mod đồng ý thì mọi Member mới thấy.'}</p>`
     : revealed
     ? ratingButtons(state, suggested)
-    : card.type === 'mcq' ? '<button type="button" class="primary-btn study-show" data-study-reveal>Hiện đáp án đúng <kbd>Space</kbd></button>' : '<button type="button" class="primary-btn study-show" data-study-reveal>Hiện đáp án <kbd>Space</kbd></button>';
+    : card.type === 'mcq' ? '<button type="button" class="primary-btn study-show" data-study-reveal>Hiện đáp án đúng</button>' : '<button type="button" class="primary-btn study-show" data-study-reveal>Hiện đáp án</button>';
   return `<section class="study-card-screen${editing ? ' is-editing' : ''}" aria-live="polite">
     <div class="study-card-bar"><button type="button" class="study-back" data-study-deck>← Bộ thẻ</button><span class="study-card-counts">${countsLine(sessionCounts(session), stateKind(state))}</span>${editing
       ? `<span class="study-edit-actions"><button type="button" class="text-btn" data-card-cancel>Huỷ</button><button type="button" class="primary-btn" data-card-save>${canEditAnki(session.role) ? 'Lưu' : 'Lưu và báo admin'}</button></span>`
@@ -551,11 +551,14 @@ function answer(rating) {
   if (!current?.revealed) return;
   const now = Date.now();
   // Học lại từ đầu (cram): không đổi lịch ôn, chỉ cộng lượt học; bấm Lại thì thẻ quay lại cuối hàng.
-  const next = session.cram ? null : answerItem(progressForDeck(current.deckId)[current.itemId], rating, now);
-  if (next) rememberChange(current.deckId, current.itemId, next);
-  else if (rating === 1) session.queue.main.push({ deckId: current.deckId, itemId: current.itemId });
+  const prev = progressForDeck(current.deckId)[current.itemId];
   const today = ankiDateKey(now);
   const spent = Math.min(60, Math.max(1, Math.round((now - current.shownAt) / 1000)));
+  // ← quay lại: nhớ trạng thái trước lần chấm (tối đa 20 lần gần nhất trong lượt học).
+  session.undo = [...(session.undo || []).slice(-19), { current, prev, queue: { main: [...session.queue.main], learning: [...session.queue.learning] }, answered: session.answered, today, spent }];
+  const next = session.cram ? null : answerItem(prev, rating, now);
+  if (next) rememberChange(current.deckId, current.itemId, next);
+  else if (rating === 1) session.queue.main.push({ deckId: current.deckId, itemId: current.itemId });
   const entry = anki.pendingActivity[today] || { cards: 0, seconds: 0 };
   anki.pendingActivity[today] = { cards: entry.cards + 1, seconds: entry.seconds + spent, decks: unionDecks(entry.decks, [current.deckId]) };
   session.answered += 1;
@@ -568,6 +571,43 @@ function answer(rating) {
   if (next && isDueLearning(next, now, Infinity)) session.queue.learning.push({ deckId: current.deckId, itemId: current.itemId });
   if (anki.sinceFlush >= FLUSH_EVERY) flush();
   if (!presentNext()) { anki.view = 'done'; recordCompletion(); flush(); }
+}
+
+// Phím ←: quay lại thẻ vừa chấm, trả tiến độ và hàng đợi về như trước, thẻ hiện lại mặt hỏi để chấm lại.
+function undoAnswer() {
+  const session = anki.session;
+  const last = session?.undo?.pop();
+  if (!last) return false;
+  const { current, prev } = last;
+  if (!session.cram) {
+    if (prev) rememberChange(current.deckId, current.itemId, prev);
+    else forgetChange(current.deckId, current.itemId);
+  }
+  session.queue.main = last.queue.main;
+  session.queue.learning = last.queue.learning;
+  session.answered = last.answered;
+  if (anki.sinceFlush > 0) anki.sinceFlush -= 1;
+  const entry = anki.pendingActivity[last.today];
+  if (entry?.cards > 0) anki.pendingActivity[last.today] = { ...entry, cards: entry.cards - 1, seconds: Math.max(0, entry.seconds - last.spent) };
+  stopSpeaking();
+  anki.speaking = false;
+  anki.showTranslate = false;
+  anki.showGuide = false;
+  session.notice = '';
+  session.current = { ...current, revealed: false, chosen: -1, shownAt: Date.now() };
+  return true;
+}
+
+// Thẻ đang Mới mà bị chấm rồi hoàn tác: xoá tiến độ vừa ghi (null = xoá trên máy chủ).
+function forgetChange(deckId, itemId) {
+  const meta = anki.index[deckId];
+  if (!meta) return;
+  const group = progressGroupFor(meta.courseId, meta.lecturerId);
+  const saved = { ...(anki.progress[group]?.[meta.slug] || {}) };
+  delete saved[itemId];
+  anki.progress[group] = { ...(anki.progress[group] || {}), [meta.slug]: saved };
+  anki.pending[group] = anki.pending[group] || {};
+  anki.pending[group][meta.slug] = { ...(anki.pending[group][meta.slug] || {}), [itemId]: null };
 }
 
 // Học xong cả bộ (không còn thẻ chờ ôn lại trong lượt): cộng 1 lần cho mục đang mở, lưu theo tài khoản.
@@ -975,7 +1015,9 @@ export function mountStudyRoom(root, account) {
     if (event.target.closest?.('input, textarea, select') || event.metaKey || event.ctrlKey || event.altKey) return;
     if (anki.session.editing) return;
     const current = anki.session.current;
-    const key = event.key.toLowerCase();
+    // Mũi tên: → = Space, ↓ = Lại (1), ↑ = Dễ (4), ← = quay lại thẻ vừa chấm.
+    const key = { arrowright: ' ', arrowdown: '1', arrowup: '4' }[event.key.toLowerCase()] ?? event.key.toLowerCase();
+    if (key === 'arrowleft') { event.preventDefault(); if (undoAnswer()) rerender(); return; }
     if (!current.revealed) {
       if (key === ' ' || key === 'enter') { event.preventDefault(); reveal(); }
       return;

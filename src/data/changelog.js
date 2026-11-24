@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.89',
+    date: '2026-11-25',
+    title: 'Phím mũi tên trong Phòng học',
+    status: 'local',
+    changes: {
+      added: [
+        'Phòng học: phím → giống Space (hiện đáp án / Được), ↓ = Lại, ↑ = Dễ, ← quay lại thẻ vừa chấm để chấm lại (hoàn tác được nhiều lần liên tiếp).'
+      ],
+      improved: [
+        'Nút Lại/Khó/Được/Dễ và nút Hiện đáp án không còn in số phím 1–4 và chữ Space; các phím này vẫn dùng được như cũ.'
+      ]
+    },
+  },
+  {
     version: '0.5.88',
     date: '2026-11-24',
     title: 'Thanh đầu trang trên điện thoại',
