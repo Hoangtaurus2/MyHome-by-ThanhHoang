@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.90',
     date: '2026-11-25',
     title: 'Biết đủ là hạnh phúc về lại cây Bộ thẻ',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Phòng học: học xong bấm "Biết đủ là hạnh phúc" thì về lại cây Bộ thẻ (không sang Thư viện nữa), các thư mục chứa bài vừa học tự mở ra, dòng bài đó được tô sáng và cuộn tới giữa màn hình.'
