@@ -479,6 +479,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Quà (users/{uid}/gifts/current): Admin đọc gộp mọi tài khoản để hiện cạnh tên trong Quản trị.
+    match /{path=**}/gifts/{giftId} {
+      allow read: if isAdmin();
+    }
+
     match /{document=**} { allow read, write: if false; }
   }
 }

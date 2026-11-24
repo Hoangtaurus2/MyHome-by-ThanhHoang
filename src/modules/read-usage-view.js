@@ -1,3 +1,4 @@
+import { icon } from '../components/icons.js';
 // Giao diện lượt đọc Firebase: số nhỏ cạnh nút Tài khoản, chi tiết trong menu Tài khoản, bảng Theo dõi ở trang Quản trị.
 import { escapeHtml } from './access-policy.js';
 import { FREE_READS_PER_DAY, READ_EVENT, USD_PER_100K_READS, monthKey, ownUsage, ownUsageUid, shown, summarizeUsage } from './read-meter.js';
@@ -66,10 +67,13 @@ export function sortReadRows(rows, key = 'month') {
 }
 
 // Bảng Thống kê chi tiết (0.5.84): mỗi tài khoản một hàng; bấm tên mở thêm thông tin + lượt đọc từng ngày ở dưới.
+// Cột Quà (0.5.87): cells = giftCells(...) từ study-fire.js; mỗi ô là nút, bấm = tặng thêm 1 ngày (admin-users.js).
+// Cục tẩy cuối hàng: thu hết quà của tài khoản (chỉ hiện khi đang có quà, vẫn giữ chỗ để thẳng hàng).
+const giftCellsMarkup = (uid, cells = []) => cells.length ? `<div class="admin-gift-cells">${cells.map(cell => `<button type="button" class="admin-gift-cell${cell.left ? ' is-on' : ''}" data-admin-gift="${escapeHtml(cell.key)}" data-uid="${escapeHtml(uid)}" title="${escapeHtml(cell.title)}" aria-label="${escapeHtml(cell.title)}"><span aria-hidden="true">${cell.emoji}</span>${cell.left ? `<b>${cell.left}</b>` : ''}</button>`).join('')}${cells.some(cell => cell.left) ? `<button type="button" class="admin-gift-erase" data-admin-gift-clear data-uid="${escapeHtml(uid)}" title="Thu hết quà" aria-label="Thu hết quà">${icon('eraser', 16)}</button>` : '<span class="admin-gift-erase" aria-hidden="true"></span>'}</div>` : '';
 export function adminReadsMarkup(rows, { openUid = '', sortKey = 'month', detail = () => '' } = {}) {
-  const head = '<th>Tài khoản</th>' + SORT_COLUMNS.map(([key, label]) => `<th${key === sortKey ? ' aria-sort="descending"' : ''}><button type="button" class="read-sort${key === sortKey ? ' is-active' : ''}" data-read-sort="${key}">${label}${key === sortKey ? ' ▾' : ''}</button></th>`).join('');
-  const body = rows.length ? rows.map(row => `<tr data-read-user="${escapeHtml(row.uid)}" class="${row.uid === openUid ? 'is-open' : ''}"><td><strong>${escapeHtml(row.name)}</strong><small>${escapeHtml(row.email)}</small></td><td>${escapeHtml(row.role)}</td><td>${fmt(shown(row.today))}</td><td>${fmt(shown(row.month))}</td><td>${fmt(shown(row.lastMonth))}</td></tr>`
-    + (row.uid === openUid ? `<tr class="read-usage-row-detail"><td colspan="5"><div class="admin-row-detail"><div>${detail(row)}</div><div>${row.summary ? usageDetailMarkup(row.summary) : '<p class="admin-empty">Chưa có lượt đọc.</p>'}</div></div></td></tr>` : '')).join('')
-    : '<tr><td colspan="5" class="admin-empty">Không có tài khoản phù hợp.</td></tr>';
+  const head = '<th>Tài khoản</th><th>Quà</th>' + SORT_COLUMNS.map(([key, label]) => `<th${key === sortKey ? ' aria-sort="descending"' : ''}><button type="button" class="read-sort${key === sortKey ? ' is-active' : ''}" data-read-sort="${key}">${label}${key === sortKey ? ' ▾' : ''}</button></th>`).join('');
+  const body = rows.length ? rows.map(row => `<tr data-read-user="${escapeHtml(row.uid)}" class="${row.uid === openUid ? 'is-open' : ''}"><td><strong>${escapeHtml(row.name)}</strong><small>${escapeHtml(row.email)}</small></td><td>${giftCellsMarkup(row.uid, row.gifts)}</td><td>${escapeHtml(row.role)}</td><td>${fmt(shown(row.today))}</td><td>${fmt(shown(row.month))}</td><td>${fmt(shown(row.lastMonth))}</td></tr>`
+    + (row.uid === openUid ? `<tr class="read-usage-row-detail"><td colspan="6"><div class="admin-row-detail"><div>${detail(row)}</div><div>${row.summary ? usageDetailMarkup(row.summary) : '<p class="admin-empty">Chưa có lượt đọc.</p>'}</div></div></td></tr>` : '')).join('')
+    : '<tr><td colspan="6" class="admin-empty">Không có tài khoản phù hợp.</td></tr>';
   return `<div class="read-usage-table-wrap"><table class="read-usage-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }

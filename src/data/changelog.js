@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.87',
+    date: '2026-11-24',
+    title: 'Năm mức quà, cột Quà trong Quản trị',
+    status: 'production',
+    changes: {
+      improved: [
+        'Quà có 5 mức theo thứ tự nút trên thanh đầu trang: 🐝 Chăm chỉ +100 (Phòng khách), 🦉 Cú đêm +200 (Thư viện), 📚 Mọt sách +300 (Phòng học, trước gọi là Chồng sách), 🎓 Học bá +400 (Tra cứu), 🥇 Quán quân +500 (Tài khoản). Emoji nằm sát góc chữ trên nút.',
+        'Quản trị: thêm cột Quà với 5 icon mờ thẳng hàng cho mỗi User/Member. Bấm vào icon là tặng 1 ngày: icon sáng lên kèm số 1, bấm nữa đếm lên 2, 3… (số ngày còn lại tính cả hôm nay). Bấm vào tên vẫn mở phần cài đặt tài khoản.',
+        'Quản trị: bỏ nút Chỉnh sửa; bấm thẳng vào Vai trò, Trạng thái hay Chức danh trong phần chi tiết để chọn giá trị mới (đổi vai trò, trạng thái vẫn hỏi xác nhận). Bỏ hẳn mục Quà trong phần chi tiết (tặng quà ngay ở cột Quà).',
+        'Cột Quà có cục tẩy ở cuối hàng (chỉ hiện khi tài khoản đang có quà): bấm vào là thu hết quà của tài khoản đó.'
+      ]
+    },
+  },
+  {
     version: '0.5.86',
     date: '2026-11-24',
     title: 'Giữ lửa',

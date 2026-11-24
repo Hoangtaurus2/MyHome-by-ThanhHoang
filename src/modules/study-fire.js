@@ -5,7 +5,7 @@
 //   - Hiện 🔥 kèm số ngày ở chỗ số token cạnh nút Tài khoản cho User và Member; Mod, Admin không có lửa (vẫn thấy token).
 //   - Lửa chỉ để tăng giới hạn thẻ, không liên quan việc lên Member.
 //   - Quà Admin tặng theo ngày: 🐝 Chăm chỉ +100 thẻ/ngày (ong bay ở Phòng học), 🦉 Cú đêm +200 thẻ/ngày (cú ở Thư viện), xem critters.js.
-//     users/{uid}/gifts/current { bee, owl, books: 'YYYY-MM-DD' } = ngày cuối còn quà; chỉ Admin ghi được (firestore.rules).
+//     users/{uid}/gifts/current { bee, owl, books, grad, gold: 'YYYY-MM-DD' } = ngày cuối còn quà; chỉ Admin ghi được (firestore.rules).
 // Lưu: users/{uid}/ankiStats/fire { fire, day } = lửa đầu ngày `day`. Mỗi ngày ghi tối đa 1 lần (khi sang ngày mới),
 // các ngày ở giữa tính lại từ lịch học users/{uid}/ankiActivity/{năm} (số thẻ days.{ngày}.cards, giờ ngồi học days.{ngày}.room).
 import { dayOf, studySeconds, withLocalTime } from './study-time.js';
@@ -20,12 +20,18 @@ export const STEP_CARDS = 20;
 export const GIFTS = {
   bee: { emoji: '🐝', name: 'Chăm chỉ', bonus: 100 },
   owl: { emoji: '🦉', name: 'Cú đêm', bonus: 200 },
-  books: { emoji: '📚', name: 'Chồng sách', bonus: 300 }
+  books: { emoji: '📚', name: 'Mọt sách', bonus: 300 },
+  grad: { emoji: '🎓', name: 'Học bá', bonus: 400 },
+  gold: { emoji: '🥇', name: 'Quán quân', bonus: 500 }
 };
 export const GIFT_KEYS = Object.keys(GIFTS);
 const isDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 // Quà còn hạn hôm nay: [{ key, emoji, name, bonus, until }].
 export const activeGifts = (gifts, today) => GIFT_KEYS.filter(key => isDay(gifts?.[key]) && gifts[key] >= today).map(key => ({ key, ...GIFTS[key], until: gifts[key] }));
+// Số ngày quà còn lại, tính cả hôm nay (hết hôm nay = 1).
+export const giftDaysLeft = (until, today) => { const ms = day => { const [y, m, d] = day.split('-').map(Number); return Date.UTC(y, m - 1, d); }; return Math.max(0, Math.round((ms(until) - ms(today)) / 86400000) + 1); };
+// Ô quà ở cột Quà của Quản trị: đủ 5 ô theo thứ tự GIFT_KEYS. Không có quà thì ô mờ (left 0), có quà thì sáng kèm số ngày còn lại (tính cả hôm nay).
+export const giftCells = (gifts, today) => { const active = Object.fromEntries(activeGifts(gifts, today).map(gift => [gift.key, gift])); return GIFT_KEYS.map(key => { const gift = active[key]; const left = gift ? giftDaysLeft(gift.until, today) : 0; return { key, emoji: GIFTS[key].emoji, left, title: left ? `${GIFTS[key].name} +${GIFTS[key].bonus}, còn ${left} ngày · bấm để thêm 1 ngày` : `Tặng ${GIFTS[key].name} +${GIFTS[key].bonus} · bấm để tặng 1 ngày` }; }); };
 export const giftBonus = (gifts, today) => activeGifts(gifts, today).reduce((sum, gift) => sum + gift.bonus, 0);
 // Tặng thêm `days` ngày: đang còn quà thì nối tiếp sau ngày cuối, hết rồi thì tính từ hôm nay (tặng 2 ngày = hôm nay + mai).
 export function giftUntil(current, today, days) {

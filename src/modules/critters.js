@@ -1,12 +1,12 @@
 // Quà Admin tặng (0.5.86): còn hạn thì gắn emoji lên nút trên thanh đầu trang, đứng yên
 // (anh Hoàng chốt 2026-11-24: bỏ hoạt ảnh bay, dùng emoji mặc định ở góc nút).
-//   - 🐝 Chăm chỉ: góc trên phải nút Thư viện.
-//   - 🦉 Cú đêm: góc trên phải nút Phòng học.
-//   - 📚 Chồng sách: góc trên phải nút Tra cứu.
+//   🐝 Chăm chỉ › Phòng khách, 🦉 Cú đêm › Thư viện, 📚 Mọt sách › Phòng học, 🎓 Học bá › Tra cứu, 🥇 Quán quân › Tài khoản.
+//   Emoji gắn vào góc trên phải của chữ trên nút (sát chữ).
 //   Bấm vào emoji thì hiện khung nhỏ: tên quà, số thẻ cộng thêm, hạn (không chuyển trang). Bấm lần nữa hoặc ra ngoài thì đóng.
 import { currentFire, FIRE_EVENT, GIFTS } from './study-fire.js';
 
-const KINDS = { bee: { route: 'library' }, owl: { route: 'study-room' }, books: { button: '[data-vault-search]' } };
+// Thứ tự quà theo thứ tự nút trái → phải (anh chốt 2026-11-24).
+const KINDS = { bee: { route: 'living-room' }, owl: { route: 'library' }, books: { route: 'study-room' }, grad: { button: '[data-vault-search]' }, gold: { button: '[data-account-toggle]' } };
 const shortDay = day => { const [, m, d] = String(day || '').split('-'); return d ? `${d}/${m}` : ''; };
 export const giftValueText = gift => `${GIFTS[gift.key].emoji} ${GIFTS[gift.key].name}: +${GIFTS[gift.key].bonus} thẻ/ngày${gift.until ? ` · đến hết ${shortDay(gift.until)}` : ''}`;
 
@@ -31,7 +31,8 @@ export function syncCritters(on = enabled) {
   for (const [kind, cfg] of Object.entries(KINDS)) {
     const button = document.querySelector(`.app-header nav ${cfg.button || `[data-route="${cfg.route}"]`}`);
     if (!button) continue;
-    let badge = button.querySelector(`.nav-gift.is-${kind}`);
+    const label = button.querySelector(':scope > span') || button;
+    let badge = label.querySelector(`.nav-gift.is-${kind}`);
     if (wanted.includes(kind)) {
       if (!badge) {
         badge = document.createElement('span');
@@ -40,7 +41,7 @@ export function syncCritters(on = enabled) {
         badge.setAttribute('aria-label', `Quà ${GIFTS[kind].name}`);
         badge.innerHTML = `<span class="nav-gift-icon">${GIFTS[kind].emoji}</span><span class="nav-gift-tip"></span>`;
         badge.addEventListener('click', onBadgeClick);
-        button.appendChild(badge);
+        label.appendChild(badge);
       }
       badge.querySelector('.nav-gift-tip').textContent = giftValueText(gifts.find(gift => gift.key === kind) || { key: kind });
     } else badge?.remove();
