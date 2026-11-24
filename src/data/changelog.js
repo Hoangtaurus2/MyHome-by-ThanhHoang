@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.88',
+    date: '2026-11-24',
+    title: 'Thanh đầu trang trên điện thoại',
+    status: 'production',
+    changes: {
+      fixed: [
+        'Điện thoại: đốm lửa 🔥 không còn rớt xuống dòng dưới, nằm cùng hàng với 5 nút; emoji quà gắn gọn ở góc biểu tượng từng nút, chữ nút không bị chồng lên nhau trên máy nhỏ.'
+      ]
+    },
+  },
+  {
     version: '0.5.87',
     date: '2026-11-24',
     title: 'Năm mức quà, cột Quà trong Quản trị',
