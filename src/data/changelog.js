@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.86',
+    date: '2026-11-24',
+    title: 'Giữ lửa',
+    status: 'production',
+    changes: {
+      added: [
+        'Giữ lửa 🔥: ngày nào học hoặc ôn ít nhất 20 thẻ và ngồi học ít nhất 5 phút thì lửa +1, ngày không đạt thì lửa −1; về 0 là tắt. Mọi người bắt đầu từ 0 ngày 24/11/2026.',
+        'User học được 100 + 20 × (lửa − 1) thẻ mỗi ngày (lửa 0 hoặc 1 là 100, lửa 2 là 120, lửa 30 là 680), không có trần.',
+        'User và Member thấy 🔥 kèm số ngày ở chỗ số token cạnh nút Tài khoản; Mod và Admin vẫn thấy token. Token vẫn đếm để Admin xem ở Quản trị.',
+        'Quà Admin tặng theo ngày trong Quản trị (bấm vào tài khoản › Quà): 🐝 Chăm chỉ +100 thẻ/ngày, 🦉 Cú đêm +200 thẻ/ngày, 📚 Chồng sách +300 thẻ/ngày; mỗi lần bấm nút quà tặng thêm 1 ngày (bấm 2 lần là hôm nay và mai), đang còn quà thì nối tiếp. Còn hạn thì 🐝 gắn ở góc nút Thư viện, 🦉 gắn ở góc nút Phòng học, 📚 gắn ở góc nút Tra cứu; bấm vào emoji thì hiện giá trị quà và hạn. Chỉ Admin tặng được (rules).'
+      ]
+    },
+  },
+  {
     version: '0.5.85',
     date: '2026-11-23',
     title: 'Ghi âm: vuốt 2 ngón',

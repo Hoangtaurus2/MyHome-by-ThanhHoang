@@ -9,6 +9,8 @@ import { accountInfoMarkup, accountSection, presenceLine, studyHistoryMarkup, to
 import { loadPresenceCounts, startPresence } from './modules/presence.js';
 import { studyActivityFor } from './modules/study-today.js';
 import { withLocalTime } from './modules/study-time.js';
+import { ensureFire, showsFire } from './modules/study-fire.js';
+import { syncCritters } from './modules/critters.js';
 import {
   endSession,
   getRootAccount,
@@ -142,7 +144,7 @@ function renderApp() {
   // Thanh đầu trang chỉ còn 4 tab, luôn nằm trên cùng (cả máy tính lẫn điện thoại); tab Tài khoản mở cài đặt tài khoản.
   const accountTab = guestVisit
     ? `<button type="button" data-guest-login>${icon('user', 19)}<span>Đăng nhập</span></button>`
-    : `<button type="button" data-account-toggle aria-label="Tài khoản ${safeName}" aria-expanded="false">${icon('user', 19)}<span>Tài khoản</span></button>${account && !guestSession ? '<span class="read-meter" data-read-meter title="Token hôm nay" hidden></span>' : ''}`;
+    : `<button type="button" data-account-toggle aria-label="Tài khoản ${safeName}" aria-expanded="false">${icon('user', 19)}<span>Tài khoản</span></button>${account && !guestSession ? (showsFire(role) ? '<span class="study-fire-slot" data-study-fire hidden></span>' : '<span class="read-meter" data-read-meter title="Token hôm nay" hidden></span>') : ''}`;
   // Mở menu chỉ thấy tên + loại tài khoản; bấm vào đó mới hiện 3 mục Tài khoản · Lịch sử · Thông tin.
   const hasHistory = Boolean(account && !guestSession && account.uid);
   historyUid = hasHistory ? account.uid : '';
@@ -159,6 +161,8 @@ function renderApp() {
   </header><main id="page-root"></main>`;
   watchOwnUsage(account && !guestSession ? account.uid : '');
   updateReadMeter();
+  // Giữ lửa (User, Member): 🔥 kèm số ngày ở chỗ số token. Token vẫn đếm ngầm cho Admin xem ở Quản trị.
+  if (account && !guestSession && showsFire(role)) ensureFire(account.uid, role);
   const pageRoot = document.querySelector('#page-root');
   const navigate = async (routeKey, updateHash = true) => {
     const key = routes[routeKey] ? routeKey : 'living-room'; const route = routes[key];
@@ -177,6 +181,8 @@ function renderApp() {
     pageRoot.innerHTML = route.render(viewingAccount);
     const cleanup = route.mount(pageRoot, viewingAccount); if (typeof cleanup === 'function') activeRouteCleanup = cleanup;
     if (updateHash) history.replaceState(null, '', `#${key}`); window.scrollTo({ top: 0, behavior: 'instant' });
+    // Quà còn hạn: 🐝 bay quanh nút Phòng học, 🦉 quanh nút Thư viện.
+    syncCritters(Boolean(account && !guestSession && showsFire(role)));
   };
   document.querySelectorAll('[data-route]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.route)));
   window.onhashchange = () => navigate(location.hash.slice(1), false);

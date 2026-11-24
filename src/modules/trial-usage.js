@@ -1,14 +1,17 @@
 // Hạn mức của User, tính theo ngày (sang ngày mới tính lại), mỗi thứ chỉ tính một lần:
-//   cards  — số thẻ Anki học trong ngày                       → users/{uid}/trialUsage/cards-YYYY-MM-DD { cards: [...] }
+//   cards  — số thẻ Anki học trong ngày (0.5.86: 100 + 20 × (lửa − 1), xem study-fire.js)                      → users/{uid}/trialUsage/cards-YYYY-MM-DD { cards: [...] }
 //   search — số kết quả Tra cứu bấm vào xem trong ngày         → users/{uid}/trialUsage/search-YYYY-MM-DD { search: [...] }
 //   ai     — số lần hỏi AI (mỗi thẻ + mỗi AI) trong ngày       → users/{uid}/trialUsage/ai-YYYY-MM-DD { ai: [...] }
 //   Không có tài khoản thì lưu trong trình duyệt.
 //   Guest không dùng hạn mức này (bị chặn riêng); Member, Mod, Admin không giới hạn. Xem docs/PHAN-QUYEN.md.
-export const TRIAL_LIMITS = { user: { cards: 200, search: 10, ai: 10 } };
+import { BASE_CARDS, currentCardLimit } from './study-fire.js';
+
+export const TRIAL_LIMITS = { user: { cards: BASE_CARDS, search: 10, ai: 10 } };
 export const TRIAL_KINDS = ['cards', 'search', 'ai'];
 const LOCAL_KEY = 'myhome-trial-usage';
 
-export const trialLimit = (role, kind) => TRIAL_LIMITS[role]?.[kind] ?? Infinity;
+// Thẻ của User tăng theo lửa (giữ lửa mỗi ngày); các hạn mức khác cố định.
+export const trialLimit = (role, kind) => (role === 'user' && kind === 'cards' ? currentCardLimit() : TRIAL_LIMITS[role]?.[kind] ?? Infinity);
 export const isTrialRole = role => Boolean(TRIAL_LIMITS[role]);
 // Đã dùng rồi thì luôn được dùng lại; chưa thì còn lượt mới được.
 export const trialAllows = (used = [], key, limit) => used.includes(key) || used.length < limit;
@@ -17,11 +20,13 @@ export const trialRemaining = (used = [], limit) => Math.max(0, limit - used.len
 const KIND_TEXT = { cards: ['học', 'thẻ'], search: ['xem', 'kết quả tra cứu'], ai: ['hỏi AI', 'lần'] };
 export function trialLimitMessage(role, kind) {
   const [verb, unit] = KIND_TEXT[kind] || ['dùng', 'lượt'];
+  if (kind === 'cards') return `Hôm nay User học được ${trialLimit(role, kind)} thẻ, đã hết. Giữ lửa mỗi ngày để học được nhiều hơn, hoặc lên Member để không giới hạn.`;
   return `User ${verb} được ${trialLimit(role, kind)} ${unit} mỗi ngày, hôm nay đã hết. Mai dùng tiếp, hoặc lên Member để không giới hạn.`;
 }
 export function trialStartMessage(role, kind, used = []) {
   const [verb, unit] = KIND_TEXT[kind] || ['dùng', 'lượt'];
   const limit = trialLimit(role, kind);
+  if (kind === 'cards') return `Hôm nay User học được ${limit} thẻ (giữ lửa để tăng). Còn ${trialRemaining(used, limit)}/${limit}.`;
   return `Tài khoản User ${verb} được ${limit} ${unit} mỗi ngày. Hôm nay còn ${trialRemaining(used, limit)}/${limit}.`;
 }
 

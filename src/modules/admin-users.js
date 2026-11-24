@@ -9,7 +9,8 @@ import {
   TITLE_OPTIONS
 } from './access-policy.js';
 import { formatDuration } from './account-menu.js';
-import { studyTotals } from './study-time.js';
+import { dayOf, studyTotals } from './study-time.js';
+import { GIFTS, GIFT_KEYS, activeGifts, giftUntil } from './study-fire.js';
 import { adminReadsMarkup, adminReadsTotals, buildReadRows, sortReadRows } from './read-usage-view.js';
 
 const ALL = 'all';
@@ -132,6 +133,8 @@ export function mountAdminUsers(root) {
   let sortKey = 'month';
   const readsRoot = root.querySelector('[data-admin-reads]');
   const studyCache = new Map(); // uid → { at, text }: giờ học, đọc khi bấm vào tài khoản (nhớ 1 phút)
+  const giftCache = new Map(); // uid → { bee, owl, books }: quà, đọc 1 lần khi bấm vào tài khoản
+  const giftLoading = new Set();
   const filters = { query: '', role: ALL, status: ALL, accountType: ALL };
   let actor = null;
   let firestore = null;
@@ -151,8 +154,28 @@ export function mountAdminUsers(root) {
       return readByUid[user.uid] ? { ...readByUid[user.uid], name, role: user.role || '' } : { uid: user.uid, name, email: user.email || '', role: user.role || '', today: 0, month: 0, lastMonth: 0, summary: null };
     }), sortKey);
     const userFor = uid => users.find(user => user.uid === uid);
-    readsRoot.innerHTML = adminReadsMarkup(rows, { openUid: openReadUid, sortKey, detail: row => detailMarkup(userFor(row.uid), grants.filter(grant => grant.uid === row.uid), studyCache.get(row.uid)?.text) });
-    if (openReadUid && userFor(openReadUid)) loadStudyTime(openReadUid);
+    readsRoot.innerHTML = adminReadsMarkup(rows, { openUid: openReadUid, sortKey, detail: row => detailMarkup(userFor(row.uid), grants.filter(grant => grant.uid === row.uid), studyCache.get(row.uid)?.text, giftCache.get(row.uid) || null) });
+    if (openReadUid && userFor(openReadUid)) { loadStudyTime(openReadUid); loadGifts(openReadUid); }
+  };
+  const loadGifts = async uid => {
+    if (!firestore || giftCache.has(uid) || giftLoading.has(uid)) return;
+    giftLoading.add(uid);
+    try { giftCache.set(uid, (await firestore.getDoc(firestore.doc(database, 'users', uid, 'gifts', 'current'))).data() || {}); }
+    catch { giftCache.set(uid, {}); }
+    finally { giftLoading.delete(uid); }
+    if (active && openReadUid === uid) render();
+  };
+  const giveGift = async (uid, key, days, revoke = false) => {
+    if (!firestore || !GIFTS[key]) return;
+    const current = giftCache.get(uid) || {};
+    const value = revoke ? firestore.deleteField() : giftUntil(current[key], dayOf(Date.now()), days);
+    try {
+      await firestore.setDoc(firestore.doc(database, 'users', uid, 'gifts', 'current'), { [key]: value, updatedAt: firestore.serverTimestamp(), by: actor?.uid || '' }, { merge: true });
+      const next = { ...current };
+      if (revoke) delete next[key]; else next[key] = value;
+      giftCache.set(uid, next);
+    } catch { /* mạng lỗi hoặc không có quyền: giữ nguyên, Admin bấm lại */ }
+    render();
   };
   const loadStudyTime = async uid => {
     if (!firestore || Date.now() - (studyCache.get(uid)?.at || 0) < 60_000) return;
@@ -181,6 +204,10 @@ export function mountAdminUsers(root) {
     if (sort) { sortKey = sort.dataset.readSort; render(); return; }
     const readRow = event.target.closest('[data-read-user]');
     if (readRow) { openReadUid = openReadUid === readRow.dataset.readUser ? '' : readRow.dataset.readUser; render(); return; }
+    const gift = event.target.closest('[data-admin-gift]');
+    if (gift) { giveGift(gift.dataset.uid, gift.dataset.adminGift, 1); return; }
+    const giftRevoke = event.target.closest('[data-admin-gift-revoke]');
+    if (giftRevoke) { giveGift(giftRevoke.dataset.uid, giftRevoke.dataset.adminGiftRevoke, 0, true); return; }
     const edit = event.target.closest('[data-admin-edit-user]');
     if (edit) openEditor(users.find(user => user.uid === edit.dataset.adminEditUser));
     const addGrant = event.target.closest('[data-admin-add-grant]');
@@ -271,7 +298,20 @@ export function summaryMarkup(counts, reads = null) {
   return parts.join(' · ');
 }
 export const needsConfirmation = (current, next) => current.role !== next.role || current.status !== next.status;
-function detailMarkup(user, grants, study = '') { const title = accountTitle(user); const grantList = grants; if (!user) return ''; return `<section class="admin-detail-section"><div class="admin-row-actions"><button class="outline-btn" type="button" data-admin-edit-user="${escapeHtml(user.uid)}">Chỉnh sửa</button></div><dl><dt>Vai trò</dt><dd>${escapeHtml(labelValue(user.role))}</dd><dt>Trạng thái</dt><dd>${escapeHtml(labelValue(user.status))}</dd>${title ? `<dt>Chức danh</dt><dd>${escapeHtml(title)}</dd>` : ''}<dt>Giờ học</dt><dd data-admin-study>${escapeHtml(study || 'Đang tải…')}</dd></dl></section>${grantList.length ? `<section class="admin-detail-section"><div class="admin-section-heading"><h3>Quyền theo phạm vi</h3><button type="button" class="outline-btn" data-admin-add-grant="${escapeHtml(user.uid)}">Cấp quyền</button></div><ul class="admin-grants">${grantList.map(grant => `<li><span><strong>${escapeHtml(grant.permission || '')}</strong><small>${escapeHtml(grant.scopeType || '')}: ${escapeHtml(grant.scopeId || '')} · ${escapeHtml(grant.status || '')}</small></span>${grant.status === 'active' ? `<button type="button" data-admin-revoke-grant="${escapeHtml(grant.id)}">Thu hồi</button>` : ''}</li>`).join('')}</ul></section>` : `<button type="button" class="admin-grant-link" data-admin-add-grant="${escapeHtml(user.uid)}">+ Cấp quyền</button>`}`; }
+// Quà Admin tặng (0.5.86): 🐝 Chăm chỉ +100, 🦉 Cú đêm +200, 📚 Chồng sách +300 thẻ/ngày cho User; mỗi lần bấm nút quà tặng thêm 1 ngày.
+export function giftsMarkup(user, gifts, today = dayOf(Date.now())) {
+  if (!user || !['user', 'member'].includes(user.role)) return '';
+  if (!gifts) return '<section class="admin-detail-section admin-gifts"><h3>Quà</h3><p class="admin-empty">Đang tải…</p></section>';
+  const active = activeGifts(gifts, today);
+  const label = day => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+  const current = active.length
+    ? `<ul class="admin-gift-list">${active.map(gift => `<li><span>${gift.emoji} ${escapeHtml(gift.name)} đến hết ${label(gift.until)}</span><button type="button" class="text-btn" data-admin-gift-revoke="${gift.key}" data-uid="${escapeHtml(user.uid)}">Thu lại</button></li>`).join('')}</ul>`
+    : '<p class="admin-empty">Chưa có quà.</p>';
+  const buttons = GIFT_KEYS.map(key => `<button type="button" class="outline-btn" data-admin-gift="${key}" data-uid="${escapeHtml(user.uid)}">${GIFTS[key].emoji} ${escapeHtml(GIFTS[key].name)} (+${GIFTS[key].bonus})</button>`).join('');
+  return `<section class="admin-detail-section admin-gifts"><h3>Quà</h3>${current}<div class="admin-gift-row">${buttons}</div><p class="admin-empty">Mỗi lần bấm tặng thêm 1 ngày.</p></section>`;
+}
+
+function detailMarkup(user, grants, study = '', gifts = null) { const title = accountTitle(user); const grantList = grants; if (!user) return ''; return `<section class="admin-detail-section"><div class="admin-row-actions"><button class="outline-btn" type="button" data-admin-edit-user="${escapeHtml(user.uid)}">Chỉnh sửa</button></div><dl><dt>Vai trò</dt><dd>${escapeHtml(labelValue(user.role))}</dd><dt>Trạng thái</dt><dd>${escapeHtml(labelValue(user.status))}</dd>${title ? `<dt>Chức danh</dt><dd>${escapeHtml(title)}</dd>` : ''}<dt>Giờ học</dt><dd data-admin-study>${escapeHtml(study || 'Đang tải…')}</dd></dl></section>${giftsMarkup(user, gifts)}${grantList.length ? `<section class="admin-detail-section"><div class="admin-section-heading"><h3>Quyền theo phạm vi</h3><button type="button" class="outline-btn" data-admin-add-grant="${escapeHtml(user.uid)}">Cấp quyền</button></div><ul class="admin-grants">${grantList.map(grant => `<li><span><strong>${escapeHtml(grant.permission || '')}</strong><small>${escapeHtml(grant.scopeType || '')}: ${escapeHtml(grant.scopeId || '')} · ${escapeHtml(grant.status || '')}</small></span>${grant.status === 'active' ? `<button type="button" data-admin-revoke-grant="${escapeHtml(grant.id)}">Thu hồi</button>` : ''}</li>`).join('')}</ul></section>` : `<button type="button" class="admin-grant-link" data-admin-add-grant="${escapeHtml(user.uid)}">+ Cấp quyền</button>`}`; }
 function editorMarkup(user) { return `<div class="admin-dialog-backdrop"><section class="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-edit-title"><header><div><h2 id="admin-edit-title">${escapeHtml(user.email)}</h2></div><button type="button" data-admin-close-dialog aria-label="Đóng">×</button></header><form data-admin-user-form><div class="admin-form-grid">${selectField('role', 'Vai trò', ROLES, user.role, user.isManaged)}${selectField('status', 'Trạng thái', STATUSES, user.status, user.isManaged)}<label>Chức danh<select name="title">${titleChoices(accountTitle(user)).map(title => `<option value="${escapeHtml(title)}" ${title === accountTitle(user) ? 'selected' : ''}>${escapeHtml(title || '— Chưa chọn —')}</option>`).join('')}</select></label></div>${user.isManaged ? '<p class="admin-dialog-note">Tài khoản con: ở đây chỉ đổi được chức danh.</p>' : ''}<p class="admin-dialog-error" data-admin-dialog-error></p><footer><button type="button" class="outline-btn" data-admin-close-dialog>Hủy</button><button type="submit" class="primary-btn">Lưu</button></footer></form></section></div>`; }
 function selectField(name, label, values, selected, locked = false) { return `<label>${label}<select name="${name}"${locked ? ' disabled' : ''}>${values.map(value => `<option value="${value}" ${value === selected ? 'selected' : ''}>${escapeHtml(labelValue(value))}</option>`).join('')}</select></label>`; }
 function confirmationMarkup(current, next) { const rows = [['Vai trò', current.role, next.role], ['Trạng thái', current.status, next.status]].filter(([, before, after]) => before !== after); return `<div class="admin-dialog-backdrop"><section class="admin-dialog" role="dialog" aria-modal="true"><header><div><h2>Xác nhận thay đổi</h2><p>${escapeHtml(current.email)}</p></div><button type="button" data-admin-close-dialog aria-label="Đóng">×</button></header><dl class="admin-change-list">${rows.map(([key, before, after]) => `<dt>${key}</dt><dd>${escapeHtml(labelValue(before))} → <strong>${escapeHtml(labelValue(after))}</strong></dd>`).join('')}</dl><p class="admin-dialog-error" data-admin-dialog-error></p><footer><button type="button" class="outline-btn" data-admin-close-dialog>Quay lại</button><button type="button" class="primary-btn" data-admin-confirm-update>Xác nhận</button></footer></section></div>`; }

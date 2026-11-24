@@ -1255,6 +1255,23 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 
 /* Lượt đọc Firebase */
 .app-header nav .read-meter { padding: 0 10px 0 2px; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Giữ lửa (0.5.86): 🔥 kèm số ngày ở chỗ số token, cho User và Member. */
+.app-header nav .study-fire-slot { display: grid; place-items: center; padding: 0 16px 0 2px; }
+.study-fire { position: relative; display: inline-grid; place-items: center; width: 30px; height: 30px; cursor: default; }
+.study-fire-icon { font-size: 22px; line-height: 1; transform-origin: 50% 85%; animation: study-fire-sway 2.4s ease-in-out infinite; }
+/* Số cam viền trắng quanh chữ (không nền); chữ số đầu luôn nép sát chân ngọn lửa, số nhiều chữ số dài ra bên phải. */
+.study-fire b { position: absolute; left: 18px; bottom: -2px; color: var(--terracotta); font-size: 12px; font-weight: 900; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; text-shadow: 1.80px 0.00px 0 var(--white), 1.66px 0.69px 0 var(--white), 1.27px 1.27px 0 var(--white), 0.69px 1.66px 0 var(--white), 0.00px 1.80px 0 var(--white), -0.69px 1.66px 0 var(--white), -1.27px 1.27px 0 var(--white), -1.66px 0.69px 0 var(--white), -1.80px 0.00px 0 var(--white), -1.66px -0.69px 0 var(--white), -1.27px -1.27px 0 var(--white), -0.69px -1.66px 0 var(--white), -0.00px -1.80px 0 var(--white), 0.69px -1.66px 0 var(--white), 1.27px -1.27px 0 var(--white), 1.66px -0.69px 0 var(--white); }
+.study-fire.is-off .study-fire-icon { filter: grayscale(1); opacity: .45; animation: none; }
+.study-fire.is-off b { color: var(--muted); }
+@keyframes study-fire-sway { 0%, 100% { transform: rotate(0) scale(1); } 30% { transform: rotate(-4deg) scale(.97, 1.04); } 65% { transform: rotate(3deg) scale(1.03, .97); } }
+/* Quà còn hạn: 🐝 ở góc nút Thư viện, 🦉 ở góc nút Phòng học (critters.js). */
+.app-header nav button { position: relative; }
+.nav-gift { position: absolute; top: -8px; right: -4px; z-index: 5; font-size: 17px; line-height: 1; cursor: pointer; }
+.nav-gift-icon { display: block; filter: drop-shadow(0 1px 1px rgba(40, 35, 25, .2)); transition: transform .15s ease; }
+.nav-gift:hover .nav-gift-icon { transform: scale(1.15); }
+.nav-gift-tip { display: none; position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); padding: 7px 11px; border-radius: 12px; background: var(--white); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(40, 35, 25, .14); color: var(--ink); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.nav-gift.is-open .nav-gift-tip { display: block; }
+@media (prefers-reduced-motion: reduce) { .study-fire-icon { animation: none; } }
 .read-usage { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
 .read-usage > small { color: var(--muted); font-size: 12px; }
 .read-usage-totals { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0; }
@@ -1389,3 +1406,10 @@ button.account-heading:hover { background: var(--paper); }
 .admin-row-actions { display: flex; justify-content: flex-end; margin-bottom: 6px; }
 .admin-row-actions .outline-btn { min-height: 34px; padding-inline: 12px; font-size: 12px; }
 @media (max-width: 640px) { .admin-row-detail { grid-template-columns: 1fr; } .admin-read-details .admin-filter-bar { grid-template-columns: 1fr; } }
+
+/* 0.5.86 Quản trị: tặng quà 🐝 / 🦉 theo ngày */
+.admin-gifts h3 { margin: 0 0 6px; font-size: 13px; }
+.admin-gift-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.admin-gift-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.admin-gift-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.admin-gift-row input { width: 58px; height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); font-variant-numeric: tabular-nums; }

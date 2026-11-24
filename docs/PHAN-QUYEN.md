@@ -13,7 +13,7 @@ Có 2 tầng chặn quyền. Khi sửa quyền, phải sửa **cả hai tầng**
 | Admin | Email gốc `your-admin@gmail.com`, hoặc Admin khác cấp | Không tự hạ quyền được tài khoản gốc |
 | Mod | Admin nâng vai | Thêm, sửa, ẩn thẻ và duyệt đề xuất. **Không xoá.** |
 | Member | Admin nâng vai | Dùng không giới hạn, có lịch cá nhân |
-| User | Đăng kí Google là có ngay (trạng thái active, không cần duyệt) | 10 link tổng, 200 thẻ mỗi ngày |
+| User | Đăng kí Google là có ngay (trạng thái active, không cần duyệt) | 10 link tổng, 100 + 20 × (lửa − 1) thẻ mỗi ngày (giữ lửa) |
 | Guest | Bấm "Khách" ở màn đăng nhập (không có tài khoản) | Chỉ xem, học thử 300 câu đầu mỗi bài |
 
 Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. Chỉ tài khoản `active` mới được đọc dữ liệu cần đăng nhập. Chỉ Admin được sửa hồ sơ (vai, trạng thái), nên không ai tự nâng vai được.
@@ -28,7 +28,7 @@ Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. C
 | Mở link Slide | ✓ | ✓ | ✓ | ✓ không giới hạn | ✗ (báo hạn chế) |
 | Mở Photo, Drive giảng viên, Audio, Doc, link Anki cũ | ✓ | ✓ | ✓ | ✗ (báo "chỉ dành cho Member") | ✗ |
 | Sửa link Thư viện | ✓ | ✗ | ✗ | ✗ | ✗ |
-| Học thẻ Anki | ✓ | ✓ | ✓ | 200 thẻ/ngày, mọi bài (báo khi bắt đầu) | 10 câu đầu mỗi bài (báo khi bắt đầu) |
+| Học thẻ Anki | ✓ | ✓ | ✓ | 100 + 20 × (lửa − 1) thẻ/ngày, mọi bài (báo khi bắt đầu) | 10 câu đầu mỗi bài (báo khi bắt đầu) |
 | Thấy bộ thẻ nháp | ✓ | ✓ | ✗ | ✗ | ✗ |
 | Thêm, sửa, ẩn thẻ | ✓ | ✓ (mỗi lần sửa tự lưu lịch sử) | ✗ | ✗ | ✗ |
 | Đăng bộ thẻ nháp | ✓ | ✓ | ✗ | ✗ | ✗ |
@@ -58,7 +58,7 @@ Hạn mức của User tính theo ngày (sang ngày mới tính lại) và chỉ
 |---|---|---|
 | Ai là Admin/Mod/Member (hàm chung) | `src/modules/access-policy.js` | `isAdmin()`, `isMod()`, `isMember()` (đầu file) |
 | Vai mặc định khi đăng kí | `createProfileFromGoogleUser` trong `access-policy.js` | `match /users/{uid}` → `allow create` |
-| Hạn mức User (200 thẻ, 10 tra cứu, 10 AI mỗi ngày) | `TRIAL_LIMITS` trong `src/modules/trial-usage.js` | không có (chỉ chặn trên web) |
+| Hạn mức User (thẻ theo lửa, 10 tra cứu, 10 AI mỗi ngày) | `TRIAL_LIMITS` trong `src/modules/trial-usage.js`, lửa trong `src/modules/study-fire.js` | không có (chỉ chặn trên web) |
 | User chỉ mở Slide | `canOpenLibraryLink`, `USER_RESOURCES` trong `src/modules/library-resource-access.js` | không có |
 | Đếm thẻ User, báo khi bắt đầu, nút AI | `src/modules/study-room.js` (`startSession`, `startNotice`, `useTrial(…'ai'…)`, `GUEST_*_MESSAGE`) | không có |
 | Loại tài nguyên bị chặn, câu báo | `src/modules/library-resource-access.js` (`FULL_ACCESS_ROLES`, `canUseLibraryResource`, `resourceDeniedMessage`) | `shared/libraryPrivate`, `shared/libraryMember` (cần `isActive()`) |

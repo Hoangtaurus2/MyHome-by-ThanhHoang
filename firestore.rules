@@ -200,7 +200,9 @@ service cloud.firestore {
         allow read, write: if ownsActiveProfile(uid) || isAdmin();
       }
       match /{subcollection}/{document=**} {
-        allow read, write: if ownsActiveProfile(uid) || isAdmin();
+        allow read: if ownsActiveProfile(uid) || isAdmin();
+        // Quà (gifts) chỉ Admin tặng: chủ tài khoản đọc được, không tự ghi.
+        allow write: if isAdmin() || (ownsActiveProfile(uid) && subcollection != 'gifts');
       }
       // Mod từ chối đề xuất sửa thẻ: chỉ được bỏ bớt bản sửa riêng của Member, không thêm hay đổi bản nào.
       match /ankiCardEdits/{deckId} {

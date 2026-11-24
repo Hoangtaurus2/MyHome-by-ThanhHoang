@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { FIRE_START, GIFTS, activeGifts, giftBonus, giftUntil, dayKept, fireBadgeMarkup, fireCardLimit, fireInfo, nextDay, rollFire, showsFire } from '../src/modules/study-fire.js';
+
+// Ai thấy lửa: User, Member. Mod, Admin, Guest thì không.
+assert.deepEqual(['user', 'member', 'mod', 'admin', 'guest'].map(showsFire), [true, true, false, false, false]);
+
+// Giữ lửa = ≥ 20 thẻ VÀ ≥ 5 phút ngồi học (cộng các máy).
+const kept = { cards: 20, room: { a: 200, b: 100 } };
+assert.equal(dayKept(kept), true);
+assert.equal(dayKept({ cards: 19, room: { a: 900 } }), false);
+assert.equal(dayKept({ cards: 500, room: { a: 299 } }), false);
+assert.equal(dayKept(undefined), false);
+
+// Giới hạn: lửa 0/1 = 100, mỗi lửa thêm 20, không có trần.
+assert.deepEqual([0, 1, 2, 3, 10, 30, 100].map(fireCardLimit), [100, 100, 120, 140, 280, 680, 2080]);
+
+assert.equal(nextDay('2026-11-30'), '2026-12-01');
+assert.equal(nextDay('2026-12-31'), '2027-01-01');
+
+// Bắt đầu từ 0 ngày 24/11/2026; học thì +1, nghỉ thì −1, không xuống dưới 0.
+const days = { '2026-11-24': kept, '2026-11-25': kept, '2026-11-26': kept, '2026-11-28': kept };
+assert.deepEqual(rollFire(null, days, FIRE_START), { fire: 0, day: FIRE_START });
+assert.deepEqual(rollFire(null, days, '2026-11-27'), { fire: 3, day: '2026-11-27' });
+// 27 nghỉ (−1 = 2), 28 học (+1 = 3), 29 nghỉ (= 2).
+assert.equal(rollFire(null, days, '2026-11-30').fire, 2);
+// Nghỉ lâu thì tắt hẳn, không âm.
+assert.equal(rollFire(null, days, '2026-12-20').fire, 0);
+// Đi tiếp từ bản lưu, bản lưu hỏng thì làm lại từ đầu.
+assert.equal(rollFire({ fire: 10, day: '2026-12-01' }, { '2026-12-01': kept }, '2026-12-03').fire, 10);
+assert.deepEqual(rollFire({ fire: 'x', day: 'hôm qua' }, {}, FIRE_START), { fire: 0, day: FIRE_START });
+
+// Hôm nay: giới hạn theo lửa đầu ngày; đạt thì số hiện cộng thêm 1 ngay.
+const info = fireInfo({ fire: 4, day: '2026-12-01' }, { '2026-12-01': { cards: 3 } }, '2026-12-01');
+assert.deepEqual(info, { start: 4, keptToday: false, fire: 4, limit: 160, gifts: [] });
+assert.deepEqual(fireInfo({ fire: 4, day: '2026-12-01' }, { '2026-12-01': kept }, '2026-12-01'), { start: 4, keptToday: true, fire: 5, limit: 160, gifts: [] });
+
+// Huy hiệu: 🔥 + số; lửa 0 là xám; User có dòng số thẻ, Member thì không.
+assert.match(fireBadgeMarkup(info, 'user'), /🔥<\/span><b>4<\/b>/);
+assert.match(fireBadgeMarkup(info, 'user'), /hôm nay học được 160 thẻ/);
+assert.doesNotMatch(fireBadgeMarkup(info, 'member'), /học được/);
+assert.match(fireBadgeMarkup({ ...info, fire: 0 }, 'user'), /study-fire is-off/);
+assert.doesNotMatch(fireBadgeMarkup({ ...info, fire: 0 }, 'user'), /<b>/);
+
+// Thanh đầu trang: User, Member thấy lửa thay số token; Phòng học báo số liệu hôm nay cho lửa.
+const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+assert.match(main, /showsFire\(role\) \? '<span class="study-fire-slot" data-study-fire hidden><\/span>' : '<span class="read-meter"/);
+const study = readFileSync(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
+assert.match(study, /noteFireToday\(uid, withLocalTime\(uid, activityData\(\), now\)\[dayOf\(now\)\]\)/);
+assert.match(study, /await ensureFire\(uid, role\);/);
+// Quà Admin tặng: 🐝 +100, 🦉 +200 thẻ/ngày; tặng 2 ngày = hôm nay + mai; đang còn thì nối tiếp.
+assert.deepEqual([GIFTS.bee.bonus, GIFTS.owl.bonus, GIFTS.books.bonus], [100, 200, 300]);
+assert.equal(giftBonus({ bee: '2026-11-30', owl: '2026-11-30', books: '2026-11-30' }, '2026-11-26'), 600);
+assert.equal(giftUntil(undefined, '2026-11-24', 2), '2026-11-25');
+assert.equal(giftUntil('2026-11-20', '2026-11-24', 1), '2026-11-24');
+assert.equal(giftUntil('2026-11-25', '2026-11-24', 2), '2026-11-27');
+const gifts = { bee: '2026-11-25', owl: '2026-11-23' };
+assert.deepEqual(activeGifts(gifts, '2026-11-25').map(gift => gift.key), ['bee']);
+assert.equal(giftBonus(gifts, '2026-11-26'), 0);
+assert.equal(giftBonus({ bee: '2026-11-30', owl: '2026-11-30' }, '2026-11-26'), 300);
+const gifted = fireInfo({ fire: 4, day: '2026-12-01' }, {}, '2026-12-01', { bee: '2026-12-02' });
+assert.equal(gifted.limit, 260);
+const { crittersFor, giftValueText } = await import('../src/modules/critters.js');
+assert.equal(giftValueText({ key: 'bee', until: '2026-11-25' }), '🐝 Chăm chỉ: +100 thẻ/ngày · đến hết 25/11');
+assert.equal(giftValueText({ key: 'owl' }), '🦉 Cú đêm: +200 thẻ/ngày');
+// Quà còn hạn thì thả con vật tương ứng (ong quanh nút Phòng học, cú quanh nút Thư viện).
+assert.deepEqual(crittersFor(gifted.gifts), ['bee']);
+assert.deepEqual(crittersFor([{ key: 'bee' }, { key: 'owl' }]), ['bee', 'owl']);
+assert.deepEqual(crittersFor([]), []);
+const critterSource = readFileSync(new URL('../src/modules/critters.js', import.meta.url), 'utf8');
+assert.match(critterSource, /bee: \{ route: 'library' \}/);
+assert.match(critterSource, /owl: \{ route: 'study-room' \}/);
+assert.match(critterSource, /books: \{ button: '\[data-vault-search\]' \}/);
+assert.match(fireBadgeMarkup(gifted, 'user'), /🐝 Chăm chỉ \+100 thẻ đến 02\/12/);
+// Chỉ Admin ghi được quà; chủ tài khoản vẫn ghi các mục khác của mình.
+const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+assert.match(rules, /allow write: if isAdmin\(\) \|\| \(ownsActiveProfile\(uid\) && subcollection != 'gifts'\);/);
+const { giftsMarkup } = await import('../src/modules/admin-users.js');
+const panel = giftsMarkup({ uid: 'u1', role: 'user' }, { bee: '2026-11-25' }, '2026-11-24');
+assert.match(panel, /🐝 Chăm chỉ đến hết 25\/11/);
+assert.match(panel, /data-admin-gift="owl" data-uid="u1">🦉 Cú đêm \(\+200\)/);
+assert.doesNotMatch(panel, /data-admin-gift-days/);
+assert.match(panel, /Mỗi lần bấm tặng thêm 1 ngày/);
+assert.equal(giftsMarkup({ uid: 'a', role: 'admin' }, {}), '');
+console.log('PASS study fire');

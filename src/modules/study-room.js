@@ -15,6 +15,7 @@ import { aiButtons, askAi } from './ai-ask.js';
 import { aidDocId, aidFits, aidView, fetchAid, guideBox, guideErrorMessage, translatedParts } from './card-guide.js';
 import { canUseGeminiKey } from './gemini-key.js';
 import { canSpeak, cardCopyText, cardLanguage, cardSpeechText, cardToolButtons, copyToClipboard, speak, stopSpeaking, translateCard } from './card-tools.js';
+import { KEEP_CARDS, KEEP_SECONDS, ensureFire, noteFireToday, showsFire } from './study-fire.js';
 import { isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialDay, trialLimit, trialLimitMessage, trialRemaining, trialStartMessage, useTrial } from './trial-usage.js';
 
 const ACTIVITY_KEY = 'myhome-study-activity';
@@ -308,7 +309,7 @@ function trialNote(role) {
   if (!isTrialRole(role) || !anki.trialCards) return '';
   const limit = trialLimit(role, 'cards');
   const left = trialRemaining(anki.trialCards, limit);
-  return `<p class="study-locked-note">${left ? `Học thử hôm nay: còn ${left}/${limit} thẻ. Lên Member để học không giới hạn.` : trialLimitMessage(role, 'cards')}</p>`;
+  return `<p class="study-locked-note">${left ? `Hôm nay còn ${left}/${limit} thẻ. Giữ lửa mỗi ngày (${KEEP_CARDS} thẻ và ${KEEP_SECONDS / 60} phút) để học được nhiều hơn, hoặc lên Member để không giới hạn.` : trialLimitMessage(role, 'cards')}</p>`;
 }
 
 // Admin, Mod: đề xuất sửa thẻ của Member chờ duyệt.
@@ -636,6 +637,8 @@ export function mountStudyRoom(root, account) {
   };
   const stops = [];
   // Lượt học thử tính theo ngày: mở Phòng học ở ngày mới thì tải lại.
+  // Giữ lửa: User, Member (lửa quyết định số thẻ User học được hôm nay).
+  if (uid && showsFire(role)) ensureFire(uid, role).then(() => { if (anki.owner === owner && anki.view !== 'study') rerender(); });
   if (isTrialRole(role) && (!anki.trialCards || anki.trialDay !== trialDay())) loadTrialUsage(uid).then(usage => { if (anki.owner !== owner) return; Object.assign(anki, { trialCards: usage.cards, trialDay: trialDay() }); if (anki.view !== 'study') rerender(); }, () => {});
   if (studyable) {
     let previewsSynced = false;
@@ -696,6 +699,7 @@ export function mountStudyRoom(root, account) {
       // Học thử: thẻ đã học thử thì học lại được; thẻ mới chỉ lấy cho đủ số lượt còn lại.
       if (isTrialRole(role)) {
         if (!anki.trialCards) { anki.message = 'Đang tải lượt học thử, thử lại sau giây lát.'; rerender(); return; }
+        await ensureFire(uid, role);
         if (anki.trialDay !== trialDay()) Object.assign(anki, { trialCards: [], trialDay: trialDay() });
         const used = anki.trialCards;
         const limit = trialLimit(role, 'cards');
@@ -992,6 +996,7 @@ export function mountStudyRoom(root, account) {
   let retryAt = 0;
   let lastActivity = 0;
   let lastPoint = '';
+  let fireCheckAt = 0;
   // Nút AI: rời trang trong 10 giây sau khi bấm thì coi là sang trang AI (away).
   let aiAt = 0;
   let away = false;
@@ -1022,6 +1027,8 @@ export function mountStudyRoom(root, account) {
       clock.textContent = `${paused ? '‖ ' : ''}${clockText(timer.todayMs(now) + others * 1000)}`;
     }
     if (timer.saveDue(now) && now >= retryAt) saveTime();
+    // Giữ lửa: vừa đạt 20 thẻ + 5 phút thì lửa sáng lên ngay (mỗi 5 giây kiểm một lần).
+    if (showsFire(role) && now - fireCheckAt >= 5000) { fireCheckAt = now; noteFireToday(uid, withLocalTime(uid, activityData(), now)[dayOf(now)]); }
   };
   const onActivity = event => {
     // Chuột đứng yên mà trang đổi bên dưới thì trình duyệt vẫn báo di chuột: bỏ qua.
