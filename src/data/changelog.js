@@ -6,13 +6,14 @@ export const CHANGELOG = [
     version: '0.5.89',
     date: '2026-11-25',
     title: 'Phím mũi tên trong Phòng học',
-    status: 'production',
+    status: 'local',
     changes: {
       added: [
         'Phòng học: phím → giống Space (hiện đáp án / Được), ↓ = Lại, ↑ = Dễ, ← quay lại thẻ vừa chấm để chấm lại (hoàn tác được nhiều lần liên tiếp).'
       ],
       improved: [
-        'Nút Lại/Khó/Được/Dễ và nút Hiện đáp án không còn in số phím 1–4 và chữ Space; các phím này vẫn dùng được như cũ.'
+        'Nút Lại/Khó/Được/Dễ và nút Hiện đáp án không còn in số phím 1–4 và chữ Space; các phím này vẫn dùng được như cũ.',
+        'Thanh đầu trang: nút Tài khoản ghi luôn loại tài khoản (Admin, Mod, Member, User, Guest). Trong menu, dưới tên là chức danh (ví dụ Ban cán sự); chưa có chức danh thì ghi loại tài khoản.'
       ]
     },
   },

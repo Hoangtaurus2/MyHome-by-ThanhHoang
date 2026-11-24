@@ -126,8 +126,9 @@ function renderApp() {
     ...(role === 'admin' ? { admin: adminRoute } : {})
   };
   const safeName = escapeHtml(viewingAccount.name);
-  // Dưới tên chỉ ghi loại tài khoản (anh dặn 2026-11-20).
-  const safeSubtitle = escapeHtml(ACCOUNT_TYPE_LABELS[role] || role);
+  // Loại tài khoản ghi trên nút thanh đầu trang; dưới tên trong menu ghi chức danh, chưa có chức danh thì ghi loại (anh dặn 2026-11-25).
+  const typeLabel = escapeHtml(ACCOUNT_TYPE_LABELS[role] || role);
+  const safeSubtitle = escapeHtml(String(viewingAccount.title || '').trim()) || typeLabel;
   const initial = escapeHtml(accountInitial(viewingAccount));
   // Admin gốc: danh sách đủ các loại tài khoản để chuyển nhanh (mỗi loại là tài khoản độc lập; Guest là phiên không đăng nhập).
   const rootAccount = getRootAccount();
@@ -144,7 +145,7 @@ function renderApp() {
   // Thanh đầu trang chỉ còn 4 tab, luôn nằm trên cùng (cả máy tính lẫn điện thoại); tab Tài khoản mở cài đặt tài khoản.
   const accountTab = guestVisit
     ? `<button type="button" data-guest-login>${icon('user', 19)}<span>Đăng nhập</span></button>`
-    : `<button type="button" data-account-toggle aria-label="Tài khoản ${safeName}" aria-expanded="false">${icon('user', 19)}<span>Tài khoản</span></button>${account && !guestSession ? (showsFire(role) ? '<span class="study-fire-slot" data-study-fire hidden></span>' : '<span class="read-meter" data-read-meter title="Token hôm nay" hidden></span>') : ''}`;
+    : `<button type="button" data-account-toggle aria-label="Tài khoản ${safeName}" aria-expanded="false">${icon('user', 19)}<span>${typeLabel}</span></button>${account && !guestSession ? (showsFire(role) ? '<span class="study-fire-slot" data-study-fire hidden></span>' : '<span class="read-meter" data-read-meter title="Token hôm nay" hidden></span>') : ''}`;
   // Mở menu chỉ thấy tên + loại tài khoản; bấm vào đó mới hiện 3 mục Tài khoản · Lịch sử · Thông tin.
   const hasHistory = Boolean(account && !guestSession && account.uid);
   historyUid = hasHistory ? account.uid : '';
