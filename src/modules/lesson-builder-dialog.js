@@ -17,6 +17,10 @@ const writeModel = (stageId, id) => { try { localStorage.setItem(MODEL_KEY(stage
 // Link Google Docs của từng bước, nhớ trên máy này (mất thì app tìm lại trên Drive theo mã của bước).
 const DOCS_KEY = folder => `myhome-lesson-docs:${folder}`;
 const readDocs = folder => { try { return JSON.parse(localStorage.getItem(DOCS_KEY(folder)) || '{}') || {}; } catch { return {}; } };
+// Thời gian chạy của từng bước (lần gần nhất), nhớ trên máy này để hiện dưới mỗi bước.
+const TIMES_KEY = folder => `myhome-lesson-times:${folder}`;
+const readTimes = folder => { try { return JSON.parse(localStorage.getItem(TIMES_KEY(folder)) || '{}') || {}; } catch { return {}; } };
+const saveTimes = (folder, times) => { try { localStorage.setItem(TIMES_KEY(folder), JSON.stringify(times)); } catch { /* bỏ qua */ } };
 const saveDocs = (folder, docs) => { try { localStorage.setItem(DOCS_KEY(folder), JSON.stringify(docs)); } catch { /* bỏ qua */ } };
 
 async function readyVault() {
@@ -29,7 +33,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   document.querySelector('[data-lesson-builder]')?.remove();
   const folder = lessonFolder(session, lessonIndex, heading.lesson);
   const lessonName = heading.lesson || deck.label;
-  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), cards: null, current: null, vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(folder), docsUrl };
+  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), cards: null, current: null, vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(folder), times: readTimes(folder), stepStartedAt: 0, docsUrl };
   if (docsUrl && !state.docs.normalize) state.docs.normalize = docsUrl;
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor lesson-builder" role="dialog" aria-modal="true" aria-labelledby="lesson-builder-title" data-lesson-builder><section class="drive-editor-panel lesson-builder-panel"></section></div>`);
   const root = document.body.lastElementChild;
@@ -44,12 +48,14 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const label = id => STAGES[stageIndex(id)].label;
   const pending = () => flashcardProgress(state.md.cards);
   const has = id => (id === 'cards' ? state.cards?.length : state.md[id]?.trim());
+  // Dưới mỗi bước: đang chạy thì đếm giờ; xong thì ghi thời gian lần chạy gần nhất.
   const nodeStatus = id => {
-    if (state.running === id) return 'Đang chạy…';
+    if (state.running === id) return `Đang chạy · ${clock(Date.now() - (state.stepStartedAt || Date.now()))}`;
     const progress = id === 'cards' && pending();
     if (progress) return `Dở ${progress.done}/${progress.total} đợt`;
     if (!has(id)) return 'Chưa có';
-    return id === 'cards' ? `${state.cards.length} thẻ` : 'Đã có';
+    const spent = state.times[id] ? ` · ${clock(state.times[id])}` : '';
+    return id === 'cards' ? `${state.cards.length} thẻ${spent}` : `Xong${spent}`;
   };
   // Vòng chọn quanh mỗi bước (hiện khi rê chuột hoặc chọn bước): Obsidian và Docs của đúng bước đó.
   const RING = [
@@ -57,9 +63,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     { kind: 'docs', name: 'Docs', icon: () => icons.docs || '▤', angle: -55, tip: () => 'Mở Google Docs của bước này (xem online)' }
   ];
   const flow = () => `<ol class="lesson-flow">${STAGES.map((stage, index) => {
-    const classes = ['lesson-node', index === state.stage && 'is-current', has(stage.id) && !(stage.id === 'cards' && pending()) && 'is-done', state.running === stage.id && 'is-running'].filter(Boolean).join(' ');
+    const classes = ['lesson-node', index === state.stage && 'is-current', has(stage.id) && !(stage.id === 'cards' && pending()) && 'is-done', state.running === stage.id && 'is-running', STAGES[index + 1] && state.running === STAGES[index + 1].id && 'is-flowing'].filter(Boolean).join(' ');
     const ring = RING.map(item => `<button type="button" class="lesson-ring-btn is-${item.kind}" style="--a:${item.angle}deg" data-ring="${item.kind}" data-ring-stage="${stage.id}" title="${escapeHtml(item.tip())}" aria-label="${item.name} · ${stage.label}"${has(stage.id) || (stage.id === 'cards' && pending()) ? '' : ' disabled'}>${item.icon()}<span>${item.name}</span></button>`).join('');
-    return `<li class="${classes}"><div class="lesson-ring">${ring}</div><button type="button" class="lesson-node-main" data-lesson-step="${index}" aria-label="Bước ${index + 1}: ${stage.label}">${index + 1}</button><strong>${stage.label}</strong><small>${escapeHtml(nodeStatus(stage.id))}</small></li>`;
+    return `<li class="${classes}"><div class="lesson-ring">${ring}</div><button type="button" class="lesson-node-main" data-lesson-step="${index}" aria-label="Bước ${index + 1}: ${stage.label}">${index + 1}</button><strong>${stage.label}</strong><small data-node-status="${stage.id}">${escapeHtml(nodeStatus(stage.id))}</small></li>`;
   }).join('')}</ol>`;
   const mdStage = id => {
     const notices = id === 'normalize' ? noticeItems(state.md.normalize) : [];
@@ -101,7 +107,12 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const warn = text => { state.error = [state.error, text].filter(Boolean).join(' '); };
   const work = async (message, task, { timed = false } = {}) => {
     state.busy = message; state.error = ''; state.notice = ''; state.startedAt = timed ? Date.now() : 0; draw();
-    const ticker = timed ? setInterval(() => { const line = panel.querySelector('[data-lesson-status]'); if (line) line.textContent = statusText(); }, 1000) : null;
+    const ticker = timed ? setInterval(() => {
+      const line = panel.querySelector('[data-lesson-status]');
+      if (line) line.textContent = statusText();
+      const node = state.running && panel.querySelector(`[data-node-status="${state.running}"]`);
+      if (node) node.textContent = nodeStatus(state.running);
+    }, 1000) : null;
     let failed = false;
     try { await task(); } catch (error) { failed = true; warn(error?.message || 'Lỗi không rõ.'); }
     if (ticker) clearInterval(ticker);
@@ -253,8 +264,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     let ran = 0;
     for (const stage of STAGES) {
       if (has(stage.id) && !(stage.id === 'cards' && pending())) continue;
-      state.stage = stageIndex(stage.id); state.running = stage.id; draw();
+      state.stage = stageIndex(stage.id); state.running = stage.id; state.stepStartedAt = Date.now(); draw();
       await RUNNERS[stage.id]({ auto: true });
+      state.times[stage.id] = Date.now() - state.stepStartedAt;
+      saveTimes(folder, state.times);
       ran += 1;
     }
     state.running = '';

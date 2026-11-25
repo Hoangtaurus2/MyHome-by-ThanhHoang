@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.97',
+    date: '2026-11-25',
+    title: 'Soạn bài: hoạt ảnh chạy giữa các bước',
+    status: 'production',
+    changes: {
+      improved: [
+        'Bấm Soạn bài: bước đang chạy nhấp nháy, đường nối từ bước trước chạy sọc kèm chấm sáng đi sang bước đang chạy.',
+        'Dưới mỗi bước có đồng hồ: đang chạy thì đếm giờ, xong thì ghi thời gian của lần chạy gần nhất (vd "Xong · 03:12").'
+      ]
+    },
+  },
+  {
     version: '0.5.96',
     date: '2026-11-25',
     title: 'Soạn bài: chuỗi 4 bước, soạn thẻ từng đợt',
