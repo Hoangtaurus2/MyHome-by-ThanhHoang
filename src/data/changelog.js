@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.95',
+    date: '2026-11-25',
+    title: 'Bỏ nút Ẩn thẻ',
+    status: 'production',
+    changes: {
+      removed: [
+        'Bỏ nút "Ẩn thẻ" (và phím ⌘⌫ ẩn thẻ của Mod) trong màn sửa bộ thẻ. Ẩn giờ chỉ dùng cho cả bộ thẻ ở Phòng học (bánh răng). Thẻ đã ẩn từ trước vẫn giữ nguyên, có nút "Hiện lại thẻ" để dùng lại.'
+      ]
+    },
+  },
+  {
     version: '0.5.94',
     date: '2026-11-25',
     title: 'Bộ thẻ: chỉnh Quan trọng, Tạm dừng',

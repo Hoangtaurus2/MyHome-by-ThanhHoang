@@ -33,9 +33,10 @@ function templateMenu(templates, type) {
   </div>`;
 }
 
-// Nút cuối form: thẻ chưa lưu thì "Bỏ thẻ"; thẻ đã lưu thì Ẩn/Hiện (Admin, Mod) và Xoá (chỉ Admin).
+// Nút cuối form: thẻ chưa lưu thì "Bỏ thẻ"; thẻ đã lưu thì Xoá (chỉ Admin).
+// Bỏ nút "Ẩn thẻ" (anh dặn 2026-11-25, chỉ dùng Ẩn bộ thẻ ở Phòng học); thẻ đã ẩn từ trước vẫn có "Hiện lại thẻ".
 function formActions(card, saved, canDelete) {
-  const hide = saved ? `<button type="button" class="outline-btn" data-anki-hide${canDelete ? '' : ' title="Cmd/Ctrl + Delete"'}>${card.hidden ? 'Hiện lại thẻ' : 'Ẩn thẻ'}${canDelete ? '' : ' <kbd>⌘⌫</kbd>'}</button>` : '';
+  const hide = saved && card.hidden ? '<button type="button" class="outline-btn" data-anki-hide>Hiện lại thẻ</button>' : '';
   const remove = !saved ? '<button type="button" class="outline-btn" data-anki-delete title="Cmd/Ctrl + Delete">Bỏ thẻ <kbd>⌘⌫</kbd></button>'
     : canDelete ? '<button type="button" class="outline-btn" data-anki-delete title="Cmd/Ctrl + Delete">Xoá thẻ <kbd>⌘⌫</kbd></button>' : '';
   return `<div class="anki-form-actions">${remove}${hide}<button type="submit" class="primary-btn" title="Cmd/Ctrl + Enter">Lưu thẻ <kbd>⌘↵</kbd></button></div>`;
@@ -572,7 +573,7 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
     // Cmd/Ctrl + Enter = Lưu thẻ; Cmd/Ctrl + Delete (hoặc Backspace) = Xoá thẻ đang làm.
     if ((event.metaKey || event.ctrlKey) && state.draft && !root.querySelector('[data-anki-peek]')) {
       if (event.key === 'Enter') { event.preventDefault(); panel.querySelector('[data-anki-form]')?.requestSubmit(); return; }
-      if (event.key === 'Backspace' || event.key === 'Delete') { event.preventDefault(); (panel.querySelector('[data-anki-delete]') || panel.querySelector('[data-anki-hide]'))?.click(); return; }
+      if (event.key === 'Backspace' || event.key === 'Delete') { event.preventDefault(); panel.querySelector('[data-anki-delete]')?.click(); return; }
     }
     if ((event.key === 'Delete' || event.key === 'Backspace') && state.mask && state.draft?.type === 'occlusion' && !event.target.closest('input, textarea, select')) {
       event.preventDefault(); readForm();

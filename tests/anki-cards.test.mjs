@@ -138,7 +138,10 @@ console.log('PASS anki cards');
 {
   const editor = readFileSync(new URL('../src/modules/anki-editor.js', import.meta.url), 'utf8');
   assert.match(editor, /event\.key === 'Enter'\) \{ event\.preventDefault\(\); panel\.querySelector\('\[data-anki-form\]'\)\?\.requestSubmit\(\)/);
-  assert.match(editor, /event\.key === 'Backspace' \|\| event\.key === 'Delete'\) \{ event\.preventDefault\(\); \(panel\.querySelector\('\[data-anki-delete\]'\) \|\| panel\.querySelector\('\[data-anki-hide\]'\)\)\?\.click\(\)/);
+  assert.match(editor, /event\.key === 'Backspace' \|\| event\.key === 'Delete'\) \{ event\.preventDefault\(\); panel\.querySelector\('\[data-anki-delete\]'\)\?\.click\(\)/);
+  // Bỏ nút "Ẩn thẻ" (2026-11-25): chỉ còn "Hiện lại thẻ" cho thẻ đã ẩn từ trước.
+  assert.doesNotMatch(editor, /'Ẩn thẻ'/);
+  assert.match(editor, /saved && card\.hidden \? '<button type="button" class="outline-btn" data-anki-hide>Hiện lại thẻ<\/button>'/);
   console.log('PASS editor shortcuts');
 }
 
