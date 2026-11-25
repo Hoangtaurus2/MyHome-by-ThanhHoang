@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stampTime, NORMALIZE_SKILL, NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from '../src/modules/lesson-builder.js';
 
-// Ba chặng theo đúng thứ tự anh duyệt.
-assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'cards', 'outline']);
+// Bốn bước theo đúng thứ tự anh chốt (2026-11-25): Nội dung → Chuẩn hoá → Dàn ý → Flashcard.
+assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'outline', 'cards']);
 
 // Bản md nằm cạnh ghi chú buổi; tên thư mục không phụ thuộc tên bài (đổi tên bài vẫn mở lại được).
 const session = { semester: { name: 'Học kỳ 4', startDate: '03/09/2026' }, course: { name: 'Giải phẫu chức năng' }, lecturerName: 'ThS. Giảng Viên Nhật', label: 'Buổi 3', date: '2026-09-22' };
@@ -11,8 +11,8 @@ const folder = lessonFolder(session, 0);
 assert.equal(folder, 'Trần Thanh Hoàng. Hồng Bàng. K25-KP2/Học kì IV/Giải phẫu chức năng/ThS. Giảng Viên Nhật/Docs/Buổi 3 - 22.09.2026/Soạn bài');
 assert.equal(lessonFolder(session, 1), `${folder} - Bài 2`);
 assert.equal(lessonFolder(session, 0, 'B1 – LT1 (5 tiết): Cảm giác'), folder.replace(/Soạn bài$/, 'B1 – LT1 (5 tiết) Cảm giác'));
-assert.deepEqual(STAGES.map(stage => stageFile(folder, stage.id).split('/').pop()), ['1. File → md.md', '2. Chuẩn hoá md.md', '3. Md → Anki.md', '4. Dàn ý & tổng kết.md']);
-assert.deepEqual(STAGES.map(stage => stage.label), ['File → md', 'Chuẩn hoá md', 'Md → Anki', 'Dàn ý & tổng kết']);
+assert.deepEqual(STAGES.map(stage => stageFile(folder, stage.id).split('/').pop()), ['1. Nội dung.md', '2. Chuẩn hoá.md', '3. Dàn ý.md', '4. Flashcard.md']);
+assert.deepEqual(STAGES.map(stage => stage.label), ['Nội dung', 'Chuẩn hoá', 'Dàn ý', 'Flashcard']);
 
 // Thẻ chặng 3 lưu ra md rồi đọc lại được.
 const back = cardsFromMarkdown(cardsToMarkdown([{ front: 'Cơ thẳng bụng, NU-BT-TK-CN?', back: '- NU: Xương mu\n- BT: Sụn sườn 5-7' }, { front: 'Thành bụng gồm những cơ nào?', back: '- Thẳng bụng' }]));
@@ -46,7 +46,7 @@ const normalize = normalizePrompt('---\nname: chuan-hoa-md\n---\n# Skill\nLuật
 assert.match(normalize, /<skill name="chuan-hoa-md">\n# Skill\nLuật A\n<\/skill>[\s\S]*- Cơ delta: NU-BT-TK-CN[\s\S]*# Bài$/);
 assert.doesNotMatch(normalize, /name: chuan-hoa-md/);
 assert.doesNotMatch(normalizePrompt('Luật', '# Bài'), /Anh đã chọn bổ sung/);
-assert.match(cardsPrompt('# Bài'), /cơ bản rồi tăng dần[\s\S]*NU-BT-TK-CN[\s\S]*mảng JSON/);
+assert.match(cardsPrompt('# Bài'), /cơ bản rồi tăng dần[\s\S]*NU-BT-TK-CN[\s\S]*## Mặt trước thẻ thứ nhất/);
 
 // Mục "Cần lưu tâm" → danh sách để tick; mục sau đó không bị lẫn vào.
 const md = `# Bài\n\n## Tra chéo\n- [ ] không phải\n\n## ${NOTICE_HEADING}\n- [ ] Cơ delta: chưa có NU-BT-TK-CN\n- [x] Thần kinh nách\n- ghi chú thường\n\n## Khác\n- [ ] bỏ qua`;

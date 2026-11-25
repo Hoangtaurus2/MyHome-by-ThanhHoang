@@ -109,6 +109,18 @@ pub fn vault_write(vault: String, file: String, content: String) -> Result<bool,
   fs::write(&target, content).map(|_| true).map_err(|error| error.to_string())
 }
 
+// Đổi tên ghi chú trong kho (Soạn bài đổi tên file các bước). Chỉ đổi khi file cũ có và tên mới chưa có; trả về true nếu có đổi.
+#[tauri::command(async)]
+pub fn vault_rename(vault: String, from: String, to: String) -> Result<bool, String> {
+  let source = note_path(&vault, &from)?;
+  let target = note_path(&vault, &to)?;
+  if !source.is_file() || target.exists() {
+    return Ok(false);
+  }
+  create_parent(&target)?;
+  fs::rename(&source, &target).map(|_| true).map_err(|error| error.to_string())
+}
+
 #[tauri::command(async)]
 pub fn vault_open(app: AppHandle, vault: String, file: String, page: Option<u32>) -> Result<(), String> {
   vault_file(&vault, &file)?;

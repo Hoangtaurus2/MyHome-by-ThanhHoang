@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { CARD_BATCH, STAGE_MODELS, cardBatches, cardsBatchPrompt, docHtml, flashcardMarkdown, flashcardProgress, lessonDocKey, lessonSections, oldStageFile, parseBatchCards, renameStageLinks, stageDocKey, stageDocName, stageFile, stageModel } from '../src/modules/lesson-builder.js';
+
+// Tên file cũ → mới (app tự đổi khi mở lại Soạn bài).
+assert.equal(oldStageFile('K/Bài', 'cards'), 'K/Bài/3. Md → Anki.md');
+assert.equal(stageFile('K/Bài', 'cards'), 'K/Bài/4. Flashcard.md');
+assert.equal(oldStageFile('K/Bài', 'outline'), 'K/Bài/4. Dàn ý & tổng kết.md');
+assert.equal(renameStageLinks('- **[[K/Bài/2. Chuẩn hoá md#I. A|A]]** và [[2. Chuẩn hoá md]] [[K/1. File → md|x]]'), '- **[[K/Bài/2. Chuẩn hoá#I. A|A]]** và [[2. Chuẩn hoá]] [[K/1. Nội dung|x]]');
+assert.equal(renameStageLinks('[[Ghi chú 2. Chuẩn hoá md khác]]'), '[[Ghi chú 2. Chuẩn hoá md khác]]');
+
+// Model mặc định: Chuẩn hoá Opus, còn lại Sonnet; anh chọn khác thì theo anh.
+assert.deepEqual(STAGE_MODELS, { normalize: 'claude-opus-5-5', outline: 'claude-sonnet-5-5', cards: 'claude-sonnet-5-5' });
+assert.equal(stageModel('normalize'), 'claude-opus-5-5');
+assert.equal(stageModel('cards'), 'claude-sonnet-5-5');
+assert.equal(stageModel('cards', 'claude-haiku-5-5'), 'claude-haiku-5-5');
+
+// Mỗi bước một Docs riêng; Chuẩn hoá giữ mã cũ để cập nhật đúng Docs đã có.
+assert.equal(stageDocKey('K/Bài', 'normalize'), lessonDocKey('K/Bài'));
+assert.notEqual(stageDocKey('K/Bài', 'cards'), stageDocKey('K/Bài', 'outline'));
+assert.match(stageDocKey('K/Bài', 'cards'), /^l[0-9a-f]{16}$/);
+assert.equal(stageDocName('B4 – LT4: Tự chủ', 'outline'), 'B4 – LT4: Tự chủ - 3. Dàn ý');
+const html = docHtml('<!-- myhome-flashcard: 1/2 -->\n- **[[K/Bài/2. Chuẩn hoá#I. A|Tổng quan]]**');
+assert.match(html, /<b>Tổng quan<\/b>/);
+assert.doesNotMatch(html, /\[\[|myhome-flashcard/);
+
+// Chia bài chuẩn hoá thành đợt 5 mục chính; bỏ Cần lưu tâm, Tài liệu tham khảo.
+const lesson = `# Bài\n- Học phần: X\n\n${Array.from({ length: 12 }, (_, i) => `## M${i + 1}\n### 1. Ý\n- a${i}`).join('\n\n')}\n\n## Cần lưu tâm\n- [ ] a\n\n## Tài liệu tham khảo\n- sách`;
+assert.equal(lessonSections(lesson).intro, '# Bài\n- Học phần: X');
+assert.equal(lessonSections(lesson).sections.length, 12);
+const batches = cardBatches(lesson);
+assert.equal(CARD_BATCH, 5);
+assert.deepEqual(batches.map(batch => batch.length), [5, 5, 2]);
+assert.match(batches[1][0], /^## M6/);
+
+// Lời nhắc một đợt: thông tin bài, cả dàn ý, chỉ các mục của đợt.
+const prompt = cardsBatchPrompt({ info: { semester: 'Học kì IV', course: 'Khoa học thần kinh', lecturer: 'TS. Giảng Viên Ly', lesson: 'B4 Tự chủ' }, outline: '- **[[K/2. Chuẩn hoá#I. A|Đại cương]]**', sections: batches[1], batch: 2, total: 3 });
+assert.match(prompt, /- Học kì: Học kì IV\n- Học phần: Khoa học thần kinh\n- Giảng viên: TS\. Giảng Viên Ly\n- Bài: B4 Tự chủ/);
+assert.match(prompt, /<dan-y>\n- \*\*Đại cương\*\*\n<\/dan-y>/);
+assert.match(prompt, /đợt 2\/3: chỉ soạn thẻ cho 5 mục dưới đây \(M6; M7; M8; M9; M10\)/);
+assert.doesNotMatch(prompt, /## M5|## M11/);
+assert.match(prompt, /## M10\n### 1\. Ý\n- a9$/);
+
+// Đọc thẻ dạng md; lỡ trả JSON vẫn đọc; không có thẻ thì báo lỗi.
+assert.deepEqual(parseBatchCards('```md\n## Hệ tự chủ: gồm những phần nào?\n- Giao cảm\n- Phó giao cảm\n\n## Synap: định nghĩa?\n- Chỗ nối\n```').map(card => card.front), ['Hệ tự chủ: gồm những phần nào?', 'Synap: định nghĩa?']);
+assert.equal(parseBatchCards('[{"front":"a","back":"b"}]').length, 1);
+assert.throws(() => parseBatchCards('Xin lỗi, bài quá dài.'), /Không đọc được thẻ/);
+
+// File Flashcard đang dở mang dấu tiến độ; xong hết thì không còn dấu.
+const cards = [{ front: 'A?', back: '- a' }];
+assert.deepEqual(flashcardProgress(flashcardMarkdown(cards, 2, 5)), { done: 2, total: 5 });
+assert.equal(flashcardProgress(flashcardMarkdown(cards, 5, 5)), null);
+assert.equal(flashcardMarkdown(cards, 5, 5), '## A?\n\n- a\n');
+
+// Hộp Soạn bài: chuỗi 4 bước, vòng chọn Obsidian · Docs, nút Slide và Soạn bài ở dưới; Chuẩn hoá không tự gọi Dàn ý.
+const dialog = readFileSync(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
+assert.match(dialog, /kind: 'obsidian'[\s\S]*kind: 'docs'/);
+assert.doesNotMatch(dialog, /kind: '(?:slide|run)'/);
+assert.match(dialog, /data-lesson-slide[^>]*>Slide<\/button><button type="button" class="primary-btn" data-lesson-all\$\{busy\}[^>]*>Soạn bài</);
+const normalize = dialog.slice(dialog.indexOf('const runNormalize'), dialog.indexOf('const runOutline'));
+assert.doesNotMatch(normalize, /outlinePrompt|runOutline/);
+console.log('lesson-builder-flow: ok');

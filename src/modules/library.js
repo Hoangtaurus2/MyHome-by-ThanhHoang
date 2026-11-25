@@ -626,7 +626,7 @@ export function mountLibrary(root, account) {
       await openLessonBuilder({
         session,
         lessonIndex: Number(data.lessonIndex) || 0, slideUrl: data.slide, driveUrl: data.drive, docsKey: data.docsKey || '', docsUrl: data.docsUrl || '',
-        icons: { obsidian: SESSION_ICONS.obsidian, drive: SESSION_ICONS.drive },
+        icons: { obsidian: SESSION_ICONS.obsidian, drive: SESSION_ICONS.drive, slide: SESSION_ICONS.slide, docs: SESSION_ICONS.docs },
         heading: lessonHeading({ courseName: courseById(semester, data.course)?.name, lecturerName: data.lecturer, number: Number(data.number) || 0, tag: data.tag, tagNumber: Number(data.tagNumber) || 0, start: data.start, end: data.end, periods: Number(data.periods) || 0, title: data.lessonTitle }),
         deck: { deckId: deckIdFor(data.course, data.lecturerId, data.slug), courseId: data.course, lecturerId: data.lecturerId, slug: data.slug, number: data.number, date: data.date, title: data.lessonTitle, label: data.deckLabel },
         editor: { uid: account?.uid || '', name: account?.displayName || '', role: previewRole() }

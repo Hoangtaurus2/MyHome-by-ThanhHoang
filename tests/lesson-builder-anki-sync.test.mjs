@@ -5,8 +5,11 @@ import { cardsFromMarkdown, cardsToMarkdown, deckFile, flipCardsForVault, google
 const memory = new Map();
 const storage = { getItem: key => memory.get(key) ?? null, setItem: (key, value) => memory.set(key, value) };
 assert.equal(deckFile('deck-1', storage), '');
-rememberDeckFile('deck-1', 'Học kì IV/Bài/3. Md → Anki.md', storage);
-assert.equal(deckFile('deck-1', storage), 'Học kì IV/Bài/3. Md → Anki.md');
+rememberDeckFile('deck-1', 'Học kì IV/Bài/4. Flashcard.md', storage);
+assert.equal(deckFile('deck-1', storage), 'Học kì IV/Bài/4. Flashcard.md');
+// Máy còn nhớ tên file cũ thì tự đổi sang "4. Flashcard".
+rememberDeckFile('deck-2', 'Học kì IV/Bài/3. Md → Anki.md', storage);
+assert.equal(deckFile('deck-2', storage), 'Học kì IV/Bài/4. Flashcard.md');
 assert.equal(deckFile('deck-1', { getItem: () => { throw new Error('blocked'); } }), '');
 
 // Lấy từ Obsidian: thay thẻ lật, giữ thẻ trắc nghiệm / che ảnh.

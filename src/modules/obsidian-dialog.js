@@ -2,7 +2,7 @@
 import { escapeHtml } from './access-policy.js';
 import { canEditAnki, loadAnkiIndex, loadDeck } from './anki-store.js';
 import { libraryData } from './curriculum-store.js';
-import { STAGES, lessonFolder, stageFile } from './lesson-builder.js';
+import { STAGES, lessonFolder, oldStageFile, stageFile } from './lesson-builder.js';
 import { NOTE_TEMPLATE, deckFilePaths, deckToMarkdown, fillLessonNote, sessionNotePath, visibleCards } from './obsidian-vault.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { saveVaultPath, vaultCheck, vaultCreate, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
@@ -20,13 +20,15 @@ export async function openSessionInObsidian(session) {
   await vaultOpen(vault, file);
 }
 
-// Icon Obsidian của một bài: mở file Soạn bài xa nhất đã có (3 → 2 → 1); chưa soạn gì thì mở ghi chú buổi.
+// Icon Obsidian của một bài: mở file Soạn bài xa nhất đã có (4 → 3 → 2 → 1); chưa soạn gì thì mở ghi chú buổi.
 export async function openLessonInObsidian(session, lessonIndex = 0, lessonName = '') {
   const vault = await readyVault();
   const folder = lessonFolder(session, lessonIndex, lessonName);
+  // Bài chưa mở lại Soạn bài từ 0.5.96 còn tên file cũ: thử cả tên cũ.
   for (const stage of [...STAGES].reverse()) {
-    const file = stageFile(folder, stage.id);
-    if ((await vaultRead(vault, file))?.trim()) { await vaultOpen(vault, file); return; }
+    for (const file of [stageFile(folder, stage.id), oldStageFile(folder, stage.id)]) {
+      if ((await vaultRead(vault, file))?.trim()) { await vaultOpen(vault, file); return; }
+    }
   }
   await openSessionInObsidian(session);
 }
@@ -38,7 +40,7 @@ export async function openLessonNoteInObsidian(session, lessonIndex = 0, title =
   const file = `${folder}/Soạn bài.md`;
   if (!(await vaultRead(vault, file))) {
     const head = [session.course?.name, session.lecturerName, [session.label, session.date].filter(Boolean).join(' - ')].filter(Boolean).join(' · ');
-    await vaultCreate(vault, file, `# ${title || 'Soạn bài'}\n\n${head}\n\n- [[${folder}/1. File → md|1. File → md]]\n- [[${folder}/2. Chuẩn hoá md|2. Chuẩn hoá md]]\n- [[${folder}/3. Md → Anki|3. Md → Anki]]\n`);
+    await vaultCreate(vault, file, `# ${title || 'Soạn bài'}\n\n${head}\n\n${STAGES.map(stage => { const name = stage.file.replace(/\.md$/, ''); return `- [[${folder}/${name}|${name}]]`; }).join('\n')}\n`);
   }
   if (open) await vaultOpen(vault, file);
 }

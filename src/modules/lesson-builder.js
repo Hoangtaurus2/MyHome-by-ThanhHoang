@@ -4,20 +4,25 @@ import { newId, normalizeCard, validateCard } from './anki-cards.js';
 import { lessonLines, periodCount } from './library-link.js';
 import { safeName, sessionNotePath } from './obsidian-vault.js';
 
+// Bốn bước nối thành một chuỗi: Nội dung → Chuẩn hoá → Dàn ý → Flashcard. Mỗi bước là một file md trong Obsidian
+// (số đầu tên file theo đúng thứ tự bước) và một Google Docs riêng để xem online. "old" là tên file trước 0.5.96, app tự đổi tên.
 export const STAGES = [
-  { id: 'extract', label: 'File → md', file: '1. File → md.md' },
-  { id: 'normalize', label: 'Chuẩn hoá md', file: '2. Chuẩn hoá md.md' },
-  { id: 'cards', label: 'Md → Anki', file: '3. Md → Anki.md' },
-  // File 4 do nút Chuẩn hoá tạo ngay sau file 2 (đánh số 4 để thư mục xếp 1, 2, 3, 4).
-  { id: 'outline', label: 'Dàn ý & tổng kết', file: '4. Dàn ý & tổng kết.md' }
+  { id: 'extract', label: 'Nội dung', file: '1. Nội dung.md', old: '1. File → md.md' },
+  { id: 'normalize', label: 'Chuẩn hoá', file: '2. Chuẩn hoá.md', old: '2. Chuẩn hoá md.md' },
+  { id: 'outline', label: 'Dàn ý', file: '3. Dàn ý.md', old: '4. Dàn ý & tổng kết.md' },
+  { id: 'cards', label: 'Flashcard', file: '4. Flashcard.md', old: '3. Md → Anki.md' }
 ];
-// Model Claude cho chặng 2, 3 (chặng 1 chạy DataLab). App chỉ nhận đúng các id này.
+export const stageIndex = id => STAGES.findIndex(stage => stage.id === id);
+// Model Claude cho bước 2, 3, 4 (bước 1 chạy DataLab). App chỉ nhận đúng các id này.
 export const MODELS = [
-  { id: 'claude-opus-5-5', label: 'Opus 5.5', power: 'Mạnh nhất', speed: 'Chậm nhất, tốn token nhất', hint: 'Bài khó, nhiều thuật ngữ, cần sắp xếp lại kỹ.' },
-  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', power: 'Mạnh', speed: 'Nhanh vừa, tốn vừa', hint: 'Dùng hằng ngày: chuẩn hoá md và soạn thẻ.' },
+  { id: 'claude-opus-5-5', label: 'Opus 5.5', power: 'Mạnh nhất', speed: 'Chậm nhất, tốn hạn mức nhất', hint: 'Chuẩn hoá: bài khó, nhiều thuật ngữ, cần sắp xếp lại kỹ.' },
+  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', power: 'Mạnh', speed: 'Nhanh vừa, tốn vừa', hint: 'Dàn ý và Flashcard.' },
   { id: 'claude-haiku-5-5', label: 'Haiku 5.5', power: 'Nhẹ', speed: 'Nhanh nhất, rẻ nhất', hint: 'Bài ngắn, việc đơn giản. Soạn thẻ dễ sót ý.' }
 ];
 export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+// Anh chốt 2026-11-25: Chuẩn hoá dùng Opus, các bước còn lại dùng Sonnet.
+export const STAGE_MODELS = { normalize: 'claude-opus-5-5', outline: 'claude-sonnet-5-5', cards: 'claude-sonnet-5-5' };
+export const stageModel = (stageId, saved) => modelFor(saved || STAGE_MODELS[stageId]).id;
 export const modelFor = id => MODELS.find(model => model.id === id) || MODELS.find(model => model.id === DEFAULT_MODEL);
 // Google Docs của bài (chặng 2): thư mục Drive giảng viên lấy từ link Drive; mã bài cố định theo thư mục Soạn bài.
 export function driveFolderId(value) {
@@ -53,7 +58,9 @@ function docInline(text) {
 const HEADING_GAP = { 1: 0, 2: 4, 3: 10, 4: 6 };
 const tableCells = line => line.trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
 export function docHtml(markdown) {
-  const lines = String(markdown || '').replace(/\r/g, '').split('\n');
+  // Docs không hiểu link Obsidian [[đích|nhãn]] và ghi chú ẩn <!-- -->: chỉ giữ chữ.
+  const clean = String(markdown || '').replace(/<!--[\s\S]*?-->/g, '').replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, target, label) => label || target.split('/').pop().replace(/#/g, ' › '));
+  const lines = clean.replace(/\r/g, '').split('\n');
   const out = [];
   let list = '';
   const closeList = () => { if (list) { out.push(`</${list}>`); list = ''; } };
@@ -101,7 +108,7 @@ export function lessonFolder(session, lessonIndex = 0, lessonName = '') {
   return `${base}/Soạn bài${lessonIndex > 0 ? ` - Bài ${lessonIndex + 1}` : ''}`;
 }
 
-// Chặng 3 lưu thẻ ra md để xem trong Obsidian và mở lại được: mỗi thẻ "## mặt trước" rồi mặt sau.
+// Bước Flashcard lưu thẻ ra md để xem trong Obsidian và mở lại được: mỗi thẻ "## mặt trước" rồi mặt sau.
 export const cardsToMarkdown = cards => `${cards.map(card => `## ${card.front.replace(/\n+/g, ' ')}\n\n${card.back}`).join('\n\n')}\n`;
 export function cardsFromMarkdown(markdown) {
   const blocks = String(markdown || '').split(/^## /m).slice(1);
@@ -110,6 +117,21 @@ export function cardsFromMarkdown(markdown) {
     .map(card => normalizeCard({ id: newId(), type: 'flip', ...card }));
 }
 export const stageFile = (folder, stageId) => `${folder}/${STAGES.find(stage => stage.id === stageId).file}`;
+export const oldStageFile = (folder, stageId) => `${folder}/${STAGES.find(stage => stage.id === stageId).old}`;
+// Link [[…/2. Chuẩn hoá md#…]] trong file cũ → tên file mới (đổi tên file ngoài Obsidian thì Obsidian không tự sửa link).
+export function renameStageLinks(text) {
+  return String(text || '').replace(/\[\[([^\]]*)\]\]/g, (whole, inside) => {
+    let next = inside;
+    for (const stage of STAGES) {
+      const from = stage.old.replace(/\.md$/, ''), to = stage.file.replace(/\.md$/, '');
+      next = next.replace(new RegExp(`(^|/)${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[#|])`), `$1${to}`);
+    }
+    return `[[${next}]]`;
+  });
+}
+// Mỗi bước một Google Docs riêng, nhận diện bằng mã cố định theo thư mục bài (Chuẩn hoá giữ mã cũ để cập nhật đúng Docs đã có).
+export const stageDocKey = (folder, stageId) => lessonDocKey(stageId === 'normalize' ? folder : `${folder}#${stageId}`);
+export const stageDocName = (lesson, stageId) => `${lesson} - ${stageIndex(stageId) + 1}. ${STAGES[stageIndex(stageId)].label}`;
 
 // Bộ thẻ ↔ file "3. Md → Anki" trong Obsidian: app nhớ (trên máy này) file thẻ của mỗi bộ khi mở Soạn bài,
 // để khung sửa bộ thẻ có nút đồng bộ với Obsidian.
@@ -118,7 +140,11 @@ export function rememberDeckFile(deckId, file, storage = globalThis.localStorage
   try { if (deckId && file) storage.setItem(DECK_FILE_KEY(deckId), file); } catch { /* bỏ qua */ }
 }
 export function deckFile(deckId, storage = globalThis.localStorage) {
-  try { return storage.getItem(DECK_FILE_KEY(deckId)) || ''; } catch { return ''; }
+  let file = '';
+  try { file = storage.getItem(DECK_FILE_KEY(deckId)) || ''; } catch { return ''; }
+  // Máy còn nhớ tên file cũ (trước 0.5.96) thì đổi sang tên mới.
+  const cards = STAGES.find(stage => stage.id === 'cards');
+  return file.endsWith(`/${cards.old}`) ? `${file.slice(0, -cards.old.length)}${cards.file}` : file;
 }
 // Lấy thẻ từ Obsidian: thay các thẻ lật, giữ nguyên thẻ trắc nghiệm / che ảnh (Obsidian chỉ chứa thẻ lật).
 export const mergeFlipCards = (current, fromVault) => [...fromVault, ...(current || []).filter(card => card.type !== 'flip')];
@@ -211,11 +237,11 @@ export function stampTime(markdown, date = new Date()) {
 }
 export function normalizePrompt(skill, source, extras = []) {
   const add = extras.length ? `\n\nAnh đã chọn bổ sung các mục sau vào bài đã chuẩn hoá bên dưới (mỗi ý một dòng "- (Bổ sung: …)" ngay dưới ý liên quan), giữ nguyên phần còn lại:\n${extras.map(item => `- ${item}`).join('\n')}` : '';
-  return `Làm theo đúng skill dưới đây. Lần này chỉ viết file "2. Chuẩn hoá md" (file dàn ý làm ở bước sau, chưa viết).\n\n<skill name="chuan-hoa-md">\n${skillBody(skill)}\n</skill>${add}\n\nBản md cần chuẩn hoá:\n\n---\n${source}`;
+  return `Làm theo đúng skill dưới đây. Lần này chỉ viết file "2. Chuẩn hoá" (bài đã chuẩn hoá). Không viết file dàn ý.\n\n<skill name="chuan-hoa-md">\n${skillBody(skill)}\n</skill>${add}\n\nBản md cần chuẩn hoá:\n\n---\n${source}`;
 }
-// Bước 2 của nút Chuẩn hoá: từ bản chuẩn hoá viết file "4. Dàn ý & tổng kết" theo phần "File dàn ý" của skill.
+// Bước Dàn ý: từ bản chuẩn hoá viết file "3. Dàn ý" theo phần "File dàn ý" của skill.
 export function outlinePrompt(skill, normalized) {
-  return `Làm theo đúng skill dưới đây. Lần này chỉ viết file "4. Dàn ý & tổng kết" (theo phần "File dàn ý" của skill) từ bài đã chuẩn hoá bên dưới. Link phải ghi đúng tên tiêu đề có trong bài đã chuẩn hoá.\n\n<skill name="chuan-hoa-md">\n${skillBody(skill)}\n</skill>\n\nBài đã chuẩn hoá (file "2. Chuẩn hoá md"):\n\n---\n${normalized}`;
+  return `Làm theo đúng skill dưới đây. Lần này chỉ viết file "3. Dàn ý" (theo phần "File dàn ý" của skill) từ bài đã chuẩn hoá bên dưới. Link phải ghi đúng tên tiêu đề có trong bài đã chuẩn hoá.\n\n<skill name="chuan-hoa-md">\n${skillBody(skill)}\n</skill>\n\nBài đã chuẩn hoá (file "2. Chuẩn hoá"):\n\n---\n${normalized}`;
 }
 
 // Link trong file dàn ý trỏ tới mục chính bên file chuẩn hoá: [[đường dẫn file 2#I. Mục|Nhãn]] (ý con không link).
@@ -275,27 +301,75 @@ const CARDS_RULES = `Thứ tự: đi từ lý thuyết cơ bản rồi tăng d�
 Câu hỏi phải rõ ràng: KHÔNG dùng dạng chung chung "X là gì?"; ghi tên khái niệm rồi nêu khung các ý cần nhớ, khớp đúng mặt sau, như "Cơ X, NU-BT-TK-CN?" (ví dụ "Hệ thần kinh: cấu tạo từ gì, sắp xếp ra sao, vai trò?", "Điện thế nghỉ: định nghĩa, giá trị?"). Viết "neuron", không viết "nơron".
 Quy tắc: bám sát bài, không thêm ngoài bài; mặt trước ngắn, không kèm tiếng Anh; mặt sau chỉ có kiến thức, gạch đầu dòng "- …", mỗi ý một dòng; viết hoa chữ đầu mỗi mục; danh từ chính trước, chi tiết trong ngoặc; TK ghi tên dây + đoạn tuỷ trong ngoặc, không ghi chữ "TK" trong nội dung; không đưa "<u>", "+ ", đoạn <span>(Slide …)</span> hay dòng "(Cần kiểm tra: …)" vào thẻ; dòng "(Bổ sung: …)" được dùng như kiến thức của bài.`;
 
-// Chặng 3 đọc file dàn ý trước (khung, thứ tự từ tổng quát đến chi tiết), rồi mới tới bản chuẩn hoá (nội dung).
-export function cardsPrompt(source, outline = '', skill = '') {
-  const frame = String(outline || '').trim() ? `Đọc file "4. Dàn ý & tổng kết" trước: đó là khung của bài. Thẻ đi theo đúng thứ tự dàn ý, từ tổng quát (phần, mục) đến chi tiết (mục con); nội dung thẻ lấy từ bài đã chuẩn hoá ở sau.
-
-<dan-y>
-${String(outline).replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, '$1')}
-</dan-y>
-
-` : '';
+// Bước Flashcard soạn từng đợt 5 mục chính (## I…V, rồi VI…X…): mỗi lần trả lời ngắn nên không bị cắt, lỗi đợt nào chỉ làm lại đợt đó.
+export const CARD_BATCH = 5;
+// Bài chuẩn hoá → phần mở đầu + các mục chính "## …" (bỏ mục Cần lưu tâm và Tài liệu tham khảo, không có kiến thức để làm thẻ).
+export function lessonSections(markdown) {
+  const [intro, ...rest] = String(markdown || '').replace(/\r/g, '').split(/^(?=## )/m);
+  const skip = new RegExp(`^##\\s+(?:${NOTICE_HEADING}|Tài liệu tham khảo)\\s*$`, 'i');
+  return { intro: intro.trim(), sections: rest.map(part => part.trim()).filter(part => part && !skip.test(part.split('\n')[0].trim())) };
+}
+export function cardBatches(markdown, size = CARD_BATCH) {
+  const { sections } = lessonSections(markdown);
+  const batches = [];
+  for (let at = 0; at < sections.length; at += size) batches.push(sections.slice(at, at + size));
+  return batches;
+}
+const sectionName = section => section.split('\n')[0].replace(/^##\s+/, '').replace(/<[^>]+>[^<]*<\/[^>]+>/g, '').trim();
+// Lời nhắc một đợt: thông tin bài + cả dàn ý (để Claude nắm tổng quát) + đúng các mục của đợt này.
+export function cardsBatchPrompt({ info = {}, outline = '', skill = '', sections = [], batch = 1, total = 1 }) {
+  const facts = [['Học kì', info.semester], ['Học phần', info.course], ['Giảng viên', info.lecturer], ['Bài', info.lesson]].filter(([, value]) => String(value || '').trim()).map(([key, value]) => `- ${key}: ${value}`).join('\n');
   const rules = String(skill || '').trim() ? `Làm theo đúng skill dưới đây.
 
 <skill name="soan-the-anki">
 ${skillBody(skill)}
 </skill>` : CARDS_RULES;
-  return `${frame}Từ bài học Markdown đã chuẩn hoá dưới đây, soạn bộ thẻ lật (lý thuyết) cho MyHome.
-${rules}
+  const frame = String(outline || '').trim() ? `Dàn ý & tổng kết của cả bài (để nắm tổng quát; thẻ đi theo đúng thứ tự dàn ý, từ tổng quát đến chi tiết):
+
+<dan-y>
+${String(outline).replace(/<!--[\s\S]*?-->/g, '').replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, '$1').trim()}
+</dan-y>
+
+` : '';
+  return `Soạn bộ thẻ lật (lý thuyết) cho MyHome từ bài học đã chuẩn hoá.
+
+Thông tin bài:
+${facts}
+
+${frame}${rules}
 Không đưa mục "${NOTICE_HEADING}" vào thẻ.
-Chỉ trả về một mảng JSON: [{"front": "…", "back": "…"}, …], không giải thích.
+
+Đây là đợt ${batch}/${total}: chỉ soạn thẻ cho ${sections.length} mục dưới đây (${sections.map(sectionName).join('; ')}). Các mục khác soạn ở đợt khác, không soạn lại; có thể dùng dàn ý để nối ý cho đúng.
+Trả về đúng dạng Markdown sau, không giải thích, không bọc trong \`\`\`:
+## Mặt trước thẻ thứ nhất
+- Ý mặt sau
+- Ý mặt sau
+
+## Mặt trước thẻ thứ hai
+- Ý mặt sau
+
+Mặt sau không có dòng nào bắt đầu bằng "#".
 
 ---
-${source}`;
+${sections.join('\n\n')}`;
+}
+// Đọc thẻ của một đợt: dạng md "## mặt trước"; Claude lỡ trả JSON thì vẫn đọc.
+export function parseBatchCards(text) {
+  const cards = cardsFromMarkdown(stripFence(text));
+  if (cards.length) return cards;
+  try { return parseCards(text); } catch { throw new Error('Không đọc được thẻ trong kết quả của Claude.'); }
+}
+// File Flashcard đang soạn dở ghi dấu "<!-- myhome-flashcard: 3/10 -->" ở đầu để lần sau soạn tiếp từ đợt 4.
+const PROGRESS = /^<!-- myhome-flashcard: (\d+)\/(\d+) -->\n?/;
+export const flashcardMarkdown = (cards, done, total) => `${done < total ? `<!-- myhome-flashcard: ${done}/${total} -->\n\n` : ''}${cardsToMarkdown(cards)}`;
+export function flashcardProgress(text) {
+  const match = String(text || '').match(PROGRESS);
+  return match ? { done: Number(match[1]), total: Number(match[2]) } : null;
+}
+
+// Bản cũ (một lần cả bài, trả JSON). Giữ cho đồng bộ thẻ cũ; luồng mới dùng cardsBatchPrompt.
+export function cardsPrompt(source, outline = '', skill = '') {
+  return cardsBatchPrompt({ outline, skill, sections: [source] });
 }
 
 // Claude hay bọc cả bài trong ```md … ```: bỏ lớp bọc ngoài cùng, giữ nguyên phần trong.

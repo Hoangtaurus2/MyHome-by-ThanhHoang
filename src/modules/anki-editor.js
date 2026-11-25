@@ -111,10 +111,10 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
   const restoreListScroll = top => { const list = panel.querySelector('[data-anki-list] ol'); if (list) list.scrollTop = top; };
   const drawList = () => { const box = panel.querySelector('[data-anki-list]'); const top = listScroll(); if (box) box.innerHTML = listHtml(); restoreListScroll(top); };
 
-  // Đồng bộ với file "3. Md → Anki" trong Obsidian (Admin, app Mac): chọn chiều Obsidian → Anki hoặc Anki → Obsidian.
+  // Đồng bộ với file "4. Flashcard" trong Obsidian (Admin, app Mac): chọn chiều Obsidian → Anki hoặc Anki → Obsidian.
   const obsidianSync = () => `<div class="lesson-mode anki-obsidian"><button type="button" class="outline-btn" data-anki-obsidian-toggle aria-haspopup="menu" aria-expanded="${state.obsidianMenu}"${state.busy ? ' disabled' : ''}>Đồng bộ Obsidian ▾</button>${state.obsidianMenu ? `<ul class="lesson-mode-list anki-obsidian-list" role="menu">
-      <li><button type="button" role="menuitem" data-anki-obsidian="pull"><strong>Lấy từ Obsidian → Anki</strong><span>Đọc file "3. Md → Anki" của bài, thay các thẻ lật trong bộ này. Bộ cũ vào Lịch sử.</span></button></li>
-      <li><button type="button" role="menuitem" data-anki-obsidian="push"><strong>Đẩy từ Anki → Obsidian</strong><span>Ghi các thẻ lật đang có ở đây đè lên file "3. Md → Anki" trong Obsidian.</span></button></li>
+      <li><button type="button" role="menuitem" data-anki-obsidian="pull"><strong>Lấy từ Obsidian → Anki</strong><span>Đọc file "4. Flashcard" của bài, thay các thẻ lật trong bộ này. Bộ cũ vào Lịch sử.</span></button></li>
+      <li><button type="button" role="menuitem" data-anki-obsidian="push"><strong>Đẩy từ Anki → Obsidian</strong><span>Ghi các thẻ lật đang có ở đây đè lên file "4. Flashcard" trong Obsidian.</span></button></li>
     </ul>` : ''}</div>`;
   // Chuyển bộ thẻ sang bài khác trong buổi (Admin): dùng khi đổi thứ tự bài, để bộ thẻ đi theo đúng bài.
   const moveMenu = () => `<div class="lesson-mode anki-obsidian"><button type="button" class="outline-btn" data-anki-move-toggle aria-haspopup="menu" aria-expanded="${state.moveMenu}"${state.busy || state.dirty ? ' disabled' : ''}>Chuyển sang bài… ▾</button>${state.moveMenu ? `<ul class="lesson-mode-list anki-obsidian-list" role="menu">
@@ -143,7 +143,7 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
     const vault = await vaultPath();
     if (direction === 'pull') {
       const cards = cardsFromMarkdown(await vaultRead(vault, file));
-      if (!cards.length) { setStatus('File "3. Md → Anki" trong Obsidian chưa có thẻ.'); return; }
+      if (!cards.length) { setStatus('File "4. Flashcard" trong Obsidian chưa có thẻ.'); return; }
       const flips = state.cards.filter(card => card.type === 'flip').length;
       if (!(await askConfirm(`Thay ${flips} thẻ lật trong bộ này bằng ${cards.length} thẻ lấy từ Obsidian? Thẻ trắc nghiệm / che ảnh giữ nguyên, bộ cũ vào Lịch sử.`, { ok: 'Lấy từ Obsidian' }))) return;
       state.draft = null; state.selected = '';
@@ -152,7 +152,7 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
     }
     const { cards, skipped } = flipCardsForVault(state.cards);
     if (!cards.length) { setStatus('Bộ này chưa có thẻ lật để đẩy sang Obsidian.'); return; }
-    if (!(await askConfirm(`Ghi ${cards.length} thẻ lật đè lên file "3. Md → Anki" trong Obsidian?${skipped ? ` (${skipped} thẻ ẩn / trắc nghiệm / che ảnh không ghi được sang md.)` : ''}`, { ok: 'Đẩy sang Obsidian' }))) return;
+    if (!(await askConfirm(`Ghi ${cards.length} thẻ lật đè lên file "4. Flashcard" trong Obsidian?${skipped ? ` (${skipped} thẻ ẩn / trắc nghiệm / che ảnh không ghi được sang md.)` : ''}`, { ok: 'Đẩy sang Obsidian' }))) return;
     state.busy = true; setStatus('Đang ghi sang Obsidian…');
     try { await vaultWrite(vault, file, cardsToMarkdown(cards)); setStatus(`Đã đẩy ${cards.length} thẻ sang Obsidian.`); }
     catch (error) { setStatus(''); setError(`Không ghi được sang Obsidian: ${error?.message || error}`); }

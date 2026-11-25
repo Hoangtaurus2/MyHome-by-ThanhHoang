@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { CARDS_SKILL, STAGES, cardsPrompt, documentHeadings, fixOutlineLinks, normalizePrompt, outlinePrompt, stageFile } from '../src/modules/lesson-builder.js';
 
-// File 4 nằm cùng thư mục bài, sau 3 file cũ.
-assert.equal(stageFile('Học kì IV/Bài', 'outline'), 'Học kì IV/Bài/4. Dàn ý & tổng kết.md');
-assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'cards', 'outline']);
+// Dàn ý là bước 3, cùng thư mục bài.
+assert.equal(stageFile('Học kì IV/Bài', 'outline'), 'Học kì IV/Bài/3. Dàn ý.md');
+assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'outline', 'cards']);
 
 const normalized = `# Neuron
 ## I. Tổng quan hệ thần kinh
@@ -47,7 +47,7 @@ assert.equal(result.kept + result.fixed, 2);
 assert.equal(result.plain, 4);
 
 // Lời nhắc: chuẩn hoá chỉ viết file 2; dàn ý gửi bản chuẩn hoá; soạn thẻ đọc dàn ý (bỏ link, giữ nhãn) trước bản chuẩn hoá.
-assert.match(normalizePrompt('skill', 'md'), /chỉ viết file "2\. Chuẩn hoá md"/);
+assert.match(normalizePrompt('skill', 'md'), /chỉ viết file "2\. Chuẩn hoá"/);
 assert.match(outlinePrompt('---\nname: x\n---\nSKILL', 'BÀI'), /<skill name="chuan-hoa-md">\nSKILL\n<\/skill>[\s\S]*BÀI$/);
 const prompt = cardsPrompt('NỘI DUNG', '- **[[Kho/Bài/2. Chuẩn hoá md#II. Synap|Synap]]**');
 assert.ok(prompt.indexOf('<dan-y>') < prompt.indexOf('NỘI DUNG'));
@@ -58,7 +58,7 @@ assert.match(cardsPrompt('NỘI DUNG'), /KHÔNG dùng dạng chung chung "X là 
 // Có skill soan-the-anki trong kho thì dùng skill (bỏ frontmatter), không thì dùng quy tắc sẵn.
 assert.equal(CARDS_SKILL, '_Skill/soan-the-anki/SKILL.md');
 const withSkill = cardsPrompt('NỘI DUNG', '', '---\nname: soan-the-anki\n---\nLUẬT SKILL');
-assert.match(withSkill, /<skill name="soan-the-anki">\nLUẬT SKILL\n<\/skill>[\s\S]*mảng JSON[\s\S]*NỘI DUNG$/);
+assert.match(withSkill, /<skill name="soan-the-anki">\nLUẬT SKILL\n<\/skill>[\s\S]*## Mặt trước thẻ thứ nhất[\s\S]*NỘI DUNG$/);
 assert.doesNotMatch(withSkill, /NU-BT-TK-CN/);
 console.log('lesson-builder-outline ok');
 

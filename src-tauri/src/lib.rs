@@ -26,6 +26,7 @@ pub fn run() {
     .invoke_handler(tauri::generate_handler![
       google_auth::google_sign_in,
       drive::drive_save_doc,
+      drive::drive_find_doc,
       lesson::lesson_fetch_slide,
       lesson::lesson_claude,
       lesson::lesson_datalab,
@@ -39,6 +40,7 @@ pub fn run() {
       vault::vault_read,
       vault::vault_create,
       vault::vault_write,
+      vault::vault_rename,
       vault::vault_open,
       vault::open_link,
       local_drive::open_drive_file,

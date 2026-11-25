@@ -95,13 +95,29 @@ fn related(metadata: &Value, markdown: &str) -> (String, Vec<u8>) {
   (format!("multipart/related; boundary={boundary}"), body.into_bytes())
 }
 
+fn valid_key(key: &str) -> bool {
+  !key.is_empty() && key.len() <= 64 && key.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
+// Tìm Google Docs đã lưu của một bước Soạn bài (theo key). Chưa có thì trả None.
+#[tauri::command]
+pub async fn drive_find_doc(app: AppHandle, key: String) -> Result<Option<String>, String> {
+  if !valid_key(&key) {
+    return Err("Mã bài không hợp lệ.".into());
+  }
+  let token = access_token(&app).await?;
+  let http = reqwest::Client::new();
+  let query = format!("appProperties has {{ key='myhomeLesson' and value='{key}' }} and trashed = false");
+  Ok(find(&http, &token, &query).await?.and_then(|file| file["webViewLink"].as_str().map(str::to_string)))
+}
+
 // Tạo hoặc cập nhật Google Docs (nhận diện bằng key riêng của bài, không phụ thuộc tên). Trả link mở Docs.
 #[tauri::command]
 pub async fn drive_save_doc(app: AppHandle, parent: String, name: String, key: String, markdown: String) -> Result<String, String> {
   if parent.is_empty() || !parent.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
     return Err("Link Drive của giảng viên không hợp lệ.".into());
   }
-  if key.is_empty() || key.len() > 64 || !key.chars().all(|c| c.is_ascii_alphanumeric()) {
+  if !valid_key(&key) {
     return Err("Mã bài không hợp lệ.".into());
   }
   let token = access_token(&app).await?;

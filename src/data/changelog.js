@@ -3,6 +3,28 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.96',
+    date: '2026-11-25',
+    title: 'Soạn bài: chuỗi 4 bước, soạn thẻ từng đợt',
+    status: 'production',
+    changes: {
+      added: [
+        'Soạn bài thành một chuỗi 4 bước: Nội dung → Chuẩn hoá → Dàn ý → Flashcard. Rê chuột vào bước nào thì hiện vòng chọn Obsidian · Docs.',
+        'Nút "Soạn bài": chạy các bước còn thiếu cho tới khi có thẻ Anki để học (bước đã có thì bỏ qua). Nút Slide ngay cạnh để mở lại slide của bài.',
+        'Mỗi bước tự lưu file vào Obsidian và một Google Docs riêng trong thư mục Docs của giảng viên (Docs của Chuẩn hoá vẫn gán vào icon Doc của bài).'
+      ],
+      improved: [
+        'Chuẩn hoá chỉ gọi Claude một lần (file 1 → file 2); Dàn ý thành bước riêng, đọc bản đã chuẩn hoá.',
+        'Flashcard soạn từng đợt 5 mục chính, mỗi đợt kèm thông tin bài (học kì, học phần, giảng viên, tên bài) và cả dàn ý; xong đợt nào lưu ngay đợt đó, lỗi thì soạn tiếp từ đợt hỏng. Soạn xong tự Add Anki (bài đã có thẻ thì hỏi trước).',
+        'Mặc định model: Chuẩn hoá Opus 5.5, Dàn ý và Flashcard Sonnet 5.5.',
+        'Tên file trong Obsidian theo thứ tự mới (1. Nội dung, 2. Chuẩn hoá, 3. Dàn ý, 4. Flashcard); bài cũ tự đổi tên khi mở Soạn bài.'
+      ],
+      fixed: [
+        'Soạn thẻ bài dài báo "Không thấy danh sách thẻ trong kết quả" và mất trắng lượt chạy: nay kết quả lỗi được lưu ra file để xem, các đợt đã xong vẫn giữ.'
+      ]
+    },
+  },
+  {
     version: '0.5.95',
     date: '2026-11-25',
     title: 'Bỏ nút Ẩn thẻ',
