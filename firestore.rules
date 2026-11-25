@@ -391,6 +391,11 @@ service cloud.firestore {
       allow read: if canEditAnki();
       allow write: if canEditAnki() && request.resource.data.items is list && request.resource.data.items.size() <= 100;
     }
+    // Cờ Quan trọng / Tạm dừng / Ẩn của cây Bộ thẻ: ai cũng đọc (cây hiện cả cho Guest); chỉ Admin sửa.
+    match /shared/deckFlags {
+      allow read: if true;
+      allow write: if isAdmin() && request.resource.data.nodes is map && request.resource.data.nodes.size() <= 2000;
+    }
     match /shared/ankiIndex {
       allow read: if true;
       // Mod không được bỏ bộ thẻ nào khỏi mục lục.

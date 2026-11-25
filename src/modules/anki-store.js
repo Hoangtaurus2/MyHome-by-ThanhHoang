@@ -409,3 +409,12 @@ export async function saveTemplates(items, uid = '') {
   await setDoc(templatesRef(), { items: clean, updatedAt: serverTimestamp(), updatedBy: uid });
   return clean;
 }
+
+// Cờ Quan trọng / Tạm dừng / Ẩn của cây Bộ thẻ (deck-flags.js): 1 tài liệu, Admin ghi, mọi người đọc.
+const flagsRef = () => doc(db, 'shared', 'deckFlags');
+export function subscribeDeckFlags(onChange, onError) {
+  return listenDoc(flagsRef(), snapshot => onChange({ ...(snapshot.data()?.nodes || {}) }), onError);
+}
+export async function saveDeckFlags(nodes, uid = '') {
+  await setDoc(flagsRef(), { nodes, updatedAt: serverTimestamp(), updatedBy: uid });
+}

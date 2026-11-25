@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.93',
+    date: '2026-11-25',
+    title: 'Bộ thẻ: Quan trọng, Tạm dừng, Ẩn',
+    status: 'production',
+    changes: {
+      added: [
+        'Phòng học › Bộ thẻ (Admin): rê chuột vào một dòng thì hiện bánh răng ở lề trái, bấm mở 3 công tắc Quan trọng · Tạm dừng · Ẩn. Đặt ở dòng nào thì áp cho dòng đó và mọi mục bên trong, mọi người dùng theo.',
+        'Quan trọng: nền vàng nhạt, vạch vàng bên trái và ngôi sao cạnh tên.',
+        'Tạm dừng: dòng mờ, ba cột "–", không cộng lên dòng trên và không ra khi học.',
+        'Ẩn: bộ thẻ chuyển xuống mục "Đã ẩn" cuối cây, không cộng lên dòng trên và không ra khi học dòng trên.'
+      ]
+    },
+  },
+  {
     version: '0.5.92',
     date: '2026-11-25',
     title: 'Quản trị: giờ:phút, xuống hàng từng mốc',
