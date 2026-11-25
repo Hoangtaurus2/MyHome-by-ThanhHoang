@@ -18,9 +18,11 @@ const tree = [
   assert.equal(eff.get('deck-a').from.important, 'av');
   assert.equal(eff.get('sem').important, false);
   assert.equal(eff.get('deck-b').paused, true);
-  // Tạm dừng: không tính ở đâu cả.
+  // Tạm dừng: không cộng lên dòng cha đang học.
   assert.equal(deckCounts(eff, 'deck-b', 'sem'), false);
-  assert.equal(deckCounts(eff, 'deck-b', 'deck-b'), false);
+  // Bấm thẳng vào bộ tạm dừng thì vẫn học như thường.
+  assert.equal(deckCounts(eff, 'deck-b', 'deck-b'), true);
+  assert.equal(deckCounts(eff, 'deck-b', 'khtk'), true);
   assert.equal(deckCounts(eff, 'deck-a', 'sem'), true);
 }
 // Ẩn: không cộng lên dòng cha đang hiện, nhưng mở thẳng từ mục "Đã ẩn" thì vẫn học được.

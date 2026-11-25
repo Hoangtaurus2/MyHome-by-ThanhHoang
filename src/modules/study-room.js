@@ -306,7 +306,7 @@ function treeView(role, now) {
     const expanded = openIds.has(key);
     const flags = node.flags || {};
     const paused = Boolean(flags.paused);
-    const hasDecks = studyable && !paused && (node.deckId || deckIdsUnder(tree, node.id).length);
+    const hasDecks = studyable && (node.deckId || deckIdsUnder(tree, node.id).length);
     // Ngôi sao chỉ ở dòng đặt cờ; các dòng con chỉ giữ nền vàng cho đỡ rối.
     const star = flags.important && flags.from?.important === node.id ? `<span class="deck-flag-star" title="Quan trọng" aria-label="Quan trọng">${icon('star', 15)}</span>` : '';
     const name = hasDecks ? `<button type="button" class="study-deck-open" data-open-node="${node.id}">${escapeText(node.name)}</button>` : `<strong>${escapeText(node.name)}</strong>`;

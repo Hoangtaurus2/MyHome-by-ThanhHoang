@@ -2,7 +2,7 @@
 // Admin bấm bánh răng ở một dòng (học kỳ, học phần, giảng viên, bài): cờ áp cho dòng đó và mọi dòng con, mọi người dùng theo.
 // Lưu ở shared/deckFlags { nodes: { [nodeId]: { important, paused, hidden } } }.
 //   Quan trọng: nền vàng + ngôi sao cạnh tên.
-//   Tạm dừng: dòng mờ, ba cột "–", không cộng lên dòng cha, học dòng cha thì bỏ qua.
+//   Tạm dừng: dòng mờ, ba cột "–", không cộng lên dòng cha, học dòng cha thì bỏ qua (bấm thẳng vào thì vẫn học như thường).
 //   Ẩn: gom vào mục "Đã ẩn" cuối cây, không cộng lên dòng cha, học dòng cha thì bỏ qua.
 export const FLAG_KEYS = ['important', 'paused', 'hidden'];
 export const FLAG_LABELS = { important: 'Quan trọng', paused: 'Tạm dừng', hidden: 'Ẩn' };
@@ -32,11 +32,11 @@ export function effectiveFlags(tree, flags = {}) {
 }
 
 // Bộ thẻ có được tính / đưa vào lượt học của dòng `nodeId` không.
-// Mở thẳng một bộ trong mục "Đã ẩn" thì vẫn học được (chỉ bỏ qua phần tạm dừng).
+// Mở thẳng một bộ tạm dừng / một bộ trong mục "Đã ẩn" thì vẫn học như thường.
 export function deckCounts(effective, deckNodeId, fromNodeId = '') {
   const flags = effective.get(deckNodeId);
   if (!flags) return true;
-  if (flags.paused) return false;
+  if (flags.paused && !effective.get(fromNodeId)?.paused) return false;
   if (flags.hidden && !effective.get(fromNodeId)?.hidden) return false;
   return true;
 }

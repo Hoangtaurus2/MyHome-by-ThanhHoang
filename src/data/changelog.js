@@ -3,6 +3,21 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.94',
+    date: '2026-11-25',
+    title: 'Bộ thẻ: chỉnh Quan trọng, Tạm dừng',
+    status: 'production',
+    changes: {
+      improved: [
+        'Rê chuột vào dòng bộ thẻ: phóng nhẹ kiểu macOS, bỏ nền đậm.',
+        'Rê vào tên bộ thẻ: chữ phóng nhẹ, bỏ gạch chân.',
+        'Bánh răng nằm sát lề trái, chỉ hiện khi rê đúng chỗ của nó.',
+        'Quan trọng: khung vàng thấp hơn để các bài kề nhau có khe nền, bỏ vạch vàng đậm bên trái.',
+        'Tạm dừng: vẫn bấm vào xem và học như thường; chỉ không cộng số thẻ lên dòng trên và không ra khi học dòng trên.'
+      ]
+    },
+  },
+  {
     version: '0.5.93',
     date: '2026-11-25',
     title: 'Bộ thẻ: Quan trọng, Tạm dừng, Ẩn',
