@@ -48,10 +48,10 @@ console.log('PASS read meter');
 }
 {
   const { usageCalendarMarkup, shortStudy } = await import('../src/modules/read-usage-view.js');
-  assert.equal(shortStudy(0), ''); assert.equal(shortStudy(1500), '25′'); assert.equal(shortStudy(5100), '1g25');
+  assert.equal(shortStudy(0), ''); assert.equal(shortStudy(1500), '0:25'); assert.equal(shortStudy(11880), '3:18'); assert.equal(shortStudy(20), '0:01');
   const cal = usageCalendarMarkup({ '2026-11-05': 100 }, { '2026-11-05': { room: { d1: 1500 } } }, now);
   assert.equal((cal.match(/class="usage-day[ "]/g) || []).length - (cal.match(/is-outside/g) || []).length, 30);
-  assert.match(cal, /<b>5<\/b><span class="usage-day-marks"><sup>25′<\/sup><sub>120<\/sub><\/span>/);
+  assert.match(cal, /<b>5<\/b><span class="usage-day-marks"><sup>0:25<\/sup><sub>120<\/sub><\/span>/);
   assert.match(cal, /<span class="calendar-weekday">T2<\/span>/);
   assert.match(usageDetailMarkup(summary, now, { studyDays: {} }), /<summary>Chi tiết<\/summary>/);
 }

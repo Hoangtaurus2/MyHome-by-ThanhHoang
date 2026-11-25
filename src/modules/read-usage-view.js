@@ -9,17 +9,17 @@ const fmt = value => Number(value || 0).toLocaleString('vi-VN');
 const dayLabel = day => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 const monthLabel = month => `${month.slice(5, 7)}/${month.slice(0, 4)}`;
 
-// Giờ học gọn trong ô lịch: "25′", "1g25"; chưa học thì trống.
-export function shortStudy(seconds) {
+// Giờ:phút. clock(5100) = "1:25", clock(5100, 2) = "01:25"; dưới 1 phút mà có học thì tính 1 phút.
+export function clockTime(seconds, pad = 1) {
   const total = Math.max(0, Math.round(Number(seconds) || 0));
-  if (!total) return '';
-  if (total < 60) return '<1′';
-  const hours = Math.floor(total / 3600); const minutes = Math.floor((total % 3600) / 60);
-  return hours ? `${hours}g${String(minutes).padStart(2, '0')}` : `${minutes}′`;
+  const minutes = total && total < 60 ? 1 : Math.floor(total / 60);
+  return `${String(Math.floor(minutes / 60)).padStart(pad, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
+// Giờ học gọn trong ô lịch: "3:18"; chưa học thì trống.
+export const shortStudy = seconds => (Number(seconds) > 0 ? clockTime(seconds) : '');
 
 // Lịch tháng (Quản trị › Chi tiết, 0.5.91): đủ ngày trong tháng xếp theo tuần T2 → CN như lịch Phòng khách;
-// mỗi ngày: số mũ = giờ ngồi học, số chân = lượt đọc (đã cộng 20%).
+// mỗi ngày: số mũ = giờ ngồi học (giờ:phút), số chân = Dữ liệu (lượt đọc, đã cộng 20%).
 export function usageCalendarMarkup(readDays = {}, studyDays = {}, now = new Date()) {
   const today = dayOf(now.getTime());
   const head = WEEKDAY_HEADERS.map(label => `<span class="calendar-weekday">${label}</span>`).join('');
@@ -27,7 +27,7 @@ export function usageCalendarMarkup(readDays = {}, studyDays = {}, now = new Dat
     if (!cell.inMonth) return '<span class="usage-day is-outside" aria-hidden="true"></span>';
     const time = shortStudy(studySeconds(studyDays?.[cell.iso])); const reads = Number(readDays?.[cell.iso]) || 0;
     const classes = ['usage-day', cell.iso === today ? 'is-today' : '', cell.iso > today ? 'is-future' : ''].filter(Boolean).join(' ');
-    const title = `${dayLabel(cell.iso)}: học ${time || '0′'} · ${fmt(shown(reads))} lượt đọc`;
+    const title = `${dayLabel(cell.iso)}: Thời gian ${time || '0:00'} · Dữ liệu ${fmt(shown(reads))}`;
     return `<span class="${classes}" title="${title}"><b>${cell.day}</b><span class="usage-day-marks"><sup>${time}</sup><sub>${reads ? fmt(shown(reads)) : ''}</sub></span></span>`;
   }).join('');
   return `<div class="usage-calendar"><div class="calendar-head">${head}</div><div class="usage-calendar-days">${cells}</div></div>`;

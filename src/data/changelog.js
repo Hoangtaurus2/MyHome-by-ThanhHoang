@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.92',
+    date: '2026-11-25',
+    title: 'Quản trị: giờ:phút, xuống hàng từng mốc',
+    status: 'production',
+    changes: {
+      improved: [
+        'Quản trị › chi tiết tài khoản: Thời gian và Dữ liệu ghi mỗi mốc một dòng (Hôm nay: 03:18 / Tháng này / Tổng).',
+        'Lịch Chi tiết ghi giờ học dạng 3:18; rê chuột vào ngày hiện "Thời gian … · Dữ liệu …" (bỏ chữ lượt đọc).'
+      ]
+    },
+  },
+  {
     version: '0.5.91',
     date: '2026-11-25',
     title: 'Quản trị: cột Thời gian và Dữ liệu',

@@ -102,8 +102,8 @@ assert.equal(studySeconds({ seconds: 300, room: { da: 600, db: 100 } }), 700);
 assert.equal(studySeconds(), 0);
 const days = { '2026-11-22': { room: { da: 3600 } }, '2026-11-01': { seconds: 1800 }, '2026-10-30': { seconds: 999 } };
 assert.deepEqual(studyTotals(days, new Date(t0)), { today: 3600, month: 3600, total: 3600 });
-assert.equal(studyTimeLine(days, new Date(t0)), 'Hôm nay 1 giờ · Tháng này 1 giờ · Tổng 1 giờ');
-assert.equal(studyTimeLine(undefined, new Date(t0)), 'Hôm nay 0 giây · Tháng này 0 giây · Tổng 0 giây');
+assert.equal(studyTimeLine(days, new Date(t0)), 'Hôm nay: 01:00\nTháng này: 01:00\nTổng: 01:00');
+assert.equal(studyTimeLine(undefined, new Date(t0)), 'Hôm nay: 00:00\nTháng này: 00:00\nTổng: 00:00');
 assert.equal(clockText(42 * MINUTE + 10 * SECOND), '0:42:10');
 assert.equal(clockText(10 * 60 * MINUTE), '10:00:00');
 
