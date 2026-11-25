@@ -15,7 +15,7 @@ import { aiButtons, askAi } from './ai-ask.js';
 import { aidDocId, aidFits, aidView, fetchAid, guideBox, guideErrorMessage, translatedParts } from './card-guide.js';
 import { canUseGeminiKey } from './gemini-key.js';
 import { canSpeak, cardCopyText, cardLanguage, cardSpeechText, cardToolButtons, copyToClipboard, speak, stopSpeaking, translateCard } from './card-tools.js';
-import { KEEP_CARDS, KEEP_SECONDS, ensureFire, noteFireToday, showsFire } from './study-fire.js';
+import { BASE_CARDS, KEEP_CARDS, KEEP_SECONDS, currentFire, ensureFire, fireCardLimit, noteFireToday, showsFire } from './study-fire.js';
 import { isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialDay, trialLimit, trialLimitMessage, trialRemaining, trialStartMessage, useTrial } from './trial-usage.js';
 
 const ACTIVITY_KEY = 'myhome-study-activity';
@@ -349,12 +349,22 @@ function treeView(role, now) {
 }
 
 // User: số thẻ học thử còn lại.
+// 2026-11-26 anh dặn: "400/400"; có lửa/quà thì tách phần cộng thêm, vd "400 / 100+100🐝+200🦉".
+export function limitBreakdown(info) {
+  if (!info) return [];
+  const fireExtra = fireCardLimit(info.start) - BASE_CARDS;
+  return [...(fireExtra > 0 ? [`${fireExtra}🔥`] : []), ...(info.gifts || []).map(gift => `${gift.bonus}${gift.emoji}`)];
+}
+function limitText(left, limit) {
+  const extras = limitBreakdown(currentFire());
+  return extras.length ? `${left} / ${[BASE_CARDS, ...extras].join(' + ')}` : `${left}/${limit}`;
+}
 const trialCardKey = entry => `${entry.deckId}:${entry.itemId}`;
 function trialNote(role) {
   if (!isTrialRole(role) || !anki.trialCards) return '';
   const limit = trialLimit(role, 'cards');
   const left = trialRemaining(anki.trialCards, limit);
-  return `<p class="study-locked-note">${left ? `Hôm nay còn ${left}/${limit} thẻ. Giữ lửa mỗi ngày (${KEEP_CARDS} thẻ và ${KEEP_SECONDS / 60} phút) để học được nhiều hơn, hoặc lên Member để không giới hạn.` : trialLimitMessage(role, 'cards')}</p>`;
+  return `<p class="study-locked-note">${left ? `Hôm nay còn ${limitText(left, limit)} thẻ.<br><span class="keep-fire-tip" tabindex="0" data-tip="${KEEP_CARDS} thẻ và ${KEEP_SECONDS / 60} phút">Giữ lửa</span> mỗi ngày để học được nhiều hơn hoặc lên Member để mở khóa toàn bộ tính năng (đang phát triển)` : trialLimitMessage(role, 'cards')}</p>`;
 }
 
 // Admin, Mod: đề xuất sửa thẻ của Member chờ duyệt.

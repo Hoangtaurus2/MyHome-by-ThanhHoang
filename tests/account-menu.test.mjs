@@ -18,7 +18,7 @@ const activity = {
 const usage = { today: 100, days: { '2026-11-20': 100, '2026-11-18': 50 }, months: { '2026-11': 150, '2026-10': 1000 } };
 const today = todayStudy(activity, usage, now);
 assert.deepEqual(today, { decks: 3, cards: 42, seconds: 0, tokens: 120 });
-assert.equal(todayLine({ decks: 2, cards: 42, seconds: 2520, tokens: 1200 }), 'Hôm nay học 42 phút, 2 bộ thẻ, 42 thẻ và dùng 1.200 token');
+assert.equal(todayLine({ decks: 2, cards: 42, seconds: 2520, tokens: 1200 }), 'Hôm nay học 42 phút, 2 bộ thẻ, 42 thẻ, dữ liệu 1.200');
 assert.equal(todayStudy({ '2026-11-20': { cards: 1, seconds: 60, room: { da: 1000, db: 500 } } }, {}, now).seconds, 1500);
 assert.deepEqual(todayStudy({}, {}, now), { decks: 0, cards: 0, seconds: 0, tokens: 0 });
 
@@ -27,8 +27,9 @@ const history = studyHistoryMarkup(activity, usage, now);
 assert.match(history, /Năm 2026/);
 assert.match(history, /<td>11\/2026<\/td><td>3<\/td><td>52<\/td>/);
 assert.match(history, /<td>10\/2026<\/td><td>0<\/td><td>5<\/td><td>—<\/td><td>1\.200<\/td>/);
-assert.match(history, /<td>18\/11<\/td><td>0<\/td><td>0<\/td><td>—<\/td><td>60<\/td>/);
-assert.ok(history.indexOf('20/11') < history.indexOf('19/11'), 'ngày mới nhất ở trên');
+// Từng ngày: lịch tuần như Quản trị › Chi tiết (mũ = Thời gian, chân = Dữ liệu), 2026-11-26.
+assert.match(history, /<summary>Chi tiết tháng 11\/2026<\/summary><div class="usage-calendar">/);
+assert.match(history, /title="18\/11: Thời gian 0:00 · Dữ liệu 60"><b>18<\/b><span class="usage-day-marks"><sup><\/sup><sub>60<\/sub>/);
 assert.match(studyHistoryMarkup({}, {}, now), /Chưa có lịch sử học/);
 assert.equal(formatDuration(45), '45 giây');
 assert.equal(formatDuration(900), '15 phút');
@@ -67,7 +68,10 @@ assert.match(main, /data-account-details\$\{accountExpanded \? '' : ' hidden'\}/
 assert.doesNotMatch(main, /accountSection\('account'/, 'không còn ô Tài khoản riêng');
 assert.ok(main.indexOf("accountSection('history'") < main.indexOf("accountSection('info'"), 'thứ tự Lịch sử → Thông tin');
 assert.match(main, /My Home \$\{escapeHtml\(buildLabel\(\)\)\}<br><span class=\"presence-lines\" data-presence-line>/, 'Thông tin: dòng My Home rồi hai dòng online / tổng lượt');
-assert.match(main, /canSwitchTypes \? accountTypeSwitcher : accountInfoMarkup\(viewingAccount\)/);
+assert.match(main, /canSwitchTypes \? '' : accountInfoMarkup\(viewingAccount\)/);
+// Admin gốc: dãy vai trò ngang ngay dưới tên (2026-11-25).
+assert.match(main, /<\/button>\$\{accountTypeSwitcher\}<div class="account-details"/, 'dãy vai trò nằm ngay dưới dòng tên');
+assert.match(main, /class="role-row-item\$\{type === role \? ' is-current' : ''\}" data-account-type=/);
 
 // Đếm online: mã máy ngẫu nhiên, luật chỉ cho ghi giờ máy chủ
 assert.match('0123456789abcdef0123', VISITOR_ID_PATTERN);

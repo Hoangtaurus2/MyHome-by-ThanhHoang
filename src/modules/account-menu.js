@@ -4,6 +4,7 @@ import { escapeHtml } from './access-policy.js';
 import { ACCOUNT_TYPE_LABELS } from './account-display.js';
 import { shown } from './read-meter.js';
 import { studySeconds } from './study-time.js';
+import { usageCalendarMarkup } from './read-usage-view.js';
 
 const fmt = value => Number(value || 0).toLocaleString('vi-VN');
 const pad = value => String(value).padStart(2, '0');
@@ -44,7 +45,7 @@ export function todayStudy(activity = {}, usage = {}, now = new Date()) {
   const entry = activity?.[dayKeyOf(now)] || {};
   return { decks: deckList(entry).length, cards: Number(entry.cards) || 0, seconds: studySeconds(entry), tokens: shown(usage?.today) };
 }
-export const todayLine = ({ decks = 0, cards = 0, seconds = 0, tokens = 0 } = {}) => `Hôm nay học ${formatDuration(seconds)}, ${fmt(decks)} bộ thẻ, ${fmt(cards)} thẻ và dùng ${fmt(tokens)} token`;
+export const todayLine = ({ decks = 0, cards = 0, seconds = 0, tokens = 0 } = {}) => `Hôm nay học ${formatDuration(seconds)}, ${fmt(decks)} bộ thẻ, ${fmt(cards)} thẻ, dữ liệu ${fmt(tokens)}`;
 
 // Lịch sử tổng: tháng này từng ngày, các tháng trước trong năm, tổng cả năm.
 // activity: { 'YYYY-MM-DD': { cards, seconds, decks, room } } của năm nay (thời gian = giờ ngồi học, xem study-time.js); usage: summarizeUsage() (token = lượt đọc × 1,2).
@@ -52,10 +53,6 @@ export function studyHistoryMarkup(activity = {}, usage = {}, now = new Date()) 
   const month = dayKeyOf(now).slice(0, 7); const year = month.slice(0, 4);
   const tokenDays = usage?.days || {}; const tokenMonths = usage?.months || {};
   const dates = [...new Set([...Object.keys(activity || {}), ...Object.keys(tokenDays)])].filter(day => day.startsWith(month)).sort().reverse();
-  const dayRows = dates.map(day => {
-    const entry = activity?.[day] || {};
-    return `<tr><td>${dayLabel(day)}</td><td>${fmt(deckList(entry).length)}</td><td>${fmt(entry.cards)}</td><td>${timeCell(studySeconds(entry))}</td><td>${fmt(shown(tokenDays[day]))}</td></tr>`;
-  }).join('');
   const byMonth = {};
   for (const [day, entry] of Object.entries(activity || {})) {
     if (!day.startsWith(year)) continue;
@@ -66,11 +63,12 @@ export function studyHistoryMarkup(activity = {}, usage = {}, now = new Date()) 
   const monthKeys = Object.keys(byMonth).sort().reverse();
   const yearTotal = monthKeys.reduce((sum, key) => ({ decks: new Set([...sum.decks, ...byMonth[key].decks]), cards: sum.cards + byMonth[key].cards, seconds: sum.seconds + byMonth[key].seconds, tokens: sum.tokens + shown(tokenMonths[key]) }), { decks: new Set(), cards: 0, seconds: 0, tokens: 0 });
   const monthRow = key => `<tr><td>${monthLabel(key)}</td><td>${fmt(byMonth[key].decks.size)}</td><td>${fmt(byMonth[key].cards)}</td><td>${timeCell(byMonth[key].seconds)}</td><td>${fmt(shown(tokenMonths[key]))}</td></tr>`;
-  const head = first => `<thead><tr><th>${first}</th><th>Bộ thẻ</th><th>Thẻ</th><th>Thời gian</th><th>Token</th></tr></thead>`;
+  const head = first => `<thead><tr><th>${first}</th><th>Bộ thẻ</th><th>Thẻ</th><th>Thời gian</th><th>Dữ liệu</th></tr></thead>`;
   if (!dates.length && !monthKeys.length) return '<p class="account-muted">Chưa có lịch sử học.</p>';
-  return `<p class="account-history-total">Năm ${year}: <b>${fmt(yearTotal.decks.size)}</b> bộ thẻ · <b>${fmt(yearTotal.cards)}</b> thẻ · <b>${formatDuration(yearTotal.seconds)}</b> · <b>${fmt(yearTotal.tokens)}</b> token</p>`
+  return `<p class="account-history-total">Năm ${year}: <b>${fmt(yearTotal.decks.size)}</b> bộ thẻ · <b>${fmt(yearTotal.cards)}</b> thẻ · <b>${formatDuration(yearTotal.seconds)}</b> · dữ liệu <b>${fmt(yearTotal.tokens)}</b></p>`
     + `<div class="account-history-wrap"><table class="account-history">${head('Tháng')}<tbody>${monthKeys.map(monthRow).join('')}</tbody></table></div>`
-    + (dayRows ? `<details class="account-history-days" open><summary>Từng ngày tháng ${monthLabel(month)}</summary><div class="account-history-wrap"><table class="account-history">${head('Ngày')}<tbody>${dayRows}</tbody></table></div></details>` : '');
+    // 2026-11-26 anh dặn: từng ngày trong tháng xem bằng lịch tuần như Quản trị › Chi tiết (số mũ = Thời gian, số chân = Dữ liệu).
+    + `<details class="account-history-days usage-calendar-details" open><summary>Chi tiết tháng ${monthLabel(month)}</summary>${usageCalendarMarkup(tokenDays, activity || {}, now)}</details>`;
 }
 
 // Hai dòng: "Online x" và "Lượt truy cập y" (span có white-space: pre-line).

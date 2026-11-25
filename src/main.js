@@ -134,7 +134,11 @@ function renderApp() {
   const rootAccount = getRootAccount();
   const canSwitchTypes = Boolean(account) && rootAccount?.role === 'admin' && rootAccount.status === 'active';
   const typeHint = type => type === 'admin' ? (rootAccount?.name || 'Tài khoản chính') : type === 'guest' ? 'Chỉ xem, không đăng nhập' : testAccountName(rootAccount, type);
-  const accountTypeSwitcher = canSwitchTypes ? `<div class="managed-account-list" aria-label="Chuyển loại tài khoản">${ACCOUNT_TYPE_ORDER.map(type => `<button type="button" class="preview-role${type === role ? ' is-current' : ''}" data-account-type="${type}"${type === role ? ' aria-current="true"' : ''}><span><strong>${ACCOUNT_TYPE_LABELS[type]}</strong><small>${escapeHtml(typeHint(type))}</small></span>${type === role ? '<i aria-hidden="true">✓</i>' : ''}</button>`).join('')}</div><small data-account-type-message role="status"></small>` : '';
+  // 2026-11-25 anh dặn: vai trò là một dãy chữ ngang ngay dưới tên (Admin · Mod · Member · User · Guest); rê chuột phóng nhẹ + đổi màu, vai đang ở thì chữ sáng lên.
+  const accountTypeSwitcher = canSwitchTypes ? `<div class="role-row" role="group" aria-label="Chuyển loại tài khoản">${ACCOUNT_TYPE_ORDER.map(type => `<button type="button" class="role-row-item${type === role ? ' is-current' : ''}" data-account-type="${type}" title="${escapeHtml(typeHint(type))}"${type === role ? ' aria-current="true"' : ''}>${ACCOUNT_TYPE_LABELS[type]}</button>`).join('')}</div><small class="role-row-message" data-account-type-message role="status"></small>` : '';
+  // Admin gốc: tên trên đầu menu là tên anh (vd "Thanh Hoàng"), không theo tài khoản thử đang xem.
+  const rootShortName = String(rootAccount?.name || '').replace(/\s*\(.*?\)\s*/g, ' ').trim().split(/\s+/).slice(-2).join(' ');
+  const headingName = canSwitchTypes && rootShortName ? escapeHtml(rootShortName) : safeName;
   const managedAccounts = account && !guestSession && !canSwitchTypes ? renderManagedAccounts(account, managedChildren) : '';
   const parentAction = hasParentSession() && !canSwitchTypes ? '<button type="button" class="admin-entry" data-return-parent>Trở về tài khoản cha</button>' : '';
   const submissionAction = guestSession ? '' : '<button type="button" class="admin-entry" data-submission-area>Đóng góp tài liệu</button>';
@@ -145,16 +149,16 @@ function renderApp() {
   // Thanh đầu trang chỉ còn 4 tab, luôn nằm trên cùng (cả máy tính lẫn điện thoại); tab Tài khoản mở cài đặt tài khoản.
   const accountTab = guestVisit
     ? `<button type="button" data-guest-login>${icon('user', 19)}<span>Đăng nhập</span></button>`
-    : `<button type="button" data-account-toggle aria-label="Tài khoản ${safeName}" aria-expanded="false">${icon('user', 19)}<span>${typeLabel}</span></button>${account && !guestSession ? (showsFire(role) ? '<span class="study-fire-slot" data-study-fire hidden></span>' : '<span class="read-meter" data-read-meter title="Token hôm nay" hidden></span>') : ''}`;
+    : `<button type="button" data-account-toggle aria-label="Tài khoản ${safeName}" aria-expanded="false">${icon('user', 19)}<span>${typeLabel}</span></button>${account && !guestSession ? (showsFire(role) ? '<span class="study-fire-slot" data-study-fire hidden></span>' : '<span class="read-meter" data-read-meter title="Dữ liệu hôm nay" hidden></span>') : ''}`;
   // Mở menu chỉ thấy tên + loại tài khoản; bấm vào đó mới hiện 3 mục Tài khoản · Lịch sử · Thông tin.
   const hasHistory = Boolean(account && !guestSession && account.uid);
   historyUid = hasHistory ? account.uid : '';
-  const accountBody = `${canSwitchTypes ? accountTypeSwitcher : accountInfoMarkup(viewingAccount)}${managedAccounts}${parentAction}${adminAction}${backupAction}${obsidianAction}${submissionAction}`;
+  const accountBody = `${canSwitchTypes ? '' : accountInfoMarkup(viewingAccount)}${managedAccounts}${parentAction}${adminAction}${backupAction}${obsidianAction}${submissionAction}`;
   const sections = [
     hasHistory ? accountSection('history', 'Lịch sử', 'Đang tải…', '<p class="account-muted">Đang tải…</p>', openAccountSections.has('history')) : '',
     accountSection('info', 'Thông tin', `My Home ${escapeHtml(buildLabel())}<br><span class="presence-lines" data-presence-line>${presenceLine(null)}</span>`, renderLatestInfo(), openAccountSections.has('info'))
   ].join('');
-  const accountPopover = guestVisit ? '' : `<div class="account-popover${accountExpanded ? ' is-expanded' : ''}" data-account-popover hidden><button type="button" class="account-heading" data-account-expand aria-expanded="${accountExpanded}"><span>${initial}</span><div><strong>${safeName}</strong><small>${safeSubtitle}</small></div><i class="version-chevron" aria-hidden="true">›</i></button><div class="account-details" data-account-details${accountExpanded ? '' : ' hidden'}>${accountBody}</div><div class="account-sections" data-account-sections>${sections}<button type="button" class="account-logout" data-logout>Rời nhà</button></div></div>`;
+  const accountPopover = guestVisit ? '' : `<div class="account-popover${accountExpanded ? ' is-expanded' : ''}" data-account-popover hidden><button type="button" class="account-heading" data-account-expand aria-expanded="${accountExpanded}"><span>${initial}</span><div><strong>${headingName}</strong>${canSwitchTypes ? '<small class="role-row-spacer" aria-hidden="true"></small>' : `<small>${safeSubtitle}</small>`}</div><i class="version-chevron" aria-hidden="true">›</i></button>${accountTypeSwitcher}<div class="account-details" data-account-details${accountExpanded ? '' : ' hidden'}>${accountBody}</div><div class="account-sections" data-account-sections>${sections}<button type="button" class="account-logout" data-logout>Rời nhà</button></div></div>`;
   const searchHint = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Tra cứu (⌘K)' : 'Tra cứu (Ctrl+K)';
   const searchTab = `<button type="button" data-vault-search title="${searchHint}" aria-label="${searchHint}">${icon('search', 19)}<span>Tra cứu</span></button>`;
   app.innerHTML = `<header class="app-header">

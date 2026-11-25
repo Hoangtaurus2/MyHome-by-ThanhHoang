@@ -50,7 +50,7 @@ export function updateReadMeter() {
   document.querySelectorAll('[data-read-meter]').forEach(element => { element.hidden = !has; element.textContent = has ? `≈ ${fmt(shown(summary.today))}` : ''; });
   document.querySelectorAll('[data-read-meter-detail]').forEach(element => {
     element.hidden = !has;
-    if (has) element.innerHTML = `<strong>Token</strong>${usageDetailMarkup(summary)}`;
+    if (has) element.innerHTML = `<strong>Dữ liệu</strong>${usageDetailMarkup(summary)}`;
   });
 }
 

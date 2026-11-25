@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.98',
+    date: '2026-11-26',
+    title: 'Menu Tài khoản: dãy vai trò ngang, lịch Lịch sử, chữ Dữ liệu',
+    status: 'production',
+    changes: {
+      improved: [
+        'Admin: dưới tên "Thanh Hoàng" là dãy chữ ngang Admin · Mod · Member · User · Guest để chuyển nhanh; rê chuột chữ phóng nhẹ và đổi màu, vai đang ở chữ sáng đậm kèm chấm vàng.',
+        'Lịch sử trong menu Tài khoản: từng ngày trong tháng xem bằng lịch tuần như Quản trị › Chi tiết (số mũ = Thời gian, số chân = Dữ liệu).',
+        'Bỏ chữ "token" trên giao diện, thay bằng "Dữ liệu" như trang Quản trị.',
+        'Phòng học (User): "Hôm nay còn 100/100 thẻ."; có lửa hoặc quà thì tách phần cộng thêm, vd "400 / 100 + 100🐝 + 200🦉". Dòng dưới: "Giữ lửa mỗi ngày để học được nhiều hơn hoặc lên Member để mở khóa toàn bộ tính năng (đang phát triển)", rê chuột vào Giữ lửa hiện "20 thẻ và 5 phút".'
+      ]
+    },
+  },
+  {
     version: '0.5.97',
     date: '2026-11-25',
     title: 'Soạn bài: hoạt ảnh chạy giữa các bước',

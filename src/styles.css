@@ -1549,3 +1549,20 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .study-deck-name:has(.study-tree-toggle:hover, .study-deck-open:hover, strong:hover) { transform: scale(1.06); }
 @media (max-width: 600px) { .study-deck-name { transform-origin: calc(var(--deck-level) * 15px) center; } }
 @media (prefers-reduced-motion: reduce) { .study-deck-name:has(.study-tree-toggle:hover, .study-deck-open:hover, strong:hover) { transform: none; } }
+
+/* 2026-11-25 Dãy vai trò ngang dưới tên (Admin gốc): chữ trơn, rê chuột phóng nhẹ kiểu macOS + đổi màu, vai đang ở chữ sáng đậm. */
+.account-heading .role-row-spacer { height: 24px; }
+.role-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin: -34px 0 18px 81px; padding-right: 36px; }
+.role-row-item { padding: 3px 7px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 550; letter-spacing: .01em; cursor: pointer; transform-origin: center; transition: transform .18s cubic-bezier(.2,.8,.3,1.2), color .18s ease; }
+.role-row-item:hover:not(.is-current), .role-row-item:focus-visible:not(.is-current) { color: var(--terracotta); transform: scale(1.14); outline: none; }
+.role-row-item.is-current { color: var(--ink); font-weight: 750; cursor: default; text-shadow: 0 0 10px rgba(178,138,67,.35); }
+.role-row-item.is-current { position: relative; }
+.role-row-item.is-current::after { content: ""; position: absolute; left: 50%; bottom: -3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--gold); }
+.role-row-item:disabled:not(.is-current) { opacity: .5; cursor: progress; transform: none; }
+.role-row-message:empty { display: none; }
+.role-row-message { display: block; margin: -4px 0 10px 81px; color: var(--terracotta); font-size: 11px; }
+@media (max-width: 640px) { .role-row { margin-left: 81px; padding-right: 22px; flex-wrap: nowrap; gap: 0; } .role-row-item { font-size: 11.5px; padding: 3px 4px; } }
+
+/* 2026-11-26: "Giữ lửa" trong dòng số thẻ còn lại — rê chuột hiện điều kiện (20 thẻ và 5 phút). */
+.keep-fire-tip { position: relative; color: var(--terracotta); font-weight: 650; border-bottom: 1px dotted currentColor; cursor: help; }
+.keep-fire-tip::after { line-height: 1.4; }
