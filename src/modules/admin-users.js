@@ -11,7 +11,8 @@ import {
 import { formatDuration } from './account-menu.js';
 import { dayOf, studyTotals } from './study-time.js';
 import { GIFTS, GIFT_KEYS, activeGifts, giftCells, giftDaysLeft, giftUntil } from './study-fire.js';
-import { adminReadsMarkup, adminReadsTotals, buildReadRows, sortReadRows } from './read-usage-view.js';
+import { shown } from './read-meter.js';
+import { adminReadsMarkup, adminReadsTotals, buildReadRows, nextPeriod, sortReadRows } from './read-usage-view.js';
 
 const ALL = 'all';
 const titleLabels = {
@@ -53,11 +54,14 @@ export function filterAdminUsers(users = [], filters = {}) {
   });
 }
 
-// Giờ học của một tài khoản: hôm nay và tháng này.
+// Giờ học của một tài khoản: hôm nay, tháng này và tổng (days gộp mọi năm).
 export function studyTimeLine(days, now = new Date()) {
   const totals = studyTotals(days, now);
-  return `Hôm nay ${formatDuration(totals.today)} · Tháng này ${formatDuration(totals.month)}`;
+  return `Hôm nay ${formatDuration(totals.today)} · Tháng này ${formatDuration(totals.month)} · Tổng ${formatDuration(totals.total)}`;
 }
+
+// Gộp lịch học mọi năm của một tài khoản: { '2026': { days } } → { ngày: entry }.
+export const mergeStudyYears = years => Object.assign({}, ...Object.values(years || {}).map(value => value?.days || {}));
 
 export function buildAdminUserUpdate(current, next, actorUid, timestamp = () => null) {
   const update = {
@@ -113,13 +117,13 @@ export function renderAdminUsers() {
   return `<section class="page admin-users">
     <span class="eyebrow admin-eyebrow">Quản trị</span>
     <p class="admin-overview" data-admin-summary aria-live="polite">Đang tải…</p>
-    <details class="admin-read-details" open><summary>Thống kê chi tiết</summary>
+    <div class="admin-read-details">
       <div class="admin-filter-bar">
         <label>Tìm kiếm<input type="search" data-admin-filter="query" placeholder="Tên, email, chức danh"></label>
         ${selectFilter('role', 'Vai trò', ROLES)}
       </div>
       <section class="admin-read-usage" data-admin-reads aria-live="polite">Đang tải người dùng…</section>
-    </details>
+    </div>
     <div class="admin-dialog-root" data-admin-dialog-root></div>
   </section>`;
 }
@@ -130,9 +134,10 @@ export function mountAdminUsers(root) {
   let grants = [];
   let readsByUid = {};
   let openReadUid = '';
-  let sortKey = 'month';
+  let sortKey = 'time';
+  const periods = { time: 'today', data: 'today' }; // mốc đang hiện của cột Thời gian / Dữ liệu
   const readsRoot = root.querySelector('[data-admin-reads]');
-  const studyCache = new Map(); // uid → { at, text }: giờ học, đọc khi bấm vào tài khoản (nhớ 1 phút)
+  const studyYears = new Map(); // uid → { năm: { days } }: lịch học (giờ ngồi học), nghe trực tiếp nên tự cập nhật
   const giftCache = new Map(); // uid → { bee, owl, books, grad, gold }: quà, đọc 1 lần khi bấm vào tài khoản
     const filters = { query: '', role: ALL, status: ALL, accountType: ALL };
   let actor = null;
@@ -146,18 +151,20 @@ export function mountAdminUsers(root) {
     const visible = filterAdminUsers(users, filters);
     const counts = summarizeAdminUsers(users);
     const readRows = buildReadRows(readsByUid, users);
-    summary.innerHTML = summaryMarkup(counts, adminReadsTotals(readRows));
+    const studyToday = users.reduce((sum, user) => sum + studyTotals(mergeStudyYears(studyYears.get(user.uid))).today, 0);
+    summary.innerHTML = summaryMarkup(counts, adminReadsTotals(readRows), studyToday);
     const readByUid = Object.fromEntries(readRows.map(row => [row.uid, row]));
     const today = dayOf(Date.now());
     const rows = sortReadRows(visible.map(user => {
       const name = user.displayName || user.email || user.uid;
       // Quà chỉ dành cho User và Member: các vai trò khác để trống cột Quà.
       const gifts = ['user', 'member'].includes(user.role) ? giftCells(giftCache.get(user.uid), today) : [];
-      return readByUid[user.uid] ? { ...readByUid[user.uid], name, gifts, role: user.role || '' } : { uid: user.uid, name, gifts, email: user.email || '', role: user.role || '', today: 0, month: 0, lastMonth: 0, summary: null };
-    }), sortKey);
+      const studyDays = mergeStudyYears(studyYears.get(user.uid));
+      const study = studyTotals(studyDays);
+      return readByUid[user.uid] ? { ...readByUid[user.uid], name, gifts, study, studyDays, role: user.role || '' } : { uid: user.uid, name, gifts, study, studyDays, email: user.email || '', role: user.role || '', today: 0, month: 0, lastMonth: 0, total: 0, summary: null };
+    }), sortKey, periods);
     const userFor = uid => users.find(user => user.uid === uid);
-    readsRoot.innerHTML = adminReadsMarkup(rows, { openUid: openReadUid, sortKey, detail: row => { const user = userFor(row.uid); return detailMarkup(user, grants.filter(grant => grant.uid === row.uid), studyCache.get(row.uid)?.text, null, Boolean(user && actor && canChangeUserRoleOrStatus(actor, user, user))); } });
-    if (openReadUid && userFor(openReadUid)) loadStudyTime(openReadUid);
+    readsRoot.innerHTML = adminReadsMarkup(rows, { openUid: openReadUid, sortKey, periods, detail: row => { const user = userFor(row.uid); return detailMarkup(user, grants.filter(grant => grant.uid === row.uid), studyYears.has(row.uid) ? studyTimeLine(mergeStudyYears(studyYears.get(row.uid))) : 'Chưa học', readsLine(row),  Boolean(user && actor && canChangeUserRoleOrStatus(actor, user, user))); } });
   };
   // Bấm nút quà: cộng 1 ngày ngay trên màn hình (bấm 1 lần hiện 1, 2 lần hiện 2), rồi mới ghi Firestore; lỗi thì trả lại như cũ.
   const giveGift = async (uid, key, days, revoke = false) => {
@@ -184,15 +191,6 @@ export function mountAdminUsers(root) {
       await firestore.setDoc(firestore.doc(database, 'users', uid, 'gifts', 'current'), { ...Object.fromEntries(GIFT_KEYS.map(key => [key, firestore.deleteField()])), updatedAt: firestore.serverTimestamp(), by: actor?.uid || '' }, { merge: true });
     } catch { giftCache.set(uid, before); render(); }
   };
-  const loadStudyTime = async uid => {
-    if (!firestore || Date.now() - (studyCache.get(uid)?.at || 0) < 60_000) return;
-    studyCache.set(uid, { at: Date.now(), text: studyCache.get(uid)?.text });
-    let text = 'Chưa tải được';
-    try { text = studyTimeLine((await firestore.getDoc(firestore.doc(database, 'users', uid, 'ankiActivity', String(new Date().getFullYear())))).data()?.days); } catch { /* giữ dòng báo lỗi */ }
-    studyCache.set(uid, { at: Date.now(), text });
-    if (active && openReadUid === uid) { const cell = readsRoot.querySelector('[data-admin-study]'); if (cell) cell.textContent = text; }
-  };
-
   const unsubs = [];
   Promise.all([import('./firestore-metered.js'), import('../firebase.js'), import('./auth.js'), import('./live-listeners.js')]).then(([api, firebase, auth, live]) => {
     if (!active) return;
@@ -202,6 +200,8 @@ export function mountAdminUsers(root) {
       live.listenQuery('accessGrants', firestore.collection(database, 'accessGrants'), snapshot => { grants = snapshot.docs.map(item => ({ id: item.id, ...item.data() })); render(); }, () => { grants = []; render(); }),
       // Quà của mọi tài khoản (users/{uid}/gifts/current): 1 lượt đọc mỗi tài khoản có quà, để hiện "🦉 Cú đêm (2)" cạnh tên.
       live.listenQuery('adminGifts', firestore.collectionGroup(database, 'gifts'), snapshot => { snapshot.docs.forEach(item => { const uid = item.ref.parent.parent?.id; if (uid && item.id === 'current') giftCache.set(uid, item.data() || {}); }); render(); }, () => {}),
+      // Giờ ngồi học mọi tài khoản (users/{uid}/ankiActivity/{năm}): mở trang đọc 1 lượt mỗi tài khoản·năm, sau đó chỉ đọc lại tài liệu vừa đổi (mỗi bạn ghi ~10 phút/lần khi đang học).
+      live.listenQuery('adminStudyTime', firestore.collectionGroup(database, 'ankiActivity'), snapshot => { studyYears.clear(); snapshot.docs.forEach(item => { const uid = item.ref.parent.parent?.id; if (!uid) return; studyYears.set(uid, { ...(studyYears.get(uid) || {}), [item.id]: { days: item.data()?.days || {} } }); }); render(); }, () => {}),
       live.listenQuery('readUsage', firestore.collection(database, 'readUsage'), snapshot => { readsByUid = Object.fromEntries(snapshot.docs.map(item => [item.id, item.data()])); render(); }, () => { readsByUid = {}; render(); })
     );
   });
@@ -213,7 +213,8 @@ export function mountAdminUsers(root) {
     if (event.target.matches('[data-admin-filter]')) { filters[event.target.dataset.adminFilter] = event.target.value; render(); } });
   root.addEventListener('click', event => {
     const sort = event.target.closest('[data-read-sort]');
-    if (sort) { sortKey = sort.dataset.readSort; render(); return; }
+    // Bấm Thời gian / Dữ liệu: chuyển mốc Hôm nay → Tháng này → Tổng và sắp theo cột đó.
+    if (sort) { sortKey = sort.dataset.readSort; if (periods[sortKey]) periods[sortKey] = nextPeriod(periods[sortKey]); render(); return; }
     // Bấm ô quà (cột Quà hoặc nút trong phần chi tiết): tặng thêm 1 ngày, không mở/đóng hàng.
     const gift = event.target.closest('[data-admin-gift]');
     if (gift) { giveGift(gift.dataset.uid, gift.dataset.adminGift, 1); return; }
@@ -299,17 +300,20 @@ export function mountAdminUsers(root) {
 function selectFilter(key, label, values) { return `<label>${label}<select data-admin-filter="${key}"><option value="all">Tất cả</option>${values.map(value => `<option value="${value}">${escapeHtml(labelValue(value))}</option>`).join('')}</select></label>`; }
 function labelValue(value) { return titleLabels[value] || ({ admin: 'Admin', mod: 'Mod', member: 'Member', user: 'User', pending: 'Chờ duyệt', active: 'Đang hoạt động', suspended: 'Tạm đình chỉ', disabled: 'Vô hiệu hóa', personal: 'Cá nhân', contributor: 'Đóng góp', staff: 'Nhân sự' }[value] || value); }
 // Một dòng tổng quan (0.5.79): số tài khoản theo vai, trạng thái khác "Đang hoạt động" chỉ hiện khi có, và lượt đọc toàn app.
-export function summaryMarkup(counts, reads = null) {
+export function summaryMarkup(counts, reads = null, studyToday = null) {
   const fmt = value => Number(value || 0).toLocaleString('vi-VN');
   const parts = [`<b>${fmt(counts.total)}</b> tài khoản`, ...ROLES.map(role => `${labelValue(role)} <b>${fmt(counts.roles[role])}</b>`),
     ...STATUSES.filter(status => status !== 'active' && counts.statuses[status]).map(status => `<span class="admin-overview-alert">${labelValue(status)} <b>${fmt(counts.statuses[status])}</b></span>`)];
-  if (reads) parts.push(`Hôm nay <b>${fmt(reads.today)}</b> / ${fmt(reads.limit)} lượt đọc · Tháng này <b>${fmt(reads.month)}</b>`);
+  // 0.5.91: hôm nay cả app học bao lâu (tổng Thời gian) và đọc bao nhiêu (tổng Dữ liệu).
+  if (reads) parts.push(`Hôm nay: Thời gian <b>${studyToday ? formatDuration(studyToday) : '—'}</b> · Dữ liệu <b>${fmt(reads.today)}</b> / ${fmt(reads.limit)}`);
   return parts.join(' · ');
 }
 export const needsConfirmation = (current, next) => current.role !== next.role || current.status !== next.status;
 // Bấm thẳng vào Vai trò / Trạng thái / Chức danh để chọn giá trị mới (anh bỏ nút Chỉnh sửa, 2026-11-24). Tài khoản con chỉ đổi chức danh; tài khoản không sửa được thì chỉ hiện chữ.
 function inlineSelect(user, field, values, selected, editable, label = labelValue) { if (!editable) return escapeHtml(label(selected) || '—'); return `<select class="admin-inline-select" data-admin-inline="${field}" data-uid="${escapeHtml(user.uid)}" aria-label="${field === 'role' ? 'Vai trò' : field === 'status' ? 'Trạng thái' : 'Chức danh'}">${values.map(value => `<option value="${escapeHtml(value)}" ${value === selected ? 'selected' : ''}>${escapeHtml(label(value) || '— Chưa chọn —')}</option>`).join('')}</select>`; }
-function detailMarkup(user, grants, study = '', gifts = null, editable = false) { const title = accountTitle(user); const grantList = grants; if (!user) return ''; const lockedRole = !editable || user.isManaged; return `<section class="admin-detail-section"><dl><dt>Vai trò</dt><dd>${inlineSelect(user, 'role', ROLES, user.role, !lockedRole)}</dd><dt>Trạng thái</dt><dd>${inlineSelect(user, 'status', STATUSES, user.status, !lockedRole)}</dd><dt>Chức danh</dt><dd>${inlineSelect(user, 'title', titleChoices(title), title, editable, value => value)}</dd><dt>Giờ học</dt><dd data-admin-study>${escapeHtml(study || 'Đang tải…')}</dd></dl></section>${grantList.length ? `<section class="admin-detail-section"><div class="admin-section-heading"><h3>Quyền theo phạm vi</h3><button type="button" class="outline-btn" data-admin-add-grant="${escapeHtml(user.uid)}">Cấp quyền</button></div><ul class="admin-grants">${grantList.map(grant => `<li><span><strong>${escapeHtml(grant.permission || '')}</strong><small>${escapeHtml(grant.scopeType || '')}: ${escapeHtml(grant.scopeId || '')} · ${escapeHtml(grant.status || '')}</small></span>${grant.status === 'active' ? `<button type="button" data-admin-revoke-grant="${escapeHtml(grant.id)}">Thu hồi</button>` : ''}</li>`).join('')}</ul></section>` : `<button type="button" class="admin-grant-link" data-admin-add-grant="${escapeHtml(user.uid)}">+ Cấp quyền</button>`}`; }
+// Lượt đọc (đã cộng 20%) của một tài khoản: hôm nay, tháng này, tổng.
+export const readsLine = row => { const n = value => shown(value || 0).toLocaleString('vi-VN'); return `Hôm nay ${n(row?.today)} · Tháng này ${n(row?.month)} · Tổng ${n(row?.total)}`; };
+function detailMarkup(user, grants, study = '', reads = '', editable = false) { const title = accountTitle(user); const grantList = grants; if (!user) return ''; const lockedRole = !editable || user.isManaged; return `<section class="admin-detail-section"><dl><dt>Vai trò</dt><dd>${inlineSelect(user, 'role', ROLES, user.role, !lockedRole)}</dd><dt>Trạng thái</dt><dd>${inlineSelect(user, 'status', STATUSES, user.status, !lockedRole)}</dd><dt>Chức danh</dt><dd>${inlineSelect(user, 'title', titleChoices(title), title, editable, value => value)}</dd><dt>Thời gian</dt><dd data-admin-study>${escapeHtml(study || 'Đang tải…')}</dd><dt>Dữ liệu</dt><dd>${escapeHtml(reads)}</dd></dl></section>${grantList.length ? `<section class="admin-detail-section"><div class="admin-section-heading"><h3>Quyền theo phạm vi</h3><button type="button" class="outline-btn" data-admin-add-grant="${escapeHtml(user.uid)}">Cấp quyền</button></div><ul class="admin-grants">${grantList.map(grant => `<li><span><strong>${escapeHtml(grant.permission || '')}</strong><small>${escapeHtml(grant.scopeType || '')}: ${escapeHtml(grant.scopeId || '')} · ${escapeHtml(grant.status || '')}</small></span>${grant.status === 'active' ? `<button type="button" data-admin-revoke-grant="${escapeHtml(grant.id)}">Thu hồi</button>` : ''}</li>`).join('')}</ul></section>` : `<button type="button" class="admin-grant-link" data-admin-add-grant="${escapeHtml(user.uid)}">+ Cấp quyền</button>`}`; }
 function selectField(name, label, values, selected, locked = false) { return `<label>${label}<select name="${name}"${locked ? ' disabled' : ''}>${values.map(value => `<option value="${value}" ${value === selected ? 'selected' : ''}>${escapeHtml(labelValue(value))}</option>`).join('')}</select></label>`; }
 function confirmationMarkup(current, next) { const rows = [['Vai trò', current.role, next.role], ['Trạng thái', current.status, next.status]].filter(([, before, after]) => before !== after); return `<div class="admin-dialog-backdrop"><section class="admin-dialog" role="dialog" aria-modal="true"><header><div><h2>Xác nhận thay đổi</h2><p>${escapeHtml(current.email)}</p></div><button type="button" data-admin-close-dialog aria-label="Đóng">×</button></header><dl class="admin-change-list">${rows.map(([key, before, after]) => `<dt>${key}</dt><dd>${escapeHtml(labelValue(before))} → <strong>${escapeHtml(labelValue(after))}</strong></dd>`).join('')}</dl><p class="admin-dialog-error" data-admin-dialog-error></p><footer><button type="button" class="outline-btn" data-admin-close-dialog>Quay lại</button><button type="button" class="primary-btn" data-admin-confirm-update>Xác nhận</button></footer></section></div>`; }
 function grantEditorMarkup(user) { return `<div class="admin-dialog-backdrop"><section class="admin-dialog" role="dialog" aria-modal="true"><header><div><span class="eyebrow">Cấp quyền</span><h2>${escapeHtml(user.email)}</h2></div><button type="button" data-admin-close-dialog aria-label="Đóng">×</button></header><form data-admin-grant-form><div class="admin-form-grid">${selectField('permission', 'Quyền', PERMISSIONS, 'contribute_resources')}${selectField('scopeType', 'Phạm vi', SCOPE_TYPES, 'course')}<label>Mã phạm vi<input name="scopeId" required placeholder="Ví dụ: rh3002"></label><label>Hết hạn<input name="expiresAt" type="datetime-local"></label></div><label>Lý do bắt buộc<textarea name="reason" required></textarea></label><p class="admin-dialog-error" data-admin-dialog-error></p><footer><button type="button" class="outline-btn" data-admin-close-dialog>Hủy</button><button type="submit" class="primary-btn">Cấp grant</button></footer></form></section></div>`; }

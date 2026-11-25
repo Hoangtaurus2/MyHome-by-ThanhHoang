@@ -1291,7 +1291,7 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .read-usage-table-wrap { overflow-x: auto; }
 .read-usage-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .read-usage-table th, .read-usage-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
-.read-usage-table th:first-child, .read-usage-table td:first-child, .read-usage-table th:nth-child(2), .read-usage-table td:nth-child(2) { text-align: left; }
+.read-usage-table th:nth-child(-n+3), .read-usage-table td:nth-child(-n+3) { text-align: left; }
 .read-usage-table td small { display: block; color: var(--muted); font-size: 12px; }
 .read-usage-table tr[data-read-user] { cursor: pointer; }
 .read-usage-table tr[data-read-user]:hover, .read-usage-table tr.is-open { background: rgba(174, 98, 72, .06); }
@@ -1444,3 +1444,23 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 @media (max-width: 380px) {
   .app-header nav:has(.study-fire-slot) button { padding: 0 1px; font-size: 10.5px; letter-spacing: -.01em; }
 }
+
+/* 0.5.91 Quản trị: cột Thời gian / Dữ liệu, mốc đang hiện ghi nhỏ dưới tiêu đề, bấm để chuyển Hôm nay → Tháng này → Tổng. */
+.read-sort-period { display: block; color: var(--muted); font-size: 11px; font-weight: 500; }
+.read-sort.is-active .read-sort-period { color: inherit; }
+.read-usage-table td:nth-child(4) { white-space: nowrap; }
+
+/* 0.5.91 Quản trị › Chi tiết: lịch tháng theo tuần như Phòng khách; số mũ = giờ học, số chân = lượt đọc. */
+.usage-calendar { margin-top: 8px; }
+.usage-calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.usage-day { min-height: 52px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 3px 2px; border: 1px solid transparent; border-radius: 10px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+/* Như kí hiệu hoá học: số ngày ở giữa, mũ và chân nằm lệch sang phải số ngày. */
+.usage-day b { grid-column: 2; font-size: 13px; font-weight: 600; }
+.usage-day-marks { grid-column: 3; justify-self: start; display: grid; grid-template-rows: auto auto; gap: 12px; margin-left: 2px; }
+.usage-day sup, .usage-day sub { min-height: 1.1em; font-size: 10.5px; vertical-align: baseline; white-space: nowrap; }
+.usage-day sup { color: var(--terracotta); font-weight: 700; }
+.usage-day sub { color: var(--muted); }
+.usage-day.is-outside { visibility: hidden; }
+.usage-day.is-future b { color: #b6b2a8; }
+.usage-day.is-today { background: #f6e3da; border-color: #e6bfae; }
+.usage-day.is-today b { color: var(--terracotta); }

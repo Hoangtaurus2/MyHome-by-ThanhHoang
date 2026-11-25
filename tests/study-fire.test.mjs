@@ -84,7 +84,7 @@ assert.deepEqual(giftCells({}, '2026-11-24').map(cell => cell.left), [0, 0, 0, 0
 assert.match(rules, /match \/\{path=\*\*\}\/gifts\/\{giftId\} \{\n\s+allow read: if isAdmin\(\);/);
 const { adminReadsMarkup } = await import('../src/modules/read-usage-view.js');
 const table = adminReadsMarkup([{ uid: 'u', name: 'A', email: 'a@x', role: 'user', gifts: cells, today: 0, month: 0, lastMonth: 0 }]);
-assert.match(table, /<th>Tài khoản<\/th><th>Quà<\/th>/);
+assert.match(table, /<th>Tài khoản<\/th><th>.*Vai trò.*<\/th><th>Quà<\/th>/);
 assert.match(table, /<button type="button" class="admin-gift-cell" data-admin-gift="bee" data-uid="u"[^>]*><span aria-hidden="true">🐝<\/span><\/button>/);
 assert.match(table, /<button type="button" class="admin-gift-cell is-on" data-admin-gift="owl" data-uid="u"[^>]*><span aria-hidden="true">🦉<\/span><b>3<\/b><\/button>/);
 const adminSource = readFileSync(new URL('../src/modules/admin-users.js', import.meta.url), 'utf8');

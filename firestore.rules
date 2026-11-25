@@ -484,6 +484,11 @@ service cloud.firestore {
       allow read: if isAdmin();
     }
 
+    // Giờ ngồi học (users/{uid}/ankiActivity/{năm}): Admin đọc gộp mọi tài khoản cho cột Thời gian trong Quản trị.
+    match /{path=**}/ankiActivity/{year} {
+      allow read: if isAdmin();
+    }
+
     match /{document=**} { allow read, write: if false; }
   }
 }

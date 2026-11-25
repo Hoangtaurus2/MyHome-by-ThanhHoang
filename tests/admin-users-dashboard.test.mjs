@@ -66,10 +66,11 @@ assert.deepEqual(buildRevokedGrant(grant, 'admin-1', 'Không còn phụ trách',
 
 // 0.5.79: tổng quan một dòng, trạng thái lạ chỉ hiện khi có, kèm lượt đọc
 const line = summaryMarkup(summarizeAdminUsers(users), { today: 1234, month: 5678, limit: 50000 });
+assert.match(summaryMarkup(summarizeAdminUsers(users), { today: 0, month: 0, limit: 50000 }, 5100), /Thời gian <b>1 giờ 25 phút<\/b>/);
 assert.match(line, /<b>4<\/b> tài khoản · Admin <b>1<\/b> · Mod <b>0<\/b> · Member <b>1<\/b> · User <b>2<\/b>/);
 assert.match(line, /Chờ duyệt <b>1<\/b>/); assert.match(line, /Tạm đình chỉ <b>1<\/b>/);
 assert.doesNotMatch(line, /Vô hiệu|Đang hoạt động/);
-assert.match(line, /Hôm nay <b>1\.234<\/b> \/ 50\.000 lượt đọc · Tháng này <b>5\.678<\/b>/);
+assert.match(line, /Hôm nay: Thời gian <b>—<\/b> · Dữ liệu <b>1\.234<\/b> \/ 50\.000$/);
 assert.equal(needsConfirmation({ role: 'user', status: 'active' }, { role: 'user', status: 'active', title: 'x' }), false);
 assert.equal(needsConfirmation({ role: 'user', status: 'active' }, { role: 'member', status: 'active' }), true);
 

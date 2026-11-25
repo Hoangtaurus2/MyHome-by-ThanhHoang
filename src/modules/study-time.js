@@ -45,7 +45,9 @@ export function studyTotals(days = {}, now = new Date()) {
   const today = dayOf(now.getTime()); const month = today.slice(0, 7);
   return {
     today: studySeconds(days?.[today]),
-    month: Object.entries(days || {}).filter(([day]) => day.startsWith(month)).reduce((sum, [, entry]) => sum + studySeconds(entry), 0)
+    month: Object.entries(days || {}).filter(([day]) => day.startsWith(month)).reduce((sum, [, entry]) => sum + studySeconds(entry), 0),
+    // Tổng từ trước đến nay (days gộp mọi năm thì là tổng mọi năm).
+    total: Object.values(days || {}).reduce((sum, entry) => sum + studySeconds(entry), 0)
   };
 }
 

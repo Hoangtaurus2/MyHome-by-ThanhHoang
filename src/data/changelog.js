@@ -3,6 +3,24 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.91',
+    date: '2026-11-25',
+    title: 'Quản trị: cột Thời gian và Dữ liệu',
+    status: 'production',
+    changes: {
+      added: [
+        'Quản trị: bảng tài khoản xếp cột Tài khoản · Vai trò · Quà · Thời gian · Dữ liệu. Thời gian = giờ ngồi học Phòng học, Dữ liệu = lượt đọc. Mặc định hiện hôm nay, bấm tiêu đề cột để chuyển Tháng này → Tổng → Hôm nay (và sắp theo cột đó).',
+        'Mở một tài khoản: mục "Chi tiết" là lịch tháng xếp theo tuần như Phòng khách, mỗi ngày có số mũ là giờ học và số chân là lượt đọc. Phần thông tin có dòng Thời gian và Dữ liệu (Hôm nay · Tháng này · Tổng).'
+      ],
+      improved: [
+        'Dòng tổng quan Quản trị ghi "Hôm nay: Thời gian … · Dữ liệu … / 50.000" (tổng cả app). Giờ học tự cập nhật, không cần bấm vào từng tài khoản.'
+      ],
+      removed: [
+        'Bỏ mục gập "Thống kê chi tiết" và 3 cột lượt đọc Hôm nay / Tháng này / Tháng trước.'
+      ]
+    },
+  },
+  {
     version: '0.5.90',
     date: '2026-11-25',
     title: 'Biết đủ là hạnh phúc về lại cây Bộ thẻ',
