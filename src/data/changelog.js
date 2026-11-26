@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.2',
     date: '2026-11-26',
     title: 'App Mac: mở Slide trên máy không làm máy nặng',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Bấm Slide: app hỏi Google Drive file nằm ở thư mục nào rồi tới thẳng đó, không lục cả thư mục Drive nữa (trước đây có lúc làm máy chạy 100% nhiều giờ).',
