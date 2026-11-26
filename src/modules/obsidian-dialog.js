@@ -24,8 +24,10 @@ export async function openSessionInObsidian(session) {
 export async function openLessonInObsidian(session, lessonIndex = 0, lessonName = '') {
   const vault = await readyVault();
   const folder = lessonFolder(session, lessonIndex, lessonName);
+  // Icon Obsidian của bài mở file Chuẩn hoá (Docs của bài là file Dàn ý). Chưa có thì mở bước mới nhất đã có.
   // Bài chưa mở lại Soạn bài từ 0.5.96 còn tên file cũ: thử cả tên cũ.
-  for (const stage of [...STAGES].reverse()) {
+  const normalize = STAGES.find(stage => stage.id === 'normalize');
+  for (const stage of [normalize, ...[...STAGES].reverse()]) {
     for (const file of [stageFile(folder, stage.id), oldStageFile(folder, stage.id)]) {
       if ((await vaultRead(vault, file))?.trim()) { await vaultOpen(vault, file); return; }
     }

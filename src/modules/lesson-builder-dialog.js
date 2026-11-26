@@ -34,7 +34,6 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const folder = lessonFolder(session, lessonIndex, heading.lesson);
   const lessonName = heading.lesson || deck.label;
   const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), cards: null, current: null, vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(folder), times: readTimes(folder), stepStartedAt: 0, docsUrl };
-  if (docsUrl && !state.docs.normalize) state.docs.normalize = docsUrl;
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor lesson-builder" role="dialog" aria-modal="true" aria-labelledby="lesson-builder-title" data-lesson-builder><section class="drive-editor-panel lesson-builder-panel"></section></div>`);
   const root = document.body.lastElementChild;
   const panel = root.querySelector('section');
@@ -152,18 +151,18 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       const url = await driveSaveDoc(parent, stageDocName(lessonName, id), stageDocKey(folder, id), docHtml(text));
       state.docs[id] = url;
       saveDocs(folder, state.docs);
-      if (id === 'normalize') addNotice(await linkDoc(url));
+      if (id === 'outline') addNotice(await linkDoc(url));
     } catch (error) { warn(`Chưa lưu được Google Docs (${label(id)}): ${error?.message || error}`); }
     say(before);
   };
-  // Docs của bước Chuẩn hoá gán vào icon Doc của bài (Thư viện). Icon đang trỏ Docs khác thì hỏi trước khi thay.
+  // Docs của bước Dàn ý gán vào icon Doc của bài (Thư viện); icon Obsidian mở file Chuẩn hoá. Icon đang trỏ Docs khác thì hỏi trước khi thay.
   const linkDoc = async url => {
     if (!docsKey || !url) return '';
     if (googleDocId(url) && googleDocId(url) === googleDocId(state.docsUrl)) return '';
-    if (state.docsUrl && !(await askConfirm('Icon Doc của bài đang gán một link khác. Thay bằng Google Docs Chuẩn hoá vừa lưu?', { ok: 'Thay link' }))) return 'Giữ link Doc cũ ở icon Doc của bài.';
+    if (state.docsUrl && !(await askConfirm('Icon Doc của bài đang gán một link khác. Thay bằng Google Docs Dàn ý vừa lưu?', { ok: 'Thay link' }))) return 'Giữ link Doc cũ ở icon Doc của bài.';
     await updateDriveLinks(links => ({ ...links, [docsKey]: url }));
     state.docsUrl = url;
-    return 'Đã gán Google Docs Chuẩn hoá vào icon Doc của bài.';
+    return 'Đã gán Google Docs Dàn ý vào icon Doc của bài.';
   };
   const ask = (auto, id, message, ok) => (auto || !has(id) ? true : askConfirm(message, { ok }));
 

@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.5.99',
+    date: '2026-11-26',
+    title: 'Thư viện: icon Obsidian mở Chuẩn hoá, icon Doc là Dàn ý',
+    status: 'local',
+    changes: {
+      improved: [
+        'Icon Obsidian trên hàng mỗi bài mở file "2. Chuẩn hoá" (chưa có thì mở bước mới nhất đã soạn).',
+        'Soạn bài: Google Docs của bước Dàn ý (thay cho Chuẩn hoá) được gán vào icon Doc của bài; icon đang trỏ link khác thì hỏi trước khi thay.'
+      ]
+    },
+  },
+  {
     version: '0.5.98',
     date: '2026-11-26',
     title: 'Menu Tài khoản: dãy vai trò ngang, lịch Lịch sử, chữ Dữ liệu',
