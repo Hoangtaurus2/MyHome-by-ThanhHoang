@@ -2,7 +2,8 @@
 //   - Ai cũng đọc được; chỉ Admin ghi (Firestore Rules).
 //   - libraryData là mảng dùng chung cho Thư viện/Phòng học; được cập nhật tại chỗ khi database thay đổi.
 //   - Lần đầu Admin mở web ở một môi trường chưa có dữ liệu, web tự chép dữ liệu khởi tạo trong code lên database.
-import { doc, onSnapshot, runTransaction, serverTimestamp } from './firestore-metered.js';
+import { deleteField, doc, onSnapshot, runTransaction, serverTimestamp, setDoc } from './firestore-metered.js';
+import { applyCourseOrder, markOriginalIndex, personalOrder as personalOrderLocal, setPersonalOrder, setSharedOrder, sharedOrder as sharedOrderLocal, usePersonalOrder } from './course-order.js';
 import { libraryData as bundledCurriculum } from '../data/mock-data.js';
 import { withDatedStatus } from './semester-calendar.js';
 
@@ -11,7 +12,8 @@ export const CURRICULUM_VERSION = 1;
 const clone = value => JSON.parse(JSON.stringify(value));
 const todayIso = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; };
 // Trạng thái học kỳ (Đã xong / Đang học / Sắp tới) tính theo ngày bắt đầu học kỳ, không cần sửa tay.
-const dated = semesters => withDatedStatus(clone(semesters), todayIso());
+// Học phần xếp theo thứ tự đã kéo (course-order.js).
+const dated = semesters => { const next = markOriginalIndex(withDatedStatus(clone(semesters), todayIso())); applyCourseOrder(next); return next; };
 export const libraryData = dated(bundledCurriculum);
 export const curriculumSource = { current: 'bundled' };
 
@@ -49,4 +51,51 @@ export async function ensureCurriculumSeeded(db, actorUid) {
     transaction.set(curriculumRef(db), { semesters: clone(bundledCurriculum), version: CURRICULUM_VERSION, seededBy: actorUid || '', updatedAt: serverTimestamp() });
     return true;
   });
+}
+
+// Thứ tự học phần (course-order.js): xếp lại libraryData tại chỗ rồi báo Thư viện/Phòng học vẽ lại.
+const reorder = () => { if (applyCourseOrder(libraryData) && typeof window !== 'undefined') window.dispatchEvent(new Event(CURRICULUM_EVENT)); };
+const sharedOrderRef = db => doc(db, 'shared', 'courseOrder');
+const personalOrderRef = (db, uid) => doc(db, 'users', uid, 'settings', 'courseOrder');
+
+export function startCourseOrderSync(db) {
+  return onSnapshot(sharedOrderRef(db), snapshot => { setSharedOrder(snapshot.data()?.semesters); reorder(); }, () => {});
+}
+
+// Thứ tự riêng: chỉ nghe khi tài khoản là Member (uid rỗng = tắt).
+let stopPersonal = null;
+let personalUid = '';
+export function watchPersonalCourseOrder(db, uid) {
+  if (uid === personalUid) return;
+  stopPersonal?.(); stopPersonal = null; personalUid = uid || '';
+  setPersonalOrder({});
+  usePersonalOrder(Boolean(uid));
+  reorder();
+  if (!uid) return;
+  stopPersonal = onSnapshot(personalOrderRef(db, uid), snapshot => { setPersonalOrder(snapshot.data()?.semesters); reorder(); }, () => {});
+}
+
+// Lưu thứ tự một học kỳ. shared = true: Admin/Mod (mọi người theo); false: riêng Member.
+export async function saveCourseOrder(db, { uid, semesterId, ids, shared }) {
+  const ref = shared ? sharedOrderRef(db) : personalOrderRef(db, uid);
+  await setDoc(ref, { semesters: { [semesterId]: ids }, updatedAt: serverTimestamp(), updatedBy: uid || '' }, { merge: true });
+}
+
+// Member bỏ thứ tự riêng của một học kỳ (về thứ tự chung).
+export async function clearPersonalCourseOrder(db, uid, semesterId) {
+  const rest = { ...personalOrderLocal() };
+  delete rest[semesterId];
+  setPersonalOrder(rest);
+  // Luôn vẽ lại (để ẩn nút "Về thứ tự chung") kể cả khi thứ tự không đổi.
+  applyCourseOrder(libraryData);
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(CURRICULUM_EVENT));
+  await setDoc(personalOrderRef(db, uid), { semesters: { [semesterId]: deleteField() }, updatedAt: serverTimestamp() }, { merge: true });
+}
+
+// Áp ngay trên máy (không chờ database) cho cảm giác kéo thả mượt.
+// silent: không báo vẽ lại cả trang (Thư viện đã tự đặt thẻ vào chỗ mới, tránh nháy).
+export function applyCourseOrderLocally({ semesterId, ids, shared, silent = false }) {
+  if (shared) setSharedOrder({ ...sharedOrderLocal(), [semesterId]: ids });
+  else { usePersonalOrder(true); setPersonalOrder({ ...personalOrderLocal(), [semesterId]: ids }); }
+  if (silent) applyCourseOrder(libraryData); else reorder();
 }

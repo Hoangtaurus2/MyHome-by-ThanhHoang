@@ -319,6 +319,13 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Thứ tự học phần trong từng học kỳ (kéo thả ở Chương trình đào tạo): ai cũng xem; Admin/Mod sửa.
+    // Thứ tự riêng của Member nằm ở users/{uid}/settings/courseOrder.
+    match /shared/courseOrder {
+      allow read: if true;
+      allow write: if (isAdmin() || isMod()) && request.resource.data.semesters is map && request.resource.data.semesters.size() <= 50;
+    }
+
     // Lịch chung: ai cũng xem; chỉ Admin thêm/xóa sự kiện.
     match /shared/calendarEvents {
       allow read: if true;

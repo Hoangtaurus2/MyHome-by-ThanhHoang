@@ -1566,3 +1566,16 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 /* 2026-11-26: "Giữ lửa" trong dòng số thẻ còn lại — rê chuột hiện điều kiện (20 thẻ và 5 phút). */
 .keep-fire-tip { position: relative; color: var(--terracotta); font-weight: 650; border-bottom: 1px dotted currentColor; cursor: help; }
 .keep-fire-tip::after { line-height: 1.4; }
+
+/* Kéo thả thứ tự học phần (0.6.0): nhấp giữ rồi kéo trong cùng học kỳ. */
+.semester-course-list.is-sortable .semester-course-item { position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform .18s ease; }
+.semester-course-list.is-sorting { cursor: grabbing; }
+.semester-course-list.is-sorting .semester-course-link { cursor: grabbing; }
+.semester-course-list .semester-course-item.is-dragging { z-index: 3; transition: none; }
+.semester-course-list .semester-course-item.is-dragging.is-settling { transition: transform .2s cubic-bezier(.2,.8,.2,1); }
+.semester-course-list .semester-course-item.is-dragging .semester-course-link { transition: box-shadow .2s ease; }
+.semester-course-list .semester-course-item.is-settling .semester-course-link { box-shadow: none; }
+.semester-course-list.is-resetting .semester-course-item { transition: none !important; }
+.semester-course-list .semester-course-item.is-dragging .semester-course-link { border-color: rgba(156,98,62,.45); box-shadow: 0 12px 28px rgba(45,45,39,.16); background: #fff; }
+.course-order-reset { justify-self: end; padding: 4px 10px; border: 0; border-radius: 99px; background: transparent; color: var(--muted, #8a8579); font-size: 12px; cursor: pointer; }
+.course-order-reset:hover { color: var(--ink); background: rgba(45,45,39,.06); }

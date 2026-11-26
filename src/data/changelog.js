@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.0',
+    date: '2026-11-26',
+    title: 'Chương trình đào tạo: kéo thả thứ tự học phần',
+    status: 'production',
+    changes: {
+      added: [
+        'Nhấp giữ thẻ học phần rồi kéo tới chỗ muốn đặt (trong cùng học kỳ).',
+        'Admin, Mod kéo: thứ tự chung cho mọi người. Member kéo: chỉ riêng mình, có nút "Về thứ tự chung".',
+        'Cây Bộ thẻ ở Phòng học xếp học phần theo cùng thứ tự.'
+      ]
+    },
+  },
+  {
     version: '0.5.99',
     date: '2026-11-26',
     title: 'Thư viện: icon Obsidian mở Chuẩn hoá, icon Doc là Dàn ý',

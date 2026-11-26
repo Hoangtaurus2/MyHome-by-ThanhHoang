@@ -44,7 +44,7 @@ const accountSwitchErrorText = error => {
   return error?.message || 'Không thể chuyển tài khoản.';
 };
 import { startHiuImportListener } from './modules/hiu-import.js';
-import { CURRICULUM_EVENT, ensureCurriculumSeeded, startCurriculumSync } from './modules/curriculum-store.js';
+import { CURRICULUM_EVENT, ensureCurriculumSeeded, startCourseOrderSync, startCurriculumSync, watchPersonalCourseOrder } from './modules/curriculum-store.js';
 import { ACCOUNT_TYPE_LABELS, ACCOUNT_TYPE_ORDER, accountInitial, testAccountName } from './modules/account-display.js';
 import {
   createManagedChild,
@@ -333,6 +333,8 @@ onAppCheckFailure(() => {
 startHiuImportListener();
 // Đọc chương trình đào tạo bằng kết nối gốc (luôn tồn tại); vẽ lại Thư viện/Phòng học khi database thay đổi.
 startCurriculumSync(rootDb);
+// Thứ tự học phần: chung (Admin/Mod kéo) cho mọi người; Member thêm thứ tự riêng của mình.
+startCourseOrderSync(rootDb);
 window.addEventListener(CURRICULUM_EVENT, () => {
   const route = location.hash.slice(1);
   if (route === 'library' || route === 'study-room') renderApp();
@@ -343,6 +345,7 @@ onSessionChanged(nextAccount => {
   // Đổi tài khoản / đăng xuất: đóng các kênh dữ liệu của tài khoản cũ (kênh giữ suốt phiên, xem live-listeners.js).
   if ((nextAccount?.uid || '') !== listenerOwner) { flushReads(); closeAllListeners(); listenerOwner = nextAccount?.uid || ''; }
   account = nextAccount;
+  watchPersonalCourseOrder(rootDb, account?.status === 'active' && account?.role === 'member' ? account.uid : '');
   renderApp();
   if (!curriculumSeedChecked && account?.role === 'admin' && account.status === 'active' && !hasParentSession()) {
     curriculumSeedChecked = true;

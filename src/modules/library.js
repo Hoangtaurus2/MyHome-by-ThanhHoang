@@ -1,4 +1,6 @@
-import { libraryData } from './curriculum-store.js';
+import { applyCourseOrderLocally, clearPersonalCourseOrder, libraryData, saveCourseOrder } from './curriculum-store.js';
+import { canSortCourses, hasPersonalOrder, moveItem, sortsShared } from './course-order.js';
+import { db as firestoreDb } from '../firebase.js';
 import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { isTauriApp } from './tauri-app.js';
@@ -113,6 +115,100 @@ function libraryDriveCard() {
   return `<button type="button" class="root-drive-card" data-root-drive-missing>${content}</button>`;
 }
 
+// Tài khoản đang mở Thư viện (để lưu thứ tự học phần riêng của Member).
+let libraryAccount = null;
+
+// Kéo thả thứ tự học phần (course-order.js): nhấp giữ ~0,3 giây rồi kéo lên/xuống trong cùng học kỳ.
+const HOLD_MS = 300;
+function bindCourseSorting(root, { onDrop }) {
+  root.querySelectorAll('[data-sort-semester]').forEach(list => {
+    // Điện thoại: đã giữ đủ lâu thì chặn cuộn trang để kéo được thẻ.
+    let dragging = false;
+    list.addEventListener('touchmove', event => { if (dragging) event.preventDefault(); }, { passive: false });
+    list.addEventListener('contextmenu', event => { if (dragging) event.preventDefault(); });
+    list.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      const item = event.target.closest('.semester-course-item');
+      if (!item || item.parentElement !== list) return;
+      const items = [...list.querySelectorAll(':scope > .semester-course-item')];
+      const from = items.indexOf(item);
+      const startX = event.clientX;
+      const startY = event.clientY;
+      let drag = null;
+      const begin = () => {
+        const rects = items.map(element => element.getBoundingClientRect());
+        const gap = rects.length > 1 ? Math.max(0, rects[1].top - rects[0].bottom) : 10;
+        drag = { rects, to: from, shift: rects[from].height + gap };
+        dragging = true;
+        list.classList.add('is-sorting');
+        item.classList.add('is-dragging');
+        try { navigator.vibrate?.(12); } catch {}
+      };
+      const timer = setTimeout(begin, HOLD_MS);
+      const move = moveEvent => {
+        if (!drag) {
+          if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 6) finish(false);
+          return;
+        }
+        moveEvent.preventDefault();
+        const top = drag.rects[0].top - drag.rects[from].top;
+        const bottom = drag.rects.at(-1).bottom - drag.rects[from].bottom;
+        const dy = Math.min(Math.max(moveEvent.clientY - startY, top - 12), bottom + 12);
+        item.style.transform = `translateY(${dy}px) scale(1.02)`;
+        const center = drag.rects[from].top + drag.rects[from].height / 2 + dy;
+        let to = from;
+        drag.rects.forEach((rect, index) => {
+          const middle = rect.top + rect.height / 2;
+          if (index < from && center < middle) to = Math.min(to, index);
+          if (index > from && center > middle) to = Math.max(to, index);
+        });
+        drag.to = to;
+        items.forEach((element, index) => {
+          if (element === item) return;
+          const offset = from < to && index > from && index <= to ? -drag.shift : from > to && index >= to && index < from ? drag.shift : 0;
+          element.style.transform = offset ? `translateY(${offset}px)` : '';
+        });
+      };
+      const finish = drop => {
+        clearTimeout(timer);
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', cancel);
+        if (!drag) return;
+        dragging = false;
+        // Vừa kéo xong: bỏ lượt bấm (không mở danh sách giảng viên).
+        const swallow = clickEvent => { clickEvent.stopPropagation(); clickEvent.preventDefault(); };
+        window.addEventListener('click', swallow, { capture: true, once: true });
+        setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
+        const to = drop ? drag.to : from;
+        // Thẻ trượt êm vào chỗ mới, xong mới đổi chỗ thật trong trang (không vẽ lại, không nháy).
+        const finalY = to > from ? drag.rects[to].bottom - drag.rects[from].bottom : to < from ? drag.rects[to].top - drag.rects[from].top : 0;
+        item.classList.add('is-settling');
+        item.style.transform = `translateY(${finalY}px)`;
+        const settle = () => {
+          if (item.dataset.settled) return;
+          item.dataset.settled = '1';
+          list.classList.add('is-resetting');
+          if (to !== from) list.insertBefore(item, to > from ? items[to].nextSibling : items[to]);
+          items.forEach(element => { element.style.transform = ''; });
+          item.classList.remove('is-dragging', 'is-settling');
+          delete item.dataset.settled;
+          list.classList.remove('is-sorting');
+          requestAnimationFrame(() => requestAnimationFrame(() => list.classList.remove('is-resetting')));
+          if (to !== from) onDrop(list.dataset.sortSemester, moveItem(items.map(element => element.dataset.courseId), from, to));
+        };
+        item.addEventListener('transitionend', settle, { once: true });
+        setTimeout(settle, 260);
+      };
+      const up = () => finish(true);
+      const cancel = () => finish(false);
+      window.addEventListener('pointermove', move, { passive: false });
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', cancel);
+    });
+  });
+}
+
 function semesterView() {
   return `<div class="curriculum-summary">
       <button data-picker="semesters" aria-haspopup="dialog"><span><strong>${libraryData.length}</strong> học kỳ</span>${icon('chevron', 18)}</button>
@@ -126,15 +222,17 @@ function semesterView() {
       const expanded = !collapsible || expandedCollapsedSemesters.has(semester.id);
       const credits = semester.courses.reduce((total, course) => total + course.credits, 0);
       const summary = `<div class="semester-summary-row"><span class="semester-name">${semester.name}</span><span class="semester-credit-total">${credits} tín chỉ</span><span class="semester-status ${semester.status}">${semesterStatusLabel[semester.status]}</span></div>`;
+      const sortable = canSortCourses(previewRole()) && semester.courses.length > 1;
+      const ownOrder = previewRole() === 'member' && hasPersonalOrder(semester.id);
       return `<article class="semester-card status-${semester.status}${expanded ? ' expanded' : ' collapsed'}">
         ${collapsible ? `<button type="button" class="semester-summary" data-toggle-semester="${semester.id}" aria-expanded="${expanded}" aria-controls="courses-${semester.id}" aria-label="${expanded ? 'Thu gọn' : 'Mở'} ${semester.name}">${summary}<span class="semester-toggle-icon" aria-hidden="true">${icon('chevron', 18)}</span></button>` : `<div class="semester-summary">${summary}</div>`}
-        <div class="semester-course-list" id="courses-${semester.id}"${expanded ? '' : ' hidden'}>${semester.courses.map(course => {
+        <div class="semester-course-list${sortable ? ' is-sortable' : ''}" id="courses-${semester.id}"${sortable ? ` data-sort-semester="${semester.id}" title="Nhấp giữ rồi kéo để đổi thứ tự học phần"` : ''}${expanded ? '' : ' hidden'}>${semester.courses.map(course => {
           const lecturers = effectiveLecturers(course);
           const lecturerNames = lecturers.length ? lecturers.map(lecturer => lecturer.name) : ['Chưa cập nhật giảng viên'];
           const lecturerRows = lecturerNames.map((name, index) => `<span class="semester-course-lecturer-row"><small>${name}</small>${index === lecturerNames.length - 1 ? `<span class="course-credit" aria-label="${course.credits} tín chỉ">${course.credits}TC</span>` : ''}</span>`).join('');
           const courseContent = `<strong>${course.name}</strong><span class="semester-course-lecturers">${lecturerRows}</span>`;
-          return `<div class="semester-course-item"><button class="semester-course-link" data-course-lecturers="${semester.id}|${course.id}">${courseContent}</button></div>`;
-        }).join('')}</div>
+          return `<div class="semester-course-item" data-course-id="${course.id}"><button class="semester-course-link" data-course-lecturers="${semester.id}|${course.id}">${courseContent}</button></div>`;
+        }).join('')}${ownOrder && expanded ? `<button type="button" class="course-order-reset" data-course-order-reset="${semester.id}">Về thứ tự chung</button>` : ''}</div>
       </article>`;
     }).join('')}</div>`;
 }
@@ -498,6 +596,7 @@ export function renderLibrary() {
 }
 
 export function mountLibrary(root, account) {
+  libraryAccount = account || null;
   const contentRoot = root.querySelector('#library-content');
   const breadcrumbRoot = root.querySelector('#library-breadcrumb');
   let pickerRoot = null;
@@ -1052,6 +1151,20 @@ export function mountLibrary(root, account) {
       if (expandedCollapsedSemesters.has(semesterId)) expandedCollapsedSemesters.delete(semesterId);
       else expandedCollapsedSemesters.add(semesterId);
       draw();
+    }));
+    bindCourseSorting(contentRoot, { onDrop: (semesterId, ids) => {
+      const role = previewRole();
+      const uid = libraryAccount?.uid || '';
+      if (!canSortCourses(role) || !uid) return;
+      const shared = sortsShared(role);
+      applyCourseOrderLocally({ semesterId, ids, shared, silent: true });
+      // Member kéo lần đầu ở học kỳ này: cần vẽ lại để hiện nút "Về thứ tự chung".
+      if (!shared && !contentRoot.querySelector(`[data-course-order-reset="${semesterId}"]`)) draw();
+      saveCourseOrder(firestoreDb, { uid, semesterId, ids, shared }).catch(error => window.alert(error?.message || 'Không lưu được thứ tự học phần, thử lại sau.'));
+    } });
+    contentRoot.querySelectorAll('[data-course-order-reset]').forEach(button => button.addEventListener('click', () => {
+      const uid = libraryAccount?.uid || '';
+      if (uid) clearPersonalCourseOrder(firestoreDb, uid, button.dataset.courseOrderReset).catch(error => window.alert(error?.message || 'Không bỏ được thứ tự riêng, thử lại sau.'));
     }));
     contentRoot.querySelectorAll('[data-picker]').forEach(button => button.addEventListener('click', () => openPicker(button.dataset.picker)));
     contentRoot.querySelectorAll('[data-semester]').forEach(button => button.addEventListener('click', () => { if (button.dataset.course) return openCourse(button.dataset.semester, button.dataset.course); state.semesterId = button.dataset.semester; state.courseId = null; state.lecturerId = null; draw(); }));
