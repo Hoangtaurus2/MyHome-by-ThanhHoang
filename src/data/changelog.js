@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.5.99',
     date: '2026-11-26',
     title: 'Thư viện: icon Obsidian mở Chuẩn hoá, icon Doc là Dàn ý',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Icon Obsidian trên hàng mỗi bài mở file "2. Chuẩn hoá" (chưa có thì mở bước mới nhất đã soạn).',
