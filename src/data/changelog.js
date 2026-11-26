@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.1',
+    date: '2026-11-26',
+    title: 'Tên bộ thẻ ở Phòng học đổi theo tên bài Thư viện',
+    status: 'production',
+    changes: {
+      fixed: [
+        'Admin đổi tên bài ở Thư viện thì bộ thẻ của bài đó ở Phòng học đổi tên theo (thẻ, tiến độ học giữ nguyên; bản cũ vẫn trong Lịch sử bộ thẻ).'
+      ]
+    },
+  },
+  {
     version: '0.6.0',
     date: '2026-11-26',
     title: 'Chương trình đào tạo: kéo thả thứ tự học phần',

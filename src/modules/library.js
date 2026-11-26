@@ -13,7 +13,7 @@ import { saveLessonTitle, subscribeLessonTitles, subscribePersonalTimetable } fr
 import { toIsoDate } from './calendar-data.js';
 import { deckIdFor } from './anki-cards.js';
 import { lessonHeading, sessionTimeLabel } from './lesson-builder.js';
-import { canEditAnki, canStudyAnki, subscribeAnkiIndex } from './anki-store.js';
+import { canEditAnki, canStudyAnki, renameDeck, subscribeAnkiIndex } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
 import { requestStudyNode, studyNodeForDeck, studyNodeForLecturer } from './study-room.js';
 
@@ -782,6 +782,20 @@ export function mountLibrary(root, account) {
   };
   // Gộp các ô bài giảng của một buổi thành tên bài nhiều dòng (mỗi dòng một bài) rồi lưu.
   const lessonTitleFrom = input => [...(input.closest('.lecturer-session-lessons')?.querySelectorAll('[data-lesson-input]') || [input])].map(field => field.value).join('\n');
+  // Bộ thẻ đã có của từng bài trong buổi: tên bài mới thì tên bộ thẻ ở Phòng học đổi theo.
+  const syncDeckTitles = (input, saved) => {
+    const lines = lessonLines(saved);
+    const buttons = [...(input.closest('.lecturer-session-lessons')?.querySelectorAll('[data-anki-edit]') || [])];
+    buttons.forEach(button => {
+      const deckId = button.dataset.ankiEdit;
+      const meta = ankiIndex[deckId];
+      const index = Number(button.dataset.ankiSlug?.match(/-b(\d+)$/)?.[1] || 1) - 1;
+      const title = (lines[index] || '').trim();
+      if (!meta?.cards || !title || meta.title === title) return;
+      renameDeck(deckId, title, { uid: account?.uid || '', name: account?.displayName || '' })
+        .catch(error => { console.warn('Đổi tên bộ thẻ', deckId, error); sessionToast(input, 'Đã lưu tên bài, nhưng chưa đổi được tên bộ thẻ ở Phòng học.'); });
+    });
+  };
   const saveSessionTitle = async (input, value) => {
     const key = input.dataset.sessionTitle;
     const plan = input.dataset.planKey;
@@ -790,6 +804,7 @@ export function mountLibrary(root, account) {
       const current = sessionView.adminPlans[plan] || {};
       sessionView.adminPlans = { ...sessionView.adminPlans, [plan]: { ...current, titles: { ...(current.titles || {}), [key]: saved } } };
       await publishNow(plan);
+      syncDeckTitles(input, saved);
       return saved;
     }
     if (sessionsUid) {

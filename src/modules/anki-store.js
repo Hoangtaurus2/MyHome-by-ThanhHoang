@@ -169,6 +169,14 @@ export async function saveDeck(deckId, meta, cards, status, editorValue = '', ac
   });
 }
 
+// Đổi tên bài ở Thư viện thì tên bộ thẻ (Phòng học) đổi theo. Lưu như một lần sửa (có lịch sử), giữ nguyên thẻ và trạng thái.
+export async function renameDeck(deckId, title, editorValue = '') {
+  const value = String(title || '').trim().slice(0, 300);
+  const deck = await loadDeckForEdit(deckId);
+  if (!deck || !value || deck.title === value) return null;
+  return saveDeck(deckId, { ...deck, title: value }, deck.cards || [], deck.status, editorValue, 'edit');
+}
+
 export async function uploadImage({ dataUrl, width, height }, deckId, uid = '') {
   const id = `img_${newId(14)}`;
   await setDoc(doc(db, 'ankiImages', id), { data: dataUrl, width, height, deckId, createdBy: uid, createdAt: serverTimestamp() });
