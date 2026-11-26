@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.2',
+    date: '2026-11-26',
+    title: 'App Mac: mở Slide trên máy không làm máy nặng',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Bấm Slide: app hỏi Google Drive file nằm ở thư mục nào rồi tới thẳng đó, không lục cả thư mục Drive nữa (trước đây có lúc làm máy chạy 100% nhiều giờ).',
+        'Nhớ chỗ file đã mở kể cả khi tắt app; file không có trên máy hoặc chưa đăng nhập Drive thì mở web ngay.'
+      ]
+    },
+  },
+  {
     version: '0.6.1',
     date: '2026-11-26',
     title: 'Tên bộ thẻ ở Phòng học đổi theo tên bài Thư viện',

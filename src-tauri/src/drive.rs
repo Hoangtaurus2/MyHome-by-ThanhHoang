@@ -99,6 +99,52 @@ fn valid_key(key: &str) -> bool {
   !key.is_empty() && key.len() <= 64 && key.chars().all(|c| c.is_ascii_alphanumeric())
 }
 
+// Không mở trình duyệt xin quyền: chỉ dùng refresh token đã cất. Chưa đăng nhập Drive thì None.
+async fn silent_token() -> Option<String> {
+  let client = client().ok()?;
+  let saved = std::fs::read_to_string(token_path().ok()?).ok()?;
+  let saved = saved.trim();
+  if saved.is_empty() { return None; }
+  refresh(&client, saved).await
+}
+
+// Vị trí của file trong Drive: tên các thư mục từ ngay dưới gốc ("Drive của tôi"/bộ nhớ dùng chung) xuống tới tên file.
+// Chỉ hỏi Drive vài lần (mỗi cấp thư mục một lần). File Google (Slides/Docs gốc) hoặc không nằm trong thư mục nào thì None.
+pub(crate) async fn drive_location(id: &str) -> Option<Vec<String>> {
+  let token = silent_token().await?;
+  let http = reqwest::Client::new();
+  let get = |id: String| {
+    let http = http.clone();
+    let token = token.clone();
+    async move {
+      let response = http.get(format!("{FILES_URL}/{id}")).bearer_auth(&token)
+        .query(&[("fields", "id,name,parents,mimeType,trashed"), ("supportsAllDrives", "true")])
+        .send().await.ok()?;
+      checked(response).await.ok()
+    }
+  };
+  let file = get(id.to_string()).await?;
+  if file["trashed"].as_bool() == Some(true) || file["mimeType"].as_str().is_some_and(|kind| kind.starts_with("application/vnd.google-apps.")) {
+    return None;
+  }
+  let mut names = vec![file["name"].as_str()?.to_string()];
+  let mut parent = file["parents"][0].as_str()?.to_string();
+  for _ in 0..40 {
+    let folder = get(parent.clone()).await?;
+    match folder["parents"][0].as_str() {
+      Some(next) => {
+        names.push(folder["name"].as_str()?.to_string());
+        parent = next.to_string();
+      }
+      None => {
+        names.reverse();
+        return Some(names);
+      }
+    }
+  }
+  None
+}
+
 // Tìm Google Docs đã lưu của một bước Soạn bài (theo key). Chưa có thì trả None.
 #[tauri::command]
 pub async fn drive_find_doc(app: AppHandle, key: String) -> Result<Option<String>, String> {
