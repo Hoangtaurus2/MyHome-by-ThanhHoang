@@ -1579,11 +1579,3 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .semester-course-list .semester-course-item.is-dragging .semester-course-link { border-color: rgba(156,98,62,.45); box-shadow: 0 12px 28px rgba(45,45,39,.16); background: #fff; }
 .course-order-reset { justify-self: end; padding: 4px 10px; border: 0; border-radius: 99px; background: transparent; color: var(--muted, #8a8579); font-size: 12px; cursor: pointer; }
 .course-order-reset:hover { color: var(--ink); background: rgba(45,45,39,.06); }
-/* Học theo lv (0.6.3): dãy Lv0–Lv3 cạnh các ô thao tác; Lv 3 ý chọn trong suốt, rê chuột / chạm thì hiện. */
-.study-levels { display: flex; gap: 4px; padding-right: 10px; margin-right: 4px; border-right: 1px solid var(--line); }
-.study-level-btn { width: auto; min-width: 40px; padding: 0 6px; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; }
-.study-level-btn.is-active { border-color: #8a8574; background: var(--paper-2); color: #1f5f8b; }
-.study-level-btn:disabled { opacity: .4; cursor: not-allowed; }
-.study-choices.is-veiled .study-choice { opacity: 0; transition: opacity .15s ease; }
-@media (hover: hover) { .study-choices.is-veiled:hover .study-choice { opacity: 1; } }
-.study-level-up { margin: -4px 0 4px; color: #1f5f8b; font-size: 16px; font-weight: 700; }

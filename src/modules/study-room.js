@@ -16,7 +16,6 @@ import { aidDocId, aidFits, aidView, fetchAid, guideBox, guideErrorMessage, tran
 import { canUseGeminiKey } from './gemini-key.js';
 import { canSpeak, cardCopyText, cardLanguage, cardSpeechText, cardToolButtons, copyToClipboard, speak, stopSpeaking, translateCard } from './card-tools.js';
 import { BASE_CARDS, KEEP_CARDS, KEEP_SECONDS, currentFire, ensureFire, fireCardLimit, noteFireToday, showsFire } from './study-fire.js';
-import { hidesChoices, levelButtons, orderQueue, pickLevel, reachedLevel, saveLevel, savedLevel, shufflesChoices } from './study-level.js';
 import { isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialDay, trialLimit, trialLimitMessage, trialRemaining, trialStartMessage, useTrial } from './trial-usage.js';
 
 const ACTIVITY_KEY = 'myhome-study-activity';
@@ -388,9 +387,6 @@ const stateKind = state => !state ? 'new' : state.s === 'l' || state.s === 'rl' 
 // Cài đặt bộ thẻ: ai có tài khoản đều học lại từ đầu được; Member trở lên xem được toàn bộ thẻ (User chỉ học thử nên không xem).
 export const canResetDeck = (role, uid = anki.uid) => Boolean(uid) && canStudyAnki(role) && !isPreviewRole(role);
 export const canViewDeckOverview = role => canProposeAnki(role) || canEditAnki(role);
-// Học theo lv (study-level.js): lv theo số lần học xong mục đang mở; Guest luôn Lv 0, không có nút chọn.
-const nodeReached = () => reachedLevel(anki.completions?.[anki.nodeId]);
-const startLevel = role => canResetDeck(role) ? pickLevel(savedLevel(anki.uid, anki.nodeId), nodeReached()) : 0;
 function settingsMenu(role) {
   const reset = canResetDeck(role);
   const view = canViewDeckOverview(role);
@@ -457,7 +453,7 @@ function cardView() {
     const picked = current.chosen >= 0;
     if (revealed) suggested = !picked || correct ? 3 : 1;
     body = `<div class="study-question">${tr?.question ?? richText(text('question'))}</div>${tr?.note || ''}${imageTag(card.image, 'Ảnh câu hỏi')}
-      <ol class="study-choices${current.veiled && !revealed && !current.unveiled ? ' is-veiled' : ''}"${current.veiled && !revealed && !current.unveiled ? ' title="Rê chuột hoặc chạm để hiện ý chọn"' : ''}>${current.order.map((choice, position) => {
+      <ol class="study-choices">${current.order.map((choice, position) => {
         const classes = ['study-choice'];
         if (revealed && choice === card.correct) classes.push('is-correct');
         if (revealed && choice === current.chosen && !correct) classes.push('is-wrong');
@@ -487,7 +483,7 @@ function cardView() {
     <div class="study-card-bar"><button type="button" class="study-back" data-study-deck>← Bộ thẻ</button><span class="study-card-counts">${countsLine(sessionCounts(session), stateKind(state))}</span>${editing
       ? `<span class="study-edit-actions"><button type="button" class="text-btn" data-card-cancel>Huỷ</button><button type="button" class="primary-btn" data-card-save>${canEditAnki(session.role) ? 'Lưu' : 'Lưu và báo admin'}</button></span>`
       : canEditAnki(session.role) || canProposeAnki(session.role) ? '<button type="button" class="outline-btn study-edit-btn" data-card-edit>Sửa thẻ</button>' : ''}</div>
-    <article class="study-card is-${card.type}">${body}</article>${!editing && card.type !== 'occlusion' ? aiButtons((session.levels ? levelButtons(session.level, nodeReached()) : '') + cardToolButtons({ translated: anki.showTranslate, guided: anki.showGuide && canUseGeminiKey(session.role), speaking: anki.speaking, guide: canUseGeminiKey(session.role) })) : ''}
+    <article class="study-card is-${card.type}">${body}</article>${!editing && card.type !== 'occlusion' ? aiButtons(cardToolButtons({ translated: anki.showTranslate, guided: anki.showGuide && canUseGeminiKey(session.role), speaking: anki.speaking, guide: canUseGeminiKey(session.role) })) : ''}
     <div class="study-card-footer"><span class="study-clock" data-study-clock role="timer" aria-live="off" title="Thời gian học hôm nay" hidden></span>${footer}</div>${session.notice ? `<p class="study-message" role="status">${escapeText(session.notice)}</p>` : ''}
   </section>`;
 }
@@ -506,8 +502,7 @@ function doneView(role, now) {
   const completed = node && !isPreviewRole(role) ? completionLine(Number(anki.completions?.[anki.nodeId]) || 0, nodeCardCount(tree, anki.nodeId)) : '';
   return `<section class="study-overview study-finished">
     <div class="study-overview-top"><button type="button" class="study-back" data-study-deck>← Bộ thẻ</button></div>
-    <h2>Chúc mừng!</h2>${anki.session?.levelUp ? `
-    <p class="study-level-up">Lên Lv ${anki.session.levelUp}!</p>` : ''}${completed ? `
+    <h2>Chúc mừng!</h2>${completed ? `
     <p class="study-done-count">${completed}</p>` : ''}
     <p class="study-done-text">${anki.session?.answered ? `Bạn vừa học ${anki.session.answered} thẻ. ` : ''}${isPreviewRole(role) ? GUEST_LIMIT_MESSAGE : waiting ? `Còn ${waiting} thẻ đang học, quay lại sau ít phút nhé.` : 'Đã học xong bộ thẻ này cho hôm nay.'}</p>
     ${node ? `<div class="study-finish-actions"><button type="button" class="primary-btn" data-study-again>Học, học nữa, học mãi</button><button type="button" class="outline-btn" data-study-library>Biết đủ là hạnh phúc</button></div>` : ''}
@@ -580,14 +575,14 @@ function presentNext() {
       session.notice = '';
       stopSpeaking();
       anki.speaking = false;
-      // Trắc nghiệm: lần đầu gặp giữ thứ tự gốc; đã từng trả lời (hoặc đã gặp trong lượt học này) thì xáo lựa chọn (từ Lv 1).
+      // Trắc nghiệm: lần đầu gặp giữ thứ tự gốc; đã từng trả lời (hoặc đã gặp trong lượt học này) thì xáo lựa chọn.
       const seenKey = `${entry.deckId}/${entry.itemId}`;
       const seen = (progressFor(entry.deckId)[entry.itemId]?.n || 0) > 0 || session.seen.has(seenKey);
       session.seen.add(seenKey);
       // Câu hỏi mới: tắt Dịch và Hướng dẫn, anh muốn xem thì bấm lại.
       anki.showTranslate = false;
       anki.showGuide = false;
-      session.current = { ...entry, resolved, revealed: false, chosen: -1, seen, veiled: hidesChoices(session.level), order: resolved.card.type === 'mcq' ? choiceOrder(resolved.card, Math.random, seen && shufflesChoices(session.level)) : [], shownAt: Date.now() };
+      session.current = { ...entry, resolved, revealed: false, chosen: -1, order: resolved.card.type === 'mcq' ? choiceOrder(resolved.card, Math.random, seen) : [], shownAt: Date.now() };
       prefetchImages(session);
       return true;
     }
@@ -675,10 +670,7 @@ function recordCompletion() {
   const session = anki.session;
   if (!anki.uid || !anki.nodeId || !session?.answered || session.queue.learning.length || isPreviewRole(session.role)) return;
   const nodeId = anki.nodeId;
-  const before = nodeReached();
   anki.completions = { ...(anki.completions || {}), [nodeId]: (Number(anki.completions?.[nodeId]) || 0) + 1 };
-  // Lên lv mới: bỏ lv đã chọn tay để lần sau học ở lv mới.
-  if (nodeReached() > before) { session.levelUp = nodeReached(); saveLevel(anki.uid, nodeId, null); }
   store().then(module => module.addCompletion(anki.uid, nodeId)).catch(() => {});
 }
 
@@ -824,10 +816,7 @@ export function mountStudyRoom(root, account) {
       }
       // Thông báo hạn mức ngay khi bắt đầu học (hết khi sang thẻ sau).
       const startNotice = isPreviewRole(role) ? GUEST_START_MESSAGE : isTrialRole(role) ? trialStartMessage(role, 'cards', anki.trialCards) : '';
-      // Học theo lv: nhớ thứ tự gốc (seq) để đổi lv giữa chừng còn trả về được; Lv 2+ xáo hàng câu hỏi.
-      const level = startLevel(role);
-      queue.main = orderQueue(queue.main.map((entry, seq) => ({ ...entry, seq })), level);
-      anki.session = { decks: new Map(decks.map(deck => [deck.id, deck])), queue, current: null, answered: 0, role, cram, level, levels: canResetDeck(role), levelUp: 0, editing: false, editError: '', notice: '', seen: new Set() };
+      anki.session = { decks: new Map(decks.map(deck => [deck.id, deck])), queue, current: null, answered: 0, role, cram, editing: false, editError: '', notice: '', seen: new Set() };
       anki.message = '';
       anki.view = presentNext() ? 'study' : 'done';
       anki.session.notice = startNotice;
@@ -912,10 +901,7 @@ export function mountStudyRoom(root, account) {
 
   // Copy · Dịch · Đọc (mọi vai, không tính lượt).
   let readSelection = '';
-  // Lv 3: biết lần bấm vừa rồi là chuột hay chạm.
-  let lastPointer = 'mouse';
   const onToolDown = event => {
-    lastPointer = event.pointerType || 'mouse';
     // Nhớ phần bôi đen ngay lúc nhấn nút Đọc (Safari/app Mac bỏ bôi đen khi bấm nút).
     if (event.target.closest?.('[data-card-tool="read"]')) readSelection = String(window.getSelection?.() || '').trim();
   };
@@ -989,21 +975,6 @@ export function mountStudyRoom(root, account) {
     const current = session?.current;
     if (anki.view !== 'study' || !current || session.editing || current.resolved.card.type === 'occlusion') return;
     if (anki.showTranslate || (anki.showGuide && canUseGeminiKey(session.role))) ensureAid(session, current);
-  };
-  // Đổi lv giữa chừng: sắp lại các câu còn lại, thẻ đang hỏi đổi thứ tự ý chọn / ẩn hiện theo lv mới.
-  const setLevel = value => {
-    const session = anki.session;
-    if (!session.levels || value > nodeReached() || value === session.level) return;
-    const before = session.level;
-    session.level = value;
-    saveLevel(anki.uid, anki.nodeId, value);
-    session.queue.main = orderQueue(session.queue.main, value);
-    const current = session.current;
-    if (current && !current.revealed) {
-      current.veiled = hidesChoices(value);
-      if (current.resolved.card.type === 'mcq' && shufflesChoices(value) !== shufflesChoices(before)) current.order = choiceOrder(current.resolved.card, Math.random, current.seen && shufflesChoices(value));
-    }
-    rerender();
   };
   const reveal = () => { const current = anki.session?.current; if (current && !current.revealed) { current.revealed = true; rerender(); } };
 
@@ -1109,12 +1080,7 @@ export function mountStudyRoom(root, account) {
       return;
     }
     if (target.closest('[data-study-reveal]')) return reveal();
-    const levelBtn = target.closest('[data-study-level]');
-    if (levelBtn && anki.session) return setLevel(Number(levelBtn.dataset.studyLevel));
     const choice = target.closest('[data-mcq-choice]');
-    // Lv 3: chạm (điện thoại) vào vùng ý chọn đang ẩn thì chỉ hiện ra, chưa chọn; chuột thì rê vào đã hiện.
-    const veiled = choice && anki.session?.current?.veiled && !anki.session.current.unveiled;
-    if (veiled && lastPointer !== 'mouse') { anki.session.current.unveiled = true; rerender(); return; }
     if (choice && String(window.getSelection?.() || '').trim() && choice.contains(window.getSelection().anchorNode)) return;
     if (choice) return choose(Number(choice.dataset.mcqChoice));
     const rate = target.closest('[data-study-rate]');

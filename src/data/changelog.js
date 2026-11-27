@@ -3,18 +3,6 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
-    version: '0.6.3',
-    date: '2026-11-27',
-    title: 'Phòng học: học theo lv',
-    status: 'local',
-    changes: {
-      added: [
-        'Học theo lv: mỗi lần học xong bộ thẻ lên 1 lv (tối đa Lv 3). Lv 0 giữ nguyên thứ tự câu hỏi và ý chọn; Lv 1 đảo ý chọn khi gặp lại câu; Lv 2 đảo cả thứ tự câu hỏi; Lv 3 ẩn các ý chọn, rê chuột (web, app) hoặc chạm (điện thoại) thì hiện.',
-        'Dãy nút Lv0–Lv3 cạnh các ô thao tác dưới thẻ: bấm để học lại ở lv đã đạt; lv chưa đạt bị khoá. Học xong lên lv mới thì màn Chúc mừng báo "Lên Lv …!".'
-      ]
-    },
-  },
-  {
     version: '0.6.2',
     date: '2026-11-26',
     title: 'App Mac: mở Slide trên máy không làm máy nặng',
