@@ -15,6 +15,7 @@ export const CHANGELOG = [
         'Hộp Soạn bài rộng và cao hơn, ô nội dung dài ra để đọc dễ.',
         'Thanh bước nằm cùng hàng với tiêu đề, thanh công cụ sát lên trên.',
         'Mỗi câu hỏi có 2 nút Bỏ · Lưu (lưu riêng từng câu vào Phòng học); nút cuối đoạn đổi thành "Lưu tất cả vào Phòng học". Bỏ khung Hướng dẫn soạn sẵn trong lúc sửa (vẫn lưu kèm câu hỏi).',
+        'Bộ câu hỏi soạn theo cách học lý thuyết: thẻ lật mỗi thẻ đúng một ý (mặt trước ngắn, từ khoá in đậm ở mặt sau); trắc nghiệm không ghi "theo bài/slide/nguồn", ý chính có danh sách từ 3 ý thì thêm câu dạng tổ hợp (1)(2)(3)(4).',
         'Bộ câu hỏi: không bôi đen ý nào mà bấm "Tạo câu hỏi" thì Claude tự đọc cả đoạn, chọn ý lý thuyết quan trọng để hỏi.'
       ]
     },

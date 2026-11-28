@@ -34,6 +34,9 @@ assert.match(prompt, /<y-chinh>\ndẫn xung\n<\/y-chinh>/);
 assert.match(prompt, /2 thẻ lật rồi 2 trắc nghiệm 4 lựa chọn/);
 assert.match(prompt, /KHÔNG dùng dạng chung chung "X là gì\?"/);
 assert.match(prompt, /tổng quát đến chi tiết/);
+assert.match(prompt, /mỗi thẻ hỏi ĐÚNG MỘT ý/);
+assert.match(prompt, /KHÔNG nhắc tới nguồn \("theo bài"/);
+assert.match(prompt, /DẠNG TỔ HỢP/);
 assert.match(prompt, /guide/);
 assert.match(prompt, /HỌC LÝ THUYẾT/);
 // Không bôi đen: Claude tự chọn ý lý thuyết quan trọng của cả đoạn.
