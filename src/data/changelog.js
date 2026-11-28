@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.3',
     date: '2026-11-28',
     title: 'Soạn bài: bước Bộ câu hỏi thay Flashcard',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Bước 4 đổi thành "Bộ câu hỏi", trang chia 2. Bên trái là nguồn (chọn Dàn ý hoặc Chuẩn hoá): bôi đen cả đoạn rồi bấm "Chọn đoạn →", đoạn sang bên phải; đoạn đã đưa qua thì mờ nhẹ.',
