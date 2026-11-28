@@ -53,11 +53,12 @@ assert.deepEqual(flashcardProgress(flashcardMarkdown(cards, 2, 5)), { done: 2, t
 assert.equal(flashcardProgress(flashcardMarkdown(cards, 5, 5)), null);
 assert.equal(flashcardMarkdown(cards, 5, 5), '## A?\n\n- a\n');
 
-// Hộp Soạn bài: chuỗi 4 bước, nút Obsidian · Docs, icon Slide rồi nút Soạn bài; Chuẩn hoá không tự gọi Dàn ý.
+// Hộp Soạn bài: chuỗi 4 bước, nút Obsidian · Docs · Slide, nút Soạn bài; Chuẩn hoá không tự gọi Dàn ý.
 const dialog = readFileSync(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
 assert.match(dialog, /kind: 'obsidian'[\s\S]*kind: 'docs'/);
 assert.doesNotMatch(dialog, /kind: '(?:slide|run)'/);
-assert.match(dialog, /data-lesson-slide[^>]*>\$\{icons\.slide \|\| '▭'\}<\/button><button type="button" class="primary-btn" data-lesson-all\$\{busy\}[^>]*>Soạn bài</);
+assert.match(dialog, /data-ring-stage[\s\S]*\$\{slide\}<\/span>/); // icon Slide nằm ngay sau Obsidian · Docs
+assert.match(dialog, /class="primary-btn" data-lesson-all\$\{busy\}[^>]*>Soạn bài</);
 const normalize = dialog.slice(dialog.indexOf('const runNormalize'), dialog.indexOf('const runOutline'));
 assert.doesNotMatch(normalize, /outlinePrompt|runOutline/);
 console.log('lesson-builder-flow: ok');

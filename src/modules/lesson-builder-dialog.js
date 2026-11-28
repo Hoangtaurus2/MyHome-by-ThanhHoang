@@ -96,13 +96,14 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   };
   const stageLinks = () => {
     const stage = STAGES[state.stage];
-    return `<span class="lesson-stage-links">${RING.map(item => `<button type="button" class="lesson-ring-btn is-${item.kind}" data-ring="${item.kind}" data-ring-stage="${stage.id}" title="${escapeHtml(item.tip)}" aria-label="${item.name} · ${stage.label}"${has(stage.id) ? '' : ' disabled'}>${item.icon()}</button>`).join('')}</span>`;
+    const slide = `<button type="button" class="lesson-ring-btn is-slide" data-lesson-slide${slideUrl ? ' title="Mở Slide của bài"' : ' disabled title="Bài này chưa gán link Slide"'} aria-label="Slide">${icons.slide || '▭'}</button>`;
+    return `<span class="lesson-stage-links">${RING.map(item => `<button type="button" class="lesson-ring-btn is-${item.kind}" data-ring="${item.kind}" data-ring-stage="${stage.id}" title="${escapeHtml(item.tip)}" aria-label="${item.name} · ${stage.label}"${has(stage.id) ? '' : ' disabled'}>${item.icon()}</button>`).join('')}${slide}</span>`;
   };
   const toolbar = () => {
     const stage = STAGES[state.stage];
     const busy = state.busy ? ' disabled' : '';
-    // Cùng hàng với tiêu đề: tên model (bấm để đổi), icon Cập nhật từ Obsidian, icon Slide, nút Soạn bài.
-    return `<div class="lesson-toolbar">${stage.id === 'extract' ? '' : modePicker(stage.id)}<button type="button" class="lesson-ring-btn" data-lesson-sync${busy} title="Cập nhật từ Obsidian: đọc lại file đã sửa và cập nhật Google Docs của các bước" aria-label="Cập nhật từ Obsidian">${icon('refresh', 18)}</button><button type="button" class="lesson-ring-btn is-slide" data-lesson-slide${slideUrl ? ' title="Mở Slide của bài"' : ' disabled title="Bài này chưa gán link Slide"'} aria-label="Slide">${icons.slide || '▭'}</button><button type="button" class="primary-btn" data-lesson-all${busy} title="Chạy các bước còn thiếu: Nội dung → Chuẩn hoá → Dàn ý">Soạn bài</button></div>`;
+    // Cùng hàng với tiêu đề: tên model (bấm để đổi), icon Cập nhật từ Obsidian, nút Soạn bài.
+    return `<div class="lesson-toolbar">${stage.id === 'extract' ? '' : modePicker(stage.id)}<button type="button" class="lesson-ring-btn" data-lesson-sync${busy} title="Cập nhật từ Obsidian: đọc lại file đã sửa và cập nhật Google Docs của các bước" aria-label="Cập nhật từ Obsidian">${icon('refresh', 18)}</button><button type="button" class="primary-btn" data-lesson-all${busy} title="Chạy các bước còn thiếu: Nội dung → Chuẩn hoá → Dàn ý">Soạn bài</button></div>`;
   };
   // Bước Bộ câu hỏi: trái là nguồn, phải là các đoạn đã chọn và câu hỏi đang soạn.
   const usedSet = () => { const used = usedKeys(state.md.cards); for (const passage of state.qa.passages) for (const key of passage.keys || []) used.add(key); return used; };
@@ -114,7 +115,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const buttons = `<span class="lesson-qa-card-btns"><button type="button" class="outline-btn" data-qa-remove-card="${pid}" data-qa-i="${index}"${busy}>Bỏ</button><button type="button" class="primary-btn" data-qa-save-card="${pid}" data-qa-i="${index}"${busy}>Lưu</button></span>`;
     const head = `<div class="lesson-qa-card-head"><span class="lesson-qa-kind is-${card.type}">${CARD_TYPE_LABELS[card.type]}</span>${buttons}</div>`;
     if (card.type === 'mcq') {
-      const choices = card.choices.slice(0, 4).map((choice, at) => `<label class="lesson-qa-choice${card.correct === at ? ' is-correct' : ''}"><input type="radio" name="qa-${pid}-${index}" data-qa-field="correct" data-qa-p="${pid}" data-qa-i="${index}" value="${at}"${card.correct === at ? ' checked' : ''} aria-label="Đáp án đúng"><input type="text" spellcheck="false" data-qa-field="choice" data-qa-k="${at}" data-qa-p="${pid}" data-qa-i="${index}" value="${escapeHtml(choice)}"></label>`).join('');
+      const choices = card.choices.slice(0, 4).map((choice, at) => `<label class="lesson-qa-choice${card.correct === at ? ' is-correct' : ''}"><input type="radio" name="qa-${pid}-${index}" data-qa-field="correct" data-qa-p="${pid}" data-qa-i="${index}" value="${at}"${card.correct === at ? ' checked' : ''} aria-label="Đáp án đúng"><textarea rows="1" spellcheck="false" data-qa-field="choice" data-qa-k="${at}" data-qa-p="${pid}" data-qa-i="${index}">${escapeHtml(choice)}</textarea></label>`).join('');
       return `<li class="lesson-qa-card">${head}${qaField(pid, index, 'question', card.question, { extra: ' aria-label="Câu hỏi"' })}<div class="lesson-qa-choices" title="Chấm xanh = đáp án đúng">${choices}</div>${qaField(pid, index, 'explanation', card.explanation, { extra: ' aria-label="Giải thích" placeholder="Giải thích"' })}</li>`;
     }
     return `<li class="lesson-qa-card">${head}${qaField(pid, index, 'front', card.front, { extra: ' aria-label="Mặt trước"' })}${qaField(pid, index, 'back', card.back, { rows: 3, extra: ' aria-label="Mặt sau"' })}</li>`;
@@ -150,11 +151,15 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const shortName = lessonName.replace(/^(?:B\d+|LT\d*|TH\d*|TT\d*|KT\d*|Thi)\b[^:]*:\s*/u, '') || lessonName;
   const draw = () => {
     const id = STAGES[state.stage].id;
-    panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml(lessonName)}"><span class="eyebrow ink">Soạn bài</span>${[heading.course, heading.lecturer].filter(Boolean).map(text => `<span class="lesson-dot">•</span>${escapeHtml(text)}`).join('')}<span class="lesson-dot">•</span><strong>${escapeHtml(shortName)}</strong></h2>${flow()}${stageLinks()}${toolbar()}<button type="button" data-lesson-close aria-label="Đóng">×</button></header>
+    panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml(lessonName)}"><span class="lesson-headline-kind">Soạn bài</span><span class="lesson-headline-path"><span>${[heading.course, heading.lecturer].filter(Boolean).map(text => `${escapeHtml(text)}/`).join('')}</span><strong>${escapeHtml(shortName)}</strong></span></h2>${flow()}${stageLinks()}${toolbar()}<button type="button" data-lesson-close aria-label="Đóng">×</button></header>
       <div class="lesson-body">${id === 'cards' ? cardStage() : mdStage(id)}</div>
       ${state.busy ? `<p class="lesson-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</p>` : ''}
       ${state.error ? `<p class="anki-form-error" role="alert">${escapeHtml(state.error)}</p>` : ''}`;
+    fitAll();
   };
+  // Ô câu hỏi, lựa chọn, giải thích tự cao vừa đủ nội dung (không phải kéo, không bị khuất chữ).
+  const fit = box => { box.style.height = 'auto'; box.style.height = `${box.scrollHeight + 2}px`; };
+  const fitAll = () => panel.querySelectorAll('.lesson-qa-card textarea').forEach(fit);
   const say = text => { state.busy = text; draw(); };
   const warn = text => { state.error = [state.error, text].filter(Boolean).join(' '); };
   const work = async (message, task, { timed = false } = {}) => {
@@ -389,7 +394,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     }
     if (target.matches('[data-lesson-extend]')) { work('Đang đọc file từ Obsidian…', () => runNormalize({ extras: [...state.picked] }), { timed: true }); return; }
   });
-  panel.addEventListener('input', event => { if (event.target.matches('[data-qa-field]')) editField(event.target); });
+  panel.addEventListener('input', event => { if (event.target.matches('[data-qa-field]')) { editField(event.target); if (event.target.matches('textarea')) fit(event.target); } });
   panel.addEventListener('change', event => {
     if (event.target.matches('[data-qa-field]')) {
       editField(event.target);
