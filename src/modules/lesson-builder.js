@@ -407,7 +407,7 @@ export function parseCards(text) {
   return cards;
 }
 
-// ---- Bộ câu hỏi (0.6.3): chọn đoạn → bôi đen ý chính → Claude tạo 2 thẻ lật + 2 trắc nghiệm, anh sửa rồi Lưu vào Phòng học ----
+// ---- Bộ câu hỏi (0.6.3): chọn đoạn → bôi đen ý chính → Claude tạo thẻ lật + trắc nghiệm (số câu đủ phủ các ý), anh sửa rồi Lưu vào Phòng học ----
 // Nguồn (bên trái) là Dàn ý hoặc Chuẩn hoá, hiện từng dòng. Anh bôi đen một vùng: các dòng chạm vào vùng đó là "đoạn" chuyển sang bên phải.
 export const QUESTION_SOURCES = [{ id: 'outline', label: 'Dàn ý' }, { id: 'normalize', label: 'Chuẩn hoá' }];
 const lineText = line => String(line)
