@@ -452,13 +452,14 @@ ${facts}
 ${String(passage).trim()}
 </doan>
 
-Ý chính anh bôi đen (câu hỏi phải xoáy vào ý này; phần còn lại của đoạn chỉ để hiểu ngữ cảnh):
+${String(focus || '').trim() ? `Ý chính anh bôi đen (câu hỏi phải xoáy vào ý này; phần còn lại của đoạn chỉ để hiểu ngữ cảnh):
 <y-chinh>
-${String(focus || passage).trim()}
+${String(focus).trim()}
 </y-chinh>
-
+` : `Anh không bôi đen ý nào: tự đọc kỹ cả đoạn, đánh giá rồi chọn những ý lý thuyết quan trọng nhất (khái niệm, phân loại, cấu tạo, cơ chế, chức năng) để hỏi; bỏ qua chi tiết vụn, ví dụ minh hoạ.
+`}
 Yêu cầu:
-- Đúng 4 câu theo thứ tự: 2 thẻ lật rồi 2 trắc nghiệm 4 lựa chọn. Mục đích là học lý thuyết.
+- Đúng 4 câu theo thứ tự: 2 thẻ lật rồi 2 trắc nghiệm 4 lựa chọn. Mục đích là HỌC LÝ THUYẾT: hỏi để hiểu và nhớ kiến thức nền, không hỏi mẹo hay chi tiết vụn.
 - Đi từ tổng quát đến chi tiết: câu đầu hỏi khung chung của ý chính, các câu sau hỏi chi tiết. Không hỏi trùng ý giữa các câu.
 - Bám sát đoạn, không thêm kiến thức ngoài bài. Viết "neuron", không viết "nơron".
 - Câu hỏi phải rõ ràng: KHÔNG dùng dạng chung chung "X là gì?". Ghi tên khái niệm rồi nêu khung các ý cần nhớ, khớp đúng câu trả lời (ví dụ "Điện thế nghỉ: định nghĩa, giá trị?", "Hệ thần kinh: cấu tạo từ gì, sắp xếp ra sao, vai trò?").

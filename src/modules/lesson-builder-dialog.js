@@ -116,7 +116,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const busy = state.busy ? ' disabled' : '';
     const items = passage.items || [];
     return `<article class="lesson-qa-passage" data-passage="${passage.id}">
-      <div class="lesson-qa-passage-text" data-qa-passage-text="${passage.id}" title="Bôi đen ý chính rồi bấm Tạo câu hỏi">${passage.lines.map(text => `<p>${escapeHtml(shownLine({ text }))}</p>`).join('')}</div>
+      <div class="lesson-qa-passage-text" data-qa-passage-text="${passage.id}" title="Bôi đen ý chính rồi bấm Tạo câu hỏi (không bôi đen thì Claude tự chọn ý)">${passage.lines.map(text => `<p>${escapeHtml(shownLine({ text }))}</p>`).join('')}</div>
       ${passage.focus ? `<p class="lesson-qa-focus"><b>Ý chính:</b> ${escapeHtml(passage.focus)}</p>` : ''}
       <div class="lesson-qa-actions"><button type="button" class="${items.length ? 'outline-btn' : 'primary-btn'}" data-qa-make="${passage.id}"${busy}>${items.length ? 'Tạo lại' : 'Tạo câu hỏi'}</button><button type="button" class="outline-btn" data-qa-drop="${passage.id}"${busy}>Bỏ đoạn</button>${items.length ? `<button type="button" class="primary-btn" data-qa-save="${passage.id}"${busy}>Lưu vào Phòng học</button>` : ''}</div>
       ${items.length ? `<ol class="lesson-qa-cards">${items.map((item, index) => qaCard(passage.id, index, item)).join('')}</ol>` : ''}
@@ -130,7 +130,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const text = lines.length ? lines.map((line, index) => `<p class="lesson-qa-line${line.level ? ` is-h${Math.min(line.level, 4)}` : ''}${used.has(line.key) ? ' is-used' : ''}" style="--indent:${line.indent}" data-qa-line="${index}">${escapeHtml(shownLine(line))}</p>`).join('')
       : `<p class="lesson-empty">Chưa có ${escapeHtml(QUESTION_SOURCES.find(item => item.id === source).label)}. Bấm "Soạn bài" để chạy các bước trước.</p>`;
     const saved = savedQuestionCount(state.md.cards);
-    const work = state.qa.passages.length ? state.qa.passages.map(qaPassage).join('') : `<p class="lesson-empty">Bôi đen cả đoạn ở bên trái rồi bấm "Chọn đoạn →". Đoạn sang đây, anh bôi đen ý chính rồi bấm "Tạo câu hỏi" (2 thẻ lật + 2 trắc nghiệm).</p>`;
+    const work = state.qa.passages.length ? state.qa.passages.map(qaPassage).join('') : `<p class="lesson-empty">Bôi đen cả đoạn ở bên trái rồi bấm "Chọn đoạn →". Đoạn sang đây, anh bôi đen ý chính rồi bấm "Tạo câu hỏi" (2 thẻ lật + 2 trắc nghiệm); không bôi đen thì Claude tự chọn ý lý thuyết quan trọng của cả đoạn.</p>`;
     return `${saved ? `<p class="lesson-compare">Đã lưu ${saved} câu vào Phòng học từ bước này. Dòng mờ bên trái là đoạn đã đưa qua tạo câu hỏi.</p>` : ''}<div class="lesson-qa">
       <section class="lesson-qa-source"><div class="lesson-qa-head"><div class="lesson-qa-tabs" role="group" aria-label="Nguồn">${tabs}</div><button type="button" class="primary-btn" data-qa-pick${state.busy || !lines.length ? ' disabled' : ''}>Chọn đoạn →</button></div><div class="lesson-qa-text" data-qa-lines>${text}</div></section>
       <section class="lesson-qa-work">${work}</section>
@@ -289,7 +289,6 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const passage = findPassage(id);
     if (!passage) return;
     const focus = state.selection?.kind === 'focus' && state.selection.passage === id && state.selection.text ? state.selection.text : '';
-    if (!focus) { state.error = 'Bôi đen ý chính trong đoạn bên phải rồi bấm "Tạo câu hỏi".'; draw(); return; }
     if (passage.items?.length && !(await askConfirm('Tạo lại sẽ thay các câu đang sửa của đoạn này. Tạo lại?', { ok: 'Tạo lại' }))) return;
     state.selection = null;
     const model = readModel('cards');
@@ -302,7 +301,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
         throw new Error(`${error.message} Kết quả thô lưu ở file "Lỗi Bộ câu hỏi" trong thư mục bài.`);
       }
       passage.items = items.map(item => shuffleChoices(item));
-      passage.focus = focus;
+      passage.focus = focus; // trống: Claude tự chọn ý lý thuyết quan trọng trong cả đoạn
       keepQa();
     }, { timed: true });
   };

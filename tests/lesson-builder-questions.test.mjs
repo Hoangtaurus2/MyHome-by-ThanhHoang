@@ -35,6 +35,11 @@ assert.match(prompt, /2 thẻ lật rồi 2 trắc nghiệm 4 lựa chọn/);
 assert.match(prompt, /KHÔNG dùng dạng chung chung "X là gì\?"/);
 assert.match(prompt, /tổng quát đến chi tiết/);
 assert.match(prompt, /guide/);
+assert.match(prompt, /HỌC LÝ THUYẾT/);
+// Không bôi đen: Claude tự chọn ý lý thuyết quan trọng của cả đoạn.
+const whole = questionsPrompt({ passage: '- Sợi trục: dẫn xung' });
+assert.doesNotMatch(whole, /<y-chinh>/);
+assert.match(whole, /Anh không bôi đen ý nào: tự đọc kỹ cả đoạn/);
 
 // Đọc kết quả Claude (có bọc ``` vẫn đọc), bỏ thẻ không hợp lệ.
 const raw = '```json\n' + JSON.stringify({ cards: [
