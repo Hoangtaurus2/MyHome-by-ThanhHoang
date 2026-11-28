@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.4',
     date: '2026-11-28',
     title: 'Soạn bài: phần đầu gọn, ô nội dung rộng hơn',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Tiêu đề hộp Soạn bài gọn một hàng: Soạn bài • học phần • giảng viên • tên bài.',
