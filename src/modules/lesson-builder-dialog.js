@@ -11,7 +11,7 @@ import { normalizeCard, validateCard, CARD_TYPE_LABELS } from './anki-cards.js';
 import { loadDeckForEdit, saveCardAids, saveDeck } from './anki-store.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, AUTO_STAGES, QUESTION_SOURCES, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, renameStageLinks, stageDocKey, stageDocName, stampTime, fixOutlineLinks, outlinePrompt, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, slideDownloadUrl, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, usedKeys, savedQuestionCount, questionsSection, addQuestionsSection } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, AUTO_STAGES, QUESTION_SOURCES, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, renameStageLinks, stageDocKey, stageDocName, stampTime, fixOutlineLinks, outlinePrompt, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, slideDownloadUrl, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, usedKeys, savedQuestionCount, questionsSection, addQuestionsSection } from './lesson-builder.js';
 import { driveFindDoc, driveSaveDoc, datalabKeys, moveDatalabKey, removeDatalabKey, lessonClaude, lessonDatalab, saveDatalabKey, lessonFetchSlide, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Dàn ý và Flashcard Sonnet (khoá v2 để bỏ lựa chọn cũ).
@@ -28,7 +28,13 @@ const saveTimes = (folder, times) => { try { localStorage.setItem(TIMES_KEY(fold
 const saveDocs = (folder, docs) => { try { localStorage.setItem(DOCS_KEY(folder), JSON.stringify(docs)); } catch { /* bỏ qua */ } };
 // Bộ câu hỏi đang soạn dở (các đoạn đã chọn, câu hỏi chưa lưu), nhớ trên máy này để đóng mở lại không mất.
 const QA_KEY = folder => `myhome-lesson-questions:${folder}`;
-const readQa = folder => { try { const value = JSON.parse(localStorage.getItem(QA_KEY(folder)) || '{}') || {}; return { source: value.source || '', passages: Array.isArray(value.passages) ? value.passages : [] }; } catch { return { source: '', passages: [] }; } };
+const readQa = folder => {
+  try {
+    const value = JSON.parse(localStorage.getItem(QA_KEY(folder)) || '{}') || {};
+    const passages = (Array.isArray(value.passages) ? value.passages : []).map(passage => ({ ...passage, items: (passage.items || []).map(item => ({ ...item, card: plainCard(item.card) })) }));
+    return { source: value.source || '', passages };
+  } catch { return { source: '', passages: [] }; }
+};
 // Độ rộng bên nguồn (phần trăm) của trang Bộ câu hỏi, anh kéo thanh giữa để chỉnh, nhớ trên máy này.
 const SPLIT_KEY = 'myhome-lesson-qa-split';
 const readSplit = () => { const value = Number(localStorage.getItem(SPLIT_KEY)); return value >= 20 && value <= 75 ? value : 40; };

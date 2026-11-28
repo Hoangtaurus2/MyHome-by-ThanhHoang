@@ -475,7 +475,11 @@ Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọ
 
 // Đọc câu hỏi Claude trả về → [{ card, aid: { guide, hints } }] (thẻ không hợp lệ thì bỏ).
 // Anh không dùng chữ đậm trong câu hỏi: bỏ dấu **…** / __…__ nếu Claude lỡ thêm.
-const plainBold = value => String(value ?? '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').trim();
+export const plainBold = value => String(value ?? '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').trim();
+// Câu hỏi soạn dở từ bản trước (còn dấu **) cũng được bỏ chữ đậm khi mở lại.
+export const plainCard = card => (card?.type === 'mcq'
+  ? { ...card, question: plainBold(card.question), choices: (card.choices || []).map(plainBold), explanation: plainBold(card.explanation) }
+  : { ...card, front: plainBold(card?.front), back: plainBold(card?.back) });
 export function parseQuestions(text) {
   const raw = stripFence(text);
   const start = raw.indexOf('{'), end = raw.lastIndexOf('}');

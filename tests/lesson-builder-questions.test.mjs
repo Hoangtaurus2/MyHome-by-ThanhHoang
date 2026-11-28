@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { AUTO_STAGES, STAGES, addQuestionsSection, deckFile, flashcardFile, lineKey, oldFlashcardFile, parseQuestions, questionAid, questionsPrompt, questionsSection, renameStageLinks, savedQuestionCount, shownLine, shuffleChoices, sourceLines, usedKeys } from '../src/modules/lesson-builder.js';
+import { plainCard, AUTO_STAGES, STAGES, addQuestionsSection, deckFile, flashcardFile, lineKey, oldFlashcardFile, parseQuestions, questionAid, questionsPrompt, questionsSection, renameStageLinks, savedQuestionCount, shownLine, shuffleChoices, sourceLines, usedKeys } from '../src/modules/lesson-builder.js';
 import { cardHash } from '../src/modules/card-guide.js';
 import { validateCard } from '../src/modules/anki-cards.js';
 
@@ -91,4 +91,6 @@ assert.deepEqual([...usedKeys(file)], ['k00000001', 'k00000002']);
 assert.equal(savedQuestionCount(file), 4);
 assert.equal((file.match(/myhome-used/g) || []).length, 1);
 assert.equal(usedKeys('').size, 0);
+assert.equal(plainCard({ type: 'flip', front: 'A', back: 'Một **mô sinh học**' }).back, 'Một mô sinh học');
+assert.deepEqual(plainCard({ type: 'mcq', question: '**Q**', choices: ['**a**', 'b', '', ''], explanation: 'x' }).choices, ['a', 'b', '', '']);
 console.log('lesson-builder-questions ok');
