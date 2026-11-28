@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.5',
     date: '2026-11-28',
     title: 'Bộ câu hỏi: bấm Lưu mượt hơn',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Bấm Lưu thì câu hỏi rời danh sách ngay, việc lưu vào Phòng học chạy ngầm; anh soạn tiếp câu khác không phải chờ. Lưu lỗi thì câu quay lại danh sách kèm báo lỗi.',
