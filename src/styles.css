@@ -1224,43 +1224,33 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .vault-context mark { padding: 0 2px; border-radius: 3px; background: #f3dfa8; color: inherit; }
 
 /* Soạn bài: slide → md → chuẩn hoá → thẻ lật */
-.lesson-builder-panel { width: min(920px, 96vw); max-height: 92vh; display: flex; flex-direction: column; gap: 12px; }
-/* Soạn bài 0.5.96: chuỗi 4 bước, rê chuột vào bước nào thì hiện vòng chọn Slide · Obsidian · Docs · Chạy. */
-.lesson-flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 78px 0 4px; list-style: none; }
-.lesson-node { position: relative; display: grid; justify-items: center; gap: 2px; text-align: center; }
-/* Đường nối giữa các bước (từ tâm bước này sang tâm bước sau). */
-.lesson-node:not(:last-child)::after { content: ""; position: absolute; top: 27px; left: calc(50% + 34px); width: calc(100% - 68px); height: 2px; background: var(--line); }
-.lesson-node.is-done:not(:last-child)::after { background: #9fbf9a; }
-.lesson-node-main { position: relative; z-index: 4; width: 56px; height: 56px; display: grid; place-items: center; padding: 0; border: 2px solid var(--line); border-radius: 50%; background: var(--white); color: var(--muted); font: 700 20px/1 var(--serif); cursor: pointer; transition: transform .18s ease, border-color .18s ease, background .18s ease; }
-.lesson-node.is-done .lesson-node-main { border-color: #6f9a68; background: #eef5ea; color: #3f7a43; }
-.lesson-node.is-current .lesson-node-main { border-color: var(--ink); color: var(--ink); box-shadow: 0 0 0 4px rgba(37,39,34,.08); }
-.lesson-node.is-running .lesson-node-main { border-color: var(--terracotta); color: var(--terracotta); animation: lesson-pulse 1.4s ease-in-out infinite; }
-.lesson-node:hover .lesson-node-main { transform: scale(1.06); }
-.lesson-node strong { margin-top: 4px; font-size: 15px; }
-.lesson-node small { color: var(--muted); font-size: 12px; }
-.lesson-node.is-running small { color: var(--terracotta); }
-@keyframes lesson-pulse { 50% { box-shadow: 0 0 0 7px rgba(174,98,72,.14); } }
-/* Bước trước đã xong, bước sau đang chạy: đường nối chạy sọc + chấm sáng đi từ bước này sang bước sau. */
-.lesson-node.is-flowing:not(:last-child)::after { height: 3px; top: 26px; background: repeating-linear-gradient(90deg, #9fbf9a 0 12px, rgba(174,98,72,.55) 12px 24px); background-size: 48px 3px; animation: lesson-flow .9s linear infinite; }
-.lesson-node.is-flowing::before { content: ""; position: absolute; z-index: 2; top: 23px; left: calc(50% + 34px); width: 9px; height: 9px; border-radius: 50%; background: var(--terracotta); box-shadow: 0 0 8px rgba(174,98,72,.6); animation: lesson-dot 1.6s ease-in-out infinite; }
-@keyframes lesson-flow { to { background-position: 48px 0; } }
-@keyframes lesson-dot { 0% { left: calc(50% + 34px); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: calc(150% - 43px); opacity: 0; } }
-.lesson-node small { font-variant-numeric: tabular-nums; }
-@media (prefers-reduced-motion: reduce) { .lesson-node.is-flowing:not(:last-child)::after, .lesson-node.is-flowing::before, .lesson-node.is-running .lesson-node-main { animation: none; } }
-/* Vòng chọn: lớp nền tròn trong suốt giữ trạng thái hover khi rê từ tâm ra các nút. */
-.lesson-ring { position: absolute; z-index: 1; top: 28px; left: 50%; width: 170px; height: 170px; border-radius: 50%; transform: translate(-50%, -50%) scale(.6); opacity: 0; pointer-events: none; transition: opacity .16s ease, transform .2s ease; }
-.lesson-node:hover .lesson-ring, .lesson-node:focus-within .lesson-ring { z-index: 3; opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
-.lesson-ring-btn { position: absolute; top: 50%; left: 50%; width: 38px; height: 38px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--white); color: var(--ink); box-shadow: 0 4px 14px rgba(48,40,28,.12); cursor: pointer; transform: translate(-50%, -50%) rotate(var(--a)) translate(62px) rotate(calc(-1 * var(--a))); transition: background .15s ease; }
-.lesson-ring-btn .session-icon { width: 22px; height: 22px; }
-.lesson-ring-btn span { position: absolute; bottom: calc(100% + 1px); left: 50%; transform: translateX(-50%); padding: 1px 6px; border-radius: 6px; background: rgba(255,254,250,.92); color: var(--muted); font-size: 11px; white-space: nowrap; pointer-events: none; }
+.lesson-builder-panel { width: min(1280px, 97vw); height: 92vh; display: flex; flex-direction: column; gap: 10px; }
+/* 0.6.4: tiêu đề một hàng, thanh bước gọn bằng chữ (bỏ vòng tròn 1234), Obsidian · Docs của bước đang xem ở đầu thanh công cụ. */
+.lesson-builder-panel header { align-items: center; }
+.lesson-builder-panel header .lesson-headline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font: 500 15px/1.4 var(--sans); color: var(--muted); }
+.lesson-headline .eyebrow { margin: 0; }
+.lesson-headline strong { color: var(--ink); font-weight: 700; }
+.lesson-dot { color: var(--muted); opacity: .6; }
+.lesson-steps { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.lesson-step { display: grid; justify-items: center; }
+.lesson-step:not(:first-child)::before { content: "→"; grid-area: 1 / 1; justify-self: start; margin-left: -14px; padding-top: 7px; color: var(--muted); font-size: 13px; }
+.lesson-step:not(:first-child) { padding-left: 18px; }
+.lesson-step button { grid-area: 1 / 1; padding: 6px 14px; font-size: 15px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 650; cursor: pointer; transition: background .16s ease, color .16s ease; }
+.lesson-step button:hover { color: #8d4835; background: #fbf1ec; }
+.lesson-step.is-done button { color: #3f7a3a; }
+.lesson-step.is-current button { color: var(--ink); background: var(--white); border-color: var(--line); box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.lesson-step.is-running button { color: var(--terracotta); animation: lesson-pulse 1.4s ease-in-out infinite; }
+.lesson-step small { min-height: 14px; color: var(--muted); font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums; }
+.lesson-step.is-running small { color: var(--terracotta); }
+@keyframes lesson-pulse { 50% { box-shadow: 0 0 0 5px rgba(174,98,72,.14); } }
+@media (prefers-reduced-motion: reduce) { .lesson-step.is-running button { animation: none; } }
+.lesson-ring-btn { width: 36px; height: 36px; display: inline-grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--white); cursor: pointer; transition: background .15s ease; }
+.lesson-ring-btn .session-icon { width: 20px; height: 20px; }
 .lesson-ring-btn:hover:not(:disabled) { background: #f3f1ea; }
 .lesson-ring-btn:disabled { opacity: .38; cursor: default; }
-.lesson-ring-btn.is-slide { color: #e8930c; }
 .lesson-ring-btn.is-obsidian { color: #7c5ed6; }
 .lesson-ring-btn.is-docs { color: #3d7be0; }
-.lesson-ring-btn.is-run { color: var(--terracotta); }
-.lesson-toolbar-title { margin-right: auto; font-weight: 700; }
-@media (max-width: 640px) { .lesson-flow { padding-top: 66px; } .lesson-ring { width: 140px; height: 140px; } .lesson-ring-btn { width: 32px; height: 32px; transform: translate(-50%, -50%) rotate(var(--a)) translate(50px) rotate(calc(-1 * var(--a))); } .lesson-node strong { font-size: 13px; } }
+.lesson-toolbar-title { display: flex; gap: 6px; margin-right: auto; }
 .lesson-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1; overflow: auto; }
 .lesson-toolbar { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
 .lesson-mode { position: relative; }
@@ -1269,24 +1259,19 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-mode-list button:hover, .lesson-mode-list button:focus-visible { background: #f3f1ea; }
 .lesson-mode-list button.is-current { background: #eef1e6; }
 .lesson-mode-list span { color: var(--muted, #666); font-size: 12px; line-height: 1.4; }
-.lesson-md { width: 100%; min-height: 46vh; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px; border-radius: 10px; border: 1px solid var(--line, #ddd); resize: vertical; }
+.lesson-md { width: 100%; flex: 1; min-height: 50vh; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px; border-radius: 10px; border: 1px solid var(--line, #ddd); resize: vertical; }
 .lesson-notices { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line, #ddd); border-radius: 10px; padding: 10px 12px; }
 .lesson-notices button { align-self: flex-start; }
 .lesson-cards { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; }
 .lesson-cards pre { margin: 4px 0 0; white-space: pre-wrap; font: inherit; color: var(--muted, #555); }
 .lesson-status { min-height: 1.2em; margin: 0; color: var(--muted, #555); }
-.lesson-heading-course { margin: 6px 0 0; font-weight: 700; }
-.lesson-heading-lecturer { margin: 2px 0 4px; color: var(--muted, #555); }
-.lesson-heading-folder { font-size: 12px; color: var(--muted, #777); }
 .lecturer-session-time { color: var(--muted, #6f6f68); font-size: .92em; white-space: nowrap; }
 .session-tag.is-editable { border: 1px solid transparent; cursor: pointer; user-select: none; }
 .session-tag.is-editable:hover, .session-tag.is-editable.is-open { border-color: currentColor; }
 .lecturer-session-text[data-title-edit] { cursor: text; border-radius: 6px; }
 .lecturer-session-text[data-title-edit]:hover { background: #f4f5ef; }
 .session-resource.is-obsidian:disabled { opacity: .6; cursor: progress; }
-.lesson-heading-links { display: flex; gap: 8px; margin: 8px 0 0; }
 /* Soạn bài › Bộ câu hỏi (0.6.3): trái là nguồn (Dàn ý / Chuẩn hoá), phải là các đoạn đã chọn và câu hỏi đang sửa. */
-.lesson-builder-panel.is-questions { width: min(1280px, 97vw); }
 .lesson-qa { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 14px; align-items: start; min-height: 0; }
 .lesson-qa > section { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); }
 .lesson-qa-source { position: sticky; top: 0; max-height: 70vh; }

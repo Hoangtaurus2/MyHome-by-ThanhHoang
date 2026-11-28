@@ -65,23 +65,21 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
 
   const label = id => STAGES[stageIndex(id)].label;
   const has = id => state.md[id]?.trim();
-  // Dưới mỗi bước: đang chạy thì đếm giờ; xong thì ghi thời gian lần chạy gần nhất.
+  // Chữ nhỏ dưới mỗi bước: đang chạy thì đếm giờ; xong thì thời gian lần chạy gần nhất; Bộ câu hỏi thì số câu đã lưu.
   const nodeStatus = id => {
-    if (state.running === id) return `Đang chạy · ${clock(Date.now() - (state.stepStartedAt || Date.now()))}`;
-    if (id === 'cards') { const count = savedQuestionCount(state.md.cards); const draft = state.qa.passages.length; return count ? `${count} câu đã lưu` : draft ? `${draft} đoạn đang soạn` : 'Chưa có'; }
-    if (!has(id)) return 'Chưa có';
-    const spent = state.times[id] ? ` · ${clock(state.times[id])}` : '';
-    return `Xong${spent}`;
+    if (state.running === id) return clock(Date.now() - (state.stepStartedAt || Date.now()));
+    if (id === 'cards') { const count = savedQuestionCount(state.md.cards); return count ? `${count} câu` : ''; }
+    return has(id) && state.times[id] ? clock(state.times[id]) : '';
   };
-  // Vòng chọn quanh mỗi bước (hiện khi rê chuột hoặc chọn bước): Obsidian và Docs của đúng bước đó.
+  // Obsidian và Docs của bước đang xem (nút nhỏ đầu thanh công cụ).
   const RING = [
-    { kind: 'obsidian', name: 'Obsidian', icon: () => icons.obsidian || '◆', angle: -125, tip: () => 'Mở file của bước này trong Obsidian' },
-    { kind: 'docs', name: 'Docs', icon: () => icons.docs || '▤', angle: -55, tip: () => 'Mở Google Docs của bước này (xem online)' }
+    { kind: 'obsidian', name: 'Obsidian', icon: () => icons.obsidian || '◆', tip: 'Mở file của bước này trong Obsidian' },
+    { kind: 'docs', name: 'Docs', icon: () => icons.docs || '▤', tip: 'Mở Google Docs của bước này (xem online)' }
   ];
-  const flow = () => `<ol class="lesson-flow">${STAGES.map((stage, index) => {
-    const classes = ['lesson-node', index === state.stage && 'is-current', has(stage.id) && 'is-done', state.running === stage.id && 'is-running', STAGES[index + 1] && state.running === STAGES[index + 1].id && 'is-flowing'].filter(Boolean).join(' ');
-    const ring = RING.map(item => `<button type="button" class="lesson-ring-btn is-${item.kind}" style="--a:${item.angle}deg" data-ring="${item.kind}" data-ring-stage="${stage.id}" title="${escapeHtml(item.tip())}" aria-label="${item.name} · ${stage.label}"${has(stage.id) ? '' : ' disabled'}>${item.icon()}<span>${item.name}</span></button>`).join('');
-    return `<li class="${classes}"><div class="lesson-ring">${ring}</div><button type="button" class="lesson-node-main" data-lesson-step="${index}" aria-label="Bước ${index + 1}: ${stage.label}">${index + 1}</button><strong>${stage.label}</strong><small data-node-status="${stage.id}">${escapeHtml(nodeStatus(stage.id))}</small></li>`;
+  // Thanh bước gọn: Nội dung → Chuẩn hoá → Dàn ý → Bộ câu hỏi, bấm tên để chuyển bước.
+  const flow = () => `<ol class="lesson-steps">${STAGES.map((stage, index) => {
+    const classes = ['lesson-step', index === state.stage && 'is-current', has(stage.id) && 'is-done', state.running === stage.id && 'is-running'].filter(Boolean).join(' ');
+    return `<li class="${classes}"><button type="button" data-lesson-step="${index}"${index === state.stage ? ' aria-current="step"' : ''}>${stage.label}</button><small data-node-status="${stage.id}">${escapeHtml(nodeStatus(stage.id))}</small></li>`;
   }).join('')}</ol>`;
   const mdStage = id => {
     const notices = id === 'normalize' ? noticeItems(state.md.normalize) : [];
@@ -98,7 +96,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const toolbar = () => {
     const stage = STAGES[state.stage];
     const busy = state.busy ? ' disabled' : '';
-    return `<div class="lesson-toolbar"><span class="lesson-toolbar-title">${state.stage + 1}. ${stage.label}</span>${stage.id === 'extract' ? '' : modePicker(stage.id)}<button type="button" class="outline-btn" data-lesson-sync${busy} title="Đọc lại file đã sửa trong Obsidian và cập nhật Google Docs của các bước">Cập nhật từ Obsidian</button><button type="button" class="outline-btn" data-lesson-slide${slideUrl ? '' : ' disabled title="Bài này chưa gán link Slide"'}>Slide</button><button type="button" class="primary-btn" data-lesson-all${busy} title="Chạy các bước còn thiếu: Nội dung → Chuẩn hoá → Dàn ý">Soạn bài</button></div>`;
+    const links = RING.map(item => `<button type="button" class="lesson-ring-btn is-${item.kind}" data-ring="${item.kind}" data-ring-stage="${stage.id}" title="${escapeHtml(item.tip)}" aria-label="${item.name} · ${stage.label}"${has(stage.id) ? '' : ' disabled'}>${item.icon()}</button>`).join('');
+    return `<div class="lesson-toolbar"><span class="lesson-toolbar-title">${links}</span>${stage.id === 'extract' ? '' : modePicker(stage.id)}<button type="button" class="outline-btn" data-lesson-sync${busy} title="Đọc lại file đã sửa trong Obsidian và cập nhật Google Docs của các bước">Cập nhật từ Obsidian</button><button type="button" class="outline-btn" data-lesson-slide${slideUrl ? '' : ' disabled title="Bài này chưa gán link Slide"'}>Slide</button><button type="button" class="primary-btn" data-lesson-all${busy} title="Chạy các bước còn thiếu: Nội dung → Chuẩn hoá → Dàn ý">Soạn bài</button></div>`;
   };
   // Bước Bộ câu hỏi: trái là nguồn, phải là các đoạn đã chọn và câu hỏi đang soạn.
   const usedSet = () => { const used = usedKeys(state.md.cards); for (const passage of state.qa.passages) for (const key of passage.keys || []) used.add(key); return used; };
@@ -138,16 +137,17 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     </div>`;
   };
   const clock = ms => { const total = Math.floor(ms / 1000); return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`; };
-  const statusText = () => state.busy ? `${state.busy}${state.startedAt ? ` · ${clock(Date.now() - state.startedAt)}` : ''}` : state.notice;
+  // Chỉ hiện dòng trạng thái khi đang chạy (anh không cần dòng thông báo sau khi xong).
+  const statusText = () => state.busy ? `${state.busy}${state.startedAt ? ` · ${clock(Date.now() - state.startedAt)}` : ''}` : '';
+  // Tên bài không kèm "B3 – LT3 (4 tiết):" vì một hàng tiêu đề đã đủ.
+  const shortName = lessonName.replace(/^(?:B\d+|LT\d*|TH\d*|TT\d*|KT\d*|Thi)\b[^:]*:\s*/u, '') || lessonName;
   const draw = () => {
     const id = STAGES[state.stage].id;
-    panel.classList.toggle('is-questions', id === 'cards');
-    panel.innerHTML = `<header><div><span class="eyebrow ink">Soạn bài · Admin</span><p class="lesson-heading-course">${escapeHtml(heading.course)}</p><p class="lesson-heading-lecturer">${escapeHtml(heading.lecturer)}</p><h2 id="lesson-builder-title">${escapeHtml(lessonName)}</h2><p class="lesson-heading-folder">Lưu trong Obsidian: ${escapeHtml(folder)}</p>
-      <p class="lesson-heading-links"><button type="button" class="session-resource is-obsidian is-active" data-lesson-open-obsidian title="Mở thư mục bài này trong Obsidian" aria-label="Mở trong Obsidian">${icons.obsidian || ''}</button>${driveUrl ? `<button type="button" class="session-resource is-drive is-active" data-lesson-open-drive title="Mở thư mục Drive của giảng viên" aria-label="Mở Drive">${icons.drive || ''}</button>` : ''}</p></div><button type="button" data-lesson-close aria-label="Đóng">×</button></header>
+    panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml(lessonName)}"><span class="eyebrow ink">Soạn bài</span>${[heading.course, heading.lecturer].filter(Boolean).map(text => `<span class="lesson-dot">•</span>${escapeHtml(text)}`).join('')}<span class="lesson-dot">•</span><strong>${escapeHtml(shortName)}</strong></h2><button type="button" data-lesson-close aria-label="Đóng">×</button></header>
       ${flow()}
       ${toolbar()}
       <div class="lesson-body">${id === 'cards' ? cardStage() : mdStage(id)}</div>
-      <p class="lesson-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</p>
+      ${state.busy ? `<p class="lesson-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</p>` : ''}
       ${state.error ? `<p class="anki-form-error" role="alert">${escapeHtml(state.error)}</p>` : ''}`;
   };
   const say = text => { state.busy = text; draw(); };
@@ -356,12 +356,6 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (target.matches('[data-lesson-mode-toggle]')) { state.modeOpen = !state.modeOpen; state.modeTarget = target.dataset.lessonModeToggle; draw(); return; }
     if (target.matches('[data-lesson-mode]')) { writeModel(state.modeTarget, target.dataset.lessonMode); state.modeOpen = false; draw(); return; }
     if (target.matches('[data-lesson-close]')) { close(); return; }
-    if (target.matches('[data-lesson-open-obsidian]')) {
-      // Mở file của bước xa nhất đã có nội dung (chưa có gì thì mở file bước 1).
-      work('Đang mở Obsidian…', () => vaultOpen(state.vault, stageFile(folder, [...STAGES].reverse().find(stage => has(stage.id))?.id || 'extract')));
-      return;
-    }
-    if (target.matches('[data-lesson-open-drive]')) { openLink(driveUrl).catch(() => {}); return; }
     if (target.matches('[data-lesson-step]')) { state.stage = Number(target.dataset.lessonStep); state.error = ''; state.modeOpen = false; draw(); return; }
     if (target.matches('[data-ring]')) {
       const id = target.dataset.ringStage;

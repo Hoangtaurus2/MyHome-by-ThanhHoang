@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.4',
+    date: '2026-11-28',
+    title: 'Soạn bài: phần đầu gọn, ô nội dung rộng hơn',
+    status: 'local',
+    changes: {
+      improved: [
+        'Tiêu đề hộp Soạn bài gọn một hàng: Soạn bài • học phần • giảng viên • tên bài.',
+        'Bỏ dòng đường dẫn Obsidian, hai icon dưới tiêu đề và dòng thông báo sau khi chạy xong (chỉ hiện khi đang chạy).',
+        'Thanh bước bằng chữ: Nội dung → Chuẩn hoá → Dàn ý → Bộ câu hỏi, thời gian chạy ghi nhỏ bên dưới. Nút Obsidian · Docs của bước đang xem nằm đầu thanh công cụ.',
+        'Hộp Soạn bài rộng và cao hơn, ô nội dung dài ra để đọc dễ.'
+      ]
+    },
+  },
+  {
     version: '0.6.3',
     date: '2026-11-28',
     title: 'Soạn bài: bước Bộ câu hỏi thay Flashcard',
