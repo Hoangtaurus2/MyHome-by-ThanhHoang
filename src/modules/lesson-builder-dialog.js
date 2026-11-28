@@ -102,15 +102,16 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   // Bước Bộ câu hỏi: trái là nguồn, phải là các đoạn đã chọn và câu hỏi đang soạn.
   const usedSet = () => { const used = usedKeys(state.md.cards); for (const passage of state.qa.passages) for (const key of passage.keys || []) used.add(key); return used; };
   const qaField = (pid, index, field, value, { rows = 2, extra = '' } = {}) => `<textarea rows="${rows}" spellcheck="false" data-qa-field="${field}" data-qa-p="${pid}" data-qa-i="${index}"${extra}>${escapeHtml(value || '')}</textarea>`;
-  const qaCard = (pid, index, { card, aid }) => {
-    const guide = `<details class="lesson-qa-guide"><summary>Hướng dẫn soạn sẵn (hiện ở nút Hướng dẫn khi học)</summary>${qaField(pid, index, 'guide', aid?.guide, { rows: 7 })}</details>`;
-    const remove = `<button type="button" class="text-btn" data-qa-remove-card="${pid}" data-qa-i="${index}"${state.busy ? ' disabled' : ''}>Bỏ câu này</button>`;
-    const head = `<div class="lesson-qa-card-head"><span class="lesson-qa-kind is-${card.type}">${index + 1}. ${CARD_TYPE_LABELS[card.type]}</span>${remove}</div>`;
+  const qaCard = (pid, index, { card }) => {
+    // Hướng dẫn soạn sẵn không hiện ở đây (anh không cần sửa), vẫn lưu kèm câu hỏi.
+    const busy = state.busy ? ' disabled' : '';
+    const buttons = `<span class="lesson-qa-card-btns"><button type="button" class="outline-btn" data-qa-remove-card="${pid}" data-qa-i="${index}"${busy}>Bỏ</button><button type="button" class="primary-btn" data-qa-save-card="${pid}" data-qa-i="${index}"${busy}>Lưu</button></span>`;
+    const head = `<div class="lesson-qa-card-head"><span class="lesson-qa-kind is-${card.type}">${index + 1}. ${CARD_TYPE_LABELS[card.type]}</span>${buttons}</div>`;
     if (card.type === 'mcq') {
       const choices = card.choices.slice(0, 4).map((choice, at) => `<label class="lesson-qa-choice"><input type="radio" name="qa-${pid}-${index}" data-qa-field="correct" data-qa-p="${pid}" data-qa-i="${index}" value="${at}"${card.correct === at ? ' checked' : ''} aria-label="Đáp án đúng"><input type="text" spellcheck="false" data-qa-field="choice" data-qa-k="${at}" data-qa-p="${pid}" data-qa-i="${index}" value="${escapeHtml(choice)}"></label>`).join('');
-      return `<li class="lesson-qa-card">${head}<label>Câu hỏi${qaField(pid, index, 'question', card.question)}</label><div class="lesson-qa-choices"><span>Lựa chọn (chấm tròn = đáp án đúng)</span>${choices}</div><label>Giải thích${qaField(pid, index, 'explanation', card.explanation)}</label>${guide}</li>`;
+      return `<li class="lesson-qa-card">${head}<label>Câu hỏi${qaField(pid, index, 'question', card.question)}</label><div class="lesson-qa-choices"><span>Lựa chọn (chấm tròn = đáp án đúng)</span>${choices}</div><label>Giải thích${qaField(pid, index, 'explanation', card.explanation)}</label></li>`;
     }
-    return `<li class="lesson-qa-card">${head}<label>Mặt trước${qaField(pid, index, 'front', card.front)}</label><label>Mặt sau${qaField(pid, index, 'back', card.back, { rows: 4 })}</label>${guide}</li>`;
+    return `<li class="lesson-qa-card">${head}<label>Mặt trước${qaField(pid, index, 'front', card.front)}</label><label>Mặt sau${qaField(pid, index, 'back', card.back, { rows: 4 })}</label></li>`;
   };
   const qaPassage = passage => {
     const busy = state.busy ? ' disabled' : '';
@@ -118,7 +119,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     return `<article class="lesson-qa-passage" data-passage="${passage.id}">
       <div class="lesson-qa-passage-text" data-qa-passage-text="${passage.id}" title="Bôi đen ý chính rồi bấm Tạo câu hỏi (không bôi đen thì Claude tự chọn ý)">${passage.lines.map(text => `<p>${escapeHtml(shownLine({ text }))}</p>`).join('')}</div>
       ${passage.focus ? `<p class="lesson-qa-focus"><b>Ý chính:</b> ${escapeHtml(passage.focus)}</p>` : ''}
-      <div class="lesson-qa-actions"><button type="button" class="${items.length ? 'outline-btn' : 'primary-btn'}" data-qa-make="${passage.id}"${busy}>${items.length ? 'Tạo lại' : 'Tạo câu hỏi'}</button><button type="button" class="outline-btn" data-qa-drop="${passage.id}"${busy}>Bỏ đoạn</button>${items.length ? `<button type="button" class="primary-btn" data-qa-save="${passage.id}"${busy}>Lưu vào Phòng học</button>` : ''}</div>
+      <div class="lesson-qa-actions"><button type="button" class="${items.length ? 'outline-btn' : 'primary-btn'}" data-qa-make="${passage.id}"${busy}>${items.length ? 'Tạo lại' : 'Tạo câu hỏi'}</button><button type="button" class="outline-btn" data-qa-drop="${passage.id}"${busy}>Bỏ đoạn</button>${items.length ? `<button type="button" class="primary-btn" data-qa-save="${passage.id}"${busy}>Lưu tất cả vào Phòng học</button>` : ''}</div>
       ${items.length ? `<ol class="lesson-qa-cards">${items.map((item, index) => qaCard(passage.id, index, item)).join('')}</ol>` : ''}
     </article>`;
   };
@@ -143,8 +144,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const shortName = lessonName.replace(/^(?:B\d+|LT\d*|TH\d*|TT\d*|KT\d*|Thi)\b[^:]*:\s*/u, '') || lessonName;
   const draw = () => {
     const id = STAGES[state.stage].id;
-    panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml(lessonName)}"><span class="eyebrow ink">Soạn bài</span>${[heading.course, heading.lecturer].filter(Boolean).map(text => `<span class="lesson-dot">•</span>${escapeHtml(text)}`).join('')}<span class="lesson-dot">•</span><strong>${escapeHtml(shortName)}</strong></h2><button type="button" data-lesson-close aria-label="Đóng">×</button></header>
-      ${flow()}
+    panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml(lessonName)}"><span class="eyebrow ink">Soạn bài</span>${[heading.course, heading.lecturer].filter(Boolean).map(text => `<span class="lesson-dot">•</span>${escapeHtml(text)}`).join('')}<span class="lesson-dot">•</span><strong>${escapeHtml(shortName)}</strong></h2>${flow()}<button type="button" data-lesson-close aria-label="Đóng">×</button></header>
       ${toolbar()}
       <div class="lesson-body">${id === 'cards' ? cardStage() : mdStage(id)}</div>
       ${state.busy ? `<p class="lesson-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</p>` : ''}
@@ -305,11 +305,15 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       keepQa();
     }, { timed: true });
   };
-  const savePassage = async id => {
+  // Lưu cả đoạn (index = null) hoặc một câu (nút Lưu trên câu đó). Câu đã lưu rời khỏi đoạn; đoạn hết câu thì đóng lại.
+  const savePassage = async (id, index = null) => {
     const passage = findPassage(id);
     if (!passage?.items?.length) return;
-    const cards = passage.items.map(item => normalizeCard(item.card));
-    const problem = cards.map((card, index) => { const text = validateCard(card); return text ? `Câu ${index + 1}: ${text}` : ''; }).find(Boolean);
+    const picked = index === null ? passage.items.map((_, at) => at) : [index].filter(at => passage.items[at]);
+    if (!picked.length) return;
+    const items = picked.map(at => passage.items[at]);
+    const cards = items.map(item => normalizeCard(item.card));
+    const problem = cards.map((card, at) => { const text = validateCard(card); return text ? `Câu ${picked[at] + 1}: ${text}` : ''; }).find(Boolean);
     if (problem) { state.error = problem; draw(); return; }
     await work('Đang lưu câu hỏi vào Phòng học…', async () => {
       const current = await loadDeckForEdit(deck.deckId);
@@ -317,12 +321,13 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       await saveDeck(deck.deckId, meta, [...(current?.cards || []), ...cards], current?.status || 'draft', { uid: editor.uid, name: editor.name });
       addNotice(`Đã lưu ${cards.length} câu vào Phòng học${current?.status === 'published' ? '' : ' (bộ thẻ đang là bản nháp, đăng ở khung sửa bộ thẻ để mọi người học)'}.`);
       // Hướng dẫn soạn sẵn lưu riêng (cardAids); lỗi thì câu hỏi vẫn đã lưu.
-      const aids = passage.items.map((item, index) => questionAid({ deckId: deck.deckId, card: cards[index], aid: item.aid, uid: editor.uid, model: readModel('cards') })).filter(Boolean);
+      const aids = items.map((item, at) => questionAid({ deckId: deck.deckId, card: cards[at], aid: item.aid, uid: editor.uid, model: readModel('cards') })).filter(Boolean);
       try { await saveCardAids(aids); } catch (error) { warn(`Chưa lưu được hướng dẫn soạn sẵn: ${error?.message || error}`); }
       state.md.cards = (await vaultRead(state.vault, stageFile(folder, 'cards'))) || '';
       state.md.cards = addQuestionsSection(state.md.cards, passage.keys, questionsSection({ passage: passage.lines.join('\n'), focus: passage.focus, cards }));
       await write('cards', state.md.cards);
-      state.qa.passages = state.qa.passages.filter(item => item.id !== id);
+      passage.items = passage.items.filter((_, at) => !picked.includes(at));
+      if (!passage.items.length) state.qa.passages = state.qa.passages.filter(item => item.id !== id);
       keepQa();
       await pushDoc('cards');
     });
@@ -332,8 +337,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const item = passage?.items?.[Number(target.dataset.qaI)];
     if (!item) return;
     const field = target.dataset.qaField;
-    if (field === 'guide') item.aid = { ...item.aid, guide: target.value };
-    else if (field === 'correct') item.card.correct = Number(target.value);
+    if (field === 'correct') item.card.correct = Number(target.value);
     else if (field === 'choice') item.card.choices[Number(target.dataset.qaK)] = target.value;
     else item.card[field] = target.value;
     keepQa();
@@ -371,6 +375,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (target.matches('[data-qa-pick]')) { pickPassage(); return; }
     if (target.matches('[data-qa-make]')) { makeQuestions(target.dataset.qaMake); return; }
     if (target.matches('[data-qa-save]')) { savePassage(target.dataset.qaSave); return; }
+    if (target.matches('[data-qa-save-card]')) { savePassage(target.dataset.qaSaveCard, Number(target.dataset.qaI)); return; }
     if (target.matches('[data-qa-drop]')) {
       const passage = findPassage(target.dataset.qaDrop);
       (passage?.items?.length ? askConfirm('Bỏ đoạn này cùng các câu chưa lưu?', { ok: 'Bỏ đoạn' }) : Promise.resolve(true)).then(ok => {

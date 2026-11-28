@@ -1224,9 +1224,10 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .vault-context mark { padding: 0 2px; border-radius: 3px; background: #f3dfa8; color: inherit; }
 
 /* Soạn bài: slide → md → chuẩn hoá → thẻ lật */
-.lesson-builder-panel { width: min(1280px, 97vw); height: 92vh; display: flex; flex-direction: column; gap: 10px; }
+.lesson-builder-panel { width: min(1280px, 97vw); height: 92vh; display: flex; flex-direction: column; gap: 8px; padding-top: 16px; }
 /* 0.6.4: tiêu đề một hàng, thanh bước gọn bằng chữ (bỏ vòng tròn 1234), Obsidian · Docs của bước đang xem ở đầu thanh công cụ. */
-.lesson-builder-panel header { align-items: center; }
+.lesson-builder-panel header { align-items: center; flex-wrap: wrap; gap: 6px 24px; }
+.lesson-builder-panel header .lesson-steps { margin-right: auto; }
 .lesson-builder-panel header .lesson-headline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font: 500 15px/1.4 var(--sans); color: var(--muted); }
 .lesson-headline .eyebrow { margin: 0; }
 .lesson-headline strong { color: var(--ink); font-weight: 700; }
@@ -1302,8 +1303,8 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-qa-card textarea, .lesson-qa-card input[type=text] { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 400; resize: vertical; }
 .lesson-qa-card label.lesson-qa-choice { display: flex; align-items: center; gap: 6px; }
 .lesson-qa-choice input[type=radio] { accent-color: var(--sage); }
-.lesson-qa-guide summary { color: var(--terracotta); font-size: 12px; cursor: pointer; }
-.lesson-qa-guide textarea { margin-top: 4px; }
+.lesson-qa-card-btns { display: flex; gap: 6px; }
+.lesson-qa-card-btns .outline-btn, .lesson-qa-card-btns .primary-btn { min-height: 30px; padding: 0 14px; font-size: 13px; }
 @media (max-width: 900px) { .lesson-qa, .lesson-qa-cards { grid-template-columns: 1fr; } .lesson-qa-source { position: static; } }
 
 /* Lượt đọc Firebase */

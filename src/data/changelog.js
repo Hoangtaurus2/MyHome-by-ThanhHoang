@@ -13,6 +13,8 @@ export const CHANGELOG = [
         'Bỏ dòng đường dẫn Obsidian, hai icon dưới tiêu đề và dòng thông báo sau khi chạy xong (chỉ hiện khi đang chạy).',
         'Thanh bước bằng chữ: Nội dung → Chuẩn hoá → Dàn ý → Bộ câu hỏi, thời gian chạy ghi nhỏ bên dưới. Nút Obsidian · Docs của bước đang xem nằm đầu thanh công cụ.',
         'Hộp Soạn bài rộng và cao hơn, ô nội dung dài ra để đọc dễ.',
+        'Thanh bước nằm cùng hàng với tiêu đề, thanh công cụ sát lên trên.',
+        'Mỗi câu hỏi có 2 nút Bỏ · Lưu (lưu riêng từng câu vào Phòng học); nút cuối đoạn đổi thành "Lưu tất cả vào Phòng học". Bỏ khung Hướng dẫn soạn sẵn trong lúc sửa (vẫn lưu kèm câu hỏi).',
         'Bộ câu hỏi: không bôi đen ý nào mà bấm "Tạo câu hỏi" thì Claude tự đọc cả đoạn, chọn ý lý thuyết quan trọng để hỏi.'
       ]
     },
