@@ -1304,7 +1304,8 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-qa-passage-text { padding: 8px 10px; border-radius: 10px; background: var(--paper); font-size: 13px; line-height: 1.55; user-select: text; -webkit-user-select: text; }
 .lesson-qa-passage-text p { margin: 0; }
 .lesson-qa-focus { margin: 0; padding: 6px 10px; border-left: 3px solid var(--gold); border-radius: 0 8px 8px 0; background: #fbf1d6; font-size: 13px; }
-.lesson-qa-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lesson-qa-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.lesson-qa-status { color: var(--terracotta); font-size: 13px; font-variant-numeric: tabular-nums; }
 .lesson-qa-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .lesson-qa-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); }
 .lesson-qa-card-head { display: flex; justify-content: space-between; align-items: center; }

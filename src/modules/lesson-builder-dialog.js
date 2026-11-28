@@ -43,7 +43,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   document.querySelector('[data-lesson-builder]')?.remove();
   const folder = lessonFolder(session, lessonIndex, heading.lesson);
   const lessonName = heading.lesson || deck.label;
-  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(folder), times: readTimes(folder), stepStartedAt: 0, docsUrl, qa: readQa(folder), selection: null, qaLeft: readSplit() };
+  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(folder), times: readTimes(folder), stepStartedAt: 0, docsUrl, qa: readQa(folder), selection: null, qaLeft: readSplit(), qaRunning: '' };
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor lesson-builder" role="dialog" aria-modal="true" aria-labelledby="lesson-builder-title" data-lesson-builder><section class="drive-editor-panel lesson-builder-panel"></section></div>`);
   const root = document.body.lastElementChild;
   const panel = root.querySelector('section');
@@ -129,7 +129,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     return `<article class="lesson-qa-passage" data-passage="${passage.id}">
       <div class="lesson-qa-passage-text" data-qa-passage-text="${passage.id}" title="Bôi đen ý chính rồi bấm Tạo câu hỏi (không bôi đen thì Claude tự chọn ý)">${passage.lines.map(text => `<p>${escapeHtml(shownLine({ text }))}</p>`).join('')}</div>
       ${passage.focus ? `<p class="lesson-qa-focus"><b>Ý chính:</b> ${escapeHtml(passage.focus)}</p>` : ''}
-      <div class="lesson-qa-actions"><button type="button" class="primary-btn" data-qa-make="${passage.id}"${busy}>Tạo câu hỏi</button></div>
+      <div class="lesson-qa-actions"><button type="button" class="primary-btn" data-qa-make="${passage.id}"${busy}>Tạo câu hỏi</button>${state.qaRunning === passage.id ? `<span class="lesson-qa-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</span>` : ''}</div>
       ${items.length ? `<ol class="lesson-qa-cards">${items.map((item, index) => qaCard(passage.id, index, item)).join('')}</ol>` : ''}
     </article>`;
   };
@@ -158,7 +158,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     // Ba cụm: "Soạn bài: tên bài" · các bước · nút. Cửa sổ hẹp thì cả cụm xuống hàng, không tách lẻ.
     panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml([heading.course, heading.lecturer, lessonName].filter(Boolean).join(' / '))}"><span class="lesson-headline-kind">Soạn bài:</span> <strong class="lesson-zoom">${escapeHtml(shortName)}</strong></h2>${flow()}<div class="lesson-tools">${stageLinks()}${toolbar()}<button type="button" data-lesson-close aria-label="Đóng">×</button></div></header>
       <div class="lesson-body${id === 'cards' ? ' is-qa' : ''}">${id === 'cards' ? cardStage() : mdStage(id)}</div>
-      ${state.busy ? `<p class="lesson-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</p>` : ''}
+      ${state.busy && !state.qaRunning ? `<p class="lesson-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</p>` : ''}
       ${state.error ? `<p class="anki-form-error" role="alert">${escapeHtml(state.error)}</p>` : ''}`;
     fitAll();
     // Vẽ lại không làm nhảy vị trí đang cuộn của hai bên.
@@ -309,6 +309,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const focus = state.selection?.kind === 'focus' && state.selection.passage === id && state.selection.text ? state.selection.text : '';
     state.selection = null;
     const model = readModel('cards');
+    state.qaRunning = id; // dòng "đang tạo câu hỏi… · 00:09" hiện ngay cạnh nút Tạo câu hỏi của đoạn này
     await work(`Claude (${modelFor(model).label}) đang tạo câu hỏi…`, async () => {
       const info = { semester: semesterFolder(session.semester), course: heading.course, lecturer: heading.lecturer, lesson: lessonName };
       const raw = await lessonClaude(questionsPrompt({ info, passage: passage.lines.join('\n'), focus }), model);
@@ -317,10 +318,13 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
         await vaultWrite(state.vault, `${folder}/Lỗi Bộ câu hỏi.md`, raw).catch(() => {});
         throw new Error(`${error.message} Kết quả thô lưu ở file "Lỗi Bộ câu hỏi" trong thư mục bài.`);
       }
-      passage.items = [...(passage.items || []), ...items.map(item => shuffleChoices(item))]; // bấm lại thì thêm câu mới bên dưới
+      // Bấm lại thì thêm câu mới; luôn xếp thẻ lật trên, trắc nghiệm dưới (giữ thứ tự trong từng loại).
+      const all = [...(passage.items || []), ...items.map(item => shuffleChoices(item))];
+      passage.items = [...all.filter(item => item.card.type !== 'mcq'), ...all.filter(item => item.card.type === 'mcq')];
       passage.focus = focus; // trống: Claude tự chọn ý lý thuyết quan trọng trong cả đoạn
       keepQa();
     }, { timed: true });
+    state.qaRunning = ''; draw();
   };
   // Lưu một câu (nút Lưu trên câu đó). Câu đã lưu rời khỏi đoạn; đoạn hết câu thì đóng lại.
   const savePassage = async (id, index) => {

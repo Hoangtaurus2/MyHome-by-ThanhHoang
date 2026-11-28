@@ -15,6 +15,7 @@ export const CHANGELOG = [
         'Hộp Soạn bài rộng và cao hơn, ô nội dung dài ra để đọc dễ.',
         'Hàng trên chia 3 cụm: "Soạn bài: tên bài" · Nội dung → Chuẩn hoá → Dàn ý → Bộ câu hỏi (số câu) · các nút (Obsidian, Docs, Slide, tên model bấm để đổi, Cập nhật từ Obsidian, Soạn bài, đóng). Cửa sổ hẹp thì cả cụm xuống hàng. Rê chuột vào tên bài hay tên bước thì chữ to dần như Dock của Mac, không đè lên phần bên cạnh.',
         'Bộ câu hỏi: bỏ dòng giải thích phía trên để có thêm chỗ soạn; kéo thanh giữa để chỉnh độ rộng bên nguồn và bên soạn câu hỏi (nhớ trên máy); hai bên cuộn riêng, cuộn bên câu hỏi thì bên nguồn đứng yên.',
+        'Dòng "Claude đang tạo câu hỏi… · đồng hồ" hiện ngay cạnh nút Tạo câu hỏi; câu hỏi luôn xếp thẻ lật trên, trắc nghiệm dưới.',
         'Ô câu hỏi, lựa chọn, giải thích tự cao vừa đủ nội dung, không bị khuất chữ.',
         'Khung câu hỏi gọn: mỗi câu một hàng ngang, chỉ ghi Thẻ lật / Trắc nghiệm, bỏ nhãn Mặt trước, Mặt sau, Câu hỏi, Lựa chọn, Giải thích; đáp án đúng tô xanh. Chỉ còn nút "Tạo câu hỏi" (bấm thêm lần nữa thì thêm câu mới bên dưới), bỏ "Lưu tất cả" và "Bỏ đoạn"; bỏ hết câu thì đoạn tự đóng.',
         'Bộ câu hỏi: thẻ lật mỗi ý một thẻ, đủ hết các ý của phần bôi đen (không cố định số câu: Claude tự cân đối số thẻ lật và trắc nghiệm để phủ đủ nội dung); trắc nghiệm không dùng phương án nhiễu kiểu "Chỉ…", "không bao giờ…".',
