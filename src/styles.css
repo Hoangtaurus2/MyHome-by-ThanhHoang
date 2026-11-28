@@ -1259,6 +1259,9 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-ring-btn.is-docs { color: #3d7be0; }
 .lesson-ring-btn.is-slide { color: #e8930c; }
 .lesson-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1; overflow: auto; }
+/* Bộ câu hỏi: hai bên cuộn riêng; cuộn bên câu hỏi thì bên nguồn đứng yên. */
+.lesson-body.is-qa { overflow: hidden; }
+.lesson-body.is-qa .lesson-qa { flex: 1; }
 .lesson-toolbar { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
 .lesson-mode { position: relative; }
 .lesson-mode-list { position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; width: min(320px, 86vw); margin: 0; padding: 6px; list-style: none; border: 1px solid var(--line, #ddd); border-radius: 12px; background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
@@ -1284,9 +1287,8 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-qa-split::after { content: ""; position: absolute; top: 0; bottom: 0; left: 6px; width: 2px; border-radius: 2px; background: var(--line); transition: background .16s ease; }
 .lesson-qa-split:hover::after, .lesson-qa.is-resizing .lesson-qa-split::after { background: var(--terracotta); }
 .lesson-qa.is-resizing { cursor: col-resize; user-select: none; }
-.lesson-qa-work { align-self: start; }
 .lesson-qa > section { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); }
-.lesson-qa-source { position: sticky; top: 0; align-self: start; max-height: 74vh; }
+.lesson-qa-source { min-height: 0; overflow: hidden; }
 .lesson-qa-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .lesson-qa-head .primary-btn, .lesson-qa-actions .primary-btn, .lesson-qa-actions .outline-btn { min-height: 38px; }
 .lesson-qa-tabs { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--paper-2); }
@@ -1297,7 +1299,7 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-qa-line.is-h1, .lesson-qa-line.is-h2 { margin-top: 10px; font-size: 14px; font-weight: 700; }
 .lesson-qa-line.is-h3, .lesson-qa-line.is-h4 { margin-top: 6px; font-weight: 650; }
 .lesson-qa-line.is-used { opacity: .38; }
-.lesson-qa-work { min-height: 0; }
+.lesson-qa-work { min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .lesson-qa-passage { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
 .lesson-qa-passage-text { padding: 8px 10px; border-radius: 10px; background: var(--paper); font-size: 13px; line-height: 1.55; user-select: text; -webkit-user-select: text; }
 .lesson-qa-passage-text p { margin: 0; }
@@ -1317,7 +1319,7 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-qa-card label.lesson-qa-choice.is-correct textarea { border-color: #9fbf9a; background: #e9f0e4; }
 .lesson-qa-card-btns { display: flex; gap: 6px; }
 .lesson-qa-card-btns .outline-btn, .lesson-qa-card-btns .primary-btn { min-height: 30px; padding: 0 14px; font-size: 13px; }
-@media (max-width: 900px) { .lesson-qa { grid-template-columns: 1fr; } .lesson-qa-split { display: none; } .lesson-qa-source { position: static; } }
+@media (max-width: 900px) { .lesson-qa { grid-template-columns: 1fr; } .lesson-qa-split { display: none; } .lesson-body.is-qa { overflow: auto; } .lesson-qa-work, .lesson-qa-source { overflow: visible; } }
 
 /* Lượt đọc Firebase */
 .app-header nav .read-meter { padding: 0 10px 0 2px; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }

@@ -154,12 +154,16 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const shortName = lessonName.replace(/^(?:B\d+|LT\d*|TH\d*|TT\d*|KT\d*|Thi)\b[^:]*:\s*/u, '') || lessonName;
   const draw = () => {
     const id = STAGES[state.stage].id;
+    const scroll = { work: panel.querySelector('.lesson-qa-work')?.scrollTop || 0, source: panel.querySelector('.lesson-qa-text')?.scrollTop || 0 };
     // Ba cụm: "Soạn bài: tên bài" · các bước · nút. Cửa sổ hẹp thì cả cụm xuống hàng, không tách lẻ.
     panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml([heading.course, heading.lecturer, lessonName].filter(Boolean).join(' / '))}"><span class="lesson-headline-kind">Soạn bài:</span> <strong class="lesson-zoom">${escapeHtml(shortName)}</strong></h2>${flow()}<div class="lesson-tools">${stageLinks()}${toolbar()}<button type="button" data-lesson-close aria-label="Đóng">×</button></div></header>
-      <div class="lesson-body">${id === 'cards' ? cardStage() : mdStage(id)}</div>
+      <div class="lesson-body${id === 'cards' ? ' is-qa' : ''}">${id === 'cards' ? cardStage() : mdStage(id)}</div>
       ${state.busy ? `<p class="lesson-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</p>` : ''}
       ${state.error ? `<p class="anki-form-error" role="alert">${escapeHtml(state.error)}</p>` : ''}`;
     fitAll();
+    // Vẽ lại không làm nhảy vị trí đang cuộn của hai bên.
+    const work = panel.querySelector('.lesson-qa-work'); if (work) work.scrollTop = scroll.work;
+    const source = panel.querySelector('.lesson-qa-text'); if (source) source.scrollTop = scroll.source;
   };
   // Ô câu hỏi, lựa chọn, giải thích tự cao vừa đủ nội dung (không phải kéo, không bị khuất chữ).
   const fit = box => { box.style.height = 'auto'; box.style.height = `${box.scrollHeight + 2}px`; };
