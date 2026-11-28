@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.5',
+    date: '2026-11-28',
+    title: 'Bộ câu hỏi: bấm Lưu mượt hơn',
+    status: 'local',
+    changes: {
+      improved: [
+        'Bấm Lưu thì câu hỏi rời danh sách ngay, việc lưu vào Phòng học chạy ngầm; anh soạn tiếp câu khác không phải chờ. Lưu lỗi thì câu quay lại danh sách kèm báo lỗi.',
+        'Google Docs của bước Bộ câu hỏi chỉ cập nhật một lần khi đóng hộp Soạn bài (trước đây mỗi lần Lưu là cập nhật Docs nên chậm).'
+      ]
+    },
+  },
+  {
     version: '0.6.4',
     date: '2026-11-28',
     title: 'Soạn bài: phần đầu gọn, ô nội dung rộng hơn',

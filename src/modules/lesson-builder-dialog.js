@@ -95,6 +95,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   document.addEventListener('mouseup', onUp);
   const close = async () => {
     if (state.busy && !(await askConfirm('Đang chạy. Đóng luôn?', { ok: 'Đóng' }))) return;
+    // Câu đang lưu dở vẫn chạy tiếp; xong thì cập nhật Google Docs của bước Bộ câu hỏi một lần.
+    saveQueue.then(() => (docsDirty ? pushDoc('cards') : null)).catch(() => {});
     document.removeEventListener('selectionchange', onSelection);
     document.removeEventListener('mousedown', onDown);
     document.removeEventListener('mouseup', onUp);
@@ -352,30 +354,51 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     state.qaRunning = ''; state.float = null; draw();
   };
   // Lưu một câu (nút Lưu trên câu đó). Câu đã lưu rời khỏi đoạn; đoạn hết câu thì đóng lại.
-  const savePassage = async (id, index) => {
+  // Bấm Lưu: câu rời khỏi danh sách ngay, việc lưu chạy ngầm theo hàng đợi (không khoá giao diện, không vẽ lại khi anh đang gõ câu khác).
+  // Google Docs của bước chỉ cập nhật một lần khi đóng hộp (trước đây mỗi lần Lưu là đẩy Docs nên rất chậm).
+  let saveQueue = Promise.resolve();
+  let docsDirty = false;
+  const showCount = () => {
+    const step = panel.querySelector(`[data-lesson-step="${stageIndex('cards')}"]`);
+    const count = savedQuestionCount(state.md.cards);
+    if (step) step.textContent = `${label('cards')}${count ? ` (${count})` : ''}`;
+  };
+  const savePassage = (id, index) => {
     const passage = findPassage(id);
-    if (!passage?.items?.length) return;
-    const picked = [index].filter(at => passage.items[at]);
-    if (!picked.length) return;
-    const items = picked.map(at => passage.items[at]);
-    const cards = items.map(item => normalizeCard(item.card));
-    const problem = cards.map((card, at) => { const text = validateCard(card); return text ? `Câu ${picked[at] + 1}: ${text}` : ''; }).find(Boolean);
+    const item = passage?.items?.[index];
+    if (!item) return;
+    const card = normalizeCard(item.card);
+    const problem = validateCard(card);
     if (problem) { state.error = problem; draw(); return; }
-    await work('Đang lưu câu hỏi vào Phòng học…', async () => {
-      const current = await loadDeckForEdit(deck.deckId);
-      const meta = { courseId: deck.courseId, lecturerId: deck.lecturerId, slug: deck.slug, number: deck.number, date: deck.date, title: deck.title };
-      await saveDeck(deck.deckId, meta, [...(current?.cards || []), ...cards], current?.status || 'draft', { uid: editor.uid, name: editor.name });
-      addNotice(`Đã lưu ${cards.length} câu vào Phòng học${current?.status === 'published' ? '' : ' (bộ thẻ đang là bản nháp, đăng ở khung sửa bộ thẻ để mọi người học)'}.`);
-      // Hướng dẫn soạn sẵn lưu riêng (cardAids); lỗi thì câu hỏi vẫn đã lưu.
-      const aids = items.map((item, at) => questionAid({ deckId: deck.deckId, card: cards[at], aid: item.aid, uid: editor.uid, model: readModel('cards') })).filter(Boolean);
-      try { await saveCardAids(aids); } catch (error) { warn(`Chưa lưu được hướng dẫn soạn sẵn: ${error?.message || error}`); }
-      state.md.cards = (await vaultRead(state.vault, stageFile(folder, 'cards'))) || '';
-      state.md.cards = addQuestionsSection(state.md.cards, passage.keys, questionsSection({ passage: passage.lines.join('\n'), focus: passage.focus, cards }));
-      await write('cards', state.md.cards);
-      passage.items = passage.items.filter((_, at) => !picked.includes(at));
-      if (!passage.items.length) state.qa.passages = state.qa.passages.filter(item => item.id !== id);
-      keepQa();
-      await pushDoc('cards');
+    state.error = '';
+    passage.items.splice(index, 1);
+    const emptied = !passage.items.length;
+    if (emptied) state.qa.passages = state.qa.passages.filter(entry => entry !== passage);
+    keepQa(); draw();
+    saveQueue = saveQueue.then(async () => {
+      try {
+        const current = await loadDeckForEdit(deck.deckId);
+        const meta = { courseId: deck.courseId, lecturerId: deck.lecturerId, slug: deck.slug, number: deck.number, date: deck.date, title: deck.title };
+        await saveDeck(deck.deckId, meta, [...(current?.cards || []), card], current?.status || 'draft', { uid: editor.uid, name: editor.name });
+      } catch (error) {
+        // Không lưu được: đưa câu về lại danh sách để anh bấm Lưu lần nữa.
+        if (!state.qa.passages.includes(passage)) state.qa.passages.push(passage);
+        passage.items.splice(Math.min(index, passage.items.length), 0, item);
+        keepQa();
+        state.error = `Chưa lưu được câu "${(card.front || card.question || '').slice(0, 60)}": ${error?.message || error}`;
+        draw();
+        return;
+      }
+      // Hướng dẫn soạn sẵn (cardAids) và file Obsidian: lỗi thì câu hỏi vẫn đã vào Phòng học.
+      const aid = questionAid({ deckId: deck.deckId, card, aid: item.aid, uid: editor.uid, model: readModel('cards') });
+      try { if (aid) await saveCardAids([aid]); } catch (error) { console.warn('Hướng dẫn soạn sẵn', error); }
+      try {
+        const text = (await vaultRead(state.vault, stageFile(folder, 'cards'))) || '';
+        state.md.cards = addQuestionsSection(text, passage.keys, questionsSection({ passage: passage.lines.join('\n'), focus: passage.focus, cards: [card] }));
+        await write('cards', state.md.cards);
+        docsDirty = true;
+        showCount();
+      } catch (error) { console.warn('Ghi file Bộ câu hỏi', error); }
     });
   };
   const editField = target => {
