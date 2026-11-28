@@ -8,7 +8,7 @@
     "local": "node scripts/local.mjs",
     "dev:emulator": "vite --host 127.0.0.1 --mode emulator",
     "build": "vite build",
-    "app:dev": "tauri dev",
+    "app:dev": "tauri dev --config src-tauri/tauri.local.conf.json",
     "app:build": "tauri build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "for file in tests/*.test.mjs; do node \"$file\" || exit 1; done",
