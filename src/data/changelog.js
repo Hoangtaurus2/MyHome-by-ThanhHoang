@@ -14,6 +14,7 @@ export const CHANGELOG = [
         'Thanh bước bằng chữ: Nội dung → Chuẩn hoá → Dàn ý → Bộ câu hỏi, thời gian chạy ghi nhỏ bên dưới. Nút Obsidian · Docs của bước đang xem nằm đầu thanh công cụ.',
         'Hộp Soạn bài rộng và cao hơn, ô nội dung dài ra để đọc dễ.',
         'Thanh bước và 2 nút Obsidian · Docs nằm cùng hàng với tiêu đề, thẳng hàng; thanh công cụ sát lên trên.',
+        'Khung câu hỏi gọn: mỗi câu một hàng ngang, chỉ ghi Thẻ lật / Trắc nghiệm, bỏ nhãn Mặt trước, Mặt sau, Câu hỏi, Lựa chọn; đáp án đúng tô xanh. Chỉ còn nút "Tạo câu hỏi" (bấm thêm lần nữa thì thêm câu mới bên dưới), bỏ "Lưu tất cả" và "Bỏ đoạn"; bỏ hết câu thì đoạn tự đóng.',
         'Bộ câu hỏi: thẻ lật mỗi ý một thẻ, đủ hết các ý của phần bôi đen (không còn cố định 2 thẻ); trắc nghiệm không dùng phương án nhiễu kiểu "Chỉ…", "không bao giờ…".',
         'Mỗi câu hỏi có 2 nút Bỏ · Lưu (lưu riêng từng câu vào Phòng học); nút cuối đoạn đổi thành "Lưu tất cả vào Phòng học". Bỏ khung Hướng dẫn soạn sẵn trong lúc sửa (vẫn lưu kèm câu hỏi).',
         'Bộ câu hỏi soạn theo cách học lý thuyết: thẻ lật mỗi thẻ đúng một ý (mặt trước ngắn, từ khoá in đậm ở mặt sau); trắc nghiệm không ghi "theo bài/slide/nguồn", ý chính có danh sách từ 3 ý thì thêm câu dạng tổ hợp (1)(2)(3)(4).',

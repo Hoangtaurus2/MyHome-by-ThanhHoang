@@ -104,17 +104,18 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   };
   // Bước Bộ câu hỏi: trái là nguồn, phải là các đoạn đã chọn và câu hỏi đang soạn.
   const usedSet = () => { const used = usedKeys(state.md.cards); for (const passage of state.qa.passages) for (const key of passage.keys || []) used.add(key); return used; };
-  const qaField = (pid, index, field, value, { rows = 2, extra = '' } = {}) => `<textarea rows="${rows}" spellcheck="false" data-qa-field="${field}" data-qa-p="${pid}" data-qa-i="${index}"${extra}>${escapeHtml(value || '')}</textarea>`;
+  // Ô cao đủ hiện hết các dòng (câu tổ hợp có 4 mệnh đề).
+  const qaField = (pid, index, field, value, { rows = 2, extra = '' } = {}) => `<textarea rows="${Math.max(rows, String(value || '').split('\n').length)}" spellcheck="false" data-qa-field="${field}" data-qa-p="${pid}" data-qa-i="${index}"${extra}>${escapeHtml(value || '')}</textarea>`;
   const qaCard = (pid, index, { card }) => {
     // Hướng dẫn soạn sẵn không hiện ở đây (anh không cần sửa), vẫn lưu kèm câu hỏi.
     const busy = state.busy ? ' disabled' : '';
     const buttons = `<span class="lesson-qa-card-btns"><button type="button" class="outline-btn" data-qa-remove-card="${pid}" data-qa-i="${index}"${busy}>Bỏ</button><button type="button" class="primary-btn" data-qa-save-card="${pid}" data-qa-i="${index}"${busy}>Lưu</button></span>`;
-    const head = `<div class="lesson-qa-card-head"><span class="lesson-qa-kind is-${card.type}">${index + 1}. ${CARD_TYPE_LABELS[card.type]}</span>${buttons}</div>`;
+    const head = `<div class="lesson-qa-card-head"><span class="lesson-qa-kind is-${card.type}">${CARD_TYPE_LABELS[card.type]}</span>${buttons}</div>`;
     if (card.type === 'mcq') {
-      const choices = card.choices.slice(0, 4).map((choice, at) => `<label class="lesson-qa-choice"><input type="radio" name="qa-${pid}-${index}" data-qa-field="correct" data-qa-p="${pid}" data-qa-i="${index}" value="${at}"${card.correct === at ? ' checked' : ''} aria-label="Đáp án đúng"><input type="text" spellcheck="false" data-qa-field="choice" data-qa-k="${at}" data-qa-p="${pid}" data-qa-i="${index}" value="${escapeHtml(choice)}"></label>`).join('');
-      return `<li class="lesson-qa-card">${head}<label>Câu hỏi${qaField(pid, index, 'question', card.question)}</label><div class="lesson-qa-choices"><span>Lựa chọn (chấm tròn = đáp án đúng)</span>${choices}</div><label>Giải thích${qaField(pid, index, 'explanation', card.explanation)}</label></li>`;
+      const choices = card.choices.slice(0, 4).map((choice, at) => `<label class="lesson-qa-choice${card.correct === at ? ' is-correct' : ''}"><input type="radio" name="qa-${pid}-${index}" data-qa-field="correct" data-qa-p="${pid}" data-qa-i="${index}" value="${at}"${card.correct === at ? ' checked' : ''} aria-label="Đáp án đúng"><input type="text" spellcheck="false" data-qa-field="choice" data-qa-k="${at}" data-qa-p="${pid}" data-qa-i="${index}" value="${escapeHtml(choice)}"></label>`).join('');
+      return `<li class="lesson-qa-card">${head}${qaField(pid, index, 'question', card.question, { extra: ' aria-label="Câu hỏi"' })}<div class="lesson-qa-choices" title="Chấm xanh = đáp án đúng">${choices}</div><label>Giải thích${qaField(pid, index, 'explanation', card.explanation)}</label></li>`;
     }
-    return `<li class="lesson-qa-card">${head}<label>Mặt trước${qaField(pid, index, 'front', card.front)}</label><label>Mặt sau${qaField(pid, index, 'back', card.back, { rows: 4 })}</label></li>`;
+    return `<li class="lesson-qa-card">${head}${qaField(pid, index, 'front', card.front, { extra: ' aria-label="Mặt trước"' })}${qaField(pid, index, 'back', card.back, { rows: 3, extra: ' aria-label="Mặt sau"' })}</li>`;
   };
   const qaPassage = passage => {
     const busy = state.busy ? ' disabled' : '';
@@ -122,7 +123,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     return `<article class="lesson-qa-passage" data-passage="${passage.id}">
       <div class="lesson-qa-passage-text" data-qa-passage-text="${passage.id}" title="Bôi đen ý chính rồi bấm Tạo câu hỏi (không bôi đen thì Claude tự chọn ý)">${passage.lines.map(text => `<p>${escapeHtml(shownLine({ text }))}</p>`).join('')}</div>
       ${passage.focus ? `<p class="lesson-qa-focus"><b>Ý chính:</b> ${escapeHtml(passage.focus)}</p>` : ''}
-      <div class="lesson-qa-actions"><button type="button" class="${items.length ? 'outline-btn' : 'primary-btn'}" data-qa-make="${passage.id}"${busy}>${items.length ? 'Tạo lại' : 'Tạo câu hỏi'}</button><button type="button" class="outline-btn" data-qa-drop="${passage.id}"${busy}>Bỏ đoạn</button>${items.length ? `<button type="button" class="primary-btn" data-qa-save="${passage.id}"${busy}>Lưu tất cả vào Phòng học</button>` : ''}</div>
+      <div class="lesson-qa-actions"><button type="button" class="primary-btn" data-qa-make="${passage.id}"${busy}>Tạo câu hỏi</button></div>
       ${items.length ? `<ol class="lesson-qa-cards">${items.map((item, index) => qaCard(passage.id, index, item)).join('')}</ol>` : ''}
     </article>`;
   };
@@ -292,7 +293,6 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const passage = findPassage(id);
     if (!passage) return;
     const focus = state.selection?.kind === 'focus' && state.selection.passage === id && state.selection.text ? state.selection.text : '';
-    if (passage.items?.length && !(await askConfirm('Tạo lại sẽ thay các câu đang sửa của đoạn này. Tạo lại?', { ok: 'Tạo lại' }))) return;
     state.selection = null;
     const model = readModel('cards');
     await work(`Claude (${modelFor(model).label}) đang tạo câu hỏi…`, async () => {
@@ -303,16 +303,16 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
         await vaultWrite(state.vault, `${folder}/Lỗi Bộ câu hỏi.md`, raw).catch(() => {});
         throw new Error(`${error.message} Kết quả thô lưu ở file "Lỗi Bộ câu hỏi" trong thư mục bài.`);
       }
-      passage.items = items.map(item => shuffleChoices(item));
+      passage.items = [...(passage.items || []), ...items.map(item => shuffleChoices(item))]; // bấm lại thì thêm câu mới bên dưới
       passage.focus = focus; // trống: Claude tự chọn ý lý thuyết quan trọng trong cả đoạn
       keepQa();
     }, { timed: true });
   };
-  // Lưu cả đoạn (index = null) hoặc một câu (nút Lưu trên câu đó). Câu đã lưu rời khỏi đoạn; đoạn hết câu thì đóng lại.
-  const savePassage = async (id, index = null) => {
+  // Lưu một câu (nút Lưu trên câu đó). Câu đã lưu rời khỏi đoạn; đoạn hết câu thì đóng lại.
+  const savePassage = async (id, index) => {
     const passage = findPassage(id);
     if (!passage?.items?.length) return;
-    const picked = index === null ? passage.items.map((_, at) => at) : [index].filter(at => passage.items[at]);
+    const picked = [index].filter(at => passage.items[at]);
     if (!picked.length) return;
     const items = picked.map(at => passage.items[at]);
     const cards = items.map(item => normalizeCard(item.card));
@@ -377,20 +377,12 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (target.matches('[data-qa-source]')) { state.qa.source = target.dataset.qaSource; state.selection = null; keepQa(); draw(); return; }
     if (target.matches('[data-qa-pick]')) { pickPassage(); return; }
     if (target.matches('[data-qa-make]')) { makeQuestions(target.dataset.qaMake); return; }
-    if (target.matches('[data-qa-save]')) { savePassage(target.dataset.qaSave); return; }
     if (target.matches('[data-qa-save-card]')) { savePassage(target.dataset.qaSaveCard, Number(target.dataset.qaI)); return; }
-    if (target.matches('[data-qa-drop]')) {
-      const passage = findPassage(target.dataset.qaDrop);
-      (passage?.items?.length ? askConfirm('Bỏ đoạn này cùng các câu chưa lưu?', { ok: 'Bỏ đoạn' }) : Promise.resolve(true)).then(ok => {
-        if (!ok) return;
-        state.qa.passages = state.qa.passages.filter(item => item.id !== target.dataset.qaDrop);
-        keepQa(); draw();
-      });
-      return;
-    }
     if (target.matches('[data-qa-remove-card]')) {
       const passage = findPassage(target.dataset.qaRemoveCard);
       passage?.items?.splice(Number(target.dataset.qaI), 1);
+      // Bỏ hết câu thì đoạn cũng đóng (dòng nguồn hết mờ nếu chưa lưu câu nào của đoạn).
+      if (passage && !passage.items.length) state.qa.passages = state.qa.passages.filter(item => item.id !== passage.id);
       keepQa(); draw();
       return;
     }
@@ -398,7 +390,12 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   });
   panel.addEventListener('input', event => { if (event.target.matches('[data-qa-field]')) editField(event.target); });
   panel.addEventListener('change', event => {
-    if (event.target.matches('[data-qa-field]')) { editField(event.target); return; }
+    if (event.target.matches('[data-qa-field]')) {
+      editField(event.target);
+      // Đổi đáp án đúng: tô xanh lại ô của đáp án mới.
+      if (event.target.dataset.qaField === 'correct') event.target.closest('.lesson-qa-choices')?.querySelectorAll('.lesson-qa-choice').forEach(choice => choice.classList.toggle('is-correct', choice.contains(event.target)));
+      return;
+    }
     const box = event.target.closest('[data-lesson-notice]');
     if (!box) return;
     const item = noticeItems(state.md.normalize)[Number(box.dataset.lessonNotice)];

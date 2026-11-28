@@ -1291,8 +1291,7 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-qa-passage-text p { margin: 0; }
 .lesson-qa-focus { margin: 0; padding: 6px 10px; border-left: 3px solid var(--gold); border-radius: 0 8px 8px 0; background: #fbf1d6; font-size: 13px; }
 .lesson-qa-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.lesson-qa-actions [data-qa-save] { margin-left: auto; }
-.lesson-qa-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.lesson-qa-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .lesson-qa-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); }
 .lesson-qa-card-head { display: flex; justify-content: space-between; align-items: center; }
 .lesson-qa-kind { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
@@ -1301,10 +1300,11 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-qa-card label, .lesson-qa-choices { display: grid; gap: 3px; color: var(--muted); font-size: 11px; font-weight: 650; }
 .lesson-qa-card textarea, .lesson-qa-card input[type=text] { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 400; resize: vertical; }
 .lesson-qa-card label.lesson-qa-choice { display: flex; align-items: center; gap: 6px; }
-.lesson-qa-choice input[type=radio] { accent-color: var(--sage); }
+.lesson-qa-choice input[type=radio] { accent-color: #3f7a3a; }
+.lesson-qa-card label.lesson-qa-choice.is-correct input[type=text] { border-color: #9fbf9a; background: #e9f0e4; }
 .lesson-qa-card-btns { display: flex; gap: 6px; }
 .lesson-qa-card-btns .outline-btn, .lesson-qa-card-btns .primary-btn { min-height: 30px; padding: 0 14px; font-size: 13px; }
-@media (max-width: 900px) { .lesson-qa, .lesson-qa-cards { grid-template-columns: 1fr; } .lesson-qa-source { position: static; } }
+@media (max-width: 900px) { .lesson-qa { grid-template-columns: 1fr; } .lesson-qa-source { position: static; } }
 
 /* Lượt đọc Firebase */
 .app-header nav .read-meter { padding: 0 10px 0 2px; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
