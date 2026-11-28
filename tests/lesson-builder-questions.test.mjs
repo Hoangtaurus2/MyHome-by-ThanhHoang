@@ -49,14 +49,16 @@ assert.match(whole, /Anh không bôi đen ý nào: tự đọc kỹ cả đoạn
 
 // Đọc kết quả Claude (có bọc ``` vẫn đọc), bỏ thẻ không hợp lệ.
 const raw = '```json\n' + JSON.stringify({ cards: [
-  { type: 'flip', front: 'Sợi trục: chức năng?', back: '- Dẫn xung đi', guide: '**1. Đề hỏi gì?** a' },
+  { type: 'flip', front: 'Sợi trục: chức năng?', back: '- Dẫn xung **đi**', guide: '**1. Đề hỏi gì?** a' },
   { type: 'flip', front: '', back: 'x', guide: 'g' },
   { type: 'mcq', question: 'Phần nào dẫn xung đi?', choices: ['Sợi trục', 'Sợi nhánh', 'Thể Nissl', 'Thân'], correct: 0, explanation: 'Vì…', hints: ['h0', 'h1', 'h2', 'h3'], guide: 'g2' }
 ] }) + '\n```';
 const items = parseQuestions(raw);
 assert.equal(items.length, 2);
 assert.equal(items[0].card.type, 'flip');
-assert.equal(items[0].aid.guide, '**1. Đề hỏi gì?** a');
+assert.equal(items[0].aid.guide, '**1. Đề hỏi gì?** a'); // hướng dẫn giữ định dạng
+assert.equal(items[0].card.back, '- Dẫn xung đi'); // câu hỏi bỏ chữ đậm
+assert.match(prompt, /không in đậm/);
 assert.equal(items[1].card.type, 'mcq');
 assert.deepEqual(items[1].card.choices, ['Sợi trục', 'Sợi nhánh', 'Thể Nissl', 'Thân', '']);
 assert.throws(() => parseQuestions('không có json'), /Không đọc được/);

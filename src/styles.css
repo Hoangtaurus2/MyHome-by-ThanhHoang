@@ -1287,25 +1287,23 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-qa-split::after { content: ""; position: absolute; top: 0; bottom: 0; left: 6px; width: 2px; border-radius: 2px; background: var(--line); transition: background .16s ease; }
 .lesson-qa-split:hover::after, .lesson-qa.is-resizing .lesson-qa-split::after { background: var(--terracotta); }
 .lesson-qa.is-resizing { cursor: col-resize; user-select: none; }
-.lesson-qa > section { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); }
+.lesson-qa-source { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); }
 .lesson-qa-source { min-height: 0; overflow: hidden; }
 .lesson-qa-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.lesson-qa-head .primary-btn, .lesson-qa-actions .primary-btn, .lesson-qa-actions .outline-btn { min-height: 38px; }
 .lesson-qa-tabs { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--paper-2); }
 .lesson-qa-tabs button { padding: 6px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 650; cursor: pointer; }
 .lesson-qa-tabs button.is-current { background: var(--white); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
-.lesson-qa-text { min-height: 0; overflow: auto; padding-right: 4px; user-select: text; -webkit-user-select: text; }
+.lesson-qa-text { position: relative; min-height: 0; overflow: auto; padding-right: 4px; user-select: text; -webkit-user-select: text; }
+/* Nút Tạo câu hỏi hiện ngay dưới vùng bôi đen bên nguồn. */
+.lesson-qa-float { position: absolute; z-index: 3; display: flex; align-items: center; gap: 10px; user-select: none; -webkit-user-select: none; }
+.lesson-qa-float[hidden] { display: none; }
+.lesson-qa-float .primary-btn { min-height: 34px; padding: 0 16px; font-size: 13px; box-shadow: 0 6px 18px rgba(40,38,30,.18); }
 .lesson-qa-line { margin: 0; padding: 2px 6px 2px calc(6px + var(--indent, 0) * 16px); border-radius: 6px; font-size: 13px; line-height: 1.55; }
 .lesson-qa-line.is-h1, .lesson-qa-line.is-h2 { margin-top: 10px; font-size: 14px; font-weight: 700; }
 .lesson-qa-line.is-h3, .lesson-qa-line.is-h4 { margin-top: 6px; font-weight: 650; }
 .lesson-qa-line.is-used { opacity: .38; }
-.lesson-qa-work { min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.lesson-qa-passage { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
-.lesson-qa-passage-text { padding: 8px 10px; border-radius: 10px; background: var(--paper); font-size: 13px; line-height: 1.55; user-select: text; -webkit-user-select: text; }
-.lesson-qa-passage-text p { margin: 0; }
-.lesson-qa-focus { margin: 0; padding: 6px 10px; border-left: 3px solid var(--gold); border-radius: 0 8px 8px 0; background: #fbf1d6; font-size: 13px; }
-.lesson-qa-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.lesson-qa-status { color: var(--terracotta); font-size: 13px; font-variant-numeric: tabular-nums; }
+.lesson-qa-work { min-height: 0; overflow: auto; overscroll-behavior: contain; padding-right: 4px; }
+.lesson-qa-status { padding: 4px 10px; border-radius: 999px; background: var(--white); color: var(--terracotta); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lesson-qa-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .lesson-qa-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); }
 .lesson-qa-card-head { display: flex; justify-content: space-between; align-items: center; }

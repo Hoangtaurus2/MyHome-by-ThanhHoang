@@ -463,7 +463,7 @@ Yêu cầu:
 - Đi từ tổng quát đến chi tiết. Không hỏi trùng ý giữa các câu.
 - Bám sát đoạn, không thêm kiến thức ngoài bài. Viết "neuron", không viết "nơron".
 - Câu hỏi tự đứng được: KHÔNG nhắc tới nguồn ("theo bài", "theo định nghĩa trong bài", "theo slide", "theo tài liệu", "theo nguồn"…). KHÔNG dùng dạng chung chung "X là gì?".
-- Thẻ lật (nhớ từng ý): mỗi thẻ hỏi ĐÚNG MỘT ý, mặt sau chỉ một ý (một cụm từ hoặc một câu ngắn), từ khoá chính in đậm **…**. Mặt trước ngắn (khoảng dưới 12 chữ), cụ thể tới mức chỉ có một câu trả lời đúng, không kèm gợi ý, không kèm tiếng Anh. Ví dụ tốt: "Mô cơ chuyển năng lượng hoá học thành dạng năng lượng nào?" → "Năng lượng **cơ học**". Ví dụ không đạt: "Cơ: thuộc loại mô nào, có những đặc điểm chính nào?" (hỏi nhiều ý một lúc). Số thẻ lật theo số ý, KHÔNG được sót ý: ý chính có bao nhiêu ý thì bấy nhiêu thẻ (vd 3 chức năng → 3 thẻ, mỗi thẻ một chức năng); ý chính chỉ có một ý thì 1–2 thẻ (ý đó và chi tiết quan trọng nhất đi kèm). Khi hỏi từng ý trong một danh sách, mặt trước nêu rõ đang hỏi ý nào để chỉ có một câu trả lời (vd "Chức năng nào của mô cơ liên quan tới năng lượng?").
+- Thẻ lật (nhớ từng ý): mỗi thẻ hỏi ĐÚNG MỘT ý, mặt sau chỉ một ý (một cụm từ hoặc một câu ngắn), chữ thường, không in đậm, không dùng dấu ** hay định dạng nào khác. Mặt trước ngắn (khoảng dưới 12 chữ), cụ thể tới mức chỉ có một câu trả lời đúng, không kèm gợi ý, không kèm tiếng Anh. Ví dụ tốt: "Mô cơ chuyển năng lượng hoá học thành dạng năng lượng nào?" → "Năng lượng cơ học". Ví dụ không đạt: "Cơ: thuộc loại mô nào, có những đặc điểm chính nào?" (hỏi nhiều ý một lúc). Số thẻ lật theo số ý, KHÔNG được sót ý: ý chính có bao nhiêu ý thì bấy nhiêu thẻ (vd 3 chức năng → 3 thẻ, mỗi thẻ một chức năng); ý chính chỉ có một ý thì 1–2 thẻ (ý đó và chi tiết quan trọng nhất đi kèm). Khi hỏi từng ý trong một danh sách, mặt trước nêu rõ đang hỏi ý nào để chỉ có một câu trả lời (vd "Chức năng nào của mô cơ liên quan tới năng lượng?").
 - Trắc nghiệm (hiểu và nhận diện): 4 lựa chọn, 1 đáp án đúng, không dùng "Tất cả đều đúng/sai", không để đáp án đúng luôn là câu dài nhất. KHÔNG dùng từ tuyệt đối hoặc phủ định để làm phương án nhiễu ("chỉ", "duy nhất", "luôn luôn", "hoàn toàn", "không bao giờ", "mà không…"): phương án nhiễu phải là một khái niệm/ý khác có thật trong bài, viết cùng dạng với đáp án đúng. Phương án nhiễu lấy từ khái niệm gần trong cùng bài, dễ nhầm thật (không vô lý, không đoán được bằng lẽ thường). explanation: 1–2 câu vì sao đáp án đúng.
 - Khi ý chính là một danh sách từ 3 ý trở lên (chức năng, đặc điểm, thành phần, phân loại…), có ít nhất một câu trắc nghiệm DẠNG TỔ HỢP cho danh sách đó: question nêu câu hỏi rồi 4 mệnh đề, mỗi mệnh đề một dòng "(1) …", "(2) …", "(3) …", "(4) …" (có 1–2 mệnh đề sai nhưng dễ nhầm, lấy từ ý gần trong bài); 4 lựa chọn là các tổ hợp như "(1) và (2)", "(1), (2) và (3)". Chọn tổ hợp sao cho phải xét từng mệnh đề mới chọn được: mỗi mệnh đề đúng và sai đều xuất hiện ở ít nhất một phương án nhiễu, có phương án chỉ khác đáp án đúng đúng một mệnh đề. Còn lại dùng trắc nghiệm thường; số câu trắc nghiệm đủ để kiểm tra hiểu các ý quan trọng (thường 1–2 câu cho mỗi nhóm ý).
 - hints (chỉ trắc nghiệm): mỗi phương án một gợi ý rất ngắn (tối đa khoảng 12 chữ) mô tả phương án thuộc khái niệm/nhóm nào, đúng thứ tự phương án. TUYỆT ĐỐI không cho biết phương án nào đúng hay sai, không dùng các chữ "đúng", "sai", "hợp lý", "phù hợp", "loại".
@@ -474,6 +474,8 @@ Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọ
 }
 
 // Đọc câu hỏi Claude trả về → [{ card, aid: { guide, hints } }] (thẻ không hợp lệ thì bỏ).
+// Anh không dùng chữ đậm trong câu hỏi: bỏ dấu **…** / __…__ nếu Claude lỡ thêm.
+const plainBold = value => String(value ?? '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').trim();
 export function parseQuestions(text) {
   const raw = stripFence(text);
   const start = raw.indexOf('{'), end = raw.lastIndexOf('}');
@@ -484,12 +486,12 @@ export function parseQuestions(text) {
   for (const item of items) {
     const guide = String(item?.guide || '').trim().slice(0, 12000);
     if (item?.type === 'mcq') {
-      const choices = (Array.isArray(item.choices) ? item.choices : []).map(choice => String(choice ?? '').trim()).slice(0, MCQ_CHOICES - 1);
-      const card = normalizeCard({ id: newId(), type: 'mcq', question: String(item.question || '').trim(), choices, correct: Number(item.correct) || 0, explanation: String(item.explanation || '').trim() });
+      const choices = (Array.isArray(item.choices) ? item.choices : []).map(plainBold).slice(0, MCQ_CHOICES - 1);
+      const card = normalizeCard({ id: newId(), type: 'mcq', question: plainBold(item.question), choices, correct: Number(item.correct) || 0, explanation: plainBold(item.explanation) });
       const hints = choices.map((_, index) => String(item.hints?.[index] ?? '').trim().slice(0, 80));
       if (!validateCard(card)) out.push({ card, aid: { guide, hints } });
     } else {
-      const card = normalizeCard({ id: newId(), type: 'flip', front: String(item?.front || '').trim(), back: String(item?.back || '').trim() });
+      const card = normalizeCard({ id: newId(), type: 'flip', front: plainBold(item?.front), back: plainBold(item?.back) });
       if (!validateCard(card)) out.push({ card, aid: { guide, hints: [] } });
     }
   }
