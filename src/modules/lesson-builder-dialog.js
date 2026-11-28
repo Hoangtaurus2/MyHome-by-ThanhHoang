@@ -28,6 +28,9 @@ const saveDocs = (folder, docs) => { try { localStorage.setItem(DOCS_KEY(folder)
 // Bộ câu hỏi đang soạn dở (các đoạn đã chọn, câu hỏi chưa lưu), nhớ trên máy này để đóng mở lại không mất.
 const QA_KEY = folder => `myhome-lesson-questions:${folder}`;
 const readQa = folder => { try { const value = JSON.parse(localStorage.getItem(QA_KEY(folder)) || '{}') || {}; return { source: value.source || '', passages: Array.isArray(value.passages) ? value.passages : [] }; } catch { return { source: '', passages: [] }; } };
+// Độ rộng bên nguồn (phần trăm) của trang Bộ câu hỏi, anh kéo thanh giữa để chỉnh, nhớ trên máy này.
+const SPLIT_KEY = 'myhome-lesson-qa-split';
+const readSplit = () => { const value = Number(localStorage.getItem(SPLIT_KEY)); return value >= 20 && value <= 75 ? value : 40; };
 const saveQa = (folder, qa) => { try { localStorage.setItem(QA_KEY(folder), JSON.stringify({ source: qa.source, passages: qa.passages })); } catch { /* bỏ qua */ } };
 
 async function readyVault() {
@@ -40,7 +43,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   document.querySelector('[data-lesson-builder]')?.remove();
   const folder = lessonFolder(session, lessonIndex, heading.lesson);
   const lessonName = heading.lesson || deck.label;
-  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(folder), times: readTimes(folder), stepStartedAt: 0, docsUrl, qa: readQa(folder), selection: null };
+  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(folder), times: readTimes(folder), stepStartedAt: 0, docsUrl, qa: readQa(folder), selection: null, qaLeft: readSplit() };
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor lesson-builder" role="dialog" aria-modal="true" aria-labelledby="lesson-builder-title" data-lesson-builder><section class="drive-editor-panel lesson-builder-panel"></section></div>`);
   const root = document.body.lastElementChild;
   const panel = root.querySelector('section');
@@ -137,10 +140,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const tabs = QUESTION_SOURCES.map(item => `<button type="button" class="${item.id === source ? 'is-current' : ''}" data-qa-source="${item.id}" aria-pressed="${item.id === source}">${item.label}</button>`).join('');
     const text = lines.length ? lines.map((line, index) => `<p class="lesson-qa-line${line.level ? ` is-h${Math.min(line.level, 4)}` : ''}${used.has(line.key) ? ' is-used' : ''}" style="--indent:${line.indent}" data-qa-line="${index}">${escapeHtml(shownLine(line))}</p>`).join('')
       : `<p class="lesson-empty">Chưa có ${escapeHtml(QUESTION_SOURCES.find(item => item.id === source).label)}. Bấm "Soạn bài" để chạy các bước trước.</p>`;
-    const saved = savedQuestionCount(state.md.cards);
     const work = state.qa.passages.length ? state.qa.passages.map(qaPassage).join('') : `<p class="lesson-empty">Bôi đen cả đoạn ở bên trái rồi bấm "Chọn đoạn →". Đoạn sang đây, anh bôi đen ý chính rồi bấm "Tạo câu hỏi" (thẻ lật mỗi ý một thẻ + trắc nghiệm, số câu đủ phủ hết các ý); không bôi đen thì Claude tự chọn ý lý thuyết quan trọng của cả đoạn.</p>`;
-    return `${saved ? `<p class="lesson-compare">Đã lưu ${saved} câu vào Phòng học từ bước này. Dòng mờ bên trái là đoạn đã đưa qua tạo câu hỏi.</p>` : ''}<div class="lesson-qa">
+    return `<div class="lesson-qa" style="--qa-left:${state.qaLeft}%">
       <section class="lesson-qa-source"><div class="lesson-qa-head"><div class="lesson-qa-tabs" role="group" aria-label="Nguồn">${tabs}</div><button type="button" class="primary-btn" data-qa-pick${state.busy || !lines.length ? ' disabled' : ''}>Chọn đoạn →</button></div><div class="lesson-qa-text" data-qa-lines>${text}</div></section>
+      <div class="lesson-qa-split" data-qa-split role="separator" aria-orientation="vertical" aria-label="Kéo để chỉnh độ rộng hai bên" title="Kéo sang trái/phải để chỉnh độ rộng"></div>
       <section class="lesson-qa-work">${work}</section>
     </div>`;
   };
@@ -151,7 +154,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const shortName = lessonName.replace(/^(?:B\d+|LT\d*|TH\d*|TT\d*|KT\d*|Thi)\b[^:]*:\s*/u, '') || lessonName;
   const draw = () => {
     const id = STAGES[state.stage].id;
-    panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml(lessonName)}"><span class="lesson-headline-kind">Soạn bài</span><span class="lesson-headline-path"><span>${[heading.course, heading.lecturer].filter(Boolean).map(text => `${escapeHtml(text)}/`).join('')}</span><strong>${escapeHtml(shortName)}</strong></span></h2>${flow()}${stageLinks()}${toolbar()}<button type="button" data-lesson-close aria-label="Đóng">×</button></header>
+    // Ba cụm: "Soạn bài: tên bài" · các bước · nút. Cửa sổ hẹp thì cả cụm xuống hàng, không tách lẻ.
+    panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml([heading.course, heading.lecturer, lessonName].filter(Boolean).join(' / '))}"><span class="lesson-headline-kind">Soạn bài:</span> <strong class="lesson-zoom">${escapeHtml(shortName)}</strong></h2>${flow()}<div class="lesson-tools">${stageLinks()}${toolbar()}<button type="button" data-lesson-close aria-label="Đóng">×</button></div></header>
       <div class="lesson-body">${id === 'cards' ? cardStage() : mdStage(id)}</div>
       ${state.busy ? `<p class="lesson-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</p>` : ''}
       ${state.error ? `<p class="anki-form-error" role="alert">${escapeHtml(state.error)}</p>` : ''}`;
@@ -393,6 +397,19 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       return;
     }
     if (target.matches('[data-lesson-extend]')) { work('Đang đọc file từ Obsidian…', () => runNormalize({ extras: [...state.picked] }), { timed: true }); return; }
+  });
+  // Kéo thanh giữa nguồn / soạn câu hỏi để chỉnh độ rộng hai bên.
+  panel.addEventListener('pointerdown', event => {
+    const split = event.target.closest('[data-qa-split]');
+    if (!split) return;
+    event.preventDefault();
+    const grid = split.parentElement;
+    const box = grid.getBoundingClientRect();
+    const move = ev => { state.qaLeft = Math.round(Math.min(75, Math.max(20, ((ev.clientX - box.left) / box.width) * 100))); grid.style.setProperty('--qa-left', `${state.qaLeft}%`); };
+    const stop = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); grid.classList.remove('is-resizing'); try { localStorage.setItem(SPLIT_KEY, String(state.qaLeft)); } catch { /* bỏ qua */ } fitAll(); };
+    grid.classList.add('is-resizing');
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
   });
   panel.addEventListener('input', event => { if (event.target.matches('[data-qa-field]')) { editField(event.target); if (event.target.matches('textarea')) fit(event.target); } });
   panel.addEventListener('change', event => {
