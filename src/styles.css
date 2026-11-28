@@ -1295,9 +1295,11 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-qa-tabs button.is-current { background: var(--white); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
 .lesson-qa-text { position: relative; min-height: 0; overflow: auto; padding-right: 4px; user-select: text; -webkit-user-select: text; }
 /* Nút Tạo câu hỏi hiện ngay dưới vùng bôi đen bên nguồn. */
-.lesson-qa-float { position: absolute; z-index: 3; display: flex; align-items: center; gap: 10px; user-select: none; -webkit-user-select: none; }
+.lesson-qa-float { position: absolute; z-index: 3; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100% - 8px); padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); box-shadow: 0 8px 22px rgba(40,38,30,.16); user-select: none; -webkit-user-select: none; }
 .lesson-qa-float[hidden] { display: none; }
-.lesson-qa-float .primary-btn { min-height: 34px; padding: 0 16px; font-size: 13px; box-shadow: 0 6px 18px rgba(40,38,30,.18); }
+.lesson-qa-line.has-float { margin-bottom: 48px; }
+.lesson-qa-float .primary-btn { flex: none; min-height: 32px; padding: 0 16px; font-size: 13px; white-space: nowrap; }
+.lesson-qa-float .lesson-qa-status { padding: 0 10px 0 0; background: none; overflow: hidden; text-overflow: ellipsis; }
 .lesson-qa-line { margin: 0; padding: 2px 6px 2px calc(6px + var(--indent, 0) * 16px); border-radius: 6px; font-size: 13px; line-height: 1.55; }
 .lesson-qa-line.is-h1, .lesson-qa-line.is-h2 { margin-top: 10px; font-size: 14px; font-weight: 700; }
 .lesson-qa-line.is-h3, .lesson-qa-line.is-h4 { margin-top: 6px; font-weight: 650; }

@@ -54,24 +54,44 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const float = panel.querySelector('[data-qa-float]');
     if (!float) return;
     float.hidden = !state.float;
-    if (state.float) { float.style.top = `${state.float.top}px`; float.style.left = `${state.float.left}px`; }
+    // Chừa chỗ dưới dòng cuối của đoạn cho nút, các dòng sau tự lùi xuống (không bị nút che).
+    panel.querySelectorAll('.lesson-qa-line.has-float').forEach(line => line.classList.remove('has-float'));
+    if (!state.float) return;
+    panel.querySelector(`[data-qa-line="${state.float.line}"]`)?.classList.add('has-float');
+    float.style.top = `${state.float.top}px`;
+    // Không tràn ra ngoài khung nguồn (khi hiện thêm đồng hồ thì nút dài ra).
+    const room = float.parentElement.clientWidth - float.offsetWidth - 4;
+    float.style.left = `${Math.max(0, Math.min(state.float.left, room))}px`;
   };
+  // Kéo chuột bôi đen xong (thả chuột) mới hiện nút, để lúc đang kéo các dòng không bị dịch xuống.
+  let selecting = false;
   const onSelection = () => {
     if (state.busy) return;
+    const current = document.getSelection();
+    if (selecting && current && !current.isCollapsed) return;
     const selection = document.getSelection();
     const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
     const node = range && (range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement);
     const lines = node?.closest('[data-qa-lines]');
     if (!range || selection.isCollapsed || !lines || !selection.toString().trim()) { if (state.float) { state.float = null; state.selection = null; placeFloat(); } return; }
-    state.selection = { source: state.qa.source, lines: [...lines.querySelectorAll('[data-qa-line]')].filter(line => range.intersectsNode(line)).map(line => Number(line.dataset.qaLine)), text: selection.toString().trim() };
+    const touched = [...lines.querySelectorAll('[data-qa-line]')].filter(line => range.intersectsNode(line));
+    state.selection = { source: state.qa.source, lines: touched.map(line => Number(line.dataset.qaLine)), text: selection.toString().trim() };
+    // Nút nằm ngay dưới dòng cuối của đoạn được chọn (không đè lên chữ của đoạn).
     const box = lines.getBoundingClientRect(), rect = range.getBoundingClientRect();
-    state.float = { top: Math.round(rect.bottom - box.top + lines.scrollTop + 6), left: Math.round(Math.max(0, Math.min(rect.left - box.left, box.width - 140))) };
+    const bottom = touched.length ? touched[touched.length - 1].getBoundingClientRect().bottom : rect.bottom;
+    state.float = { top: Math.round(bottom - box.top + lines.scrollTop + 4), left: Math.round(Math.max(0, rect.left - box.left)), line: touched.length ? Number(touched[touched.length - 1].dataset.qaLine) : -1 };
     placeFloat();
   };
+  const onDown = event => { if (event.target.closest?.('[data-qa-lines]') && !event.target.closest('[data-qa-float]')) selecting = true; };
+  const onUp = () => { if (selecting) { selecting = false; onSelection(); } };
   document.addEventListener('selectionchange', onSelection);
+  document.addEventListener('mousedown', onDown);
+  document.addEventListener('mouseup', onUp);
   const close = async () => {
     if (state.busy && !(await askConfirm('Đang chạy. Đóng luôn?', { ok: 'Đóng' }))) return;
     document.removeEventListener('selectionchange', onSelection);
+    document.removeEventListener('mousedown', onDown);
+    document.removeEventListener('mouseup', onUp);
     root.remove();
     if (!document.querySelector('.drive-editor')) document.body.classList.remove('modal-open');
   };
@@ -164,6 +184,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       ${state.busy && !state.qaRunning ? `<p class="lesson-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</p>` : ''}
       ${state.error ? `<p class="anki-form-error" role="alert">${escapeHtml(state.error)}</p>` : ''}`;
     fitAll();
+    placeFloat();
     // Vẽ lại không làm nhảy vị trí đang cuộn của hai bên.
     const work = panel.querySelector('.lesson-qa-work'); if (work) work.scrollTop = scroll.work;
     const source = panel.querySelector('.lesson-qa-text'); if (source) source.scrollTop = scroll.source;
@@ -309,7 +330,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     document.getSelection()?.removeAllRanges();
     const model = readModel('cards');
     state.qaRunning = passage.id; // dòng "đang tạo câu hỏi… · 00:09" hiện ngay cạnh nút
-    await work(`Claude (${modelFor(model).label}) đang tạo câu hỏi…`, async () => {
+    await work('Đang tạo…', async () => { // tên model đã hiện ở hàng trên
       const info = { semester: semesterFolder(session.semester), course: heading.course, lecturer: heading.lecturer, lesson: lessonName };
       const raw = await lessonClaude(questionsPrompt({ info, passage: passage.lines.join('\n'), focus }), model);
       let items;
