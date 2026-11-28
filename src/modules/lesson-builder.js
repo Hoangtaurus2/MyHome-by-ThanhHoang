@@ -1,17 +1,25 @@
 // Soạn bài (Admin, app Mac): slide → md → md chuẩn hoá → thẻ lật. Ba chặng, dừng cho anh duyệt sau mỗi chặng.
 // Không phụ thuộc Firebase/Tauri để kiểm thử được.
-import { newId, normalizeCard, validateCard } from './anki-cards.js';
+import { MCQ_CHOICES, newId, normalizeCard, validateCard } from './anki-cards.js';
+import { aidDocId, cardHash } from './card-guide.js';
+import { cardLanguage } from './card-tools.js';
 import { lessonLines, periodCount } from './library-link.js';
 import { safeName, sessionNotePath } from './obsidian-vault.js';
 
-// Bốn bước nối thành một chuỗi: Nội dung → Chuẩn hoá → Dàn ý → Flashcard. Mỗi bước là một file md trong Obsidian
+// Bốn bước nối thành một chuỗi: Nội dung → Chuẩn hoá → Dàn ý → Bộ câu hỏi. Mỗi bước là một file md trong Obsidian
 // (số đầu tên file theo đúng thứ tự bước) và một Google Docs riêng để xem online. "old" là tên file trước 0.5.96, app tự đổi tên.
+// Bộ câu hỏi (0.6.3) thay bước Flashcard soạn cả bài: anh chọn từng đoạn, bôi đen ý chính rồi mới tạo câu hỏi.
+// File "4. Flashcard" cũ giữ nguyên (khung sửa bộ thẻ vẫn đồng bộ được với nó), không đổi tên sang file mới.
 export const STAGES = [
   { id: 'extract', label: 'Nội dung', file: '1. Nội dung.md', old: '1. File → md.md' },
   { id: 'normalize', label: 'Chuẩn hoá', file: '2. Chuẩn hoá.md', old: '2. Chuẩn hoá md.md' },
   { id: 'outline', label: 'Dàn ý', file: '3. Dàn ý.md', old: '4. Dàn ý & tổng kết.md' },
-  { id: 'cards', label: 'Flashcard', file: '4. Flashcard.md', old: '3. Md → Anki.md' }
+  { id: 'cards', label: 'Bộ câu hỏi', file: '4. Bộ câu hỏi.md', old: '' }
 ];
+export const FLASHCARD_FILE = '4. Flashcard.md';
+const FLASHCARD_OLD = '3. Md → Anki.md';
+// Nút Soạn bài chỉ chạy tới Dàn ý; Bộ câu hỏi anh tự làm từng đoạn.
+export const AUTO_STAGES = STAGES.filter(stage => stage.id !== 'cards');
 export const stageIndex = id => STAGES.findIndex(stage => stage.id === id);
 // Model Claude cho bước 2, 3, 4 (bước 1 chạy DataLab). App chỉ nhận đúng các id này.
 export const MODELS = [
@@ -117,12 +125,15 @@ export function cardsFromMarkdown(markdown) {
     .map(card => normalizeCard({ id: newId(), type: 'flip', ...card }));
 }
 export const stageFile = (folder, stageId) => `${folder}/${STAGES.find(stage => stage.id === stageId).file}`;
-export const oldStageFile = (folder, stageId) => `${folder}/${STAGES.find(stage => stage.id === stageId).old}`;
+export const oldStageFile = (folder, stageId) => { const old = STAGES.find(stage => stage.id === stageId).old; return old ? `${folder}/${old}` : ''; };
+export const flashcardFile = folder => `${folder}/${FLASHCARD_FILE}`;
+export const oldFlashcardFile = folder => `${folder}/${FLASHCARD_OLD}`;
 // Link [[…/2. Chuẩn hoá md#…]] trong file cũ → tên file mới (đổi tên file ngoài Obsidian thì Obsidian không tự sửa link).
 export function renameStageLinks(text) {
   return String(text || '').replace(/\[\[([^\]]*)\]\]/g, (whole, inside) => {
     let next = inside;
-    for (const stage of STAGES) {
+    for (const { old, file } of [...STAGES.filter(stage => stage.old), { old: FLASHCARD_OLD, file: FLASHCARD_FILE }]) {
+      const stage = { old, file };
       const from = stage.old.replace(/\.md$/, ''), to = stage.file.replace(/\.md$/, '');
       next = next.replace(new RegExp(`(^|/)${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[#|])`), `$1${to}`);
     }
@@ -143,8 +154,7 @@ export function deckFile(deckId, storage = globalThis.localStorage) {
   let file = '';
   try { file = storage.getItem(DECK_FILE_KEY(deckId)) || ''; } catch { return ''; }
   // Máy còn nhớ tên file cũ (trước 0.5.96) thì đổi sang tên mới.
-  const cards = STAGES.find(stage => stage.id === 'cards');
-  return file.endsWith(`/${cards.old}`) ? `${file.slice(0, -cards.old.length)}${cards.file}` : file;
+  return file.endsWith(`/${FLASHCARD_OLD}`) ? `${file.slice(0, -FLASHCARD_OLD.length)}${FLASHCARD_FILE}` : file;
 }
 // Lấy thẻ từ Obsidian: thay các thẻ lật, giữ nguyên thẻ trắc nghiệm / che ảnh (Obsidian chỉ chứa thẻ lật).
 export const mergeFlipCards = (current, fromVault) => [...fromVault, ...(current || []).filter(card => card.type !== 'flip')];
@@ -395,4 +405,129 @@ export function parseCards(text) {
     .filter(card => !validateCard(card));
   if (!cards.length) throw new Error('Không có thẻ hợp lệ nào.');
   return cards;
+}
+
+// ---- Bộ câu hỏi (0.6.3): chọn đoạn → bôi đen ý chính → Claude tạo 2 thẻ lật + 2 trắc nghiệm, anh sửa rồi Lưu vào Phòng học ----
+// Nguồn (bên trái) là Dàn ý hoặc Chuẩn hoá, hiện từng dòng. Anh bôi đen một vùng: các dòng chạm vào vùng đó là "đoạn" chuyển sang bên phải.
+export const QUESTION_SOURCES = [{ id: 'outline', label: 'Dàn ý' }, { id: 'normalize', label: 'Chuẩn hoá' }];
+const lineText = line => String(line)
+  .replace(/<!--[\s\S]*?-->/g, '')
+  .replace(/\s*<span[^>]*>[\s\S]*?<\/span>/g, '')
+  .replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, target, label) => label || target.split('/').pop().replace(/#/g, ' › '))
+  .replace(/\s+$/, '');
+// Mã của một dòng (theo chữ, bỏ dấu md) để biết dòng nào đã chuyển sang phần tạo câu hỏi, kể cả khi file được đọc lại.
+export function lineKey(text) {
+  const clean = String(text || '').normalize('NFC').replace(/[*_`#>=~]/g, '').replace(/^\s*(?:[-+]|\d+[.)])\s+/, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < clean.length; index += 1) { hash ^= clean.charCodeAt(index); hash = Math.imul(hash, 0x01000193) >>> 0; }
+  return `k${hash.toString(16).padStart(8, '0')}`;
+}
+// Các dòng hiển thị của nguồn: bỏ dòng trống, ghi chú ẩn, mục Cần lưu tâm (không có kiến thức để hỏi).
+export function sourceLines(markdown) {
+  const out = [];
+  let skip = false;
+  for (const raw of String(markdown || '').replace(/<!--[\s\S]*?-->/g, '').replace(/\r/g, '').split('\n')) {
+    const text = lineText(raw);
+    if (!text.trim() || /^- Thời gian soạn:/.test(text.trim())) continue;
+    const heading = text.match(/^(#{1,6})\s+(.*)$/);
+    if (heading) skip = new RegExp(`^${NOTICE_HEADING}$`, 'i').test(heading[2].trim());
+    if (skip) continue;
+    const indent = (text.match(/^\s*/)[0].replace(/\t/g, '  ').length / 2) | 0;
+    out.push({ text: text.trim(), level: heading ? heading[1].length : 0, indent: Math.min(indent, 4), key: lineKey(text) });
+  }
+  return out;
+}
+// Chữ của dòng để hiện ra (bỏ dấu tiêu đề, giữ gạch đầu dòng).
+export const shownLine = line => line.text.replace(/^#{1,6}\s+/, '').replace(/\*\*(.+?)\*\*/g, '$1');
+
+export function questionsPrompt({ info = {}, passage = '', focus = '' }) {
+  const facts = [['Học kì', info.semester], ['Học phần', info.course], ['Giảng viên', info.lecturer], ['Bài', info.lesson]].filter(([, value]) => String(value || '').trim()).map(([key, value]) => `- ${key}: ${value}`).join('\n');
+  return `Tạo bộ câu hỏi ôn tập lý thuyết cho MyHome từ một đoạn bài học.
+
+Thông tin bài:
+${facts}
+
+Đoạn bài học anh đã chọn:
+<doan>
+${String(passage).trim()}
+</doan>
+
+Ý chính anh bôi đen (câu hỏi phải xoáy vào ý này; phần còn lại của đoạn chỉ để hiểu ngữ cảnh):
+<y-chinh>
+${String(focus || passage).trim()}
+</y-chinh>
+
+Yêu cầu:
+- Đúng 4 câu theo thứ tự: 2 thẻ lật rồi 2 trắc nghiệm 4 lựa chọn. Mục đích là học lý thuyết.
+- Đi từ tổng quát đến chi tiết: câu đầu hỏi khung chung của ý chính, các câu sau hỏi chi tiết. Không hỏi trùng ý giữa các câu.
+- Bám sát đoạn, không thêm kiến thức ngoài bài. Viết "neuron", không viết "nơron".
+- Câu hỏi phải rõ ràng: KHÔNG dùng dạng chung chung "X là gì?". Ghi tên khái niệm rồi nêu khung các ý cần nhớ, khớp đúng câu trả lời (ví dụ "Điện thế nghỉ: định nghĩa, giá trị?", "Hệ thần kinh: cấu tạo từ gì, sắp xếp ra sao, vai trò?").
+- Thẻ lật: mặt trước ngắn, không kèm tiếng Anh; mặt sau chỉ có kiến thức, mỗi ý một dòng "- …", viết hoa chữ đầu mỗi ý.
+- Trắc nghiệm: 1 đáp án đúng và 3 phương án nhiễu hợp lý (cùng dạng, độ dài tương đương, lấy từ khái niệm gần trong bài); không dùng "Tất cả đều đúng/sai". explanation: 1–2 câu vì sao đáp án đúng.
+- hints (chỉ trắc nghiệm): mỗi phương án một gợi ý rất ngắn (tối đa khoảng 12 chữ) mô tả phương án thuộc khái niệm/nhóm nào, đúng thứ tự phương án. TUYỆT ĐỐI không cho biết phương án nào đúng hay sai, không dùng các chữ "đúng", "sai", "hợp lý", "phù hợp", "loại".
+- guide: hướng dẫn soạn sẵn cho người học coi như chưa biết gì, tiếng Việt, câu ngắn, thuật ngữ lần đầu thì giải nghĩa trong ngoặc. Các mục, mỗi mục một dòng tiêu đề in đậm, ý con dùng "- ": **1. Đề hỏi gì?** **2. Kiến thức cần biết** **3. Dấu hiệu trong đề** **4. Cách làm từng bước** **5. Đáp án và vì sao** **6. Mẹo nhớ**. Nhắc tới phương án thì ghi nội dung phương án trong ngoặc kép, không dùng chữ A, B, C (thứ tự bị xáo khi học). Khoảng 150–300 chữ, không dùng bảng, không dùng dấu #.
+
+Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
+{"cards":[{"type":"flip","front":"…","back":"- …\\n- …","guide":"…"},{"type":"mcq","question":"…","choices":["…","…","…","…"],"correct":0,"explanation":"…","hints":["…","…","…","…"],"guide":"…"}]}`;
+}
+
+// Đọc câu hỏi Claude trả về → [{ card, aid: { guide, hints } }] (thẻ không hợp lệ thì bỏ).
+export function parseQuestions(text) {
+  const raw = stripFence(text);
+  const start = raw.indexOf('{'), end = raw.lastIndexOf('}');
+  let data;
+  try { data = JSON.parse(raw.slice(start, end + 1)); } catch { throw new Error('Không đọc được câu hỏi trong kết quả của Claude.'); }
+  const items = Array.isArray(data?.cards) ? data.cards : Array.isArray(data) ? data : [];
+  const out = [];
+  for (const item of items) {
+    const guide = String(item?.guide || '').trim().slice(0, 12000);
+    if (item?.type === 'mcq') {
+      const choices = (Array.isArray(item.choices) ? item.choices : []).map(choice => String(choice ?? '').trim()).slice(0, MCQ_CHOICES - 1);
+      const card = normalizeCard({ id: newId(), type: 'mcq', question: String(item.question || '').trim(), choices, correct: Number(item.correct) || 0, explanation: String(item.explanation || '').trim() });
+      const hints = choices.map((_, index) => String(item.hints?.[index] ?? '').trim().slice(0, 80));
+      if (!validateCard(card)) out.push({ card, aid: { guide, hints } });
+    } else {
+      const card = normalizeCard({ id: newId(), type: 'flip', front: String(item?.front || '').trim(), back: String(item?.back || '').trim() });
+      if (!validateCard(card)) out.push({ card, aid: { guide, hints: [] } });
+    }
+  }
+  if (!out.length) throw new Error('Claude không trả về câu hỏi hợp lệ nào.');
+  return out;
+}
+// Claude hay để đáp án ở A: xáo các lựa chọn (gợi ý đi theo lựa chọn) để lần đầu học không đoán được.
+export function shuffleChoices({ card, aid }, random = Math.random) {
+  if (card.type !== 'mcq') return { card, aid };
+  const filled = card.choices.map((_, index) => index).filter(index => card.choices[index]);
+  const order = [...filled];
+  for (let at = order.length - 1; at > 0; at -= 1) { const pick = Math.floor(random() * (at + 1)); [order[at], order[pick]] = [order[pick], order[at]]; }
+  const choices = Array.from({ length: MCQ_CHOICES }, (_, index) => (index < order.length ? card.choices[order[index]] : ''));
+  const hints = order.map(index => aid.hints?.[filled.indexOf(index)] || '');
+  return { card: { ...card, choices, correct: order.indexOf(card.correct) }, aid: { ...aid, hints } };
+}
+// Bản làm sẵn Dịch + Hướng dẫn của thẻ (cardAids): giống bản Gemini làm, mã nội dung tính theo thẻ lúc lưu (sau khi anh sửa).
+// Chỉ thẻ tiếng Việt (bản dịch chỉ cần cho thẻ tiếng Anh). Không có hướng dẫn thì không ghi.
+export function questionAid({ deckId, card, aid, uid, model }) {
+  const guide = String(aid?.guide || '').trim();
+  if (!guide || card.type === 'occlusion' || cardLanguage(card) !== 'vi') return null;
+  const hints = card.type === 'mcq' ? card.choices.map((choice, index) => (choice ? String(aid.hints?.[index] || '').trim() : null)).filter(hint => hint !== null) : [];
+  return { id: aidDocId(deckId, card.id), data: { deckId, cardId: card.id, reverse: false, hash: cardHash(card), lang: 'vi', kind: card.type, translations: [], hints, guide, model: String(model || 'claude'), by: uid } };
+}
+
+// File "4. Bộ câu hỏi": dòng đầu ghi mã các dòng nguồn đã lưu câu hỏi (để mờ đi), sau đó mỗi lần Lưu thêm một mục.
+const USED = /^<!-- myhome-used: ([^>]*) -->\n?/;
+export const usedKeys = markdown => new Set((String(markdown || '').match(USED)?.[1] || '').split(/[\s,]+/).filter(key => /^k[0-9a-f]{8}$/.test(key)));
+export const savedQuestionCount = markdown => (String(markdown || '').match(/^### /gm) || []).length;
+const oneLine = value => String(value || '').replace(/\s*\n\s*/g, ' ').trim();
+export function questionsSection({ passage, focus, cards }) {
+  const body = cards.map(card => card.type === 'mcq'
+    ? `### Trắc nghiệm: ${oneLine(card.question)}\n${card.choices.map((choice, index) => (choice ? `- ${choice}${index === card.correct ? ' ✓' : ''}` : '')).filter(Boolean).join('\n')}${card.explanation ? `\n\nGiải thích: ${card.explanation}` : ''}`
+    : `### Thẻ lật: ${oneLine(card.front)}\n${card.back}`).join('\n\n');
+  const quote = String(passage).trim().split('\n').map(line => `> ${line}`).join('\n');
+  return `## ${oneLine(focus || passage).slice(0, 80)}\n\n${quote}\n\n${focus ? `Ý chính: ${oneLine(focus)}\n\n` : ''}${body}\n`;
+}
+export function addQuestionsSection(markdown, keys, section) {
+  const used = usedKeys(markdown);
+  for (const key of keys) used.add(key);
+  const rest = String(markdown || '').replace(USED, '').trim();
+  return `<!-- myhome-used: ${[...used].join(' ')} -->\n\n${rest ? `${rest}\n\n` : ''}${section}`;
 }

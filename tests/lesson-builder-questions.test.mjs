@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import { AUTO_STAGES, STAGES, addQuestionsSection, deckFile, flashcardFile, lineKey, oldFlashcardFile, parseQuestions, questionAid, questionsPrompt, questionsSection, renameStageLinks, savedQuestionCount, shownLine, shuffleChoices, sourceLines, usedKeys } from '../src/modules/lesson-builder.js';
+import { cardHash } from '../src/modules/card-guide.js';
+import { validateCard } from '../src/modules/anki-cards.js';
+
+// Bước 4 đổi tên; nút Soạn bài chỉ chạy tới Dàn ý.
+assert.equal(STAGES[3].label, 'Bộ câu hỏi');
+assert.deepEqual(AUTO_STAGES.map(stage => stage.id), ['extract', 'normalize', 'outline']);
+// File Flashcard cũ vẫn là file đồng bộ của khung sửa bộ thẻ.
+assert.equal(flashcardFile('K/Bài'), 'K/Bài/4. Flashcard.md');
+assert.equal(oldFlashcardFile('K/Bài'), 'K/Bài/3. Md → Anki.md');
+const store = new Map([['myhome-deck-obsidian:d1', 'K/Bài/3. Md → Anki.md']]);
+assert.equal(deckFile('d1', { getItem: key => store.get(key) }), 'K/Bài/4. Flashcard.md');
+assert.equal(renameStageLinks('[[K/3. Md → Anki|x]]'), '[[K/4. Flashcard|x]]');
+
+// Nguồn: từng dòng, bỏ dòng trống, ghi chú ẩn, thời gian soạn, link Obsidian, (Slide …) và mục Cần lưu tâm.
+const md = `# Bài\n- Thời gian soạn: 10:00 28.11.2026\n<!-- ẩn -->\n## I. Đại cương <span class="s">(Slide 2)</span>\n- **[[K/2. Chuẩn hoá#I. A|Neuron]]**: tế bào\n  - Sợi trục\n\n## Cần lưu tâm\n- [ ] Hỏi thầy\n## II. Synapse\n- Khe`;
+const lines = sourceLines(md);
+assert.deepEqual(lines.map(line => line.text), ['# Bài', '## I. Đại cương', '- **Neuron**: tế bào', '- Sợi trục', '## II. Synapse', '- Khe']);
+assert.deepEqual(lines.map(line => line.level), [1, 2, 0, 0, 2, 0]);
+assert.equal(lines[3].indent, 1);
+assert.equal(shownLine(lines[1]), 'I. Đại cương');
+assert.equal(shownLine(lines[2]), '- Neuron: tế bào');
+// Mã dòng không phụ thuộc dấu md và khoảng trắng.
+assert.equal(lineKey('- **Neuron**: tế bào'), lineKey('Neuron:  tế bào'));
+assert.notEqual(lineKey('Neuron'), lineKey('Synapse'));
+assert.match(lineKey('x'), /^k[0-9a-f]{8}$/);
+
+// Lời nhắc: đoạn, ý chính, 2 thẻ lật + 2 trắc nghiệm, quy tắc câu hỏi rõ ràng, kèm hướng dẫn.
+const prompt = questionsPrompt({ info: { course: 'KHTK', lesson: 'B1' }, passage: '- Sợi trục: dẫn xung', focus: 'dẫn xung' });
+assert.match(prompt, /- Học phần: KHTK\n- Bài: B1/);
+assert.match(prompt, /<doan>\n- Sợi trục: dẫn xung\n<\/doan>/);
+assert.match(prompt, /<y-chinh>\ndẫn xung\n<\/y-chinh>/);
+assert.match(prompt, /2 thẻ lật rồi 2 trắc nghiệm 4 lựa chọn/);
+assert.match(prompt, /KHÔNG dùng dạng chung chung "X là gì\?"/);
+assert.match(prompt, /tổng quát đến chi tiết/);
+assert.match(prompt, /guide/);
+
+// Đọc kết quả Claude (có bọc ``` vẫn đọc), bỏ thẻ không hợp lệ.
+const raw = '```json\n' + JSON.stringify({ cards: [
+  { type: 'flip', front: 'Sợi trục: chức năng?', back: '- Dẫn xung đi', guide: '**1. Đề hỏi gì?** a' },
+  { type: 'flip', front: '', back: 'x', guide: 'g' },
+  { type: 'mcq', question: 'Phần nào dẫn xung đi?', choices: ['Sợi trục', 'Sợi nhánh', 'Thể Nissl', 'Thân'], correct: 0, explanation: 'Vì…', hints: ['h0', 'h1', 'h2', 'h3'], guide: 'g2' }
+] }) + '\n```';
+const items = parseQuestions(raw);
+assert.equal(items.length, 2);
+assert.equal(items[0].card.type, 'flip');
+assert.equal(items[0].aid.guide, '**1. Đề hỏi gì?** a');
+assert.equal(items[1].card.type, 'mcq');
+assert.deepEqual(items[1].card.choices, ['Sợi trục', 'Sợi nhánh', 'Thể Nissl', 'Thân', '']);
+assert.throws(() => parseQuestions('không có json'), /Không đọc được/);
+assert.throws(() => parseQuestions('{"cards":[]}'), /không trả về câu hỏi hợp lệ/);
+
+// Xáo lựa chọn: đáp án và gợi ý đi theo lựa chọn.
+const reversed = shuffleChoices(items[1], () => 0); // Fisher–Yates với random 0 → [1,2,3,0]
+assert.equal(reversed.card.choices[reversed.card.correct], 'Sợi trục');
+assert.equal(reversed.aid.hints[reversed.card.choices.indexOf('Thể Nissl')], 'h2');
+assert.equal(validateCard(reversed.card), '');
+assert.equal(shuffleChoices(items[0]).card, items[0].card);
+
+// Bản làm sẵn: mã nội dung theo thẻ lúc lưu, gợi ý theo lựa chọn có chữ.
+const aid = questionAid({ deckId: 'c__l__s', card: reversed.card, aid: reversed.aid, uid: 'u1', model: 'claude-sonnet-5-5' });
+assert.equal(aid.id, `c__l__s__${reversed.card.id}`);
+assert.equal(aid.data.hash, cardHash(reversed.card));
+assert.equal(aid.data.hints.length, 4);
+assert.deepEqual(aid.data.translations, []);
+assert.equal(aid.data.lang, 'vi');
+assert.equal(questionAid({ deckId: 'd', card: items[0].card, aid: { guide: '' }, uid: 'u' }), null);
+assert.equal(questionAid({ deckId: 'd', card: { ...items[0].card, front: 'Axon function?', back: 'Carries signals' }, aid: { guide: 'x' }, uid: 'u' }), null);
+
+// File "4. Bộ câu hỏi": ghi mã dòng đã dùng ở đầu, mỗi lần Lưu thêm một mục; đếm số câu.
+const section = questionsSection({ passage: '- Sợi trục: dẫn xung', focus: 'dẫn xung', cards: [items[0].card, reversed.card] });
+assert.match(section, /^## dẫn xung\n\n> - Sợi trục: dẫn xung\n\nÝ chính: dẫn xung\n\n### Thẻ lật: Sợi trục: chức năng\?\n- Dẫn xung đi\n\n### Trắc nghiệm: Phần nào dẫn xung đi\?/);
+assert.match(section, /- Sợi trục ✓/);
+let file = addQuestionsSection('', ['k00000001'], section);
+file = addQuestionsSection(file, ['k00000002', 'k00000001'], section);
+assert.deepEqual([...usedKeys(file)], ['k00000001', 'k00000002']);
+assert.equal(savedQuestionCount(file), 4);
+assert.equal((file.match(/myhome-used/g) || []).length, 1);
+assert.equal(usedKeys('').size, 0);
+console.log('lesson-builder-questions ok');

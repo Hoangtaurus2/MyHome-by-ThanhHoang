@@ -485,10 +485,23 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Bản làm sẵn Dịch + Hướng dẫn của từng thẻ (Gemini, id = deckId__cardId[__r]). Chỉ hàm cardGuide ghi; tài khoản đang hoạt động đọc được.
+    // Bản làm sẵn Dịch + Hướng dẫn của từng thẻ (id = deckId__cardId[__r]). Hàm cardGuide (Gemini) ghi; Admin ghi bản Claude soạn
+    // cùng câu hỏi ở Soạn bài › Bộ câu hỏi (0.6.3). Tài khoản đang hoạt động đọc được.
+    function validCardAid(data, aidId) {
+      return data.keys().hasOnly(['deckId', 'cardId', 'reverse', 'hash', 'lang', 'kind', 'translations', 'hints', 'guide', 'model', 'by', 'updatedAt'])
+        && data.deckId is string && data.cardId is string && aidId == data.deckId + '__' + data.cardId
+        && data.reverse == false && data.hash is string && data.hash.size() <= 20
+        && data.lang in ['vi', 'en'] && data.kind in ['flip', 'mcq']
+        && data.translations is list && data.translations.size() <= 120
+        && data.hints is list && data.hints.size() <= 5
+        && data.guide is string && data.guide.size() > 0 && data.guide.size() <= 12000
+        && data.model is string && data.model.size() <= 80
+        && data.by == request.auth.uid && data.updatedAt == request.time;
+    }
     match /cardAids/{aidId} {
       allow get, list: if isActive();
-      allow write: if false;
+      allow create, update: if isAdmin() && validCardAid(request.resource.data, aidId);
+      allow delete: if false;
     }
 
     // Quà (users/{uid}/gifts/current): Admin đọc gộp mọi tài khoản để hiện cạnh tên trong Quản trị.

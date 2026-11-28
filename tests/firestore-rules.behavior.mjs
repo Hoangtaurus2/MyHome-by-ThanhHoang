@@ -305,6 +305,17 @@ try {
   await assertSucceeds(updateDoc(doc(auth('admin-1'), 'users/google-1'), { role: 'member', status: 'suspended', titleCode: 'class_leader', title: 'Ban cán sự', updatedAt: serverTimestamp() }));
   await assertFails(updateDoc(doc(auth('admin-1'), 'users/google-1'), { isManaged: true }));
   await assertFails(updateDoc(doc(auth('mod-1'), 'users/google-1'), { title: 'Giảng viên' }));
+  // Bản làm sẵn Dịch + Hướng dẫn (cardAids): mọi tài khoản đang hoạt động đọc; chỉ Admin ghi bản Claude soạn ở Bộ câu hỏi, đúng dạng.
+  const aid = (by = 'admin-1') => ({ deckId: 'c__l__s', cardId: 'card9', reverse: false, hash: 'h12345678', lang: 'vi', kind: 'mcq', translations: [], hints: ['a', 'b', 'c', 'd'], guide: '**1. Đề hỏi gì?**', model: 'claude-sonnet-5-5', by, updatedAt: serverTimestamp() });
+  await assertSucceeds(setDoc(doc(auth('admin-1'), 'cardAids/c__l__s__card9'), aid()));
+  await assertSucceeds(getDoc(doc(auth('member-1'), 'cardAids/c__l__s__card9')));
+  await assertFails(setDoc(doc(auth('mod-1'), 'cardAids/c__l__s__card9'), aid('mod-1')));
+  await assertFails(setDoc(doc(auth('member-1'), 'cardAids/c__l__s__card9'), aid('member-1')));
+  await assertFails(setDoc(doc(auth('admin-1'), 'cardAids/khac__card9'), aid()));
+  await assertFails(setDoc(doc(auth('admin-1'), 'cardAids/c__l__s__card9'), aid('someone-else')));
+  await assertFails(setDoc(doc(auth('admin-1'), 'cardAids/c__l__s__card9'), { ...aid(), guide: '' }));
+  await assertFails(setDoc(doc(auth('admin-1'), 'cardAids/c__l__s__card9'), { ...aid(), extra: 1 }));
+  await assertFails(deleteDoc(doc(auth('admin-1'), 'cardAids/c__l__s__card9')));
   console.log('PASS Firestore Rules behavior matrix');
 } finally {
   await env.cleanup();

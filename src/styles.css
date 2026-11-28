@@ -1285,6 +1285,41 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lecturer-session-text[data-title-edit]:hover { background: #f4f5ef; }
 .session-resource.is-obsidian:disabled { opacity: .6; cursor: progress; }
 .lesson-heading-links { display: flex; gap: 8px; margin: 8px 0 0; }
+/* Soạn bài › Bộ câu hỏi (0.6.3): trái là nguồn (Dàn ý / Chuẩn hoá), phải là các đoạn đã chọn và câu hỏi đang sửa. */
+.lesson-builder-panel.is-questions { width: min(1280px, 97vw); }
+.lesson-qa { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 14px; align-items: start; min-height: 0; }
+.lesson-qa > section { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); }
+.lesson-qa-source { position: sticky; top: 0; max-height: 70vh; }
+.lesson-qa-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.lesson-qa-head .primary-btn, .lesson-qa-actions .primary-btn, .lesson-qa-actions .outline-btn { min-height: 38px; }
+.lesson-qa-tabs { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--paper-2); }
+.lesson-qa-tabs button { padding: 6px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 650; cursor: pointer; }
+.lesson-qa-tabs button.is-current { background: var(--white); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.lesson-qa-text { min-height: 0; overflow: auto; padding-right: 4px; user-select: text; -webkit-user-select: text; }
+.lesson-qa-line { margin: 0; padding: 2px 6px 2px calc(6px + var(--indent, 0) * 16px); border-radius: 6px; font-size: 13px; line-height: 1.55; }
+.lesson-qa-line.is-h1, .lesson-qa-line.is-h2 { margin-top: 10px; font-size: 14px; font-weight: 700; }
+.lesson-qa-line.is-h3, .lesson-qa-line.is-h4 { margin-top: 6px; font-weight: 650; }
+.lesson-qa-line.is-used { opacity: .38; }
+.lesson-qa-work { min-height: 0; }
+.lesson-qa-passage { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
+.lesson-qa-passage-text { padding: 8px 10px; border-radius: 10px; background: var(--paper); font-size: 13px; line-height: 1.55; user-select: text; -webkit-user-select: text; }
+.lesson-qa-passage-text p { margin: 0; }
+.lesson-qa-focus { margin: 0; padding: 6px 10px; border-left: 3px solid var(--gold); border-radius: 0 8px 8px 0; background: #fbf1d6; font-size: 13px; }
+.lesson-qa-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lesson-qa-actions [data-qa-save] { margin-left: auto; }
+.lesson-qa-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.lesson-qa-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); }
+.lesson-qa-card-head { display: flex; justify-content: space-between; align-items: center; }
+.lesson-qa-kind { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.lesson-qa-kind.is-flip { color: #3f7a3a; background: #e9f0e4; }
+.lesson-qa-kind.is-mcq { color: #9a7413; background: #fbf1d6; }
+.lesson-qa-card label, .lesson-qa-choices { display: grid; gap: 3px; color: var(--muted); font-size: 11px; font-weight: 650; }
+.lesson-qa-card textarea, .lesson-qa-card input[type=text] { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 400; resize: vertical; }
+.lesson-qa-card label.lesson-qa-choice { display: flex; align-items: center; gap: 6px; }
+.lesson-qa-choice input[type=radio] { accent-color: var(--sage); }
+.lesson-qa-guide summary { color: var(--terracotta); font-size: 12px; cursor: pointer; }
+.lesson-qa-guide textarea { margin-top: 4px; }
+@media (max-width: 900px) { .lesson-qa, .lesson-qa-cards { grid-template-columns: 1fr; } .lesson-qa-source { position: static; } }
 
 /* Lượt đọc Firebase */
 .app-header nav .read-meter { padding: 0 10px 0 2px; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }

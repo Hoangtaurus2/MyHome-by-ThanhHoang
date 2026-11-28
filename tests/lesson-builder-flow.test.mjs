@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import { CARD_BATCH, STAGE_MODELS, cardBatches, cardsBatchPrompt, docHtml, flashcardMarkdown, flashcardProgress, lessonDocKey, lessonSections, oldStageFile, parseBatchCards, renameStageLinks, stageDocKey, stageDocName, stageFile, stageModel } from '../src/modules/lesson-builder.js';
 
 // Tên file cũ → mới (app tự đổi khi mở lại Soạn bài).
-assert.equal(oldStageFile('K/Bài', 'cards'), 'K/Bài/3. Md → Anki.md');
-assert.equal(stageFile('K/Bài', 'cards'), 'K/Bài/4. Flashcard.md');
+// Bước 4 là Bộ câu hỏi (file mới); file "4. Flashcard" cũ giữ nguyên, không đổi tên sang file mới.
+assert.equal(oldStageFile('K/Bài', 'cards'), '');
+assert.equal(stageFile('K/Bài', 'cards'), 'K/Bài/4. Bộ câu hỏi.md');
 assert.equal(oldStageFile('K/Bài', 'outline'), 'K/Bài/4. Dàn ý & tổng kết.md');
 assert.equal(renameStageLinks('- **[[K/Bài/2. Chuẩn hoá md#I. A|A]]** và [[2. Chuẩn hoá md]] [[K/1. File → md|x]]'), '- **[[K/Bài/2. Chuẩn hoá#I. A|A]]** và [[2. Chuẩn hoá]] [[K/1. Nội dung|x]]');
 assert.equal(renameStageLinks('[[Ghi chú 2. Chuẩn hoá md khác]]'), '[[Ghi chú 2. Chuẩn hoá md khác]]');

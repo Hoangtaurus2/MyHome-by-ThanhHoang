@@ -9,7 +9,7 @@
 //   ankiDeckHistory/{deckId}__v{n}      — bản bộ thẻ trước mỗi lần sửa (chỉ thêm, không sửa/xoá), Admin xem và khôi phục
 //   ankiPreviews/{deckId}               — 300 câu đầu của bộ thẻ đã đăng cho Guest học thử (ghi cùng lúc với bộ thẻ)
 // Bộ thẻ và ảnh được nhớ trên máy (anki-cache.js): chỉ tải lại khi Admin/Mod sửa.
-import { FieldPath, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, increment, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from './firestore-metered.js';
+import { FieldPath, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, increment, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from './firestore-metered.js';
 import { listenDoc, listenQuery, sharedSnapshot } from './live-listeners.js';
 import { db, firebaseProjectId } from '../firebase.js';
 import { cacheGet, cacheSet } from './anki-cache.js';
@@ -167,6 +167,14 @@ export async function saveDeck(deckId, meta, cards, status, editorValue = '', ac
     await cacheSet(cacheKey('deck', deckId), deck);
     return deck;
   });
+}
+
+// Bản làm sẵn Dịch + Hướng dẫn do Claude soạn cùng câu hỏi (Soạn bài › Bộ câu hỏi, Admin): ghi thẳng cardAids/{deckId}__{cardId}.
+export async function saveCardAids(aids) {
+  if (!aids?.length) return;
+  const batch = writeBatch(db);
+  for (const { id, data } of aids) batch.set(doc(db, 'cardAids', id), { ...data, updatedAt: serverTimestamp() });
+  await batch.commit();
 }
 
 // Đổi tên bài ở Thư viện thì tên bộ thẻ (Phòng học) đổi theo. Lưu như một lần sửa (có lịch sử), giữ nguyên thẻ và trạng thái.

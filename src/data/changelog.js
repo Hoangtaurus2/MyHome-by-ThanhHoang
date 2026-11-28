@@ -3,6 +3,22 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.3',
+    date: '2026-11-28',
+    title: 'Soạn bài: bước Bộ câu hỏi thay Flashcard',
+    status: 'local',
+    changes: {
+      added: [
+        'Bước 4 đổi thành "Bộ câu hỏi", trang chia 2. Bên trái là nguồn (chọn Dàn ý hoặc Chuẩn hoá): bôi đen cả đoạn rồi bấm "Chọn đoạn →", đoạn sang bên phải; đoạn đã đưa qua thì mờ nhẹ.',
+        'Bên phải: bôi đen ý chính rồi bấm "Tạo câu hỏi", Claude soạn 2 thẻ lật + 2 trắc nghiệm 4 lựa chọn xoáy vào ý đó, kèm sẵn hướng dẫn. Sửa trực tiếp từng câu (chọn đáp án đúng bằng chấm tròn, bỏ câu không cần), bấm "Lưu vào Phòng học" để thêm vào bộ thẻ của bài.',
+        'Câu đã lưu được ghi thêm vào file "4. Bộ câu hỏi" trong Obsidian và Google Docs của bước; đoạn đang soạn dở được nhớ trên máy.'
+      ],
+      improved: [
+        'Nút "Soạn bài" chỉ chạy Nội dung → Chuẩn hoá → Dàn ý, không tự soạn cả bộ thẻ nữa. File "4. Flashcard" cũ giữ nguyên, khung sửa bộ thẻ vẫn đồng bộ được với nó.'
+      ]
+    },
+  },
+  {
     version: '0.6.2',
     date: '2026-11-26',
     title: 'App Mac: mở Slide trên máy không làm máy nặng',
