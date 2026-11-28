@@ -4,6 +4,7 @@
 // Bộ câu hỏi: trang chia 2. Trái là nguồn (Dàn ý / Chuẩn hoá), anh bôi đen cả đoạn rồi bấm Chọn đoạn → đoạn sang phải (bên trái mờ đi).
 // Bên phải anh bôi đen ý chính, bấm Tạo câu hỏi → Claude soạn thẻ lật (mỗi ý một thẻ) + trắc nghiệm, đủ để phủ hết các ý, kèm hướng dẫn; anh sửa rồi Lưu vào Phòng học.
 import { escapeHtml } from './access-policy.js';
+import { icon } from '../components/icons.js';
 import { askConfirm } from './ask-confirm.js';
 import { normalizeCard, validateCard, CARD_TYPE_LABELS } from './anki-cards.js';
 import { loadDeckForEdit, saveCardAids, saveDeck } from './anki-store.js';
@@ -68,7 +69,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   // Chữ nhỏ dưới mỗi bước: đang chạy thì đếm giờ; xong thì thời gian lần chạy gần nhất; Bộ câu hỏi thì số câu đã lưu.
   const nodeStatus = id => {
     if (state.running === id) return clock(Date.now() - (state.stepStartedAt || Date.now()));
-    if (id === 'cards') { const count = savedQuestionCount(state.md.cards); return count ? `${count} câu` : ''; }
+    if (id === 'cards') return '';
     return has(id) && state.times[id] ? clock(state.times[id]) : '';
   };
   // Obsidian và Docs của bước đang xem (nút nhỏ đầu thanh công cụ).
@@ -79,7 +80,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   // Thanh bước gọn: Nội dung → Chuẩn hoá → Dàn ý → Bộ câu hỏi, bấm tên để chuyển bước.
   const flow = () => `<ol class="lesson-steps">${STAGES.map((stage, index) => {
     const classes = ['lesson-step', index === state.stage && 'is-current', has(stage.id) && 'is-done', state.running === stage.id && 'is-running'].filter(Boolean).join(' ');
-    return `<li class="${classes}"><button type="button" data-lesson-step="${index}"${index === state.stage ? ' aria-current="step"' : ''}>${stage.label}</button><small data-node-status="${stage.id}">${escapeHtml(nodeStatus(stage.id))}</small></li>`;
+    return `<li class="${classes}"><button type="button" data-lesson-step="${index}"${index === state.stage ? ' aria-current="step"' : ''}>${stage.label}${stage.id === 'cards' && savedQuestionCount(state.md.cards) ? ` (${savedQuestionCount(state.md.cards)})` : ''}</button><small data-node-status="${stage.id}">${escapeHtml(nodeStatus(stage.id))}</small></li>`;
   }).join('')}</ol>`;
   const mdStage = id => {
     const notices = id === 'normalize' ? noticeItems(state.md.normalize) : [];
@@ -91,7 +92,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const modePicker = target => {
     const current = modelFor(readModel(target));
     const list = state.modeOpen ? `<ul class="lesson-mode-list" role="listbox" aria-label="Chọn model">${MODELS.map(model => `<li><button type="button" role="option" aria-selected="${model.id === current.id}" class="${model.id === current.id ? 'is-current' : ''}" data-lesson-mode="${model.id}"><strong>${escapeHtml(model.label)}${model.id === current.id ? ' ✓' : ''}</strong><span>${escapeHtml(model.power)} · ${escapeHtml(model.speed)}</span><span>Hợp: ${escapeHtml(model.hint)}</span></button></li>`).join('')}</ul>` : '';
-    return `<div class="lesson-mode"><button type="button" class="outline-btn" data-lesson-mode-toggle="${target}" aria-haspopup="listbox" aria-expanded="${state.modeOpen}"${state.busy ? ' disabled' : ''}>Mode: ${escapeHtml(current.label)} ▾</button>${list}</div>`;
+    return `<div class="lesson-mode"><button type="button" class="outline-btn" data-lesson-mode-toggle="${target}" aria-haspopup="listbox" aria-expanded="${state.modeOpen}"${state.busy ? ' disabled' : ''} title="Đổi model Claude của bước này">${escapeHtml(current.label)} ▾</button>${list}</div>`;
   };
   const stageLinks = () => {
     const stage = STAGES[state.stage];
@@ -100,7 +101,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const toolbar = () => {
     const stage = STAGES[state.stage];
     const busy = state.busy ? ' disabled' : '';
-    return `<div class="lesson-toolbar">${stage.id === 'extract' ? '' : modePicker(stage.id)}<button type="button" class="outline-btn" data-lesson-sync${busy} title="Đọc lại file đã sửa trong Obsidian và cập nhật Google Docs của các bước">Cập nhật từ Obsidian</button><button type="button" class="outline-btn" data-lesson-slide${slideUrl ? '' : ' disabled title="Bài này chưa gán link Slide"'}>Slide</button><button type="button" class="primary-btn" data-lesson-all${busy} title="Chạy các bước còn thiếu: Nội dung → Chuẩn hoá → Dàn ý">Soạn bài</button></div>`;
+    // Cùng hàng với tiêu đề: tên model (bấm để đổi), icon Cập nhật từ Obsidian, icon Slide, nút Soạn bài.
+    return `<div class="lesson-toolbar">${stage.id === 'extract' ? '' : modePicker(stage.id)}<button type="button" class="lesson-ring-btn" data-lesson-sync${busy} title="Cập nhật từ Obsidian: đọc lại file đã sửa và cập nhật Google Docs của các bước" aria-label="Cập nhật từ Obsidian">${icon('refresh', 18)}</button><button type="button" class="lesson-ring-btn is-slide" data-lesson-slide${slideUrl ? ' title="Mở Slide của bài"' : ' disabled title="Bài này chưa gán link Slide"'} aria-label="Slide">${icons.slide || '▭'}</button><button type="button" class="primary-btn" data-lesson-all${busy} title="Chạy các bước còn thiếu: Nội dung → Chuẩn hoá → Dàn ý">Soạn bài</button></div>`;
   };
   // Bước Bộ câu hỏi: trái là nguồn, phải là các đoạn đã chọn và câu hỏi đang soạn.
   const usedSet = () => { const used = usedKeys(state.md.cards); for (const passage of state.qa.passages) for (const key of passage.keys || []) used.add(key); return used; };
@@ -148,8 +150,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const shortName = lessonName.replace(/^(?:B\d+|LT\d*|TH\d*|TT\d*|KT\d*|Thi)\b[^:]*:\s*/u, '') || lessonName;
   const draw = () => {
     const id = STAGES[state.stage].id;
-    panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml(lessonName)}"><span class="eyebrow ink">Soạn bài</span>${[heading.course, heading.lecturer].filter(Boolean).map(text => `<span class="lesson-dot">•</span>${escapeHtml(text)}`).join('')}<span class="lesson-dot">•</span><strong>${escapeHtml(shortName)}</strong></h2>${flow()}${stageLinks()}<button type="button" data-lesson-close aria-label="Đóng">×</button></header>
-      ${toolbar()}
+    panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml(lessonName)}"><span class="eyebrow ink">Soạn bài</span>${[heading.course, heading.lecturer].filter(Boolean).map(text => `<span class="lesson-dot">•</span>${escapeHtml(text)}`).join('')}<span class="lesson-dot">•</span><strong>${escapeHtml(shortName)}</strong></h2>${flow()}${stageLinks()}${toolbar()}<button type="button" data-lesson-close aria-label="Đóng">×</button></header>
       <div class="lesson-body">${id === 'cards' ? cardStage() : mdStage(id)}</div>
       ${state.busy ? `<p class="lesson-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</p>` : ''}
       ${state.error ? `<p class="anki-form-error" role="alert">${escapeHtml(state.error)}</p>` : ''}`;

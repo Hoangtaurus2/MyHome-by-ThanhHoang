@@ -13,7 +13,7 @@ export const CHANGELOG = [
         'Bỏ dòng đường dẫn Obsidian, hai icon dưới tiêu đề và dòng thông báo sau khi chạy xong (chỉ hiện khi đang chạy).',
         'Thanh bước bằng chữ: Nội dung → Chuẩn hoá → Dàn ý → Bộ câu hỏi, thời gian chạy ghi nhỏ bên dưới. Nút Obsidian · Docs của bước đang xem nằm đầu thanh công cụ.',
         'Hộp Soạn bài rộng và cao hơn, ô nội dung dài ra để đọc dễ.',
-        'Thanh bước và 2 nút Obsidian · Docs nằm cùng hàng với tiêu đề, thẳng hàng; thanh công cụ sát lên trên.',
+        'Gom cả hộp Soạn bài lên một hàng gọn: tiêu đề, Nội dung → Chuẩn hoá → Dàn ý → Bộ câu hỏi (số câu), Obsidian · Docs, tên model (bấm để đổi), icon Cập nhật từ Obsidian, icon Slide, nút Soạn bài.',
         'Khung câu hỏi gọn: mỗi câu một hàng ngang, chỉ ghi Thẻ lật / Trắc nghiệm, bỏ nhãn Mặt trước, Mặt sau, Câu hỏi, Lựa chọn, Giải thích; đáp án đúng tô xanh. Chỉ còn nút "Tạo câu hỏi" (bấm thêm lần nữa thì thêm câu mới bên dưới), bỏ "Lưu tất cả" và "Bỏ đoạn"; bỏ hết câu thì đoạn tự đóng.',
         'Bộ câu hỏi: thẻ lật mỗi ý một thẻ, đủ hết các ý của phần bôi đen (không cố định số câu: Claude tự cân đối số thẻ lật và trắc nghiệm để phủ đủ nội dung); trắc nghiệm không dùng phương án nhiễu kiểu "Chỉ…", "không bao giờ…".',
         'Mỗi câu hỏi có 2 nút Bỏ · Lưu (lưu riêng từng câu vào Phòng học); nút cuối đoạn đổi thành "Lưu tất cả vào Phòng học". Bỏ khung Hướng dẫn soạn sẵn trong lúc sửa (vẫn lưu kèm câu hỏi).',
