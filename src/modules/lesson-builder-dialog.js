@@ -2,7 +2,7 @@
 // Mỗi bước là một file md trong kho Obsidian (bản chính, sửa trong Obsidian) và một Google Docs riêng để xem online.
 // Rê chuột vào một bước: vòng chọn Obsidian · Docs. Nút "Soạn bài" chạy các bước còn thiếu tới Dàn ý; nút Slide mở slide của bài.
 // Bộ câu hỏi: trang chia 2. Trái là nguồn (Dàn ý / Chuẩn hoá), anh bôi đen cả đoạn rồi bấm Chọn đoạn → đoạn sang phải (bên trái mờ đi).
-// Bên phải anh bôi đen ý chính, bấm Tạo câu hỏi → Claude soạn thẻ lật (mỗi ý một thẻ) + 2 trắc nghiệm kèm hướng dẫn; anh sửa rồi Lưu vào Phòng học.
+// Bên phải anh bôi đen ý chính, bấm Tạo câu hỏi → Claude soạn thẻ lật (mỗi ý một thẻ) + trắc nghiệm, đủ để phủ hết các ý, kèm hướng dẫn; anh sửa rồi Lưu vào Phòng học.
 import { escapeHtml } from './access-policy.js';
 import { askConfirm } from './ask-confirm.js';
 import { normalizeCard, validateCard, CARD_TYPE_LABELS } from './anki-cards.js';
@@ -113,7 +113,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const head = `<div class="lesson-qa-card-head"><span class="lesson-qa-kind is-${card.type}">${CARD_TYPE_LABELS[card.type]}</span>${buttons}</div>`;
     if (card.type === 'mcq') {
       const choices = card.choices.slice(0, 4).map((choice, at) => `<label class="lesson-qa-choice${card.correct === at ? ' is-correct' : ''}"><input type="radio" name="qa-${pid}-${index}" data-qa-field="correct" data-qa-p="${pid}" data-qa-i="${index}" value="${at}"${card.correct === at ? ' checked' : ''} aria-label="Đáp án đúng"><input type="text" spellcheck="false" data-qa-field="choice" data-qa-k="${at}" data-qa-p="${pid}" data-qa-i="${index}" value="${escapeHtml(choice)}"></label>`).join('');
-      return `<li class="lesson-qa-card">${head}${qaField(pid, index, 'question', card.question, { extra: ' aria-label="Câu hỏi"' })}<div class="lesson-qa-choices" title="Chấm xanh = đáp án đúng">${choices}</div><label>Giải thích${qaField(pid, index, 'explanation', card.explanation)}</label></li>`;
+      return `<li class="lesson-qa-card">${head}${qaField(pid, index, 'question', card.question, { extra: ' aria-label="Câu hỏi"' })}<div class="lesson-qa-choices" title="Chấm xanh = đáp án đúng">${choices}</div>${qaField(pid, index, 'explanation', card.explanation, { extra: ' aria-label="Giải thích" placeholder="Giải thích"' })}</li>`;
     }
     return `<li class="lesson-qa-card">${head}${qaField(pid, index, 'front', card.front, { extra: ' aria-label="Mặt trước"' })}${qaField(pid, index, 'back', card.back, { rows: 3, extra: ' aria-label="Mặt sau"' })}</li>`;
   };
@@ -135,7 +135,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const text = lines.length ? lines.map((line, index) => `<p class="lesson-qa-line${line.level ? ` is-h${Math.min(line.level, 4)}` : ''}${used.has(line.key) ? ' is-used' : ''}" style="--indent:${line.indent}" data-qa-line="${index}">${escapeHtml(shownLine(line))}</p>`).join('')
       : `<p class="lesson-empty">Chưa có ${escapeHtml(QUESTION_SOURCES.find(item => item.id === source).label)}. Bấm "Soạn bài" để chạy các bước trước.</p>`;
     const saved = savedQuestionCount(state.md.cards);
-    const work = state.qa.passages.length ? state.qa.passages.map(qaPassage).join('') : `<p class="lesson-empty">Bôi đen cả đoạn ở bên trái rồi bấm "Chọn đoạn →". Đoạn sang đây, anh bôi đen ý chính rồi bấm "Tạo câu hỏi" (mỗi ý một thẻ lật + 2 trắc nghiệm); không bôi đen thì Claude tự chọn ý lý thuyết quan trọng của cả đoạn.</p>`;
+    const work = state.qa.passages.length ? state.qa.passages.map(qaPassage).join('') : `<p class="lesson-empty">Bôi đen cả đoạn ở bên trái rồi bấm "Chọn đoạn →". Đoạn sang đây, anh bôi đen ý chính rồi bấm "Tạo câu hỏi" (thẻ lật mỗi ý một thẻ + trắc nghiệm, số câu đủ phủ hết các ý); không bôi đen thì Claude tự chọn ý lý thuyết quan trọng của cả đoạn.</p>`;
     return `${saved ? `<p class="lesson-compare">Đã lưu ${saved} câu vào Phòng học từ bước này. Dòng mờ bên trái là đoạn đã đưa qua tạo câu hỏi.</p>` : ''}<div class="lesson-qa">
       <section class="lesson-qa-source"><div class="lesson-qa-head"><div class="lesson-qa-tabs" role="group" aria-label="Nguồn">${tabs}</div><button type="button" class="primary-btn" data-qa-pick${state.busy || !lines.length ? ' disabled' : ''}>Chọn đoạn →</button></div><div class="lesson-qa-text" data-qa-lines>${text}</div></section>
       <section class="lesson-qa-work">${work}</section>

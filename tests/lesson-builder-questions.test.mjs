@@ -26,12 +26,13 @@ assert.equal(lineKey('- **Neuron**: tế bào'), lineKey('Neuron:  tế bào'));
 assert.notEqual(lineKey('Neuron'), lineKey('Synapse'));
 assert.match(lineKey('x'), /^k[0-9a-f]{8}$/);
 
-// Lời nhắc: đoạn, ý chính, mỗi ý một thẻ lật + 2 trắc nghiệm, quy tắc câu hỏi rõ ràng, kèm hướng dẫn.
+// Lời nhắc: đoạn, ý chính, số câu tự cân đối (mỗi ý một thẻ lật + trắc nghiệm), quy tắc câu hỏi rõ ràng, kèm hướng dẫn.
 const prompt = questionsPrompt({ info: { course: 'KHTK', lesson: 'B1' }, passage: '- Sợi trục: dẫn xung', focus: 'dẫn xung' });
 assert.match(prompt, /- Học phần: KHTK\n- Bài: B1/);
 assert.match(prompt, /<doan>\n- Sợi trục: dẫn xung\n<\/doan>/);
 assert.match(prompt, /<y-chinh>\ndẫn xung\n<\/y-chinh>/);
-assert.match(prompt, /các thẻ lật trước, rồi đúng 2 câu trắc nghiệm 4 lựa chọn/);
+assert.match(prompt, /Số câu KHÔNG cố định/);
+assert.doesNotMatch(prompt, /tối đa 8|Đúng 4 câu|đúng 2 câu/);
 assert.match(prompt, /KHÔNG được sót ý/);
 assert.match(prompt, /KHÔNG dùng từ tuyệt đối/);
 assert.match(prompt, /KHÔNG dùng dạng chung chung "X là gì\?"/);
