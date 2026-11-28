@@ -13,7 +13,8 @@ export const CHANGELOG = [
         'Bỏ dòng đường dẫn Obsidian, hai icon dưới tiêu đề và dòng thông báo sau khi chạy xong (chỉ hiện khi đang chạy).',
         'Thanh bước bằng chữ: Nội dung → Chuẩn hoá → Dàn ý → Bộ câu hỏi, thời gian chạy ghi nhỏ bên dưới. Nút Obsidian · Docs của bước đang xem nằm đầu thanh công cụ.',
         'Hộp Soạn bài rộng và cao hơn, ô nội dung dài ra để đọc dễ.',
-        'Thanh bước nằm cùng hàng với tiêu đề, thanh công cụ sát lên trên.',
+        'Thanh bước và 2 nút Obsidian · Docs nằm cùng hàng với tiêu đề, thẳng hàng; thanh công cụ sát lên trên.',
+        'Bộ câu hỏi: thẻ lật mỗi ý một thẻ, đủ hết các ý của phần bôi đen (không còn cố định 2 thẻ); trắc nghiệm không dùng phương án nhiễu kiểu "Chỉ…", "không bao giờ…".',
         'Mỗi câu hỏi có 2 nút Bỏ · Lưu (lưu riêng từng câu vào Phòng học); nút cuối đoạn đổi thành "Lưu tất cả vào Phòng học". Bỏ khung Hướng dẫn soạn sẵn trong lúc sửa (vẫn lưu kèm câu hỏi).',
         'Bộ câu hỏi soạn theo cách học lý thuyết: thẻ lật mỗi thẻ đúng một ý (mặt trước ngắn, từ khoá in đậm ở mặt sau); trắc nghiệm không ghi "theo bài/slide/nguồn", ý chính có danh sách từ 3 ý thì thêm câu dạng tổ hợp (1)(2)(3)(4).',
         'Bộ câu hỏi: không bôi đen ý nào mà bấm "Tạo câu hỏi" thì Claude tự đọc cả đoạn, chọn ý lý thuyết quan trọng để hỏi.'
