@@ -42,3 +42,18 @@ export async function compressImage(file) {
   }
   throw new Error('Ảnh quá lớn, hãy cắt bớt rồi thử lại.');
 }
+
+// Lấy ảnh từ lần dán (Cmd/Ctrl+V): ảnh chụp màn hình, ảnh chép từ web hay file ảnh chép từ Finder.
+// Safari / app Mac (WebKit) đôi khi để ảnh trong items chứ không trong files, nên xem cả hai.
+// Chép chữ từ Word / Docs thì máy cũng kèm một ảnh chụp đoạn chữ: có HTML mà không có <img> thì coi là dán chữ.
+export function clipboardImageFile(data) {
+  if (!data) return null;
+  const html = [...(data.types || [])].includes('text/html') ? String(data.getData?.('text/html') || '') : '';
+  if (html && !/<img[\s>]/i.test(html)) return null;
+  const file = [...(data.files || [])].find(item => String(item.type).startsWith('image/'));
+  if (file) return file;
+  for (const item of [...(data.items || [])]) {
+    if (item.kind === 'file' && String(item.type).startsWith('image/')) { const found = item.getAsFile?.(); if (found) return found; }
+  }
+  return null;
+}

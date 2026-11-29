@@ -3,12 +3,13 @@ import { setStudyActivityProvider, unionDecks } from './study-today.js';
 import { clockText, createStudyTime, dayOf, studySeconds, withLocalTime } from './study-time.js';
 import { askConfirm } from './ask-confirm.js';
 import { currentEffectiveRole, isReadOnlyRole } from './role-preview.js';
-import { PREVIEW_ITEMS, applyCardEdits, applyCardFields, canEditAnki, canProposeAnki, isPreviewRole, canReviewAnki, canStudyAnki, cardChanges, cardEditFields, choiceOrder, cardImages, progressGroupFor, resolveItem, validateCard } from './anki-cards.js';
+import { PREVIEW_ITEMS, applyCardEdits, applyCardFields, canEditAnki, canProposeAnki, isPreviewRole, canReviewAnki, canStudyAnki, cardChanges, cardEditFields, choiceOrder, cardImages, pasteImageField, pasteImageSlots, pasteImageTarget, progressGroupFor, resolveItem, validateCard } from './anki-cards.js';
 import { RATINGS, answerItem, buildQueue, countDeck, dateKey as ankiDateKey, isDueLearning, nextQueueItem, previewIntervals } from './anki-scheduler.js';
 // Firebase nạp khi mở Phòng học (để phần vẽ kiểm thử được không cần Firebase).
 const store = () => import('./anki-store.js');
 import { escapeText, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
 import { attachRichFields, fitTextareas, formatToolbar } from './anki-format.js';
+import { clipboardImageFile, compressImage } from './anki-image.js';
 import { icon } from '../components/icons.js';
 import { deckCounts, effectiveFlags, hiddenRoots, parentTrail, toggleFlag } from './deck-flags.js';
 import { aiButtons, askAi } from './ai-ask.js';
@@ -372,7 +373,8 @@ function proposalsHtml(role) {
   if (!canReviewAnki(role) || !anki.proposals.length) return '';
   const items = anki.proposals.map(item => {
     const meta = anki.index[item.deckId];
-    const changes = cardChanges(item.original, item.proposed).map(change => `<li><b>${escapeText(change.label)}</b><del>${escapeText(change.from || '(trống)')}</del><ins>${escapeText(change.to || '(trống)')}</ins></li>`).join('');
+    const side = (change, value) => change.image ? (value ? imageTag(value, change.label, 'anki-image proposal-image') : '(không có ảnh)') : escapeText(value || '(trống)');
+    const changes = cardChanges(item.original, item.proposed).map(change => `<li><b>${escapeText(change.label)}</b><del>${side(change, change.from)}</del><ins>${side(change, change.to)}</ins></li>`).join('');
     return `<li class="proposal-item"><div class="proposal-head"><strong>${escapeText(meta ? deckLabel(meta) : item.deckId)}</strong><span>${escapeText(item.name || 'Member')}</span></div><ul class="proposal-changes">${changes || '<li>Không có thay đổi.</li>'}</ul><div class="proposal-actions"><button type="button" class="text-btn" data-proposal-reject="${escapeText(item.id)}">Từ chối</button><button type="button" class="primary-btn" data-proposal-approve="${escapeText(item.id)}">Đồng ý</button></div></li>`;
   }).join('');
   return `<section class="study-proposals" aria-labelledby="proposals-title"><h2 id="proposals-title">Đề xuất sửa thẻ (${anki.proposals.length})</h2><p>Đồng ý thì mọi Member thấy thẻ mới; từ chối thì Member đó quay về thẻ cũ.</p><ul>${items}</ul></section>`;
@@ -417,6 +419,16 @@ function overviewView(role, now) {
   </section>`;
 }
 
+// Sửa thẻ: ảnh của ô Câu hỏi / Giải thích (mặt trước / sau). Không có nút chèn: dán ảnh (⌘V / Ctrl+V) thẳng vào ô chữ.
+// Giá trị nằm ở ô ẩn để Lưu đọc cùng các ô chữ; dán ảnh mới thì thay ảnh cũ.
+// Admin/Mod dán là lưu thẳng; Member dán vào bản sửa riêng, gửi Admin/Mod duyệt cùng phần chữ.
+const canPasteImage = role => canEditAnki(role) || canProposeAnki(role);
+function editImageBlock(card, name, canUpload) {
+  if (!name) return '';
+  const id = card[name] || '';
+  return `<span class="study-edit-image" data-edit-image="${name}"><input type="hidden" name="${name}" value="${escapeText(id)}">${id ? `${imageTag(id, 'Ảnh đã dán')}${canUpload ? `<button type="button" class="text-btn" data-edit-image-remove="${name}">Bỏ ảnh</button>` : ''}` : ''}<small data-edit-image-status></small></span>`;
+}
+
 function ratingButtons(state, suggested = 0) {
   const labels = previewIntervals(state, Date.now());
   return `<div class="study-ratings" role="group" aria-label="Đánh giá">${RATINGS.map(rating => `<button type="button" class="study-rating is-${rating.key}${suggested === rating.value ? ' is-suggested' : ''}" data-study-rate="${rating.value}" aria-label="${rating.label}: ôn lại sau ${labels[rating.value]}" data-tip="Ôn lại sau ${labels[rating.value]}"><span class="study-rating-main"><span>${rating.label}</span></span></button>`).join('')}</div>`;
@@ -449,6 +461,7 @@ function cardView() {
   let suggested = 0;
   if (card.type === 'mcq') {
     const correct = current.chosen === card.correct;
+    const explanationImage = imageTag(card.explanationImage, 'Ảnh giải thích') + imageTag(card.explanationImage2, 'Ảnh giải thích 2');
     // Bấm Space chỉ tô đáp án đúng (không chọn): tự đánh giá như thẻ lật, gợi ý "Được".
     const picked = current.chosen >= 0;
     if (revealed) suggested = !picked || correct ? 3 : 1;
@@ -459,7 +472,7 @@ function cardView() {
         if (revealed && choice === current.chosen && !correct) classes.push('is-wrong');
         return `<li><button type="button" class="${classes.join(' ')}" data-mcq-choice="${choice}"${revealed ? ' disabled' : ''}>${tr?.choices[choice] ? `<span class="tr-choice-line"><span>${richText(card.choices[choice])}</span>${tr.choices[choice]}</span>` : `<span>${richText(card.choices[choice])}</span>`}</button></li>`;
       }).join('')}</ol>
-      ${revealed ? `${picked ? `<p class="study-verdict ${correct ? 'is-correct' : 'is-wrong'}">${correct ? 'Chính xác!' : 'Chưa đúng, đáp án đúng tô xanh.'}</p>` : ''}${card.explanation ? `<div class="study-explanation">${tr?.explanation ?? richText(text('explanation'))}</div>` : ''}` : ''}${guideHtml}`;
+      ${revealed ? `${picked ? `<p class="study-verdict ${correct ? 'is-correct' : 'is-wrong'}">${correct ? 'Chính xác!' : 'Chưa đúng, đáp án đúng tô xanh.'}</p>` : ''}${card.explanation || explanationImage ? `<div class="study-explanation">${card.explanation ? tr?.explanation ?? richText(text('explanation')) : ''}${explanationImage}</div>` : ''}` : ''}${guideHtml}`;
   } else if (card.type === 'occlusion') {
     body = `${card.title ? `<div class="study-question">${richText(card.title)}</div>` : ''}${occlusionStage(card, { target: mask.id, revealed })}
       ${revealed ? `<p class="study-answer-line">${escapeText(mask.label)}</p>` : ''}`;
@@ -472,7 +485,7 @@ function cardView() {
   if (editing) {
     body = `<form class="study-edit" data-card-form>${cardEditFields(card).map(field => `<label><span>${escapeText(field.label)}</span>${field.options
       ? `<select name="${field.name}">${field.options.map((option, index) => `<option value="${index}"${String(index) === field.value ? ' selected' : ''}>${option}</option>`).join('')}</select>`
-      : field.multiline ? `${formatToolbar()}<textarea name="${field.name}" rows="5" data-rich data-autosize>${escapeText(field.value)}</textarea>` : `<input name="${field.name}" value="${escapeText(field.value)}">`}</label>`).join('')}</form>`;
+      : field.multiline ? `${formatToolbar()}<textarea name="${field.name}" rows="5" data-rich data-autosize${pasteImageField(card.type, field.name) && canPasteImage(session.role) ? ' placeholder="Gõ chữ, hoặc dán ảnh (⌘V / Ctrl+V)"' : ''}>${escapeText(field.value)}</textarea>${pasteImageSlots(card.type, field.name).map(name => editImageBlock(card, name, canPasteImage(session.role))).join('')}` : `<input name="${field.name}" value="${escapeText(field.value)}">`}</label>`).join('')}</form>`;
   }
   const footer = editing
     ? `<p class="study-hint">${session.editError ? escapeText(session.editError) : canEditAnki(session.role) ? 'Sửa xong bấm Lưu: thẻ đổi cho mọi người học.' : 'Bản sửa chỉ dùng cho anh; Admin hoặc Mod đồng ý thì mọi Member mới thấy.'}</p>`
@@ -1055,6 +1068,8 @@ export function mountStudyRoom(root, account) {
     if (target.closest('[data-card-edit]')) { anki.session.current.guide = null; Object.assign(anki.session, { editing: true, editError: '', notice: '' }); rerender(); root.querySelector('[data-card-form] textarea, [data-card-form] input')?.focus(); return; }
     if (target.closest('[data-card-cancel]')) { Object.assign(anki.session, { editing: false, editError: '' }); rerender(); return; }
     if (target.closest('[data-card-save]')) return saveCardEdit();
+    const removeImage = target.closest('[data-edit-image-remove]');
+    if (removeImage) { setEditImage(removeImage.dataset.editImageRemove, ''); return; }
     const review = target.closest('[data-proposal-approve], [data-proposal-reject]');
     if (review) return reviewCard(review.dataset.proposalApprove || review.dataset.proposalReject, Boolean(review.dataset.proposalApprove), review);
     if (target.closest('[data-guide-retry]') && anki.session?.current?.guide) { Object.assign(anki.session.current.guide, { error: '', missing: false }); return ensureAid(anki.session, anki.session.current); }
@@ -1185,6 +1200,44 @@ export function mountStudyRoom(root, account) {
   root.addEventListener('pointerdown', onHeatHover);
   root.addEventListener('click', onClick);
   root.addEventListener('pointerdown', onToolDown, true);
+  // Dán ảnh vào ô Câu hỏi / Giải thích khi Sửa thẻ: nén (≤ ~200 KB) rồi lưu vào ankiImages, thẻ chỉ giữ mã ảnh.
+  const setEditImage = (name, id, status = '') => {
+    const box = root.querySelector(`[data-card-form] [data-edit-image="${name}"]`);
+    if (!box) return;
+    box.querySelector('input[type="hidden"]').value = id;
+    box.querySelectorAll('img, [data-edit-image-remove], .anki-image-missing').forEach(node => node.remove());
+    if (id) box.insertAdjacentHTML('afterbegin', `${imageTag(id, 'Ảnh đã dán')}<button type="button" class="text-btn" data-edit-image-remove="${name}">Bỏ ảnh</button>`);
+    box.querySelector('[data-edit-image-status]').textContent = status;
+    hydrateImages(box);
+  };
+  const onPaste = async event => {
+    const session = anki.session; const current = session?.current;
+    const field = event.target.closest?.('[data-card-form] textarea');
+    if (!session?.editing || !current || !field) return;
+    const form = root.querySelector('[data-card-form]');
+    const name = pasteImageTarget(pasteImageSlots(current.resolved.card.type, field.name), slot => form?.elements[slot]?.value);
+    const file = name && clipboardImageFile(event.clipboardData);
+    if (!file) return;
+    event.preventDefault();
+    const box = root.querySelector(`[data-card-form] [data-edit-image="${name}"]`);
+    const status = box?.querySelector('[data-edit-image-status]');
+    if (!canPasteImage(session.role)) { if (status) status.textContent = 'Tài khoản này chưa dán ảnh vào thẻ được.'; return; }
+    const save = root.querySelector('[data-card-save]');
+    try {
+      if (save) save.disabled = true;
+      if (status) status.textContent = 'Đang nén ảnh…';
+      const compressed = await compressImage(file);
+      if (status) status.textContent = `Đang tải ảnh lên (${Math.round(compressed.dataUrl.length * 0.75 / 1024)} KB)…`;
+      const id = await (await store()).uploadImage(compressed, current.deckId, uid);
+      if (anki.session === session && session.editing) setEditImage(name, id, canEditAnki(session.role) ? 'Đã dán ảnh. Bấm Lưu để giữ.' : 'Đã dán ảnh. Bấm "Lưu và báo admin" để gửi duyệt.');
+    } catch (error) {
+      const message = String(error?.message || '');
+      if (status) status.textContent = /^(Ảnh|Chỉ|Không đọc)/.test(message) ? message : 'Không tải được ảnh. Thử lại.';
+    } finally {
+      if (save?.isConnected) save.disabled = false;
+    }
+  };
+  root.addEventListener('paste', onPaste);
   const detachRich = attachRichFields(root);
   document.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', onHide);
@@ -1205,6 +1258,7 @@ export function mountStudyRoom(root, account) {
     stopSpeaking();
     anki.speaking = false;
     detachRich();
+    root.removeEventListener('paste', onPaste);
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onHide);
     window.removeEventListener('pagehide', flush);

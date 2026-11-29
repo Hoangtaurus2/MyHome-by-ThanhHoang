@@ -231,7 +231,9 @@ try {
   await assertSucceeds(setDoc(doc(auth('mod-1'), 'shared/ankiIndex'), { decks: { a: { status: 'draft' } } }));
   await assertSucceeds(setDoc(doc(auth('mod-1'), 'ankiImages/img_mod'), { data: 'data:image/webp;base64,AAAA', width: 1, height: 1 }));
   await assertFails(setDoc(doc(auth('mod-1'), 'ankiImages/img_bad'), { data: 'javascript:alert(1)', width: 1, height: 1 }));
-  await assertFails(setDoc(doc(auth('member-1'), 'ankiImages/img_member'), { data: 'data:image/webp;base64,AAAA', width: 1, height: 1 }));
+  // Member dán ảnh vào bản sửa đề xuất (0.6.6); User chưa được.
+  await assertSucceeds(setDoc(doc(auth('member-1'), 'ankiImages/img_member'), { data: 'data:image/webp;base64,AAAA', width: 1, height: 1 }));
+  await assertFails(setDoc(doc(auth('user-active'), 'ankiImages/img_user'), { data: 'data:image/webp;base64,AAAA', width: 1, height: 1 }));
   await assertFails(updateDoc(doc(auth('mod-1'), 'ankiImages/img_mod'), { width: 2 }));
   // Mod: sửa/ẩn thẻ được nhưng phải cất bản cũ vào lịch sử; không xoá thẻ, bộ thẻ, ảnh hay mục lục.
   const seededDeck = deck('published');

@@ -1,10 +1,10 @@
 // Trình soạn bộ thẻ của một buổi học (Admin/Mod), mở từ nút Anki trong Thư viện.
 // Ba dạng: trắc nghiệm 5 lựa chọn, thẻ lật, che ảnh. Mỗi lần "Lưu thẻ" là lưu cả bộ (1 tài liệu).
 // Mod chỉ ẩn thẻ (không xoá); Admin xoá được và xem/khôi phục Lịch sử bộ thẻ.
-import { CARD_TYPE_LABELS, CHOICE_LETTERS, MCQ_CHOICES, DEFAULT_TEMPLATES, TEMPLATE_GAP, applyTemplate, canDeleteAnki, cardPreview, cleanTemplates, deckItemIds, emptyCard, moveCard, normalizeCard, searchCards, templateFromCard, validateCard } from './anki-cards.js';
+import { pasteImageField, pasteImageSlots, pasteImageTarget, CARD_TYPE_LABELS, CHOICE_LETTERS, MCQ_CHOICES, DEFAULT_TEMPLATES, TEMPLATE_GAP, applyTemplate, canDeleteAnki, cardPreview, cleanTemplates, deckItemIds, emptyCard, moveCard, normalizeCard, searchCards, templateFromCard, validateCard } from './anki-cards.js';
 import { icon } from '../components/icons.js';
 import { listDeckHistory, loadDeckForEdit, loadTemplates, moveDeck, restoreDeckVersion, saveDeck, saveTemplates, uploadImage } from './anki-store.js';
-import { compressImage } from './anki-image.js';
+import { clipboardImageFile, compressImage } from './anki-image.js';
 import { TYPE_SHORT, cardDetail, escapeText, hydrateImages, imageTag, occlusionStage } from './anki-view.js';
 import { attachRichFields, formatToolbar } from './anki-format.js';
 import { askConfirm } from './ask-confirm.js';
@@ -51,7 +51,8 @@ function cardForm(card, selectedMask, menu = '', { saved = false, canDelete = fa
       ${imageField('image', card.image, 'Ảnh kèm câu hỏi (tuỳ chọn)')}
       <fieldset class="anki-choices"><legend class="anki-field-label">4–5 lựa chọn (E để trống nếu đề chỉ có A–D) · chọn đáp án đúng</legend>${Array.from({ length: MCQ_CHOICES }, (_, index) => `<label class="anki-choice-row${card.correct === index ? ' is-correct' : ''}"><input type="radio" name="correct" value="${index}"${card.correct === index ? ' checked' : ''} aria-label="Đáp án đúng là ${CHOICE_LETTERS[index]}"><b>${CHOICE_LETTERS[index]}</b><input type="text" name="choice-${index}" maxlength="500" value="${escapeText(card.choices[index])}" aria-label="Lựa chọn ${CHOICE_LETTERS[index]}"></label>`).join('')}</fieldset>
       <label class="anki-check"><input type="checkbox" name="keepOrder"${card.keepOrder ? ' checked' : ''}> Giữ nguyên thứ tự A–E khi học (ví dụ có lựa chọn "Tất cả đều đúng")</label>
-      <label class="anki-field"><span class="anki-field-head"><span class="anki-field-label">Giải thích (tuỳ chọn)</span>${formatToolbar()}</span><textarea name="explanation" rows="2" maxlength="2000" data-rich>${escapeText(card.explanation)}</textarea></label>`;
+      <label class="anki-field"><span class="anki-field-head"><span class="anki-field-label">Giải thích (tuỳ chọn)</span>${formatToolbar()}</span><textarea name="explanation" rows="2" maxlength="2000" data-rich placeholder="Gõ chữ, hoặc dán ảnh (⌘V / Ctrl+V)">${escapeText(card.explanation)}</textarea></label>
+      ${['explanationImage', 'explanationImage2'].map((name, index) => card[name] ? imageField(name, card[name], `Ảnh giải thích${index ? ' 2' : ''}`) : `<small class="anki-hint" data-image-status="${name}"></small>`).join('')}`;
   } else if (card.type === 'occlusion') {
     body = `<label class="anki-field"><span class="anki-field-label">Tên ảnh (tuỳ chọn)</span><input type="text" name="title" maxlength="300" value="${escapeText(card.title)}" placeholder="Ví dụ: Xương vai mặt trước"></label>
       ${card.image ? `<p class="anki-hint">Kéo chuột (hoặc ngón tay) trên ảnh để vẽ ô che. Kéo ô để dời, kéo góc dưới phải để chỉnh cỡ.</p>${occlusionStage(card, { editing: true, selected: selectedMask })}` : ''}
@@ -562,10 +563,12 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
   });
   const onPaste = event => {
     if (!state.draft || !root.isConnected) return;
-    const file = [...(event.clipboardData?.files || [])].find(item => item.type.startsWith('image/'));
+    const file = clipboardImageFile(event.clipboardData);
     if (!file) return;
     event.preventDefault();
-    const name = state.draft.type === 'flip' ? (document.activeElement?.name === 'back' ? 'backImage' : 'frontImage') : 'image';
+    // Dán vào ô Giải thích thì ảnh gắn vào phần giải thích; ô khác thì ảnh câu hỏi / mặt trước.
+    const name = pasteImageTarget(pasteImageSlots(state.draft.type, document.activeElement?.name), slot => state.draft[slot])
+      || (state.draft.type === 'flip' ? (document.activeElement?.name === 'back' ? 'backImage' : 'frontImage') : 'image');
     addImage(name, file);
   };
   const onKey = event => {

@@ -43,7 +43,7 @@ export function cardDetail(card) {
   const block = (label, html) => html ? `<section><h4>${label}</h4><div>${html}</div></section>` : '';
   if (card.type === 'mcq') return block('Câu hỏi', richText(card.question) + imageTag(card.image, 'Ảnh câu hỏi'))
     + block('Lựa chọn', `<ol class="anki-peek-choices">${card.choices.map((choice, index) => !choice ? '' : `<li class="${index === card.correct ? 'is-correct' : ''}"><b>${CHOICE_LETTERS[index]}</b> ${richText(choice)}</li>`).join('')}</ol>`)
-    + block('Giải thích', richText(card.explanation));
+    + block('Giải thích', richText(card.explanation) + imageTag(card.explanationImage, 'Ảnh giải thích') + imageTag(card.explanationImage2, 'Ảnh giải thích 2'));
   if (card.type === 'occlusion') return block('Tên ảnh', richText(card.title)) + block('Ảnh', occlusionStage(card, { revealed: !card.questionOnly }))
     + (card.masks.some(mask => mask.label) ? block('Đáp án các ô', `<ol>${card.masks.map(mask => `<li>${escapeText(mask.label)}</li>`).join('')}</ol>`) : '');
   return block('Mặt trước', richText(card.front) + imageTag(card.frontImage, 'Mặt trước')) + block('Mặt sau', richText(card.back) + imageTag(card.backImage, 'Mặt sau'))

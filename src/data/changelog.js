@@ -3,6 +3,22 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.6',
+    date: '2026-11-29',
+    title: 'Sửa thẻ: dán ảnh vào Câu hỏi và Giải thích',
+    status: 'production',
+    changes: {
+      added: [
+        'Sửa thẻ (Phòng học và trình soạn bộ thẻ): đặt con trỏ vào ô Câu hỏi hoặc Giải thích rồi bấm ⌘V / Ctrl+V để dán ảnh (ảnh chụp màn hình, ảnh chép từ web, file ảnh). Ảnh tự nén nhẹ rồi lưu; dán ảnh khác thì thay ảnh cũ, có nút "Bỏ ảnh". Thẻ lật: dán vào Mặt trước / Mặt sau. Ô Giải thích nhận tối đa 2 ảnh (dán ảnh thứ 3 thì thay ảnh thứ 2).',
+        'Member cũng dán ảnh được: ảnh đi cùng bản sửa riêng, gửi Admin/Mod duyệt. Ở mục Đề xuất sửa thẻ, Admin/Mod thấy ảnh cũ và ảnh mới cạnh nhau rồi mới Đồng ý.',
+        'Khi học, ảnh của phần Giải thích hiện trong khung giải thích sau khi xem đáp án.'
+      ],
+      fixed: [
+        'Dán ảnh trên app Mac / Safari trước đây có lúc không nhận; chép chữ từ Word / Docs không còn bị biến thành ảnh.'
+      ]
+    }
+  },
+  {
     version: '0.6.5',
     date: '2026-11-28',
     title: 'Bộ câu hỏi: bấm Lưu mượt hơn',

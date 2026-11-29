@@ -1087,6 +1087,7 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .proposal-changes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .proposal-changes li { display: grid; gap: 2px; white-space: pre-wrap; }
 .proposal-changes del { color: #b4553f; }
+.proposal-changes .proposal-image { display: block; max-width: min(100%, 280px); max-height: 180px; margin-top: 4px; border: 1px solid var(--line); border-radius: 8px; }
 .proposal-changes ins { color: #3f7a3a; text-decoration: none; }
 .proposal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .study-card-counts { display: flex; gap: 14px; font-size: 14px; }
@@ -1127,6 +1128,11 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .study-verdict { margin: 16px 0 0; font-size: 15px; font-weight: 700; }
 .study-verdict.is-correct { color: #3f7a3a; }
 .study-verdict.is-wrong { color: #a2453d; }
+.study-edit-image { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 10px; }
+.study-edit-image:not(:has(img)) .text-btn { display: none; }
+.study-edit-image img { max-width: min(100%, 420px); max-height: 260px; border: 1px solid var(--line); border-radius: 10px; object-fit: contain; }
+.study-edit-image small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.study-explanation .anki-image { display: block; max-width: 100%; margin-top: 8px; border-radius: 10px; }
 .study-explanation { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: var(--paper-2); font-size: 14px; text-align: left; }
 .study-answer-line { margin: 34px 0 0; color: #c63d66; font-weight: 700; }
 .study-card-footer { display: flex; justify-content: center; margin-top: 16px; }

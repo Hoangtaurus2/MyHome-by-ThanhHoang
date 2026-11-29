@@ -59,7 +59,7 @@ export const movedDeckVersion = (...versions) => Math.max(0, ...versions.map(val
 
 export function emptyCard(type = 'flip') {
   const id = newId();
-  if (type === 'mcq') return { id, type, question: '', choices: Array(MCQ_CHOICES).fill(''), correct: 0, explanation: '', image: '', keepOrder: false };
+  if (type === 'mcq') return { id, type, question: '', choices: Array(MCQ_CHOICES).fill(''), correct: 0, explanation: '', image: '', explanationImage: '', explanationImage2: '', keepOrder: false };
   if (type === 'occlusion') return { id, type, title: '', image: '', masks: [], mode: 'all' };
   return { id, type: 'flip', front: '', back: '', frontImage: '', backImage: '', reverse: false };
 }
@@ -75,7 +75,7 @@ function normalizeCardBody(card = {}) {
   if (card.type === 'mcq') {
     const choices = Array.from({ length: MCQ_CHOICES }, (_, index) => text(card.choices?.[index], 500));
     const correct = Number.isInteger(Number(card.correct)) ? Math.min(MCQ_CHOICES - 1, Math.max(0, Number(card.correct))) : 0;
-    return { id, type: 'mcq', question: text(card.question), choices, correct, explanation: text(card.explanation), image: imageId(card.image), keepOrder: card.keepOrder === true };
+    return { id, type: 'mcq', question: text(card.question), choices, correct, explanation: text(card.explanation), image: imageId(card.image), explanationImage: imageId(card.explanationImage), explanationImage2: imageId(card.explanationImage2), keepOrder: card.keepOrder === true };
   }
   if (card.type === 'occlusion') {
     const masks = (Array.isArray(card.masks) ? card.masks : []).slice(0, MAX_MASKS).map(mask => ({
@@ -169,7 +169,15 @@ export function cardPreview(card) {
   return line(card.front) || 'Mặt trước có ảnh';
 }
 
-export const cardImages = card => [card.image, card.frontImage, card.backImage].filter(Boolean);
+export const cardImages = card => [card.image, card.explanationImage, card.explanationImage2, card.frontImage, card.backImage].filter(Boolean);
+
+// Dán ảnh (Cmd/Ctrl+V) vào ô chữ nào thì ảnh gắn vào phần đó của thẻ.
+// Ô Giải thích nhận tối đa 2 ảnh (anh dặn 2026-11-29); các ô khác 1 ảnh.
+const PASTE_IMAGE_FIELDS = { mcq: { question: ['image'], explanation: ['explanationImage', 'explanationImage2'] }, flip: { front: ['frontImage'], back: ['backImage'] } };
+export const pasteImageSlots = (type, fieldName) => PASTE_IMAGE_FIELDS[type]?.[fieldName] || [];
+export const pasteImageField = (type, fieldName) => pasteImageSlots(type, fieldName)[0] || '';
+// Dán thêm ảnh: vào chỗ còn trống đầu tiên; đầy rồi thì thay ảnh cuối.
+export const pasteImageTarget = (slots, valueOf) => slots.find(name => !valueOf(name)) || slots.at(-1) || '';
 
 // ---------- Member sửa thẻ khi đang học ----------
 // Chỉ sửa phần chữ (ảnh, ô che, chiều ngược giữ nguyên) để các câu hỏi và tiến độ học không đổi.
@@ -189,9 +197,9 @@ export function cardEditFields(card) {
 
 export function applyCardFields(card, values = {}) {
   const pick = (name, fallback) => (name in values ? values[name] : fallback);
-  if (card.type === 'mcq') return normalizeCard({ ...card, question: pick('question', card.question), choices: card.choices.map((choice, index) => pick(`choice${index}`, choice)), correct: Number(pick('correct', card.correct)), explanation: pick('explanation', card.explanation) });
+  if (card.type === 'mcq') return normalizeCard({ ...card, question: pick('question', card.question), choices: card.choices.map((choice, index) => pick(`choice${index}`, choice)), correct: Number(pick('correct', card.correct)), explanation: pick('explanation', card.explanation), image: pick('image', card.image), explanationImage: pick('explanationImage', card.explanationImage), explanationImage2: pick('explanationImage2', card.explanationImage2) });
   if (card.type === 'occlusion') return normalizeCard({ ...card, title: pick('title', card.title), masks: card.masks.map((mask, index) => ({ ...mask, label: pick(`mask${index}`, mask.label) })) });
-  return normalizeCard({ ...card, front: pick('front', card.front), back: pick('back', card.back) });
+  return normalizeCard({ ...card, front: pick('front', card.front), back: pick('back', card.back), frontImage: pick('frontImage', card.frontImage), backImage: pick('backImage', card.backImage) });
 }
 
 const sameCard = (a, b) => JSON.stringify(normalizeCard(a)) === JSON.stringify(normalizeCard(b));
@@ -205,12 +213,19 @@ export function applyCardEdits(cards, edits = {}) {
   });
 }
 
+const IMAGE_LABELS = { image: 'Ảnh câu hỏi', explanationImage: 'Ảnh giải thích', explanationImage2: 'Ảnh giải thích 2', frontImage: 'Ảnh mặt trước', backImage: 'Ảnh mặt sau' };
+// Ảnh đổi / thêm / bỏ: from, to là mã ảnh (image: true để hiện ảnh nhỏ thay cho chữ).
+const imageChanges = (before, after) => Object.entries(IMAGE_LABELS)
+  .filter(([name]) => name in after && (before[name] || '') !== (after[name] || ''))
+  .map(([name, label]) => ({ label, from: before[name] || '', to: after[name] || '', image: true }));
+
 // Các phần khác nhau giữa thẻ gốc và bản đề xuất (để Admin xem).
 export function cardChanges(original, proposed) {
   const before = Object.fromEntries(cardEditFields(normalizeCard(original)).map(field => [field.name, field]));
   return cardEditFields(normalizeCard(proposed))
     .filter(field => String(before[field.name]?.value ?? '') !== String(field.value ?? ''))
-    .map(field => ({ label: field.label, from: field.options ? field.options[Number(before[field.name]?.value)] : before[field.name]?.value || '', to: field.options ? field.options[Number(field.value)] : field.value }));
+    .map(field => ({ label: field.label, from: field.options ? field.options[Number(before[field.name]?.value)] : before[field.name]?.value || '', to: field.options ? field.options[Number(field.value)] : field.value }))
+    .concat(imageChanges(normalizeCard(original), normalizeCard(proposed)));
 }
 
 // ---------- Trình soạn: đổi thứ tự, tìm kiếm ----------
@@ -224,7 +239,7 @@ export function moveCard(cards, fromIndex, toIndex) {
 
 // Chỉ giữ câu hỏi, bỏ đáp án (mặt sau, đáp án đúng, giải thích, nhãn ô che) — phần thêm của bản xem trước Guest.
 export function questionOnlyCard(card) {
-  if (card.type === 'mcq') return { ...card, correct: -1, explanation: '' };
+  if (card.type === 'mcq') return { ...card, correct: -1, explanation: '', explanationImage: '', explanationImage2: '' };
   if (card.type === 'occlusion') return { ...card, masks: card.masks.map(mask => ({ ...mask, label: '' })), questionOnly: true };
   return { ...card, back: '', backImage: '', reverse: false };
 }

@@ -459,7 +459,8 @@ service cloud.firestore {
     match /ankiImages/{imageId} {
       allow get: if true;
       allow list: if isAdmin();
-      allow create: if canEditAnki()
+      // Member dán ảnh khi sửa thẻ (bản đề xuất chờ Admin/Mod duyệt) nên cũng được tạo ảnh.
+      allow create: if canStudyAnki()
         && request.resource.data.data is string
         && request.resource.data.data.size() < 1000000
         && request.resource.data.data.matches('^data:image/(webp|jpeg|png);base64,.*');
