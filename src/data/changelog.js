@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.8',
+    date: '2026-11-30',
+    title: 'Soạn bài: Claude chỉ tạo trắc nghiệm, anh tự thêm thẻ',
+    status: 'production',
+    changes: {
+      improved: [
+        'Soạn bài, bước Bộ câu hỏi: nút "Tạo câu hỏi" giờ chỉ tạo câu trắc nghiệm 4 lựa chọn (vẫn đủ phủ các ý, có câu dạng tổ hợp), không tạo thẻ lật nữa.'
+      ],
+      added: [
+        'Bộ câu hỏi: hai nút "+ Thẻ lật" và "+ Thẻ trắc nghiệm" trên cùng cột câu hỏi. Bấm là thêm một thẻ trống ở đầu danh sách, con trỏ vào sẵn ô đầu tiên để anh tự soạn; chấm tròn chọn đáp án đúng; xong bấm Lưu như các câu khác (file "4. Bộ câu hỏi" ghi vào mục "Tự soạn").'
+      ]
+    }
+  },
+  {
     version: '0.6.7',
     date: '2026-11-30',
     title: 'Đề xuất sửa thẻ: bấm Đồng ý mượt hơn',

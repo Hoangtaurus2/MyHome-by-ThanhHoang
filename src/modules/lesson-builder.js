@@ -407,7 +407,8 @@ export function parseCards(text) {
   return cards;
 }
 
-// ---- Bộ câu hỏi (0.6.3): chọn đoạn → bôi đen ý chính → Claude tạo thẻ lật + trắc nghiệm (số câu đủ phủ các ý), anh sửa rồi Lưu vào Phòng học ----
+// ---- Bộ câu hỏi (0.6.3): chọn đoạn → bôi đen ý chính → Claude tạo câu trắc nghiệm (số câu đủ phủ các ý), anh sửa rồi Lưu vào Phòng học ----
+// 0.6.8: Claude CHỈ tạo trắc nghiệm, không tạo thẻ lật; thẻ lật / trắc nghiệm anh tự soạn bằng nút "+ Thẻ lật", "+ Thẻ trắc nghiệm".
 // Nguồn (bên trái) là Dàn ý hoặc Chuẩn hoá, hiện từng dòng. Anh bôi đen một vùng: các dòng chạm vào vùng đó là "đoạn" chuyển sang bên phải.
 export const QUESTION_SOURCES = [{ id: 'outline', label: 'Dàn ý' }, { id: 'normalize', label: 'Chuẩn hoá' }];
 const lineText = line => String(line)
@@ -459,18 +460,18 @@ ${String(focus).trim()}
 ` : `Anh không bôi đen ý nào: tự đọc kỹ cả đoạn, đánh giá rồi chọn những ý lý thuyết quan trọng nhất (khái niệm, phân loại, cấu tạo, cơ chế, chức năng) để hỏi; bỏ qua chi tiết vụn, ví dụ minh hoạ.
 `}
 Yêu cầu:
-- Số câu KHÔNG cố định: tự cân đối sao cho bao quát ĐỦ mọi ý lý thuyết của phần được hỏi, không sót ý, không hỏi trùng, không hỏi chi tiết vụn. Thứ tự: các thẻ lật trước, rồi các câu trắc nghiệm 4 lựa chọn. Mục đích là HỌC LÝ THUYẾT: hỏi để hiểu và nhớ kiến thức nền, không hỏi mẹo.
+- CHỈ tạo câu trắc nghiệm 4 lựa chọn, KHÔNG tạo thẻ lật. Mục đích là HỌC LÝ THUYẾT: hỏi để hiểu và nhớ kiến thức nền, không hỏi mẹo.
+- Số câu KHÔNG cố định: tự cân đối sao cho bao quát ĐỦ mọi ý lý thuyết của phần được hỏi, KHÔNG được sót ý, không hỏi trùng, không hỏi chi tiết vụn. Ý chính có bao nhiêu ý quan trọng thì mỗi ý ít nhất một câu; mỗi câu hỏi ĐÚNG MỘT ý (trừ câu dạng tổ hợp).
 - Đi từ tổng quát đến chi tiết. Không hỏi trùng ý giữa các câu.
 - Bám sát đoạn, không thêm kiến thức ngoài bài. Viết "neuron", không viết "nơron".
-- Câu hỏi tự đứng được: KHÔNG nhắc tới nguồn ("theo bài", "theo định nghĩa trong bài", "theo slide", "theo tài liệu", "theo nguồn"…). KHÔNG dùng dạng chung chung "X là gì?".
-- Thẻ lật (nhớ từng ý): mỗi thẻ hỏi ĐÚNG MỘT ý, mặt sau chỉ một ý (một cụm từ hoặc một câu ngắn), chữ thường, không in đậm, không dùng dấu ** hay định dạng nào khác. Mặt trước ngắn (khoảng dưới 12 chữ), cụ thể tới mức chỉ có một câu trả lời đúng, không kèm gợi ý, không kèm tiếng Anh. Ví dụ tốt: "Mô cơ chuyển năng lượng hoá học thành dạng năng lượng nào?" → "Năng lượng cơ học". Ví dụ không đạt: "Cơ: thuộc loại mô nào, có những đặc điểm chính nào?" (hỏi nhiều ý một lúc). Số thẻ lật theo số ý, KHÔNG được sót ý: ý chính có bao nhiêu ý thì bấy nhiêu thẻ (vd 3 chức năng → 3 thẻ, mỗi thẻ một chức năng); ý chính chỉ có một ý thì 1–2 thẻ (ý đó và chi tiết quan trọng nhất đi kèm). Khi hỏi từng ý trong một danh sách, mặt trước nêu rõ đang hỏi ý nào để chỉ có một câu trả lời (vd "Chức năng nào của mô cơ liên quan tới năng lượng?").
+- Câu hỏi tự đứng được: KHÔNG nhắc tới nguồn ("theo bài", "theo định nghĩa trong bài", "theo slide", "theo tài liệu", "theo nguồn"…). KHÔNG dùng dạng chung chung "X là gì?". Câu hỏi cụ thể tới mức chỉ có một đáp án đúng; chữ thường, không in đậm, không dùng dấu ** hay định dạng nào khác.
 - Trắc nghiệm (hiểu và nhận diện): 4 lựa chọn, 1 đáp án đúng, không dùng "Tất cả đều đúng/sai", không để đáp án đúng luôn là câu dài nhất. KHÔNG dùng từ tuyệt đối hoặc phủ định để làm phương án nhiễu ("chỉ", "duy nhất", "luôn luôn", "hoàn toàn", "không bao giờ", "mà không…"): phương án nhiễu phải là một khái niệm/ý khác có thật trong bài, viết cùng dạng với đáp án đúng. Phương án nhiễu lấy từ khái niệm gần trong cùng bài, dễ nhầm thật (không vô lý, không đoán được bằng lẽ thường). explanation: 1–2 câu vì sao đáp án đúng.
-- Khi ý chính là một danh sách từ 3 ý trở lên (chức năng, đặc điểm, thành phần, phân loại…), có ít nhất một câu trắc nghiệm DẠNG TỔ HỢP cho danh sách đó: question nêu câu hỏi rồi 4 mệnh đề, mỗi mệnh đề một dòng "(1) …", "(2) …", "(3) …", "(4) …" (có 1–2 mệnh đề sai nhưng dễ nhầm, lấy từ ý gần trong bài); 4 lựa chọn là các tổ hợp như "(1) và (2)", "(1), (2) và (3)". Chọn tổ hợp sao cho phải xét từng mệnh đề mới chọn được: mỗi mệnh đề đúng và sai đều xuất hiện ở ít nhất một phương án nhiễu, có phương án chỉ khác đáp án đúng đúng một mệnh đề. Còn lại dùng trắc nghiệm thường; số câu trắc nghiệm đủ để kiểm tra hiểu các ý quan trọng (thường 1–2 câu cho mỗi nhóm ý).
-- hints (chỉ trắc nghiệm): mỗi phương án một gợi ý rất ngắn (tối đa khoảng 12 chữ) mô tả phương án thuộc khái niệm/nhóm nào, đúng thứ tự phương án. TUYỆT ĐỐI không cho biết phương án nào đúng hay sai, không dùng các chữ "đúng", "sai", "hợp lý", "phù hợp", "loại".
+- Khi ý chính là một danh sách từ 3 ý trở lên (chức năng, đặc điểm, thành phần, phân loại…), có ít nhất một câu trắc nghiệm DẠNG TỔ HỢP cho danh sách đó: question nêu câu hỏi rồi 4 mệnh đề, mỗi mệnh đề một dòng "(1) …", "(2) …", "(3) …", "(4) …" (có 1–2 mệnh đề sai nhưng dễ nhầm, lấy từ ý gần trong bài); 4 lựa chọn là các tổ hợp như "(1) và (2)", "(1), (2) và (3)". Chọn tổ hợp sao cho phải xét từng mệnh đề mới chọn được: mỗi mệnh đề đúng và sai đều xuất hiện ở ít nhất một phương án nhiễu, có phương án chỉ khác đáp án đúng đúng một mệnh đề. Còn lại dùng trắc nghiệm thường.
+- hints: mỗi phương án một gợi ý rất ngắn (tối đa khoảng 12 chữ) mô tả phương án thuộc khái niệm/nhóm nào, đúng thứ tự phương án. TUYỆT ĐỐI không cho biết phương án nào đúng hay sai, không dùng các chữ "đúng", "sai", "hợp lý", "phù hợp", "loại".
 - guide: hướng dẫn soạn sẵn cho người học coi như chưa biết gì, tiếng Việt, câu ngắn, thuật ngữ lần đầu thì giải nghĩa trong ngoặc. Các mục, mỗi mục một dòng tiêu đề in đậm, ý con dùng "- ": **1. Đề hỏi gì?** **2. Kiến thức cần biết** **3. Dấu hiệu trong đề** **4. Cách làm từng bước** **5. Đáp án và vì sao** **6. Mẹo nhớ**. Nhắc tới phương án thì ghi nội dung phương án trong ngoặc kép, không dùng chữ A, B, C (thứ tự bị xáo khi học). Khoảng 150–300 chữ, không dùng bảng, không dùng dấu #.
 
 Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
-{"cards":[{"type":"flip","front":"…","back":"- …\\n- …","guide":"…"},{"type":"mcq","question":"…","choices":["…","…","…","…"],"correct":0,"explanation":"…","hints":["…","…","…","…"],"guide":"…"}]}`;
+{"cards":[{"type":"mcq","question":"…","choices":["…","…","…","…"],"correct":0,"explanation":"…","hints":["…","…","…","…"],"guide":"…"}]}`;
 }
 
 // Đọc câu hỏi Claude trả về → [{ card, aid: { guide, hints } }] (thẻ không hợp lệ thì bỏ).
@@ -526,11 +527,17 @@ const USED = /^<!-- myhome-used: ([^>]*) -->\n?/;
 export const usedKeys = markdown => new Set((String(markdown || '').match(USED)?.[1] || '').split(/[\s,]+/).filter(key => /^k[0-9a-f]{8}$/.test(key)));
 export const savedQuestionCount = markdown => (String(markdown || '').match(/^### /gm) || []).length;
 const oneLine = value => String(value || '').replace(/\s*\n\s*/g, ' ').trim();
+// Thẻ trống anh tự soạn (nút "+ Thẻ lật" / "+ Thẻ trắc nghiệm"): nằm trong một đoạn riêng không có dòng nguồn.
+export const MANUAL_PASSAGE = 'manual';
+export const blankQuestion = type => ({ card: normalizeCard({ id: newId(), type: type === 'mcq' ? 'mcq' : 'flip' }), aid: { guide: '', hints: [] } });
+// Claude chỉ tạo trắc nghiệm: lỡ trả thẻ lật thì bỏ.
+export const onlyMcq = items => items.filter(item => item.card.type === 'mcq');
 export function questionsSection({ passage, focus, cards }) {
   const body = cards.map(card => card.type === 'mcq'
     ? `### Trắc nghiệm: ${oneLine(card.question)}\n${card.choices.map((choice, index) => (choice ? `- ${choice}${index === card.correct ? ' ✓' : ''}` : '')).filter(Boolean).join('\n')}${card.explanation ? `\n\nGiải thích: ${card.explanation}` : ''}`
     : `### Thẻ lật: ${oneLine(card.front)}\n${card.back}`).join('\n\n');
   const quote = String(passage).trim().split('\n').map(line => `> ${line}`).join('\n');
+  if (!String(passage || '').trim()) return `## Tự soạn\n\n${body}\n`;
   return `## ${oneLine(focus || passage).slice(0, 80)}\n\n${quote}\n\n${focus ? `Ý chính: ${oneLine(focus)}\n\n` : ''}${body}\n`;
 }
 export function addQuestionsSection(markdown, keys, section) {

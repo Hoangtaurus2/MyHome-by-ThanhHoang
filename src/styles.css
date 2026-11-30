@@ -1312,6 +1312,9 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-qa-line.is-h3, .lesson-qa-line.is-h4 { margin-top: 6px; font-weight: 650; }
 .lesson-qa-line.is-used { opacity: .38; }
 .lesson-qa-work { min-height: 0; overflow: auto; overscroll-behavior: contain; padding-right: 4px; }
+/* Nút tự thêm thẻ trống (0.6.8): dính trên cùng cột câu hỏi. */
+.lesson-qa-add { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; margin-bottom: 10px; padding-bottom: 6px; background: var(--paper, #fbfaf6); }
+.lesson-qa-add .outline-btn { min-height: 32px; padding: 0 14px; font-size: 13px; }
 .lesson-qa-status { padding: 4px 10px; border-radius: 999px; background: var(--white); color: var(--terracotta); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lesson-qa-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .lesson-qa-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); }

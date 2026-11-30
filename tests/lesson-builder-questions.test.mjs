@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { plainCard, AUTO_STAGES, STAGES, addQuestionsSection, deckFile, flashcardFile, lineKey, oldFlashcardFile, parseQuestions, questionAid, questionsPrompt, questionsSection, renameStageLinks, savedQuestionCount, shownLine, shuffleChoices, sourceLines, usedKeys } from '../src/modules/lesson-builder.js';
+import { MANUAL_PASSAGE, blankQuestion, onlyMcq, plainCard, AUTO_STAGES, STAGES, addQuestionsSection, deckFile, flashcardFile, lineKey, oldFlashcardFile, parseQuestions, questionAid, questionsPrompt, questionsSection, renameStageLinks, savedQuestionCount, shownLine, shuffleChoices, sourceLines, usedKeys } from '../src/modules/lesson-builder.js';
 import { cardHash } from '../src/modules/card-guide.js';
 import { validateCard } from '../src/modules/anki-cards.js';
 
@@ -37,7 +37,9 @@ assert.match(prompt, /KHÔNG được sót ý/);
 assert.match(prompt, /KHÔNG dùng từ tuyệt đối/);
 assert.match(prompt, /KHÔNG dùng dạng chung chung "X là gì\?"/);
 assert.match(prompt, /tổng quát đến chi tiết/);
-assert.match(prompt, /mỗi thẻ hỏi ĐÚNG MỘT ý/);
+assert.match(prompt, /mỗi câu hỏi ĐÚNG MỘT ý/);
+assert.match(prompt, /CHỈ tạo câu trắc nghiệm 4 lựa chọn, KHÔNG tạo thẻ lật/);
+assert.doesNotMatch(prompt, /"type":"flip"/);
 assert.match(prompt, /KHÔNG nhắc tới nguồn \("theo bài"/);
 assert.match(prompt, /DẠNG TỔ HỢP/);
 assert.match(prompt, /guide/);
@@ -94,3 +96,15 @@ assert.equal(usedKeys('').size, 0);
 assert.equal(plainCard({ type: 'flip', front: 'A', back: 'Một **mô sinh học**' }).back, 'Một mô sinh học');
 assert.deepEqual(plainCard({ type: 'mcq', question: '**Q**', choices: ['**a**', 'b', '', ''], explanation: 'x' }).choices, ['a', 'b', '', '']);
 console.log('lesson-builder-questions ok');
+
+// 0.6.8: Claude chỉ tạo trắc nghiệm (lỡ trả thẻ lật thì bỏ); anh tự thêm thẻ trống.
+assert.deepEqual(onlyMcq(items).map(item => item.card.type), ['mcq']);
+const blankFlip = blankQuestion('flip'), blankMcq = blankQuestion('mcq');
+assert.equal(blankFlip.card.type, 'flip');
+assert.equal(blankMcq.card.type, 'mcq');
+assert.equal(blankMcq.card.choices.length, 5);
+assert.notEqual(validateCard(blankMcq.card), ''); // trống thì chưa Lưu được
+assert.equal(MANUAL_PASSAGE, 'manual');
+const own = questionsSection({ passage: '', focus: '', cards: [{ ...blankFlip.card, front: 'Mặt A', back: 'Mặt B' }] });
+assert.equal(own, '## Tự soạn\n\n### Thẻ lật: Mặt A\nMặt B\n');
+assert.equal(questionAid({ deckId: 'd', card: { ...blankFlip.card, front: 'Mặt A', back: 'Mặt B' }, aid: blankFlip.aid, uid: 'u' }), null);
