@@ -11,7 +11,7 @@ import { normalizeCard, validateCard, CARD_TYPE_LABELS } from './anki-cards.js';
 import { loadDeckForEdit, saveCardAids, saveDeck } from './anki-store.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, AUTO_STAGES, QUESTION_SOURCES, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, renameStageLinks, stageDocKey, stageDocName, stampTime, fixOutlineLinks, outlinePrompt, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, slideDownloadUrl, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, usedKeys, savedQuestionCount, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, onlyMcq } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, AUTO_STAGES, QUESTION_SOURCES, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, renameStageLinks, stageDocKey, stageDocName, stampTime, fixOutlineLinks, outlinePrompt, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, slideDownloadUrl, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, usedKeys, savedQuestionCount, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, onlyMcq, fillQuestionPrompt, parseFill } from './lesson-builder.js';
 import { driveFindDoc, driveSaveDoc, datalabKeys, moveDatalabKey, removeDatalabKey, lessonClaude, lessonDatalab, saveDatalabKey, lessonFetchSlide, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Dàn ý và Flashcard Sonnet (khoá v2 để bỏ lựa chọn cũ).
@@ -50,7 +50,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   document.querySelector('[data-lesson-builder]')?.remove();
   const folder = lessonFolder(session, lessonIndex, heading.lesson);
   const lessonName = heading.lesson || deck.label;
-  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(folder), times: readTimes(folder), stepStartedAt: 0, docsUrl, qa: readQa(folder), selection: null, qaLeft: readSplit(), qaRunning: '', float: null };
+  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(folder), times: readTimes(folder), stepStartedAt: 0, docsUrl, qa: readQa(folder), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set() };
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor lesson-builder" role="dialog" aria-modal="true" aria-labelledby="lesson-builder-title" data-lesson-builder><section class="drive-editor-panel lesson-builder-panel"></section></div>`);
   const root = document.body.lastElementChild;
   const panel = root.querySelector('section');
@@ -152,7 +152,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const qaCard = (pid, index, { card }) => {
     // Hướng dẫn soạn sẵn không hiện ở đây (anh không cần sửa), vẫn lưu kèm câu hỏi.
     const busy = state.busy ? ' disabled' : '';
-    const buttons = `<span class="lesson-qa-card-btns"><button type="button" class="outline-btn" data-qa-remove-card="${pid}" data-qa-i="${index}"${busy}>Bỏ</button><button type="button" class="primary-btn" data-qa-save-card="${pid}" data-qa-i="${index}"${busy}>Lưu</button></span>`;
+    const filling = state.filling.has(card.id);
+    const fill = `<button type="button" class="outline-btn" data-qa-fill="${pid}" data-qa-i="${index}" title="Claude soạn phần còn lại theo câu hỏi anh ghi"${busy || (filling ? ' disabled' : '')}>${filling ? 'Đang tạo…' : 'Tạo'}</button>`;
+    const buttons = `<span class="lesson-qa-card-btns">${fill}<button type="button" class="outline-btn" data-qa-remove-card="${pid}" data-qa-i="${index}"${busy}>Bỏ</button><button type="button" class="primary-btn" data-qa-save-card="${pid}" data-qa-i="${index}"${busy}>Lưu</button></span>`;
     const head = `<div class="lesson-qa-card-head"><span class="lesson-qa-kind is-${card.type}">${CARD_TYPE_LABELS[card.type]}</span>${buttons}</div>`;
     if (card.type === 'mcq') {
       const choices = card.choices.slice(0, 4).map((choice, at) => `<label class="lesson-qa-choice${card.correct === at ? ' is-correct' : ''}"><input type="radio" name="qa-${pid}-${index}" data-qa-field="correct" data-qa-p="${pid}" data-qa-i="${index}" value="${at}"${card.correct === at ? ' checked' : ''} aria-label="Đáp án đúng"><textarea rows="1" spellcheck="false" data-qa-field="choice" data-qa-k="${at}" data-qa-p="${pid}" data-qa-i="${index}" placeholder="Lựa chọn ${at + 1}">${escapeHtml(choice)}</textarea></label>`).join('');
@@ -357,6 +359,27 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     keepQa();
     state.qaRunning = ''; state.float = null; draw();
   };
+  // Nút "Tạo" trên một thẻ: anh ghi câu hỏi (mặt trước), Claude soạn lựa chọn/mặt sau + hướng dẫn. Chỉ khoá nút của thẻ đó.
+  const fillCard = async (pid, index) => {
+    const start = findPassage(pid)?.items?.[index];
+    if (!start) return;
+    const ask = start.card.type === 'mcq' ? start.card.question : start.card.front;
+    if (!String(ask || '').trim()) { state.error = 'Ghi câu hỏi trước đã.'; draw(); return; }
+    const id = start.card.id;
+    state.filling.add(id); state.error = ''; draw();
+    try {
+      const info = { semester: semesterFolder(session.semester), course: heading.course, lecturer: heading.lecturer, lesson: lessonName };
+      const raw = await lessonClaude(fillQuestionPrompt({ info, card: start.card, context: { outline: state.md.outline, normalize: state.md.normalize } }), readModel('cards'));
+      // Trong lúc chờ anh có thể đã sửa/xoá thẻ khác: tìm lại thẻ theo mã, lấy bản mới nhất anh đang sửa.
+      const passage = findPassage(pid);
+      const at = passage?.items?.findIndex(item => item.card.id === id) ?? -1;
+      if (at < 0) return;
+      const { card, aid, shuffle } = parseFill(raw, passage.items[at].card);
+      passage.items[at] = shuffle ? shuffleChoices({ card, aid }) : { card, aid };
+      keepQa();
+    } catch (error) { warn(error?.message || 'Lỗi không rõ.'); }
+    finally { state.filling.delete(id); draw(); }
+  };
   // Lưu một câu (nút Lưu trên câu đó). Câu đã lưu rời khỏi đoạn; đoạn hết câu thì đóng lại.
   // Bấm Lưu: câu rời khỏi danh sách ngay, việc lưu chạy ngầm theo hàng đợi (không khoá giao diện, không vẽ lại khi anh đang gõ câu khác).
   // Google Docs của bước chỉ cập nhật một lần khi đóng hộp (trước đây mỗi lần Lưu là đẩy Docs nên rất chậm).
@@ -457,6 +480,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       panel.querySelector(`[data-qa-p="${MANUAL_PASSAGE}"][data-qa-i="0"][data-qa-field]:not([type=radio])`)?.focus();
       return;
     }
+    if (target.matches('[data-qa-fill]')) { fillCard(target.dataset.qaFill, Number(target.dataset.qaI)); return; }
     if (target.matches('[data-qa-save-card]')) { savePassage(target.dataset.qaSaveCard, Number(target.dataset.qaI)); return; }
     if (target.matches('[data-qa-remove-card]')) {
       const passage = findPassage(target.dataset.qaRemoveCard);

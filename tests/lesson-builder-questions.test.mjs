@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { MANUAL_PASSAGE, blankQuestion, onlyMcq, plainCard, AUTO_STAGES, STAGES, addQuestionsSection, deckFile, flashcardFile, lineKey, oldFlashcardFile, parseQuestions, questionAid, questionsPrompt, questionsSection, renameStageLinks, savedQuestionCount, shownLine, shuffleChoices, sourceLines, usedKeys } from '../src/modules/lesson-builder.js';
+import { fillQuestionPrompt, parseFill, MANUAL_PASSAGE, blankQuestion, onlyMcq, plainCard, AUTO_STAGES, STAGES, addQuestionsSection, deckFile, flashcardFile, lineKey, oldFlashcardFile, parseQuestions, questionAid, questionsPrompt, questionsSection, renameStageLinks, savedQuestionCount, shownLine, shuffleChoices, sourceLines, usedKeys } from '../src/modules/lesson-builder.js';
 import { cardHash } from '../src/modules/card-guide.js';
 import { validateCard } from '../src/modules/anki-cards.js';
 
@@ -108,3 +108,41 @@ assert.equal(MANUAL_PASSAGE, 'manual');
 const own = questionsSection({ passage: '', focus: '', cards: [{ ...blankFlip.card, front: 'Mặt A', back: 'Mặt B' }] });
 assert.equal(own, '## Tự soạn\n\n### Thẻ lật: Mặt A\nMặt B\n');
 assert.equal(questionAid({ deckId: 'd', card: { ...blankFlip.card, front: 'Mặt A', back: 'Mặt B' }, aid: blankFlip.aid, uid: 'u' }), null);
+
+// Nút "Tạo": anh ghi câu hỏi, Claude soạn lựa chọn dựa vào Dàn ý + Chuẩn hoá; giữ câu hỏi và lựa chọn anh đã ghi.
+{
+  const blank = blankQuestion('mcq').card;
+  const asked = { ...blank, question: 'Phức hợp vai gồm những xương nào?' };
+  const prompt = fillQuestionPrompt({ info: { lesson: 'Vai' }, card: asked, context: { outline: '- Xương: đòn, bả vai <!-- x -->', normalize: 'Chuẩn hoá' } });
+  assert.match(prompt, /<cau-hoi>\nPhức hợp vai gồm những xương nào\?\n<\/cau-hoi>/);
+  assert.match(prompt, /<dan-y>\n- Xương: đòn, bả vai\n<\/dan-y>/);
+  assert.match(prompt, /<chuan-hoa>\nChuẩn hoá\n<\/chuan-hoa>/);
+  assert.match(prompt, /dạng liệt kê/);
+  assert.match(prompt, /"choices":\[/);
+  assert.ok(fillQuestionPrompt({ card: asked, context: { outline: 'x'.repeat(50000), normalize: 'y' } }).length < 40000);
+  const reply = JSON.stringify({ choices: ['A **đúng**', 'B', 'C', 'D'], correct: 0, explanation: 'Vì A.', hints: ['h1', 'h2', 'h3', 'h4'], guide: '**1. Đề hỏi gì?**' });
+  const out = parseFill(reply, asked);
+  assert.equal(out.card.question, asked.question);
+  assert.deepEqual(out.card.choices.slice(0, 4), ['A đúng', 'B', 'C', 'D']);
+  assert.equal(out.card.correct, 0);
+  assert.equal(out.card.explanation, 'Vì A.');
+  assert.deepEqual(out.aid.hints, ['h1', 'h2', 'h3', 'h4']);
+  assert.equal(out.shuffle, true);
+  assert.equal(validateCard(out.card), '');
+  // Anh đã ghi 2 lựa chọn và chấm lựa chọn thứ 2 là đúng: giữ nguyên, chỉ thêm cho đủ 4, không xáo.
+  const mine = { ...asked, choices: ['X', 'Y', '', '', ''], correct: 1 };
+  assert.match(fillQuestionPrompt({ card: mine }), /lựa chọn "Y" là ĐÁP ÁN ĐÚNG/);
+  const kept = parseFill(JSON.stringify({ choices: ['X', 'Y', 'Z', 'W'], correct: 0, hints: ['a', 'b', 'c', 'd'] }), mine);
+  assert.deepEqual(kept.card.choices.slice(0, 4), ['X', 'Y', 'Z', 'W']);
+  assert.equal(kept.card.correct, 1);
+  assert.equal(kept.shuffle, false);
+  assert.throws(() => parseFill('{"choices":["a","b"]}', asked), /đủ 4/);
+  assert.throws(() => parseFill('không có', asked), /Không đọc được/);
+  // Thẻ lật: giữ mặt trước, Claude soạn mặt sau.
+  const flip = { ...blankQuestion('flip').card, front: 'Khớp thật duy nhất nối đai vai với thân?' };
+  assert.match(fillQuestionPrompt({ card: flip }), /<mat-truoc>\nKhớp thật duy nhất nối đai vai với thân\?\n<\/mat-truoc>/);
+  const back = parseFill('{"back":"Khớp ức – đòn","guide":"g"}', flip);
+  assert.equal(back.card.front, flip.front);
+  assert.equal(back.card.back, 'Khớp ức – đòn');
+  assert.throws(() => parseFill('{"back":""}', flip), /mặt sau/);
+}

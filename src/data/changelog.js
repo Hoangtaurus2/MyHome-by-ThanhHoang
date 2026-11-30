@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.9',
+    date: '2026-11-30',
+    title: 'Bộ câu hỏi: nút Tạo soạn lựa chọn theo câu hỏi anh ghi',
+    status: 'production',
+    changes: {
+      added: [
+        'Soạn bài, bước Bộ câu hỏi: mỗi thẻ có thêm nút "Tạo" (bên trái nút Bỏ). Anh tự ghi câu hỏi, ví dụ "Phức hợp vai gồm những xương nào?", bấm Tạo là Claude dựa vào Dàn ý và Chuẩn hoá của bài để soạn đủ 4 lựa chọn, đáp án đúng, giải thích và hướng dẫn. Câu hỏi và các lựa chọn anh đã ghi sẵn được giữ nguyên (lựa chọn đang chấm là đáp án đúng). Thẻ lật thì soạn mặt sau theo mặt trước.'
+      ]
+    }
+  },
+  {
     version: '0.6.8',
     date: '2026-11-30',
     title: 'Soạn bài: Claude chỉ tạo trắc nghiệm, anh tự thêm thẻ',

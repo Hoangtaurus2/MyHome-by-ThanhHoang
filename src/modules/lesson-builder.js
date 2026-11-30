@@ -546,3 +546,87 @@ export function addQuestionsSection(markdown, keys, section) {
   const rest = String(markdown || '').replace(USED, '').trim();
   return `<!-- myhome-used: ${[...used].join(' ')} -->\n\n${rest ? `${rest}\n\n` : ''}${section}`;
 }
+
+// Nút "Tạo" trên một thẻ: anh tự ghi câu hỏi (hoặc mặt trước), Claude soạn phần còn lại dựa vào Dàn ý + Chuẩn hoá của bài.
+// Trắc nghiệm: giữ nguyên câu hỏi và các lựa chọn anh đã ghi (lựa chọn đang chấm là đáp án đúng), chỉ soạn thêm cho đủ 4.
+const FILL_CONTEXT_MAX = 30000;
+const cleanContext = value => String(value || '').replace(/<!--[\s\S]*?-->/g, '').replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, '$1').trim();
+export const filledChoices = card => (card?.choices || []).slice(0, 4).map(choice => String(choice || '').trim()).filter(Boolean);
+export function fillQuestionPrompt({ info = {}, card, context = {} }) {
+  const facts = [['Học kì', info.semester], ['Học phần', info.course], ['Giảng viên', info.lecturer], ['Bài', info.lesson]].filter(([, value]) => String(value || '').trim()).map(([key, value]) => `- ${key}: ${value}`).join('\n');
+  let outline = cleanContext(context.outline), normalized = cleanContext(context.normalize);
+  if (outline.length > FILL_CONTEXT_MAX) outline = outline.slice(0, FILL_CONTEXT_MAX);
+  normalized = normalized.slice(0, Math.max(0, FILL_CONTEXT_MAX - outline.length));
+  const lesson = [outline && `<dan-y>\n${outline}\n</dan-y>`, normalized && `<chuan-hoa>\n${normalized}\n</chuan-hoa>`].filter(Boolean).join('\n\n');
+  const head = `Soạn tiếp một câu hỏi ôn tập lý thuyết cho MyHome. Anh đã tự ghi phần đề, em soạn phần còn lại.
+
+Thông tin bài:
+${facts}
+
+Nội dung bài (chỉ dùng kiến thức trong đây):
+${lesson || '(không có)'}
+`;
+  const style = `- Bám sát nội dung bài, không thêm kiến thức ngoài bài. Viết "neuron", không viết "nơron". Chữ thường, không in đậm, không dùng dấu ** hay định dạng nào khác.
+- guide: hướng dẫn soạn sẵn cho người học coi như chưa biết gì, tiếng Việt, câu ngắn, thuật ngữ lần đầu thì giải nghĩa trong ngoặc. Các mục, mỗi mục một dòng tiêu đề in đậm, ý con dùng "- ": **1. Đề hỏi gì?** **2. Kiến thức cần biết** **3. Dấu hiệu trong đề** **4. Cách làm từng bước** **5. Đáp án và vì sao** **6. Mẹo nhớ**. Nhắc tới phương án thì ghi nội dung phương án trong ngoặc kép, không dùng chữ A, B, C. Khoảng 150–300 chữ, không dùng bảng, không dùng dấu #.`;
+  if (card?.type !== 'mcq') {
+    return `${head}
+Mặt trước thẻ lật anh đã ghi (giữ nguyên, không sửa):
+<mat-truoc>
+${String(card?.front || '').trim()}
+</mat-truoc>
+
+Yêu cầu:
+- back: mặt sau trả lời đúng và đủ ý cho mặt trước, ngắn gọn (ưu tiên gạch đầu dòng "- " khi có nhiều ý).
+${style}
+
+Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
+{"back":"…","guide":"…"}`;
+  }
+  const have = filledChoices(card);
+  const mine = have.length ? `
+Các lựa chọn anh đã ghi (giữ nguyên chữ, đặt ở đầu mảng choices theo đúng thứ tự này${card.choices[card.correct]?.trim() ? `; lựa chọn "${card.choices[card.correct].trim()}" là ĐÁP ÁN ĐÚNG` : ''}):
+${have.map(choice => `- ${choice}`).join('\n')}
+` : '';
+  return `${head}
+Câu hỏi anh đã ghi (giữ nguyên, không sửa):
+<cau-hoi>
+${String(card.question || '').trim()}
+</cau-hoi>
+${mine}
+Yêu cầu:
+- Soạn cho đủ 4 lựa chọn, đúng 1 đáp án đúng, trả lời đúng câu hỏi theo nội dung bài.
+- Không dùng "Tất cả đều đúng/sai", không để đáp án đúng luôn là câu dài nhất. KHÔNG dùng từ tuyệt đối hoặc phủ định để làm phương án nhiễu ("chỉ", "duy nhất", "luôn luôn", "hoàn toàn", "không bao giờ", "mà không…"): phương án nhiễu là khái niệm/ý khác có thật trong bài, gần và dễ nhầm, viết cùng dạng với đáp án đúng.
+- Câu hỏi dạng liệt kê nhiều ý (ví dụ "gồm những xương nào?"): mỗi phương án là một danh sách; đáp án đúng liệt kê ĐỦ các ý, phương án nhiễu thiếu một ý, thừa một ý có thật trong bài hoặc tráo một ý.
+- explanation: 1–2 câu vì sao đáp án đúng.
+- hints: mỗi phương án một gợi ý rất ngắn (tối đa khoảng 12 chữ) mô tả phương án thuộc khái niệm/nhóm nào, đúng thứ tự phương án. TUYỆT ĐỐI không cho biết phương án nào đúng hay sai, không dùng các chữ "đúng", "sai", "hợp lý", "phù hợp", "loại".
+${style}
+
+Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
+{"choices":["…","…","…","…"],"correct":0,"explanation":"…","hints":["…","…","…","…"],"guide":"…"}`;
+}
+// Đọc kết quả của nút "Tạo" → { card, aid, shuffle } (shuffle = được xáo lựa chọn, chỉ khi anh chưa ghi lựa chọn nào).
+export function parseFill(text, card) {
+  const raw = stripFence(text);
+  const start = raw.indexOf('{'), end = raw.lastIndexOf('}');
+  let data;
+  try { data = JSON.parse(raw.slice(start, end + 1)); } catch { throw new Error('Không đọc được kết quả của Claude.'); }
+  const guide = String(data?.guide || '').trim().slice(0, 12000);
+  if (card.type !== 'mcq') {
+    const back = plainBold(data?.back);
+    if (!back) throw new Error('Claude không trả về mặt sau.');
+    return { card: { ...card, back }, aid: { guide, hints: [] }, shuffle: false };
+  }
+  const have = filledChoices(card);
+  const given = (Array.isArray(data?.choices) ? data.choices : []).map(plainBold).filter(Boolean);
+  const extra = given.filter(choice => !have.some(mine => mine.toLowerCase() === choice.toLowerCase()));
+  const choices = [...have, ...extra].slice(0, 4);
+  if (choices.length < 4) throw new Error('Claude không trả về đủ 4 lựa chọn.');
+  const mineCorrect = String(card.choices?.[card.correct] || '').trim();
+  const theirs = given[Number(data?.correct)] || '';
+  const correctText = mineCorrect || theirs;
+  const correct = Math.max(0, choices.findIndex(choice => choice.toLowerCase() === correctText.toLowerCase()));
+  const hintFor = choice => String(data?.hints?.[given.findIndex(item => item.toLowerCase() === choice.toLowerCase())] ?? '').trim().slice(0, 80);
+  const explanation = String(card.explanation || '').trim() || plainBold(data?.explanation);
+  const next = normalizeCard({ ...card, question: card.question, choices, correct, explanation });
+  return { card: next, aid: { guide, hints: choices.map(hintFor) }, shuffle: !have.length };
+}
