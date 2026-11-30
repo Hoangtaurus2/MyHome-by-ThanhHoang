@@ -42,6 +42,8 @@ const anki = {
   owner: null, uid: '', trialUid: '', trialCards: null, trialDay: '', index: {}, progress: {}, loadingGroups: new Set(), activity: null,
   pending: {}, pendingActivity: {}, sinceFlush: 0, completions: null, completionsLoading: false,
   view: 'tree', nodeId: '', session: null, message: '', proposals: [], menu: false, speaking: false,
+  // Đề xuất vừa bấm Đồng ý/Từ chối: ẩn ngay trên màn hình, lưu lên Firebase ở nền (lần lượt từng cái).
+  reviewing: new Set(),
   // Cờ Quan trọng / Tạm dừng / Ẩn (shared/deckFlags) và dòng đang mở menu bánh răng.
   flags: {}, flagMenu: '',
   // Nút Dịch / Hướng dẫn là công tắc cho thẻ đang hiện; sang câu hỏi mới thì tự tắt (lật xem đáp án vẫn giữ).
@@ -369,15 +371,18 @@ function trialNote(role) {
 }
 
 // Admin, Mod: đề xuất sửa thẻ của Member chờ duyệt.
+const visibleProposals = () => anki.proposals.filter(item => !anki.reviewing.has(item.id));
+const proposalKey = () => visibleProposals().map(item => item.id).join('|');
 function proposalsHtml(role) {
-  if (!canReviewAnki(role) || !anki.proposals.length) return '';
-  const items = anki.proposals.map(item => {
+  const proposals = visibleProposals();
+  if (!canReviewAnki(role) || !proposals.length) return '';
+  const items = proposals.map(item => {
     const meta = anki.index[item.deckId];
     const side = (change, value) => change.image ? (value ? imageTag(value, change.label, 'anki-image proposal-image') : '(không có ảnh)') : escapeText(value || '(trống)');
     const changes = cardChanges(item.original, item.proposed).map(change => `<li><b>${escapeText(change.label)}</b><del>${side(change, change.from)}</del><ins>${side(change, change.to)}</ins></li>`).join('');
     return `<li class="proposal-item"><div class="proposal-head"><strong>${escapeText(meta ? deckLabel(meta) : item.deckId)}</strong><span>${escapeText(item.name || 'Member')}</span></div><ul class="proposal-changes">${changes || '<li>Không có thay đổi.</li>'}</ul><div class="proposal-actions"><button type="button" class="text-btn" data-proposal-reject="${escapeText(item.id)}">Từ chối</button><button type="button" class="primary-btn" data-proposal-approve="${escapeText(item.id)}">Đồng ý</button></div></li>`;
   }).join('');
-  return `<section class="study-proposals" aria-labelledby="proposals-title"><h2 id="proposals-title">Đề xuất sửa thẻ (${anki.proposals.length})</h2><p>Đồng ý thì mọi Member thấy thẻ mới; từ chối thì Member đó quay về thẻ cũ.</p><ul>${items}</ul></section>`;
+  return `<section class="study-proposals" aria-labelledby="proposals-title"><h2 id="proposals-title">Đề xuất sửa thẻ (${proposals.length})</h2><p>Đồng ý thì mọi Member thấy thẻ mới; từ chối thì Member đó quay về thẻ cũ.</p><ul>${items}</ul></section>`;
 }
 
 // Ba số đầu màn học: thẻ đang hiện thuộc loại nào thì số đó được gạch chân; rê chuột vào số thì hiện nhãn.
@@ -706,6 +711,7 @@ export function mountStudyRoom(root, account) {
   let syncAids = () => {};
   // Giờ ngồi học (luật ở study-time.js); gán ở dưới.
   let syncClock = () => {};
+  let reviewQueue = Promise.resolve();
   const rerender = () => {
     if (!active) return;
     const page = root.querySelector('.study-room');
@@ -777,7 +783,14 @@ export function mountStudyRoom(root, account) {
     });
     if (canReviewAnki(role)) store().then(({ subscribePendingProposals }) => {
       if (!active) return;
-      stops.push(subscribePendingProposals(items => { anki.proposals = items; if (anki.view === 'tree') rerender(); }, () => {}));
+      stops.push(subscribePendingProposals(items => {
+        // Đề xuất đã duyệt xong thì Firebase tự bỏ khỏi danh sách; danh sách đang hiện không đổi thì khỏi vẽ lại cả trang.
+        const before = proposalKey();
+        anki.proposals = items;
+        const ids = new Set(items.map(item => item.id));
+        for (const id of anki.reviewing) if (!ids.has(id)) anki.reviewing.delete(id);
+        if (anki.view === 'tree' && proposalKey() !== before) rerender();
+      }, () => {}));
     });
     // Số lần học xong: tải một lần cho mỗi tài khoản (mở lại trang khi đang tải thì không tải lặp).
     if (uid && !anki.completions && !anki.completionsLoading) {
@@ -1017,11 +1030,33 @@ export function mountStudyRoom(root, account) {
     }
     rerender();
   };
-  const reviewCard = async (id, approve, button) => {
+  // Bấm Đồng ý/Từ chối: thẻ đề xuất thu gọn và biến mất ngay, không chờ Firebase; việc lưu chạy nền theo hàng đợi
+  // (các lần duyệt cùng bộ thẻ không tranh nhau giao dịch). Lỗi thì đề xuất hiện lại kèm thông báo.
+  const reviewCard = (id, approve, button) => {
     const proposal = anki.proposals.find(item => item.id === id);
-    if (!proposal) return;
-    button.disabled = true;
-    try { await (await store()).reviewProposal(proposal, approve, uid); } catch (error) { button.disabled = false; window.alert(error?.message || 'Không duyệt được đề xuất.'); }
+    if (!proposal || anki.reviewing.has(id)) return;
+    anki.reviewing.add(id);
+    removeProposalItem(button.closest('.proposal-item'));
+    reviewQueue = reviewQueue.then(async () => {
+      try { await (await store()).reviewProposal(proposal, approve, uid); } catch (error) {
+        anki.reviewing.delete(id);
+        if (anki.view === 'tree') rerender();
+        window.alert(error?.message || 'Không duyệt được đề xuất.');
+      }
+    });
+  };
+  const removeProposalItem = item => {
+    const section = item?.closest('.study-proposals');
+    if (!section) return;
+    const left = visibleProposals().length;
+    const title = section.querySelector('#proposals-title');
+    if (title) title.textContent = `Đề xuất sửa thẻ (${left})`;
+    const done = () => { if (!item.isConnected) return; if (left) item.remove(); else section.remove(); };
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return done();
+    item.style.height = `${item.offsetHeight}px`;
+    item.classList.add('is-leaving');
+    requestAnimationFrame(() => { item.style.height = '0px'; });
+    setTimeout(done, 260);
   };
 
   const onClick = event => {

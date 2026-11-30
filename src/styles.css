@@ -1082,6 +1082,7 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .study-proposals > p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
 .study-proposals > ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .proposal-item { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; background: #fff; }
+.proposal-item.is-leaving { overflow: hidden; opacity: 0; padding-top: 0; padding-bottom: 0; margin-bottom: -10px; transition: height .24s ease, opacity .18s ease, padding .24s ease, margin .24s ease; pointer-events: none; }
 .proposal-head { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
 .proposal-head span { color: var(--muted); font-size: 13px; }
 .proposal-changes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }

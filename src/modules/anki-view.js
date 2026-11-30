@@ -10,12 +10,19 @@ export const escapeText = value => String(value ?? '').replaceAll('&', '&amp;').
 // Giữ xuống dòng, khoảng trắng, Tab như khi gõ (CSS .rich-text: pre-wrap) và hiện in đậm, nghiêng…
 export const richText = value => (value ? `<span class="rich-text">${formatEscaped(escapeText(value))}</span>` : '');
 
-export const imageTag = (id, alt = '', className = 'anki-image') => id ? `<img class="${className}" data-anki-image="${escapeText(id)}" alt="${escapeText(alt)}" draggable="false">` : '';
+// Ảnh đã tải một lần thì nhớ trong phiên: vẽ lại trang có sẵn src ngay, không chớp ảnh và không giật trang.
+const loadedImages = new Map();
+export const imageTag = (id, alt = '', className = 'anki-image') => {
+  if (!id) return '';
+  const src = loadedImages.get(id);
+  return `<img class="${className}" data-anki-image="${escapeText(id)}"${src ? ` src="${escapeText(src)}"` : ''} alt="${escapeText(alt)}" draggable="false">`;
+};
 
 // Ảnh được tải sau khi chèn vào trang (từ máy nếu đã có, không thì từ Firebase).
 export function hydrateImages(root) {
   root?.querySelectorAll('img[data-anki-image]:not([src])').forEach(image => {
     store().then(module => module.loadImage(image.dataset.ankiImage)).then(src => {
+      if (src) loadedImages.set(image.dataset.ankiImage, src);
       if (src && image.isConnected) image.src = src;
       else if (image.isConnected) image.replaceWith(Object.assign(document.createElement('span'), { className: 'anki-image-missing', textContent: 'Không tải được ảnh' }));
     }, () => {

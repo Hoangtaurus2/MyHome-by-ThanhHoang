@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.7',
+    date: '2026-11-30',
+    title: 'Đề xuất sửa thẻ: bấm Đồng ý mượt hơn',
+    status: 'production',
+    changes: {
+      fixed: [
+        'Đề xuất sửa thẻ: bấm Đồng ý / Từ chối thì đề xuất thu gọn và biến mất ngay, không còn đứng chờ Firebase rồi cả trang giật; việc lưu chạy nền, duyệt liền tay nhiều cái vẫn lần lượt lưu đủ. Lỗi thì đề xuất hiện lại kèm thông báo.',
+        'Phòng học vẽ lại trang không còn làm ảnh trong thẻ chớp tải lại (ảnh đã tải được nhớ trong phiên).'
+      ]
+    }
+  },
+  {
     version: '0.6.6',
     date: '2026-11-29',
     title: 'Sửa thẻ: dán ảnh vào Câu hỏi và Giải thích',
