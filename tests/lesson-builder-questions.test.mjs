@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { fillQuestionPrompt, parseFill, MANUAL_PASSAGE, blankQuestion, onlyMcq, plainCard, AUTO_STAGES, STAGES, addQuestionsSection, deckFile, flashcardFile, lineKey, oldFlashcardFile, parseQuestions, questionAid, questionsPrompt, questionsSection, renameStageLinks, savedQuestionCount, shownLine, shuffleChoices, sourceLines, usedKeys } from '../src/modules/lesson-builder.js';
+import { DEFAULT_QUESTION_RULES, fillQuestionPrompt, parseFill, MANUAL_PASSAGE, blankQuestion, onlyMcq, plainCard, AUTO_STAGES, STAGES, addQuestionsSection, deckFile, flashcardFile, lineKey, oldFlashcardFile, parseQuestions, questionAid, questionsPrompt, questionsSection, renameStageLinks, savedQuestionCount, shownLine, shuffleChoices, sourceLines, usedKeys } from '../src/modules/lesson-builder.js';
 import { cardHash } from '../src/modules/card-guide.js';
 import { validateCard } from '../src/modules/anki-cards.js';
 
@@ -145,4 +145,17 @@ assert.equal(questionAid({ deckId: 'd', card: { ...blankFlip.card, front: 'Mặt
   assert.equal(back.card.front, flip.front);
   assert.equal(back.card.back, 'Khớp ức – đòn');
   assert.throws(() => parseFill('{"back":""}', flip), /mặt sau/);
+}
+
+// Prompt tự chỉnh (0.6.10): chỉ thay phần "Yêu cầu", vẫn giữ thông tin bài, đoạn, ý chính và dạng JSON.
+{
+  const base = questionsPrompt({ passage: 'Đoạn', focus: 'Ý' });
+  assert.equal(questionsPrompt({ passage: 'Đoạn', focus: 'Ý', rules: '  ' }), base);
+  assert.ok(base.includes(`Yêu cầu:\n${DEFAULT_QUESTION_RULES}\n\nChỉ trả về MỘT JSON`));
+  const own = questionsPrompt({ passage: 'Đoạn', focus: 'Ý', rules: '- Hỏi thật ngắn' });
+  assert.match(own, /Yêu cầu:\n- Hỏi thật ngắn\n\nChỉ trả về MỘT JSON/);
+  assert.doesNotMatch(own, /KHÔNG được sót ý/);
+  assert.match(own, /<doan>\nĐoạn\n<\/doan>/);
+  assert.match(own, /<y-chinh>\nÝ\n<\/y-chinh>/);
+  assert.match(own, /\{"cards":\[\{"type":"mcq"/);
 }

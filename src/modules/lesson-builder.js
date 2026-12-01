@@ -441,7 +441,18 @@ export function sourceLines(markdown) {
 // Chữ của dòng để hiện ra (bỏ dấu tiêu đề, giữ gạch đầu dòng).
 export const shownLine = line => line.text.replace(/^#{1,6}\s+/, '').replace(/\*\*(.+?)\*\*/g, '$1');
 
-export function questionsPrompt({ info = {}, passage = '', focus = '' }) {
+// Phần "Yêu cầu" của lời nhắc tạo câu hỏi: anh tự chỉnh được ở nút Prompt (nhớ trên máy). App tự ghép thông tin bài, đoạn, ý chính và dạng JSON.
+export const DEFAULT_QUESTION_RULES = `- CHỈ tạo câu trắc nghiệm 4 lựa chọn, KHÔNG tạo thẻ lật. Mục đích là HỌC LÝ THUYẾT: hỏi để hiểu và nhớ kiến thức nền, không hỏi mẹo.
+- Số câu KHÔNG cố định: tự cân đối sao cho bao quát ĐỦ mọi ý lý thuyết của phần được hỏi, KHÔNG được sót ý, không hỏi trùng, không hỏi chi tiết vụn. Ý chính có bao nhiêu ý quan trọng thì mỗi ý ít nhất một câu; mỗi câu hỏi ĐÚNG MỘT ý (trừ câu dạng tổ hợp).
+- Đi từ tổng quát đến chi tiết. Không hỏi trùng ý giữa các câu.
+- Bám sát đoạn, không thêm kiến thức ngoài bài. Viết "neuron", không viết "nơron".
+- Câu hỏi tự đứng được: KHÔNG nhắc tới nguồn ("theo bài", "theo định nghĩa trong bài", "theo slide", "theo tài liệu", "theo nguồn"…). KHÔNG dùng dạng chung chung "X là gì?". Câu hỏi cụ thể tới mức chỉ có một đáp án đúng; chữ thường, không in đậm, không dùng dấu ** hay định dạng nào khác.
+- Trắc nghiệm (hiểu và nhận diện): 4 lựa chọn, 1 đáp án đúng, không dùng "Tất cả đều đúng/sai", không để đáp án đúng luôn là câu dài nhất. KHÔNG dùng từ tuyệt đối hoặc phủ định để làm phương án nhiễu ("chỉ", "duy nhất", "luôn luôn", "hoàn toàn", "không bao giờ", "mà không…"): phương án nhiễu phải là một khái niệm/ý khác có thật trong bài, viết cùng dạng với đáp án đúng. Phương án nhiễu lấy từ khái niệm gần trong cùng bài, dễ nhầm thật (không vô lý, không đoán được bằng lẽ thường). explanation: 1–2 câu vì sao đáp án đúng.
+- Khi ý chính là một danh sách từ 3 ý trở lên (chức năng, đặc điểm, thành phần, phân loại…), có ít nhất một câu trắc nghiệm DẠNG TỔ HỢP cho danh sách đó: question nêu câu hỏi rồi 4 mệnh đề, mỗi mệnh đề một dòng "(1) …", "(2) …", "(3) …", "(4) …" (có 1–2 mệnh đề sai nhưng dễ nhầm, lấy từ ý gần trong bài); 4 lựa chọn là các tổ hợp như "(1) và (2)", "(1), (2) và (3)". Chọn tổ hợp sao cho phải xét từng mệnh đề mới chọn được: mỗi mệnh đề đúng và sai đều xuất hiện ở ít nhất một phương án nhiễu, có phương án chỉ khác đáp án đúng đúng một mệnh đề. Còn lại dùng trắc nghiệm thường.
+- hints: mỗi phương án một gợi ý rất ngắn (tối đa khoảng 12 chữ) mô tả phương án thuộc khái niệm/nhóm nào, đúng thứ tự phương án. TUYỆT ĐỐI không cho biết phương án nào đúng hay sai, không dùng các chữ "đúng", "sai", "hợp lý", "phù hợp", "loại".
+- guide: hướng dẫn soạn sẵn cho người học coi như chưa biết gì, tiếng Việt, câu ngắn, thuật ngữ lần đầu thì giải nghĩa trong ngoặc. Các mục, mỗi mục một dòng tiêu đề in đậm, ý con dùng "- ": **1. Đề hỏi gì?** **2. Kiến thức cần biết** **3. Dấu hiệu trong đề** **4. Cách làm từng bước** **5. Đáp án và vì sao** **6. Mẹo nhớ**. Nhắc tới phương án thì ghi nội dung phương án trong ngoặc kép, không dùng chữ A, B, C (thứ tự bị xáo khi học). Khoảng 150–300 chữ, không dùng bảng, không dùng dấu #.`;
+
+export function questionsPrompt({ info = {}, passage = '', focus = '', rules = '' }) {
   const facts = [['Học kì', info.semester], ['Học phần', info.course], ['Giảng viên', info.lecturer], ['Bài', info.lesson]].filter(([, value]) => String(value || '').trim()).map(([key, value]) => `- ${key}: ${value}`).join('\n');
   return `Tạo bộ câu hỏi ôn tập lý thuyết cho MyHome từ một đoạn bài học.
 
@@ -460,15 +471,7 @@ ${String(focus).trim()}
 ` : `Anh không bôi đen ý nào: tự đọc kỹ cả đoạn, đánh giá rồi chọn những ý lý thuyết quan trọng nhất (khái niệm, phân loại, cấu tạo, cơ chế, chức năng) để hỏi; bỏ qua chi tiết vụn, ví dụ minh hoạ.
 `}
 Yêu cầu:
-- CHỈ tạo câu trắc nghiệm 4 lựa chọn, KHÔNG tạo thẻ lật. Mục đích là HỌC LÝ THUYẾT: hỏi để hiểu và nhớ kiến thức nền, không hỏi mẹo.
-- Số câu KHÔNG cố định: tự cân đối sao cho bao quát ĐỦ mọi ý lý thuyết của phần được hỏi, KHÔNG được sót ý, không hỏi trùng, không hỏi chi tiết vụn. Ý chính có bao nhiêu ý quan trọng thì mỗi ý ít nhất một câu; mỗi câu hỏi ĐÚNG MỘT ý (trừ câu dạng tổ hợp).
-- Đi từ tổng quát đến chi tiết. Không hỏi trùng ý giữa các câu.
-- Bám sát đoạn, không thêm kiến thức ngoài bài. Viết "neuron", không viết "nơron".
-- Câu hỏi tự đứng được: KHÔNG nhắc tới nguồn ("theo bài", "theo định nghĩa trong bài", "theo slide", "theo tài liệu", "theo nguồn"…). KHÔNG dùng dạng chung chung "X là gì?". Câu hỏi cụ thể tới mức chỉ có một đáp án đúng; chữ thường, không in đậm, không dùng dấu ** hay định dạng nào khác.
-- Trắc nghiệm (hiểu và nhận diện): 4 lựa chọn, 1 đáp án đúng, không dùng "Tất cả đều đúng/sai", không để đáp án đúng luôn là câu dài nhất. KHÔNG dùng từ tuyệt đối hoặc phủ định để làm phương án nhiễu ("chỉ", "duy nhất", "luôn luôn", "hoàn toàn", "không bao giờ", "mà không…"): phương án nhiễu phải là một khái niệm/ý khác có thật trong bài, viết cùng dạng với đáp án đúng. Phương án nhiễu lấy từ khái niệm gần trong cùng bài, dễ nhầm thật (không vô lý, không đoán được bằng lẽ thường). explanation: 1–2 câu vì sao đáp án đúng.
-- Khi ý chính là một danh sách từ 3 ý trở lên (chức năng, đặc điểm, thành phần, phân loại…), có ít nhất một câu trắc nghiệm DẠNG TỔ HỢP cho danh sách đó: question nêu câu hỏi rồi 4 mệnh đề, mỗi mệnh đề một dòng "(1) …", "(2) …", "(3) …", "(4) …" (có 1–2 mệnh đề sai nhưng dễ nhầm, lấy từ ý gần trong bài); 4 lựa chọn là các tổ hợp như "(1) và (2)", "(1), (2) và (3)". Chọn tổ hợp sao cho phải xét từng mệnh đề mới chọn được: mỗi mệnh đề đúng và sai đều xuất hiện ở ít nhất một phương án nhiễu, có phương án chỉ khác đáp án đúng đúng một mệnh đề. Còn lại dùng trắc nghiệm thường.
-- hints: mỗi phương án một gợi ý rất ngắn (tối đa khoảng 12 chữ) mô tả phương án thuộc khái niệm/nhóm nào, đúng thứ tự phương án. TUYỆT ĐỐI không cho biết phương án nào đúng hay sai, không dùng các chữ "đúng", "sai", "hợp lý", "phù hợp", "loại".
-- guide: hướng dẫn soạn sẵn cho người học coi như chưa biết gì, tiếng Việt, câu ngắn, thuật ngữ lần đầu thì giải nghĩa trong ngoặc. Các mục, mỗi mục một dòng tiêu đề in đậm, ý con dùng "- ": **1. Đề hỏi gì?** **2. Kiến thức cần biết** **3. Dấu hiệu trong đề** **4. Cách làm từng bước** **5. Đáp án và vì sao** **6. Mẹo nhớ**. Nhắc tới phương án thì ghi nội dung phương án trong ngoặc kép, không dùng chữ A, B, C (thứ tự bị xáo khi học). Khoảng 150–300 chữ, không dùng bảng, không dùng dấu #.
+${String(rules || '').trim() || DEFAULT_QUESTION_RULES}
 
 Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
 {"cards":[{"type":"mcq","question":"…","choices":["…","…","…","…"],"correct":0,"explanation":"…","hints":["…","…","…","…"],"guide":"…"}]}`;

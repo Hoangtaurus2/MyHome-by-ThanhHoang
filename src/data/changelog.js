@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.10',
+    date: '2026-12-01',
+    title: 'Bộ câu hỏi: dòng đang tạo nổi lên, anh tự chỉnh prompt',
+    status: 'production',
+    changes: {
+      improved: [
+        'Soạn bài, bước Bộ câu hỏi: dòng bên trái chỉ mờ khi câu hỏi của đoạn đó đã Lưu xong. Đoạn đang tạo hoặc vừa tạo mà anh còn đang xem (chưa Lưu hết) thì chữ to lên nhẹ, có nền vàng nhạt. Chữ bình thường là đoạn chưa tạo tới.'
+      ],
+      added: [
+        'Bộ câu hỏi: nút "Prompt" ở lề phải hàng Dàn ý / Chuẩn hoá (ẩn, rê chuột vào hàng đó mới hiện). Bấm để tự sửa phần "Yêu cầu" khi Claude tạo câu hỏi, có Lưu, Về mặc định, Đóng; nhớ trên máy này. Thông tin bài, đoạn bôi đen và dạng kết quả app tự ghép nên sửa thế nào cũng không hỏng việc đọc câu hỏi.'
+      ]
+    }
+  },
+  {
     version: '0.6.9',
     date: '2026-11-30',
     title: 'Bộ câu hỏi: nút Tạo soạn lựa chọn theo câu hỏi anh ghi',

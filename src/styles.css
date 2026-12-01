@@ -1311,6 +1311,20 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-qa-line.is-h1, .lesson-qa-line.is-h2 { margin-top: 10px; font-size: 14px; font-weight: 700; }
 .lesson-qa-line.is-h3, .lesson-qa-line.is-h4 { margin-top: 6px; font-weight: 650; }
 .lesson-qa-line.is-used { opacity: .38; }
+.lesson-qa-line { transition: font-size .18s ease, background-color .18s ease, color .18s ease; }
+/* 0.6.10: đoạn đang tạo / vừa tạo còn câu chưa lưu thì chữ to lên nhẹ; mờ chỉ khi đã Lưu xong. */
+.lesson-qa-line.is-active { font-size: 14px; font-weight: 550; color: var(--ink); background: rgba(178, 138, 67, .09); }
+.lesson-qa-line.is-active.is-h1, .lesson-qa-line.is-active.is-h2 { font-size: 15px; font-weight: 700; }
+.lesson-qa-line.is-active.is-h3, .lesson-qa-line.is-active.is-h4 { font-weight: 700; }
+/* Nút chỉnh prompt: lề phải hàng Dàn ý / Chuẩn hoá, ẩn tới khi rê chuột vào hàng. */
+.lesson-qa-prompt { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); color: var(--muted); font-size: 12px; font-weight: 650; cursor: pointer; opacity: 0; transition: opacity .15s ease; }
+.lesson-qa-head:hover .lesson-qa-prompt, .lesson-qa-prompt:focus-visible, .lesson-qa-source:has(.lesson-qa-prompt-box) .lesson-qa-prompt { opacity: 1; }
+.lesson-qa-prompt:hover { color: var(--ink); }
+.lesson-qa-prompt-box { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+.lesson-qa-prompt-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.lesson-qa-prompt-box textarea { flex: 1; min-height: 240px; width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font-size: 13px; line-height: 1.5; resize: none; }
+.lesson-qa-prompt-btns { display: flex; justify-content: flex-end; gap: 8px; }
+.lesson-qa-prompt-btns button { min-height: 32px; padding: 0 14px; font-size: 13px; }
 .lesson-qa-work { min-height: 0; overflow: auto; overscroll-behavior: contain; padding-right: 4px; }
 /* Nút tự thêm thẻ trống (0.6.8): dính trên cùng cột câu hỏi. */
 .lesson-qa-add { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; margin-bottom: 10px; padding-bottom: 6px; background: var(--paper, #fbfaf6); }
