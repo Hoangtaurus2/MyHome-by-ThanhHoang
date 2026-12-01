@@ -7,7 +7,7 @@ import { PREVIEW_ITEMS, applyCardEdits, applyCardFields, canEditAnki, canPropose
 import { RATINGS, answerItem, buildQueue, countDeck, dateKey as ankiDateKey, isDueLearning, nextQueueItem, previewIntervals } from './anki-scheduler.js';
 // Firebase nạp khi mở Phòng học (để phần vẽ kiểm thử được không cần Firebase).
 const store = () => import('./anki-store.js');
-import { escapeText, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
+import { escapeText, explanationText, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
 import { attachRichFields, fitTextareas, formatToolbar } from './anki-format.js';
 import { clipboardImageFile, compressImage } from './anki-image.js';
 import { icon } from '../components/icons.js';
@@ -477,7 +477,7 @@ function cardView() {
         if (revealed && choice === current.chosen && !correct) classes.push('is-wrong');
         return `<li><button type="button" class="${classes.join(' ')}" data-mcq-choice="${choice}"${revealed ? ' disabled' : ''}>${tr?.choices[choice] ? `<span class="tr-choice-line"><span>${richText(card.choices[choice])}</span>${tr.choices[choice]}</span>` : `<span>${richText(card.choices[choice])}</span>`}</button></li>`;
       }).join('')}</ol>
-      ${revealed ? `${picked ? `<p class="study-verdict ${correct ? 'is-correct' : 'is-wrong'}">${correct ? 'Chính xác!' : 'Chưa đúng, đáp án đúng tô xanh.'}</p>` : ''}${card.explanation || explanationImage ? `<div class="study-explanation">${card.explanation ? tr?.explanation ?? richText(text('explanation')) : ''}${explanationImage}</div>` : ''}` : ''}${guideHtml}`;
+      ${revealed ? `${picked ? `<p class="study-verdict ${correct ? 'is-correct' : 'is-wrong'}">${correct ? 'Chính xác!' : 'Chưa đúng, đáp án đúng tô xanh.'}</p>` : ''}${card.explanation || explanationImage ? `<div class="study-explanation">${card.explanation ? tr?.explanation ?? explanationText(text('explanation')) : ''}${explanationImage}</div>` : ''}` : ''}${guideHtml}`;
   } else if (card.type === 'occlusion') {
     body = `${card.title ? `<div class="study-question">${richText(card.title)}</div>` : ''}${occlusionStage(card, { target: mask.id, revealed })}
       ${revealed ? `<p class="study-answer-line">${escapeText(mask.label)}</p>` : ''}`;

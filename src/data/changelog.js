@@ -3,6 +3,27 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.11',
+    date: '2026-12-01',
+    title: 'Prompt tạo câu hỏi mới, chỉ còn câu hỏi',
+    status: 'production',
+    changes: {
+      improved: [
+        'Soạn bài, Bộ câu hỏi, khung Prompt: dưới ô "Yêu cầu" hiện thêm (chữ xám, chỉ để xem) dòng định dạng JSON mà app tự ghép vào cuối prompt, để anh thấy Claude được yêu cầu trả về đúng dạng nào.',
+        'Prompt tạo câu hỏi viết lại theo kiểu chỉ dẫn (anh chốt): trắc nghiệm 4 lựa chọn, bao quát toàn bộ phần anh chọn, đi từ tổng quát đến chi tiết, tự sửa lỗi chính tả, câu hỏi và lựa chọn tự đứng được, phương án nhiễu là ý có thật trong bài, nội dung có từ 3 ý trở lên thì dùng câu trắc nghiệm dạng tổ hợp. Nút "Tạo" trên từng thẻ cũng theo tinh thần này. Máy nào đã lưu prompt riêng thì bấm "Về mặc định" để lấy bản mới.'
+      ],
+      added: [
+        'Bộ câu hỏi: đang bôi đen một đoạn, một mục hay một chương mà bấm "+ Thẻ lật" hoặc "+ Thẻ trắc nghiệm" thì Claude soạn đúng loại thẻ đó từ nội dung vừa bôi đen (không bôi đen thì vẫn thêm thẻ trống như cũ).',
+        'Bôi đen từ 2 chương trở lên (vd cả bài): app soạn lần lượt từng chương (I, II, III…), xong chương nào hiện câu chương đó ngay, dòng của chương đang soạn to lên; chương nào lỗi thì báo tên chương và vẫn chạy tiếp các chương sau.',
+        'Bộ câu hỏi: sửa thẳng Chuẩn hoá / Dàn ý ở cột trái — bấm vào chữ là gõ, Enter thêm dòng mới. Có thay đổi thì nút "Lưu" hiện cạnh tab Dàn ý / Chuẩn hoá (⌘S cũng lưu); Lưu xong ghi vào file Obsidian, nút ẩn đi, Google Docs của bước cập nhật khi đóng hộp. Đóng hộp khi chưa Lưu thì app tự lưu.',
+        'Giải thích của câu trắc nghiệm: dòng đầu "Khái niệm: …", sau đó mỗi lựa chọn một dòng giải thích vì sao đúng/chưa đúng. Ở Phòng học các dòng giải thích từng lựa chọn hiện chữ mờ.'
+      ],
+      removed: [
+        'Claude không còn soạn gợi ý (hints) và hướng dẫn 6 mục (guide) khi tạo câu hỏi ở Soạn bài: chỉ còn câu hỏi, 4 lựa chọn, đáp án và Giải thích.'
+      ]
+    }
+  },
+  {
     version: '0.6.10',
     date: '2026-12-01',
     title: 'Bộ câu hỏi: dòng đang tạo nổi lên, anh tự chỉnh prompt',

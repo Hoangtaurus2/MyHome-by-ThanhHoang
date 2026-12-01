@@ -427,54 +427,164 @@ export function lineKey(text) {
 export function sourceLines(markdown) {
   const out = [];
   let skip = false;
-  for (const raw of String(markdown || '').replace(/<!--[\s\S]*?-->/g, '').replace(/\r/g, '').split('\n')) {
+  // Ghi chú ẩn bỏ đi nhưng giữ số dòng, để mỗi dòng hiển thị biết vị trí (row) của nó trong file md (sửa thẳng rồi ghi lại đúng chỗ).
+  const rows = String(markdown || '').replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, match => match.replace(/[^\n]/g, '')).split('\n');
+  for (const [row, raw] of rows.entries()) {
     const text = lineText(raw);
     if (!text.trim() || /^- Thời gian soạn:/.test(text.trim())) continue;
     const heading = text.match(/^(#{1,6})\s+(.*)$/);
     if (heading) skip = new RegExp(`^${NOTICE_HEADING}$`, 'i').test(heading[2].trim());
     if (skip) continue;
     const indent = (text.match(/^\s*/)[0].replace(/\t/g, '  ').length / 2) | 0;
-    out.push({ text: text.trim(), level: heading ? heading[1].length : 0, indent: Math.min(indent, 4), key: lineKey(text) });
+    out.push({ text: text.trim(), level: heading ? heading[1].length : 0, indent: Math.min(indent, 4), key: lineKey(text), row });
   }
   return out;
 }
 // Chữ của dòng để hiện ra (bỏ dấu tiêu đề, giữ gạch đầu dòng).
 export const shownLine = line => line.text.replace(/^#{1,6}\s+/, '').replace(/\*\*(.+?)\*\*/g, '$1');
 
-// Phần "Yêu cầu" của lời nhắc tạo câu hỏi: anh tự chỉnh được ở nút Prompt (nhớ trên máy). App tự ghép thông tin bài, đoạn, ý chính và dạng JSON.
-export const DEFAULT_QUESTION_RULES = `- CHỈ tạo câu trắc nghiệm 4 lựa chọn, KHÔNG tạo thẻ lật. Mục đích là HỌC LÝ THUYẾT: hỏi để hiểu và nhớ kiến thức nền, không hỏi mẹo.
-- Số câu KHÔNG cố định: tự cân đối sao cho bao quát ĐỦ mọi ý lý thuyết của phần được hỏi, KHÔNG được sót ý, không hỏi trùng, không hỏi chi tiết vụn. Ý chính có bao nhiêu ý quan trọng thì mỗi ý ít nhất một câu; mỗi câu hỏi ĐÚNG MỘT ý (trừ câu dạng tổ hợp).
-- Đi từ tổng quát đến chi tiết. Không hỏi trùng ý giữa các câu.
-- Bám sát đoạn, không thêm kiến thức ngoài bài. Viết "neuron", không viết "nơron".
-- Câu hỏi tự đứng được: KHÔNG nhắc tới nguồn ("theo bài", "theo định nghĩa trong bài", "theo slide", "theo tài liệu", "theo nguồn"…). KHÔNG dùng dạng chung chung "X là gì?". Câu hỏi cụ thể tới mức chỉ có một đáp án đúng; chữ thường, không in đậm, không dùng dấu ** hay định dạng nào khác.
-- Trắc nghiệm (hiểu và nhận diện): 4 lựa chọn, 1 đáp án đúng, không dùng "Tất cả đều đúng/sai", không để đáp án đúng luôn là câu dài nhất. KHÔNG dùng từ tuyệt đối hoặc phủ định để làm phương án nhiễu ("chỉ", "duy nhất", "luôn luôn", "hoàn toàn", "không bao giờ", "mà không…"): phương án nhiễu phải là một khái niệm/ý khác có thật trong bài, viết cùng dạng với đáp án đúng. Phương án nhiễu lấy từ khái niệm gần trong cùng bài, dễ nhầm thật (không vô lý, không đoán được bằng lẽ thường). explanation: 1–2 câu vì sao đáp án đúng.
-- Khi ý chính là một danh sách từ 3 ý trở lên (chức năng, đặc điểm, thành phần, phân loại…), có ít nhất một câu trắc nghiệm DẠNG TỔ HỢP cho danh sách đó: question nêu câu hỏi rồi 4 mệnh đề, mỗi mệnh đề một dòng "(1) …", "(2) …", "(3) …", "(4) …" (có 1–2 mệnh đề sai nhưng dễ nhầm, lấy từ ý gần trong bài); 4 lựa chọn là các tổ hợp như "(1) và (2)", "(1), (2) và (3)". Chọn tổ hợp sao cho phải xét từng mệnh đề mới chọn được: mỗi mệnh đề đúng và sai đều xuất hiện ở ít nhất một phương án nhiễu, có phương án chỉ khác đáp án đúng đúng một mệnh đề. Còn lại dùng trắc nghiệm thường.
-- hints: mỗi phương án một gợi ý rất ngắn (tối đa khoảng 12 chữ) mô tả phương án thuộc khái niệm/nhóm nào, đúng thứ tự phương án. TUYỆT ĐỐI không cho biết phương án nào đúng hay sai, không dùng các chữ "đúng", "sai", "hợp lý", "phù hợp", "loại".
-- guide: hướng dẫn soạn sẵn cho người học coi như chưa biết gì, tiếng Việt, câu ngắn, thuật ngữ lần đầu thì giải nghĩa trong ngoặc. Các mục, mỗi mục một dòng tiêu đề in đậm, ý con dùng "- ": **1. Đề hỏi gì?** **2. Kiến thức cần biết** **3. Dấu hiệu trong đề** **4. Cách làm từng bước** **5. Đáp án và vì sao** **6. Mẹo nhớ**. Nhắc tới phương án thì ghi nội dung phương án trong ngoặc kép, không dùng chữ A, B, C (thứ tự bị xáo khi học). Khoảng 150–300 chữ, không dùng bảng, không dùng dấu #.`;
+// Sửa thẳng bên nguồn (0.6.11): anh sửa chữ hiện ra của một dòng → ghi vào dòng md gốc, chỉ thay đúng đoạn chữ đã đổi
+// (giữ thụt lề, dấu #, gạch đầu dòng, chữ đậm, link Obsidian, (Slide …) nếu chỗ sửa không chạm vào chúng).
+const countOf = (text, part) => (part ? text.split(part).length - 1 : 0);
+export function editLine(raw, before, after) {
+  const old = String(before), neu = String(after);
+  if (old === neu) return raw;
+  let head = 0;
+  while (head < old.length && head < neu.length && old[head] === neu[head]) head += 1;
+  let tail = 0;
+  while (tail < old.length - head && tail < neu.length - head && old[old.length - 1 - tail] === neu[neu.length - 1 - tail]) tail += 1;
+  const oldMid = old.slice(head, old.length - tail), newMid = neu.slice(head, neu.length - tail);
+  if (oldMid && countOf(raw, oldMid) === 1) return raw.replace(oldMid, () => newMid);
+  if (!oldMid) {
+    for (let size = Math.min(head, 24); size > 0; size -= 1) {
+      const mark = old.slice(head - size, head);
+      if (countOf(raw, mark) === 1) { const at = raw.indexOf(mark) + mark.length; return raw.slice(0, at) + newMid + raw.slice(at); }
+    }
+    for (let size = Math.min(old.length - head, 24); size > 0; size -= 1) {
+      const mark = old.slice(head, head + size);
+      if (countOf(raw, mark) === 1) { const at = raw.indexOf(mark); return raw.slice(0, at) + newMid + raw.slice(at); }
+    }
+  }
+  // Không dò được chỗ sửa: ghi lại cả dòng bằng chữ mới, giữ thụt lề, dấu tiêu đề và (Slide …) ở cuối.
+  const [, space = '', marks = ''] = raw.match(/^(\s*)(#{1,6}\s+)?/) || [];
+  const span = raw.match(/\s*<span[^>]*>[\s\S]*?<\/span>\s*$/)?.[0] || '';
+  return `${space}${marks}${neu.trim()}${span}`;
+}
+// Ghi lại cả file sau khi sửa: entries là các dòng đang hiện theo thứ tự, { line: chỉ số dòng nguồn (null = dòng mới), text }.
+// Dòng nguồn không còn (hoặc bị xoá hết chữ) thì bỏ khỏi file; dòng mới chèn sau dòng đứng trước nó, cùng thụt lề.
+// Phần không hiện ra (ghi chú ẩn, thời gian soạn, mục Cần lưu tâm, dòng trống) giữ nguyên.
+export function applySourceEdits(markdown, entries) {
+  const text = String(markdown || '').replace(/\r/g, '');
+  const rows = text.split('\n');
+  const lines = sourceLines(text);
+  const out = rows.map(raw => [raw]);
+  const kept = new Set();
+  const before = [];
+  let anchor = -1; // dòng md của dòng nguồn đứng ngay trước; -1 = chưa gặp dòng nguồn nào
+  for (const entry of entries || []) {
+    const value = String(entry.text ?? '').replace(/\u00a0/g, ' ').replace(/\s+$/, '');
+    const line = Number.isInteger(entry.line) && !kept.has(entry.line) ? lines[entry.line] : null;
+    if (line) {
+      anchor = line.row;
+      if (!value.trim()) continue;
+      kept.add(entry.line);
+      out[line.row][0] = editLine(rows[line.row], shownLine(line), value);
+      continue;
+    }
+    if (!value.trim()) continue;
+    const near = rows[anchor >= 0 ? anchor : lines[0]?.row] || '';
+    const added = `${/^\s*#{1,6}\s/.test(near) ? '' : near.match(/^\s*/)[0]}${value.trim()}`;
+    if (anchor < 0) before.push(added); else out[anchor].push(added);
+  }
+  lines.forEach((line, index) => { if (!kept.has(index)) out[line.row].shift(); });
+  if (before.length) {
+    if (lines.length) out[lines[0].row].unshift(...before); else out.push(before);
+  }
+  return out.flat().join('\n');
+}
 
-export function questionsPrompt({ info = {}, passage = '', focus = '', rules = '' }) {
+// Phần "Yêu cầu" của lời nhắc tạo câu hỏi: anh tự chỉnh được ở nút Prompt (nhớ trên máy). App tự ghép thông tin bài, đoạn, ý chính và dạng JSON.
+// Dòng định dạng kết quả, app luôn tự ghép vào cuối (khung Prompt hiện chữ xám để anh xem, không sửa được).
+export const QUESTION_FORMAT = `Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
+{"cards":[{"type":"mcq","question":"…","choices":["…","…","…","…"],"correct":0,"explanation":"…"}]}`;
+export const DEFAULT_QUESTION_RULES = `- Tạo câu trắc nghiệm, mỗi câu 4 lựa chọn và 1 đáp án đúng.
+- Số câu đủ để bao quát toàn bộ nội dung trong phần được chọn: mỗi ý trong phần đó có ít nhất một câu hỏi.
+- Sắp xếp câu hỏi đi từ ý tổng quát đến ý chi tiết.
+- Câu hỏi và từng lựa chọn tự đứng được: đọc riêng một mình vẫn đủ ý nghĩa, nêu rõ đối tượng đang hỏi (ví dụ "Phức hợp vai gồm những xương nào?").
+- Viết đúng chính tả tiếng Việt. Chỗ nào trong đoạn bài học bị sai chính tả thì sửa lại cho đúng khi đưa vào câu hỏi.
+- Mỗi lựa chọn là một nội dung kiến thức cụ thể. Bốn lựa chọn dài gần bằng nhau, cùng dạng câu, cùng mức chi tiết, để người học phải hiểu bài mới chọn đúng.
+- Phương án nhiễu là khái niệm hoặc ý có thật trong cùng bài, gần nghĩa và dễ nhầm với đáp án đúng. Viết bằng giọng khẳng định, trung tính như đáp án đúng. Mỗi phương án nhiễu khác đáp án đúng ở chính điểm kiến thức người học cần nắm (khác khái niệm, khác nhóm, khác số liệu…).
+- explanation (phần Giải thích hiện dưới thẻ sau khi chọn): dòng đầu "Khái niệm: …" nêu khái niệm hoặc định nghĩa trong bài liên quan tới câu hỏi; tiếp theo mỗi lựa chọn một dòng dạng "- "nội dung lựa chọn": vì sao đúng hoặc chưa đúng" (ghi theo nội dung lựa chọn, vì thứ tự lựa chọn sẽ được xáo).
+- Khi nội dung có từ 3 ý trở lên thì sử dụng câu hỏi trắc nghiệm dạng tổ hợp.`;
+
+// Phần đầu chung của lời nhắc tạo câu hỏi từ vùng bôi đen. Vùng chọn nhiều chương thì soạn từng chương:
+// chapters = tên các chương trong vùng chọn (để Claude nắm tổng thể), current = chương đang soạn.
+function selectionHead({ info = {}, passage = '', focus = '', chapters = [], current = '', kind = 'câu hỏi ôn tập lý thuyết' }) {
   const facts = [['Học kì', info.semester], ['Học phần', info.course], ['Giảng viên', info.lecturer], ['Bài', info.lesson]].filter(([, value]) => String(value || '').trim()).map(([key, value]) => `- ${key}: ${value}`).join('\n');
-  return `Tạo bộ câu hỏi ôn tập lý thuyết cho MyHome từ một đoạn bài học.
+  const scope = chapters.length > 1 ? `Anh chọn ${chapters.length} chương để soạn lần lượt:
+${chapters.map((title, index) => `${index + 1}. ${title}`).join('\n')}
+Lần này soạn cho chương: ${current}
+
+` : '';
+  return `Tạo ${kind} cho MyHome từ một đoạn bài học.
 
 Thông tin bài:
 ${facts}
 
-Đoạn bài học anh đã chọn:
+${scope}Đoạn bài học anh đã chọn:
 <doan>
 ${String(passage).trim()}
 </doan>
 
-${String(focus || '').trim() ? `Ý chính anh bôi đen (câu hỏi phải xoáy vào ý này; phần còn lại của đoạn chỉ để hiểu ngữ cảnh):
+${String(focus || '').trim() ? `Ý chính anh bôi đen (câu hỏi xoáy vào ý này; phần còn lại của đoạn giúp hiểu ngữ cảnh):
 <y-chinh>
 ${String(focus).trim()}
 </y-chinh>
-` : `Anh không bôi đen ý nào: tự đọc kỹ cả đoạn, đánh giá rồi chọn những ý lý thuyết quan trọng nhất (khái niệm, phân loại, cấu tạo, cơ chế, chức năng) để hỏi; bỏ qua chi tiết vụn, ví dụ minh hoạ.
-`}
+` : `Soạn cho toàn bộ nội dung của đoạn trên.
+`}`;
+}
+export function questionsPrompt({ info = {}, passage = '', focus = '', rules = '', chapters = [], current = '' }) {
+  return `${selectionHead({ info, passage, focus, chapters, current })}
 Yêu cầu:
 ${String(rules || '').trim() || DEFAULT_QUESTION_RULES}
 
-Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
-{"cards":[{"type":"mcq","question":"…","choices":["…","…","…","…"],"correct":0,"explanation":"…","hints":["…","…","…","…"],"guide":"…"}]}`;
+${QUESTION_FORMAT}`;
+}
+// Thẻ lật soạn từ vùng bôi đen (nút "+ Thẻ lật" khi đang bôi đen).
+export const DEFAULT_FLIP_RULES = `- Tạo thẻ lật, mỗi thẻ hỏi một ý.
+- Số thẻ đủ để bao quát toàn bộ nội dung trong phần được chọn: mỗi ý trong phần đó có ít nhất một thẻ.
+- Sắp xếp thẻ đi từ ý tổng quát đến ý chi tiết.
+- Mặt trước là một câu hỏi ngắn, cụ thể, tự đứng được: đọc riêng một mình vẫn đủ ý nghĩa và chỉ có một câu trả lời đúng.
+- Mặt sau trả lời ngắn gọn đúng ý được hỏi; nhiều ý thì mỗi ý một dòng "- ".
+- Viết đúng chính tả tiếng Việt. Chỗ nào trong đoạn bài học bị sai chính tả thì sửa lại cho đúng khi đưa vào thẻ.`;
+export const FLIP_FORMAT = `Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
+{"cards":[{"type":"flip","front":"…","back":"…"}]}`;
+export function flipQuestionsPrompt({ info = {}, passage = '', focus = '', chapters = [], current = '' }) {
+  return `${selectionHead({ info, passage, focus, chapters, current, kind: 'thẻ lật ôn tập lý thuyết' })}
+Yêu cầu:
+${DEFAULT_FLIP_RULES}
+
+${FLIP_FORMAT}`;
+}
+// Chia các dòng bôi đen theo chương. Chương là tiêu đề cấp cao nhất xuất hiện từ 2 lần trở lên trong cả bài (thường "## I.", "## II.").
+// Vùng chọn có từ 2 chương thì chia; dòng đứng trước chương đầu (tên bài…) đi cùng chương đầu. Còn lại giữ nguyên một khối.
+export function chapterLevel(lines) {
+  const counts = new Map();
+  for (const line of lines || []) if (line.level) counts.set(line.level, (counts.get(line.level) || 0) + 1);
+  return [...counts.keys()].sort((x, y) => x - y).find(value => counts.get(value) >= 2) || 0;
+}
+export function splitChapters(lines, all = lines) {
+  const list = Array.isArray(lines) ? lines : [];
+  const level = chapterLevel(all);
+  if (!level || list.filter(line => line.level === level).length < 2) return [{ title: '', lines: list }];
+  const chapters = [];
+  let lead = [];
+  for (const line of list) {
+    if (line.level === level) chapters.push({ title: shownLine(line), lines: [...lead, line] }), lead = [];
+    else if (chapters.length) chapters[chapters.length - 1].lines.push(line);
+    else lead.push(line);
+  }
+  return chapters;
 }
 
 // Đọc câu hỏi Claude trả về → [{ card, aid: { guide, hints } }] (thẻ không hợp lệ thì bỏ).
@@ -569,8 +679,7 @@ ${facts}
 Nội dung bài (chỉ dùng kiến thức trong đây):
 ${lesson || '(không có)'}
 `;
-  const style = `- Bám sát nội dung bài, không thêm kiến thức ngoài bài. Viết "neuron", không viết "nơron". Chữ thường, không in đậm, không dùng dấu ** hay định dạng nào khác.
-- guide: hướng dẫn soạn sẵn cho người học coi như chưa biết gì, tiếng Việt, câu ngắn, thuật ngữ lần đầu thì giải nghĩa trong ngoặc. Các mục, mỗi mục một dòng tiêu đề in đậm, ý con dùng "- ": **1. Đề hỏi gì?** **2. Kiến thức cần biết** **3. Dấu hiệu trong đề** **4. Cách làm từng bước** **5. Đáp án và vì sao** **6. Mẹo nhớ**. Nhắc tới phương án thì ghi nội dung phương án trong ngoặc kép, không dùng chữ A, B, C. Khoảng 150–300 chữ, không dùng bảng, không dùng dấu #.`;
+  const style = `- Bám sát nội dung bài, chỉ dùng kiến thức có trong bài. Viết đúng chính tả tiếng Việt; chỗ nào trong bài bị sai chính tả thì sửa lại cho đúng.`;
   if (card?.type !== 'mcq') {
     return `${head}
 Mặt trước thẻ lật anh đã ghi (giữ nguyên, không sửa):
@@ -579,11 +688,11 @@ ${String(card?.front || '').trim()}
 </mat-truoc>
 
 Yêu cầu:
-- back: mặt sau trả lời đúng và đủ ý cho mặt trước, ngắn gọn (ưu tiên gạch đầu dòng "- " khi có nhiều ý).
+- back: mặt sau trả lời đúng và đủ ý cho mặt trước, ngắn gọn, tự đứng được (ưu tiên gạch đầu dòng "- " khi có nhiều ý).
 ${style}
 
 Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
-{"back":"…","guide":"…"}`;
+{"back":"…"}`;
   }
   const have = filledChoices(card);
   const mine = have.length ? `
@@ -597,15 +706,15 @@ ${String(card.question || '').trim()}
 </cau-hoi>
 ${mine}
 Yêu cầu:
-- Soạn cho đủ 4 lựa chọn, đúng 1 đáp án đúng, trả lời đúng câu hỏi theo nội dung bài.
-- Không dùng "Tất cả đều đúng/sai", không để đáp án đúng luôn là câu dài nhất. KHÔNG dùng từ tuyệt đối hoặc phủ định để làm phương án nhiễu ("chỉ", "duy nhất", "luôn luôn", "hoàn toàn", "không bao giờ", "mà không…"): phương án nhiễu là khái niệm/ý khác có thật trong bài, gần và dễ nhầm, viết cùng dạng với đáp án đúng.
-- Câu hỏi dạng liệt kê nhiều ý (ví dụ "gồm những xương nào?"): mỗi phương án là một danh sách; đáp án đúng liệt kê ĐỦ các ý, phương án nhiễu thiếu một ý, thừa một ý có thật trong bài hoặc tráo một ý.
-- explanation: 1–2 câu vì sao đáp án đúng.
-- hints: mỗi phương án một gợi ý rất ngắn (tối đa khoảng 12 chữ) mô tả phương án thuộc khái niệm/nhóm nào, đúng thứ tự phương án. TUYỆT ĐỐI không cho biết phương án nào đúng hay sai, không dùng các chữ "đúng", "sai", "hợp lý", "phù hợp", "loại".
+- Soạn cho đủ 4 lựa chọn với 1 đáp án đúng, trả lời đúng câu hỏi theo nội dung bài.
+- Mỗi lựa chọn là một nội dung kiến thức cụ thể, tự đứng được: đọc riêng một mình vẫn đủ nghĩa. Bốn lựa chọn dài gần bằng nhau, cùng dạng câu, cùng mức chi tiết, để người học phải hiểu bài mới chọn đúng.
+- Phương án nhiễu là khái niệm hoặc ý có thật trong cùng bài, gần nghĩa và dễ nhầm với đáp án đúng. Viết bằng giọng khẳng định, trung tính như đáp án đúng. Mỗi phương án nhiễu khác đáp án đúng ở chính điểm kiến thức người học cần nắm (khác khái niệm, khác nhóm, khác số liệu…).
+- Câu hỏi dạng liệt kê nhiều ý (ví dụ "gồm những xương nào?"): mỗi lựa chọn là một danh sách; đáp án đúng liệt kê đủ các ý; mỗi phương án nhiễu thiếu một ý, thêm một ý có thật trong bài hoặc tráo một ý.
+- explanation (phần Giải thích hiện dưới thẻ): dòng đầu "Khái niệm: …" nêu khái niệm hoặc định nghĩa trong bài liên quan tới câu hỏi; tiếp theo mỗi lựa chọn một dòng dạng "- "nội dung lựa chọn": vì sao đúng hoặc chưa đúng" (ghi theo nội dung lựa chọn, vì thứ tự lựa chọn sẽ được xáo).
 ${style}
 
 Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
-{"choices":["…","…","…","…"],"correct":0,"explanation":"…","hints":["…","…","…","…"],"guide":"…"}`;
+{"choices":["…","…","…","…"],"correct":0,"explanation":"…"}`;
 }
 // Đọc kết quả của nút "Tạo" → { card, aid, shuffle } (shuffle = được xáo lựa chọn, chỉ khi anh chưa ghi lựa chọn nào).
 export function parseFill(text, card) {

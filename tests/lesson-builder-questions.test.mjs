@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DEFAULT_QUESTION_RULES, fillQuestionPrompt, parseFill, MANUAL_PASSAGE, blankQuestion, onlyMcq, plainCard, AUTO_STAGES, STAGES, addQuestionsSection, deckFile, flashcardFile, lineKey, oldFlashcardFile, parseQuestions, questionAid, questionsPrompt, questionsSection, renameStageLinks, savedQuestionCount, shownLine, shuffleChoices, sourceLines, usedKeys } from '../src/modules/lesson-builder.js';
+import { splitChapters, flipQuestionsPrompt, DEFAULT_FLIP_RULES, FLIP_FORMAT, QUESTION_FORMAT, DEFAULT_QUESTION_RULES, fillQuestionPrompt, parseFill, MANUAL_PASSAGE, blankQuestion, onlyMcq, plainCard, AUTO_STAGES, STAGES, addQuestionsSection, deckFile, flashcardFile, lineKey, oldFlashcardFile, parseQuestions, questionAid, questionsPrompt, questionsSection, renameStageLinks, savedQuestionCount, shownLine, shuffleChoices, sourceLines, usedKeys } from '../src/modules/lesson-builder.js';
 import { cardHash } from '../src/modules/card-guide.js';
 import { validateCard } from '../src/modules/anki-cards.js';
 
@@ -31,23 +31,20 @@ const prompt = questionsPrompt({ info: { course: 'KHTK', lesson: 'B1' }, passage
 assert.match(prompt, /- Học phần: KHTK\n- Bài: B1/);
 assert.match(prompt, /<doan>\n- Sợi trục: dẫn xung\n<\/doan>/);
 assert.match(prompt, /<y-chinh>\ndẫn xung\n<\/y-chinh>/);
-assert.match(prompt, /Số câu KHÔNG cố định/);
-assert.doesNotMatch(prompt, /tối đa 8|Đúng 4 câu|đúng 2 câu/);
-assert.match(prompt, /KHÔNG được sót ý/);
-assert.match(prompt, /KHÔNG dùng từ tuyệt đối/);
-assert.match(prompt, /KHÔNG dùng dạng chung chung "X là gì\?"/);
-assert.match(prompt, /tổng quát đến chi tiết/);
-assert.match(prompt, /mỗi câu hỏi ĐÚNG MỘT ý/);
-assert.match(prompt, /CHỈ tạo câu trắc nghiệm 4 lựa chọn, KHÔNG tạo thẻ lật/);
+// 0.6.11: prompt viết kiểu chỉ dẫn (anh chốt), chỉ câu hỏi, không hints/guide.
+assert.match(prompt, /bao quát toàn bộ nội dung trong phần được chọn/);
+assert.match(prompt, /tổng quát đến ý chi tiết/);
+assert.match(prompt, /tự đứng được/);
+assert.match(prompt, /sửa lại cho đúng/);
+assert.match(prompt, /từ 3 ý trở lên thì sử dụng câu hỏi trắc nghiệm dạng tổ hợp/);
+assert.match(prompt, /explanation/);
 assert.doesNotMatch(prompt, /"type":"flip"/);
-assert.match(prompt, /KHÔNG nhắc tới nguồn \("theo bài"/);
-assert.match(prompt, /DẠNG TỔ HỢP/);
-assert.match(prompt, /guide/);
-assert.match(prompt, /HỌC LÝ THUYẾT/);
-// Không bôi đen: Claude tự chọn ý lý thuyết quan trọng của cả đoạn.
+assert.doesNotMatch(prompt, /hints|guide/);
+assert.doesNotMatch(DEFAULT_QUESTION_RULES, /KHÔNG/);
+// Không có ý chính riêng (vd soạn theo chương): soạn cho toàn bộ đoạn.
 const whole = questionsPrompt({ passage: '- Sợi trục: dẫn xung' });
 assert.doesNotMatch(whole, /<y-chinh>/);
-assert.match(whole, /Anh không bôi đen ý nào: tự đọc kỹ cả đoạn/);
+assert.match(whole, /Soạn cho toàn bộ nội dung của đoạn trên/);
 
 // Đọc kết quả Claude (có bọc ``` vẫn đọc), bỏ thẻ không hợp lệ.
 const raw = '```json\n' + JSON.stringify({ cards: [
@@ -60,7 +57,6 @@ assert.equal(items.length, 2);
 assert.equal(items[0].card.type, 'flip');
 assert.equal(items[0].aid.guide, '**1. Đề hỏi gì?** a'); // hướng dẫn giữ định dạng
 assert.equal(items[0].card.back, '- Dẫn xung đi'); // câu hỏi bỏ chữ đậm
-assert.match(prompt, /không in đậm/);
 assert.equal(items[1].card.type, 'mcq');
 assert.deepEqual(items[1].card.choices, ['Sợi trục', 'Sợi nhánh', 'Thể Nissl', 'Thân', '']);
 assert.throws(() => parseQuestions('không có json'), /Không đọc được/);
@@ -119,6 +115,7 @@ assert.equal(questionAid({ deckId: 'd', card: { ...blankFlip.card, front: 'Mặt
   assert.match(prompt, /<chuan-hoa>\nChuẩn hoá\n<\/chuan-hoa>/);
   assert.match(prompt, /dạng liệt kê/);
   assert.match(prompt, /"choices":\[/);
+  assert.doesNotMatch(prompt, /hints|guide/);
   assert.ok(fillQuestionPrompt({ card: asked, context: { outline: 'x'.repeat(50000), normalize: 'y' } }).length < 40000);
   const reply = JSON.stringify({ choices: ['A **đúng**', 'B', 'C', 'D'], correct: 0, explanation: 'Vì A.', hints: ['h1', 'h2', 'h3', 'h4'], guide: '**1. Đề hỏi gì?**' });
   const out = parseFill(reply, asked);
@@ -158,4 +155,72 @@ assert.equal(questionAid({ deckId: 'd', card: { ...blankFlip.card, front: 'Mặt
   assert.match(own, /<doan>\nĐoạn\n<\/doan>/);
   assert.match(own, /<y-chinh>\nÝ\n<\/y-chinh>/);
   assert.match(own, /\{"cards":\[\{"type":"mcq"/);
+}
+
+// Dòng định dạng (0.6.11): khung Prompt hiện đúng dòng app ghép vào cuối.
+assert.ok(questionsPrompt({ rules: '- X' }).endsWith(`\n\n${QUESTION_FORMAT}`));
+assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
+
+// Soạn theo chương (0.6.11): vùng chọn nhiều chương thì chia theo tiêu đề cấp cao nhất xuất hiện từ 2 lần.
+{
+  const all = sourceLines('# Cơ\n## I. Đại cương\n- a\n### A. Định nghĩa\n- b\n## II. Đơn vị vận động\n- c\n## III. Co cơ\n- d');
+  const chapters = splitChapters(all);
+  assert.deepEqual(chapters.map(item => item.title), ['I. Đại cương', 'II. Đơn vị vận động', 'III. Co cơ']);
+  assert.deepEqual(chapters[0].lines.map(line => line.text), ['# Cơ', '## I. Đại cương', '- a', '### A. Định nghĩa', '- b']);
+  assert.deepEqual(chapters[2].lines.map(line => line.text), ['## III. Co cơ', '- d']);
+  // Bôi đen một chương (có nhiều mục con) thì soạn một lần, không chia theo mục con.
+  const one = all.slice(1, 5);
+  assert.equal(splitChapters(one, all).length, 1);
+  assert.equal(splitChapters(all.slice(5), all).length, 2);
+  const plain = sourceLines('- a\n- b');
+  assert.equal(splitChapters(plain).length, 1);
+  assert.equal(splitChapters(plain)[0].lines.length, 2);
+  // Lời nhắc nêu các chương trong vùng chọn và chương đang soạn.
+  const scoped = questionsPrompt({ passage: '- c', chapters: ['I. A', 'II. B'], current: 'II. B' });
+  assert.match(scoped, /Anh chọn 2 chương để soạn lần lượt:\n1\. I\. A\n2\. II\. B\nLần này soạn cho chương: II\. B/);
+  assert.doesNotMatch(questionsPrompt({ passage: '- c' }), /soạn lần lượt/);
+  // Thẻ lật từ vùng bôi đen.
+  const flip = flipQuestionsPrompt({ info: { lesson: 'Cơ' }, passage: '- a', focus: 'a' });
+  assert.ok(flip.includes(DEFAULT_FLIP_RULES));
+  assert.ok(flip.endsWith(FLIP_FORMAT));
+  assert.match(flip, /<y-chinh>\na\n<\/y-chinh>/);
+  assert.doesNotMatch(DEFAULT_FLIP_RULES, /KHÔNG|không/);
+  const flips = parseQuestions('{"cards":[{"type":"flip","front":"Cơ là gì?","back":"Mô co rút"}]}');
+  assert.equal(flips[0].card.type, 'flip');
+  // Giải thích: khái niệm + từng lựa chọn.
+  assert.match(DEFAULT_QUESTION_RULES, /"Khái niệm: …"/);
+  assert.match(DEFAULT_QUESTION_RULES, /mỗi lựa chọn một dòng/);
+}
+
+// Phòng học: dòng "- " trong Giải thích hiện chữ mờ; giải thích cũ giữ nguyên.
+{
+  const { explanationText, richText } = await import('../src/modules/anki-view.js');
+  assert.equal(explanationText('Vì A.'), richText('Vì A.'));
+  const html = explanationText('Khái niệm: cơ <b>\n- "X": đúng\n- "Y": chưa đúng');
+  assert.match(html, /^<span class="rich-text">Khái niệm: cơ &lt;b&gt;\n<span class="explain-detail">- &quot;X&quot;: đúng<\/span>\n<span class="explain-detail">/);
+  assert.equal(explanationText(''), '');
+}
+
+// Sửa thẳng bên nguồn (0.6.11): chỉ thay đúng chữ đã sửa, giữ tiền tố, chữ đậm, link, (Slide …), phần ẩn.
+{
+  const { applySourceEdits, editLine } = await import('../src/modules/lesson-builder.js');
+  const md = '# Bài\n- Thời gian soạn: 10:00\n<!-- ẩn\nhai dòng -->\n## I. Đại cương <span class="s">(Slide 2)</span>\n- **[[K/2. Chuẩn hoá#I. A|Neuron]]**: tế bào\n  - Sợi trục\n\n## Cần lưu tâm\n- [ ] Hỏi thầy';
+  const shown = sourceLines(md);
+  assert.deepEqual(shown.map(line => line.row), [0, 4, 5, 6]);
+  const entries = shown.map((line, index) => ({ line: index, text: shownLine(line) }));
+  assert.equal(applySourceEdits(md, entries), md);
+  entries[1].text = 'I. Đại cương về cơ';
+  entries[2].text = '- Neuron: tế bào thần kinh';
+  entries.splice(4, 0, { line: null, text: '- Sợi nhánh' });
+  const out = applySourceEdits(md, entries);
+  assert.match(out, /\n## I\. Đại cương về cơ <span class="s">\(Slide 2\)<\/span>\n/);
+  assert.match(out, /\n- \*\*\[\[K\/2\. Chuẩn hoá#I\. A\|Neuron\]\]\*\*: tế bào thần kinh\n {2}- Sợi trục\n {2}- Sợi nhánh\n/);
+  assert.match(out, /<!-- ẩn\nhai dòng -->/);
+  assert.match(out, /## Cần lưu tâm\n- \[ \] Hỏi thầy$/);
+  // Xoá một dòng (hoặc xoá hết chữ của dòng) thì bỏ dòng đó khỏi file.
+  assert.doesNotMatch(applySourceEdits(md, entries.filter(entry => entry.line !== 3)), /Sợi trục/);
+  assert.doesNotMatch(applySourceEdits(md, entries.map(entry => (entry.line === 3 ? { ...entry, text: ' ' } : entry))), /Sợi trục/);
+  // Không dò được chỗ sửa thì ghi lại cả dòng, giữ thụt lề và dấu tiêu đề.
+  assert.equal(editLine('  ### A **x** a', 'A x a', 'B y'), '  ### B y');
+  assert.equal(editLine('- **Cơ**: co rút', '- Cơ: co rút', '- Cơ: co rút mạnh'), '- **Cơ**: co rút mạnh');
 }

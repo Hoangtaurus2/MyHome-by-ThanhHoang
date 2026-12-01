@@ -11,7 +11,7 @@ import { normalizeCard, validateCard, CARD_TYPE_LABELS } from './anki-cards.js';
 import { loadDeckForEdit, saveCardAids, saveDeck } from './anki-store.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, AUTO_STAGES, QUESTION_SOURCES, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, renameStageLinks, stageDocKey, stageDocName, stampTime, fixOutlineLinks, outlinePrompt, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, slideDownloadUrl, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, usedKeys, savedQuestionCount, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, onlyMcq, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, AUTO_STAGES, QUESTION_SOURCES, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, renameStageLinks, stageDocKey, stageDocName, stampTime, fixOutlineLinks, outlinePrompt, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, slideDownloadUrl, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, usedKeys, savedQuestionCount, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits } from './lesson-builder.js';
 import { driveFindDoc, driveSaveDoc, datalabKeys, moveDatalabKey, removeDatalabKey, lessonClaude, lessonDatalab, saveDatalabKey, lessonFetchSlide, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Dàn ý và Flashcard Sonnet (khoá v2 để bỏ lựa chọn cũ).
@@ -55,7 +55,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   document.querySelector('[data-lesson-builder]')?.remove();
   const folder = lessonFolder(session, lessonIndex, heading.lesson);
   const lessonName = heading.lesson || deck.label;
-  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(folder), times: readTimes(folder), stepStartedAt: 0, docsUrl, qa: readQa(folder), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null };
+  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(folder), times: readTimes(folder), stepStartedAt: 0, docsUrl, qa: readQa(folder), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, drafts: {} };
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor lesson-builder" role="dialog" aria-modal="true" aria-labelledby="lesson-builder-title" data-lesson-builder><section class="drive-editor-panel lesson-builder-panel"></section></div>`);
   const root = document.body.lastElementChild;
   const panel = root.querySelector('section');
@@ -102,6 +102,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (state.busy && !(await askConfirm('Đang chạy. Đóng luôn?', { ok: 'Đóng' }))) return;
     // Câu đang lưu dở vẫn chạy tiếp; xong thì cập nhật Google Docs của bước Bộ câu hỏi một lần.
     saveQueue.then(() => (docsDirty ? pushDoc('cards') : null)).catch(() => {});
+    // Chỉnh sửa bên nguồn chưa Lưu thì tự lưu; file nào đã sửa thì cập nhật Google Docs của bước đó.
+    for (const source of Object.keys(state.drafts)) await saveSource(source).catch(error => console.warn('Lưu chỉnh sửa', error));
+    for (const source of stageDirty) pushDoc(source).catch(() => {});
     document.removeEventListener('selectionchange', onSelection);
     document.removeEventListener('mousedown', onDown);
     document.removeEventListener('mouseup', onUp);
@@ -170,14 +173,21 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     return `<li class="lesson-qa-card">${head}${qaField(pid, index, 'front', card.front, { extra: ' aria-label="Mặt trước" placeholder="Mặt trước"' })}${qaField(pid, index, 'back', card.back, { rows: 3, extra: ' aria-label="Mặt sau" placeholder="Mặt sau"' })}</li>`;
   };
   // Khung chỉnh prompt: chỉ phần "Yêu cầu"; thông tin bài, đoạn, ý chính và dạng JSON app tự ghép (sửa không làm hỏng việc đọc kết quả).
-  const promptBox = () => `<div class="lesson-qa-prompt-box"><p class="lesson-qa-prompt-note">Phần "Yêu cầu" khi Claude tạo câu hỏi từ đoạn anh bôi đen. Thông tin bài, đoạn, ý chính và dạng kết quả (JSON) app tự ghép thêm.${readRules() ? ' Đang dùng bản anh chỉnh.' : ' Đang dùng bản mặc định.'}</p><textarea spellcheck="false" data-qa-prompt-text aria-label="Yêu cầu khi tạo câu hỏi">${escapeHtml(state.prompt)}</textarea><div class="lesson-qa-prompt-btns"><button type="button" class="outline-btn" data-qa-prompt-reset>Về mặc định</button><button type="button" class="outline-btn" data-qa-prompt-close>Đóng</button><button type="button" class="primary-btn" data-qa-prompt-save>Lưu</button></div></div>`;
+  const promptBox = () => `<div class="lesson-qa-prompt-box"><p class="lesson-qa-prompt-note">Phần "Yêu cầu" khi Claude tạo câu hỏi từ đoạn anh bôi đen. Thông tin bài, đoạn, ý chính và dạng kết quả (JSON) app tự ghép thêm.${readRules() ? ' Đang dùng bản anh chỉnh.' : ' Đang dùng bản mặc định.'}</p><textarea spellcheck="false" data-qa-prompt-text aria-label="Yêu cầu khi tạo câu hỏi">${escapeHtml(state.prompt)}</textarea><div class="lesson-qa-prompt-format" title="App tự ghép phần này vào cuối, không sửa được"><span>App tự ghép vào cuối (chỉ để xem):</span><pre>${escapeHtml(QUESTION_FORMAT)}</pre></div><div class="lesson-qa-prompt-btns"><button type="button" class="outline-btn" data-qa-prompt-reset>Về mặc định</button><button type="button" class="outline-btn" data-qa-prompt-close>Đóng</button><button type="button" class="primary-btn" data-qa-prompt-save>Lưu</button></div></div>`;
   const cardStage = () => {
     const source = state.qa.source;
     const lines = sourceLines(state.md[source]);
     const saved = savedSet(), active = activeSet();
     const lineState = key => active.has(key) ? ' is-active' : saved.has(key) ? ' is-used' : '';
     const tabs = QUESTION_SOURCES.map(item => `<button type="button" class="${item.id === source ? 'is-current' : ''}" data-qa-source="${item.id}" aria-pressed="${item.id === source}">${item.label}</button>`).join('');
-    const text = lines.length ? lines.map((line, index) => `<p class="lesson-qa-line${line.level ? ` is-h${Math.min(line.level, 4)}` : ''}${lineState(line.key)}" style="--indent:${line.indent}" data-qa-line="${index}">${escapeHtml(shownLine(line))}</p>`).join('')
+    // Đang sửa dở (chưa Lưu) thì vẽ theo bản nháp: dòng gốc giữ chỉ số, dòng mới thêm cùng thụt lề với dòng trước.
+    const draft = state.drafts[source];
+    let indent = 0;
+    const text = draft ? draft.map(entry => {
+      const line = Number.isInteger(entry.line) ? lines[entry.line] : null;
+      if (line) indent = line.indent;
+      return line ? `<p class="lesson-qa-line${line.level ? ` is-h${Math.min(line.level, 4)}` : ''}${lineState(line.key)}" style="--indent:${line.indent}" data-qa-line="${entry.line}">${escapeHtml(entry.text)}</p>` : `<p class="lesson-qa-line" style="--indent:${indent}">${escapeHtml(entry.text)}</p>`;
+    }).join('') : lines.length ? lines.map((line, index) => `<p class="lesson-qa-line${line.level ? ` is-h${Math.min(line.level, 4)}` : ''}${lineState(line.key)}" style="--indent:${line.indent}" data-qa-line="${index}">${escapeHtml(shownLine(line))}</p>`).join('')
       : `<p class="lesson-empty">Chưa có ${escapeHtml(QUESTION_SOURCES.find(item => item.id === source).label)}. Bấm "Soạn bài" để chạy các bước trước.</p>`;
     // Bên phải chỉ có câu hỏi: thẻ anh tự thêm ở trên cùng (mới nhất trước), rồi thẻ lật, rồi trắc nghiệm; mỗi câu một khung.
     const entries = state.qa.passages.flatMap(passage => (passage.items || []).map((item, index) => ({ pid: passage.id, index, item })));
@@ -186,9 +196,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const sorted = [...manual, ...rest.filter(entry => entry.item.card.type !== 'mcq'), ...rest.filter(entry => entry.item.card.type === 'mcq')];
     const add = `<div class="lesson-qa-add"><button type="button" class="outline-btn" data-qa-add="flip">+ Thẻ lật</button><button type="button" class="outline-btn" data-qa-add="mcq">+ Thẻ trắc nghiệm</button></div>`;
     const work = add + (sorted.length ? `<ol class="lesson-qa-cards">${sorted.map(entry => qaCard(entry.pid, entry.index, entry.item)).join('')}</ol>` : `<p class="lesson-empty">Bôi đen một đoạn ở bên trái, nút "Tạo câu hỏi" sẽ hiện ngay dưới đoạn đó (Claude chỉ tạo câu trắc nghiệm). Muốn tự soạn thì bấm "+ Thẻ lật" hoặc "+ Thẻ trắc nghiệm".</p>`);
-    const float = `<div class="lesson-qa-float" data-qa-float${state.float ? ` style="top:${state.float.top}px;left:${state.float.left}px"` : ' hidden'}><button type="button" class="primary-btn" data-qa-make${state.busy ? ' disabled' : ''}>Tạo câu hỏi</button>${state.qaRunning ? `<span class="lesson-qa-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</span>` : ''}</div>`;
+    const float = `<div class="lesson-qa-float" contenteditable="false" data-qa-float${state.float ? ` style="top:${state.float.top}px;left:${state.float.left}px"` : ' hidden'}><button type="button" class="primary-btn" data-qa-make${state.busy ? ' disabled' : ''}>Tạo câu hỏi</button>${state.qaRunning ? `<span class="lesson-qa-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</span>` : ''}</div>`;
     return `<div class="lesson-qa" style="--qa-left:${state.qaLeft}%">
-      <section class="lesson-qa-source"><div class="lesson-qa-head"><div class="lesson-qa-tabs" role="group" aria-label="Nguồn">${tabs}</div><button type="button" class="lesson-qa-prompt" data-qa-prompt title="Chỉnh prompt tạo câu hỏi" aria-label="Chỉnh prompt tạo câu hỏi">${icon('settings', 15)}<span>Prompt</span></button></div>${state.prompt === null ? `<div class="lesson-qa-text" data-qa-lines>${text}${float}</div>` : promptBox()}</section>
+      <section class="lesson-qa-source"><div class="lesson-qa-head"><div class="lesson-qa-tabs" role="group" aria-label="Nguồn">${tabs}</div><button type="button" class="primary-btn lesson-qa-source-save" data-qa-source-save title="Lưu chỉnh sửa vào file Obsidian (⌘S)"${draft ? '' : ' hidden'}>Lưu</button><button type="button" class="lesson-qa-prompt" data-qa-prompt title="Chỉnh prompt tạo câu hỏi" aria-label="Chỉnh prompt tạo câu hỏi">${icon('settings', 15)}<span>Prompt</span></button></div>${state.prompt === null ? `<div class="lesson-qa-text" data-qa-lines${lines.length || draft ? ' contenteditable="plaintext-only" spellcheck="false"' : ''}>${text}${float}</div>` : promptBox()}</section>
       <div class="lesson-qa-split" data-qa-split role="separator" aria-orientation="vertical" aria-label="Kéo để chỉnh độ rộng hai bên" title="Kéo sang trái/phải để chỉnh độ rộng"></div>
       <section class="lesson-qa-work">${work}</section>
     </div>`;
@@ -341,32 +351,84 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   // ---- Bộ câu hỏi ----
   const findPassage = id => state.qa.passages.find(passage => passage.id === id);
   const keepQa = () => saveQa(folder, state.qa);
-  // Bấm "Tạo câu hỏi" dưới vùng bôi đen: các dòng chạm vùng chọn là đoạn (mờ đi), chữ bôi đen là ý chính để hỏi.
-  const makeQuestions = async () => {
-    const picked = state.selection?.source === state.qa.source ? state.selection.lines : [];
-    const lines = sourceLines(state.md[state.qa.source]).filter((_, index) => picked.includes(index));
+  // Tạo câu hỏi từ vùng bôi đen (nút nổi "Tạo câu hỏi" = trắc nghiệm; "+ Thẻ lật" / "+ Thẻ trắc nghiệm" khi đang bôi đen).
+  // Các dòng chạm vùng chọn là đoạn (chữ to lên khi đang/vừa tạo, mờ khi đã Lưu); chữ bôi đen là ý chính.
+  // Vùng chọn có từ 2 chương thì soạn lần lượt từng chương, xong chương nào hiện câu chương đó; lỗi chương nào ghi lại rồi chạy tiếp.
+  // Sửa thẳng bên nguồn: đọc các dòng đang hiện (bỏ nút nổi) → bản nháp; khác file thì hiện nút Lưu (không vẽ lại khi đang gõ).
+  const readEntries = box => {
+    const out = [], seen = new Set();
+    for (const node of box.childNodes) {
+      if (node.nodeType === 1 && node.matches('[data-qa-float]')) continue;
+      const value = node.nodeType === 1 ? node.innerText : node.textContent;
+      if (node.nodeType !== 1 && !String(value).trim()) continue;
+      let line = node.nodeType === 1 && node.dataset.qaLine !== undefined ? Number(node.dataset.qaLine) : null;
+      if (line !== null && seen.has(line)) line = null;
+      if (line !== null) seen.add(line);
+      String(value ?? '').replace(/\n$/, '').split('\n').forEach((part, at) => out.push({ line: at ? null : line, text: part }));
+    }
+    return out;
+  };
+  const noteEdit = box => {
+    const source = state.qa.source;
+    const entries = readEntries(box);
+    if (applySourceEdits(state.md[source], entries) === String(state.md[source] || '').replace(/\r/g, '')) delete state.drafts[source];
+    else state.drafts[source] = entries;
+    const save = panel.querySelector('[data-qa-source-save]');
+    if (save) save.hidden = !state.drafts[source];
+  };
+  const stageDirty = new Set();
+  const saveSource = async (source = state.qa.source) => {
+    const entries = state.drafts[source];
+    if (!entries) return;
+    const next = applySourceEdits(state.md[source], entries);
+    await vaultWrite(state.vault, stageFile(folder, source), next);
+    state.md[source] = next;
+    delete state.drafts[source];
+    stageDirty.add(source); // Google Docs của bước cập nhật một lần khi đóng hộp
+    state.selection = null; state.float = null;
+  };
+  const hasSelection = () => state.selection?.source === state.qa.source && state.selection.lines?.length > 0;
+  const makeQuestions = async (type = 'mcq') => {
+    if (state.drafts[state.qa.source]) {
+      try { await saveSource(); } catch (error) { state.error = `Chưa lưu được chỉnh sửa: ${error?.message || error}`; draw(); return; }
+      state.error = 'Đã lưu chỉnh sửa. Bôi đen lại đoạn cần tạo câu hỏi.'; draw(); return;
+    }
+    const picked = hasSelection() ? state.selection.lines : [];
+    const all = sourceLines(state.md[state.qa.source]);
+    const lines = all.filter((_, index) => picked.includes(index));
     if (!lines.length) { state.error = 'Bôi đen một đoạn ở bên trái trước.'; draw(); return; }
-    const focus = state.selection.text;
-    const passage = { id: `p${Date.now().toString(36)}`, source: state.qa.source, lines: lines.map(line => line.text), keys: lines.map(line => line.key), focus, items: [] };
-    state.qa.passages.push(passage);
+    const chapters = splitChapters(lines, all);
+    const focus = chapters.length > 1 ? '' : state.selection.text;
+    const titles = chapters.map(chapter => chapter.title);
     state.selection = null; state.error = '';
     document.getSelection()?.removeAllRanges();
     const model = readModel('cards');
-    state.qaRunning = passage.id; // dòng "đang tạo câu hỏi… · 00:09" hiện ngay cạnh nút
+    const info = { semester: semesterFolder(session.semester), course: heading.course, lecturer: heading.lecturer, lesson: lessonName };
+    const label = type === 'flip' ? 'thẻ lật' : 'câu trắc nghiệm';
     await work('Đang tạo…', async () => { // tên model đã hiện ở hàng trên
-      const info = { semester: semesterFolder(session.semester), course: heading.course, lecturer: heading.lecturer, lesson: lessonName };
-      const raw = await lessonClaude(questionsPrompt({ info, passage: passage.lines.join('\n'), focus, rules: readRules() }), model);
-      let items;
-      try { items = parseQuestions(raw); } catch (error) {
-        await vaultWrite(state.vault, `${folder}/Lỗi Bộ câu hỏi.md`, raw).catch(() => {});
-        throw new Error(`${error.message} Kết quả thô lưu ở file "Lỗi Bộ câu hỏi" trong thư mục bài.`);
+      for (const [at, chapter] of chapters.entries()) {
+        const passage = { id: `p${Date.now().toString(36)}${at}`, source: state.qa.source, lines: chapter.lines.map(line => line.text), keys: chapter.lines.map(line => line.key), focus, items: [] };
+        state.qa.passages.push(passage);
+        state.qaRunning = passage.id; // dòng "Đang tạo… · 00:09" hiện ngay cạnh nút, các dòng của chương này to lên
+        state.busy = chapters.length > 1 ? `Đang tạo… chương ${at + 1}/${chapters.length}` : 'Đang tạo…';
+        draw();
+        const where = chapters.length > 1 ? `Chương "${chapter.title}": ` : '';
+        try {
+          const args = { info, passage: passage.lines.join('\n'), focus, chapters: chapters.length > 1 ? titles : [], current: chapter.title };
+          const raw = await lessonClaude(type === 'flip' ? flipQuestionsPrompt(args) : questionsPrompt({ ...args, rules: readRules() }), model);
+          let items;
+          try { items = parseQuestions(raw); } catch (error) {
+            await vaultWrite(state.vault, `${folder}/Lỗi Bộ câu hỏi.md`, raw).catch(() => {});
+            throw new Error(`${error.message} Kết quả thô lưu ở file "Lỗi Bộ câu hỏi" trong thư mục bài.`);
+          }
+          passage.items = items.filter(item => item.card.type === type).map(item => shuffleChoices(item));
+          if (!passage.items.length) throw new Error(`Claude không trả về ${label} nào.`);
+        } catch (error) { warn(`${where}${error?.message || 'Lỗi không rõ.'}`); }
+        // Lỗi, không ra câu nào thì bỏ đoạn đó (dòng nguồn hết nổi).
+        if (!passage.items.length) state.qa.passages = state.qa.passages.filter(item => item !== passage);
+        keepQa();
       }
-      passage.items = onlyMcq(items).map(item => shuffleChoices(item));
-      if (!passage.items.length) throw new Error('Claude không trả về câu trắc nghiệm nào.');
     }, { timed: true });
-    // Lỗi, không ra câu nào thì bỏ đoạn đó (dòng nguồn hết mờ).
-    if (!passage.items.length) state.qa.passages = state.qa.passages.filter(item => item !== passage);
-    keepQa();
     state.qaRunning = ''; state.float = null; draw();
   };
   // Nút "Tạo" trên một thẻ: anh ghi câu hỏi (mặt trước), Claude soạn lựa chọn/mặt sau + hướng dẫn. Chỉ khoá nút của thẻ đó.
@@ -478,9 +540,11 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (target.matches('[data-lesson-slide]')) { openDriveFile(slideUrl).catch(() => {}); return; }
     if (target.matches('[data-lesson-all]')) { work('Đang soạn bài…', runAll, { timed: true }); return; }
     if (target.matches('[data-qa-source]')) { state.qa.source = target.dataset.qaSource; state.selection = null; state.float = null; keepQa(); draw(); return; }
-    if (target.matches('[data-qa-make]')) { makeQuestions(); return; }
+    if (target.matches('[data-qa-make]')) { makeQuestions('mcq'); return; }
     // Thêm thẻ trống để anh tự soạn: hiện ở đầu danh sách bên phải, con trỏ vào ô đầu tiên.
     if (target.matches('[data-qa-add]')) {
+      // Đang bôi đen bên trái: Claude soạn đúng loại thẻ của nút từ vùng chọn. Không bôi đen: thêm thẻ trống để anh tự soạn.
+      if (hasSelection()) { makeQuestions(target.dataset.qaAdd === 'flip' ? 'flip' : 'mcq'); return; }
       let passage = findPassage(MANUAL_PASSAGE);
       if (!passage) { passage = { id: MANUAL_PASSAGE, source: '', lines: [], keys: [], focus: '', items: [] }; state.qa.passages.unshift(passage); }
       passage.items.unshift(blankQuestion(target.dataset.qaAdd));
@@ -490,6 +554,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       panel.querySelector(`[data-qa-p="${MANUAL_PASSAGE}"][data-qa-i="0"][data-qa-field]:not([type=radio])`)?.focus();
       return;
     }
+    if (target.matches('[data-qa-source-save]')) { saveSource().then(draw, error => { state.error = `Chưa lưu được chỉnh sửa: ${error?.message || error}`; draw(); }); return; }
     if (target.matches('[data-qa-prompt]')) { state.prompt = state.prompt === null ? (readRules() || DEFAULT_QUESTION_RULES) : null; state.float = null; draw(); return; }
     if (target.matches('[data-qa-prompt-close]')) { state.prompt = null; draw(); return; }
     if (target.matches('[data-qa-prompt-reset]')) { state.prompt = DEFAULT_QUESTION_RULES; draw(); return; }
@@ -511,7 +576,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (target.matches('[data-lesson-extend]')) { work('Đang đọc file từ Obsidian…', () => runNormalize({ extras: [...state.picked] }), { timed: true }); return; }
   });
   // Bấm nút Tạo câu hỏi không làm mất vùng bôi đen.
-  panel.addEventListener('mousedown', event => { if (event.target.closest('[data-qa-make]')) event.preventDefault(); });
+  panel.addEventListener('mousedown', event => { if (event.target.closest('[data-qa-make], [data-qa-add]')) event.preventDefault(); });
   // Kéo thanh giữa nguồn / soạn câu hỏi để chỉnh độ rộng hai bên.
   panel.addEventListener('pointerdown', event => {
     const split = event.target.closest('[data-qa-split]');
@@ -525,7 +590,40 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', stop);
   });
-  panel.addEventListener('input', event => { if (event.target.matches('[data-qa-prompt-text]')) { state.prompt = event.target.value; return; } if (event.target.matches('[data-qa-field]')) { editField(event.target); if (event.target.matches('textarea')) fit(event.target); } });
+  panel.addEventListener('keydown', event => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's' && state.drafts[state.qa.source]) {
+      event.preventDefault();
+      saveSource().then(draw, error => { state.error = `Chưa lưu được chỉnh sửa: ${error?.message || error}`; draw(); });
+      return;
+    }
+    const box = event.target.closest?.('[data-qa-lines]');
+    if (!box || event.key !== 'Enter' || event.isComposing) return;
+    // Enter: tách dòng tại con trỏ thành dòng mới cùng thụt lề (dòng gạch đầu dòng thì dòng mới cũng có "- ").
+    event.preventDefault();
+    const selection = document.getSelection();
+    if (!selection?.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    range.deleteContents();
+    const start = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+    const line = start?.closest('.lesson-qa-line');
+    if (!line || !box.contains(line)) return;
+    const rest = document.createRange();
+    rest.setStart(range.startContainer, range.startOffset);
+    rest.setEnd(line, line.childNodes.length);
+    const tail = rest.extractContents().textContent;
+    const next = document.createElement('p');
+    next.className = 'lesson-qa-line';
+    next.style.setProperty('--indent', line.style.getPropertyValue('--indent') || '0');
+    const bullet = /^- /.test(line.textContent) && !/^- /.test(tail) ? '- ' : '';
+    next.textContent = `${bullet}${tail}`;
+    line.after(next);
+    const caret = document.createRange();
+    caret.setStart(next.firstChild || next, bullet.length);
+    caret.collapse(true);
+    selection.removeAllRanges(); selection.addRange(caret);
+    noteEdit(box);
+  });
+  panel.addEventListener('input', event => { if (event.target.matches?.('[data-qa-lines]')) { noteEdit(event.target); return; } if (event.target.matches('[data-qa-prompt-text]')) { state.prompt = event.target.value; return; } if (event.target.matches('[data-qa-field]')) { editField(event.target); if (event.target.matches('textarea')) fit(event.target); } });
   panel.addEventListener('change', event => {
     if (event.target.matches('[data-qa-field]')) {
       editField(event.target);

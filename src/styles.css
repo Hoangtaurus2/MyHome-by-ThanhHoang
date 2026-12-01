@@ -1134,6 +1134,7 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .study-edit-image img { max-width: min(100%, 420px); max-height: 260px; border: 1px solid var(--line); border-radius: 10px; object-fit: contain; }
 .study-edit-image small { color: var(--muted); font-size: 12px; font-weight: 400; }
 .study-explanation .anki-image { display: block; max-width: 100%; margin-top: 8px; border-radius: 10px; }
+.study-explanation .explain-detail { color: var(--muted); font-size: 13px; }
 .study-explanation { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: var(--paper-2); font-size: 14px; text-align: left; }
 .study-answer-line { margin: 34px 0 0; color: #c63d66; font-weight: 700; }
 .study-card-footer { display: flex; justify-content: center; margin-top: 16px; }
@@ -1320,9 +1321,17 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-qa-prompt { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); color: var(--muted); font-size: 12px; font-weight: 650; cursor: pointer; opacity: 0; transition: opacity .15s ease; }
 .lesson-qa-head:hover .lesson-qa-prompt, .lesson-qa-prompt:focus-visible, .lesson-qa-source:has(.lesson-qa-prompt-box) .lesson-qa-prompt { opacity: 1; }
 .lesson-qa-prompt:hover { color: var(--ink); }
+/* Sửa thẳng bên nguồn (0.6.11): bấm vào chữ là gõ; có thay đổi thì nút Lưu hiện cạnh tab Dàn ý / Chuẩn hoá. */
+.lesson-qa-text[contenteditable] { outline: none; cursor: text; caret-color: var(--terracotta); }
+.lesson-qa-head { justify-content: flex-start; }
+.lesson-qa-head .lesson-qa-prompt { margin-left: auto; }
+.lesson-qa-source-save { min-height: 30px; padding: 0 14px; font-size: 13px; }
+.lesson-qa-source-save[hidden] { display: none; }
 .lesson-qa-prompt-box { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
 .lesson-qa-prompt-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
 .lesson-qa-prompt-box textarea { flex: 1; min-height: 240px; width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font-size: 13px; line-height: 1.5; resize: none; }
+.lesson-qa-prompt-format { display: grid; gap: 4px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 10px; background: var(--paper); color: var(--muted); font-size: 12px; user-select: text; -webkit-user-select: text; }
+.lesson-qa-prompt-format pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
 .lesson-qa-prompt-btns { display: flex; justify-content: flex-end; gap: 8px; }
 .lesson-qa-prompt-btns button { min-height: 32px; padding: 0 14px; font-size: 13px; }
 .lesson-qa-work { min-height: 0; overflow: auto; overscroll-behavior: contain; padding-right: 4px; }

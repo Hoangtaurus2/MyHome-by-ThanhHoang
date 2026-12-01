@@ -9,6 +9,11 @@ export const TYPE_SHORT = { mcq: 'TN', flip: 'Lật', occlusion: 'Ảnh' };
 export const escapeText = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 // Giữ xuống dòng, khoảng trắng, Tab như khi gõ (CSS .rich-text: pre-wrap) và hiện in đậm, nghiêng…
 export const richText = value => (value ? `<span class="rich-text">${formatEscaped(escapeText(value))}</span>` : '');
+// Giải thích của câu trắc nghiệm: dòng bắt đầu bằng "- " (giải thích từng lựa chọn) hiện chữ mờ; thẻ không có dòng đó hiện như cũ.
+export const explanationText = value => {
+  if (!value || !/^- /m.test(value)) return richText(value);
+  return `<span class="rich-text">${String(value).split('\n').map(line => (line.startsWith('- ') ? `<span class="explain-detail">${formatEscaped(escapeText(line))}</span>` : formatEscaped(escapeText(line)))).join('\n')}</span>`;
+};
 
 // Ảnh đã tải một lần thì nhớ trong phiên: vẽ lại trang có sẵn src ngay, không chớp ảnh và không giật trang.
 const loadedImages = new Map();
