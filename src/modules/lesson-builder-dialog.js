@@ -12,7 +12,7 @@ import { normalizeCard, validateCard, CARD_TYPE_LABELS } from './anki-cards.js';
 import { loadDeckForEdit, saveCardAids, saveDeck } from './anki-store.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, AUTO_STAGES, QUESTION_SOURCES, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, renameStageLinks, stageDocKey, stageDocName, stampTime, fixOutlineLinks, outlinePrompt, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, slideDownloadUrl, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, AUTO_STAGES, QUESTION_SOURCES, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, renameStageLinks, stageDocKey, stageDocName, stampTime, fixOutlineLinks, outlinePrompt, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, slideDownloadUrl, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, fillDefinition } from './lesson-builder.js';
 import { driveFindDoc, driveSaveDoc, datalabKeys, moveDatalabKey, removeDatalabKey, lessonClaude, lessonDatalab, saveDatalabKey, lessonFetchSlide, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Dàn ý và Flashcard Sonnet (khoá v2 để bỏ lựa chọn cũ).
@@ -172,17 +172,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const level = card.type === 'mcq' ? `<button type="button" class="lesson-qa-level is-${label?.level || 'other'}" data-qa-level="${pid}" data-qa-i="${index}" title="Bấm để đổi mức câu hỏi">${escapeHtml(label?.text || 'Gắn nhãn')}</button>` : '';
     const head = `<div class="lesson-qa-card-head"><span><span class="lesson-qa-kind is-${card.type}">${CARD_TYPE_LABELS[card.type]}</span>${level}</span>${buttons}</div>`;
     if (card.type === 'mcq') {
-      // Nhận xét đi cùng từng lựa chọn (0.6.16): ô nhỏ ngay dưới lựa chọn ("✗ là …"); đáp án đúng ghi ✓. Ô Giải thích chỉ còn định nghĩa
-      // (và nhận xét mệnh đề "(n)" của câu tổ hợp). Lưu vẫn ghép chung vào Giải thích, app tự tách khi mở thẻ.
+      // 0.6.18: bỏ nhận xét từng lựa chọn; ô Giải thích chỉ hiện định nghĩa (dòng Nhãn ở chip, nhận xét cũ ẩn đi nhưng vẫn giữ trong dữ liệu).
       const four = card.choices.slice(0, 4);
       const parts = explainParts(card.explanation, four);
-      const combo = four.filter(Boolean).length > 0 && four.filter(Boolean).every(choice => /^\(\d+\)/.test(choice.trim()));
-      const choices = four.map((choice, at) => {
-        const note = combo ? '' : at === card.correct
-          ? '<small class="lesson-qa-note is-ok">✓ Đáp án đúng</small>'
-          : `<input type="text" class="lesson-qa-note" spellcheck="false" data-qa-field="note" data-qa-k="${at}" data-qa-p="${pid}" data-qa-i="${index}" value="${escapeHtml(parts.notes[at] || '')}" placeholder="✗ là … (lựa chọn này thật ra là gì)" aria-label="Nhận xét lựa chọn ${at + 1}">`;
-        return `<div class="lesson-qa-choice-wrap"><label class="lesson-qa-choice${card.correct === at ? ' is-correct' : ''}"><input type="radio" name="qa-${pid}-${index}" data-qa-field="correct" data-qa-p="${pid}" data-qa-i="${index}" value="${at}"${card.correct === at ? ' checked' : ''} aria-label="Đáp án đúng"><textarea rows="1" spellcheck="false" data-qa-field="choice" data-qa-k="${at}" data-qa-p="${pid}" data-qa-i="${index}" placeholder="Lựa chọn ${at + 1}">${escapeHtml(choice)}</textarea></label>${note}</div>`;
-      }).join('');
+      const choices = four.map((choice, at) => `<label class="lesson-qa-choice${card.correct === at ? ' is-correct' : ''}"><input type="radio" name="qa-${pid}-${index}" data-qa-field="correct" data-qa-p="${pid}" data-qa-i="${index}" value="${at}"${card.correct === at ? ' checked' : ''} aria-label="Đáp án đúng"><textarea rows="1" spellcheck="false" data-qa-field="choice" data-qa-k="${at}" data-qa-p="${pid}" data-qa-i="${index}" placeholder="Lựa chọn ${at + 1}">${escapeHtml(choice)}</textarea></label>`).join('');
       return `<li class="lesson-qa-card">${head}${qaField(pid, index, 'question', card.question, { extra: ' aria-label="Câu hỏi" placeholder="Câu hỏi"' })}<div class="lesson-qa-choices" title="Chấm xanh = đáp án đúng">${choices}</div>${qaField(pid, index, 'explanation', parts.rest, { extra: ' aria-label="Giải thích" placeholder="Giải thích (định nghĩa trong bài)"' })}</li>`;
     }
     return `<li class="lesson-qa-card">${head}${qaField(pid, index, 'front', card.front, { extra: ' aria-label="Mặt trước" placeholder="Mặt trước"' })}${qaField(pid, index, 'back', card.back, { rows: 3, extra: ' aria-label="Mặt sau" placeholder="Mặt sau"' })}</li>`;
@@ -228,7 +221,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const id = STAGES[state.stage].id;
     const scroll = { work: panel.querySelector('.lesson-qa-work')?.scrollTop || 0, source: panel.querySelector('.lesson-qa-text')?.scrollTop || 0 };
     // Đang gõ trong một thẻ mà chương sau tạo xong (vẽ lại): giữ con trỏ ở đúng ô, đúng vị trí.
-    const typing = document.activeElement?.closest?.('.lesson-qa-card') && document.activeElement.matches('textarea[data-qa-field], input.lesson-qa-note') ? document.activeElement : null;
+    const typing = document.activeElement?.closest?.('.lesson-qa-card') && document.activeElement.matches('textarea[data-qa-field]') ? document.activeElement : null;
     const caret = typing ? { p: typing.dataset.qaP, i: typing.dataset.qaI, field: typing.dataset.qaField, k: typing.dataset.qaK, start: typing.selectionStart, end: typing.selectionEnd } : null;
     // Ba cụm: "Soạn bài: tên bài" · các bước · nút. Cửa sổ hẹp thì cả cụm xuống hàng, không tách lẻ.
     panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml([heading.course, heading.lecturer, lessonName].filter(Boolean).join(' / '))}"><span class="lesson-headline-kind">Soạn bài:</span> <strong class="lesson-zoom">${escapeHtml(shortName)}</strong></h2>${flow()}<div class="lesson-tools">${stageLinks()}${toolbar()}<button type="button" data-lesson-close aria-label="Đóng">×</button></div></header>
@@ -241,7 +234,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const work = panel.querySelector('.lesson-qa-work'); if (work) work.scrollTop = scroll.work;
     const source = panel.querySelector('.lesson-qa-text'); if (source) source.scrollTop = scroll.source;
     if (caret) {
-      const box = [...panel.querySelectorAll('textarea[data-qa-field], input.lesson-qa-note')].find(item => item.dataset.qaP === caret.p && item.dataset.qaI === caret.i && item.dataset.qaField === caret.field && item.dataset.qaK === caret.k);
+      const box = [...panel.querySelectorAll('textarea[data-qa-field]')].find(item => item.dataset.qaP === caret.p && item.dataset.qaI === caret.i && item.dataset.qaField === caret.field && item.dataset.qaK === caret.k);
       if (box) { box.focus({ preventScroll: true }); box.setSelectionRange(caret.start, caret.end); }
     }
   };
@@ -444,7 +437,12 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
             await vaultWrite(state.vault, `${folder}/Lỗi Bộ câu hỏi.md`, raw).catch(() => {});
             throw new Error(`${error.message} Kết quả thô lưu ở file "Lỗi Bộ câu hỏi" trong thư mục bài.`);
           }
-          passage.items = items.filter(item => item.card.type === type).map(item => shuffleChoices(item));
+          // Claude chỉ ghi "Nguồn: <tên mục>": app chép định nghĩa từ bài (nguồn đang mở trước), không thấy thì chép đoạn của chương này.
+          const sources = [state.md[state.qa.source], ...QUESTION_SOURCES.map(item => state.md[item.id])];
+          const fallback = chapter.lines.map(shownLine).join('\n');
+          passage.items = items.filter(item => item.card.type === type)
+            .map(item => (item.card.type === 'mcq' ? { ...item, card: { ...item.card, explanation: fillDefinition(item.card.explanation, sources, fallback) } } : item))
+            .map(item => shuffleChoices(item));
           if (!passage.items.length) throw new Error(`Claude không trả về ${label} nào.`);
         } catch (error) { warn(`${where}${error?.message || 'Lỗi không rõ.'}`); }
         // Lỗi, không ra câu nào thì bỏ đoạn đó (dòng nguồn hết nổi).
@@ -469,7 +467,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       const passage = findPassage(pid);
       const at = passage?.items?.findIndex(item => item.card.id === id) ?? -1;
       if (at < 0) return;
-      const { card, aid, shuffle } = parseFill(raw, passage.items[at].card);
+      const parsed = parseFill(raw, passage.items[at].card);
+      const { aid, shuffle } = parsed;
+      const card = parsed.card.type === 'mcq' ? { ...parsed.card, explanation: fillDefinition(parsed.card.explanation, [state.md.normalize, state.md.outline]) } : parsed.card;
       passage.items[at] = shuffle ? shuffleChoices({ card, aid }) : { card, aid };
       keepQa();
     } catch (error) { warn(error?.message || 'Lỗi không rõ.'); }
@@ -585,18 +585,11 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const card = item.card;
     // Trắc nghiệm: tách Giải thích theo lựa chọn hiện tại (trước khi sửa), sửa phần tương ứng rồi ghép lại đúng thứ tự.
     const parts = card.type === 'mcq' ? explainParts(card.explanation, card.choices.slice(0, 4)) : null;
-    if (field === 'correct') {
-      // Đổi đáp án đúng qua lại: nhận xét của lựa chọn vừa thành đúng được cất lại, đổi về thì hiện lại (không mất).
-      const next = Number(target.value), prev = card.correct;
-      item.spareNotes = { ...(item.spareNotes || {}) };
-      if (parts?.notes[next]) item.spareNotes[next] = parts.notes[next];
-      card.correct = next;
-      if (parts && prev !== next && !parts.notes[prev] && item.spareNotes[prev]) parts.notes[prev] = item.spareNotes[prev];
-    } else if (field === 'choice') card.choices[Number(target.dataset.qaK)] = target.value;
-    else if (field === 'note' && parts) { parts.notes[Number(target.dataset.qaK)] = target.value.trim(); parts.hasNotes = true; }
+    if (field === 'correct') card.correct = Number(target.value);
+    else if (field === 'choice') card.choices[Number(target.dataset.qaK)] = target.value;
     else if (field === 'explanation' && parts) parts.rest = target.value;
     else card[field] = target.value;
-    if (parts && ['correct', 'choice', 'note', 'explanation'].includes(field)) card.explanation = composeExplain(parts, card.choices.slice(0, 4), card.correct);
+    if (parts && ['correct', 'choice', 'explanation'].includes(field)) card.explanation = composeExplain(parts, card.choices.slice(0, 4), card.correct);
     keepQa();
   };
   const openStageDoc = async id => {
@@ -731,8 +724,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (event.target.matches('[data-qa-field]')) {
       editField(event.target);
       // Đổi đáp án đúng: tô xanh lại ô của đáp án mới.
-      // Đổi đáp án đúng: vẽ lại để ô nhận xét chuyển sang lựa chọn mới (đáp án đúng ghi ✓).
-      if (event.target.dataset.qaField === 'correct') draw();
+      // Đổi đáp án đúng: tô xanh lại ô của đáp án mới.
+      if (event.target.dataset.qaField === 'correct') event.target.closest('.lesson-qa-choices')?.querySelectorAll('.lesson-qa-choice').forEach(choice => choice.classList.toggle('is-correct', choice.contains(event.target)));
       return;
     }
     const box = event.target.closest('[data-lesson-notice]');

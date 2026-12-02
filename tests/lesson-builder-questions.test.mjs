@@ -189,16 +189,15 @@ assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
   const flips = parseQuestions('{"cards":[{"type":"flip","front":"Cơ là gì?","back":"Mô co rút"}]}');
   assert.equal(flips[0].card.type, 'flip');
   // Giải thích: khái niệm + từng lựa chọn.
-  assert.match(DEFAULT_QUESTION_RULES, /"\(4\) ✗ là định nghĩa đơn vị vận động"/);
-  assert.match(DEFAULT_QUESTION_RULES, /ý đúng của khái niệm khác trong cùng bài/);
+  assert.match(DEFAULT_QUESTION_RULES, /nội dung gần trong cùng bài/);
   assert.match(DEFAULT_QUESTION_RULES, /nhắc lại chủ ngữ để đứng riêng vẫn đủ và đúng nghĩa/);
-  assert.match(DEFAULT_QUESTION_RULES, /chép nguyên văn đoạn định nghĩa/);
+  assert.match(DEFAULT_QUESTION_RULES, /app tự chép đoạn định nghĩa/);
   assert.match(DEFAULT_QUESTION_RULES, /Cơ được định nghĩa gồm những ý nào sau đây\?/);
 }
 
 // Phòng học (0.6.12): nhận xét "(n) ✓/✗ lý do" hiện ngay cạnh mệnh đề khi lật; Giải thích chỉ còn định nghĩa nguyên văn.
 {
-  const { explanationText, richText, splitVerdicts, choiceVerdict } = await import('../src/modules/anki-view.js');
+  const { explanationText, richText, splitVerdicts } = await import('../src/modules/anki-view.js');
   assert.equal(explanationText('Vì A.'), richText('Vì A.'));
   assert.equal(explanationText(''), '');
   const explanation = '(1) ✓\n(2) [✓]\n(3) ✓\n(4) ✗ đây là mô thần kinh\nKhái niệm cơ\nCơ là:\n- Một mô sinh học\n- Một cơ quan';
@@ -208,15 +207,8 @@ assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
   assert.equal(parts.rest, 'Khái niệm cơ\nCơ là:\n- Một mô sinh học\n- Một cơ quan');
   // Định nghĩa có gạch đầu dòng hiện bình thường (không mờ).
   assert.equal(explanationText(explanation), richText(parts.rest));
-  // Câu tổ hợp: nhận xét hiện dưới từng lựa chọn, tự suy từ nhận xét các mệnh đề.
-  assert.match(choiceVerdict('(1), (2) và (3)', explanation), /is-ok">✓<\/span><\/span>$/);
-  // Chỉ nêu mệnh đề sai và lời giải thích của nó (không ghi "thiếu").
-  assert.match(choiceVerdict('(1), (2), (4)', explanation), /is-no">✗<\/span> <span class="explain-detail">\(4\) đây là mô thần kinh<\/span>/);
-  assert.equal(choiceVerdict('(1), (3)', explanation), '<span class="choice-verdict"><span class="verdict is-no">✗</span></span>');
-  // Câu thường: nhận xét theo nội dung lựa chọn.
+  // 0.6.18: không hiện nhận xét cạnh lựa chọn nữa; thẻ cũ vẫn ẩn các dòng nhận xét khỏi khung Giải thích.
   const plain = '"Năng lượng hoá học" ✓\n"Năng lượng nhiệt" ✗ cơ dùng năng lượng hoá học\nKhái niệm cơ';
-  assert.match(choiceVerdict('Năng lượng nhiệt', plain), /is-no">✗<\/span> <span class="explain-detail">cơ dùng năng lượng hoá học/);
-  assert.equal(choiceVerdict('Khác', plain), '');
   assert.equal(explanationText(plain), richText('Khái niệm cơ'));
   // Thẻ kiểu 0.6.11: dòng - "lựa chọn": lý do vẫn hiện mờ.
   assert.match(explanationText('Khái niệm: cơ\n- "X": đúng'), /<span class="explain-detail">- &quot;X&quot;: đúng<\/span>/);
@@ -303,12 +295,12 @@ assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
   assert.equal(plainHeadings('### A. Định nghĩa\n- ý'), 'A. Định nghĩa\n- ý');
   assert.equal(explanationText('### A. Định nghĩa\n- ý'), richText('A. Định nghĩa\n- ý'));
   assert.match(DEFAULT_QUESTION_RULES, /như một câu tự nhiên trong đề thi \(ví dụ "Cơ là loại mô sinh học nào\?"/);
-  assert.match(DEFAULT_QUESTION_RULES, /bỏ dấu #/);
+  assert.match(DEFAULT_QUESTION_RULES, /không kèm dấu #/);
 }
 
 // 0.6.16: nhận xét gắn vào từng lựa chọn; nhận cả ngoặc kép cong “ ”.
 {
-  const { explainParts, composeExplain, choiceVerdict, explanationText, richText } = await import('../src/modules/anki-view.js');
+  const { explainParts, composeExplain, explanationText, richText } = await import('../src/modules/anki-view.js');
   const { orderVerdicts } = await import('../src/modules/lesson-builder.js');
   const choices = ['chức năng', 'kích thích', 'loại cơ', 'cơ quan'];
   const raw = 'Nhãn: Nhận biết · Điền khuyết\n“kích thích” ✗ là đối tượng mà cơ phản ứng lại\n“loại cơ” × là nội dung của phân loại cơ\n“chức năng” ✓\n“cơ quan” ✗ là một vai trò khác\n\nKhái niệm cơ\nCơ là:';
@@ -319,7 +311,6 @@ assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
   const tidy = composeExplain(parts, choices, 0);
   assert.equal(tidy, 'Nhãn: Nhận biết · Điền khuyết\n"chức năng" ✓\n"kích thích" ✗ là đối tượng mà cơ phản ứng lại\n"loại cơ" ✗ là nội dung của phân loại cơ\n"cơ quan" ✗ là một vai trò khác\n\nKhái niệm cơ\nCơ là:');
   // Ngoặc cong vẫn gắn đúng lựa chọn ở Phòng học, khung Giải thích chỉ còn định nghĩa.
-  assert.match(choiceVerdict('loại cơ', raw), /là nội dung của phân loại cơ/);
   assert.equal(explanationText(raw), richText('Khái niệm cơ\nCơ là:'));
   assert.equal(orderVerdicts(raw, choices).split('\n')[1], '“chức năng” ✓');
   // Sửa chữ một lựa chọn: nhận xét đi theo vị trí; đổi đáp án đúng: ✓ chuyển theo.
@@ -338,4 +329,21 @@ assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
   const parts = explainParts(raw, ['A', 'B']);
   assert.equal(cardLabel(composeExplain(parts, ['A', 'B'], 1)).level, 'th');
   assert.equal(cardLabel(composeExplain(parts, ['A', 'B'], 0)).text, 'Thông hiểu · Cơ chế / trình tự');
+}
+
+// 0.6.18: prompt chỉ ghi "Nguồn: <tên mục>", app tự chèn định nghĩa; bỏ nhận xét từng lựa chọn.
+{
+  const { fillDefinition, sectionText } = await import('../src/modules/lesson-builder.js');
+  const md = '# Cơ\n## I. Đại cương về cơ\n### 1. Khái niệm cơ\nCơ là:\n- Một mô sinh học\n- Một cơ quan\n### 2. Phân loại\n- Cơ xương\n## II. Cấu trúc\n### 4. Nhục tiết\nNhục tiết là:\n- Đơn vị chức năng của cơ';
+  assert.equal(sectionText(md, '1. Khái niệm cơ'), '1. Khái niệm cơ\nCơ là:\n- Một mô sinh học\n- Một cơ quan');
+  assert.equal(sectionText(md, 'Khái niệm cơ'), '1. Khái niệm cơ\nCơ là:\n- Một mô sinh học\n- Một cơ quan');
+  assert.match(sectionText(md, 'I. Đại cương về cơ'), /^I\. Đại cương về cơ\n1\. Khái niệm cơ[\s\S]*- Cơ xương$/);
+  assert.equal(sectionText(md, 'Không có'), '');
+  assert.equal(fillDefinition('Nhãn: Nhận biết · Hỏi thẳng\nNguồn: 1. Khái niệm cơ', [md]), 'Nhãn: Nhận biết · Hỏi thẳng\n1. Khái niệm cơ\nCơ là:\n- Một mô sinh học\n- Một cơ quan');
+  assert.equal(fillDefinition('Nhãn: x\nNguồn: Khái niệm cơ; 4. Nhục tiết', [md]), 'Nhãn: x\n1. Khái niệm cơ\nCơ là:\n- Một mô sinh học\n- Một cơ quan\n\n4. Nhục tiết\nNhục tiết là:\n- Đơn vị chức năng của cơ');
+  assert.equal(fillDefinition('Nhãn: x\nNguồn: zzz', [md], 'Đoạn bôi đen'), 'Nhãn: x\nĐoạn bôi đen');
+  assert.equal(fillDefinition('Định nghĩa cũ', [md]), 'Định nghĩa cũ');
+  assert.match(DEFAULT_QUESTION_RULES, /"Nguồn: 1\. Khái niệm cơ"/);
+  assert.doesNotMatch(DEFAULT_QUESTION_RULES, /✓|✗/);
+  assert.match(DEFAULT_QUESTION_RULES, /"bó cơ", "sợi cơ", "nhục tiết"/);
 }

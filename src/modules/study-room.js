@@ -7,7 +7,7 @@ import { PREVIEW_ITEMS, applyCardEdits, cardItems, applyCardFields, canEditAnki,
 import { RATINGS, answerItem, buildQueue, countDeck, dateKey as ankiDateKey, isDueLearning, nextQueueItem, previewIntervals } from './anki-scheduler.js';
 // Firebase nạp khi mở Phòng học (để phần vẽ kiểm thử được không cần Firebase).
 const store = () => import('./anki-store.js');
-import { LEVELS, activeLevels, cardLabel, cardLevel, choiceVerdict, escapeText, explanationText, filterByLevel, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
+import { LEVELS, activeLevels, cardLabel, cardLevel, escapeText, explanationText, filterByLevel, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
 import { attachRichFields, fitTextareas, formatToolbar } from './anki-format.js';
 import { clipboardImageFile, compressImage } from './anki-image.js';
 import { icon } from '../components/icons.js';
@@ -492,14 +492,17 @@ function cardView() {
     const picked = current.chosen >= 0;
     if (revealed) suggested = !picked || correct ? 3 : 1;
     const label = revealed ? cardLabel(card.explanation) : null;
-    body = `${label ? `<span class="study-level-tag is-${label.level || 'other'}">${escapeText(label.text)}</span>` : ''}<div class="study-question">${tr?.question ?? richText(text('question'))}</div>${tr?.note || ''}${imageTag(card.image, 'Ảnh câu hỏi')}
+    // 0.6.18: nhãn mức độ nằm trong khung Giải thích (lật thẻ không đẩy câu hỏi xuống); bỏ ✓/✗ cạnh lựa chọn.
+    const levelTag = label ? `<span class="study-level-tag is-${label.level || 'other'}">${escapeText(label.text)}</span>` : '';
+    const explainBody = card.explanation ? tr?.explanation ?? explanationText(text('explanation')) : '';
+    body = `<div class="study-question">${tr?.question ?? richText(text('question'))}</div>${tr?.note || ''}${imageTag(card.image, 'Ảnh câu hỏi')}
       <ol class="study-choices">${current.order.map((choice, position) => {
         const classes = ['study-choice'];
         if (revealed && choice === card.correct) classes.push('is-correct');
         if (revealed && choice === current.chosen && !correct) classes.push('is-wrong');
-        return `<li><button type="button" class="${classes.join(' ')}" data-mcq-choice="${choice}"${revealed ? ' disabled' : ''}>${tr?.choices[choice] ? `<span class="tr-choice-line"><span>${richText(card.choices[choice])}</span>${tr.choices[choice]}</span>` : `<span>${richText(card.choices[choice])}</span>`}${revealed && !tr ? choiceVerdict(card.choices[choice], text('explanation')) : ''}</button></li>`;
+        return `<li><button type="button" class="${classes.join(' ')}" data-mcq-choice="${choice}"${revealed ? ' disabled' : ''}>${tr?.choices[choice] ? `<span class="tr-choice-line"><span>${richText(card.choices[choice])}</span>${tr.choices[choice]}</span>` : `<span>${richText(card.choices[choice])}</span>`}</button></li>`;
       }).join('')}</ol>
-      ${revealed ? `${picked ? `<p class="study-verdict ${correct ? 'is-correct' : 'is-wrong'}">${correct ? 'Chính xác!' : 'Chưa đúng, đáp án đúng tô xanh.'}</p>` : ''}${(card.explanation && (tr?.explanation || explanationText(text('explanation')))) || explanationImage ? `<div class="study-explanation">${card.explanation ? tr?.explanation ?? explanationText(text('explanation')) : ''}${explanationImage}</div>` : ''}` : ''}${guideHtml}`;
+      ${revealed ? `${picked ? `<p class="study-verdict ${correct ? 'is-correct' : 'is-wrong'}">${correct ? 'Chính xác!' : 'Chưa đúng, đáp án đúng tô xanh.'}</p>` : ''}${levelTag || explainBody || explanationImage ? `<div class="study-explanation">${levelTag}${explainBody}${explanationImage}</div>` : ''}` : ''}${guideHtml}`;
   } else if (card.type === 'occlusion') {
     body = `${card.title ? `<div class="study-question">${richText(card.title)}</div>` : ''}${occlusionStage(card, { target: mask.id, revealed })}
       ${revealed ? `<p class="study-answer-line">${escapeText(mask.label)}</p>` : ''}`;

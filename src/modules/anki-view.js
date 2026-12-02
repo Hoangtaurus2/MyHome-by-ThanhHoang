@@ -81,23 +81,7 @@ export function composeExplain({ label = '', notes = [], rest = '', hasNotes = f
   const head = [label, ...noteLines].filter(Boolean).join('\n');
   return [head, rest].filter(Boolean).join(head && noteLines.length && rest ? '\n\n' : '\n');
 }
-const verdictTag = verdict => `<span class="verdict ${verdict.ok ? 'is-ok' : 'is-no'}">${verdict.ok ? '✓' : '✗'}</span>${verdict.note ? ` <span class="explain-detail">${formatEscaped(escapeText(verdict.note))}</span>` : ''}`;
-// Nhận xét hiện dưới từng lựa chọn khi lật. Câu thường: lấy dòng ""lựa chọn" ✓/✗ lý do".
-// Câu tổ hợp (lựa chọn dạng "(1), (2), (4)"): tự suy từ nhận xét từng mệnh đề — chỉ nêu mệnh đề sai kèm lời giải thích của nó.
-export function choiceVerdict(choice, explanation) {
-  const { statements, choices } = splitVerdicts(explanation);
-  const text = String(choice ?? '').trim();
-  let verdict = choices.get(text.toLowerCase());
-  const picked = [...text.matchAll(/\((\d+)\)/g)].map(match => Number(match[1]));
-  if (!verdict && statements.size && picked.length && !text.replace(/\(\d+\)|,|\s|và|and/gi, '')) {
-    const wrong = picked.filter(number => statements.get(number)?.ok === false).map(number => `(${number}) ${statements.get(number).note || 'chưa đúng'}`.trim());
-    // Giải thích bên dưới đã nói vì sao đúng: ở đây chỉ nêu mệnh đề sai và mệnh đề đó thật ra là gì.
-    const missing = [...statements].some(([number, item]) => item.ok && !picked.includes(number));
-    verdict = { ok: !wrong.length && !missing, note: wrong.join('; ') };
-  }
-  return verdict ? `<span class="choice-verdict">${verdictTag(verdict)}</span>` : '';
-}
-// Khung Giải thích: bỏ các dòng nhận xét (đã hiện dưới các lựa chọn). Dòng kiểu cũ (0.6.11) "- "lựa chọn": lý do" hiện chữ mờ.
+// Khung Giải thích: bỏ các dòng nhận xét từng lựa chọn của thẻ cũ (từ 0.6.18 không hiện nữa). Dòng kiểu cũ (0.6.11) "- "lựa chọn": lý do" hiện chữ mờ.
 export const explanationText = value => {
   // Bỏ dấu # của tiêu đề md trong phần định nghĩa (thẻ soạn trước 0.6.15 còn "### A. Định nghĩa").
   const rest = splitVerdicts(value).rest.replace(/^[ \t]*#{1,6}[ \t]+/gm, '');

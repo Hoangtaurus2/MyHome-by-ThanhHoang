@@ -536,11 +536,10 @@ export const DEFAULT_QUESTION_RULES = `- Tạo câu trắc nghiệm, mỗi câu 
 - Mỗi mệnh đề (1), (2)… của câu dạng tổ hợp là một câu trọn vẹn, nhắc lại chủ ngữ để đứng riêng vẫn đủ và đúng nghĩa (ví dụ "(1) Cơ tim chỉ có ở tim", "(2) Cơ tim là cơ không chủ ý, hoạt động tự động ngoài ý muốn").
 - Viết đúng chính tả tiếng Việt. Chỗ nào trong đoạn bài học bị sai chính tả thì sửa lại cho đúng khi đưa vào câu hỏi.
 - Mỗi lựa chọn là một nội dung kiến thức cụ thể. Bốn lựa chọn dài gần bằng nhau, cùng dạng câu, cùng mức chi tiết, để người học phải hiểu bài mới chọn đúng.
-- Mệnh đề sai và phương án nhiễu là một ý đúng của khái niệm khác trong cùng bài, gần và dễ nhầm (ví dụ hỏi về nhục tiết thì dùng "Gồm một neuron vận động và toàn bộ các sợi cơ mà neuron đó chi phối" của đơn vị vận động), viết cùng giọng khẳng định như đáp án đúng; nhận xét ghi "(n) ✗ là <tên khái niệm đó>" để người học ôn thêm khái niệm ấy.
-- explanation gồm ba phần, hiện ra khi người học xem đáp án:
-  Dòng đầu là nhãn: "Nhãn: <mức> · <cách đặt câu>", mức là Nhận biết, Thông hiểu hoặc Vận dụng (ví dụ "Nhãn: Nhận biết · Đảo chiều").
-  Phần nhận xét, mỗi dòng một mục: câu dạng tổ hợp thì mỗi mệnh đề một dòng "(1) ✓" khi đúng, hoặc "(4) ✗ là …" khi chưa đúng, giải thích ngắn (tối đa khoảng 12 chữ) mệnh đề đó thật ra là gì (ví dụ "(4) ✗ là định nghĩa đơn vị vận động"); app tự ghép nhận xét này vào từng lựa chọn tổ hợp; câu thường thì mỗi lựa chọn một dòng gồm nội dung lựa chọn đặt trong ngoặc kép rồi ✓, hoặc ✗ là … nói ngắn (tối đa khoảng 12 chữ) phương án đó thật ra là khái niệm gì trong bài (ví dụ: "Dẫn truyền xung thần kinh" ✗ là chức năng của mô thần kinh); các dòng này xếp theo đúng thứ tự lựa chọn.
-  Phần định nghĩa: chép nguyên văn đoạn định nghĩa hoặc nội dung trong bài liên quan tới câu hỏi, giữ dòng tiêu đề (chỉ chữ, bỏ dấu #) và các gạch đầu dòng (ví dụ "Khái niệm cơ", "Cơ là:", "- Một mô sinh học …").`;
+- Phương án nhiễu và mệnh đề sai ưu tiên lấy nội dung gần trong cùng bài (khái niệm, cấu trúc, đặc điểm cùng nhóm, ví dụ hỏi về cơ thì dùng "bó cơ", "sợi cơ", "nhục tiết"), hoặc ý nhiễu hợp lý mà người chưa học kỹ dễ chọn nhầm; mỗi phương án nghe đều có lý, phải hiểu bài mới loại được. Viết cùng giọng khẳng định như đáp án đúng.
+- explanation gồm đúng hai dòng (app tự chép đoạn định nghĩa trong bài vào sau):
+  Dòng 1 là nhãn: "Nhãn: <mức> · <cách đặt câu>", mức là Nhận biết, Thông hiểu hoặc Vận dụng (ví dụ "Nhãn: Nhận biết · Đảo chiều").
+  Dòng 2 là nguồn: "Nguồn: <tên mục trong bài chứa kiến thức của câu hỏi>", ghi đúng chữ của tiêu đề mục như trong bài, không kèm dấu # (ví dụ "Nguồn: 1. Khái niệm cơ"); câu cần nhiều mục thì ghi các tên cách nhau bằng dấu ";".`;
 
 // Phần đầu chung của lời nhắc tạo câu hỏi từ vùng bôi đen. Vùng chọn nhiều chương thì soạn từng chương:
 // chapters = tên các chương trong vùng chọn (để Claude nắm tổng thể), current = chương đang soạn.
@@ -655,6 +654,40 @@ export function orderVerdicts(explanation, choices) {
 }
 // Phần định nghĩa chép nguyên văn: bỏ dấu # của tiêu đề md ("### A. Định nghĩa" → "A. Định nghĩa").
 export const plainHeadings = value => String(value ?? '').replace(/^[ \t]*#{1,6}[ \t]+/gm, '');
+// App tự chèn định nghĩa (0.6.18): Claude chỉ ghi "Nguồn: <tên mục>", app chép nguyên đoạn của mục đó trong bài
+// (tiêu đề không kèm dấu #, tới trước tiêu đề cùng cấp kế tiếp). Không tìm thấy mục thì chép đoạn anh đã bôi đen.
+const foldTitle = value => String(value || '').normalize('NFC').toLowerCase().replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+const bareTitle = value => foldTitle(value).replace(/^(?:[ivxlcdm]+|\d+|[a-zđ])[.)]\s+/, '');
+export function sectionText(markdown, title) {
+  const lines = sourceLines(markdown);
+  const want = foldTitle(title), bare = bareTitle(title);
+  if (!bare) return '';
+  const heads = lines.map((line, index) => ({ line, index })).filter(item => item.line.level);
+  const hit = heads.find(item => foldTitle(shownLine(item.line)) === want)
+    || heads.find(item => bareTitle(shownLine(item.line)) === bare)
+    || (bare.length >= 4 ? heads.find(item => bareTitle(shownLine(item.line)).includes(bare)) : null);
+  if (!hit) return '';
+  const out = [shownLine(hit.line)];
+  for (let at = hit.index + 1; at < lines.length; at += 1) {
+    const line = lines[at];
+    if (line.level && line.level <= hit.line.level) break;
+    out.push(`${line.level ? '' : '  '.repeat(Math.max(0, line.indent - 1))}${shownLine(line)}`);
+  }
+  return out.join('\n');
+}
+const SOURCE_LINE = /^[ \t]*Nguồn[ \t]*:[ \t]*(.+)$/im;
+export function fillDefinition(explanation, sources = [], fallback = '') {
+  const text = String(explanation ?? '');
+  const match = text.match(SOURCE_LINE);
+  if (!match) return text;
+  const parts = [];
+  for (const title of match[1].split(/[;；]/).map(item => item.trim()).filter(Boolean)) {
+    const found = sources.map(source => sectionText(source, title)).find(Boolean);
+    if (found && !parts.includes(found)) parts.push(found);
+  }
+  const body = parts.join('\n\n') || String(fallback || '').trim();
+  return text.replace(SOURCE_LINE, () => body).replace(/\n{3,}/g, '\n\n').trim();
+}
 // Claude hay để đáp án ở A: xáo các lựa chọn (gợi ý đi theo lựa chọn) để lần đầu học không đoán được.
 export function shuffleChoices({ card, aid }, random = Math.random) {
   if (card.type !== 'mcq') return { card, aid };
@@ -762,12 +795,11 @@ ${mine}
 Yêu cầu:
 - Soạn cho đủ 4 lựa chọn với 1 đáp án đúng, trả lời đúng câu hỏi theo nội dung bài.
 - Mỗi lựa chọn là một nội dung kiến thức cụ thể, tự đứng được: nhắc lại chủ ngữ khi cần để đọc riêng một mình vẫn đủ và đúng nghĩa. Bốn lựa chọn dài gần bằng nhau, cùng dạng câu, cùng mức chi tiết, để người học phải hiểu bài mới chọn đúng.
-- Mệnh đề sai và phương án nhiễu là một ý đúng của khái niệm khác trong cùng bài, gần và dễ nhầm (ví dụ hỏi về nhục tiết thì dùng "Gồm một neuron vận động và toàn bộ các sợi cơ mà neuron đó chi phối" của đơn vị vận động), viết cùng giọng khẳng định như đáp án đúng; nhận xét ghi "(n) ✗ là <tên khái niệm đó>" để người học ôn thêm khái niệm ấy.
+- Phương án nhiễu và mệnh đề sai ưu tiên lấy nội dung gần trong cùng bài (khái niệm, cấu trúc, đặc điểm cùng nhóm, ví dụ hỏi về cơ thì dùng "bó cơ", "sợi cơ", "nhục tiết"), hoặc ý nhiễu hợp lý mà người chưa học kỹ dễ chọn nhầm; mỗi phương án nghe đều có lý, phải hiểu bài mới loại được. Viết cùng giọng khẳng định như đáp án đúng.
 - Câu hỏi dạng liệt kê nhiều ý (ví dụ "gồm những xương nào?"): mỗi lựa chọn là một danh sách; đáp án đúng liệt kê đủ các ý; mỗi phương án nhiễu thiếu một ý, thêm một ý có thật trong bài hoặc tráo một ý.
-- explanation gồm ba phần, hiện ra khi người học xem đáp án:
-  Dòng đầu là nhãn: "Nhãn: <mức> · <cách đặt câu>", mức là Nhận biết, Thông hiểu hoặc Vận dụng tuỳ câu hỏi anh ghi (ví dụ "Nhãn: Nhận biết · Liệt kê").
-  Phần nhận xét, mỗi dòng một mục: câu dạng tổ hợp thì mỗi mệnh đề một dòng "(1) ✓" khi đúng, hoặc "(4) ✗ là …" khi chưa đúng, giải thích ngắn (tối đa khoảng 12 chữ) mệnh đề đó thật ra là gì (ví dụ "(4) ✗ là định nghĩa đơn vị vận động"); app tự ghép nhận xét này vào từng lựa chọn tổ hợp; câu thường thì mỗi lựa chọn một dòng gồm nội dung lựa chọn đặt trong ngoặc kép rồi ✓, hoặc ✗ là … nói ngắn (tối đa khoảng 12 chữ) phương án đó thật ra là khái niệm gì trong bài (ví dụ: "Dẫn truyền xung thần kinh" ✗ là chức năng của mô thần kinh); các dòng này xếp theo đúng thứ tự lựa chọn.
-  Phần định nghĩa: chép nguyên văn đoạn định nghĩa hoặc nội dung trong bài liên quan tới câu hỏi, giữ dòng tiêu đề (chỉ chữ, bỏ dấu #) và các gạch đầu dòng (ví dụ "Khái niệm cơ", "Cơ là:", "- Một mô sinh học …").
+- explanation gồm đúng hai dòng (app tự chép đoạn định nghĩa trong bài vào sau):
+  Dòng 1 là nhãn: "Nhãn: <mức> · <cách đặt câu>", mức là Nhận biết, Thông hiểu hoặc Vận dụng tuỳ câu hỏi anh ghi (ví dụ "Nhãn: Nhận biết · Liệt kê").
+  Dòng 2 là nguồn: "Nguồn: <tên mục trong bài chứa kiến thức của câu hỏi>", ghi đúng chữ của tiêu đề mục như trong bài, không kèm dấu # (ví dụ "Nguồn: 1. Khái niệm cơ"); câu cần nhiều mục thì ghi các tên cách nhau bằng dấu ";".
 ${style}
 
 Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:

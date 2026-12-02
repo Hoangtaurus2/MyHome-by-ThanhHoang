@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.18',
+    date: '2026-12-02',
+    title: 'Tạo câu hỏi gọn hơn, tốn khoảng nửa token',
+    status: 'production',
+    changes: {
+      improved: [
+        'Soạn bài, tạo câu hỏi: Claude không chép định nghĩa nữa mà chỉ ghi "Nguồn: <tên mục>", app tự chép nguyên đoạn của mục đó trong bài vào ô Giải thích (không thấy mục thì chép đoạn đã bôi đen). Bỏ nhận xét ✓/✗ cho từng lựa chọn. Lượng chữ Claude phải viết giảm khoảng một nửa.',
+        'Phương án nhiễu ưu tiên lấy nội dung gần trong bài hoặc ý nhiễu hợp lý, dễ nhầm thật.',
+        'Phòng học: nhãn mức độ nằm ở dòng đầu khung Giải thích, lật thẻ không làm câu hỏi và các lựa chọn nhảy xuống; bỏ ✓/✗ và nhận xét cạnh lựa chọn (thẻ cũ cũng ẩn, dữ liệu giữ nguyên). Soạn bài bỏ các ô nhận xét cạnh lựa chọn.'
+      ]
+    }
+  },
+  {
     version: '0.6.17',
     date: '2026-12-02',
     title: 'Bộ câu hỏi: nút Lưu tất cả',

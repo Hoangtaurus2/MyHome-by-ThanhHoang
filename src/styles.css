@@ -1134,12 +1134,6 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .study-edit-image img { max-width: min(100%, 420px); max-height: 260px; border: 1px solid var(--line); border-radius: 10px; object-fit: contain; }
 .study-edit-image small { color: var(--muted); font-size: 12px; font-weight: 400; }
 .study-explanation .anki-image { display: block; max-width: 100%; margin-top: 8px; border-radius: 10px; }
-.verdict { font-weight: 700; }
-.verdict.is-ok { color: #3f7a3a; }
-.verdict.is-no { color: var(--terracotta); }
-.study-question .explain-detail, .choice-verdict .explain-detail { color: var(--muted); font-size: 13px; font-weight: 400; }
-.study-choice:has(.choice-verdict) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-.choice-verdict { max-width: 22em; font-size: 13px; text-align: right; }
 .study-explanation .explain-detail { color: var(--muted); font-size: 13px; }
 .study-explanation { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: var(--paper-2); font-size: 14px; text-align: left; }
 .study-answer-line { margin: 34px 0 0; color: #c63d66; font-weight: 700; }
@@ -1661,17 +1655,10 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .study-level.is-on { border-color: transparent; background: var(--ink); color: var(--white); }
 .study-levels small { color: var(--muted); font-size: 12px; }
 .study-level-tag, .lesson-qa-level { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .02em; }
-.study-level-tag { margin-bottom: 8px; }
+.study-level-tag { display: table; margin-bottom: 6px; }
 .study-level-tag.is-nb, .lesson-qa-level.is-nb { color: #3f6f8f; background: #e4eef5; }
 .study-level-tag.is-th, .lesson-qa-level.is-th { color: #9a7413; background: #fbf1d6; }
 .study-level-tag.is-vd, .lesson-qa-level.is-vd { color: #8f4a3a; background: #f6e3dc; }
 .study-level-tag.is-other, .lesson-qa-level.is-other { color: var(--muted); background: var(--paper-2); }
 .lesson-qa-level { border: 0; cursor: pointer; margin-left: 6px; }
-
-/* Nhận xét ngay dưới từng lựa chọn ở Soạn bài (0.6.16). */
-.lesson-qa-choice-wrap { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: center; gap: 8px; }
-.lesson-qa-note { padding: 3px 8px; border: 1px dashed var(--line); border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 400; }
-.lesson-qa-note:focus { outline: none; border-style: solid; color: var(--ink); background: #fff; }
-small.lesson-qa-note { border: 0; color: #3f7a3a; font-weight: 600; }
-@media (max-width: 900px) { .lesson-qa-choice-wrap { grid-template-columns: 1fr; } }
 .lesson-qa-add .lesson-qa-save-all { margin-left: auto; min-height: 32px; padding: 0 16px; font-size: 13px; }
