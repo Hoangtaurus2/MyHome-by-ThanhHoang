@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.19',
+    date: '2026-12-02',
+    title: 'Nhãn mức độ ở góc phải khung Giải thích',
+    status: 'production',
+    changes: {
+      improved: [
+        'Phòng học: nhãn mức độ (vd "Nhận biết · Con số / mốc") nằm ở góc trên bên phải khung Giải thích, phần định nghĩa bắt đầu từ dòng đầu như trước.'
+      ]
+    }
+  },
+  {
     version: '0.6.18',
     date: '2026-12-02',
     title: 'Tạo câu hỏi gọn hơn, tốn khoảng nửa token',
