@@ -305,3 +305,37 @@ assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
   assert.match(DEFAULT_QUESTION_RULES, /như một câu tự nhiên trong đề thi \(ví dụ "Cơ là loại mô sinh học nào\?"/);
   assert.match(DEFAULT_QUESTION_RULES, /bỏ dấu #/);
 }
+
+// 0.6.16: nhận xét gắn vào từng lựa chọn; nhận cả ngoặc kép cong “ ”.
+{
+  const { explainParts, composeExplain, choiceVerdict, explanationText, richText } = await import('../src/modules/anki-view.js');
+  const { orderVerdicts } = await import('../src/modules/lesson-builder.js');
+  const choices = ['chức năng', 'kích thích', 'loại cơ', 'cơ quan'];
+  const raw = 'Nhãn: Nhận biết · Điền khuyết\n“kích thích” ✗ là đối tượng mà cơ phản ứng lại\n“loại cơ” × là nội dung của phân loại cơ\n“chức năng” ✓\n“cơ quan” ✗ là một vai trò khác\n\nKhái niệm cơ\nCơ là:';
+  const parts = explainParts(raw, choices);
+  assert.equal(parts.label, 'Nhãn: Nhận biết · Điền khuyết');
+  assert.deepEqual(parts.notes, ['', 'là đối tượng mà cơ phản ứng lại', 'là nội dung của phân loại cơ', 'là một vai trò khác']);
+  assert.equal(parts.rest, 'Khái niệm cơ\nCơ là:');
+  const tidy = composeExplain(parts, choices, 0);
+  assert.equal(tidy, 'Nhãn: Nhận biết · Điền khuyết\n"chức năng" ✓\n"kích thích" ✗ là đối tượng mà cơ phản ứng lại\n"loại cơ" ✗ là nội dung của phân loại cơ\n"cơ quan" ✗ là một vai trò khác\n\nKhái niệm cơ\nCơ là:');
+  // Ngoặc cong vẫn gắn đúng lựa chọn ở Phòng học, khung Giải thích chỉ còn định nghĩa.
+  assert.match(choiceVerdict('loại cơ', raw), /là nội dung của phân loại cơ/);
+  assert.equal(explanationText(raw), richText('Khái niệm cơ\nCơ là:'));
+  assert.equal(orderVerdicts(raw, choices).split('\n')[1], '“chức năng” ✓');
+  // Sửa chữ một lựa chọn: nhận xét đi theo vị trí; đổi đáp án đúng: ✓ chuyển theo.
+  const edited = [...choices]; edited[2] = 'loại sợi cơ';
+  assert.match(composeExplain(parts, edited, 0), /"loại sợi cơ" ✗ là nội dung của phân loại cơ/);
+  assert.match(composeExplain(parts, choices, 1), /"kích thích" ✓\n/);
+  // Thẻ không có nhận xét: giữ nguyên Giải thích.
+  assert.equal(composeExplain(explainParts('Nhãn: Vận dụng\n(1) ✓\nĐịnh nghĩa', ['(1), (2)']), ['(1), (2)'], 0), 'Nhãn: Vận dụng\n(1) ✓\nĐịnh nghĩa');
+  assert.equal(composeExplain(explainParts('Vì A.', ['A', 'B']), ['A', 'B'], 0), 'Vì A.');
+}
+
+// 0.6.16: nhãn giữ nguyên khi tách/ghép nhận xét.
+{
+  const { explainParts, composeExplain, cardLabel } = await import('../src/modules/anki-view.js');
+  const raw = 'Nhãn: Thông hiểu · Cơ chế / trình tự\n"A" ✗ là x\n"B" ✓\nĐịnh nghĩa';
+  const parts = explainParts(raw, ['A', 'B']);
+  assert.equal(cardLabel(composeExplain(parts, ['A', 'B'], 1)).level, 'th');
+  assert.equal(cardLabel(composeExplain(parts, ['A', 'B'], 0)).text, 'Thông hiểu · Cơ chế / trình tự');
+}

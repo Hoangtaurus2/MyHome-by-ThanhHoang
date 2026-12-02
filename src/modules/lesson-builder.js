@@ -643,7 +643,7 @@ export function parseQuestions(text) {
 }
 // Dòng nhận xét ""lựa chọn" ✓/✗ …" trong Giải thích: xếp theo đúng thứ tự lựa chọn đang hiện (A B C D) để anh dễ kiểm tra.
 // Khớp theo chữ trong ngoặc kép; dòng "(n) …" của câu tổ hợp và các dòng khác giữ nguyên chỗ.
-const CHOICE_NOTE = /^(?:-\s+)?"([^"\n]+)"\s*\[?\s*(?:✓|✗|✔|✘)/;
+const CHOICE_NOTE = /^(?:-\s+)?["“„«]([^"“”„«»\n]+)["”“»]\s*\[?\s*(?:✓|✗|✔|✘|×)/;
 export function orderVerdicts(explanation, choices) {
   const lines = String(explanation ?? '').split('\n');
   const notes = lines.map((line, index) => ({ line, index, text: line.trim().match(CHOICE_NOTE)?.[1]?.trim().toLowerCase() })).filter(item => item.text);

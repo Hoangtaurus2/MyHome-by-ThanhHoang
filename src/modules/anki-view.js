@@ -41,7 +41,8 @@ export const defaultLevels = pass => LEVELS.slice(0, Math.min(3, Math.max(1, Num
 export const activeLevels = prefs => (Array.isArray(prefs?.levels) && prefs.levelsPass === (prefs.pass || 1) ? prefs.levels : defaultLevels(prefs?.pass));
 // Lọc câu hỏi theo mức: thẻ không có nhãn (thẻ cũ, thẻ lật, thẻ tự soạn) luôn được học.
 export const filterByLevel = (itemIds, levelOf, levels) => (itemIds || []).filter(id => { const level = levelOf[id]; return !level || levels.includes(level); });
-const VERDICT = /^(?:-\s+)?(?:\((\d+)\)|"([^"\n]+)")\s*\[?\s*(✓|✗|✔|✘)\s*\]?\s*:?\s*(.*)$/;
+// Nhận mọi kiểu ngoặc kép Claude hay dùng: " “ ” „ « ».
+const VERDICT = /^(?:-\s+)?(?:\((\d+)\)|["“„«]([^"“”„«»\n]+)["”“»])\s*\[?\s*(✓|✗|✔|✘|×)\s*\]?\s*:?\s*(.*)$/;
 export function splitVerdicts(value) {
   const statements = new Map(), choices = new Map(), rest = [];
   let first = true;
@@ -53,6 +54,32 @@ export function splitVerdicts(value) {
     if (match[1]) statements.set(Number(match[1]), verdict); else choices.set(match[2].trim().toLowerCase(), verdict);
   }
   return { statements, choices, rest: rest.join('\n').replace(/^\n+|\n+$/g, '') };
+}
+// Soạn thẻ trắc nghiệm (0.6.16): tách ô Giải thích thành dòng Nhãn, nhận xét của từng lựa chọn (theo vị trí lựa chọn) và phần còn lại
+// (định nghĩa, nhận xét mệnh đề "(n)" của câu tổ hợp). Ghép lại thì nhận xét luôn xếp đúng thứ tự lựa chọn, đáp án đúng ghi ✓.
+const foldText = value => String(value ?? '').trim().toLowerCase();
+export function explainParts(explanation, choices = []) {
+  const lines = String(explanation ?? '').split('\n');
+  let label = '';
+  const first = lines.findIndex(line => line.trim());
+  if (first >= 0 && LABEL_LINE.test(lines[first])) { label = lines[first].trim(); lines.splice(first, 1); }
+  const notes = (choices || []).map(() => '');
+  const rest = [];
+  for (const line of lines) {
+    const match = line.trim().match(VERDICT);
+    const at = match?.[2] ? (choices || []).findIndex(choice => choice && foldText(choice) === foldText(match[2])) : -1;
+    if (at >= 0) { notes[at] = match[3] === '✓' || match[3] === '✔' ? '' : match[4].trim(); continue; }
+    rest.push(line);
+  }
+  const hasNotes = lines.some(line => line.trim().match(VERDICT)?.[2]);
+  return { label, notes, rest: rest.join('\n').replace(/^\n+|\s+$/g, ''), hasNotes };
+}
+export function composeExplain({ label = '', notes = [], rest = '', hasNotes = false }, choices = [], correct = 0) {
+  const noteLines = hasNotes || notes.some(Boolean)
+    ? (choices || []).map((choice, at) => (String(choice || '').trim() ? (at === correct ? `"${choice.trim()}" ✓` : `"${choice.trim()}" ✗${notes[at] ? ` ${notes[at]}` : ''}`) : null)).filter(Boolean)
+    : [];
+  const head = [label, ...noteLines].filter(Boolean).join('\n');
+  return [head, rest].filter(Boolean).join(head && noteLines.length && rest ? '\n\n' : '\n');
 }
 const verdictTag = verdict => `<span class="verdict ${verdict.ok ? 'is-ok' : 'is-no'}">${verdict.ok ? '✓' : '✗'}</span>${verdict.note ? ` <span class="explain-detail">${formatEscaped(escapeText(verdict.note))}</span>` : ''}`;
 // Nhận xét hiện dưới từng lựa chọn khi lật. Câu thường: lấy dòng ""lựa chọn" ✓/✗ lý do".

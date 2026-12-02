@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.16',
+    date: '2026-12-02',
+    title: 'Nhận xét gắn ngay dưới từng lựa chọn',
+    status: 'production',
+    changes: {
+      improved: [
+        'Soạn bài, thẻ trắc nghiệm: mỗi lựa chọn có ô nhận xét nhỏ ngay bên dưới ("✗ là …"), đáp án đúng ghi ✓; sửa chữ lựa chọn, đổi đáp án đúng hay xáo thứ tự thì nhận xét đi theo. Ô Giải thích chỉ còn định nghĩa trong bài (câu tổ hợp vẫn giữ các dòng "(n) ✓/✗").'
+      ],
+      fixed: [
+        'Nhận xét viết trong ngoặc kép cong “ ” (Claude hay dùng) trước đây không được nhận: không xếp đúng thứ tự và không hiện dưới lựa chọn ở Phòng học. Giờ nhận mọi kiểu ngoặc kép.'
+      ]
+    }
+  },
+  {
     version: '0.6.15',
     date: '2026-12-02',
     title: 'Soạn câu hỏi: duyệt trong lúc chờ, nhận xét đúng thứ tự',
