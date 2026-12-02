@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.12',
+    date: '2026-12-02',
+    title: 'Câu trắc nghiệm: nhận xét dưới từng lựa chọn, Giải thích là định nghĩa nguyên văn',
+    status: 'production',
+    changes: {
+      improved: [
+        'Phòng học, câu trắc nghiệm: khi hiện đáp án, dưới mỗi lựa chọn có ✓ (xanh) hoặc ✗ kèm lý do ngắn chữ mờ. Câu tổ hợp tự suy từ từng mệnh đề, chỉ nêu mệnh đề sai và mệnh đề đó thật ra là gì, vd lựa chọn "(1), (2), (4)" → "✗ (4) là định nghĩa đơn vị vận động". Khung Giải thích chỉ còn đoạn định nghĩa chép nguyên văn trong bài.',
+        'Soạn bài, prompt tạo câu hỏi: câu hỏi đầy đủ, hỏi trực tiếp (vd "Cơ được định nghĩa gồm những ý nào sau đây?"); Giải thích gồm các dòng nhận xét "(1) ✓", "(4) ✗ lý do" và đoạn định nghĩa nguyên văn. Anh sửa nhận xét ngay trong ô Giải thích của thẻ.'
+      ]
+    }
+  },
+  {
     version: '0.6.11',
     date: '2026-12-01',
     title: 'Prompt tạo câu hỏi mới, chỉ còn câu hỏi',

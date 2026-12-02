@@ -9,10 +9,41 @@ export const TYPE_SHORT = { mcq: 'TN', flip: 'Lật', occlusion: 'Ảnh' };
 export const escapeText = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 // Giữ xuống dòng, khoảng trắng, Tab như khi gõ (CSS .rich-text: pre-wrap) và hiện in đậm, nghiêng…
 export const richText = value => (value ? `<span class="rich-text">${formatEscaped(escapeText(value))}</span>` : '');
-// Giải thích của câu trắc nghiệm: dòng bắt đầu bằng "- " (giải thích từng lựa chọn) hiện chữ mờ; thẻ không có dòng đó hiện như cũ.
+// Giải thích của câu trắc nghiệm (Soạn bài 0.6.12): các dòng nhận xét "(1) ✓", "(4) ✗ đây là mô thần kinh" (câu tổ hợp)
+// hoặc ""lựa chọn" ✗ lý do" (câu thường) được tách ra để hiện dưới các lựa chọn khi lật; phần còn lại là định nghĩa trong bài.
+const VERDICT = /^(?:-\s+)?(?:\((\d+)\)|"([^"\n]+)")\s*\[?\s*(✓|✗|✔|✘)\s*\]?\s*:?\s*(.*)$/;
+export function splitVerdicts(value) {
+  const statements = new Map(), choices = new Map(), rest = [];
+  for (const line of String(value ?? '').split('\n')) {
+    const match = line.trim().match(VERDICT);
+    if (!match) { rest.push(line); continue; }
+    const verdict = { ok: match[3] === '✓' || match[3] === '✔', note: match[4].trim() };
+    if (match[1]) statements.set(Number(match[1]), verdict); else choices.set(match[2].trim().toLowerCase(), verdict);
+  }
+  return { statements, choices, rest: rest.join('\n').replace(/^\n+|\n+$/g, '') };
+}
+const verdictTag = verdict => `<span class="verdict ${verdict.ok ? 'is-ok' : 'is-no'}">${verdict.ok ? '✓' : '✗'}</span>${verdict.note ? ` <span class="explain-detail">${formatEscaped(escapeText(verdict.note))}</span>` : ''}`;
+// Nhận xét hiện dưới từng lựa chọn khi lật. Câu thường: lấy dòng ""lựa chọn" ✓/✗ lý do".
+// Câu tổ hợp (lựa chọn dạng "(1), (2), (4)"): tự suy từ nhận xét từng mệnh đề — chỉ nêu mệnh đề sai kèm lời giải thích của nó.
+export function choiceVerdict(choice, explanation) {
+  const { statements, choices } = splitVerdicts(explanation);
+  const text = String(choice ?? '').trim();
+  let verdict = choices.get(text.toLowerCase());
+  const picked = [...text.matchAll(/\((\d+)\)/g)].map(match => Number(match[1]));
+  if (!verdict && statements.size && picked.length && !text.replace(/\(\d+\)|,|\s|và|and/gi, '')) {
+    const wrong = picked.filter(number => statements.get(number)?.ok === false).map(number => `(${number}) ${statements.get(number).note || 'chưa đúng'}`.trim());
+    // Giải thích bên dưới đã nói vì sao đúng: ở đây chỉ nêu mệnh đề sai và mệnh đề đó thật ra là gì.
+    const missing = [...statements].some(([number, item]) => item.ok && !picked.includes(number));
+    verdict = { ok: !wrong.length && !missing, note: wrong.join('; ') };
+  }
+  return verdict ? `<span class="choice-verdict">${verdictTag(verdict)}</span>` : '';
+}
+// Khung Giải thích: bỏ các dòng nhận xét (đã hiện dưới các lựa chọn). Dòng kiểu cũ (0.6.11) "- "lựa chọn": lý do" hiện chữ mờ.
 export const explanationText = value => {
-  if (!value || !/^- /m.test(value)) return richText(value);
-  return `<span class="rich-text">${String(value).split('\n').map(line => (line.startsWith('- ') ? `<span class="explain-detail">${formatEscaped(escapeText(line))}</span>` : formatEscaped(escapeText(line)))).join('\n')}</span>`;
+  const rest = splitVerdicts(value).rest;
+  if (!rest) return '';
+  if (!/^- "/m.test(rest)) return richText(rest);
+  return `<span class="rich-text">${rest.split('\n').map(line => (line.startsWith('- "') ? `<span class="explain-detail">${formatEscaped(escapeText(line))}</span>` : formatEscaped(escapeText(line)))).join('\n')}</span>`;
 };
 
 // Ảnh đã tải một lần thì nhớ trong phiên: vẽ lại trang có sẵn src ngay, không chớp ảnh và không giật trang.

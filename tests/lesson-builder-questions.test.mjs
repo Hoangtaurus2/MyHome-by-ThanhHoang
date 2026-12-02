@@ -188,17 +188,36 @@ assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
   const flips = parseQuestions('{"cards":[{"type":"flip","front":"Cơ là gì?","back":"Mô co rút"}]}');
   assert.equal(flips[0].card.type, 'flip');
   // Giải thích: khái niệm + từng lựa chọn.
-  assert.match(DEFAULT_QUESTION_RULES, /"Khái niệm: …"/);
-  assert.match(DEFAULT_QUESTION_RULES, /mỗi lựa chọn một dòng/);
+  assert.match(DEFAULT_QUESTION_RULES, /"\(4\) ✗ là định nghĩa đơn vị vận động"/);
+  assert.match(DEFAULT_QUESTION_RULES, /ý đúng của khái niệm khác trong cùng bài/);
+  assert.match(DEFAULT_QUESTION_RULES, /chép nguyên văn đoạn định nghĩa/);
+  assert.match(DEFAULT_QUESTION_RULES, /Cơ được định nghĩa gồm những ý nào sau đây\?/);
 }
 
-// Phòng học: dòng "- " trong Giải thích hiện chữ mờ; giải thích cũ giữ nguyên.
+// Phòng học (0.6.12): nhận xét "(n) ✓/✗ lý do" hiện ngay cạnh mệnh đề khi lật; Giải thích chỉ còn định nghĩa nguyên văn.
 {
-  const { explanationText, richText } = await import('../src/modules/anki-view.js');
+  const { explanationText, richText, splitVerdicts, choiceVerdict } = await import('../src/modules/anki-view.js');
   assert.equal(explanationText('Vì A.'), richText('Vì A.'));
-  const html = explanationText('Khái niệm: cơ <b>\n- "X": đúng\n- "Y": chưa đúng');
-  assert.match(html, /^<span class="rich-text">Khái niệm: cơ &lt;b&gt;\n<span class="explain-detail">- &quot;X&quot;: đúng<\/span>\n<span class="explain-detail">/);
   assert.equal(explanationText(''), '');
+  const explanation = '(1) ✓\n(2) [✓]\n(3) ✓\n(4) ✗ đây là mô thần kinh\nKhái niệm cơ\nCơ là:\n- Một mô sinh học\n- Một cơ quan';
+  const parts = splitVerdicts(explanation);
+  assert.equal(parts.statements.size, 4);
+  assert.deepEqual(parts.statements.get(4), { ok: false, note: 'đây là mô thần kinh' });
+  assert.equal(parts.rest, 'Khái niệm cơ\nCơ là:\n- Một mô sinh học\n- Một cơ quan');
+  // Định nghĩa có gạch đầu dòng hiện bình thường (không mờ).
+  assert.equal(explanationText(explanation), richText(parts.rest));
+  // Câu tổ hợp: nhận xét hiện dưới từng lựa chọn, tự suy từ nhận xét các mệnh đề.
+  assert.match(choiceVerdict('(1), (2) và (3)', explanation), /is-ok">✓<\/span><\/span>$/);
+  // Chỉ nêu mệnh đề sai và lời giải thích của nó (không ghi "thiếu").
+  assert.match(choiceVerdict('(1), (2), (4)', explanation), /is-no">✗<\/span> <span class="explain-detail">\(4\) đây là mô thần kinh<\/span>/);
+  assert.equal(choiceVerdict('(1), (3)', explanation), '<span class="choice-verdict"><span class="verdict is-no">✗</span></span>');
+  // Câu thường: nhận xét theo nội dung lựa chọn.
+  const plain = '"Năng lượng hoá học" ✓\n"Năng lượng nhiệt" ✗ cơ dùng năng lượng hoá học\nKhái niệm cơ';
+  assert.match(choiceVerdict('Năng lượng nhiệt', plain), /is-no">✗<\/span> <span class="explain-detail">cơ dùng năng lượng hoá học/);
+  assert.equal(choiceVerdict('Khác', plain), '');
+  assert.equal(explanationText(plain), richText('Khái niệm cơ'));
+  // Thẻ kiểu 0.6.11: dòng - "lựa chọn": lý do vẫn hiện mờ.
+  assert.match(explanationText('Khái niệm: cơ\n- "X": đúng'), /<span class="explain-detail">- &quot;X&quot;: đúng<\/span>/);
 }
 
 // Sửa thẳng bên nguồn (0.6.11): chỉ thay đúng chữ đã sửa, giữ tiền tố, chữ đậm, link, (Slide …), phần ẩn.
