@@ -1674,3 +1674,4 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .lesson-qa-note:focus { outline: none; border-style: solid; color: var(--ink); background: #fff; }
 small.lesson-qa-note { border: 0; color: #3f7a3a; font-weight: 600; }
 @media (max-width: 900px) { .lesson-qa-choice-wrap { grid-template-columns: 1fr; } }
+.lesson-qa-add .lesson-qa-save-all { margin-left: auto; min-height: 32px; padding: 0 16px; font-size: 13px; }

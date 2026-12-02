@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.17',
+    date: '2026-12-02',
+    title: 'Bộ câu hỏi: nút Lưu tất cả',
+    status: 'production',
+    changes: {
+      added: [
+        'Soạn bài, Bộ câu hỏi: nút "Lưu tất cả (N)" ở lề phải hàng + Thẻ lật / + Thẻ trắc nghiệm, lưu một lần mọi thẻ đang hiện vào bộ thẻ (gộp một lần ghi). Thẻ còn thiếu câu hỏi, lựa chọn hoặc đáp án thì để lại và báo số thẻ. Dùng được cả khi app đang tạo các chương sau.'
+      ]
+    }
+  },
+  {
     version: '0.6.16',
     date: '2026-12-02',
     title: 'Nhận xét gắn ngay dưới từng lựa chọn',

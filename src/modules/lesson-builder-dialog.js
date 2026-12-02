@@ -209,7 +209,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const manual = entries.filter(entry => entry.pid === MANUAL_PASSAGE);
     const rest = entries.filter(entry => entry.pid !== MANUAL_PASSAGE);
     const sorted = [...manual, ...rest.filter(entry => entry.item.card.type !== 'mcq'), ...rest.filter(entry => entry.item.card.type === 'mcq')];
-    const add = `<div class="lesson-qa-add"><button type="button" class="outline-btn" data-qa-add="flip">+ Thẻ lật</button><button type="button" class="outline-btn" data-qa-add="mcq">+ Thẻ trắc nghiệm</button></div>`;
+    const unsaved = entries.filter(entry => entry.pid !== state.qaRunning).length;
+    const add = `<div class="lesson-qa-add"><button type="button" class="outline-btn" data-qa-add="flip">+ Thẻ lật</button><button type="button" class="outline-btn" data-qa-add="mcq">+ Thẻ trắc nghiệm</button>${unsaved ? `<button type="button" class="primary-btn lesson-qa-save-all" data-qa-save-all title="Lưu một lần mọi thẻ đang hiện (bỏ qua thẻ chưa đủ)">Lưu tất cả (${unsaved})</button>` : ''}</div>`;
     const work = add + (sorted.length ? `<ol class="lesson-qa-cards">${sorted.map(entry => qaCard(entry.pid, entry.index, entry.item)).join('')}</ol>` : `<p class="lesson-empty">Bôi đen một đoạn ở bên trái, nút "Tạo câu hỏi" sẽ hiện ngay dưới đoạn đó (Claude chỉ tạo câu trắc nghiệm). Muốn tự soạn thì bấm "+ Thẻ lật" hoặc "+ Thẻ trắc nghiệm".</p>`);
     const float = `<div class="lesson-qa-float" contenteditable="false" data-qa-float${state.float ? ` style="top:${state.float.top}px;left:${state.float.left}px"` : ' hidden'}><button type="button" class="primary-btn" data-qa-make${state.busy ? ' disabled' : ''}>Tạo câu hỏi</button>${state.qaRunning ? `<span class="lesson-qa-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</span>` : ''}</div>`;
     return `<div class="lesson-qa" style="--qa-left:${state.qaLeft}%">
@@ -488,11 +489,60 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const loadDeckCards = async () => {
     try { state.deckCards = ((await loadDeckForEdit(deck.deckId))?.cards || []).map(card => card.id); } catch { /* giữ số cũ */ }
   };
+  // Thẻ trắc nghiệm khi Lưu: nhận xét ghép lại đúng thứ tự lựa chọn.
+  const readyCard = raw => normalizeCard(raw.type === 'mcq' ? { ...raw, explanation: composeExplain(explainParts(raw.explanation, raw.choices.slice(0, 4)), raw.choices.slice(0, 4), raw.correct) } : raw);
+  // "Lưu tất cả": gom mọi thẻ đang hiện (trừ đoạn đang tạo) thành một lần ghi bộ thẻ + một lần ghi nhật ký md. Thẻ chưa đủ thì để lại.
+  const saveAll = () => {
+    const picked = [];
+    let skipped = 0;
+    for (const passage of state.qa.passages) {
+      if (passage.id === state.qaRunning) continue;
+      for (const item of [...(passage.items || [])]) {
+        const card = readyCard(item.card);
+        if (validateCard(card)) { skipped += 1; continue; }
+        picked.push({ passage, item, card });
+      }
+    }
+    if (!picked.length) { state.error = skipped ? `Chưa có thẻ nào đủ để lưu (${skipped} thẻ còn thiếu câu hỏi, lựa chọn hoặc đáp án).` : ''; draw(); return; }
+    for (const { passage, item } of picked) passage.items.splice(passage.items.indexOf(item), 1);
+    state.qa.passages = state.qa.passages.filter(passage => passage.id === state.qaRunning || passage.items.length);
+    state.error = skipped ? `Đã lưu ${picked.length} thẻ. Còn ${skipped} thẻ chưa đủ (thiếu câu hỏi, lựa chọn hoặc đáp án) nên để lại.` : '';
+    keepQa(); draw();
+    saveQueue = saveQueue.then(async () => {
+      try {
+        const current = await loadDeckForEdit(deck.deckId);
+        const meta = { courseId: deck.courseId, lecturerId: deck.lecturerId, slug: deck.slug, number: deck.number, date: deck.date, title: deck.title };
+        await saveDeck(deck.deckId, meta, [...(current?.cards || []), ...picked.map(entry => entry.card)], current?.status || 'draft', { uid: editor.uid, name: editor.name });
+        state.deckCards = [...(current?.cards || []).map(card => card.id), ...picked.map(entry => entry.card.id)];
+        showCount();
+      } catch (error) {
+        // Không lưu được: trả các thẻ về lại danh sách để anh bấm lần nữa.
+        for (const { passage, item } of picked) { if (!state.qa.passages.includes(passage)) state.qa.passages.push(passage); passage.items.push(item); }
+        keepQa();
+        state.error = `Chưa lưu được ${picked.length} thẻ: ${error?.message || error}`;
+        draw();
+        return;
+      }
+      const aids = picked.map(({ card, item }) => questionAid({ deckId: deck.deckId, card, aid: item.aid, uid: editor.uid, model: readModel('cards') })).filter(Boolean);
+      try { if (aids.length) await saveCardAids(aids); } catch (error) { console.warn('Hướng dẫn soạn sẵn', error); }
+      try {
+        let text = (await vaultRead(state.vault, stageFile(folder, 'cards'))) || '';
+        for (const passage of new Set(picked.map(entry => entry.passage))) {
+          const cards = picked.filter(entry => entry.passage === passage).map(entry => entry.card);
+          text = addQuestionsSection(text, passage.keys, questionsSection({ passage: passage.lines.join('\n'), focus: passage.focus, cards, keys: passage.keys }));
+        }
+        state.md.cards = text;
+        await write('cards', text);
+        docsDirty = true;
+      } catch (error) { console.warn('Ghi file Bộ câu hỏi', error); }
+      draw();
+    });
+  };
   const savePassage = (id, index) => {
     const passage = findPassage(id);
     const item = passage?.items?.[index];
     if (!item) return;
-    const card = normalizeCard(item.card.type === 'mcq' ? { ...item.card, explanation: composeExplain(explainParts(item.card.explanation, item.card.choices.slice(0, 4)), item.card.choices.slice(0, 4), item.card.correct) } : item.card);
+    const card = readyCard(item.card);
     const problem = validateCard(card);
     if (problem) { state.error = problem; draw(); return; }
     state.error = '';
@@ -616,6 +666,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       keepQa(); draw(); return;
     }
     if (target.matches('[data-qa-fill]')) { fillCard(target.dataset.qaFill, Number(target.dataset.qaI)); return; }
+    if (target.matches('[data-qa-save-all]')) { saveAll(); return; }
     if (target.matches('[data-qa-save-card]')) { savePassage(target.dataset.qaSaveCard, Number(target.dataset.qaI)); return; }
     if (target.matches('[data-qa-remove-card]')) {
       const passage = findPassage(target.dataset.qaRemoveCard);
