@@ -670,13 +670,28 @@ export const MANUAL_PASSAGE = 'manual';
 export const blankQuestion = type => ({ card: normalizeCard({ id: newId(), type: type === 'mcq' ? 'mcq' : 'flip' }), aid: { guide: '', hints: [] } });
 // Claude chỉ tạo trắc nghiệm: lỡ trả thẻ lật thì bỏ.
 export const onlyMcq = items => items.filter(item => item.card.type === 'mcq');
-export function questionsSection({ passage, focus, cards }) {
-  const body = cards.map(card => card.type === 'mcq'
+// Mỗi câu ghi kèm mã thẻ + mã các dòng nguồn (<!-- myhome-card: id k… -->): dòng nguồn mờ khi thẻ đó còn trong bộ thẻ (0.6.14).
+export function questionsSection({ passage, focus, cards, keys = [] }) {
+  const tag = card => (card.id ? `<!-- myhome-card: ${card.id}${keys.length ? ` ${keys.join(' ')}` : ''} -->\n` : '');
+  const body = cards.map(card => tag(card) + (card.type === 'mcq'
     ? `### Trắc nghiệm: ${oneLine(card.question)}\n${card.choices.map((choice, index) => (choice ? `- ${choice}${index === card.correct ? ' ✓' : ''}` : '')).filter(Boolean).join('\n')}${card.explanation ? `\n\nGiải thích: ${card.explanation}` : ''}`
-    : `### Thẻ lật: ${oneLine(card.front)}\n${card.back}`).join('\n\n');
+    : `### Thẻ lật: ${oneLine(card.front)}\n${card.back}`)).join('\n\n');
   const quote = String(passage).trim().split('\n').map(line => `> ${line}`).join('\n');
   if (!String(passage || '').trim()) return `## Tự soạn\n\n${body}\n`;
   return `## ${oneLine(focus || passage).slice(0, 80)}\n\n${quote}\n\n${focus ? `Ý chính: ${oneLine(focus)}\n\n` : ''}${body}\n`;
+}
+// Thẻ đã lưu → mã dòng nguồn của nó (đọc từ các dòng <!-- myhome-card: … --> trong file "4. Bộ câu hỏi").
+export function savedCardKeys(markdown) {
+  const out = new Map();
+  for (const match of String(markdown || '').matchAll(/<!-- myhome-card: ([A-Za-z0-9_-]{4,40})((?: k[0-9a-f]{8})*) -->/g)) out.set(match[1], match[2].trim().split(/\s+/).filter(Boolean));
+  return out;
+}
+// Dòng nguồn cần làm mờ: dòng của những thẻ còn trong bộ thẻ (thẻ đã xoá ở Anki thì dòng hết mờ).
+export function liveKeys(markdown, cardIds) {
+  const ids = new Set(cardIds || []);
+  const used = new Set();
+  for (const [id, keys] of savedCardKeys(markdown)) if (ids.has(id)) keys.forEach(key => used.add(key));
+  return used;
 }
 export function addQuestionsSection(markdown, keys, section) {
   const used = usedKeys(markdown);

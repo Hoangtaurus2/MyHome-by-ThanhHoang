@@ -12,7 +12,7 @@ import { normalizeCard, validateCard, CARD_TYPE_LABELS } from './anki-cards.js';
 import { loadDeckForEdit, saveCardAids, saveDeck } from './anki-store.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, AUTO_STAGES, QUESTION_SOURCES, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, renameStageLinks, stageDocKey, stageDocName, stampTime, fixOutlineLinks, outlinePrompt, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, slideDownloadUrl, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, usedKeys, savedQuestionCount, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, AUTO_STAGES, QUESTION_SOURCES, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, renameStageLinks, stageDocKey, stageDocName, stampTime, fixOutlineLinks, outlinePrompt, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, slideDownloadUrl, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits } from './lesson-builder.js';
 import { driveFindDoc, driveSaveDoc, datalabKeys, moveDatalabKey, removeDatalabKey, lessonClaude, lessonDatalab, saveDatalabKey, lessonFetchSlide, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Dàn ý và Flashcard Sonnet (khoá v2 để bỏ lựa chọn cũ).
@@ -56,7 +56,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   document.querySelector('[data-lesson-builder]')?.remove();
   const folder = lessonFolder(session, lessonIndex, heading.lesson);
   const lessonName = heading.lesson || deck.label;
-  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(folder), times: readTimes(folder), stepStartedAt: 0, docsUrl, qa: readQa(folder), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, drafts: {} };
+  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(folder), times: readTimes(folder), stepStartedAt: 0, docsUrl, qa: readQa(folder), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, drafts: {}, deckCards: null };
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor lesson-builder" role="dialog" aria-modal="true" aria-labelledby="lesson-builder-title" data-lesson-builder><section class="drive-editor-panel lesson-builder-panel"></section></div>`);
   const root = document.body.lastElementChild;
   const panel = root.querySelector('section');
@@ -129,7 +129,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   // Thanh bước gọn: Nội dung → Chuẩn hoá → Dàn ý → Bộ câu hỏi, bấm tên để chuyển bước.
   const flow = () => `<ol class="lesson-steps">${STAGES.map((stage, index) => {
     const classes = ['lesson-step', index === state.stage && 'is-current', has(stage.id) && 'is-done', state.running === stage.id && 'is-running'].filter(Boolean).join(' ');
-    return `<li class="${classes}"><button type="button" data-lesson-step="${index}"${index === state.stage ? ' aria-current="step"' : ''}>${stage.label}${stage.id === 'cards' && savedQuestionCount(state.md.cards) ? ` (${savedQuestionCount(state.md.cards)})` : ''}</button><small data-node-status="${stage.id}">${escapeHtml(nodeStatus(stage.id))}</small></li>`;
+    return `<li class="${classes}"><button type="button" data-lesson-step="${index}"${index === state.stage ? ' aria-current="step"' : ''}>${stage.label}${stage.id === 'cards' && state.deckCards?.length ? ` (${state.deckCards.length})` : ''}</button><small data-node-status="${stage.id}">${escapeHtml(nodeStatus(stage.id))}</small></li>`;
   }).join('')}</ol>`;
   const mdStage = id => {
     const notices = id === 'normalize' ? noticeItems(state.md.normalize) : [];
@@ -156,7 +156,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   };
   // Bước Bộ câu hỏi: trái là nguồn, phải là các câu hỏi đang soạn.
   // Dòng nguồn: mờ = đã Lưu xong; zoom nhẹ = đoạn đang tạo hoặc vừa tạo còn câu chưa lưu (ưu tiên hơn mờ); bình thường = chưa tạo tới.
-  const savedSet = () => usedKeys(state.md.cards);
+  const savedSet = () => liveKeys(state.md.cards, state.deckCards || []);
   const activeSet = () => { const active = new Set(); for (const passage of state.qa.passages) if (passage.id === state.qaRunning || passage.items?.length) for (const key of passage.keys || []) active.add(key); return active; };
   // Ô cao đủ hiện hết các dòng (câu tổ hợp có 4 mệnh đề).
   const qaField = (pid, index, field, value, { rows = 2, extra = '' } = {}) => `<textarea rows="${Math.max(rows, String(value || '').split('\n').length)}" spellcheck="false" data-qa-field="${field}" data-qa-p="${pid}" data-qa-i="${index}"${extra}>${escapeHtml(value || '')}</textarea>`;
@@ -461,10 +461,14 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   // Google Docs của bước chỉ cập nhật một lần khi đóng hộp (trước đây mỗi lần Lưu là đẩy Docs nên rất chậm).
   let saveQueue = Promise.resolve();
   let docsDirty = false;
+  // Số trên "Bộ câu hỏi (N)" = số thẻ đang có trong bộ thẻ của bài (theo database của app đang mở); xoá thẻ ở Anki thì giảm.
   const showCount = () => {
     const step = panel.querySelector(`[data-lesson-step="${stageIndex('cards')}"]`);
-    const count = savedQuestionCount(state.md.cards);
+    const count = state.deckCards?.length || 0;
     if (step) step.textContent = `${label('cards')}${count ? ` (${count})` : ''}`;
+  };
+  const loadDeckCards = async () => {
+    try { state.deckCards = ((await loadDeckForEdit(deck.deckId))?.cards || []).map(card => card.id); } catch { /* giữ số cũ */ }
   };
   const savePassage = (id, index) => {
     const passage = findPassage(id);
@@ -483,6 +487,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
         const current = await loadDeckForEdit(deck.deckId);
         const meta = { courseId: deck.courseId, lecturerId: deck.lecturerId, slug: deck.slug, number: deck.number, date: deck.date, title: deck.title };
         await saveDeck(deck.deckId, meta, [...(current?.cards || []), card], current?.status || 'draft', { uid: editor.uid, name: editor.name });
+        state.deckCards = [...(current?.cards || []).map(item => item.id), card.id];
+        showCount();
       } catch (error) {
         // Không lưu được: đưa câu về lại danh sách để anh bấm Lưu lần nữa.
         if (!state.qa.passages.includes(passage)) state.qa.passages.push(passage);
@@ -497,10 +503,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       try { if (aid) await saveCardAids([aid]); } catch (error) { console.warn('Hướng dẫn soạn sẵn', error); }
       try {
         const text = (await vaultRead(state.vault, stageFile(folder, 'cards'))) || '';
-        state.md.cards = addQuestionsSection(text, passage.keys, questionsSection({ passage: passage.lines.join('\n'), focus: passage.focus, cards: [card] }));
+        state.md.cards = addQuestionsSection(text, passage.keys, questionsSection({ passage: passage.lines.join('\n'), focus: passage.focus, cards: [card], keys: passage.keys }));
         await write('cards', state.md.cards);
         docsDirty = true;
-        showCount();
       } catch (error) { console.warn('Ghi file Bộ câu hỏi', error); }
     });
   };
@@ -531,7 +536,12 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (target.matches('[data-lesson-mode-toggle]')) { state.modeOpen = !state.modeOpen; state.modeTarget = target.dataset.lessonModeToggle; draw(); return; }
     if (target.matches('[data-lesson-mode]')) { writeModel(state.modeTarget, target.dataset.lessonMode); state.modeOpen = false; draw(); return; }
     if (target.matches('[data-lesson-close]')) { close(); return; }
-    if (target.matches('[data-lesson-step]')) { state.stage = Number(target.dataset.lessonStep); state.error = ''; state.modeOpen = false; draw(); return; }
+    if (target.matches('[data-lesson-step]')) {
+      state.stage = Number(target.dataset.lessonStep); state.error = ''; state.modeOpen = false; draw();
+      // Mở Bộ câu hỏi: đọc lại bộ thẻ (anh có thể vừa xoá/sửa thẻ ở Anki) để số và dòng mờ đúng.
+      if (STAGES[state.stage].id === 'cards') loadDeckCards().then(() => { if (STAGES[state.stage].id === 'cards') draw(); });
+      return;
+    }
     if (target.matches('[data-ring]')) {
       const id = target.dataset.ringStage;
       const kind = target.dataset.ring;
@@ -658,6 +668,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     await migrate();
     rememberDeckFile(deck.deckId, flashcardFile(folder)); // khung sửa bộ thẻ vẫn đồng bộ với file "4. Flashcard" cũ
     await sync();
+    await loadDeckCards();
     if (!state.qa.source) state.qa.source = has('outline') ? 'outline' : 'normalize';
     state.stage = Math.max(0, [...STAGES].map(stage => stage.id).findLastIndex(id => has(id) || (id === 'cards' && state.qa.passages.length)));
   });

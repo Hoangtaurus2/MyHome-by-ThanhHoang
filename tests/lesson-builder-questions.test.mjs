@@ -81,7 +81,8 @@ assert.equal(questionAid({ deckId: 'd', card: { ...items[0].card, front: 'Axon f
 
 // File "4. Bộ câu hỏi": ghi mã dòng đã dùng ở đầu, mỗi lần Lưu thêm một mục; đếm số câu.
 const section = questionsSection({ passage: '- Sợi trục: dẫn xung', focus: 'dẫn xung', cards: [items[0].card, reversed.card] });
-assert.match(section, /^## dẫn xung\n\n> - Sợi trục: dẫn xung\n\nÝ chính: dẫn xung\n\n### Thẻ lật: Sợi trục: chức năng\?\n- Dẫn xung đi\n\n### Trắc nghiệm: Phần nào dẫn xung đi\?/);
+const noTags = text => text.replace(/<!-- myhome-card: [^>]*-->\n/g, '');
+assert.match(noTags(section), /^## dẫn xung\n\n> - Sợi trục: dẫn xung\n\nÝ chính: dẫn xung\n\n### Thẻ lật: Sợi trục: chức năng\?\n- Dẫn xung đi\n\n### Trắc nghiệm: Phần nào dẫn xung đi\?/);
 assert.match(section, /- Sợi trục ✓/);
 let file = addQuestionsSection('', ['k00000001'], section);
 file = addQuestionsSection(file, ['k00000002', 'k00000001'], section);
@@ -102,7 +103,7 @@ assert.equal(blankMcq.card.choices.length, 5);
 assert.notEqual(validateCard(blankMcq.card), ''); // trống thì chưa Lưu được
 assert.equal(MANUAL_PASSAGE, 'manual');
 const own = questionsSection({ passage: '', focus: '', cards: [{ ...blankFlip.card, front: 'Mặt A', back: 'Mặt B' }] });
-assert.equal(own, '## Tự soạn\n\n### Thẻ lật: Mặt A\nMặt B\n');
+assert.equal(noTags(own), '## Tự soạn\n\n### Thẻ lật: Mặt A\nMặt B\n');
 assert.equal(questionAid({ deckId: 'd', card: { ...blankFlip.card, front: 'Mặt A', back: 'Mặt B' }, aid: blankFlip.aid, uid: 'u' }), null);
 
 // Nút "Tạo": anh ghi câu hỏi, Claude soạn lựa chọn dựa vào Dàn ý + Chuẩn hoá; giữ câu hỏi và lựa chọn anh đã ghi.
@@ -270,4 +271,19 @@ assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
   assert.deepEqual(filterByLevel(['a', 'b', 'c', 'd'], { a: 'nb', b: 'th', c: 'vd' }, ['nb']), ['a', 'd']);
   assert.match(DEFAULT_QUESTION_RULES, /"Nhãn: Nhận biết · Đảo chiều"/);
   for (const form of ['Hỏi thẳng', 'Đảo chiều', 'Liệt kê', 'So sánh / phân biệt', 'Điền khuyết', 'Con số / mốc', 'Phân loại / xếp nhóm', 'Giải thích nguyên nhân', 'Cơ chế / trình tự', 'Hệ quả', 'So sánh điểm cốt lõi', 'Diễn đạt lại', 'Tìm phát biểu chưa chính xác', 'Tình huống thực tế', 'Lâm sàng', 'Áp dụng số liệu', 'Dự đoán khi thay đổi', 'Kết hợp 2 khái niệm']) assert.ok(DEFAULT_QUESTION_RULES.includes(form), form);
+}
+
+// Số trên "Bộ câu hỏi (N)" và dòng mờ theo thẻ còn trong bộ thẻ (0.6.14).
+{
+  const { liveKeys, savedCardKeys } = await import('../src/modules/lesson-builder.js');
+  const one = { id: 'cardA1', type: 'flip', front: 'F1', back: 'B1' };
+  const two = { id: 'cardB2', type: 'flip', front: 'F2', back: 'B2' };
+  let log = addQuestionsSection('', ['k00000001'], questionsSection({ passage: '- a', focus: '', cards: [one], keys: ['k00000001'] }));
+  log = addQuestionsSection(log, ['k00000002', 'k00000003'], questionsSection({ passage: '- b\n- c', focus: '', cards: [two], keys: ['k00000002', 'k00000003'] }));
+  assert.deepEqual([...savedCardKeys(log)], [['cardA1', ['k00000001']], ['cardB2', ['k00000002', 'k00000003']]]);
+  assert.deepEqual([...liveKeys(log, ['cardA1', 'cardB2'])], ['k00000001', 'k00000002', 'k00000003']);
+  // Xoá thẻ cardB2 ở Anki: dòng của nó hết mờ.
+  assert.deepEqual([...liveKeys(log, ['cardA1'])], ['k00000001']);
+  // Mục cũ không có mã thẻ thì không làm mờ dòng nào.
+  assert.equal(liveKeys('<!-- myhome-used: k00000009 -->\n\n## x\n\n### Thẻ lật: A\nB', ['cardA1']).size, 0);
 }

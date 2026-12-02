@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.14',
+    date: '2026-12-02',
+    title: 'Bộ câu hỏi đếm theo thẻ thật trong bộ thẻ',
+    status: 'production',
+    changes: {
+      improved: [
+        'Soạn bài: số trên "Bộ câu hỏi (N)" là số thẻ đang có trong bộ thẻ của bài (theo bản đang mở: chính hoặc Local). Xoá thẻ ở Thư viện > Anki thì số giảm khi mở lại Bộ câu hỏi.',
+        'Dòng bên trái chỉ mờ khi đoạn đó còn thẻ trong bộ thẻ; xoá hết thẻ của đoạn thì dòng hết mờ. File Obsidian "4. Bộ câu hỏi" vẫn ghi lại mỗi lần Lưu (kèm mã thẻ) như nhật ký. Câu lưu trước bản này không có mã thẻ nên không làm mờ dòng nào.'
+      ]
+    }
+  },
+  {
     version: '0.6.13',
     date: '2026-12-02',
     title: 'Câu hỏi 3 mức Nhận biết · Thông hiểu · Vận dụng, học mở dần theo lần học',
