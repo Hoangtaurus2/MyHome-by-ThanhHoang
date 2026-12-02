@@ -287,3 +287,21 @@ assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
   // Mục cũ không có mã thẻ thì không làm mờ dòng nào.
   assert.equal(liveKeys('<!-- myhome-used: k00000009 -->\n\n## x\n\n### Thẻ lật: A\nB', ['cardA1']).size, 0);
 }
+
+// 0.6.15: nhận xét xếp đúng thứ tự lựa chọn A B C D; bỏ dấu # trong định nghĩa.
+{
+  const { orderVerdicts, plainHeadings } = await import('../src/modules/lesson-builder.js');
+  const { explanationText, richText } = await import('../src/modules/anki-view.js');
+  const explanation = 'Nhãn: Nhận biết · Hỏi thẳng\n"C" ✗ là z\n"A" ✓\n"B" ✗ là y\nĐịnh nghĩa';
+  assert.equal(orderVerdicts(explanation, ['A', 'B', 'C', '']), 'Nhãn: Nhận biết · Hỏi thẳng\n"A" ✓\n"B" ✗ là y\n"C" ✗ là z\nĐịnh nghĩa');
+  assert.equal(orderVerdicts('(1) ✓\n(2) ✗ là x', ['(1), (2)']), '(1) ✓\n(2) ✗ là x');
+  // Xáo lựa chọn thì nhận xét đi theo.
+  const item = { card: { id: 'c1', type: 'mcq', question: 'Q', choices: ['A', 'B', 'C', 'D', ''], correct: 0, explanation: '"A" ✓\n"B" ✗ là b\n"C" ✗ là c\n"D" ✗ là d' }, aid: { hints: [] } };
+  const mixed = shuffleChoices(item, () => 0);
+  const order = mixed.card.choices.slice(0, 4);
+  assert.deepEqual(mixed.card.explanation.split('\n').map(line => line.match(/^"([^"]+)"/)[1]), order);
+  assert.equal(plainHeadings('### A. Định nghĩa\n- ý'), 'A. Định nghĩa\n- ý');
+  assert.equal(explanationText('### A. Định nghĩa\n- ý'), richText('A. Định nghĩa\n- ý'));
+  assert.match(DEFAULT_QUESTION_RULES, /như một câu tự nhiên trong đề thi \(ví dụ "Cơ là loại mô sinh học nào\?"/);
+  assert.match(DEFAULT_QUESTION_RULES, /bỏ dấu #/);
+}

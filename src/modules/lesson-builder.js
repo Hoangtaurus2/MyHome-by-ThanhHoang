@@ -531,7 +531,7 @@ export const DEFAULT_QUESTION_RULES = `- Tạo câu trắc nghiệm, mỗi câu 
   Áp dụng số liệu: dùng số liệu trong bài để suy ra kết quả.
   Dự đoán khi thay đổi một yếu tố.
   Kết hợp 2 khái niệm trong bài (vận dụng cao, vẫn ghi nhãn Vận dụng).
-- Câu hỏi đầy đủ, hỏi trực tiếp vào kiến thức (ví dụ "Cơ được định nghĩa gồm những ý nào sau đây?").
+- Câu hỏi đầy đủ, nói thẳng vào kiến thức như một câu tự nhiên trong đề thi (ví dụ "Cơ là loại mô sinh học nào?", "Cơ được định nghĩa gồm những ý nào sau đây?"); mở đầu ngay bằng đối tượng hoặc nội dung đang hỏi.
 - Câu hỏi và từng lựa chọn tự đứng được: đọc riêng một mình vẫn đủ ý nghĩa, nêu rõ đối tượng đang hỏi.
 - Mỗi mệnh đề (1), (2)… của câu dạng tổ hợp là một câu trọn vẹn, nhắc lại chủ ngữ để đứng riêng vẫn đủ và đúng nghĩa (ví dụ "(1) Cơ tim chỉ có ở tim", "(2) Cơ tim là cơ không chủ ý, hoạt động tự động ngoài ý muốn").
 - Viết đúng chính tả tiếng Việt. Chỗ nào trong đoạn bài học bị sai chính tả thì sửa lại cho đúng khi đưa vào câu hỏi.
@@ -539,8 +539,8 @@ export const DEFAULT_QUESTION_RULES = `- Tạo câu trắc nghiệm, mỗi câu 
 - Mệnh đề sai và phương án nhiễu là một ý đúng của khái niệm khác trong cùng bài, gần và dễ nhầm (ví dụ hỏi về nhục tiết thì dùng "Gồm một neuron vận động và toàn bộ các sợi cơ mà neuron đó chi phối" của đơn vị vận động), viết cùng giọng khẳng định như đáp án đúng; nhận xét ghi "(n) ✗ là <tên khái niệm đó>" để người học ôn thêm khái niệm ấy.
 - explanation gồm ba phần, hiện ra khi người học xem đáp án:
   Dòng đầu là nhãn: "Nhãn: <mức> · <cách đặt câu>", mức là Nhận biết, Thông hiểu hoặc Vận dụng (ví dụ "Nhãn: Nhận biết · Đảo chiều").
-  Phần nhận xét, mỗi dòng một mục: câu dạng tổ hợp thì mỗi mệnh đề một dòng "(1) ✓" khi đúng, hoặc "(4) ✗ là …" khi chưa đúng, giải thích ngắn (tối đa khoảng 12 chữ) mệnh đề đó thật ra là gì (ví dụ "(4) ✗ là định nghĩa đơn vị vận động"); app tự ghép nhận xét này vào từng lựa chọn tổ hợp; câu thường thì mỗi lựa chọn một dòng gồm nội dung lựa chọn đặt trong ngoặc kép rồi ✓, hoặc ✗ là … nói ngắn (tối đa khoảng 12 chữ) phương án đó thật ra là khái niệm gì trong bài (ví dụ: "Dẫn truyền xung thần kinh" ✗ là chức năng của mô thần kinh).
-  Phần định nghĩa: chép nguyên văn đoạn định nghĩa hoặc nội dung trong bài liên quan tới câu hỏi, giữ dòng tiêu đề và các gạch đầu dòng (ví dụ "Khái niệm cơ", "Cơ là:", "- Một mô sinh học …").`;
+  Phần nhận xét, mỗi dòng một mục: câu dạng tổ hợp thì mỗi mệnh đề một dòng "(1) ✓" khi đúng, hoặc "(4) ✗ là …" khi chưa đúng, giải thích ngắn (tối đa khoảng 12 chữ) mệnh đề đó thật ra là gì (ví dụ "(4) ✗ là định nghĩa đơn vị vận động"); app tự ghép nhận xét này vào từng lựa chọn tổ hợp; câu thường thì mỗi lựa chọn một dòng gồm nội dung lựa chọn đặt trong ngoặc kép rồi ✓, hoặc ✗ là … nói ngắn (tối đa khoảng 12 chữ) phương án đó thật ra là khái niệm gì trong bài (ví dụ: "Dẫn truyền xung thần kinh" ✗ là chức năng của mô thần kinh); các dòng này xếp theo đúng thứ tự lựa chọn.
+  Phần định nghĩa: chép nguyên văn đoạn định nghĩa hoặc nội dung trong bài liên quan tới câu hỏi, giữ dòng tiêu đề (chỉ chữ, bỏ dấu #) và các gạch đầu dòng (ví dụ "Khái niệm cơ", "Cơ là:", "- Một mô sinh học …").`;
 
 // Phần đầu chung của lời nhắc tạo câu hỏi từ vùng bôi đen. Vùng chọn nhiều chương thì soạn từng chương:
 // chapters = tên các chương trong vùng chọn (để Claude nắm tổng thể), current = chương đang soạn.
@@ -630,7 +630,7 @@ export function parseQuestions(text) {
     const guide = String(item?.guide || '').trim().slice(0, 12000);
     if (item?.type === 'mcq') {
       const choices = (Array.isArray(item.choices) ? item.choices : []).map(plainBold).slice(0, MCQ_CHOICES - 1);
-      const card = normalizeCard({ id: newId(), type: 'mcq', question: plainBold(item.question), choices, correct: Number(item.correct) || 0, explanation: plainBold(item.explanation) });
+      const card = normalizeCard({ id: newId(), type: 'mcq', question: plainBold(item.question), choices, correct: Number(item.correct) || 0, explanation: plainHeadings(plainBold(item.explanation)) });
       const hints = choices.map((_, index) => String(item.hints?.[index] ?? '').trim().slice(0, 80));
       if (!validateCard(card)) out.push({ card, aid: { guide, hints } });
     } else {
@@ -641,6 +641,20 @@ export function parseQuestions(text) {
   if (!out.length) throw new Error('Claude không trả về câu hỏi hợp lệ nào.');
   return out;
 }
+// Dòng nhận xét ""lựa chọn" ✓/✗ …" trong Giải thích: xếp theo đúng thứ tự lựa chọn đang hiện (A B C D) để anh dễ kiểm tra.
+// Khớp theo chữ trong ngoặc kép; dòng "(n) …" của câu tổ hợp và các dòng khác giữ nguyên chỗ.
+const CHOICE_NOTE = /^(?:-\s+)?"([^"\n]+)"\s*\[?\s*(?:✓|✗|✔|✘)/;
+export function orderVerdicts(explanation, choices) {
+  const lines = String(explanation ?? '').split('\n');
+  const notes = lines.map((line, index) => ({ line, index, text: line.trim().match(CHOICE_NOTE)?.[1]?.trim().toLowerCase() })).filter(item => item.text);
+  if (notes.length < 2) return String(explanation ?? '');
+  const rank = text => { const at = (choices || []).findIndex(choice => String(choice || '').trim().toLowerCase() === text); return at < 0 ? 99 : at; };
+  const sorted = [...notes].sort((a, b) => rank(a.text) - rank(b.text) || a.index - b.index);
+  notes.forEach((slot, at) => { lines[slot.index] = sorted[at].line; });
+  return lines.join('\n');
+}
+// Phần định nghĩa chép nguyên văn: bỏ dấu # của tiêu đề md ("### A. Định nghĩa" → "A. Định nghĩa").
+export const plainHeadings = value => String(value ?? '').replace(/^[ \t]*#{1,6}[ \t]+/gm, '');
 // Claude hay để đáp án ở A: xáo các lựa chọn (gợi ý đi theo lựa chọn) để lần đầu học không đoán được.
 export function shuffleChoices({ card, aid }, random = Math.random) {
   if (card.type !== 'mcq') return { card, aid };
@@ -649,7 +663,7 @@ export function shuffleChoices({ card, aid }, random = Math.random) {
   for (let at = order.length - 1; at > 0; at -= 1) { const pick = Math.floor(random() * (at + 1)); [order[at], order[pick]] = [order[pick], order[at]]; }
   const choices = Array.from({ length: MCQ_CHOICES }, (_, index) => (index < order.length ? card.choices[order[index]] : ''));
   const hints = order.map(index => aid.hints?.[filled.indexOf(index)] || '');
-  return { card: { ...card, choices, correct: order.indexOf(card.correct) }, aid: { ...aid, hints } };
+  return { card: { ...card, choices, correct: order.indexOf(card.correct), explanation: orderVerdicts(card.explanation, choices) }, aid: { ...aid, hints } };
 }
 // Bản làm sẵn Dịch + Hướng dẫn của thẻ (cardAids): giống bản Gemini làm, mã nội dung tính theo thẻ lúc lưu (sau khi anh sửa).
 // Chỉ thẻ tiếng Việt (bản dịch chỉ cần cho thẻ tiếng Anh). Không có hướng dẫn thì không ghi.
@@ -752,8 +766,8 @@ Yêu cầu:
 - Câu hỏi dạng liệt kê nhiều ý (ví dụ "gồm những xương nào?"): mỗi lựa chọn là một danh sách; đáp án đúng liệt kê đủ các ý; mỗi phương án nhiễu thiếu một ý, thêm một ý có thật trong bài hoặc tráo một ý.
 - explanation gồm ba phần, hiện ra khi người học xem đáp án:
   Dòng đầu là nhãn: "Nhãn: <mức> · <cách đặt câu>", mức là Nhận biết, Thông hiểu hoặc Vận dụng tuỳ câu hỏi anh ghi (ví dụ "Nhãn: Nhận biết · Liệt kê").
-  Phần nhận xét, mỗi dòng một mục: câu dạng tổ hợp thì mỗi mệnh đề một dòng "(1) ✓" khi đúng, hoặc "(4) ✗ là …" khi chưa đúng, giải thích ngắn (tối đa khoảng 12 chữ) mệnh đề đó thật ra là gì (ví dụ "(4) ✗ là định nghĩa đơn vị vận động"); app tự ghép nhận xét này vào từng lựa chọn tổ hợp; câu thường thì mỗi lựa chọn một dòng gồm nội dung lựa chọn đặt trong ngoặc kép rồi ✓, hoặc ✗ là … nói ngắn (tối đa khoảng 12 chữ) phương án đó thật ra là khái niệm gì trong bài (ví dụ: "Dẫn truyền xung thần kinh" ✗ là chức năng của mô thần kinh).
-  Phần định nghĩa: chép nguyên văn đoạn định nghĩa hoặc nội dung trong bài liên quan tới câu hỏi, giữ dòng tiêu đề và các gạch đầu dòng (ví dụ "Khái niệm cơ", "Cơ là:", "- Một mô sinh học …").
+  Phần nhận xét, mỗi dòng một mục: câu dạng tổ hợp thì mỗi mệnh đề một dòng "(1) ✓" khi đúng, hoặc "(4) ✗ là …" khi chưa đúng, giải thích ngắn (tối đa khoảng 12 chữ) mệnh đề đó thật ra là gì (ví dụ "(4) ✗ là định nghĩa đơn vị vận động"); app tự ghép nhận xét này vào từng lựa chọn tổ hợp; câu thường thì mỗi lựa chọn một dòng gồm nội dung lựa chọn đặt trong ngoặc kép rồi ✓, hoặc ✗ là … nói ngắn (tối đa khoảng 12 chữ) phương án đó thật ra là khái niệm gì trong bài (ví dụ: "Dẫn truyền xung thần kinh" ✗ là chức năng của mô thần kinh); các dòng này xếp theo đúng thứ tự lựa chọn.
+  Phần định nghĩa: chép nguyên văn đoạn định nghĩa hoặc nội dung trong bài liên quan tới câu hỏi, giữ dòng tiêu đề (chỉ chữ, bỏ dấu #) và các gạch đầu dòng (ví dụ "Khái niệm cơ", "Cơ là:", "- Một mô sinh học …").
 ${style}
 
 Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
@@ -781,7 +795,7 @@ export function parseFill(text, card) {
   const correctText = mineCorrect || theirs;
   const correct = Math.max(0, choices.findIndex(choice => choice.toLowerCase() === correctText.toLowerCase()));
   const hintFor = choice => String(data?.hints?.[given.findIndex(item => item.toLowerCase() === choice.toLowerCase())] ?? '').trim().slice(0, 80);
-  const explanation = String(card.explanation || '').trim() || plainBold(data?.explanation);
-  const next = normalizeCard({ ...card, question: card.question, choices, correct, explanation });
+  const explanation = String(card.explanation || '').trim() || plainHeadings(plainBold(data?.explanation));
+  const next = normalizeCard({ ...card, question: card.question, choices, correct, explanation: orderVerdicts(explanation, choices) });
   return { card: next, aid: { guide, hints: choices.map(hintFor) }, shuffle: !have.length };
 }

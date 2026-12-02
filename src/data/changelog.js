@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.15',
+    date: '2026-12-02',
+    title: 'Soạn câu hỏi: duyệt trong lúc chờ, nhận xét đúng thứ tự',
+    status: 'production',
+    changes: {
+      improved: [
+        'Soạn bài, Bộ câu hỏi: trong lúc app đang tạo các chương sau, thẻ của chương đã xong sửa/Bỏ/Lưu/Tạo được ngay; đang gõ mà chương mới hiện ra thì con trỏ vẫn ở chỗ cũ.',
+        'Các dòng nhận xét trong ô Giải thích xếp đúng thứ tự lựa chọn A B C D đang hiện (sau khi xáo).',
+        'Prompt: câu hỏi nói thẳng vào kiến thức như câu tự nhiên trong đề thi (vd "Cơ là loại mô sinh học nào?"); phần định nghĩa chép tiêu đề không kèm dấu #. Phòng học cũng bỏ dấu # ở các thẻ đã soạn trước.'
+      ]
+    }
+  },
+  {
     version: '0.6.14',
     date: '2026-12-02',
     title: 'Bộ câu hỏi đếm theo thẻ thật trong bộ thẻ',

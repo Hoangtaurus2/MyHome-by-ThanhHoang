@@ -162,7 +162,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const qaField = (pid, index, field, value, { rows = 2, extra = '' } = {}) => `<textarea rows="${Math.max(rows, String(value || '').split('\n').length)}" spellcheck="false" data-qa-field="${field}" data-qa-p="${pid}" data-qa-i="${index}"${extra}>${escapeHtml(value || '')}</textarea>`;
   const qaCard = (pid, index, { card }) => {
     // Hướng dẫn soạn sẵn không hiện ở đây (anh không cần sửa), vẫn lưu kèm câu hỏi.
-    const busy = state.busy ? ' disabled' : '';
+    // Đang tạo các chương sau thì thẻ của chương đã xong vẫn Sửa/Bỏ/Lưu/Tạo được (0.6.15), chỉ thẻ đang chờ đang tạo (đoạn đang chạy) thì khoá.
+    const busy = pid === state.qaRunning ? ' disabled' : '';
     const filling = state.filling.has(card.id);
     const fill = `<button type="button" class="outline-btn" data-qa-fill="${pid}" data-qa-i="${index}" title="Claude soạn phần còn lại theo câu hỏi anh ghi"${busy || (filling ? ' disabled' : '')}>${filling ? 'Đang tạo…' : 'Tạo'}</button>`;
     const buttons = `<span class="lesson-qa-card-btns">${fill}<button type="button" class="outline-btn" data-qa-remove-card="${pid}" data-qa-i="${index}"${busy}>Bỏ</button><button type="button" class="primary-btn" data-qa-save-card="${pid}" data-qa-i="${index}"${busy}>Lưu</button></span>`;
@@ -215,6 +216,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const draw = () => {
     const id = STAGES[state.stage].id;
     const scroll = { work: panel.querySelector('.lesson-qa-work')?.scrollTop || 0, source: panel.querySelector('.lesson-qa-text')?.scrollTop || 0 };
+    // Đang gõ trong một thẻ mà chương sau tạo xong (vẽ lại): giữ con trỏ ở đúng ô, đúng vị trí.
+    const typing = document.activeElement?.closest?.('.lesson-qa-card') && document.activeElement.matches('textarea[data-qa-field]') ? document.activeElement : null;
+    const caret = typing ? { p: typing.dataset.qaP, i: typing.dataset.qaI, field: typing.dataset.qaField, k: typing.dataset.qaK, start: typing.selectionStart, end: typing.selectionEnd } : null;
     // Ba cụm: "Soạn bài: tên bài" · các bước · nút. Cửa sổ hẹp thì cả cụm xuống hàng, không tách lẻ.
     panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml([heading.course, heading.lecturer, lessonName].filter(Boolean).join(' / '))}"><span class="lesson-headline-kind">Soạn bài:</span> <strong class="lesson-zoom">${escapeHtml(shortName)}</strong></h2>${flow()}<div class="lesson-tools">${stageLinks()}${toolbar()}<button type="button" data-lesson-close aria-label="Đóng">×</button></div></header>
       <div class="lesson-body${id === 'cards' ? ' is-qa' : ''}">${id === 'cards' ? cardStage() : mdStage(id)}</div>
@@ -225,6 +229,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     // Vẽ lại không làm nhảy vị trí đang cuộn của hai bên.
     const work = panel.querySelector('.lesson-qa-work'); if (work) work.scrollTop = scroll.work;
     const source = panel.querySelector('.lesson-qa-text'); if (source) source.scrollTop = scroll.source;
+    if (caret) {
+      const box = [...panel.querySelectorAll('textarea[data-qa-field]')].find(item => item.dataset.qaP === caret.p && item.dataset.qaI === caret.i && item.dataset.qaField === caret.field && item.dataset.qaK === caret.k);
+      if (box) { box.focus({ preventScroll: true }); box.setSelectionRange(caret.start, caret.end); }
+    }
   };
   // Ô câu hỏi, lựa chọn, giải thích tự cao vừa đủ nội dung (không phải kéo, không bị khuất chữ).
   const fit = box => { box.style.height = 'auto'; box.style.height = `${box.scrollHeight + 2}px`; };

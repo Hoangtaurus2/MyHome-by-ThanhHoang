@@ -72,7 +72,8 @@ export function choiceVerdict(choice, explanation) {
 }
 // Khung Giải thích: bỏ các dòng nhận xét (đã hiện dưới các lựa chọn). Dòng kiểu cũ (0.6.11) "- "lựa chọn": lý do" hiện chữ mờ.
 export const explanationText = value => {
-  const rest = splitVerdicts(value).rest;
+  // Bỏ dấu # của tiêu đề md trong phần định nghĩa (thẻ soạn trước 0.6.15 còn "### A. Định nghĩa").
+  const rest = splitVerdicts(value).rest.replace(/^[ \t]*#{1,6}[ \t]+/gm, '');
   if (!rest) return '';
   if (!/^- "/m.test(rest)) return richText(rest);
   return `<span class="rich-text">${rest.split('\n').map(line => (line.startsWith('- "') ? `<span class="explain-detail">${formatEscaped(escapeText(line))}</span>` : formatEscaped(escapeText(line)))).join('\n')}</span>`;
