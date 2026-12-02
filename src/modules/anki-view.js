@@ -11,10 +11,42 @@ export const escapeText = value => String(value ?? '').replaceAll('&', '&amp;').
 export const richText = value => (value ? `<span class="rich-text">${formatEscaped(escapeText(value))}</span>` : '');
 // Giải thích của câu trắc nghiệm (Soạn bài 0.6.12): các dòng nhận xét "(1) ✓", "(4) ✗ đây là mô thần kinh" (câu tổ hợp)
 // hoặc ""lựa chọn" ✗ lý do" (câu thường) được tách ra để hiện dưới các lựa chọn khi lật; phần còn lại là định nghĩa trong bài.
+// Nhãn mức độ câu hỏi (Soạn bài 0.6.13): dòng "Nhãn: Nhận biết · Đảo chiều" ở đầu ô Giải thích.
+export const LEVELS = [{ id: 'nb', label: 'Nhận biết' }, { id: 'th', label: 'Thông hiểu' }, { id: 'vd', label: 'Vận dụng' }];
+const LABEL_LINE = /^\s*Nhãn\s*:\s*(.+)$/i;
+const fold = value => String(value || '').normalize('NFC').toLowerCase();
+export function cardLabel(explanation) {
+  const line = String(explanation ?? '').split('\n').find(item => item.trim());
+  const match = line?.match(LABEL_LINE);
+  if (!match) return null;
+  const text = match[1].trim();
+  const level = LEVELS.find(item => fold(text).startsWith(fold(item.label)));
+  return { level: level?.id || null, text };
+}
+export const cardLevel = card => (card?.type === 'mcq' ? cardLabel(card.explanation)?.level || null : null);
+// Đổi mức của thẻ: thay chữ mức ở dòng Nhãn (giữ phần cách hỏi), chưa có dòng Nhãn thì thêm vào đầu.
+export function setLabelLevel(explanation, levelId) {
+  const level = LEVELS.find(item => item.id === levelId);
+  const lines = String(explanation ?? '').split('\n');
+  const at = lines.findIndex(item => item.trim());
+  const current = at >= 0 ? lines[at].match(LABEL_LINE) : null;
+  if (!level) return current ? lines.filter((_, index) => index !== at).join('\n').replace(/^\n+/, '') : String(explanation ?? '');
+  if (!current) return [`Nhãn: ${level.label}`, ...lines].join('\n').replace(/\n+$/, '');
+  const rest = current[1].split('·').slice(1).map(part => part.trim()).filter(Boolean);
+  lines[at] = `Nhãn: ${[level.label, ...rest].join(' · ')}`;
+  return lines.join('\n');
+}
+// Phòng học: mức đang bật của một bộ thẻ. Mở dần theo lần học (lần đầu chỉ Nhận biết; học lại từ đầu lần 2 thêm Thông hiểu; lần 3 đủ cả 3).
+export const defaultLevels = pass => LEVELS.slice(0, Math.min(3, Math.max(1, Number(pass) || 1))).map(item => item.id);
+export const activeLevels = prefs => (Array.isArray(prefs?.levels) && prefs.levelsPass === (prefs.pass || 1) ? prefs.levels : defaultLevels(prefs?.pass));
+// Lọc câu hỏi theo mức: thẻ không có nhãn (thẻ cũ, thẻ lật, thẻ tự soạn) luôn được học.
+export const filterByLevel = (itemIds, levelOf, levels) => (itemIds || []).filter(id => { const level = levelOf[id]; return !level || levels.includes(level); });
 const VERDICT = /^(?:-\s+)?(?:\((\d+)\)|"([^"\n]+)")\s*\[?\s*(✓|✗|✔|✘)\s*\]?\s*:?\s*(.*)$/;
 export function splitVerdicts(value) {
   const statements = new Map(), choices = new Map(), rest = [];
+  let first = true;
   for (const line of String(value ?? '').split('\n')) {
+    if (first && line.trim()) { first = false; if (LABEL_LINE.test(line)) continue; }
     const match = line.trim().match(VERDICT);
     if (!match) { rest.push(line); continue; }
     const verdict = { ok: match[3] === '✓' || match[3] === '✔', note: match[4].trim() };

@@ -230,6 +230,16 @@ export async function resetProgress(uid, group, slugs) {
   await setDoc(doc(db, 'users', uid, 'ankiProgress', group), { decks: Object.fromEntries(slugs.map(slug => [slug, deleteField()])), updatedAt: serverTimestamp() }, { merge: true });
 }
 
+// Mức câu hỏi đang học của từng bộ thẻ (Nhận biết / Thông hiểu / Vận dụng): users/{uid}/ankiLevels/{deckId} = { pass, levels, levelsPass }.
+// pass = lần học (số lần "Học lại từ đầu" + 1); levels = mức anh tự chọn ở lần học levelsPass.
+export async function loadLevelPrefs(uid) {
+  const snapshot = await getDocs(collection(db, 'users', uid, 'ankiLevels'));
+  return Object.fromEntries(snapshot.docs.map(item => [item.id, item.data()]));
+}
+export async function saveLevelPrefs(uid, deckId, prefs) {
+  await setDoc(doc(db, 'users', uid, 'ankiLevels', deckId), { pass: prefs.pass || 1, levels: prefs.levels ?? null, levelsPass: prefs.levelsPass ?? null, updatedAt: serverTimestamp() });
+}
+
 export async function loadActivity(uid, year) {
   const snapshot = await getDoc(doc(db, 'users', uid, 'ankiActivity', String(year)));
   return snapshot.data()?.days || {};

@@ -190,6 +190,7 @@ assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
   // Giải thích: khái niệm + từng lựa chọn.
   assert.match(DEFAULT_QUESTION_RULES, /"\(4\) ✗ là định nghĩa đơn vị vận động"/);
   assert.match(DEFAULT_QUESTION_RULES, /ý đúng của khái niệm khác trong cùng bài/);
+  assert.match(DEFAULT_QUESTION_RULES, /nhắc lại chủ ngữ để đứng riêng vẫn đủ và đúng nghĩa/);
   assert.match(DEFAULT_QUESTION_RULES, /chép nguyên văn đoạn định nghĩa/);
   assert.match(DEFAULT_QUESTION_RULES, /Cơ được định nghĩa gồm những ý nào sau đây\?/);
 }
@@ -242,4 +243,31 @@ assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
   // Không dò được chỗ sửa thì ghi lại cả dòng, giữ thụt lề và dấu tiêu đề.
   assert.equal(editLine('  ### A **x** a', 'A x a', 'B y'), '  ### B y');
   assert.equal(editLine('- **Cơ**: co rút', '- Cơ: co rút', '- Cơ: co rút mạnh'), '- **Cơ**: co rút mạnh');
+}
+
+// Mức câu hỏi (0.6.13): nhãn ở dòng đầu Giải thích, lọc khi học, mở dần theo lần học.
+{
+  const { cardLabel, cardLevel, setLabelLevel, defaultLevels, activeLevels, filterByLevel, splitVerdicts, explanationText, richText } = await import('../src/modules/anki-view.js');
+  const explanation = 'Nhãn: Thông hiểu · Cơ chế / trình tự\n(1) ✓\n(2) ✗ là X\nKhái niệm';
+  assert.deepEqual(cardLabel(explanation), { level: 'th', text: 'Thông hiểu · Cơ chế / trình tự' });
+  assert.equal(cardLevel({ type: 'mcq', explanation }), 'th');
+  assert.equal(cardLevel({ type: 'mcq', explanation: 'Khái niệm' }), null);
+  assert.equal(cardLevel({ type: 'flip', front: 'a', back: 'b' }), null);
+  // Dòng Nhãn không hiện trong khung Giải thích.
+  assert.equal(splitVerdicts(explanation).rest, 'Khái niệm');
+  assert.equal(explanationText(explanation), richText('Khái niệm'));
+  // Đổi mức giữ phần cách hỏi; chưa có nhãn thì thêm.
+  assert.equal(setLabelLevel(explanation, 'vd').split('\n')[0], 'Nhãn: Vận dụng · Cơ chế / trình tự');
+  assert.equal(setLabelLevel('Khái niệm', 'nb'), 'Nhãn: Nhận biết\nKhái niệm');
+  // Lần 1 chỉ Nhận biết, lần 2 thêm Thông hiểu, lần 3 trở đi đủ cả 3; tự chọn chỉ có hiệu lực trong lần học đó.
+  assert.deepEqual(defaultLevels(1), ['nb']);
+  assert.deepEqual(defaultLevels(2), ['nb', 'th']);
+  assert.deepEqual(defaultLevels(4), ['nb', 'th', 'vd']);
+  assert.deepEqual(activeLevels(undefined), ['nb']);
+  assert.deepEqual(activeLevels({ pass: 2, levels: ['vd'], levelsPass: 2 }), ['vd']);
+  assert.deepEqual(activeLevels({ pass: 3, levels: ['vd'], levelsPass: 2 }), ['nb', 'th', 'vd']);
+  // Thẻ không nhãn luôn được học.
+  assert.deepEqual(filterByLevel(['a', 'b', 'c', 'd'], { a: 'nb', b: 'th', c: 'vd' }, ['nb']), ['a', 'd']);
+  assert.match(DEFAULT_QUESTION_RULES, /"Nhãn: Nhận biết · Đảo chiều"/);
+  for (const form of ['Hỏi thẳng', 'Đảo chiều', 'Liệt kê', 'So sánh / phân biệt', 'Điền khuyết', 'Con số / mốc', 'Phân loại / xếp nhóm', 'Giải thích nguyên nhân', 'Cơ chế / trình tự', 'Hệ quả', 'So sánh điểm cốt lõi', 'Diễn đạt lại', 'Tìm phát biểu chưa chính xác', 'Tình huống thực tế', 'Lâm sàng', 'Áp dụng số liệu', 'Dự đoán khi thay đổi', 'Kết hợp 2 khái niệm']) assert.ok(DEFAULT_QUESTION_RULES.includes(form), form);
 }

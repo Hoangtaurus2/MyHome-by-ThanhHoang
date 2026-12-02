@@ -3,11 +3,11 @@ import { setStudyActivityProvider, unionDecks } from './study-today.js';
 import { clockText, createStudyTime, dayOf, studySeconds, withLocalTime } from './study-time.js';
 import { askConfirm } from './ask-confirm.js';
 import { currentEffectiveRole, isReadOnlyRole } from './role-preview.js';
-import { PREVIEW_ITEMS, applyCardEdits, applyCardFields, canEditAnki, canProposeAnki, isPreviewRole, canReviewAnki, canStudyAnki, cardChanges, cardEditFields, choiceOrder, cardImages, pasteImageField, pasteImageSlots, pasteImageTarget, progressGroupFor, resolveItem, validateCard } from './anki-cards.js';
+import { PREVIEW_ITEMS, applyCardEdits, cardItems, applyCardFields, canEditAnki, canProposeAnki, isPreviewRole, canReviewAnki, canStudyAnki, cardChanges, cardEditFields, choiceOrder, cardImages, pasteImageField, pasteImageSlots, pasteImageTarget, progressGroupFor, resolveItem, validateCard } from './anki-cards.js';
 import { RATINGS, answerItem, buildQueue, countDeck, dateKey as ankiDateKey, isDueLearning, nextQueueItem, previewIntervals } from './anki-scheduler.js';
 // Firebase nạp khi mở Phòng học (để phần vẽ kiểm thử được không cần Firebase).
 const store = () => import('./anki-store.js');
-import { choiceVerdict, escapeText, explanationText, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
+import { LEVELS, activeLevels, cardLabel, cardLevel, choiceVerdict, escapeText, explanationText, filterByLevel, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
 import { attachRichFields, fitTextareas, formatToolbar } from './anki-format.js';
 import { clipboardImageFile, compressImage } from './anki-image.js';
 import { icon } from '../components/icons.js';
@@ -47,7 +47,9 @@ const anki = {
   // Cờ Quan trọng / Tạm dừng / Ẩn (shared/deckFlags) và dòng đang mở menu bánh răng.
   flags: {}, flagMenu: '',
   // Nút Dịch / Hướng dẫn là công tắc cho thẻ đang hiện; sang câu hỏi mới thì tự tắt (lật xem đáp án vẫn giữ).
-  showTranslate: false, showGuide: false
+  showTranslate: false, showGuide: false,
+  // Mức câu hỏi (0.6.13): levelPrefs[deckId] = { pass, levels, levelsPass } (users/{uid}/ankiLevels); levelOf[deckId] = { itemId: 'nb'|'th'|'vd' } khi đã tải thẻ.
+  levelPrefs: null, levelOf: {}
 };
 
 const deckNodeId = deckId => `deck-${deckId}`;
@@ -237,7 +239,18 @@ function heatmap(days) {
 }
 
 // ---------- Đếm thẻ ----------
-const deckItems = deckId => anki.index[deckId]?.itemIds || [];
+// Chỉ tính các câu thuộc mức đang bật (thẻ không nhãn luôn tính). Chưa tải thẻ của bộ thì chưa biết mức: tính hết.
+const deckLevels = deckId => activeLevels(anki.levelPrefs?.[deckId]);
+const deckItems = deckId => {
+  const all = anki.index[deckId]?.itemIds || [];
+  const levelOf = anki.levelOf[deckId];
+  return levelOf ? filterByLevel(all, levelOf, deckLevels(deckId)) : all;
+};
+const rememberLevels = deck => {
+  const levelOf = {};
+  for (const card of deck.cards || []) { const level = cardLevel(card); if (level) for (const item of cardItems(card)) levelOf[item.itemId] = level; }
+  anki.levelOf[deck.id] = Object.keys(levelOf).length ? levelOf : null;
+};
 // Guest vẫn thấy đủ số câu nhưng chỉ làm được 10 câu đầu mỗi bài (PREVIEW_ITEMS); quá số đó thì báo.
 const GUEST_LIMIT_MESSAGE = 'Vui lòng đăng kí làm thành viên để mở rộng giới hạn sử dụng tài nguyên hệ thống.';
 const GUEST_START_MESSAGE = `Khách học thử ${PREVIEW_ITEMS} câu đầu mỗi bài. Đăng nhập để học nhiều hơn.`;
@@ -405,6 +418,13 @@ function settingsMenu(role) {
   return `<div class="study-settings" data-study-settings><button type="button" class="study-settings-btn" data-study-menu aria-haspopup="menu" aria-expanded="${anki.menu}" aria-label="Cài đặt bộ thẻ" title="Cài đặt bộ thẻ">${icon('settings', 18)}</button>${anki.menu ? `<div class="study-settings-menu" role="menu">${items}</div>` : ''}</div>`;
 }
 
+// Hàng chip mức câu hỏi ở đầu bài (chỉ khi bộ thẻ có thẻ gắn nhãn). Bấm để bật/tắt; mặc định mở dần theo lần học.
+function levelChips(node) {
+  if (!node.deckId || !anki.levelOf[node.deckId]) return '';
+  const on = deckLevels(node.deckId);
+  const pass = anki.levelPrefs?.[node.deckId]?.pass || 1;
+  return `<div class="study-levels" role="group" aria-label="Mức câu hỏi">${LEVELS.map(level => `<button type="button" class="study-level${on.includes(level.id) ? ' is-on' : ''}" data-study-level="${level.id}" aria-pressed="${on.includes(level.id)}">${level.label}</button>`).join('')}<small title="Lần 1: Nhận biết · lần 2: thêm Thông hiểu · lần 3: thêm Vận dụng (Học lại từ đầu để sang lần mới)">Lần học ${pass}</small></div>`;
+}
 function overviewView(role, now) {
   const tree = withCounts(currentTree(role), now);
   const node = tree.find(item => item.id === anki.nodeId);
@@ -413,6 +433,7 @@ function overviewView(role, now) {
   return `<section class="study-overview" aria-labelledby="study-overview-title">
     <div class="study-overview-top"><button type="button" class="study-back" data-study-back>← Phòng học</button>${settingsMenu(role)}</div>
     <h2 id="study-overview-title">${escapeText(node.name)}</h2>
+    ${levelChips(node)}
     <dl class="study-overview-counts">
       <div><dt>Mới</dt><dd class="study-count is-new">${node.newCount}</dd></div>
       <div><dt>Đang học</dt><dd class="study-count is-learning">${node.learningCount}</dd></div>
@@ -470,7 +491,8 @@ function cardView() {
     // Bấm Space chỉ tô đáp án đúng (không chọn): tự đánh giá như thẻ lật, gợi ý "Được".
     const picked = current.chosen >= 0;
     if (revealed) suggested = !picked || correct ? 3 : 1;
-    body = `<div class="study-question">${tr?.question ?? richText(text('question'))}</div>${tr?.note || ''}${imageTag(card.image, 'Ảnh câu hỏi')}
+    const label = revealed ? cardLabel(card.explanation) : null;
+    body = `${label ? `<span class="study-level-tag is-${label.level || 'other'}">${escapeText(label.text)}</span>` : ''}<div class="study-question">${tr?.question ?? richText(text('question'))}</div>${tr?.note || ''}${imageTag(card.image, 'Ảnh câu hỏi')}
       <ol class="study-choices">${current.order.map((choice, position) => {
         const classes = ['study-choice'];
         if (revealed && choice === card.correct) classes.push('is-correct');
@@ -730,7 +752,33 @@ export function mountStudyRoom(root, account) {
     syncAids();
     syncClock();
   };
-  const openNode = nodeId => { anki.nodeId = nodeId; anki.focusNode = ''; anki.view = 'overview'; anki.message = ''; anki.menu = false; rerender(); window.scrollTo({ top: 0, behavior: 'instant' }); };
+  // Mở trang bộ thẻ: tải thẻ ở nền (có bộ nhớ đệm theo phiên bản) để biết mức câu hỏi, rồi đếm lại theo mức đang bật.
+  const loadLevels = nodeId => {
+    const deckIds = deckIdsUnder(currentTree(role), nodeId).filter(id => !(id in anki.levelOf));
+    if (!deckIds.length || isPreviewRole(role)) return;
+    store().then(module => Promise.all([
+      anki.levelPrefs || !uid ? anki.levelPrefs : module.loadLevelPrefs(uid).catch(() => ({})),
+      ...deckIds.map(id => module.loadDeck(id, anki.index[id]?.version || 0).catch(() => null))
+    ])).then(([prefs, ...decks]) => {
+      anki.levelPrefs = prefs || anki.levelPrefs || {};
+      decks.filter(Boolean).forEach(rememberLevels);
+      if (anki.view === 'overview') rerender();
+    }, () => {});
+  };
+  const toggleLevel = levelId => {
+    const deckId = currentTree(role).find(item => item.id === anki.nodeId)?.deckId;
+    if (!deckId) return;
+    const prefs = { ...(anki.levelPrefs?.[deckId] || {}) };
+    prefs.pass = prefs.pass || 1;
+    const on = new Set(activeLevels(prefs));
+    if (on.has(levelId)) on.delete(levelId); else on.add(levelId);
+    if (!on.size) return; // luôn còn ít nhất một mức
+    Object.assign(prefs, { levels: LEVELS.map(level => level.id).filter(id => on.has(id)), levelsPass: prefs.pass });
+    anki.levelPrefs = { ...(anki.levelPrefs || {}), [deckId]: prefs };
+    if (uid) store().then(module => module.saveLevelPrefs(uid, deckId, prefs)).catch(() => {});
+    rerender();
+  };
+  const openNode = nodeId => { anki.nodeId = nodeId; anki.focusNode = ''; anki.view = 'overview'; anki.message = ''; anki.menu = false; loadLevels(nodeId); rerender(); window.scrollTo({ top: 0, behavior: 'instant' }); };
   let pendingRequest = null;
   let pendingCard = '';
   try { pendingRequest = sessionStorage.getItem(OPEN_REQUEST_KEY); pendingCard = sessionStorage.getItem(OPEN_CARD_KEY) || ''; sessionStorage.removeItem(OPEN_REQUEST_KEY); sessionStorage.removeItem(OPEN_CARD_KEY); } catch { pendingRequest = null; }
@@ -765,8 +813,11 @@ export function mountStudyRoom(root, account) {
       const { subscribeAnkiIndex } = module;
       if (!active) return;
       stops.push(subscribeAnkiIndex(index => {
+      // Bộ thẻ đổi phiên bản (vừa thêm/sửa thẻ) thì tính lại mức câu hỏi của bộ đó.
+      for (const [id, meta] of Object.entries(index)) if (anki.index[id]?.version !== meta.version) delete anki.levelOf[id];
       anki.index = index;
       ensureProgress();
+      if (anki.view === 'overview' && anki.nodeId) loadLevels(anki.nodeId);
       if (canEditAnki(role) && !previewsSynced) { previewsSynced = true; module.syncPreviews(index).catch(() => {}); }
       if (pendingRequest) {
         const tree = currentTree(role);
@@ -819,6 +870,7 @@ export function mountStudyRoom(root, account) {
       // Member: dùng bản thẻ mình đã sửa (nếu thẻ gốc chưa đổi).
       const { loadMyCardEdits } = await store();
       const decks = !canProposeAnki(role) ? loaded : await Promise.all(loaded.map(async deck => ({ ...deck, cards: applyCardEdits(deck.cards, await loadMyCardEdits(uid, deck.id).catch(() => ({}))) })));
+      if (!isPreviewRole(role)) decks.forEach(rememberLevels);
       // Guest: chỉ có 300 câu đầu (bản xem trước); câu đang học cũng đưa vào luôn để làm hết một lượt.
       const forQueue = decks.map(deck => ({ id: deck.id, itemIds: isPreviewRole(role) ? deck.itemIds || [] : deckItems(deck.id) }));
       const queue = cram ? { learning: [], main: forQueue.flatMap(deck => deck.itemIds.map(itemId => ({ deckId: deck.id, itemId }))) } : buildQueue(forQueue, progressForDeck, Date.now());
@@ -891,6 +943,14 @@ export function mountStudyRoom(root, account) {
       const { resetProgress } = await store();
       await Promise.all(Object.entries(slugsByGroup).map(([group, slugs]) => resetProgress(uid, group, slugs)));
       for (const [group, slugs] of Object.entries(slugsByGroup)) slugs.forEach(slug => { if (anki.progress[group]) delete anki.progress[group][slug]; });
+      // Sang lần học mới: mức câu hỏi về mặc định của lần đó (lần 2 thêm Thông hiểu, lần 3 thêm Vận dụng).
+      const prefsAll = anki.levelPrefs || (await store().then(module => module.loadLevelPrefs(uid)).catch(() => ({})));
+      anki.levelPrefs = { ...prefsAll };
+      for (const id of deckIds) {
+        const prefs = { pass: (prefsAll[id]?.pass || 1) + 1, levels: null, levelsPass: null };
+        anki.levelPrefs[id] = prefs;
+        store().then(module => module.saveLevelPrefs(uid, id, prefs)).catch(() => {});
+      }
       anki.message = 'Đã đặt lại. Mọi thẻ trở về Mới, bấm Học ngay để học từ đầu.';
     } catch {
       anki.message = 'Không đặt lại được. Kiểm tra mạng rồi thử lại.';
@@ -1098,6 +1158,7 @@ export function mountStudyRoom(root, account) {
     if (target.closest('[data-deck-reset]')) return resetDeck();
     if (target.closest('[data-deck-overview-open]')) return showOverview();
     if (target.closest('[data-study-start]')) return startSession();
+    if (target.closest('[data-study-level]')) return toggleLevel(target.closest('[data-study-level]').dataset.studyLevel);
     if (target.closest('[data-study-again]')) return startSession(true);
     if (target.closest('[data-study-library]')) return backToTreeAtNode();
     if (target.closest('[data-card-edit]')) { anki.session.current.guide = null; Object.assign(anki.session, { editing: true, editError: '', notice: '' }); rerender(); root.querySelector('[data-card-form] textarea, [data-card-form] input')?.focus(); return; }

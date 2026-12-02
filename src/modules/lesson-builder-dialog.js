@@ -7,6 +7,7 @@
 import { escapeHtml } from './access-policy.js';
 import { icon } from '../components/icons.js';
 import { askConfirm } from './ask-confirm.js';
+import { LEVELS, cardLabel, setLabelLevel } from './anki-view.js';
 import { normalizeCard, validateCard, CARD_TYPE_LABELS } from './anki-cards.js';
 import { loadDeckForEdit, saveCardAids, saveDeck } from './anki-store.js';
 import { updateDriveLinks } from './cloud-store.js';
@@ -165,7 +166,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const filling = state.filling.has(card.id);
     const fill = `<button type="button" class="outline-btn" data-qa-fill="${pid}" data-qa-i="${index}" title="Claude soạn phần còn lại theo câu hỏi anh ghi"${busy || (filling ? ' disabled' : '')}>${filling ? 'Đang tạo…' : 'Tạo'}</button>`;
     const buttons = `<span class="lesson-qa-card-btns">${fill}<button type="button" class="outline-btn" data-qa-remove-card="${pid}" data-qa-i="${index}"${busy}>Bỏ</button><button type="button" class="primary-btn" data-qa-save-card="${pid}" data-qa-i="${index}"${busy}>Lưu</button></span>`;
-    const head = `<div class="lesson-qa-card-head"><span class="lesson-qa-kind is-${card.type}">${CARD_TYPE_LABELS[card.type]}</span>${buttons}</div>`;
+    // Trắc nghiệm: chip mức câu hỏi (dòng "Nhãn:" đầu ô Giải thích), bấm để đổi Nhận biết → Thông hiểu → Vận dụng.
+    const label = card.type === 'mcq' ? cardLabel(card.explanation) : null;
+    const level = card.type === 'mcq' ? `<button type="button" class="lesson-qa-level is-${label?.level || 'other'}" data-qa-level="${pid}" data-qa-i="${index}" title="Bấm để đổi mức câu hỏi">${escapeHtml(label?.text || 'Gắn nhãn')}</button>` : '';
+    const head = `<div class="lesson-qa-card-head"><span><span class="lesson-qa-kind is-${card.type}">${CARD_TYPE_LABELS[card.type]}</span>${level}</span>${buttons}</div>`;
     if (card.type === 'mcq') {
       const choices = card.choices.slice(0, 4).map((choice, at) => `<label class="lesson-qa-choice${card.correct === at ? ' is-correct' : ''}"><input type="radio" name="qa-${pid}-${index}" data-qa-field="correct" data-qa-p="${pid}" data-qa-i="${index}" value="${at}"${card.correct === at ? ' checked' : ''} aria-label="Đáp án đúng"><textarea rows="1" spellcheck="false" data-qa-field="choice" data-qa-k="${at}" data-qa-p="${pid}" data-qa-i="${index}" placeholder="Lựa chọn ${at + 1}">${escapeHtml(choice)}</textarea></label>`).join('');
       return `<li class="lesson-qa-card">${head}${qaField(pid, index, 'question', card.question, { extra: ' aria-label="Câu hỏi" placeholder="Câu hỏi"' })}<div class="lesson-qa-choices" title="Chấm xanh = đáp án đúng">${choices}</div>${qaField(pid, index, 'explanation', card.explanation, { extra: ' aria-label="Giải thích" placeholder="Giải thích"' })}</li>`;
@@ -562,6 +566,14 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       const value = String(state.prompt || '').trim();
       writeRules(value && value !== DEFAULT_QUESTION_RULES.trim() ? value : '');
       state.prompt = null; draw(); return;
+    }
+    if (target.matches('[data-qa-level]')) {
+      const item = findPassage(target.dataset.qaLevel)?.items?.[Number(target.dataset.qaI)];
+      if (!item) return;
+      const current = cardLabel(item.card.explanation)?.level;
+      const next = LEVELS[(LEVELS.findIndex(level => level.id === current) + 1) % LEVELS.length].id;
+      item.card = { ...item.card, explanation: setLabelLevel(item.card.explanation, next) };
+      keepQa(); draw(); return;
     }
     if (target.matches('[data-qa-fill]')) { fillCard(target.dataset.qaFill, Number(target.dataset.qaI)); return; }
     if (target.matches('[data-qa-save-card]')) { savePassage(target.dataset.qaSaveCard, Number(target.dataset.qaI)); return; }

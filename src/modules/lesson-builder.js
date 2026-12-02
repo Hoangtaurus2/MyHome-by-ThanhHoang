@@ -507,18 +507,40 @@ export function applySourceEdits(markdown, entries) {
 // Dòng định dạng kết quả, app luôn tự ghép vào cuối (khung Prompt hiện chữ xám để anh xem, không sửa được).
 export const QUESTION_FORMAT = `Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
 {"cards":[{"type":"mcq","question":"…","choices":["…","…","…","…"],"correct":0,"explanation":"…"}]}`;
-export const DEFAULT_QUESTION_RULES = `- Tạo câu trắc nghiệm, mỗi câu 4 lựa chọn và 1 đáp án đúng.
-- Số câu đủ để bao quát toàn bộ nội dung trong phần được chọn: mỗi ý trong phần đó có ít nhất một câu hỏi.
-- Sắp xếp câu hỏi đi từ ý tổng quát đến ý chi tiết.
-- Câu hỏi đầy đủ, hỏi trực tiếp vào kiến thức (ví dụ "Cơ được định nghĩa gồm những ý nào sau đây?", "Phức hợp vai gồm những xương nào?").
+export const DEFAULT_QUESTION_RULES = `- Tạo câu trắc nghiệm, mỗi câu 4 lựa chọn và 1 đáp án đúng. Mục đích là học thật kỹ để nhớ bài: cùng một kiến thức được hỏi từ nhiều góc, mỗi câu một cách hỏi khác nhau.
+- Số câu đủ để bao quát toàn bộ nội dung trong phần được chọn. "Ý" là mục nhỏ nhất trong phần được chọn (A, B, 1, 2, a, b…); ý chỉ có một dòng thì gộp với ý bên cạnh. Với mỗi ý, tạo câu hỏi theo từng cách đặt câu dưới đây, mỗi cách ít nhất 1 câu; cách nào nội dung của ý không đáp ứng được (ví dụ không có số liệu, không có cơ chế) thì bỏ qua cách đó.
+- Sắp xếp: đi lần lượt từng ý, từ ý tổng quát đến ý chi tiết; trong mỗi ý xếp Nhận biết, rồi Thông hiểu, rồi Vận dụng.
+- Nhận biết (nhớ đúng kiến thức):
+  Hỏi thẳng: hỏi trực tiếp nội dung ("Nhục tiết là đoạn tơ cơ nằm giữa hai cấu trúc nào?").
+  Đảo chiều: cho nội dung, hỏi tên khái niệm ("Đoạn tơ cơ nằm giữa hai đĩa Z được gọi là gì?").
+  Liệt kê: câu dạng tổ hợp, 4 mệnh đề (1)–(4), lựa chọn là các tổ hợp như "(1), (2) và (3)" ("Cơ tim có những đặc điểm nào sau đây?"). Khi nội dung có từ 3 ý trở lên thì sử dụng câu hỏi trắc nghiệm dạng tổ hợp.
+  So sánh / phân biệt: "Đặc điểm nào sau đây là của cơ xương?", phương án nhiễu là ý của các khái niệm cùng nhóm.
+  Điền khuyết: câu có chỗ trống "…" lấy từ một câu trong bài, lựa chọn là từ hoặc cụm từ điền vào.
+  Con số / mốc: hỏi số liệu, tỉ lệ, mốc có trong bài.
+  Phân loại / xếp nhóm: cho một đặc điểm, hỏi thuộc loại hoặc nhóm nào.
+- Thông hiểu (hiểu vì sao, hiểu mối liên hệ):
+  Giải thích nguyên nhân: "Vì sao …?"
+  Cơ chế / trình tự: hỏi các bước hoặc cách các cấu trúc phối hợp; phương án nhiễu đảo vai, đảo chiều hoặc đảo thứ tự.
+  Hệ quả: "Nếu … thì …?"
+  So sánh điểm cốt lõi: điểm khác nhau cơ bản giữa hai khái niệm trong bài.
+  Diễn đạt lại: chọn cách nói khác nhưng cùng nghĩa với một định nghĩa trong bài.
+  Tìm phát biểu chưa chính xác: "Phát biểu nào sau đây về … là chưa chính xác?"
+- Vận dụng (dùng kiến thức vào tình huống, khi bài có quy luật, cơ chế hoặc số liệu):
+  Tình huống thực tế / vận động: một người tập luyện, vận động viên…
+  Lâm sàng: tình huống người bệnh liên quan tới kiến thức trong bài.
+  Áp dụng số liệu: dùng số liệu trong bài để suy ra kết quả.
+  Dự đoán khi thay đổi một yếu tố.
+  Kết hợp 2 khái niệm trong bài (vận dụng cao, vẫn ghi nhãn Vận dụng).
+- Câu hỏi đầy đủ, hỏi trực tiếp vào kiến thức (ví dụ "Cơ được định nghĩa gồm những ý nào sau đây?").
 - Câu hỏi và từng lựa chọn tự đứng được: đọc riêng một mình vẫn đủ ý nghĩa, nêu rõ đối tượng đang hỏi.
+- Mỗi mệnh đề (1), (2)… của câu dạng tổ hợp là một câu trọn vẹn, nhắc lại chủ ngữ để đứng riêng vẫn đủ và đúng nghĩa (ví dụ "(1) Cơ tim chỉ có ở tim", "(2) Cơ tim là cơ không chủ ý, hoạt động tự động ngoài ý muốn").
 - Viết đúng chính tả tiếng Việt. Chỗ nào trong đoạn bài học bị sai chính tả thì sửa lại cho đúng khi đưa vào câu hỏi.
 - Mỗi lựa chọn là một nội dung kiến thức cụ thể. Bốn lựa chọn dài gần bằng nhau, cùng dạng câu, cùng mức chi tiết, để người học phải hiểu bài mới chọn đúng.
 - Mệnh đề sai và phương án nhiễu là một ý đúng của khái niệm khác trong cùng bài, gần và dễ nhầm (ví dụ hỏi về nhục tiết thì dùng "Gồm một neuron vận động và toàn bộ các sợi cơ mà neuron đó chi phối" của đơn vị vận động), viết cùng giọng khẳng định như đáp án đúng; nhận xét ghi "(n) ✗ là <tên khái niệm đó>" để người học ôn thêm khái niệm ấy.
-- explanation gồm hai phần, hiện ra khi người học xem đáp án:
+- explanation gồm ba phần, hiện ra khi người học xem đáp án:
+  Dòng đầu là nhãn: "Nhãn: <mức> · <cách đặt câu>", mức là Nhận biết, Thông hiểu hoặc Vận dụng (ví dụ "Nhãn: Nhận biết · Đảo chiều").
   Phần nhận xét, mỗi dòng một mục: câu dạng tổ hợp thì mỗi mệnh đề một dòng "(1) ✓" khi đúng, hoặc "(4) ✗ là …" khi chưa đúng, giải thích ngắn (tối đa khoảng 12 chữ) mệnh đề đó thật ra là gì (ví dụ "(4) ✗ là định nghĩa đơn vị vận động"); app tự ghép nhận xét này vào từng lựa chọn tổ hợp; câu thường thì mỗi lựa chọn một dòng gồm nội dung lựa chọn đặt trong ngoặc kép rồi ✓, hoặc ✗ là … nói ngắn (tối đa khoảng 12 chữ) phương án đó thật ra là khái niệm gì trong bài (ví dụ: "Dẫn truyền xung thần kinh" ✗ là chức năng của mô thần kinh).
-  Phần định nghĩa: chép nguyên văn đoạn định nghĩa hoặc nội dung trong bài liên quan tới câu hỏi, giữ dòng tiêu đề và các gạch đầu dòng (ví dụ "Khái niệm cơ", "Cơ là:", "- Một mô sinh học …").
-- Khi nội dung có từ 3 ý trở lên thì sử dụng câu hỏi trắc nghiệm dạng tổ hợp.`;
+  Phần định nghĩa: chép nguyên văn đoạn định nghĩa hoặc nội dung trong bài liên quan tới câu hỏi, giữ dòng tiêu đề và các gạch đầu dòng (ví dụ "Khái niệm cơ", "Cơ là:", "- Một mô sinh học …").`;
 
 // Phần đầu chung của lời nhắc tạo câu hỏi từ vùng bôi đen. Vùng chọn nhiều chương thì soạn từng chương:
 // chapters = tên các chương trong vùng chọn (để Claude nắm tổng thể), current = chương đang soạn.
@@ -710,10 +732,11 @@ ${String(card.question || '').trim()}
 ${mine}
 Yêu cầu:
 - Soạn cho đủ 4 lựa chọn với 1 đáp án đúng, trả lời đúng câu hỏi theo nội dung bài.
-- Mỗi lựa chọn là một nội dung kiến thức cụ thể, tự đứng được: đọc riêng một mình vẫn đủ nghĩa. Bốn lựa chọn dài gần bằng nhau, cùng dạng câu, cùng mức chi tiết, để người học phải hiểu bài mới chọn đúng.
+- Mỗi lựa chọn là một nội dung kiến thức cụ thể, tự đứng được: nhắc lại chủ ngữ khi cần để đọc riêng một mình vẫn đủ và đúng nghĩa. Bốn lựa chọn dài gần bằng nhau, cùng dạng câu, cùng mức chi tiết, để người học phải hiểu bài mới chọn đúng.
 - Mệnh đề sai và phương án nhiễu là một ý đúng của khái niệm khác trong cùng bài, gần và dễ nhầm (ví dụ hỏi về nhục tiết thì dùng "Gồm một neuron vận động và toàn bộ các sợi cơ mà neuron đó chi phối" của đơn vị vận động), viết cùng giọng khẳng định như đáp án đúng; nhận xét ghi "(n) ✗ là <tên khái niệm đó>" để người học ôn thêm khái niệm ấy.
 - Câu hỏi dạng liệt kê nhiều ý (ví dụ "gồm những xương nào?"): mỗi lựa chọn là một danh sách; đáp án đúng liệt kê đủ các ý; mỗi phương án nhiễu thiếu một ý, thêm một ý có thật trong bài hoặc tráo một ý.
-- explanation gồm hai phần, hiện ra khi người học xem đáp án:
+- explanation gồm ba phần, hiện ra khi người học xem đáp án:
+  Dòng đầu là nhãn: "Nhãn: <mức> · <cách đặt câu>", mức là Nhận biết, Thông hiểu hoặc Vận dụng tuỳ câu hỏi anh ghi (ví dụ "Nhãn: Nhận biết · Liệt kê").
   Phần nhận xét, mỗi dòng một mục: câu dạng tổ hợp thì mỗi mệnh đề một dòng "(1) ✓" khi đúng, hoặc "(4) ✗ là …" khi chưa đúng, giải thích ngắn (tối đa khoảng 12 chữ) mệnh đề đó thật ra là gì (ví dụ "(4) ✗ là định nghĩa đơn vị vận động"); app tự ghép nhận xét này vào từng lựa chọn tổ hợp; câu thường thì mỗi lựa chọn một dòng gồm nội dung lựa chọn đặt trong ngoặc kép rồi ✓, hoặc ✗ là … nói ngắn (tối đa khoảng 12 chữ) phương án đó thật ra là khái niệm gì trong bài (ví dụ: "Dẫn truyền xung thần kinh" ✗ là chức năng của mô thần kinh).
   Phần định nghĩa: chép nguyên văn đoạn định nghĩa hoặc nội dung trong bài liên quan tới câu hỏi, giữ dòng tiêu đề và các gạch đầu dòng (ví dụ "Khái niệm cơ", "Cơ là:", "- Một mô sinh học …").
 ${style}

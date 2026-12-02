@@ -1654,3 +1654,16 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .semester-course-list .semester-course-item.is-dragging .semester-course-link { border-color: rgba(156,98,62,.45); box-shadow: 0 12px 28px rgba(45,45,39,.16); background: #fff; }
 .course-order-reset { justify-self: end; padding: 4px 10px; border: 0; border-radius: 99px; background: transparent; color: var(--muted, #8a8579); font-size: 12px; cursor: pointer; }
 .course-order-reset:hover { color: var(--ink); background: rgba(45,45,39,.06); }
+
+/* Mức câu hỏi (0.6.13): chip bật/tắt ở đầu bài, nhãn nhỏ trên thẻ khi lật, chip trên thẻ ở Soạn bài. */
+.study-levels { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 4px 0 14px; }
+.study-level { padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); color: var(--muted); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.study-level.is-on { border-color: transparent; background: var(--ink); color: var(--white); }
+.study-levels small { color: var(--muted); font-size: 12px; }
+.study-level-tag, .lesson-qa-level { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .02em; }
+.study-level-tag { margin-bottom: 8px; }
+.study-level-tag.is-nb, .lesson-qa-level.is-nb { color: #3f6f8f; background: #e4eef5; }
+.study-level-tag.is-th, .lesson-qa-level.is-th { color: #9a7413; background: #fbf1d6; }
+.study-level-tag.is-vd, .lesson-qa-level.is-vd { color: #8f4a3a; background: #f6e3dc; }
+.study-level-tag.is-other, .lesson-qa-level.is-other { color: var(--muted); background: var(--paper-2); }
+.lesson-qa-level { border: 0; cursor: pointer; margin-left: 6px; }

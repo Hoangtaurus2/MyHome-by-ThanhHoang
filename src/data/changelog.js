@@ -3,6 +3,22 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.13',
+    date: '2026-12-02',
+    title: 'Câu hỏi 3 mức Nhận biết · Thông hiểu · Vận dụng, học mở dần theo lần học',
+    status: 'production',
+    changes: {
+      added: [
+        'Phòng học: ở đầu mỗi bài có 3 nút Nhận biết · Thông hiểu · Vận dụng để chọn mức câu hỏi muốn học; số Mới/Đang học/Đến hạn và phiên học chỉ tính các mức đang bật (thẻ không có nhãn luôn được học). Mặc định mở dần theo lần học: lần 1 chỉ Nhận biết; "Học lại từ đầu" sang lần 2 thêm Thông hiểu; lần 3 thêm Vận dụng. Lần học và mức tự chọn lưu theo tài khoản.',
+        'Khi lật thẻ trắc nghiệm có nhãn nhỏ cho biết mức và cách đặt câu (vd "Nhận biết · Đảo chiều"). Ở Soạn bài, mỗi thẻ trắc nghiệm có chip nhãn cạnh chữ TRẮC NGHIỆM, bấm để đổi mức.'
+      ],
+      improved: [
+        'Soạn bài, prompt tạo câu hỏi: mỗi ý (mục nhỏ nhất) được hỏi theo đủ các cách đặt câu của 3 mức — Nhận biết (hỏi thẳng, đảo chiều, liệt kê, so sánh, điền khuyết, con số, phân loại), Thông hiểu (nguyên nhân, cơ chế, hệ quả, so sánh cốt lõi, diễn đạt lại, tìm phát biểu chưa chính xác), Vận dụng (tình huống, lâm sàng, số liệu, dự đoán, kết hợp 2 khái niệm); cách nào nội dung không cho phép thì bỏ qua. Mỗi câu ghi nhãn ở dòng đầu ô Giải thích.',
+        'Soạn bài, prompt tạo câu hỏi: mỗi mệnh đề (1), (2)… của câu tổ hợp là một câu trọn vẹn, nhắc lại chủ ngữ (vd "(1) Cơ tim chỉ có ở tim" thay vì "(1) Chỉ có ở tim").'
+      ]
+    }
+  },
+  {
     version: '0.6.12',
     date: '2026-12-02',
     title: 'Câu trắc nghiệm: nhận xét dưới từng lựa chọn, Giải thích là định nghĩa nguyên văn',
