@@ -101,4 +101,18 @@ for (let i = 0; i < 200; i += 1) {
   const six = makeQuestion(6, null, { op: 'sub' }); assert.deepEqual(six.numbers.map(len), [3, 2]);
 }
 
+// Ra lẫn cộng trừ chung một cấp: có cả hai phép, không lặp bộ số vừa ra kể cả đổi phép.
+for (let level = 0; level <= MAX_LEVEL; level += 1) {
+  const seen = new Set();
+  let previous = null;
+  for (let i = 0; i < 200; i += 1) {
+    const q = makeQuestion(level, previous, { op: 'mix' });
+    seen.add(q.op);
+    if (previous) assert.notEqual(q.key, previous.key);
+    previous = q;
+  }
+  assert.deepEqual([...seen].sort(), ['add', 'sub'], `Lv ${level}: phải có cả cộng và trừ`);
+}
+assert.equal(levelTitle('mix', 1), `${LEVELS[1].title}\n${SUB_TITLES[1]}`);
+
 console.log('practice-math ok');

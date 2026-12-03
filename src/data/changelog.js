@@ -9,7 +9,7 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       added: [
-        'Phòng tập: thêm Phép trừ 13 cấp, đối xứng phép cộng (vd Lv 1: 13 − 5, Lv 6: 125 − 68, Lv 11: 141 − 47 − 58). Chỗ "nhớ" ở phép cộng thành "mượn" đúng ở cột đó. Bấm Phép cộng / Phép trừ để đổi, mỗi phép nhớ cấp riêng.'
+        'Phòng tập: thêm phép trừ, ra lẫn với phép cộng trong cùng một cấp (mỗi câu ngẫu nhiên cộng hoặc trừ). Phép trừ đối xứng phép cộng của cấp đó (vd Lv 1: 13 − 5, Lv 6: 125 − 68, Lv 11: 141 − 47 − 58), chỗ "nhớ" thành "mượn" đúng ở cột đó.'
       ],
       improved: [
         'Phòng tập: mỗi câu có 8 giây (trước 5 giây).'

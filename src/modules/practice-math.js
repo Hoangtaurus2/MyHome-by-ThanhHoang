@@ -3,6 +3,7 @@
 // không lặp phép vừa ra. Mỗi câu 8 giây (0.6.21); đúng 3 câu liên tục lên 1 cấp; sai/hết giờ 3 câu liên tục xuống 1 cấp.
 // Phép trừ (0.6.21) đối xứng phép cộng: lấy một phép cộng hợp luật cấp đó, đề là tổng trừ đi các số còn lại
 // (a + b = s → s − a = b), nên "nhớ" ở phép cộng thành "mượn" đúng ở các cột đó.
+// Phòng tập ra lẫn cộng và trừ chung một cấp (op 'mix', anh dặn 2026-12-04): mỗi câu chọn ngẫu nhiên một phép.
 
 export const MAX_LEVEL = 12;
 export const SECONDS_PER_QUESTION = 8;
@@ -57,7 +58,7 @@ export const SUB_TITLES = [
   'Trừ liên tiếp 2 số có 2 chữ số',
   'Trừ liên tiếp 2 số có 3 chữ số'
 ];
-export const levelTitle = (op, level) => op === 'sub' ? SUB_TITLES[level] : LEVELS[level].title;
+export const levelTitle = (op, level) => op === 'sub' ? SUB_TITLES[level] : op === 'mix' ? `${LEVELS[level].title}\n${SUB_TITLES[level]}` : LEVELS[level].title;
 
 const pick = (options, random) => Array.isArray(options) ? options[Math.floor(random() * options.length)] : options;
 // Số có `length` chữ số, mỗi chữ số 1–9.
@@ -89,12 +90,13 @@ function asSubtraction(numbers, random) {
   return { numbers: [total, ...subtracted], answer: numbers[index] };
 }
 
-export function makeQuestion(level, previous = null, { op = 'add', random = Math.random } = {}) {
+export function makeQuestion(level, previous = null, { op: wanted = 'add', random = Math.random } = {}) {
+  const op = wanted === 'mix' ? (random() < 0.5 ? 'add' : 'sub') : wanted;
   const rule = LEVELS[Math.min(Math.max(level, 0), MAX_LEVEL)];
   const avoid = previous ? previous.key : '';
   for (let tries = 0; tries < 5000; tries += 1) {
     const numbers = rule.digits.map(d => randomNumber(pick(d, random), random));
-    const key = `${op}:${questionKey(numbers)}`;
+    const key = questionKey(numbers); // cùng bộ số thì coi là lặp, kể cả đổi cộng ↔ trừ
     if (!rule.check(numbers) || key === avoid) continue;
     if (op === 'sub') {
       const question = asSubtraction(numbers, random);

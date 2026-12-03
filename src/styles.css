@@ -1670,7 +1670,7 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-top { display: flex; align-items: start; justify-content: space-between; gap: 18px; }
 .practice-level { display: flex; align-items: baseline; gap: 6px; margin: 8px 0 2px; font-family: var(--serif); font-size: 40px; font-weight: 700; line-height: 1; }
 .practice-level small { color: var(--muted); font-family: var(--sans); font-size: 14px; font-weight: 600; }
-.practice-level-title { margin: 0; color: var(--muted); font-size: 13px; }
+.practice-level-title { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; white-space: pre-line; }
 .practice-streak { display: flex; gap: 6px; padding-top: 6px; }
 .practice-streak i { width: 12px; height: 12px; border-radius: 50%; background: var(--paper-2); border: 1px solid var(--line); transition: background .16s; }
 .practice-streak i.is-right { background: #3f7a3a; border-color: #3f7a3a; }
@@ -1695,4 +1695,3 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 @media (max-width: 420px) {
   .app-header nav button, .app-header nav:has(.study-fire-slot) button { padding: 0 1px; font-size: 10px; letter-spacing: -.02em; }
 }
-.practice-ops { display: flex; width: max-content; margin-top: 10px; }
