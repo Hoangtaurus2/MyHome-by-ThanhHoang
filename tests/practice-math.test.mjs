@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { LEVELS, MAX_LEVEL, SECONDS_PER_QUESTION, SUB_TITLES, carryCount, isCorrect, levelTitle, makeQuestion, nextProgress, questionKey, questionText } from '../src/modules/practice-math.js';
+import { LEVELS, MAX_LEVEL, MUL_LEVELS, SECONDS_PER_QUESTION, mulCarryCount, secondsFor, SUB_TITLES, carryCount, isCorrect, levelTitle, makeQuestion, nextProgress, questionKey, questionText } from '../src/modules/practice-math.js';
 
 assert.equal(LEVELS.length, 13);
 assert.equal(carryCount([2, 3]), 0);
@@ -114,5 +114,34 @@ for (let level = 0; level <= MAX_LEVEL; level += 1) {
   assert.deepEqual([...seen].sort(), ['add', 'sub'], `Lv ${level}: phải có cả cộng và trừ`);
 }
 assert.equal(levelTitle('mix', 1), `${LEVELS[1].title}\n${SUB_TITLES[1]}`);
+
+// Phép nhân (0.6.22): 13 cấp anh chốt, Lv 12 được 15 giây.
+assert.equal(MUL_LEVELS.length, 13);
+assert.equal(mulCarryCount(213, 3), 0);
+assert.equal(mulCarryCount(16, 4), 1);
+assert.equal(mulCarryCount(274, 6), 3);
+assert.deepEqual([0, 11, 12].map(level => secondsFor('mul', level)), [8, 8, 15]);
+assert.equal(secondsFor('mix', 12), 8);
+assert.equal(questionText({ op: 'mul', numbers: [7, 8] }), '7 × 8');
+const tables = { 0: [2, 3, 5], 1: [2, 3, 4, 5], 2: [6, 7, 8, 9], 3: [1, 2, 3, 4, 5], 4: [6, 7], 5: [8, 9] };
+for (let level = 0; level <= MAX_LEVEL; level += 1) {
+  let previous = null;
+  for (let i = 0; i < 300; i += 1) {
+    const q = makeQuestion(level, previous, { op: 'mul' });
+    const [a, b] = [...q.numbers].sort((x, y) => x - y);
+    assert.equal(q.op, 'mul');
+    assert.equal(q.answer, a * b);
+    q.numbers.forEach(n => assert.doesNotMatch(String(n), /0/));
+    if (previous) assert.notEqual(q.key, previous.key);
+    if (tables[level]) assert.ok(tables[level].includes(a) || tables[level].includes(b), `Lv ${level}: ${a}×${b}`);
+    if (tables[level]) assert.ok(a <= 9 && b <= 9);
+    if (level === 6 || level === 7) assert.ok(len(b) === 2 && a >= 2 && q.answer < 100 && mulCarryCount(b, a) >= 1, `Lv ${level}: ${a}×${b}`);
+    if (level === 8 || level === 9) assert.ok(len(b) === 2 && q.answer > 100);
+    if (level === 10) assert.ok(len(b) === 3 && len(a) === 1 && mulCarryCount(b, a) <= 1);
+    if (level === 11) assert.ok(len(b) === 3 && len(a) === 1 && mulCarryCount(b, a) >= 2);
+    if (level === 12) assert.ok(a >= 11 && a <= 19 && len(b) === 2);
+    previous = q;
+  }
+}
 
 console.log('practice-math ok');

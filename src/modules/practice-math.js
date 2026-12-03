@@ -7,7 +7,7 @@
 
 export const MAX_LEVEL = 12;
 export const SECONDS_PER_QUESTION = 8;
-export const OPERATIONS = { add: { label: 'Phép cộng', sign: '+' }, sub: { label: 'Phép trừ', sign: '−' } };
+export const OPERATIONS = { add: { label: 'Phép cộng', sign: '+' }, sub: { label: 'Phép trừ', sign: '−' }, mul: { label: 'Phép nhân', sign: '×' } };
 export const STREAK_TO_MOVE = 3;
 
 // Số lần nhớ khi cộng theo cột (tính cả nhớ từ cột trước).
@@ -58,7 +58,7 @@ export const SUB_TITLES = [
   'Trừ liên tiếp 2 số có 2 chữ số',
   'Trừ liên tiếp 2 số có 3 chữ số'
 ];
-export const levelTitle = (op, level) => op === 'sub' ? SUB_TITLES[level] : op === 'mix' ? `${LEVELS[level].title}\n${SUB_TITLES[level]}` : LEVELS[level].title;
+export const levelTitle = (op, level) => op === 'mul' ? MUL_LEVELS[level].title : op === 'sub' ? SUB_TITLES[level] : op === 'mix' ? `${LEVELS[level].title}\n${SUB_TITLES[level]}` : LEVELS[level].title;
 
 const pick = (options, random) => Array.isArray(options) ? options[Math.floor(random() * options.length)] : options;
 // Số có `length` chữ số, mỗi chữ số 1–9.
@@ -90,7 +90,52 @@ function asSubtraction(numbers, random) {
   return { numbers: [total, ...subtracted], answer: numbers[index] };
 }
 
+// Phép nhân (0.6.22, anh chốt 2026-12-04): mục riêng, 13 cấp. Lv 0–5 là bảng cửu chương, sau đó nhân với số 1 chữ số,
+// cuối cùng 2 chữ số × 2 chữ số (Lv 12, được 15 giây).
+const digit = (from, to, random) => from + Math.floor(random() * (to - from + 1));
+// Số lần nhớ khi nhân số nhiều chữ số với số 1 chữ số.
+export function mulCarryCount(number, factor) {
+  let carry = 0;
+  let count = 0;
+  for (const d of String(number).split('').reverse()) {
+    carry = Math.floor((Number(d) * factor + carry) / 10);
+    if (carry) count += 1;
+  }
+  return count;
+}
+const table = factors => random => [pick(factors, random), digit(1, 9, random)];
+const timesOne = (length, check) => ({ make: random => [randomNumber(length, random), digit(2, 9, random)], check });
+export const MUL_LEVELS = [
+  { title: 'Bảng nhân 2, 3, 5', make: table([2, 3, 5]) },
+  { title: 'Bảng nhân 2 đến 5', make: table([2, 3, 4, 5]) },
+  { title: 'Bảng nhân 6 đến 9', make: table([6, 7, 8, 9]) },
+  { title: 'Bảng cửu chương 1 đến 5', make: table([1, 2, 3, 4, 5]) },
+  { title: 'Bảng cửu chương 6, 7', make: table([6, 7]) },
+  { title: 'Bảng cửu chương 8, 9', make: table([8, 9]) },
+  { title: '2 chữ số × 1 chữ số, có nhớ, tích < 100', ...timesOne(2, ([a, b]) => mulCarryCount(a, b) >= 1 && a * b < 100) },
+  { title: '2 chữ số × 1 chữ số, có nhớ, tích < 100', ...timesOne(2, ([a, b]) => mulCarryCount(a, b) >= 1 && a * b < 100) },
+  { title: '2 chữ số × 1 chữ số, tích > 100', ...timesOne(2, ([a, b]) => a * b > 100) },
+  { title: '2 chữ số × 1 chữ số, tích > 100', ...timesOne(2, ([a, b]) => a * b > 100) },
+  { title: '3 chữ số × 1 chữ số, nhớ tối đa 1 lần', ...timesOne(3, ([a, b]) => mulCarryCount(a, b) <= 1) },
+  { title: '3 chữ số × 1 chữ số, nhớ nhiều lần', ...timesOne(3, ([a, b]) => mulCarryCount(a, b) >= 2) },
+  { title: '2 chữ số × 2 chữ số, một số từ 11 đến 19', make: random => [digit(11, 19, random), randomNumber(2, random)] }
+];
+export const secondsFor = (op, level) => (op === 'mul' && level >= MAX_LEVEL ? 15 : SECONDS_PER_QUESTION);
+
+function makeProduct(level, avoid, random) {
+  const rule = MUL_LEVELS[Math.min(Math.max(level, 0), MAX_LEVEL)];
+  for (let tries = 0; tries < 5000; tries += 1) {
+    const numbers = rule.make(random);
+    const key = `mul:${questionKey(numbers)}`;
+    if ((rule.check && !rule.check(numbers)) || key === avoid) continue;
+    const shuffled = shuffle(numbers, random);
+    return { level, op: 'mul', key, numbers: shuffled, answer: numbers[0] * numbers[1] };
+  }
+  throw new Error(`Không sinh được phép nhân cho Lv ${level}`);
+}
+
 export function makeQuestion(level, previous = null, { op: wanted = 'add', random = Math.random } = {}) {
+  if (wanted === 'mul') return makeProduct(level, previous?.key || '', random);
   const op = wanted === 'mix' ? (random() < 0.5 ? 'add' : 'sub') : wanted;
   const rule = LEVELS[Math.min(Math.max(level, 0), MAX_LEVEL)];
   const avoid = previous ? previous.key : '';

@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.22',
+    date: '2026-12-04',
+    title: 'Phòng tập: phép nhân 13 cấp',
+    status: 'local',
+    changes: {
+      added: [
+        'Phòng tập có thêm mục Nhân (bấm Cộng trừ / Nhân để đổi, mỗi mục nhớ cấp riêng). 13 cấp: Lv 0–5 bảng cửu chương (2, 3, 5 → 2–5 → 6–9 → 1–5 → 6, 7 → 8, 9), Lv 6–7 2 chữ số × 1 chữ số có nhớ, tích < 100, Lv 8–9 tích > 100, Lv 10–11 3 chữ số × 1 chữ số, Lv 12 2 chữ số × 2 chữ số (một số từ 11 đến 19, được 15 giây). Vẫn không có số 0, không lặp phép vừa ra.'
+      ]
+    }
+  },
+  {
     version: '0.6.21',
     date: '2026-12-04',
     title: 'Phòng tập: thêm phép trừ, 8 giây mỗi câu',
