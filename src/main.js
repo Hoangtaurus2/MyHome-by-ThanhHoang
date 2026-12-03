@@ -56,7 +56,9 @@ import {
 const baseRoutes = {
   'living-room': { label: 'Phòng khách', icon: 'home', render: renderLivingRoom, mount: mountLivingRoom },
   library: { label: 'Thư viện', icon: 'book', load: () => import('./modules/library.js').then(({ renderLibrary, mountLibrary }) => ({ render: renderLibrary, mount: mountLibrary })) },
-  'study-room': { label: 'Phòng học', icon: 'school', load: () => import('./modules/study-room.js').then(({ renderStudyRoom, mountStudyRoom }) => ({ render: renderStudyRoom, mount: mountStudyRoom })) }
+  'study-room': { label: 'Phòng học', icon: 'school', load: () => import('./modules/study-room.js').then(({ renderStudyRoom, mountStudyRoom }) => ({ render: renderStudyRoom, mount: mountStudyRoom })) },
+  // Phòng tập: game tính nhẩm, chạy hoàn toàn trên máy (không đọc ghi database).
+  practice: { label: 'Phòng tập', icon: 'dumbbell', load: () => import('./modules/practice-room.js').then(({ renderPracticeRoom, mountPracticeRoom }) => ({ render: renderPracticeRoom, mount: mountPracticeRoom })) }
 };
 const submissionsRoute = { label: 'Đóng góp', icon: 'book', load: () => import('./modules/resource-submissions.js').then(({ renderResourceSubmissions, mountResourceSubmissions }) => ({ render: renderResourceSubmissions, mount: mountResourceSubmissions })) };
 const adminRoute = { label: 'Quản trị', icon: 'users', load: () => import('./modules/admin-users.js').then(({ renderAdminUsers, mountAdminUsers }) => ({ render: renderAdminUsers, mount: mountAdminUsers })) };

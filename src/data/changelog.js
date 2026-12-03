@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.20',
+    date: '2026-12-03',
+    title: 'Phòng tập: tính nhẩm phép cộng 13 cấp',
+    status: 'local',
+    changes: {
+      added: [
+        'Phòng tập (tab mới trên thanh đầu trang): game tính nhẩm phép cộng từ Lv 0 (1 chữ số, không nhớ) đến Lv 12 (cộng 3 số có 3 chữ số). Đề do app tự sinh ngẫu nhiên và chấm, không dùng AI: không có số 0, đổi ngẫu nhiên thứ tự các số, không lặp phép vừa ra.',
+        'Mỗi câu 5 giây. Đúng 3 câu liên tục lên 1 cấp; sai hoặc hết giờ 3 câu liên tục xuống 1 cấp (không dưới Lv 0). Cấp đang tập nhớ trên máy, lần sau mở lại tập tiếp.'
+      ]
+    }
+  },
+  {
     version: '0.6.19',
     date: '2026-12-02',
     title: 'Nhãn mức độ ở góc phải khung Giải thích',
