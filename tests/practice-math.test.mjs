@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { LEVELS, MAX_LEVEL, carryCount, isCorrect, makeQuestion, nextProgress, questionKey } from '../src/modules/practice-math.js';
+import { LEVELS, MAX_LEVEL, SECONDS_PER_QUESTION, SUB_TITLES, carryCount, isCorrect, levelTitle, makeQuestion, nextProgress, questionKey, questionText } from '../src/modules/practice-math.js';
 
 assert.equal(LEVELS.length, 13);
 assert.equal(carryCount([2, 3]), 0);
@@ -67,5 +67,38 @@ assert.equal(p.level, 0); assert.equal(p.moved, -1);
 p = nextProgress(p, false); p = nextProgress(p, false); p = nextProgress(p, false);
 assert.equal(p.level, 0); assert.equal(p.moved, 0);
 p = { level: 12, right: 2, wrong: 0 }; assert.equal(nextProgress(p, true).level, 12);
+
+// Phép trừ (0.6.21): đối xứng phép cộng, mỗi câu 8 giây.
+assert.equal(SECONDS_PER_QUESTION, 8);
+assert.equal(SUB_TITLES.length, 13);
+assert.equal(levelTitle('sub', 0), 'Trừ trong phạm vi 10, không mượn');
+assert.equal(levelTitle('add', 0), LEVELS[0].title);
+assert.equal(questionText({ op: 'sub', numbers: [141, 47, 58] }), '141 − 47 − 58');
+assert.equal(questionText({ op: 'add', numbers: [2, 3] }), '2 + 3');
+const len = n => String(n).length;
+for (let level = 0; level <= MAX_LEVEL; level += 1) {
+  let previous = null;
+  for (let i = 0; i < 400; i += 1) {
+    const q = makeQuestion(level, previous, { op: 'sub' });
+    const [top, ...rest] = q.numbers;
+    assert.equal(q.op, 'sub');
+    assert.equal(q.answer, top - rest.reduce((a, b) => a + b, 0));
+    assert.ok(q.answer > 0);
+    [...q.numbers, q.answer].forEach(n => assert.doesNotMatch(String(n), /0/, `Lv ${level} trừ: có số 0 trong ${q.numbers}`));
+    assert.equal(rest.length, LEVELS[level].digits.length - 1);
+    // Phép cộng ngược lại phải hợp luật cấp đó.
+    const addends = [q.answer, ...rest].sort((a, b) => len(a) - len(b) || a - b);
+    const ordered = level === 7 || level === 8 ? [addends[1], addends[0]] : addends;
+    assert.ok(LEVELS[level].check(ordered), `Lv ${level} trừ: ${questionText(q)}`);
+    if (previous) assert.notEqual(q.key, previous.key);
+    previous = q;
+  }
+}
+for (let i = 0; i < 200; i += 1) {
+  assert.ok(makeQuestion(0, null, { op: 'sub' }).numbers[0] <= 9);
+  const one = makeQuestion(1, null, { op: 'sub' }); assert.ok(one.numbers[0] >= 11 && one.numbers[0] <= 18 && one.numbers[1] <= 9);
+  [2, 3].forEach(level => { const q = makeQuestion(level, null, { op: 'sub' }); assert.deepEqual(q.numbers.map(len), [2, 1], `Lv ${level}: ${q.numbers}`); });
+  const six = makeQuestion(6, null, { op: 'sub' }); assert.deepEqual(six.numbers.map(len), [3, 2]);
+}
 
 console.log('practice-math ok');

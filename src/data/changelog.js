@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.21',
+    date: '2026-12-04',
+    title: 'Phòng tập: thêm phép trừ, 8 giây mỗi câu',
+    status: 'local',
+    changes: {
+      added: [
+        'Phòng tập: thêm Phép trừ 13 cấp, đối xứng phép cộng (vd Lv 1: 13 − 5, Lv 6: 125 − 68, Lv 11: 141 − 47 − 58). Chỗ "nhớ" ở phép cộng thành "mượn" đúng ở cột đó. Bấm Phép cộng / Phép trừ để đổi, mỗi phép nhớ cấp riêng.'
+      ],
+      improved: [
+        'Phòng tập: mỗi câu có 8 giây (trước 5 giây).'
+      ]
+    }
+  },
+  {
     version: '0.6.20',
     date: '2026-12-03',
     title: 'Phòng tập: tính nhẩm phép cộng 13 cấp',

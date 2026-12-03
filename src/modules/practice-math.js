@@ -1,9 +1,12 @@
-// Phòng tập: tính nhẩm phép cộng 13 cấp (Lv 0–12). Đề sinh ngẫu nhiên và chấm bằng code, không gọi AI.
+// Phòng tập: tính nhẩm phép cộng và phép trừ, mỗi phép 13 cấp (Lv 0–12). Đề sinh ngẫu nhiên và chấm bằng code, không gọi AI.
 // Luật (anh chốt 2026-12-03): mọi chữ số trong đề là 1–9 (không số 0), đổi ngẫu nhiên thứ tự các số,
-// không lặp phép vừa ra. Mỗi câu 5 giây; đúng 3 câu liên tục lên 1 cấp; sai/hết giờ 3 câu liên tục xuống 1 cấp.
+// không lặp phép vừa ra. Mỗi câu 8 giây (0.6.21); đúng 3 câu liên tục lên 1 cấp; sai/hết giờ 3 câu liên tục xuống 1 cấp.
+// Phép trừ (0.6.21) đối xứng phép cộng: lấy một phép cộng hợp luật cấp đó, đề là tổng trừ đi các số còn lại
+// (a + b = s → s − a = b), nên "nhớ" ở phép cộng thành "mượn" đúng ở các cột đó.
 
 export const MAX_LEVEL = 12;
-export const SECONDS_PER_QUESTION = 5;
+export const SECONDS_PER_QUESTION = 8;
+export const OPERATIONS = { add: { label: 'Phép cộng', sign: '+' }, sub: { label: 'Phép trừ', sign: '−' } };
 export const STREAK_TO_MOVE = 3;
 
 // Số lần nhớ khi cộng theo cột (tính cả nhớ từ cột trước).
@@ -38,6 +41,24 @@ export const LEVELS = [
   { title: 'Cộng 3 số có 3 chữ số', digits: [3, 3, 3], check: () => true }
 ];
 
+// Tên cấp của phép trừ (cùng luật sinh với LEVELS, xem đầu file).
+export const SUB_TITLES = [
+  'Trừ trong phạm vi 10, không mượn',
+  'Số 11–18 trừ 1 chữ số, có mượn',
+  '2 chữ số − 1 chữ số, không mượn',
+  '2 chữ số − 1 chữ số, có mượn',
+  '2 chữ số − 2 chữ số, không mượn',
+  '2 chữ số − 2 chữ số, mượn 1 lần',
+  '3 chữ số − 2 chữ số, mượn 2 lần',
+  '3 chữ số − 1–2 chữ số, mượn tối đa 1 lần',
+  '3 chữ số − 2 chữ số, mượn 1–2 lần',
+  'Số 3–4 chữ số − 3 chữ số, mượn tối đa 1 lần',
+  'Số 3–4 chữ số − 3 chữ số, mượn nhiều lần',
+  'Trừ liên tiếp 2 số có 2 chữ số',
+  'Trừ liên tiếp 2 số có 3 chữ số'
+];
+export const levelTitle = (op, level) => op === 'sub' ? SUB_TITLES[level] : LEVELS[level].title;
+
 const pick = (options, random) => Array.isArray(options) ? options[Math.floor(random() * options.length)] : options;
 // Số có `length` chữ số, mỗi chữ số 1–9.
 function randomNumber(length, random) {
@@ -56,17 +77,37 @@ function shuffle(list, random) {
 // Cùng các số (bất kể thứ tự) thì coi là cùng một phép.
 export const questionKey = numbers => [...numbers].sort((a, b) => a - b).join('+');
 
-export function makeQuestion(level, previous = null, random = Math.random) {
+// Phép trừ từ một phép cộng: số ngắn hơn bị trừ (2 chữ số − 1 chữ số…); dài bằng nhau thì chọn ngẫu nhiên.
+function asSubtraction(numbers, random) {
+  const total = sum(numbers);
+  if (/0/.test(String(total))) return null; // số bị trừ cũng không có chữ số 0
+  const lengths = numbers.map(n => String(n).length);
+  const index = numbers.length === 2 && lengths[0] !== lengths[1]
+    ? lengths.indexOf(Math.max(...lengths))
+    : Math.floor(random() * numbers.length);
+  const subtracted = shuffle(numbers.filter((_, i) => i !== index), random);
+  return { numbers: [total, ...subtracted], answer: numbers[index] };
+}
+
+export function makeQuestion(level, previous = null, { op = 'add', random = Math.random } = {}) {
   const rule = LEVELS[Math.min(Math.max(level, 0), MAX_LEVEL)];
-  const avoid = previous ? questionKey(previous.numbers) : '';
+  const avoid = previous ? previous.key : '';
   for (let tries = 0; tries < 5000; tries += 1) {
     const numbers = rule.digits.map(d => randomNumber(pick(d, random), random));
-    if (!rule.check(numbers) || questionKey(numbers) === avoid) continue;
+    const key = `${op}:${questionKey(numbers)}`;
+    if (!rule.check(numbers) || key === avoid) continue;
+    if (op === 'sub') {
+      const question = asSubtraction(numbers, random);
+      if (question) return { level, op, key, ...question };
+      continue;
+    }
     const shuffled = shuffle(numbers, random);
-    return { level, numbers: shuffled, answer: sum(shuffled) };
+    return { level, op, key, numbers: shuffled, answer: sum(shuffled) };
   }
   throw new Error(`Không sinh được đề cho Lv ${level}`);
 }
+
+export const questionText = question => question.numbers.join(` ${OPERATIONS[question.op].sign} `);
 
 export const isCorrect = (question, typed) => String(typed ?? '').trim() !== '' && Number(String(typed).trim()) === question.answer;
 

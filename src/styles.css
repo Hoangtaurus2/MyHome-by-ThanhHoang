@@ -1695,3 +1695,4 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 @media (max-width: 420px) {
   .app-header nav button, .app-header nav:has(.study-fire-slot) button { padding: 0 1px; font-size: 10px; letter-spacing: -.02em; }
 }
+.practice-ops { display: flex; width: max-content; margin-top: 10px; }
