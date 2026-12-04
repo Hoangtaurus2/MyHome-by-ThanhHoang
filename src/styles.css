@@ -1668,7 +1668,7 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-room { max-width: 760px; }
 .practice-head { display: flex; flex-wrap: wrap; align-items: start; gap: 10px; }
 .practice-game { display: contents; }
-.practice-game[hidden], .practice-anatomy[hidden] { display: none; }
+.practice-game[hidden], .practice-anatomy[hidden], .practice-head[hidden] { display: none; }
 .practice-anatomy { display: grid; gap: 6px; padding: 24px 0 8px; }
 .practice-modes { display: grid; gap: 3px; width: 216px; padding: 3px; border-radius: 14px; background: var(--paper-2); }
 .practice-mode-ops { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }

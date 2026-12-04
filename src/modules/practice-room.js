@@ -137,6 +137,7 @@ export function mountPracticeRoom(root) {
     els.form.hidden = true;
     els.question.hidden = true;
     els.ready.hidden = false;
+    root.querySelector('.practice-head').hidden = false;
     els.feedback.textContent = '';
     progress = { ...progress, right: 0, wrong: 0 };
     paintLevel();
@@ -145,6 +146,7 @@ export function mountPracticeRoom(root) {
   const start = () => {
     running = true; tally = { right: 0, wrong: 0 }; question = null;
     els.ready.hidden = true;
+    root.querySelector('.practice-head').hidden = true; // đang chơi thì ẩn khối chọn bài (anh dặn)
     els.question.hidden = false;
     els.form.hidden = false;
     els.input.value = ''; els.input.focus();
@@ -185,5 +187,8 @@ export function mountPracticeRoom(root) {
   // Rời tab / ẩn cửa sổ thì dừng, không tính hết giờ oan.
   const onHidden = () => { if (document.hidden && running) stop(); };
   document.addEventListener('visibilitychange', onHidden);
-  return () => { stop(); document.removeEventListener('visibilitychange', onHidden); };
+  // Esc: dừng, quay về Sẵn sàng và hiện lại khối chọn bài.
+  const onKey = event => { if (event.key === 'Escape' && running) stop(); };
+  document.addEventListener('keydown', onKey);
+  return () => { stop(); document.removeEventListener('visibilitychange', onHidden); document.removeEventListener('keydown', onKey); };
 }
