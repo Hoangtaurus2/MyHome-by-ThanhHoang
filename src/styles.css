@@ -1667,9 +1667,6 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 /* 0.6.20 Phòng tập: game tính nhẩm (một khung giữa trang, rộng như trang học thẻ). */
 .practice-room { max-width: 760px; }
 .practice-head { display: flex; flex-wrap: wrap; align-items: start; gap: 10px; }
-.practice-mode-ops.is-text { grid-template-columns: repeat(4, auto); }
-.practice-mode-ops.is-text button { padding: 0 12px; }
-.practice-modes:has(.is-text) { width: auto; }
 .practice-game { display: contents; }
 .practice-game[hidden], .practice-anatomy[hidden] { display: none; }
 .practice-anatomy { display: grid; gap: 6px; padding: 24px 0 8px; }

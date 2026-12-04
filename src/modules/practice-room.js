@@ -18,13 +18,13 @@ const dots = (right, wrong) => Array.from({ length: STREAK_TO_MOVE }, (_, i) =>
 
 // Khối chọn 2 tầng (anh dặn 2026-12-04): trên là nút Tính nhẩm (tổng hợp 4 phép), dưới là 4 nút icon + − × ÷.
 const OP_ICONS = { add: 'plus', sub: 'minus', mul: 'times', div: 'divide' };
-// Khối Giải phẫu (anh dặn 2026-12-04) cùng kiểu 2 tầng: trên Giải phẫu, dưới 4 mục con. Nội dung câu hỏi chưa có.
+// Khối Giải phẫu (anh dặn 2026-12-04) cùng kiểu 2 tầng: trên Giải phẫu, dưới 4 icon Xương · Khớp · Cơ · Thần kinh. Đang phát triển, chưa có câu hỏi.
 const ANATOMY = { anatomy: 'Giải phẫu', bone: 'Xương', joint: 'Khớp', muscle: 'Cơ', nerve: 'Thần kinh' };
 const LABELS = { ...MODES, ...ANATOMY };
 const isAnatomy = mode => mode in ANATOMY;
 const modeButton = (mode, current, content) => `<button type="button" data-practice-mode="${mode}" class="${mode === current ? 'is-current' : ''}" aria-pressed="${mode === current}" aria-label="${LABELS[mode]}" title="${LABELS[mode]}">${content}</button>`;
 const modeTabs = current => `<div class="practice-modes" role="group" aria-label="Tính nhẩm">${modeButton('all', current, MODES.all)}<div class="practice-mode-ops">${Object.entries(OP_ICONS).map(([mode, name]) => modeButton(mode, current, icon(name, 18))).join('')}</div></div>
-        <div class="practice-modes" role="group" aria-label="Giải phẫu">${modeButton('anatomy', current, ANATOMY.anatomy)}<div class="practice-mode-ops is-text">${['bone', 'joint', 'muscle', 'nerve'].map(mode => modeButton(mode, current, ANATOMY[mode])).join('')}</div></div>`;
+        <div class="practice-modes" role="group" aria-label="Giải phẫu">${modeButton('anatomy', current, ANATOMY.anatomy)}<div class="practice-mode-ops">${['bone', 'joint', 'muscle', 'nerve'].map(mode => modeButton(mode, current, icon(mode, 19))).join('')}</div></div>`;
 
 export function renderPracticeRoom() {
   const mode = DEFAULT_MODE;
