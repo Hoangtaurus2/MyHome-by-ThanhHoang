@@ -59,15 +59,16 @@ export function renderPracticeRoom() {
         <div class="practice-streak" data-practice-streak title="Đúng ${STREAK_TO_MOVE} câu liên tục lên cấp, sai ${STREAK_TO_MOVE} câu liên tục xuống cấp">${dots(0, 0)}</div>
       </div>
       <div class="practice-timer" aria-hidden="true"><i data-practice-bar></i></div>
-      <p class="practice-question" data-practice-question aria-live="polite">Sẵn sàng?</p>
+      <button type="button" class="practice-ready" data-practice-ready>Sẵn sàng</button>
+      <p class="practice-question" data-practice-question aria-live="polite" hidden></p>
+      <!-- Không có nút Trả lời (anh dặn 2026-12-04): máy tính bấm Enter, điện thoại bấm phím Gửi trên bàn phím.
+           type="number" để bàn phím iPhone có phím Gửi (bàn phím inputmode="numeric" không có). -->
       <form class="practice-answer" data-practice-form hidden>
-        <input class="practice-input" data-practice-input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Kết quả" maxlength="5">
-        <button type="submit" class="primary-btn">Trả lời</button>
+        <input class="practice-input" data-practice-input type="number" min="0" step="1" enterkeyhint="send" autocomplete="off" aria-label="Kết quả">
       </form>
       <p class="practice-feedback" data-practice-feedback role="status"></p>
       <div class="practice-foot">
         <span class="practice-score" data-practice-score>Mỗi câu ${secondsFor(mode, level)} giây · đúng ${STREAK_TO_MOVE} câu liên tục lên cấp</span>
-        <button type="button" class="primary-btn" data-practice-toggle>Bắt đầu</button>
       </div>
       </div>
     </div>
@@ -76,7 +77,9 @@ export function renderPracticeRoom() {
 
 export function mountPracticeRoom(root) {
   const $ = name => root.querySelector(`[data-practice-${name}]`);
-  const els = { level: $('level'), title: $('level-title'), streak: $('streak'), bar: $('bar'), question: $('question'), form: $('form'), input: $('input'), feedback: $('feedback'), score: $('score'), toggle: $('toggle') };
+  const els = { level: $('level'), title: $('level-title'), streak: $('streak'), bar: $('bar'), question: $('question'), form: $('form'), input: $('input'), feedback: $('feedback'), score: $('score'), ready: $('ready') };
+  const COUNTDOWN = 5; // bấm Sẵn sàng thì đếm ngược 5 giây rồi mới ra câu đầu
+  let countdown = 0;
   let mode = DEFAULT_MODE;
   let progress = { level: savedLevel(mode), right: 0, wrong: 0 };
   let question = null;
@@ -105,7 +108,7 @@ export function mountPracticeRoom(root) {
     els.question.textContent = `${questionText(question)} = ?`;
     if (mode === 'all') els.title.textContent = levelTitle(question.op, progress.level); // Tổng hợp: hiện luật của phép đang ra
     els.feedback.textContent = ''; els.feedback.className = 'practice-feedback';
-    els.input.value = ''; els.input.disabled = false; els.input.focus();
+    els.input.value = ''; els.input.focus();
     const seconds = secondsFor(question.op, progress.level);
     restartBar(seconds);
     timer = setTimeout(() => finish(false, true), seconds * 1000);
@@ -116,7 +119,7 @@ export function mountPracticeRoom(root) {
     answering = false;
     clearTimeout(timer);
     els.bar.classList.remove('is-running');
-    els.input.disabled = true;
+    // Không khoá ô nhập giữa các câu: khoá thì điện thoại sẽ đóng bàn phím. Câu trả lời lúc chờ bị bỏ qua (answering = false).
     tally[ok ? 'right' : 'wrong'] += 1;
     progress = nextProgress(progress, ok);
     localStorage.setItem(levelKey(mode), String(progress.level));
@@ -129,22 +132,34 @@ export function mountPracticeRoom(root) {
 
   const stop = () => {
     running = false; answering = false;
-    clearTimeout(timer); clearTimeout(pause);
+    clearTimeout(timer); clearTimeout(pause); clearInterval(countdown);
     els.bar.classList.remove('is-running');
     els.form.hidden = true;
-    els.question.textContent = 'Sẵn sàng?';
-    els.toggle.textContent = 'Bắt đầu';
+    els.question.hidden = true;
+    els.ready.hidden = false;
+    els.feedback.textContent = '';
     progress = { ...progress, right: 0, wrong: 0 };
     paintLevel();
   };
+  // Bấm Sẵn sàng: hiện ô nhập ngay (để điện thoại mở bàn phím trong lúc bấm), đếm ngược rồi ra câu đầu.
   const start = () => {
     running = true; tally = { right: 0, wrong: 0 }; question = null;
+    els.ready.hidden = true;
+    els.question.hidden = false;
     els.form.hidden = false;
-    els.toggle.textContent = 'Dừng';
-    paintScore(); ask();
+    els.input.value = ''; els.input.focus();
+    paintScore();
+    let left = COUNTDOWN;
+    els.question.textContent = String(left);
+    countdown = setInterval(() => {
+      left -= 1;
+      if (left > 0) { els.question.textContent = String(left); return; }
+      clearInterval(countdown);
+      if (running) ask();
+    }, 1000);
   };
 
-  els.toggle.addEventListener('click', () => (running ? stop() : start()));
+  els.ready.addEventListener('click', start);
   // Đổi mục: dừng lượt đang chơi, lấy cấp đã nhớ của mục đó.
   root.querySelectorAll('[data-practice-mode]').forEach(button => button.addEventListener('click', () => {
     if (button.dataset.practiceMode === mode) return;
@@ -167,7 +182,6 @@ export function mountPracticeRoom(root) {
     if (!answering || els.input.value.trim() === '') return;
     finish(isCorrect(question, els.input.value));
   });
-  els.input.addEventListener('input', () => { els.input.value = els.input.value.replace(/\D/g, ''); });
   // Rời tab / ẩn cửa sổ thì dừng, không tính hết giờ oan.
   const onHidden = () => { if (document.hidden && running) stop(); };
   document.addEventListener('visibilitychange', onHidden);
