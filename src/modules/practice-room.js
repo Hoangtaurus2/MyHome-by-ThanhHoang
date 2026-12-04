@@ -18,8 +18,13 @@ const dots = (right, wrong) => Array.from({ length: STREAK_TO_MOVE }, (_, i) =>
 
 // Khối chọn 2 tầng (anh dặn 2026-12-04): trên là nút Tính nhẩm (tổng hợp 4 phép), dưới là 4 nút icon + − × ÷.
 const OP_ICONS = { add: 'plus', sub: 'minus', mul: 'times', div: 'divide' };
-const modeButton = (mode, current, content) => `<button type="button" data-practice-mode="${mode}" class="${mode === current ? 'is-current' : ''}" aria-pressed="${mode === current}" aria-label="${MODES[mode]}" title="${MODES[mode]}">${content}</button>`;
-const modeTabs = current => `${modeButton('all', current, MODES.all)}<div class="practice-mode-ops">${Object.entries(OP_ICONS).map(([mode, name]) => modeButton(mode, current, icon(name, 18))).join('')}</div>`;
+// Khối Giải phẫu (anh dặn 2026-12-04) cùng kiểu 2 tầng: trên Giải phẫu, dưới 4 mục con. Nội dung câu hỏi chưa có.
+const ANATOMY = { anatomy: 'Giải phẫu', bone: 'Xương', joint: 'Khớp', muscle: 'Cơ', nerve: 'Thần kinh' };
+const LABELS = { ...MODES, ...ANATOMY };
+const isAnatomy = mode => mode in ANATOMY;
+const modeButton = (mode, current, content) => `<button type="button" data-practice-mode="${mode}" class="${mode === current ? 'is-current' : ''}" aria-pressed="${mode === current}" aria-label="${LABELS[mode]}" title="${LABELS[mode]}">${content}</button>`;
+const modeTabs = current => `<div class="practice-modes" role="group" aria-label="Tính nhẩm">${modeButton('all', current, MODES.all)}<div class="practice-mode-ops">${Object.entries(OP_ICONS).map(([mode, name]) => modeButton(mode, current, icon(name, 18))).join('')}</div></div>
+        <div class="practice-modes" role="group" aria-label="Giải phẫu">${modeButton('anatomy', current, ANATOMY.anatomy)}<div class="practice-mode-ops is-text">${['bone', 'joint', 'muscle', 'nerve'].map(mode => modeButton(mode, current, ANATOMY[mode])).join('')}</div></div>`;
 
 export function renderPracticeRoom() {
   const mode = DEFAULT_MODE;
@@ -28,8 +33,13 @@ export function renderPracticeRoom() {
     <h1 id="practice-title" class="sr-only">Phòng tập</h1>
     <div class="panel practice-card">
       <div class="practice-head">
-        <div class="practice-modes" role="group" aria-label="Chọn phép tính">${modeTabs(mode)}</div>
+        ${modeTabs(mode)}
       </div>
+      <div class="practice-anatomy" data-practice-anatomy hidden>
+        <h2 class="practice-level" data-practice-anatomy-title>Giải phẫu</h2>
+        <p class="practice-level-title">Phần câu hỏi đang soạn.</p>
+      </div>
+      <div class="practice-game" data-practice-game>
       <div class="practice-top">
         <div>
           <h2 class="practice-level"><span data-practice-level>Lv ${level}</span><small>/ ${MAX_LEVEL}</small></h2>
@@ -47,6 +57,7 @@ export function renderPracticeRoom() {
       <div class="practice-foot">
         <span class="practice-score" data-practice-score>Mỗi câu ${secondsFor(mode, level)} giây · đúng ${STREAK_TO_MOVE} câu liên tục lên cấp</span>
         <button type="button" class="primary-btn" data-practice-toggle>Bắt đầu</button>
+      </div>
       </div>
     </div>
   </section>`;
@@ -128,7 +139,10 @@ export function mountPracticeRoom(root) {
     if (button.dataset.practiceMode === mode) return;
     stop();
     mode = button.dataset.practiceMode;
-    progress = { level: savedLevel(mode), right: 0, wrong: 0 };
+    $('game').hidden = isAnatomy(mode);
+    $('anatomy').hidden = !isAnatomy(mode);
+    $('anatomy-title').textContent = ANATOMY[mode] || '';
+    progress = { level: isAnatomy(mode) ? 0 : savedLevel(mode), right: 0, wrong: 0 };
     question = null;
     root.querySelectorAll('[data-practice-mode]').forEach(item => {
       const current = item.dataset.practiceMode === mode;
