@@ -1,5 +1,6 @@
 import { applyCourseOrderLocally, clearPersonalCourseOrder, libraryData, saveCourseOrder, saveTimetableLecturers, withTimetableLecturers } from './curriculum-store.js';
 import { canSortCourses, hasPersonalOrder, moveItem, sortsShared } from './course-order.js';
+import { semesterDateText } from './semester-calendar.js';
 import { db as firestoreDb } from '../firebase.js';
 import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
@@ -221,7 +222,7 @@ function semesterView() {
       const collapsible = semester.status === 'done' || semester.status === 'upcoming';
       const expanded = !collapsible || expandedCollapsedSemesters.has(semester.id);
       const credits = semester.courses.reduce((total, course) => total + course.credits, 0);
-      const summary = `<div class="semester-summary-row"><span class="semester-name">${semester.name}</span><span class="semester-credit-total">${credits} tín chỉ</span><span class="semester-status ${semester.status}">${semesterStatusLabel[semester.status]}</span></div>`;
+      const summary = `<div class="semester-summary-row"><span class="semester-name"${semesterDateText(semester.id) ? ` title="${semesterDateText(semester.id)}"` : ''}>${semester.name}</span><span class="semester-credit-total">${credits} tín chỉ</span><span class="semester-status ${semester.status}">${semesterStatusLabel[semester.status]}</span></div>`;
       const sortable = canSortCourses(previewRole()) && semester.courses.length > 1;
       const ownOrder = previewRole() === 'member' && hasPersonalOrder(semester.id);
       return `<article class="semester-card status-${semester.status}${expanded ? ' expanded' : ' collapsed'}">
@@ -577,7 +578,7 @@ function picker(kind, filter = '') {
   const term = normalize(filter);
   if (kind === 'semesters') return `<div class="library-picker" role="dialog" aria-modal="true" aria-labelledby="picker-title">
     <div class="picker-panel"><header><div><span class="eyebrow ink">Truy cập nhanh</span><h2 id="picker-title">Chọn học kỳ</h2></div><button data-close-picker aria-label="Đóng">×</button></header>
-    <div class="picker-list semester-picker-list">${displayedSemesters().map(semester => `<button class="picker-semester-${semester.status}" data-pick-semester="${semester.id}"><span><strong>${semester.name}</strong><small>${semester.courses.length} học phần · ${semester.requiredCredits + semester.electiveCredits} tín chỉ</small></span><b class="picker-semester-status ${semester.status}">${semesterStatusLabel[semester.status]}</b>${icon('chevron', 18)}</button>`).join('')}</div></div></div>`;
+    <div class="picker-list semester-picker-list">${displayedSemesters().map(semester => `<button class="picker-semester-${semester.status}" data-pick-semester="${semester.id}"><span><strong>${semester.name}</strong><small>${semester.courses.length} học phần · ${semester.requiredCredits + semester.electiveCredits} tín chỉ${semesterDateText(semester.id) ? ` · ${semesterDateText(semester.id)}` : ''}</small></span><b class="picker-semester-status ${semester.status}">${semesterStatusLabel[semester.status]}</b>${icon('chevron', 18)}</button>`).join('')}</div></div></div>`;
   const courses = libraryData.flatMap(semester => semester.courses.map(course => ({ semester, course })))
     .filter(({ semester, course }) => normalize(`${semester.name} ${course.code} ${course.name}`).includes(term));
   return `<div class="library-picker" role="dialog" aria-modal="true" aria-labelledby="picker-title">

@@ -68,7 +68,10 @@ console.log('PASS timeline removed');
 assert.doesNotMatch(living, /Lịch học'|Dữ liệu HIU cập nhật lúc/);
 assert.match(living, /data-month-label><\/h3>\s*<div class="calendar-toolbar"><div class="calendar-nav">[^\n]*data-month-today>Hôm nay<[^\n]*<div class="calendar-scan-row">/, 'Cập nhật nằm ngang hàng với Hôm nay');
 assert.match(living, /calendar-scan-row">[^\n]*data-hiu-update>Cập nhật<\/button>[^\n]*data-last-scan/, 'Cập nhật và giờ quét cùng một dòng');
-assert.match(living, /'vào lúc' : 'TKB quét lúc'/);
+assert.match(living, /`vào lúc \${scanText}`/);
+assert.match(living, /Sự kiện cập nhật lúc/, 'tab Sự kiện ghi giờ tải sheet sự kiện ĐRL');
+assert.match(living, /fitCourseNames\(grid\)/, 'tên học phần co chữ cho vừa 1 dòng sau mỗi lần vẽ lịch');
+assert.match(living, /data-short=/, 'ô hẹp dùng tên viết tắt');
 // Deadline: buổi thi + buổi có sao, sửa/xoá được; nội dung tự thêm qua nhấp đôi.
 {
   const lessons = [
@@ -187,7 +190,7 @@ console.log('PASS calendar session dots');
 
 // Tên học phần rút gọn trong ô lịch
 {
-  const { shortCourseName, dayCourseNames } = await import('../src/modules/calendar-data.js');
+  const { shortCourseName, dayCourseNames, cleanCourseName } = await import('../src/modules/calendar-data.js');
   assert.equal(shortCourseName('Sinh lý'), 'Sinh lý');
   assert.equal(shortCourseName('Anh văn II'), 'Anh văn II');
   assert.equal(shortCourseName('Vận động trị liệu'), 'VĐTL');
@@ -205,4 +208,9 @@ console.log('PASS calendar session dots');
   ];
   assert.deepEqual(dayCourseNames(day, '2026-12-14').map(item => item.short), ['VĐTL', 'LGCN'], 'theo giờ, không lặp, bỏ buổi tạm ngưng');
   assert.deepEqual(dayCourseNames(day, '2026-12-16'), []);
+  // Ngày 21/01/2027: 2 buổi (sáng + chiều) cùng Vận động trị liệu → 1 dòng; 2 môn khác nhau → 2 dòng.
+  assert.equal(dayCourseNames([{ date: '2027-01-21', start: '07:30', subject: 'Vận động trị liệu' }, { date: '2027-01-21', start: '13:00', subject: 'Vận động trị liệu' }], '2027-01-21').length, 1);
+  assert.equal(dayCourseNames([{ date: '2027-01-21', start: '07:30', subject: 'Vận động trị liệu' }, { date: '2027-01-21', start: '13:00', subject: 'Lượng giá chức năng' }], '2027-01-21').length, 2);
+  assert.deepEqual(dayCourseNames(day, '2026-12-14').map(item => item.name), ['Vận động trị liệu', 'Lượng giá chức năng'], 'ô lịch hiện tên đầy đủ');
+  assert.equal(cleanCourseName('LT-Giáo dục quốc phòng-An ninh *'), 'Giáo dục quốc phòng-An ninh');
 }

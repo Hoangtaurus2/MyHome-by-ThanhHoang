@@ -39,6 +39,7 @@ import { buildHiuBookmarklet, hiuTargetOrigin } from '../hiu/bookmarklet.js';
 import { removeNote, saveNote, subscribeNotes } from './notes-store.js';
 import { requestLibraryCourse } from './library-link.js';
 import hiuCollectorSource from '../hiu/collector.js?raw';
+import { drlCacheFresh, drlEventDays, drlEventsOn, loadDrlEvents, pointsLabel, readDrlCache, summaryText, upcomingDrlEvents } from './drl-events.js';
 
 const previewRole = () => currentEffectiveRole();
 // Lịch riêng (lịch học/thi HIU) dành cho tài khoản Member và Mod (Admin dùng lịch chung).
@@ -79,6 +80,7 @@ export function renderLivingRoom(account = null, now = new Date()) {
           ${member ? '<div class="hiu-pending lesson-conflicts" data-lesson-conflicts hidden></div>' : ''}
           <div class="calendar-grid" data-calendar-grid></div>
           <div class="calendar-day-detail"><strong class="date-row" data-agenda-date></strong><div data-agenda></div></div>
+          <section class="drl-section" data-drl-section aria-label="Sự kiện điểm rèn luyện"><h4 class="drl-heading">Sự kiện điểm rèn luyện</h4><div class="drl-list" data-drl-list></div></section>
           ${admin ? `<form class="calendar-add" data-calendar-add><input type="date" name="date" required aria-label="Ngày"><input name="title" maxlength="120" required placeholder="Thêm sự kiện lịch chung"><button type="submit" class="primary-btn">Thêm</button></form>` : ''}
         </article>
 
@@ -116,7 +118,7 @@ const minutesOf = time => { const [h, m] = String(time || '').split(':').map(Num
 
 const STAR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/></svg>';
 
-function agendaHtml({ iso, todayIso, now, lessons, extras = [], hiddenLessons = [], events, member, admin, titles = {}, starred = {}, stars = true }) {
+function agendaHtml({ iso, todayIso, now, lessons, extras = [], hiddenLessons = [], events, member, admin, titles = {}, starred = {}, stars = true, drl = [] }) {
   const dayEvents = events.filter(item => item.date === iso);
   const eventRows = dayEvents.map(item => `<div class="agenda-event ${item.kind || 'custom'}"><span>${escapeHtml(item.title)}</span>${admin && item.id ? `<button type="button" class="agenda-remove" data-remove-event="${escapeHtml(item.id)}" aria-label="Xóa sự kiện ${escapeHtml(item.title)}">×</button>` : ''}</div>`).join('');
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
@@ -150,14 +152,59 @@ function agendaHtml({ iso, todayIso, now, lessons, extras = [], hiddenLessons = 
   }).join('');
   const empty = member ? 'Không có lịch học trong ngày này.' : 'Không có sự kiện trong ngày này.';
   const hint = member && stars && !lessons.length && !dayLessons.length ? '<p class="agenda-empty">Chưa có lịch HIU. Bấm “Cập nhật lịch HIU” để tải file timetable.json.</p>' : '';
-  return `${eventRows ? `<div class="agenda-events">${eventRows}</div>` : ''}${lessonRows || (eventRows ? '' : `<p class="agenda-empty">${empty}</p>`)}${hint}`;
+  const drlRows = drl.map(item => drlItemHtml(item, { detail: true })).join('');
+  return `${eventRows ? `<div class="agenda-events">${eventRows}</div>` : ''}${drlRows ? `<div class="drl-list">${drlRows}</div>` : ''}${lessonRows || (eventRows || drlRows ? '' : `<p class="agenda-empty">${empty}</p>`)}${hint}`;
+}
+
+// Sự kiện ĐRL (Google Sheet): ngày, tên ngắn, CLB, nhãn điểm + tiêu chí, học kì, link bài.
+const WEEKDAY_NAMES = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+const dayMonth = iso => { const date = fromIsoDate(iso); return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}`; };
+const safeLink = url => /^https?:\/\//i.test(url || '') ? url : '';
+function drlItemHtml(item, { detail = false } = {}) {
+  const tileIso = item.ongoing ? item.end : item.start;
+  const points = pointsLabel(item.points);
+  const badge = [points.text, item.criterion].filter(Boolean).join(' ');
+  const range = item.start !== item.end ? `${dayMonth(item.start)} – ${dayMonth(item.end)}` : '';
+  const link = safeLink(item.link);
+  const meta = [
+    item.club ? `<span>${escapeHtml(item.club)}</span>` : '',
+    badge ? `<span class="drl-badge${points.negative ? ' is-negative' : ''}"${points.negative ? ' title="Cảnh báo trừ điểm"' : ''}>${escapeHtml(badge)}</span>` : '',
+    item.semester ? `<span>${escapeHtml(item.semester)}</span>` : '',
+    range ? `<span>${escapeHtml(range)}</span>` : '',
+    link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Xem bài ↗</a>` : ''
+  ].join('');
+  const others = item.others?.length ? `<p class="drl-others">và ${item.others.length} trang khác chia sẻ</p>` : '';
+  const summary = detail ? `<p class="drl-summary">${escapeHtml(summaryText(item.content))}</p>` : '';
+  const tile = detail ? '' : `<div class="drl-date"><small>${item.ongoing ? 'Đến' : '&nbsp;'}</small><strong>${dayMonth(tileIso)}</strong><span>${WEEKDAY_NAMES[fromIsoDate(tileIso).getDay()]}</span></div>`;
+  return `<div class="drl-item${item.ongoing ? ' is-ongoing' : ''}${detail ? ' is-detail' : ''}">${tile}<div class="drl-body"><h4>${escapeHtml(item.title)}${item.ongoing && !detail ? ' <span class="drl-live">Đang diễn ra</span>' : ''}</h4><p class="day-lesson-meta drl-meta">${meta}</p>${summary}${others}</div></div>`;
+}
+function drlListHtml(drl, todayIso) {
+  if (!drl.fetchedAt) return `<p class="agenda-empty">${drl.error ? 'Chưa tải được sự kiện.' : 'Đang tải sự kiện…'}</p>`;
+  const items = upcomingDrlEvents(drl.items, todayIso);
+  return items.length ? items.map(item => drlItemHtml(item)).join('') : '<p class="agenda-empty">Chưa có sự kiện điểm rèn luyện sắp tới.</p>';
+}
+
+// Tên học phần trong ô lịch: mỗi tên 1 dòng; dài quá thì co chữ dần (nhỏ nhất 5.5px).
+// Vẫn không vừa: thấy được ≥ 85% tên thì cắt bằng …, ít hơn (ô điện thoại hẹp) thì dùng tên viết tắt (VĐTL).
+const MIN_COURSE_FONT = 5.5;
+export function fitCourseNames(container) {
+  for (const span of container.querySelectorAll('.calendar-courses span')) {
+    if (span.dataset.full) span.textContent = span.dataset.full;
+    const shrink = () => {
+      span.style.fontSize = '';
+      let size = parseFloat(getComputedStyle(span).fontSize) || 9;
+      while (span.scrollWidth > span.clientWidth + 0.5 && size > MIN_COURSE_FONT) { size -= 0.5; span.style.fontSize = `${size}px`; }
+    };
+    shrink();
+    if (span.dataset.short && span.clientWidth / span.scrollWidth < 0.85) { span.dataset.full = span.textContent; span.textContent = span.dataset.short; shrink(); }
+  }
 }
 
 const KIND_LABELS = { theory: 'Lý thuyết', practical: 'Thực hành', online: 'Trực tuyến', exam: 'Thi', cancelled: 'Tạm ngưng', custom: 'Học thêm' };
 const SESSION_LABELS = { morning: 'sáng', afternoon: 'chiều', evening: 'tối' };
 
 // Mỗi ô ngày: số ngày ở giữa, cột chấm bên phải (trên = sáng, giữa = chiều, dưới = tối), màu theo loại buổi.
-function calendarHtml({ year, month, selectedIso, todayIso, events, lessons, member, starredDays = new Set() }) {
+function calendarHtml({ year, month, selectedIso, todayIso, events, lessons, member, starredDays = new Set(), drlDays = new Set() }) {
   const eventDays = new Set(events.map(item => item.date));
   const holidayDays = new Set(events.filter(item => item.kind === 'holiday').map(item => item.date));
   const head = WEEKDAY_HEADERS.map(label => `<span class="calendar-weekday">${label}</span>`).join('');
@@ -165,14 +212,15 @@ function calendarHtml({ year, month, selectedIso, todayIso, events, lessons, mem
     const classes = ['calendar-day', cell.inMonth ? '' : 'is-outside', cell.iso === todayIso ? 'is-today' : '', cell.iso === selectedIso ? 'is-selected' : '', holidayDays.has(cell.iso) ? 'is-holiday' : '', starredDays.has(cell.iso) ? 'is-starred' : ''].filter(Boolean).join(' ');
     const marks = member ? daySessionMarks(lessons, cell.iso) : null;
     const dots = marks ? `<span class="session-dots">${['morning', 'afternoon', 'evening'].map(session => `<i class="session-dot ${marks[session] || 'none'}"${marks[session] ? ` title="Buổi ${SESSION_LABELS[session]}: ${KIND_LABELS[marks[session]]}"` : ''}></i>`).join('')}</span>` : '';
-    // Tên học phần rút gọn dưới số ngày (tối đa 2 dòng; điện thoại chỉ 1 dòng); số ngày nhích lên cho đều hàng.
+    // Tên học phần đầy đủ ngay dưới cột chấm, căn giữa, mỗi học phần 1 dòng (tối đa 2 học phần).
     const courses = member ? dayCourseNames(lessons, cell.iso) : [];
-    const courseHtml = courses.length ? `<span class="calendar-courses" title="${escapeHtml(courses.map(entry => entry.full).join(', '))}">${courses.slice(0, 2).map(entry => `<span>${escapeHtml(entry.short)}</span>`).join('')}</span>` : '';
-    const label = [cell.iso, ...courses.map(entry => entry.full), ...(marks ? Object.entries(marks).filter(([, kind]) => kind).map(([session, kind]) => `buổi ${SESSION_LABELS[session]} ${KIND_LABELS[kind]}`) : []), eventDays.has(cell.iso) ? 'có sự kiện' : ''].filter(Boolean).join(', ');
+    const drlDay = drlDays.has(cell.iso);
+    const courseHtml = drlDay ? '<span class="calendar-courses calendar-drl"><span>Sự kiện</span></span>' : courses.length ? `<span class="calendar-courses" title="${escapeHtml(courses.map(entry => entry.full).join(', '))}">${courses.slice(0, 2).map(entry => `<span data-short="${escapeHtml(entry.short)}">${escapeHtml(entry.name)}</span>`).join('')}</span>` : '';
+    const label = [cell.iso, ...courses.map(entry => entry.full), ...(marks ? Object.entries(marks).filter(([, kind]) => kind).map(([session, kind]) => `buổi ${SESSION_LABELS[session]} ${KIND_LABELS[kind]}`) : []), eventDays.has(cell.iso) || drlDay ? 'có sự kiện' : ''].filter(Boolean).join(', ');
     return `<button type="button" class="${classes}" data-calendar-day="${cell.iso}" aria-label="${escapeHtml(label)}"${cell.iso === selectedIso ? ' aria-pressed="true"' : ''}><span class="calendar-day-number">${cell.day}${eventDays.has(cell.iso) ? '<i class="event-mark"></i>' : ''}</span>${courseHtml}${dots}</button>`;
   }).join('');
   const legend = member ? `<div class="calendar-legend">${Object.entries(KIND_LABELS).map(([kind, text]) => `<span><i class="session-dot ${kind}"></i>${text}</span>`).join('')}</div>` : '';
-  return `<div class="calendar-head">${head}</div><div class="calendar-days${member ? ' with-courses' : ''}">${cells}</div>${legend}`;
+  return `<div class="calendar-head">${head}</div><div class="calendar-days${member || drlDays.size ? ' with-courses' : ''}">${cells}</div>${legend}`;
 }
 
 // Deadline = buổi thi + buổi có sao; nút cờ lê để sửa tên, thông báo hoặc xoá khỏi danh sách.
@@ -277,7 +325,7 @@ export function mountLivingRoom(root, account = null) {
 
   const now = new Date();
   const todayIso = toIsoDate(now);
-  const view = { selectedIso: todayIso, year: now.getFullYear(), month: now.getMonth(), lessons: [], custom: [], deadlineEdits: {}, lessonEdits: {}, scannedAt: '', customEvents: [], personalTitles: {}, publicPlans: {}, starred: {} };
+  const view = { selectedIso: todayIso, year: now.getFullYear(), month: now.getMonth(), lessons: [], custom: [], deadlineEdits: {}, lessonEdits: {}, scannedAt: '', customEvents: [], personalTitles: {}, publicPlans: {}, starred: {}, drl: { items: [], fetchedAt: '', error: '' } };
   // Tên bài: tên riêng Member đã gõ, nếu chưa có thì lấy tên Admin đã đăng.
   const lessonTitles = () => {
     const titles = {};
@@ -319,12 +367,21 @@ export function mountLivingRoom(root, account = null) {
     const hasLessons = showPersonal;
     // "Cập nhật vào lúc …" khi có nút Cập nhật; nơi khác ghi "TKB quét lúc …".
     const scan = root.querySelector('[data-last-scan]');
-    const scanText = scanAgoText(view.scannedAt, new Date());
-    if (scan) scan.textContent = scanText ? `${showPersonal ? 'vào lúc' : 'TKB quét lúc'} ${scanText}` : '';
+    // Tab Sự kiện: giờ tải sheet sự kiện ĐRL gần nhất.
+    const scanText = scanAgoText(showPersonal ? view.scannedAt : view.drl.fetchedAt, new Date());
+    if (scan) {
+      scan.textContent = showPersonal ? (scanText ? `vào lúc ${scanText}` : '') : scanText ? `Sự kiện cập nhật lúc ${scanText}` : view.drl.error ? 'Chưa tải được sự kiện' : '';
+      scan.title = showPersonal ? 'Lần quét thời khoá biểu HIU gần nhất' : 'Lần tải danh sách sự kiện gần nhất';
+    }
+    const drlSection = root.querySelector('[data-drl-section]');
+    drlSection.hidden = showPersonal;
+    if (!showPersonal) root.querySelector('[data-drl-list]').innerHTML = drlListHtml(view.drl, todayIso);
     root.querySelector('[data-agenda-date]').innerHTML = dateRow(fromIsoDate(view.selectedIso), view.selectedIso);
-    root.querySelector('[data-agenda]').innerHTML = agendaHtml({ iso: view.selectedIso, todayIso, now, lessons: shownLessons, extras: showPersonal ? view.custom : [], hiddenLessons: showPersonal ? allMine.filter(item => item.hidden) : [], events, member: hasLessons, admin, titles: lessonTitles(), starred: view.starred, stars: showPersonal });
+    root.querySelector('[data-agenda]').innerHTML = agendaHtml({ iso: view.selectedIso, todayIso, now, lessons: shownLessons, extras: showPersonal ? view.custom : [], hiddenLessons: showPersonal ? allMine.filter(item => item.hidden) : [], events, member: hasLessons, admin, titles: lessonTitles(), starred: view.starred, stars: showPersonal, drl: showPersonal ? [] : drlEventsOn(view.drl.items, view.selectedIso).map(item => ({ ...item, ongoing: false })) });
     root.querySelector('[data-month-label]').textContent = `${MONTH_NAMES[view.month]}, ${view.year}`;
-    root.querySelector('[data-calendar-grid]').innerHTML = calendarHtml({ year: view.year, month: view.month, selectedIso: view.selectedIso, todayIso, events, lessons: showPersonal ? [...shownLessons, ...view.custom] : shownLessons, member: hasLessons, starredDays: showPersonal ? starredDays(myLessons) : new Set() });
+    const grid = root.querySelector('[data-calendar-grid]');
+    grid.innerHTML = calendarHtml({ year: view.year, month: view.month, selectedIso: view.selectedIso, todayIso, events, lessons: showPersonal ? [...shownLessons, ...view.custom] : shownLessons, member: hasLessons, starredDays: showPersonal ? starredDays(myLessons) : new Set(), drlDays: showPersonal ? new Set() : drlEventDays(view.drl.items) });
+    fitCourseNames(grid);
     // Deadline là của riêng tài khoản Member, xem ở tab nào cũng thấy.
     root.querySelector('[data-deadlines]').innerHTML = deadlinesHtml({ member, lessons: [...myLessons, ...view.custom], todayIso, starred: view.starred, edits: view.deadlineEdits });
     if (addForm && !addForm.elements.date.value) addForm.elements.date.value = view.selectedIso;
@@ -370,6 +427,7 @@ export function mountLivingRoom(root, account = null) {
   };
 
   let lastDayClick = { iso: '', at: 0 };
+  let unmounted = false;
   // Bảng sửa (nội dung tự thêm / deadline): dùng chung khung hộp thoại.
   let editor = null;
   const closeEditor = () => { editor?.remove(); editor = null; document.body.classList.remove('modal-open'); };
@@ -534,6 +592,16 @@ export function mountLivingRoom(root, account = null) {
   window.addEventListener(PROGRESS_EVENT, onProgress);
   drawPending();
 
+  // Sự kiện ĐRL: dùng bản lưu trong máy, quá 30 phút thì tải lại sheet.
+  const drlCache = readDrlCache();
+  if (drlCache) view.drl = { items: drlCache.items, fetchedAt: drlCache.fetchedAt, error: '' };
+  if (!drlCacheFresh(drlCache)) loadDrlEvents({ force: true })
+    .then(data => { if (!unmounted) { view.drl = { items: data.items, fetchedAt: data.fetchedAt, error: '' }; draw(); } })
+    .catch(() => { if (!unmounted) { view.drl = { ...view.drl, error: 'Chưa tải được sự kiện' }; draw(); } });
+
+  let fitTimer = 0;
+  const onResize = () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => fitCourseNames(root.querySelector('[data-calendar-grid]')), 120); };
+  window.addEventListener('resize', onResize);
   draw();
   const stopEvents = subscribeCommonEvents(events => { view.customEvents = events; draw(); }, () => {});
   const stopTimetable = member ? subscribePersonalTimetable(account.uid, data => {
@@ -550,10 +618,10 @@ export function mountLivingRoom(root, account = null) {
   const stopStarred = member ? subscribeStarredLessons(account.uid, keys => { view.starred = keys; draw(); }, () => {}) : () => {};
   const stopPlans = subscribePublicPlans(plans => { view.publicPlans = plans; draw(); }, () => {});
   // Admin: giờ quét lấy từ lịch HIU của tài khoản Member thử nghiệm.
-  let stopMemberScan = () => {}; let unmounted = false;
+  let stopMemberScan = () => {};
   if (admin) findAdminMemberUid(account.uid, testAccountName(account, 'member')).then(uid => {
     if (!uid || unmounted) return;
     stopMemberScan = subscribePersonalTimetable(uid, data => { view.scannedAt = data?.scrapedAt || data?.updatedAt?.toDate?.() || ''; draw(); }, () => {});
   }).catch(() => {});
-  return () => { stopEvents(); stopTimetable(); stopTitles(); stopStarred(); stopPlans(); stopCustom(); stopDeadlineEdits(); stopLessonEdits(); stopNotes(); unmounted = true; stopMemberScan(); closeDialog(); closeEditor(); window.removeEventListener(PENDING_EVENT, drawPending); window.removeEventListener(PROGRESS_EVENT, onProgress); };
+  return () => { stopEvents(); stopTimetable(); stopTitles(); stopStarred(); stopPlans(); stopCustom(); stopDeadlineEdits(); stopLessonEdits(); stopNotes(); unmounted = true; stopMemberScan(); closeDialog(); closeEditor(); window.removeEventListener(PENDING_EVENT, drawPending); window.removeEventListener(PROGRESS_EVENT, onProgress); window.removeEventListener('resize', onResize); clearTimeout(fitTimer); };
 }

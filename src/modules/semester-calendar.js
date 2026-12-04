@@ -1,35 +1,45 @@
 // Học kỳ theo ngày: học kỳ nào đang diễn ra, tuần thứ mấy, và trạng thái Đã xong / Đang học / Sắp tới.
-import { SEMESTER_STARTS } from '../data/semester-calendar.js';
+import { SEMESTER_DATES } from '../data/semester-calendar.js';
 
 const DAY = 86_400_000;
 const toDate = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); };
 const mondayOf = iso => { const t = toDate(iso); const weekday = (new Date(t).getUTCDay() + 6) % 7; return t - weekday * DAY; };
-const ordered = (starts = SEMESTER_STARTS) => Object.entries(starts).sort((a, b) => a[1].localeCompare(b[1]));
+const ordered = (dates = SEMESTER_DATES) => Object.entries(dates).sort((a, b) => a[1].start.localeCompare(b[1].start));
 const numberOf = id => Number(String(id).match(/(\d+)$/)?.[1]) || 0;
 
-// Học kỳ chứa ngày iso (học kỳ có ngày bắt đầu gần nhất ≤ iso). Tuần 1 = tuần (thứ 2–CN) chứa ngày bắt đầu.
-export function semesterOn(iso, starts = SEMESTER_STARTS) {
-  const found = ordered(starts).filter(([, start]) => start <= iso).at(-1);
+// Học kỳ chứa ngày iso: học kỳ đầu tiên chưa kết thúc. Ngày nghỉ giữa hai học kỳ thuộc học kỳ kế tiếp;
+// trước học kỳ đầu (trước from/start) thì chưa có học kỳ. Tuần 1 = tuần (thứ 2–CN) chứa ngày bắt đầu chính thức.
+export function semesterOn(iso, dates = SEMESTER_DATES) {
+  const list = ordered(dates);
+  if (!list.length || iso < (list[0][1].from || list[0][1].start)) return null;
+  const found = list.find(([, item]) => !item.end || iso <= item.end);
   if (!found) return null;
-  const [id, start] = found;
-  return { id, number: numberOf(id), start, week: Math.floor((mondayOf(iso) - mondayOf(start)) / (7 * DAY)) + 1 };
+  const [id, { start, end = null, estimated = false }] = found;
+  return { id, number: numberOf(id), start, end, estimated, week: Math.floor((mondayOf(iso) - mondayOf(start)) / (7 * DAY)) + 1 };
 }
 
-export function semesterStatus(id, iso, fallback = 'upcoming', starts = SEMESTER_STARTS) {
-  const list = ordered(starts);
-  const index = list.findIndex(([key]) => key === id);
-  if (index < 0) {
+export function semesterStatus(id, iso, fallback = 'upcoming', dates = SEMESTER_DATES) {
+  const item = dates[id];
+  if (!item) {
     // Học kỳ chưa có ngày: sau học kỳ đang học thì là Sắp tới.
-    const current = semesterOn(iso, starts);
+    const current = semesterOn(iso, dates);
     return current && numberOf(id) > current.number ? 'upcoming' : fallback;
   }
-  if (iso < list[index][1]) return 'upcoming';
-  const next = list[index + 1];
-  return next && iso >= next[1] ? 'done' : 'current';
+  if (iso < item.start) return 'upcoming';
+  return item.end && iso > item.end ? 'done' : 'current';
+}
+
+// "15/09/2025 – 13/12/2025", "25/08/2026 – 03/12/2026 (dự kiến)", "Từ 04/12/2026 (dự kiến)"; chưa có ngày → ''.
+const vnDate = iso => iso.split('-').reverse().join('/');
+export function semesterDateText(id, dates = SEMESTER_DATES) {
+  const item = dates[id];
+  if (!item) return '';
+  const range = item.end ? `${vnDate(item.start)} – ${vnDate(item.end)}` : `Từ ${vnDate(item.start)}`;
+  return item.estimated ? `${range} (dự kiến)` : range;
 }
 
 // Gắn trạng thái theo ngày cho danh sách học kỳ (trả về bản sao).
-export const withDatedStatus = (semesters, iso, starts = SEMESTER_STARTS) => (semesters || []).map(semester => ({ ...semester, status: semesterStatus(semester.id, iso, semester.status, starts) }));
+export const withDatedStatus = (semesters, iso, dates = SEMESTER_DATES) => (semesters || []).map(semester => ({ ...semester, status: semesterStatus(semester.id, iso, semester.status, dates) }));
 
 // Số tuần trong năm theo POSIX %W: tuần bắt đầu thứ Hai, tuần 1 bắt đầu từ thứ Hai đầu tiên của năm,
 // các ngày trước đó là tuần 0. Ví dụ 05/01/2026 → tuần 1, 14/10/2026 → tuần 41.

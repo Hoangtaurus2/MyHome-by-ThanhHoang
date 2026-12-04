@@ -165,8 +165,10 @@ export function daySessionMarks(lessons, iso) {
 // tên dài lấy chữ đầu mỗi từ, bỏ dấu thanh ("Vận động trị liệu" → "VĐTL", "Chẩn đoán hình ảnh" → "CĐHA", "Thực tập lâm sàng 1" → "TTLS1").
 const SHORT_NAME_MAX = 10;
 const SKIP_WORDS = new Set(['và', 'của', 'cho', 'trong']);
+// Tên học phần gọn: bỏ tiền tố LT-/TH- và dấu * cuối.
+export const cleanCourseName = subject => String(subject || '').replace(/\s*\*+\s*$/, '').replace(/^(LT|TH)\s*-\s*/i, '').trim();
 export function shortCourseName(subject) {
-  const name = String(subject || '').replace(/\s*\*+\s*$/, '').replace(/^(LT|TH)\s*-\s*/i, '').trim();
+  const name = cleanCourseName(subject);
   if (name.length <= SHORT_NAME_MAX) return name;
   return name.split(/[\s\-–—/,.()]+/).filter(word => word && !SKIP_WORDS.has(word.toLowerCase()))
     .map(word => /^(\d+|[IVX]+)$/.test(word) ? word : word[0].normalize('NFD')[0].toUpperCase()).join('');
@@ -177,7 +179,7 @@ export function dayCourseNames(lessons, iso) {
   const names = [];
   const day = (lessons || []).filter(item => item.date === iso && !item.cancelled && item.subject)
     .sort((a, b) => String(a.start).localeCompare(String(b.start)));
-  for (const item of day) if (!names.some(entry => entry.full === item.subject)) names.push({ full: item.subject, short: shortCourseName(item.subject) });
+  for (const item of day) if (!names.some(entry => entry.full === item.subject)) names.push({ full: item.subject, name: cleanCourseName(item.subject), short: shortCourseName(item.subject) });
   return names;
 }
 

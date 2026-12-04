@@ -5,11 +5,16 @@ export const CHANGELOG = [
   {
     version: '0.6.25',
     date: '2026-12-04',
-    title: 'Lịch học: tên học phần trong ô ngày',
-    status: 'local',
+    title: 'Sự kiện điểm rèn luyện, tên học phần trong ô lịch',
+    status: 'production',
     changes: {
+      added: [
+        'Phòng khách, tab Sự kiện: hiện sự kiện có điểm rèn luyện (ĐRL) lấy từ bảng tổng hợp bài đăng của các CLB. Dưới lịch là danh sách sự kiện đang diễn ra và sắp diễn ra: ngày, tên sự kiện, CLB, điểm + tiêu chí (vd +3 TC3; điểm trừ như -5 tô đỏ), học kì và link mở bài Facebook. Nhiều trang chia sẻ cùng một sự kiện thì gom thành một mục. Ngày có sự kiện ghi chữ nhỏ "Sự kiện" dưới số ngày, bấm vào xem tóm tắt nội dung. Dòng giờ quét đổi thành "Sự kiện cập nhật lúc …". Mọi tài khoản đều xem được.'
+      ],
       improved: [
-        'Lịch học (Phòng khách): dưới số ngày hiện tên học phần của ngày đó. Tên dài được viết tắt theo chữ đầu (Vận động trị liệu → VĐTL, Chẩn đoán hình ảnh → CĐHA), tên ngắn giữ nguyên (Sinh lý, Anh văn II). Máy tính hiện tối đa 2 học phần mỗi ngày, điện thoại hiện 1; bấm vào ngày để xem tên đầy đủ.'
+        'Lịch học (Phòng khách): tên học phần trong ô ngày nay nằm ngay dưới các chấm sáng/chiều/tối, căn giữa, hiện tên đầy đủ (vd Vận động trị liệu), mỗi học phần 1 dòng (ngày 2 môn hiện 2 dòng, cả trên điện thoại). Tên dài thì chữ tự nhỏ lại cho vừa ô; ô hẹp quá (điện thoại) thì dùng tên viết tắt (VĐTL), rê chuột hoặc bấm ngày để xem tên đầy đủ; chấm buổi học giữ như cũ (sáng trên, chiều ngang số ngày, tối dưới), không đè lên chữ.',
+        'Lịch học (Phòng khách): dưới số ngày hiện tên học phần của ngày đó. Tên dài được viết tắt theo chữ đầu (Vận động trị liệu → VĐTL, Chẩn đoán hình ảnh → CĐHA), tên ngắn giữ nguyên (Sinh lý, Anh văn II). Máy tính hiện tối đa 2 học phần mỗi ngày, điện thoại hiện 1; bấm vào ngày để xem tên đầy đủ.',
+        'Học kỳ theo lịch chính thức của HIU (3 học kỳ mỗi năm): HK1 15/09/2025 – 13/12/2025, HK2 22/12/2025 – 04/04/2026, HK3 13/04/2026 – 25/07/2026, HK4 25/08/2026 – 03/12/2026 (dự kiến), HK5 từ 04/12/2026 (dự kiến). Ngày nghỉ giữa hai học kỳ tính cho học kỳ kế tiếp. Thư viện: danh sách học kỳ hiện ngày bắt đầu – kết thúc; rê chuột vào tên học kỳ cũng thấy ngày.'
       ]
     }
   },
