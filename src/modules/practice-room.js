@@ -5,7 +5,7 @@ import { MAX_LEVEL, secondsFor, STREAK_TO_MOVE, isCorrect, levelTitle, makeQuest
 
 // 5 mục (anh dặn 2026-12-04): Tổng hợp (ra lẫn 4 phép, luôn mở mục này trước) và từng phép riêng.
 // Mỗi mục nhớ cấp riêng trên máy.
-const MODES = { all: 'Tổng hợp', add: 'Cộng', sub: 'Trừ', mul: 'Nhân', div: 'Chia' };
+const MODES = { all: 'Tính nhẩm', add: 'Cộng', sub: 'Trừ', mul: 'Nhân', div: 'Chia' };
 const DEFAULT_MODE = 'all';
 const levelKey = mode => `myhome-practice-level-${mode}`;
 const savedLevel = mode => {
@@ -16,7 +16,7 @@ const savedLevel = mode => {
 const dots = (right, wrong) => Array.from({ length: STREAK_TO_MOVE }, (_, i) =>
   `<i class="${i < right ? 'is-right' : i < wrong ? 'is-wrong' : ''}"></i>`).join('');
 
-// Khối chọn 2 tầng (anh dặn 2026-12-04): trên là Tổng hợp, dưới là 4 nút icon + − × ÷.
+// Khối chọn 2 tầng (anh dặn 2026-12-04): trên là nút Tính nhẩm (tổng hợp 4 phép), dưới là 4 nút icon + − × ÷.
 const OP_ICONS = { add: 'plus', sub: 'minus', mul: 'times', div: 'divide' };
 const modeButton = (mode, current, content) => `<button type="button" data-practice-mode="${mode}" class="${mode === current ? 'is-current' : ''}" aria-pressed="${mode === current}" aria-label="${MODES[mode]}" title="${MODES[mode]}">${content}</button>`;
 const modeTabs = current => `${modeButton('all', current, MODES.all)}<div class="practice-mode-ops">${Object.entries(OP_ICONS).map(([mode, name]) => modeButton(mode, current, icon(name, 18))).join('')}</div>`;
@@ -28,7 +28,6 @@ export function renderPracticeRoom() {
     <h1 id="practice-title" class="sr-only">Phòng tập</h1>
     <div class="panel practice-card">
       <div class="practice-head">
-        <span class="panel-kicker">${icon('dumbbell', 15)} Tính nhẩm</span>
         <div class="practice-modes" role="group" aria-label="Chọn phép tính">${modeTabs(mode)}</div>
       </div>
       <div class="practice-top">
