@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.25',
+    date: '2026-12-04',
+    title: 'Lịch học: tên học phần trong ô ngày',
+    status: 'local',
+    changes: {
+      improved: [
+        'Lịch học (Phòng khách): dưới số ngày hiện tên học phần của ngày đó. Tên dài được viết tắt theo chữ đầu (Vận động trị liệu → VĐTL, Chẩn đoán hình ảnh → CĐHA), tên ngắn giữ nguyên (Sinh lý, Anh văn II). Máy tính hiện tối đa 2 học phần mỗi ngày, điện thoại hiện 1; bấm vào ngày để xem tên đầy đủ.'
+      ]
+    }
+  },
+  {
     version: '0.6.24',
     date: '2026-12-04',
     title: 'Học kỳ 5: thêm Năng lực số, ngày học',

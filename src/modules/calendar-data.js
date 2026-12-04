@@ -161,6 +161,26 @@ export function daySessionMarks(lessons, iso) {
   return marks;
 }
 
+// Tên học phần rút gọn cho ô lịch: tên ngắn giữ nguyên ("Sinh lý", "Anh văn II"),
+// tên dài lấy chữ đầu mỗi từ, bỏ dấu thanh ("Vận động trị liệu" → "VĐTL", "Chẩn đoán hình ảnh" → "CĐHA", "Thực tập lâm sàng 1" → "TTLS1").
+const SHORT_NAME_MAX = 10;
+const SKIP_WORDS = new Set(['và', 'của', 'cho', 'trong']);
+export function shortCourseName(subject) {
+  const name = String(subject || '').replace(/\s*\*+\s*$/, '').replace(/^(LT|TH)\s*-\s*/i, '').trim();
+  if (name.length <= SHORT_NAME_MAX) return name;
+  return name.split(/[\s\-–—/,.()]+/).filter(word => word && !SKIP_WORDS.has(word.toLowerCase()))
+    .map(word => /^(\d+|[IVX]+)$/.test(word) ? word : word[0].normalize('NFD')[0].toUpperCase()).join('');
+}
+
+// Tên rút gọn các học phần trong một ngày (theo giờ học, không lặp, bỏ buổi tạm ngưng).
+export function dayCourseNames(lessons, iso) {
+  const names = [];
+  const day = (lessons || []).filter(item => item.date === iso && !item.cancelled && item.subject)
+    .sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  for (const item of day) if (!names.some(entry => entry.full === item.subject)) names.push({ full: item.subject, short: shortCourseName(item.subject) });
+  return names;
+}
+
 export const LESSON_TYPE_LABELS = { theory: 'Lý thuyết', practical: 'Thực hành', online: 'Trực tuyến', exam: 'Thi', extra: 'Học thêm', makeup: 'Tăng tiết', event: 'Sự kiện' };
 
 // Deadline: buổi thi + buổi học đã đánh dấu sao, từ hôm nay trở đi; edits[key] = { title, note, hidden } do tài khoản tự sửa.

@@ -184,3 +184,25 @@ const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
 assert.doesNotMatch(css, /\.calendar-day\.is-selected \{[^}]*background: var\(--ink\)/, 'ô chọn không còn nền đen');
 for (const kind of ['theory', 'practical', 'online', 'exam', 'cancelled']) assert.match(css, new RegExp(`\\.session-dot\\.${kind} \\{`));
 console.log('PASS calendar session dots');
+
+// Tên học phần rút gọn trong ô lịch
+{
+  const { shortCourseName, dayCourseNames } = await import('../src/modules/calendar-data.js');
+  assert.equal(shortCourseName('Sinh lý'), 'Sinh lý');
+  assert.equal(shortCourseName('Anh văn II'), 'Anh văn II');
+  assert.equal(shortCourseName('Vận động trị liệu'), 'VĐTL');
+  assert.equal(shortCourseName('Chẩn đoán hình ảnh'), 'CĐHA');
+  assert.equal(shortCourseName('Thực tập lâm sàng 1'), 'TTLS1');
+  assert.equal(shortCourseName('Bệnh lý và Vật lý trị liệu hệ cơ – xương 1'), 'BLVLTLHCX1');
+  assert.equal(shortCourseName('Giáo dục thể chất *'), 'GDTC');
+  assert.equal(shortCourseName('LT-Giáo dục quốc phòng-An ninh *'), 'GDQPAN');
+  const day = [
+    { date: '2026-12-14', start: '13:00', subject: 'Lượng giá chức năng' },
+    { date: '2026-12-14', start: '07:00', subject: 'Vận động trị liệu' },
+    { date: '2026-12-14', start: '09:00', subject: 'Vận động trị liệu' },
+    { date: '2026-12-14', start: '15:00', subject: 'Sinh lý', cancelled: true },
+    { date: '2026-12-15', start: '07:00', subject: 'Hóa sinh' }
+  ];
+  assert.deepEqual(dayCourseNames(day, '2026-12-14').map(item => item.short), ['VĐTL', 'LGCN'], 'theo giờ, không lặp, bỏ buổi tạm ngưng');
+  assert.deepEqual(dayCourseNames(day, '2026-12-16'), []);
+}

@@ -16,6 +16,7 @@ import {
   eventsOn,
   fromIsoDate,
   daySessionMarks,
+  dayCourseNames,
   hiuScanEnd,
   hiuScanStart,
   lessonKind,
@@ -164,11 +165,14 @@ function calendarHtml({ year, month, selectedIso, todayIso, events, lessons, mem
     const classes = ['calendar-day', cell.inMonth ? '' : 'is-outside', cell.iso === todayIso ? 'is-today' : '', cell.iso === selectedIso ? 'is-selected' : '', holidayDays.has(cell.iso) ? 'is-holiday' : '', starredDays.has(cell.iso) ? 'is-starred' : ''].filter(Boolean).join(' ');
     const marks = member ? daySessionMarks(lessons, cell.iso) : null;
     const dots = marks ? `<span class="session-dots">${['morning', 'afternoon', 'evening'].map(session => `<i class="session-dot ${marks[session] || 'none'}"${marks[session] ? ` title="Buổi ${SESSION_LABELS[session]}: ${KIND_LABELS[marks[session]]}"` : ''}></i>`).join('')}</span>` : '';
-    const label = [cell.iso, ...(marks ? Object.entries(marks).filter(([, kind]) => kind).map(([session, kind]) => `buổi ${SESSION_LABELS[session]} ${KIND_LABELS[kind]}`) : []), eventDays.has(cell.iso) ? 'có sự kiện' : ''].filter(Boolean).join(', ');
-    return `<button type="button" class="${classes}" data-calendar-day="${cell.iso}" aria-label="${escapeHtml(label)}"${cell.iso === selectedIso ? ' aria-pressed="true"' : ''}><span class="calendar-day-number">${cell.day}${eventDays.has(cell.iso) ? '<i class="event-mark"></i>' : ''}</span>${dots}</button>`;
+    // Tên học phần rút gọn dưới số ngày (tối đa 2 dòng; điện thoại chỉ 1 dòng); số ngày nhích lên cho đều hàng.
+    const courses = member ? dayCourseNames(lessons, cell.iso) : [];
+    const courseHtml = courses.length ? `<span class="calendar-courses" title="${escapeHtml(courses.map(entry => entry.full).join(', '))}">${courses.slice(0, 2).map(entry => `<span>${escapeHtml(entry.short)}</span>`).join('')}</span>` : '';
+    const label = [cell.iso, ...courses.map(entry => entry.full), ...(marks ? Object.entries(marks).filter(([, kind]) => kind).map(([session, kind]) => `buổi ${SESSION_LABELS[session]} ${KIND_LABELS[kind]}`) : []), eventDays.has(cell.iso) ? 'có sự kiện' : ''].filter(Boolean).join(', ');
+    return `<button type="button" class="${classes}" data-calendar-day="${cell.iso}" aria-label="${escapeHtml(label)}"${cell.iso === selectedIso ? ' aria-pressed="true"' : ''}><span class="calendar-day-number">${cell.day}${eventDays.has(cell.iso) ? '<i class="event-mark"></i>' : ''}</span>${courseHtml}${dots}</button>`;
   }).join('');
   const legend = member ? `<div class="calendar-legend">${Object.entries(KIND_LABELS).map(([kind, text]) => `<span><i class="session-dot ${kind}"></i>${text}</span>`).join('')}</div>` : '';
-  return `<div class="calendar-head">${head}</div><div class="calendar-days">${cells}</div>${legend}`;
+  return `<div class="calendar-head">${head}</div><div class="calendar-days${member ? ' with-courses' : ''}">${cells}</div>${legend}`;
 }
 
 // Deadline = buổi thi + buổi có sao; nút cờ lê để sửa tên, thông báo hoặc xoá khỏi danh sách.
