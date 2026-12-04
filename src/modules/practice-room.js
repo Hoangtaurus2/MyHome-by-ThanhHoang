@@ -1,17 +1,11 @@
 // Phòng tập: giao diện game tính nhẩm. Luật sinh đề / chấm / lên xuống cấp ở practice-math.js.
-// Không đọc ghi database; cấp đang tập nhớ trong máy (localStorage) để lần sau tập tiếp.
+// Không đọc ghi database, không lưu gì: mỗi lần bấm Sẵn sàng là bắt đầu lại từ Lv 0 (anh dặn 2026-12-04).
 import { icon } from '../components/icons.js';
 import { MAX_LEVEL, secondsFor, STREAK_TO_MOVE, isCorrect, levelTitle, makeQuestion, nextProgress, questionText } from './practice-math.js';
 
 // 5 mục (anh dặn 2026-12-04): Tổng hợp (ra lẫn 4 phép, luôn mở mục này trước) và từng phép riêng.
-// Mỗi mục nhớ cấp riêng trên máy.
 const MODES = { all: 'Tính nhẩm', add: 'Cộng', sub: 'Trừ', mul: 'Nhân', div: 'Chia' };
 const DEFAULT_MODE = 'all';
-const levelKey = mode => `myhome-practice-level-${mode}`;
-const savedLevel = mode => {
-  const value = Number(localStorage.getItem(levelKey(mode)));
-  return Number.isInteger(value) && value >= 0 && value <= MAX_LEVEL ? value : 0;
-};
 
 const dots = (right, wrong) => Array.from({ length: STREAK_TO_MOVE }, (_, i) =>
   `<i class="${i < right ? 'is-right' : i < wrong ? 'is-wrong' : ''}"></i>`).join('');
@@ -39,7 +33,7 @@ const modeTabs = current => `<div class="practice-modes" role="group" aria-label
 
 export function renderPracticeRoom() {
   const mode = DEFAULT_MODE;
-  const level = savedLevel(mode);
+  const level = 0;
   return `<section class="page practice-room" aria-labelledby="practice-title">
     <h1 id="practice-title" class="sr-only">Phòng tập</h1>
     <div class="panel practice-card">
@@ -82,7 +76,7 @@ export function mountPracticeRoom(root) {
   const COUNTDOWN = 5; // bấm Sẵn sàng thì đếm ngược 5 giây rồi mới ra câu đầu
   let countdown = 0;
   let mode = DEFAULT_MODE;
-  let progress = { level: savedLevel(mode), right: 0, wrong: 0 };
+  let progress = { level: 0, right: 0, wrong: 0 };
   let question = null;
   let running = false;
   let answering = false;
@@ -126,7 +120,6 @@ export function mountPracticeRoom(root) {
     // Không khoá ô nhập giữa các câu: khoá thì điện thoại sẽ đóng bàn phím. Câu trả lời lúc chờ bị bỏ qua (answering = false).
     tally[ok ? 'right' : 'wrong'] += 1;
     progress = nextProgress(progress, ok);
-    localStorage.setItem(levelKey(mode), String(progress.level));
     const moved = progress.moved > 0 ? ` · Lên Lv ${progress.level}!` : progress.moved < 0 ? ` · Xuống Lv ${progress.level}` : '';
     els.feedback.textContent = ok ? `Đúng${moved}` : `${timedOut ? 'Hết giờ' : 'Sai'}, ${questionText(question)} = ${question.answer}${moved}`;
     els.feedback.className = `practice-feedback ${ok ? 'is-right' : 'is-wrong'}`;
@@ -150,6 +143,8 @@ export function mountPracticeRoom(root) {
   // Bấm Sẵn sàng: hiện ô nhập ngay (để điện thoại mở bàn phím trong lúc bấm), đếm ngược rồi ra câu đầu.
   const start = () => {
     running = true; tally = { right: 0, wrong: 0 }; question = null;
+    progress = { level: 0, right: 0, wrong: 0 };
+    paintLevel();
     els.ready.hidden = true;
     root.querySelector('.practice-head').hidden = true; // đang chơi thì ẩn khối chọn bài (anh dặn)
     els.stopButton.hidden = false;
@@ -177,7 +172,7 @@ export function mountPracticeRoom(root) {
     $('game').hidden = isTopic(mode);
     $('anatomy').hidden = !isTopic(mode);
     $('anatomy-title').textContent = TOPICS[mode] || '';
-    progress = { level: isTopic(mode) ? 0 : savedLevel(mode), right: 0, wrong: 0 };
+    progress = { level: 0, right: 0, wrong: 0 };
     question = null;
     root.querySelectorAll('[data-practice-mode]').forEach(item => {
       const current = item.dataset.practiceMode === mode;

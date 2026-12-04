@@ -15,9 +15,9 @@ export const CHANGELOG = [
         'Phòng tập, phép trừ: cùng số chữ số với phép cộng cùng cấp (vd Lv 9: 568 − 381, Lv 11: 97 − 21 − 55), không còn số bị trừ 4 chữ số. Riêng Lv 1 (11–18 trừ 1 chữ số) và Lv 6 (số dưới 200 trừ 2 chữ số, mượn 2 lần) số bị trừ dài hơn một chữ số để có mượn.',
         'Phòng tập, cộng trừ: Lv 7 và Lv 9 bắt buộc nhớ/mượn đúng 1 lần (trước có câu không nhớ nên dễ hơn cấp dưới). Lv 11–12 (3 số) được 15 giây mỗi câu.',
         'Phòng tập: mục Nhân thành Nhân chia, ra lẫn phép nhân và phép chia chung một cấp. Phép chia đối xứng phép nhân cùng cấp, luôn chia hết: bảng chia (42 ÷ 7), chia 1 chữ số thương 2–3 chữ số (96 ÷ 8, 1416 ÷ 4), Lv 12 chia cho số 11–19 (672 ÷ 14, 15 giây).',
-        'Phòng tập có 5 mục: Tổng hợp (mặc định, ra lẫn cả 4 phép, mỗi câu theo luật của phép đó ở cùng cấp, dòng dưới Lv ghi luật câu đang ra) và Cộng, Trừ, Nhân, Chia riêng (khối chọn 2 tầng: trên nút Tính nhẩm là tổng hợp, dưới 4 nút icon + − × ÷). Mỗi mục nhớ cấp riêng.',
+        'Phòng tập có 5 mục: Tổng hợp (mặc định, ra lẫn cả 4 phép, mỗi câu theo luật của phép đó ở cùng cấp, dòng dưới Lv ghi luật câu đang ra) và Cộng, Trừ, Nhân, Chia riêng (khối chọn 2 tầng: trên nút Tính nhẩm là tổng hợp, dưới 4 nút icon + − × ÷)..',
         'Phép nhân Lv 10 (3 chữ số × 1 chữ số) bắt buộc nhớ đúng 1 lần, không còn câu dễ hơn Lv 9.',
-        'Phòng tập gọn hơn: bỏ nút Trả lời, Bắt đầu, Dừng. Bấm chữ "Sẵn sàng" thì đếm ngược 5 giây rồi ra câu; trả lời bằng Enter (máy tính) hoặc phím Gửi trên bàn phím (điện thoại). Lúc đang chơi khối chọn bài ẩn đi; bấm nút dừng ■ ở góc phải dưới (hoặc Esc, rời trang) thì dừng và hiện lại. Điểm hiện dạng phân số: trên là số câu đã trả lời, dưới là ✓ số câu đúng (xanh) và ✗ số câu sai (đỏ).'
+        'Phòng tập gọn hơn: bỏ nút Trả lời, Bắt đầu, Dừng. Bấm chữ "Sẵn sàng" thì đếm ngược 5 giây rồi ra câu; trả lời bằng Enter (máy tính) hoặc phím Gửi trên bàn phím (điện thoại). Lúc đang chơi khối chọn bài ẩn đi; bấm nút dừng ■ ở góc phải dưới (hoặc Esc, rời trang) thì dừng và hiện lại. Mỗi lần bấm Sẵn sàng là tính lại từ đầu: điểm về 0 và về Lv 0. Điểm hiện dạng phân số: trên là số câu đã trả lời, dưới là ✓ số câu đúng (xanh) và ✗ số câu sai (đỏ).'
       ]
     }
   },
