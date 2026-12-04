@@ -6,6 +6,7 @@ import { deleteField, doc, onSnapshot, runTransaction, serverTimestamp, setDoc }
 import { applyCourseOrder, markOriginalIndex, personalOrder as personalOrderLocal, setPersonalOrder, setSharedOrder, sharedOrder as sharedOrderLocal, usePersonalOrder } from './course-order.js';
 import { libraryData as bundledCurriculum } from '../data/mock-data.js';
 import { withDatedStatus } from './semester-calendar.js';
+import { findLibraryCourse, isSameLecturer } from './library-link.js';
 
 export const CURRICULUM_EVENT = 'myhome-curriculum-changed';
 export const CURRICULUM_VERSION = 1;
@@ -49,6 +50,43 @@ export async function ensureCurriculumSeeded(db, actorUid) {
     const snapshot = await transaction.get(curriculumRef(db));
     if (snapshot.exists() && isValidCurriculum(snapshot.data()?.semesters)) return false;
     transaction.set(curriculumRef(db), { semesters: clone(bundledCurriculum), version: CURRICULUM_VERSION, seededBy: actorUid || '', updatedAt: serverTimestamp() });
+    return true;
+  });
+}
+
+// Thêm giảng viên có trong lịch HIU (TKB) mà Thư viện chưa có, để học kỳ mới tự có giảng viên.
+//   Bỏ qua học kỳ Đã xong. Tên lấy theo học vị đã biết ở học phần khác (vd "ThS. Giảng Viên Diệp"), kèm SĐT/email.
+//   Trả về bản chương trình mới, hoặc null nếu không có gì để thêm.
+export function withTimetableLecturers(semesters, lessons, today = todayIso()) {
+  if (!isValidCurriculum(semesters)) return null;
+  const next = clone(semesters);
+  const dated = withDatedStatus(next, today);
+  const known = next.flatMap(semester => semester.courses.flatMap(course => course.lecturers));
+  let changed = false;
+  [...(lessons || [])].filter(item => item?.teacher && item.subject && !item.cancelled)
+    .sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`))
+    .forEach(item => {
+      const found = findLibraryCourse(dated, item.subject);
+      if (!found || found.semester.status === 'done') return;
+      const course = next.find(semester => semester.id === found.semester.id).courses.find(entry => entry.id === found.course.id);
+      if (course.lecturers.some(lecturer => isSameLecturer(lecturer.name, item.teacher))) return;
+      const same = known.find(lecturer => isSameLecturer(lecturer.name, item.teacher));
+      const used = course.lecturers.map(lecturer => Number(String(lecturer.id).match(/-gv-(\d+)$/)?.[1]) || 0);
+      const lecturer = { id: `${course.id}-gv-${Math.max(0, ...used) + 1}`, name: same?.name || String(item.teacher).trim(), phone: same?.phone || '', email: same?.email || '', documents: [] };
+      course.lecturers.push(lecturer);
+      known.push(lecturer);
+      changed = true;
+    });
+  return changed ? next : null;
+}
+
+// Chỉ Admin: ghi giảng viên mới từ lịch HIU lên database (đọc bản mới nhất rồi mới thêm, không ghi đè).
+export async function saveTimetableLecturers(db, lessons, actorUid) {
+  return runTransaction(db, async transaction => {
+    const snapshot = await transaction.get(curriculumRef(db));
+    const next = withTimetableLecturers(snapshot.data()?.semesters, lessons);
+    if (!next) return false;
+    transaction.set(curriculumRef(db), { semesters: next, updatedAt: serverTimestamp(), updatedBy: actorUid || '' }, { merge: true });
     return true;
   });
 }

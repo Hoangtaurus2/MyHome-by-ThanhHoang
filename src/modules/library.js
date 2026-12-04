@@ -1,4 +1,4 @@
-import { applyCourseOrderLocally, clearPersonalCourseOrder, libraryData, saveCourseOrder } from './curriculum-store.js';
+import { applyCourseOrderLocally, clearPersonalCourseOrder, libraryData, saveCourseOrder, saveTimetableLecturers, withTimetableLecturers } from './curriculum-store.js';
 import { canSortCourses, hasPersonalOrder, moveItem, sortsShared } from './course-order.js';
 import { db as firestoreDb } from '../firebase.js';
 import { icon } from '../components/icons.js';
@@ -684,7 +684,13 @@ export function mountLibrary(root, account) {
   const autosizeTitles = () => driveEditorRoot?.querySelectorAll('textarea[data-session-title]').forEach(autosizeTitle);
   const watchTimetable = uid => {
     if (!uid) { ready.timetable = true; refreshSessions(); return; }
-    stops.push(subscribePersonalTimetable(uid, data => { sessionView.lessons = Array.isArray(data?.lessons) ? data.lessons : []; ready.timetable = true; refreshSessions(); }, () => { ready.timetable = true; refreshSessions(); }));
+    stops.push(subscribePersonalTimetable(uid, data => {
+      sessionView.lessons = Array.isArray(data?.lessons) ? data.lessons : [];
+      ready.timetable = true;
+      refreshSessions();
+      // Admin: TKB có giảng viên mới (vd học kỳ mới) thì tự thêm vào Thư viện cho mọi người.
+      if (isRootAdmin && withTimetableLecturers(libraryData, sessionView.lessons)) saveTimetableLecturers(firestoreDb, sessionView.lessons, account.uid).catch(() => {});
+    }, () => { ready.timetable = true; refreshSessions(); }));
   };
   stops.push(subscribePublicPlans(plans => { sessionView.publicPlans = plans; refreshSessions(); }, () => {}));
   if (sessionsUid) {
