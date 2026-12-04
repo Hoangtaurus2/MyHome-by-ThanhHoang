@@ -3,11 +3,11 @@
 import { icon } from '../components/icons.js';
 import { MAX_LEVEL, secondsFor, STREAK_TO_MOVE, isCorrect, levelTitle, makeQuestion, nextProgress, questionText } from './practice-math.js';
 
-// Hai mục: Cộng trừ và Nhân chia (mỗi mục ra lẫn hai phép, chung một cấp). Mỗi mục nhớ cấp riêng; Cộng trừ giữ khoá cũ.
-const MODES = { mix: 'Cộng trừ', muldiv: 'Nhân chia' };
-const MODE_KEY = 'myhome-practice-mode';
-const levelKey = mode => mode === 'muldiv' ? 'myhome-practice-level-mul' : 'myhome-practice-level';
-const savedMode = () => ['mul', 'muldiv'].includes(localStorage.getItem(MODE_KEY)) ? 'muldiv' : 'mix';
+// 5 mục (anh dặn 2026-12-04): Tổng hợp (ra lẫn 4 phép, luôn mở mục này trước) và từng phép riêng.
+// Mỗi mục nhớ cấp riêng trên máy.
+const MODES = { all: 'Tổng hợp', add: 'Cộng', sub: 'Trừ', mul: 'Nhân', div: 'Chia' };
+const DEFAULT_MODE = 'all';
+const levelKey = mode => `myhome-practice-level-${mode}`;
 const savedLevel = mode => {
   const value = Number(localStorage.getItem(levelKey(mode)));
   return Number.isInteger(value) && value >= 0 && value <= MAX_LEVEL ? value : 0;
@@ -20,15 +20,17 @@ const modeTabs = current => Object.entries(MODES).map(([mode, label]) =>
   `<button type="button" data-practice-mode="${mode}"${mode === current ? ' class="is-current" aria-pressed="true"' : ' aria-pressed="false"'}>${label}</button>`).join('');
 
 export function renderPracticeRoom() {
-  const mode = savedMode();
+  const mode = DEFAULT_MODE;
   const level = savedLevel(mode);
   return `<section class="page practice-room" aria-labelledby="practice-title">
     <h1 id="practice-title" class="sr-only">Phòng tập</h1>
     <div class="panel practice-card">
+      <div class="practice-head">
+        <span class="panel-kicker">${icon('dumbbell', 15)} Tính nhẩm</span>
+        <div class="lesson-qa-tabs practice-modes" role="group" aria-label="Chọn phép tính">${modeTabs(mode)}</div>
+      </div>
       <div class="practice-top">
         <div>
-          <span class="panel-kicker">${icon('dumbbell', 15)} Tính nhẩm</span>
-          <div class="lesson-qa-tabs practice-modes" role="group" aria-label="Chọn phép tính">${modeTabs(mode)}</div>
           <h2 class="practice-level"><span data-practice-level>Lv ${level}</span><small>/ ${MAX_LEVEL}</small></h2>
           <p class="practice-level-title" data-practice-level-title>${levelTitle(mode, level)}</p>
         </div>
@@ -52,7 +54,7 @@ export function renderPracticeRoom() {
 export function mountPracticeRoom(root) {
   const $ = name => root.querySelector(`[data-practice-${name}]`);
   const els = { level: $('level'), title: $('level-title'), streak: $('streak'), bar: $('bar'), question: $('question'), form: $('form'), input: $('input'), feedback: $('feedback'), score: $('score'), toggle: $('toggle') };
-  let mode = savedMode();
+  let mode = DEFAULT_MODE;
   let progress = { level: savedLevel(mode), right: 0, wrong: 0 };
   let question = null;
   let running = false;
@@ -63,7 +65,7 @@ export function mountPracticeRoom(root) {
 
   const paintLevel = () => {
     els.level.textContent = `Lv ${progress.level}`;
-    els.title.textContent = levelTitle(mode, progress.level);
+    els.title.textContent = levelTitle(mode === 'all' && running && question ? question.op : mode, progress.level);
     els.streak.innerHTML = dots(progress.right, progress.wrong);
   };
   const paintScore = () => { els.score.textContent = `Đúng ${tally.right} · Sai ${tally.wrong}`; };
@@ -78,9 +80,10 @@ export function mountPracticeRoom(root) {
     question = makeQuestion(progress.level, question, { op: mode });
     answering = true;
     els.question.textContent = `${questionText(question)} = ?`;
+    if (mode === 'all') els.title.textContent = levelTitle(question.op, progress.level); // Tổng hợp: hiện luật của phép đang ra
     els.feedback.textContent = ''; els.feedback.className = 'practice-feedback';
     els.input.value = ''; els.input.disabled = false; els.input.focus();
-    const seconds = secondsFor(mode, progress.level);
+    const seconds = secondsFor(question.op, progress.level);
     restartBar(seconds);
     timer = setTimeout(() => finish(false, true), seconds * 1000);
   };
@@ -124,7 +127,6 @@ export function mountPracticeRoom(root) {
     if (button.dataset.practiceMode === mode) return;
     stop();
     mode = button.dataset.practiceMode;
-    localStorage.setItem(MODE_KEY, mode);
     progress = { level: savedLevel(mode), right: 0, wrong: 0 };
     question = null;
     root.querySelectorAll('[data-practice-mode]').forEach(item => {

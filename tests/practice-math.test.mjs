@@ -135,7 +135,7 @@ for (let level = 0; level <= MAX_LEVEL; level += 1) {
     if (tables[level]) assert.ok(a <= 9 && b <= 9);
     if (level === 6 || level === 7) assert.ok(len(b) === 2 && a >= 2 && q.answer < 100 && mulCarryCount(b, a) >= 1, `Lv ${level}: ${a}×${b}`);
     if (level === 8 || level === 9) assert.ok(len(b) === 2 && q.answer > 100);
-    if (level === 10) assert.ok(len(b) === 3 && len(a) === 1 && mulCarryCount(b, a) <= 1);
+    if (level === 10) assert.ok(len(b) === 3 && len(a) === 1 && mulCarryCount(b, a) === 1);
     if (level === 11) assert.ok(len(b) === 3 && len(a) === 1 && mulCarryCount(b, a) >= 2);
     if (level === 12) assert.ok(a >= 11 && a <= 19 && len(b) === 2);
     previous = q;
@@ -168,5 +168,19 @@ for (let level = 0; level <= MAX_LEVEL; level += 1) {
   }
   assert.deepEqual([...seen].sort(), ['div', 'mul']);
 }
+
+// Tổng hợp: ra đủ 4 phép, mỗi câu đúng luật phép đó.
+for (let level = 0; level <= MAX_LEVEL; level += 1) {
+  const seen = new Set();
+  let previous = null;
+  for (let i = 0; i < 300; i += 1) {
+    const q = makeQuestion(level, previous, { op: 'all' });
+    seen.add(q.op);
+    if (previous) assert.notEqual(q.key, previous.key);
+    previous = q;
+  }
+  assert.deepEqual([...seen].sort(), ['add', 'div', 'mul', 'sub']);
+}
+assert.equal(levelTitle('all', 3), 'Cộng, trừ, nhân, chia ra lẫn nhau');
 
 console.log('practice-math ok');

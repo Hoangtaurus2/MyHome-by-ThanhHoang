@@ -60,7 +60,7 @@ export const SUB_LEVELS = [
   { title: 'Trừ 3 số có 3 chữ số', digits: [3, 3, 3], check: () => true }
 ];
 export const SUB_TITLES = SUB_LEVELS.map(rule => rule.title);
-export const levelTitle = (op, level) => op === 'muldiv' ? `${MUL_LEVELS[level].title}\n${DIV_TITLES[level]}` : op === 'div' ? DIV_TITLES[level] : op === 'mul' ? MUL_LEVELS[level].title : op === 'sub' ? SUB_TITLES[level] : op === 'mix' ? `${LEVELS[level].title}\n${SUB_TITLES[level]}` : LEVELS[level].title;
+export const levelTitle = (op, level) => op === 'all' ? 'Cộng, trừ, nhân, chia ra lẫn nhau' : op === 'muldiv' ? `${MUL_LEVELS[level].title}\n${DIV_TITLES[level]}` : op === 'div' ? DIV_TITLES[level] : op === 'mul' ? MUL_LEVELS[level].title : op === 'sub' ? SUB_TITLES[level] : op === 'mix' ? `${LEVELS[level].title}\n${SUB_TITLES[level]}` : LEVELS[level].title;
 
 const pick = (options, random) => Array.isArray(options) ? options[Math.floor(random() * options.length)] : options;
 // Số có `length` chữ số, mỗi chữ số 1–9.
@@ -119,7 +119,7 @@ export const MUL_LEVELS = [
   { title: '2 chữ số × 1 chữ số, có nhớ, tích < 100', ...timesOne(2, ([a, b]) => mulCarryCount(a, b) >= 1 && a * b < 100) },
   { title: '2 chữ số × 1 chữ số, tích > 100', ...timesOne(2, ([a, b]) => a * b > 100) },
   { title: '2 chữ số × 1 chữ số, tích > 100', ...timesOne(2, ([a, b]) => a * b > 100) },
-  { title: '3 chữ số × 1 chữ số, nhớ tối đa 1 lần', ...timesOne(3, ([a, b]) => mulCarryCount(a, b) <= 1) },
+  { title: '3 chữ số × 1 chữ số, nhớ đúng 1 lần', ...timesOne(3, ([a, b]) => mulCarryCount(a, b) === 1) },
   { title: '3 chữ số × 1 chữ số, nhớ nhiều lần', ...timesOne(3, ([a, b]) => mulCarryCount(a, b) >= 2) },
   { title: '2 chữ số × 2 chữ số, một số từ 11 đến 19', make: random => [digit(11, 19, random), randomNumber(2, random)] }
 ];
@@ -136,7 +136,7 @@ export const DIV_TITLES = [
   'Số dưới 100 chia 1 chữ số, thương 2 chữ số',
   'Số 3 chữ số chia 1 chữ số, thương 2 chữ số',
   'Số 3 chữ số chia 1 chữ số, thương 2 chữ số',
-  'Chia 1 chữ số, thương 3 chữ số (ứng với nhân nhớ ≤ 1 lần)',
+  'Chia 1 chữ số, thương 3 chữ số (ứng với nhân nhớ 1 lần)',
   'Chia 1 chữ số, thương 3 chữ số (ứng với nhân nhớ nhiều lần)',
   'Chia cho số từ 11 đến 19, thương 2 chữ số'
 ];
@@ -162,7 +162,9 @@ function makeProduct(level, avoid, random, op = 'mul') {
   throw new Error(`Không sinh được phép nhân cho Lv ${level}`);
 }
 
+// Tổng hợp (op 'all', 0.6.22): mỗi câu chọn ngẫu nhiên 1 trong 4 phép, theo luật của phép đó ở cùng cấp.
 export function makeQuestion(level, previous = null, { op: wanted = 'add', random = Math.random } = {}) {
+  if (wanted === 'all') return makeQuestion(level, previous, { op: pick(['add', 'sub', 'mul', 'div'], random), random });
   if (isMulDiv(wanted)) {
     const pickOp = wanted === 'muldiv' ? (random() < 0.5 ? 'mul' : 'div') : wanted;
     return makeProduct(level, previous?.key || '', random, pickOp);

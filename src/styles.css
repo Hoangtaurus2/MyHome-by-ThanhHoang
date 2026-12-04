@@ -1666,10 +1666,11 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 
 /* 0.6.20 Phòng tập: game tính nhẩm (một khung giữa trang, rộng như trang học thẻ). */
 .practice-room { max-width: 760px; }
-.practice-modes { display: flex; width: max-content; margin-top: 10px; }
+.practice-head { display: grid; justify-items: start; gap: 10px; }
+.practice-modes { display: flex; max-width: 100%; overflow-x: auto; }
 .practice-card { display: grid; gap: 18px; }
 .practice-top { display: flex; align-items: start; justify-content: space-between; gap: 18px; }
-.practice-level { display: flex; align-items: baseline; gap: 6px; margin: 8px 0 2px; font-family: var(--serif); font-size: 40px; font-weight: 700; line-height: 1; }
+.practice-level { display: flex; align-items: baseline; gap: 6px; margin: 0 0 2px; font-family: var(--serif); font-size: 40px; font-weight: 700; line-height: 1; }
 .practice-level small { color: var(--muted); font-family: var(--sans); font-size: 14px; font-weight: 600; }
 .practice-level-title { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; white-space: pre-line; }
 .practice-streak { display: flex; gap: 6px; padding-top: 6px; }
@@ -1696,3 +1697,5 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 @media (max-width: 420px) {
   .app-header nav button, .app-header nav:has(.study-fire-slot) button { padding: 0 1px; font-size: 10px; letter-spacing: -.02em; }
 }
+@media (max-width: 420px) { .practice-modes button { padding: 6px 10px; font-size: 13px; } }
+.practice-foot .primary-btn { flex: none; white-space: nowrap; }
