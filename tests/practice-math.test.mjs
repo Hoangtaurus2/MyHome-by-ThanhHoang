@@ -68,14 +68,16 @@ p = nextProgress(p, false); p = nextProgress(p, false); p = nextProgress(p, fals
 assert.equal(p.level, 0); assert.equal(p.moved, 0);
 p = { level: 12, right: 2, wrong: 0 }; assert.equal(nextProgress(p, true).level, 12);
 
-// Phép trừ (0.6.21): đối xứng phép cộng, mỗi câu 8 giây.
+// Phép trừ: cùng số chữ số với phép cộng cùng cấp (anh sửa 0.6.22), mỗi câu 8 giây.
 assert.equal(SECONDS_PER_QUESTION, 8);
 assert.equal(SUB_TITLES.length, 13);
-assert.equal(levelTitle('sub', 0), 'Trừ trong phạm vi 10, không mượn');
+assert.equal(levelTitle('sub', 0), '1 chữ số − 1 chữ số, không mượn');
 assert.equal(levelTitle('add', 0), LEVELS[0].title);
-assert.equal(questionText({ op: 'sub', numbers: [141, 47, 58] }), '141 − 47 − 58');
+assert.equal(questionText({ op: 'sub', numbers: [97, 21, 55] }), '97 − 21 − 55');
 assert.equal(questionText({ op: 'add', numbers: [2, 3] }), '2 + 3');
 const len = n => String(n).length;
+const subShape = { 0: [1, 1], 1: [2, 1], 2: [2, 1], 3: [2, 1], 4: [2, 2], 5: [2, 2], 6: [3, 2], 8: [3, 2], 9: [3, 3], 10: [3, 3], 11: [2, 2, 2], 12: [3, 3, 3] };
+const subBorrows = { 0: [0], 1: [1], 2: [0], 3: [1], 4: [0], 5: [1], 6: [2], 7: [0, 1], 8: [1, 2], 9: [0, 1], 10: [2] };
 for (let level = 0; level <= MAX_LEVEL; level += 1) {
   let previous = null;
   for (let i = 0; i < 400; i += 1) {
@@ -84,21 +86,15 @@ for (let level = 0; level <= MAX_LEVEL; level += 1) {
     assert.equal(q.op, 'sub');
     assert.equal(q.answer, top - rest.reduce((a, b) => a + b, 0));
     assert.ok(q.answer > 0);
-    [...q.numbers, q.answer].forEach(n => assert.doesNotMatch(String(n), /0/, `Lv ${level} trừ: có số 0 trong ${q.numbers}`));
-    assert.equal(rest.length, LEVELS[level].digits.length - 1);
-    // Phép cộng ngược lại phải hợp luật cấp đó.
-    const addends = [q.answer, ...rest].sort((a, b) => len(a) - len(b) || a - b);
-    const ordered = level === 7 || level === 8 ? [addends[1], addends[0]] : addends;
-    assert.ok(LEVELS[level].check(ordered), `Lv ${level} trừ: ${questionText(q)}`);
+    q.numbers.forEach(n => assert.doesNotMatch(String(n), /0/, `Lv ${level} trừ: có số 0 trong ${q.numbers}`));
+    if (subShape[level]) assert.deepEqual(q.numbers.map(len), subShape[level], `Lv ${level}: ${questionText(q)}`);
+    if (level === 7) assert.ok(len(top) === 3 && len(rest[0]) <= 2);
+    if (subBorrows[level]) assert.ok(subBorrows[level].includes(carryCount([q.answer, ...rest])), `Lv ${level} mượn: ${questionText(q)}`);
+    if (level === 1) assert.ok(top <= 18);
+    if (level === 6) assert.ok(top < 200);
     if (previous) assert.notEqual(q.key, previous.key);
     previous = q;
   }
-}
-for (let i = 0; i < 200; i += 1) {
-  assert.ok(makeQuestion(0, null, { op: 'sub' }).numbers[0] <= 9);
-  const one = makeQuestion(1, null, { op: 'sub' }); assert.ok(one.numbers[0] >= 11 && one.numbers[0] <= 18 && one.numbers[1] <= 9);
-  [2, 3].forEach(level => { const q = makeQuestion(level, null, { op: 'sub' }); assert.deepEqual(q.numbers.map(len), [2, 1], `Lv ${level}: ${q.numbers}`); });
-  const six = makeQuestion(6, null, { op: 'sub' }); assert.deepEqual(six.numbers.map(len), [3, 2]);
 }
 
 // Ra lẫn cộng trừ chung một cấp: có cả hai phép, không lặp bộ số vừa ra kể cả đổi phép.

@@ -1,8 +1,6 @@
 // Phòng tập: tính nhẩm phép cộng và phép trừ, mỗi phép 13 cấp (Lv 0–12). Đề sinh ngẫu nhiên và chấm bằng code, không gọi AI.
 // Luật (anh chốt 2026-12-03): mọi chữ số trong đề là 1–9 (không số 0), đổi ngẫu nhiên thứ tự các số,
 // không lặp phép vừa ra. Mỗi câu 8 giây (0.6.21); đúng 3 câu liên tục lên 1 cấp; sai/hết giờ 3 câu liên tục xuống 1 cấp.
-// Phép trừ (0.6.21) đối xứng phép cộng: lấy một phép cộng hợp luật cấp đó, đề là tổng trừ đi các số còn lại
-// (a + b = s → s − a = b), nên "nhớ" ở phép cộng thành "mượn" đúng ở các cột đó.
 // Phòng tập ra lẫn cộng và trừ chung một cấp (op 'mix', anh dặn 2026-12-04): mỗi câu chọn ngẫu nhiên một phép.
 
 export const MAX_LEVEL = 12;
@@ -42,22 +40,26 @@ export const LEVELS = [
   { title: 'Cộng 3 số có 3 chữ số', digits: [3, 3, 3], check: () => true }
 ];
 
-// Tên cấp của phép trừ (cùng luật sinh với LEVELS, xem đầu file).
-export const SUB_TITLES = [
-  'Trừ trong phạm vi 10, không mượn',
-  'Số 11–18 trừ 1 chữ số, có mượn',
-  '2 chữ số − 1 chữ số, không mượn',
-  '2 chữ số − 1 chữ số, có mượn',
-  '2 chữ số − 2 chữ số, không mượn',
-  '2 chữ số − 2 chữ số, mượn 1 lần',
-  '3 chữ số − 2 chữ số, mượn 2 lần',
-  '3 chữ số − 1–2 chữ số, mượn tối đa 1 lần',
-  '3 chữ số − 2 chữ số, mượn 1–2 lần',
-  'Số 3–4 chữ số − 3 chữ số, mượn tối đa 1 lần',
-  'Số 3–4 chữ số − 3 chữ số, mượn nhiều lần',
-  'Trừ liên tiếp 2 số có 2 chữ số',
-  'Trừ liên tiếp 2 số có 3 chữ số'
+// Phép trừ (sửa 0.6.22 theo anh: cùng số chữ số với phép cộng cùng cấp). digits: [số bị trừ, các số trừ];
+// "mượn" đếm như "nhớ" của phép cộng ngược lại (a − b = c ↔ c + b = a). Riêng Lv 1 và Lv 6 số bị trừ dài hơn
+// vì 1 − 1 chữ số không thể mượn và 2 − 2 chữ số chỉ mượn được 1 lần.
+const borrows = (top, subs, answer) => carryCount([answer, ...subs]);
+export const SUB_LEVELS = [
+  { title: '1 chữ số − 1 chữ số, không mượn', digits: [1, 1], check: () => true },
+  { title: 'Số 11–18 trừ 1 chữ số, có mượn', digits: [2, 1], check: (top, subs, c) => top <= 18 && borrows(top, subs, c) === 1 },
+  { title: '2 chữ số − 1 chữ số, không mượn', digits: [2, 1], check: (top, subs, c) => borrows(top, subs, c) === 0 },
+  { title: '2 chữ số − 1 chữ số, có mượn', digits: [2, 1], check: (top, subs, c) => borrows(top, subs, c) === 1 },
+  { title: '2 chữ số − 2 chữ số, không mượn', digits: [2, 2], check: (top, subs, c) => borrows(top, subs, c) === 0 },
+  { title: '2 chữ số − 2 chữ số, có mượn', digits: [2, 2], check: (top, subs, c) => borrows(top, subs, c) === 1 },
+  { title: '3 chữ số (dưới 200) − 2 chữ số, mượn 2 lần', digits: [3, 2], check: (top, subs, c) => top < 200 && borrows(top, subs, c) === 2 },
+  { title: '3 chữ số − 1–2 chữ số, mượn tối đa 1 lần', digits: [3, [1, 2]], check: (top, subs, c) => borrows(top, subs, c) <= 1 },
+  { title: '3 chữ số − 2 chữ số, mượn 1–2 lần', digits: [3, 2], check: (top, subs, c) => borrows(top, subs, c) >= 1 },
+  { title: '3 chữ số − 3 chữ số, mượn tối đa 1 lần', digits: [3, 3], check: (top, subs, c) => borrows(top, subs, c) <= 1 },
+  { title: '3 chữ số − 3 chữ số, mượn 2 lần', digits: [3, 3], check: (top, subs, c) => borrows(top, subs, c) >= 2 },
+  { title: 'Trừ 3 số có 2 chữ số', digits: [2, 2, 2], check: () => true },
+  { title: 'Trừ 3 số có 3 chữ số', digits: [3, 3, 3], check: () => true }
 ];
+export const SUB_TITLES = SUB_LEVELS.map(rule => rule.title);
 export const levelTitle = (op, level) => op === 'mul' ? MUL_LEVELS[level].title : op === 'sub' ? SUB_TITLES[level] : op === 'mix' ? `${LEVELS[level].title}\n${SUB_TITLES[level]}` : LEVELS[level].title;
 
 const pick = (options, random) => Array.isArray(options) ? options[Math.floor(random() * options.length)] : options;
@@ -78,16 +80,16 @@ function shuffle(list, random) {
 // Cùng các số (bất kể thứ tự) thì coi là cùng một phép.
 export const questionKey = numbers => [...numbers].sort((a, b) => a - b).join('+');
 
-// Phép trừ từ một phép cộng: số ngắn hơn bị trừ (2 chữ số − 1 chữ số…); dài bằng nhau thì chọn ngẫu nhiên.
-function asSubtraction(numbers, random) {
-  const total = sum(numbers);
-  if (/0/.test(String(total))) return null; // số bị trừ cũng không có chữ số 0
-  const lengths = numbers.map(n => String(n).length);
-  const index = numbers.length === 2 && lengths[0] !== lengths[1]
-    ? lengths.indexOf(Math.max(...lengths))
-    : Math.floor(random() * numbers.length);
-  const subtracted = shuffle(numbers.filter((_, i) => i !== index), random);
-  return { numbers: [total, ...subtracted], answer: numbers[index] };
+function makeDifference(level, avoid, random) {
+  const rule = SUB_LEVELS[Math.min(Math.max(level, 0), MAX_LEVEL)];
+  for (let tries = 0; tries < 5000; tries += 1) {
+    const [top, ...subs] = rule.digits.map(d => randomNumber(pick(d, random), random));
+    const answer = top - sum(subs);
+    const key = questionKey([top, ...subs]);
+    if (answer < 1 || key === avoid || !rule.check(top, subs, answer)) continue;
+    return { level, op: 'sub', key, numbers: [top, ...subs], answer };
+  }
+  throw new Error(`Không sinh được phép trừ cho Lv ${level}`);
 }
 
 // Phép nhân (0.6.22, anh chốt 2026-12-04): mục riêng, 13 cấp. Lv 0–5 là bảng cửu chương, sau đó nhân với số 1 chữ số,
@@ -137,17 +139,13 @@ function makeProduct(level, avoid, random) {
 export function makeQuestion(level, previous = null, { op: wanted = 'add', random = Math.random } = {}) {
   if (wanted === 'mul') return makeProduct(level, previous?.key || '', random);
   const op = wanted === 'mix' ? (random() < 0.5 ? 'add' : 'sub') : wanted;
+  if (op === 'sub') return makeDifference(level, previous?.key || '', random);
   const rule = LEVELS[Math.min(Math.max(level, 0), MAX_LEVEL)];
   const avoid = previous ? previous.key : '';
   for (let tries = 0; tries < 5000; tries += 1) {
     const numbers = rule.digits.map(d => randomNumber(pick(d, random), random));
     const key = questionKey(numbers); // cùng bộ số thì coi là lặp, kể cả đổi cộng ↔ trừ
     if (!rule.check(numbers) || key === avoid) continue;
-    if (op === 'sub') {
-      const question = asSubtraction(numbers, random);
-      if (question) return { level, op, key, ...question };
-      continue;
-    }
     const shuffled = shuffle(numbers, random);
     return { level, op, key, numbers: shuffled, answer: sum(shuffled) };
   }

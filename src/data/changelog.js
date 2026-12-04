@@ -10,6 +10,9 @@ export const CHANGELOG = [
     changes: {
       added: [
         'Phòng tập có thêm mục Nhân (bấm Cộng trừ / Nhân để đổi, mỗi mục nhớ cấp riêng). 13 cấp: Lv 0–5 bảng cửu chương (2, 3, 5 → 2–5 → 6–9 → 1–5 → 6, 7 → 8, 9), Lv 6–7 2 chữ số × 1 chữ số có nhớ, tích < 100, Lv 8–9 tích > 100, Lv 10–11 3 chữ số × 1 chữ số, Lv 12 2 chữ số × 2 chữ số (một số từ 11 đến 19, được 15 giây). Vẫn không có số 0, không lặp phép vừa ra.'
+      ],
+      improved: [
+        'Phòng tập, phép trừ: cùng số chữ số với phép cộng cùng cấp (vd Lv 9: 568 − 381, Lv 11: 97 − 21 − 55), không còn số bị trừ 4 chữ số. Riêng Lv 1 (11–18 trừ 1 chữ số) và Lv 6 (số dưới 200 trừ 2 chữ số, mượn 2 lần) số bị trừ dài hơn một chữ số để có mượn.'
       ]
     }
   },
