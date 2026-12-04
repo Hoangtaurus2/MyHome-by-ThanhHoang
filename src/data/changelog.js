@@ -3,6 +3,36 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.28',
+    date: '2026-12-04',
+    title: 'Sự kiện ĐRL: ô check, Theo dõi điểm rèn luyện, nút Cập nhật',
+    status: 'production',
+    changes: {
+      added: [
+        'Mỗi sự kiện ĐRL có 4 ô check cho Member: Đã đăng kí (vẫn hiện), Đã tham gia, Sự kiện trùng, Ẩn sự kiện (ẩn khỏi lịch). Nút "Hiện N sự kiện đã ẩn" để xem lại và bỏ tick.',
+        'Tab con "Theo dõi Điểm rèn luyện" trong tab Sự kiện: cộng điểm các sự kiện Đã tham gia, chia theo học kì và tiêu chí, có tên hoạt động và link bài gốc.',
+        'Admin: nút "Cập nhật" ở tab Sự kiện (chỉ app Mac) quét fanpage CLB trong cửa sổ Facebook riêng, nhờ Claude Sonnet điền bảng các bài mới rồi ghi vào tab "Dữ liệu script".'
+      ],
+      improved: [
+        'Sự kiện khi bấm ngày hiện y như danh sách dưới lịch (ô ngày, điểm, tiêu chí, học kì), bỏ các đường kẻ ngang ở tab Sự kiện.',
+        'Lịch sự kiện đọc tab "Dữ liệu script" thay cho tab "Dữ liệu" của Muse.',
+        'Dòng chữ nhỏ "… cập nhật lúc …" nằm hàng trên, nút Cập nhật hàng dưới (căn phải), ở cả tab Sự kiện và Lịch học.'
+      ]
+    }
+  },
+  {
+    version: '0.6.27',
+    date: '2026-12-04',
+    title: 'Tab Sự kiện: số ngày ngang Lịch học, thẻ sự kiện gọn',
+    status: 'production',
+    changes: {
+      improved: [
+        'Tab Sự kiện (Phòng khách): số ngày trong ô lịch nằm cùng độ cao với tab Lịch học, chữ "Sự kiện" ở chỗ tên học phần.',
+        'Sự kiện điểm rèn luyện (khi bấm ngày và danh sách dưới lịch) gọn hơn: dòng đầu là tên sự kiện, dòng dưới là các thẻ riêng điểm (+1), tiêu chí (TC3), học kì (HKII) và Xem bài gốc. Bỏ đoạn trích bài viết, tên CLB và dòng "và N trang khác chia sẻ".'
+      ]
+    }
+  },
+  {
     version: '0.6.26',
     date: '2026-12-04',
     title: 'Sửa: tab Sự kiện chưa hiện sự kiện ĐRL',

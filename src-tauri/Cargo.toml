@@ -28,7 +28,7 @@ base64 = "0.22"
 rand = "0.9"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "multipart"] }
 sha2 = "0.10"
-tokio = { version = "1", features = ["fs", "io-util", "net", "process", "time"] }
+tokio = { version = "1", features = ["fs", "io-util", "net", "process", "sync", "time"] }
 unicode-normalization = "0.1"
 url = "2"
 

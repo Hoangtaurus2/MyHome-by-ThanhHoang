@@ -1,5 +1,6 @@
 mod ai;
 mod drive;
+mod drl;
 mod google_auth;
 mod lesson;
 mod local_drive;
@@ -27,6 +28,8 @@ pub fn run() {
       google_auth::google_sign_in,
       drive::drive_save_doc,
       drive::drive_find_doc,
+      drl::drl_scan_page,
+      drl::drl_append_rows,
       lesson::lesson_fetch_slide,
       lesson::lesson_claude,
       lesson::lesson_datalab,

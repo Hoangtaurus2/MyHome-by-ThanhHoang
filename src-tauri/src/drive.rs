@@ -44,7 +44,7 @@ async fn refresh(client: &Client, refresh_token: &str) -> Option<String> {
 }
 
 // Có refresh token thì đổi lấy access token; chưa có hoặc hết hạn thì mở trình duyệt xin quyền Drive.
-async fn access_token(app: &AppHandle) -> Result<String, String> {
+pub(crate) async fn access_token(app: &AppHandle) -> Result<String, String> {
   let client = client()?;
   let saved = std::fs::read_to_string(token_path()?).unwrap_or_default();
   if !saved.trim().is_empty() {
