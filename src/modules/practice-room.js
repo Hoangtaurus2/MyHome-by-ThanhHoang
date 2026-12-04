@@ -22,10 +22,13 @@ const OP_ICONS = { add: 'plus', sub: 'minus', mul: 'times', div: 'divide' };
 // Khối Sinh lý (anh chốt 4 phần 2026-12-04): Đại cương – Máu · Cơ quan tạng · Điều hoà · Thần kinh – Cơ. Cũng đang phát triển.
 const TOPICS = {
   anatomy: 'Giải phẫu', bone: 'Xương', joint: 'Khớp', muscle: 'Cơ', nerve: 'Thần kinh',
+  // Giải phẫu chức năng (anh dặn 2026-12-04): khối riêng, tách với Giải phẫu, cùng 4 mục con.
+  functional: 'Giải phẫu chức năng', 'fn-bone': 'Xương (chức năng)', 'fn-joint': 'Khớp (chức năng)', 'fn-muscle': 'Cơ (chức năng)', 'fn-nerve': 'Thần kinh (chức năng)',
   physiology: 'Sinh lý', 'phys-blood': 'Đại cương – Máu', 'phys-organs': 'Cơ quan tạng', 'phys-regulation': 'Điều hoà (Nội tiết – Sinh sản)', 'phys-neuromuscle': 'Thần kinh – Cơ'
 };
 const TOPIC_GROUPS = [
   ['anatomy', { bone: 'bone', joint: 'joint', muscle: 'muscle', nerve: 'nerve' }],
+  ['functional', { 'fn-bone': 'bone', 'fn-joint': 'joint', 'fn-muscle': 'muscle', 'fn-nerve': 'nerve' }],
   ['physiology', { 'phys-blood': 'blood', 'phys-organs': 'heart', 'phys-regulation': 'hormone', 'phys-neuromuscle': 'zap' }]
 ];
 const LABELS = { ...MODES, ...TOPICS };
