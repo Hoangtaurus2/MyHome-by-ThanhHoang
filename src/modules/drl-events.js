@@ -1,9 +1,10 @@
 // Sự kiện điểm rèn luyện (ĐRL) đọc từ Google Sheet "Dữ liệu" (CSV công khai), không dùng Firestore.
+// headers=1: bắt Google lấy đúng 1 dòng tiêu đề (không có thì Google tự gộp hơn chục dòng đầu vào tiêu đề, mất dữ liệu).
 // Cột: Ngày quét · CLB · Link bài · Ngày đăng · Nội dung · Số điểm · Tiêu chí · Bắt đầu · Kết thúc · Học kì (ngày dd/mm/yyyy).
 // Phần parse / gom / lọc là hàm thuần để test (tests/drl-events.test.mjs).
 
 export const DRL_SHEET_ID = '1jpHWTIi8f7V2LgUwqBVpzywAAzr3jLhv1JBEONyFeS8';
-export const DRL_CSV_URL = `https://docs.google.com/spreadsheets/d/${DRL_SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('Dữ liệu')}`;
+export const DRL_CSV_URL = `https://docs.google.com/spreadsheets/d/${DRL_SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent('Dữ liệu')}`;
 const CACHE_KEY = 'myhome-drl-events';
 const CACHE_MS = 30 * 60_000;
 

@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.26',
+    date: '2026-12-04',
+    title: 'Sửa: tab Sự kiện chưa hiện sự kiện ĐRL',
+    status: 'production',
+    changes: {
+      fixed: [
+        'Tab Sự kiện (Phòng khách) không hiện sự kiện điểm rèn luyện dù bảng tổng hợp đã chia sẻ: Google gộp nhầm hơn chục dòng đầu của bảng vào dòng tiêu đề nên web không đọc được ngày Bắt đầu/Kết thúc. Nay web bắt Google lấy đúng 1 dòng tiêu đề.'
+      ]
+    }
+  },
+  {
     version: '0.6.25',
     date: '2026-12-04',
     title: 'Sự kiện điểm rèn luyện, tên học phần trong ô lịch',

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { drlEventDays, drlEventsOn, groupEvents, isoFromVnDate, parseCsv, parseDrlCsv, pointsLabel, shortTitle, similarTitle, upcomingDrlEvents, loadDrlEvents } from '../src/modules/drl-events.js';
+import { DRL_CSV_URL, drlEventDays, drlEventsOn, groupEvents, isoFromVnDate, parseCsv, parseDrlCsv, pointsLabel, shortTitle, similarTitle, upcomingDrlEvents, loadDrlEvents } from '../src/modules/drl-events.js';
 
 // CSV đúng chuẩn: dấu phẩy, xuống dòng, ngoặc kép trong ô.
 assert.deepEqual(parseCsv('a,b\n"x, y","dòng 1\ndòng 2"\n"nói ""chào""",\r\n'), [['a', 'b'], ['x, y', 'dòng 1\ndòng 2'], ['nói "chào"', '']]);
@@ -56,4 +56,5 @@ const loaded = await loadDrlEvents({ force: true, fetcher: async () => ({ ok: tr
 assert.equal(loaded.items.length, 7);
 assert.ok(loaded.fetchedAt);
 
+assert.match(DRL_CSV_URL, /tqx=out:csv&headers=1&sheet=/, 'luôn lấy đúng 1 dòng tiêu đề');
 console.log('drl-events: ok');
