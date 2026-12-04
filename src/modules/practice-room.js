@@ -37,7 +37,7 @@ export function renderPracticeRoom() {
       </div>
       <div class="practice-anatomy" data-practice-anatomy hidden>
         <h2 class="practice-level" data-practice-anatomy-title>Giải phẫu</h2>
-        <p class="practice-level-title">Phần câu hỏi đang soạn.</p>
+        <p class="practice-level-title">Đang phát triển.</p>
       </div>
       <div class="practice-game" data-practice-game>
       <div class="practice-top">
