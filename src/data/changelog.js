@@ -11,7 +11,7 @@ export const CHANGELOG = [
       fixed: [
         'Thư viện chưa có giảng viên Học kỳ 5: nay khi Admin mở Thư viện, giảng viên có trong lịch học (TKB) mà Thư viện chưa có sẽ tự được thêm vào học phần (bỏ qua học kỳ đã xong). Tên lấy kèm học vị, SĐT, email nếu giảng viên đã dạy học phần khác.',
         'Giảng viên có học vị kèm mã số (vd "CK1 (6554). Giảng Viên Văn") nay nhận đúng buổi học trong lịch.',
-        'Học kỳ 5 bắt đầu 14/12/2026 (buổi học đầu tiên trong TKB): từ ngày đó Học kỳ 5 thành Đang học.'
+        'Học kỳ 5 bắt đầu 04/12/2026 (Học kỳ 4 đã thi xong): Học kỳ 5 thành Đang học, Học kỳ 4 thành Đã xong.'
       ]
     }
   },
