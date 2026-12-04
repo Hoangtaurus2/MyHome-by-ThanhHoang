@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.23',
     date: '2026-12-04',
     title: 'Thư viện: giảng viên học kỳ mới lấy từ TKB',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Thư viện chưa có giảng viên Học kỳ 5: nay khi Admin mở Thư viện, giảng viên có trong lịch học (TKB) mà Thư viện chưa có sẽ tự được thêm vào học phần (bỏ qua học kỳ đã xong). Tên lấy kèm học vị, SĐT, email nếu giảng viên đã dạy học phần khác.',
