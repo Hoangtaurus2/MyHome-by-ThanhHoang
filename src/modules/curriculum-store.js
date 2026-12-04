@@ -44,11 +44,41 @@ export function startCurriculumSync(db) {
   }, () => {});
 }
 
-// Chỉ Admin: nếu database chưa có chương trình đào tạo thì chép dữ liệu khởi tạo lên (không ghi đè dữ liệu đã có).
+// Bổ sung từ dữ liệu trong code vào database (không xoá, không sửa thứ đã có):
+//   học kỳ / học phần mới (theo id) và ngày bắt đầu–kết thúc còn trống. Trả về bản mới, hoặc null nếu không đổi.
+export function withBundledAdditions(semesters, bundled = bundledCurriculum) {
+  if (!isValidCurriculum(semesters)) return null;
+  const next = clone(semesters);
+  let changed = false;
+  const fillDates = (target, source) => ['startDate', 'endDate'].forEach(key => {
+    if (!target[key] && source[key]) { target[key] = source[key]; changed = true; }
+  });
+  bundled.forEach(source => {
+    const semester = next.find(item => item.id === source.id);
+    if (!semester) { next.push(clone(source)); changed = true; return; }
+    fillDates(semester, source);
+    source.courses.forEach(course => {
+      const existing = semester.courses.find(item => item.id === course.id);
+      if (existing) { fillDates(existing, course); return; }
+      semester.courses.push(clone(course));
+      Object.assign(semester, { requiredCredits: source.requiredCredits, electiveCredits: source.electiveCredits, period: source.period });
+      changed = true;
+    });
+  });
+  return changed ? next : null;
+}
+
+// Chỉ Admin: nếu database chưa có chương trình đào tạo thì chép dữ liệu khởi tạo lên (không ghi đè dữ liệu đã có);
+// đã có thì chỉ bổ sung học phần / ngày mới thêm trong code (withBundledAdditions).
 export async function ensureCurriculumSeeded(db, actorUid) {
   return runTransaction(db, async transaction => {
     const snapshot = await transaction.get(curriculumRef(db));
-    if (snapshot.exists() && isValidCurriculum(snapshot.data()?.semesters)) return false;
+    if (snapshot.exists() && isValidCurriculum(snapshot.data()?.semesters)) {
+      const next = withBundledAdditions(snapshot.data().semesters);
+      if (!next) return false;
+      transaction.set(curriculumRef(db), { semesters: next, updatedAt: serverTimestamp(), updatedBy: actorUid || '' }, { merge: true });
+      return true;
+    }
     transaction.set(curriculumRef(db), { semesters: clone(bundledCurriculum), version: CURRICULUM_VERSION, seededBy: actorUid || '', updatedAt: serverTimestamp() });
     return true;
   });

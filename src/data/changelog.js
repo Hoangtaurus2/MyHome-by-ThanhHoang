@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.24',
+    date: '2026-12-04',
+    title: 'Học kỳ 5: thêm Năng lực số, ngày học',
+    status: 'local',
+    changes: {
+      added: [
+        'Học kỳ 5 có thêm học phần Năng lực số (1 tín chỉ, 28/01–25/02/2027) theo lịch học tín chỉ HIU. Học kỳ 5 thành 12 tín chỉ.'
+      ],
+      improved: [
+        'Học kỳ 5 và các học phần có ngày bắt đầu – kết thúc (14/12/2026 – 20/03/2027). Từ nay học phần hay ngày học mới thêm trong code sẽ tự được bổ sung lên database khi Admin mở web (không xoá, không sửa dữ liệu đã có).'
+      ]
+    }
+  },
+  {
     version: '0.6.23',
     date: '2026-12-04',
     title: 'Thư viện: giảng viên học kỳ mới lấy từ TKB',
