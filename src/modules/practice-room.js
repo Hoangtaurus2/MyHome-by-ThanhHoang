@@ -63,7 +63,7 @@ export function renderPracticeRoom() {
       <p class="practice-feedback" data-practice-feedback role="status"></p>
       <div class="practice-foot">
         <span class="practice-score" data-practice-score>Mỗi câu ${secondsFor(mode, level)} giây · đúng ${STREAK_TO_MOVE} câu liên tục lên cấp</span>
-        <button type="button" class="icon-btn practice-stop" data-practice-stop aria-label="Dừng" title="Dừng (Esc)" hidden>${icon('stop', 18)}</button>
+        <button type="button" class="icon-btn practice-stop" data-practice-stop aria-label="Tạm dừng" title="Tạm dừng (Esc)" hidden>${icon('pauseLine', 18)}</button>
       </div>
       </div>
     </div>
@@ -75,6 +75,12 @@ export function mountPracticeRoom(root) {
   const els = { level: $('level'), title: $('level-title'), streak: $('streak'), bar: $('bar'), question: $('question'), form: $('form'), input: $('input'), feedback: $('feedback'), score: $('score'), ready: $('ready'), stopButton: $('stop') };
   const COUNTDOWN = 5; // bấm Sẵn sàng thì đếm ngược 5 giây rồi mới ra câu đầu
   let countdown = 0;
+  let left = 0; // số giây đếm ngược còn lại
+  // Tạm dừng (anh dặn 2026-12-04): nút ở góc phải là tạm dừng, giữ nguyên câu và thời gian còn lại; bấm ▶ chơi tiếp.
+  let paused = false;
+  let phase = ''; // 'countdown' | 'question' | 'gap' (khoảng nghỉ giữa 2 câu)
+  let deadline = 0;
+  let remaining = 0;
   let mode = DEFAULT_MODE;
   let progress = { level: 0, right: 0, wrong: 0 };
   let question = null;
@@ -109,7 +115,16 @@ export function mountPracticeRoom(root) {
     els.input.value = ''; els.input.focus();
     const seconds = secondsFor(question.op, progress.level);
     restartBar(seconds);
+    phase = 'question';
+    deadline = Date.now() + seconds * 1000;
     timer = setTimeout(() => finish(false, true), seconds * 1000);
+  };
+  const nextQuestion = () => { if (running && !paused) ask(); };
+  const tick = () => {
+    left -= 1;
+    if (left > 0) { els.question.textContent = String(left); return; }
+    clearInterval(countdown);
+    nextQuestion();
   };
 
   function finish(ok, timedOut = false) {
@@ -124,16 +139,51 @@ export function mountPracticeRoom(root) {
     els.feedback.textContent = ok ? `Đúng${moved}` : `${timedOut ? 'Hết giờ' : 'Sai'}, ${questionText(question)} = ${question.answer}${moved}`;
     els.feedback.className = `practice-feedback ${ok ? 'is-right' : 'is-wrong'}`;
     paintLevel(); paintScore();
-    pause = setTimeout(() => { if (running) ask(); }, ok ? 700 : 1600);
+    phase = 'gap';
+    pause = setTimeout(nextQuestion, ok ? 700 : 1600);
   }
 
+  const setPauseButton = () => {
+    els.stopButton.innerHTML = icon(paused ? 'play' : 'pauseLine', 18);
+    els.stopButton.setAttribute('aria-label', paused ? 'Chơi tiếp' : 'Tạm dừng');
+    els.stopButton.title = paused ? 'Chơi tiếp (Esc)' : 'Tạm dừng (Esc)';
+  };
+  // Tạm dừng: đóng băng đồng hồ; lúc dừng hiện lại khối chọn bài (bấm mục khác là thôi lượt này).
+  const pauseGame = () => {
+    if (!running || paused) return;
+    paused = true;
+    clearTimeout(timer); clearTimeout(pause); clearInterval(countdown);
+    remaining = Math.max(0, deadline - Date.now());
+    els.bar.style.animationPlayState = 'paused';
+    root.querySelector('.practice-head').hidden = false;
+    if (phase !== 'gap') { els.feedback.textContent = 'Tạm dừng'; els.feedback.className = 'practice-feedback'; }
+    setPauseButton();
+  };
+  const resumeGame = () => {
+    if (!running || !paused) return;
+    paused = false;
+    root.querySelector('.practice-head').hidden = true;
+    els.bar.style.animationPlayState = 'running';
+    setPauseButton();
+    els.input.focus();
+    if (phase === 'question') {
+      els.feedback.textContent = '';
+      deadline = Date.now() + remaining;
+      timer = setTimeout(() => finish(false, true), remaining);
+    } else if (phase === 'gap') nextQuestion();
+    else { els.feedback.textContent = ''; countdown = setInterval(tick, 1000); }
+  };
+
   const stop = () => {
-    running = false; answering = false;
+    running = false; answering = false; paused = false; phase = '';
+    els.bar.style.animationPlayState = '';
+    setPauseButton();
     clearTimeout(timer); clearTimeout(pause); clearInterval(countdown);
     els.bar.classList.remove('is-running');
     els.form.hidden = true;
     els.question.hidden = true;
     els.ready.hidden = false;
+    // Dừng hẳn (đổi mục, rời trang): về Sẵn sàng.
     root.querySelector('.practice-head').hidden = false;
     els.stopButton.hidden = true;
     els.feedback.textContent = '';
@@ -152,18 +202,14 @@ export function mountPracticeRoom(root) {
     els.form.hidden = false;
     els.input.value = ''; els.input.focus();
     paintScore();
-    let left = COUNTDOWN;
+    left = COUNTDOWN;
+    phase = 'countdown';
     els.question.textContent = String(left);
-    countdown = setInterval(() => {
-      left -= 1;
-      if (left > 0) { els.question.textContent = String(left); return; }
-      clearInterval(countdown);
-      if (running) ask();
-    }, 1000);
+    countdown = setInterval(tick, 1000);
   };
 
   els.ready.addEventListener('click', start);
-  els.stopButton.addEventListener('click', stop);
+  els.stopButton.addEventListener('click', () => (paused ? resumeGame() : pauseGame()));
   // Đổi mục: dừng lượt đang chơi, lấy cấp đã nhớ của mục đó.
   root.querySelectorAll('[data-practice-mode]').forEach(button => button.addEventListener('click', () => {
     if (button.dataset.practiceMode === mode) return;
@@ -183,14 +229,14 @@ export function mountPracticeRoom(root) {
   }));
   els.form.addEventListener('submit', event => {
     event.preventDefault();
-    if (!answering || els.input.value.trim() === '') return;
+    if (!answering || paused || els.input.value.trim() === '') return;
     finish(isCorrect(question, els.input.value));
   });
-  // Rời tab / ẩn cửa sổ thì dừng, không tính hết giờ oan.
-  const onHidden = () => { if (document.hidden && running) stop(); };
+  // Rời tab / ẩn cửa sổ thì tạm dừng, không tính hết giờ oan.
+  const onHidden = () => { if (document.hidden) pauseGame(); };
   document.addEventListener('visibilitychange', onHidden);
-  // Esc: dừng, quay về Sẵn sàng và hiện lại khối chọn bài.
-  const onKey = event => { if (event.key === 'Escape' && running) stop(); };
+  // Esc: tạm dừng / chơi tiếp.
+  const onKey = event => { if (event.key === 'Escape' && running) (paused ? resumeGame() : pauseGame()); };
   document.addEventListener('keydown', onKey);
   return () => { stop(); document.removeEventListener('visibilitychange', onHidden); document.removeEventListener('keydown', onKey); };
 }

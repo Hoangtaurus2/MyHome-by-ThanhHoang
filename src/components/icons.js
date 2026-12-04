@@ -30,6 +30,8 @@ export const icon = (name, size = 20) => {
     nerve: '<circle cx="8" cy="10" r="3"/><path d="M8 7V3M5.4 8.5 2.5 7M5.6 12 3.5 15M10.8 11.2 14 13h3l2.5 2.5M17 13l2-2.5M19.5 15.5 21 15M19.5 15.5 20 18"/>',
     times: '<path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/>',
     stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2.2"/>',
+    pauseLine: '<path d="M9 6v12M15 6v12"/>',
+    play: '<path d="M8.5 5.8v12.4a.6.6 0 0 0 .9.5l9.6-6.2a.6.6 0 0 0 0-1L9.4 5.3a.6.6 0 0 0-.9.5z"/>',
     divide: '<path d="M5 12h14"/><circle cx="12" cy="6.5" r="1.3"/><circle cx="12" cy="17.5" r="1.3"/>',
     grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3" cy="6" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="3" cy="18" r="1"/>',
