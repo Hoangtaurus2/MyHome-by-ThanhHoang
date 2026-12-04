@@ -22,13 +22,13 @@ const OP_ICONS = { add: 'plus', sub: 'minus', mul: 'times', div: 'divide' };
 // Khối Sinh lý (anh chốt 4 phần 2026-12-04): Đại cương – Máu · Cơ quan tạng · Điều hoà · Thần kinh – Cơ. Cũng đang phát triển.
 const TOPICS = {
   anatomy: 'Giải phẫu', bone: 'Xương', joint: 'Khớp', muscle: 'Cơ', nerve: 'Thần kinh',
-  // Giải phẫu chức năng (anh dặn 2026-12-04): khối riêng, tách với Giải phẫu, cùng 4 mục con.
-  functional: 'Giải phẫu chức năng', 'fn-bone': 'Xương (chức năng)', 'fn-joint': 'Khớp (chức năng)', 'fn-muscle': 'Cơ (chức năng)', 'fn-nerve': 'Thần kinh (chức năng)',
+  // Giải phẫu chức năng (anh dặn 2026-12-04): khối riêng, tách với Giải phẫu, chia theo vùng.
+  functional: 'Giải phẫu chức năng', 'fn-head': 'Đầu mặt cổ', 'fn-trunk': 'Thân mình', 'fn-upper': 'Chi trên', 'fn-lower': 'Chi dưới',
   physiology: 'Sinh lý', 'phys-blood': 'Đại cương – Máu', 'phys-organs': 'Cơ quan tạng', 'phys-regulation': 'Điều hoà (Nội tiết – Sinh sản)', 'phys-neuromuscle': 'Thần kinh – Cơ'
 };
 const TOPIC_GROUPS = [
   ['anatomy', { bone: 'bone', joint: 'joint', muscle: 'muscle', nerve: 'nerve' }],
-  ['functional', { 'fn-bone': 'bone', 'fn-joint': 'joint', 'fn-muscle': 'muscle', 'fn-nerve': 'nerve' }],
+  ['functional', { 'fn-head': 'head', 'fn-trunk': 'trunk', 'fn-upper': 'arm', 'fn-lower': 'leg' }],
   ['physiology', { 'phys-blood': 'blood', 'phys-organs': 'heart', 'phys-regulation': 'hormone', 'phys-neuromuscle': 'zap' }]
 ];
 const LABELS = { ...MODES, ...TOPICS };
