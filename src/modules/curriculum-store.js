@@ -6,7 +6,7 @@ import { deleteField, doc, onSnapshot, runTransaction, serverTimestamp, setDoc }
 import { applyCourseOrder, markOriginalIndex, personalOrder as personalOrderLocal, setPersonalOrder, setSharedOrder, sharedOrder as sharedOrderLocal, usePersonalOrder } from './course-order.js';
 import { libraryData as bundledCurriculum } from '../data/mock-data.js';
 import { withDatedStatus } from './semester-calendar.js';
-import { findLibraryCourse, isSameLecturer } from './library-link.js';
+import { TITLE_PREFIX, findLibraryCourse, isSameLecturer } from './library-link.js';
 
 export const CURRICULUM_EVENT = 'myhome-curriculum-changed';
 export const CURRICULUM_VERSION = 1;
@@ -45,7 +45,7 @@ export function startCurriculumSync(db) {
 }
 
 // Bổ sung từ dữ liệu trong code vào database (không xoá, không sửa thứ đã có):
-//   học kỳ / học phần mới (theo id) và ngày bắt đầu–kết thúc còn trống. Trả về bản mới, hoặc null nếu không đổi.
+//   học kỳ / học phần mới (theo id), giảng viên mới hoặc thiếu học vị, ngày bắt đầu–kết thúc còn trống. Trả về bản mới, hoặc null nếu không đổi.
 export function withBundledAdditions(semesters, bundled = bundledCurriculum) {
   if (!isValidCurriculum(semesters)) return null;
   const next = clone(semesters);
@@ -53,13 +53,25 @@ export function withBundledAdditions(semesters, bundled = bundledCurriculum) {
   const fillDates = (target, source) => ['startDate', 'endDate'].forEach(key => {
     if (!target[key] && source[key]) { target[key] = source[key]; changed = true; }
   });
+  // Giảng viên: chưa có thì thêm (id mới, không trùng); đã có nhưng thiếu học vị / SĐT / email thì bổ sung.
+  const addLecturer = (course, source) => {
+    const existing = course.lecturers.find(item => isSameLecturer(item.name, source.name));
+    if (!existing) {
+      const used = course.lecturers.map(item => Number(String(item.id).match(/-gv-(\d+)$/)?.[1]) || 0);
+      course.lecturers.push({ ...clone(source), id: `${course.id}-gv-${Math.max(0, ...used) + 1}` });
+      changed = true;
+      return;
+    }
+    if (existing.name !== source.name && !TITLE_PREFIX.test(existing.name) && TITLE_PREFIX.test(source.name)) { existing.name = source.name; changed = true; }
+    ['phone', 'email'].forEach(key => { if (!existing[key] && source[key]) { existing[key] = source[key]; changed = true; } });
+  };
   bundled.forEach(source => {
     const semester = next.find(item => item.id === source.id);
     if (!semester) { next.push(clone(source)); changed = true; return; }
     fillDates(semester, source);
     source.courses.forEach(course => {
       const existing = semester.courses.find(item => item.id === course.id);
-      if (existing) { fillDates(existing, course); return; }
+      if (existing) { fillDates(existing, course); course.lecturers.forEach(lecturer => addLecturer(existing, lecturer)); return; }
       semester.courses.push(clone(course));
       Object.assign(semester, { requiredCredits: source.requiredCredits, electiveCredits: source.electiveCredits, period: source.period });
       changed = true;

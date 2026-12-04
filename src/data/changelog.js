@@ -9,10 +9,11 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       added: [
-        'Học kỳ 5 có thêm học phần Năng lực số (1 tín chỉ, 28/01–25/02/2027) theo lịch học tín chỉ HIU. Học kỳ 5 thành 12 tín chỉ.'
+        'Học kỳ 5 có thêm học phần Năng lực số (NLS01, 1 tín chỉ, 28/01–25/02/2027, ThS. Giảng Viên Hạnh) theo lịch học tín chỉ HIU. Học kỳ 5 thành 12 tín chỉ.',
+        'Giảng viên Học kỳ 5 có đủ học vị (ThS., TS.) theo lịch HIU.'
       ],
       improved: [
-        'Học kỳ 5 và các học phần có ngày bắt đầu – kết thúc (14/12/2026 – 20/03/2027). Từ nay học phần hay ngày học mới thêm trong code sẽ tự được bổ sung lên database khi Admin mở web (không xoá, không sửa dữ liệu đã có).'
+        'Học kỳ 5 và các học phần có ngày bắt đầu – kết thúc (14/12/2026 – 20/03/2027). Từ nay học phần hay ngày học mới thêm trong code sẽ tự được bổ sung lên database khi Admin mở web (thêm giảng viên còn thiếu, thêm học vị / SĐT / email còn trống; không xoá, không đổi dữ liệu khác).'
       ]
     }
   },
