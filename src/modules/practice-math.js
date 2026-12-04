@@ -5,7 +5,7 @@
 
 export const MAX_LEVEL = 12;
 export const SECONDS_PER_QUESTION = 8;
-export const OPERATIONS = { add: { label: 'Phép cộng', sign: '+' }, sub: { label: 'Phép trừ', sign: '−' }, mul: { label: 'Phép nhân', sign: '×' } };
+export const OPERATIONS = { add: { label: 'Phép cộng', sign: '+' }, sub: { label: 'Phép trừ', sign: '−' }, mul: { label: 'Phép nhân', sign: '×' }, div: { label: 'Phép chia', sign: '÷' } };
 export const STREAK_TO_MOVE = 3;
 
 // Số lần nhớ khi cộng theo cột (tính cả nhớ từ cột trước).
@@ -60,7 +60,7 @@ export const SUB_LEVELS = [
   { title: 'Trừ 3 số có 3 chữ số', digits: [3, 3, 3], check: () => true }
 ];
 export const SUB_TITLES = SUB_LEVELS.map(rule => rule.title);
-export const levelTitle = (op, level) => op === 'mul' ? MUL_LEVELS[level].title : op === 'sub' ? SUB_TITLES[level] : op === 'mix' ? `${LEVELS[level].title}\n${SUB_TITLES[level]}` : LEVELS[level].title;
+export const levelTitle = (op, level) => op === 'muldiv' ? `${MUL_LEVELS[level].title}\n${DIV_TITLES[level]}` : op === 'div' ? DIV_TITLES[level] : op === 'mul' ? MUL_LEVELS[level].title : op === 'sub' ? SUB_TITLES[level] : op === 'mix' ? `${LEVELS[level].title}\n${SUB_TITLES[level]}` : LEVELS[level].title;
 
 const pick = (options, random) => Array.isArray(options) ? options[Math.floor(random() * options.length)] : options;
 // Số có `length` chữ số, mỗi chữ số 1–9.
@@ -106,7 +106,8 @@ export function mulCarryCount(number, factor) {
   return count;
 }
 const table = factors => random => [pick(factors, random), digit(1, 9, random)];
-const timesOne = (length, check) => ({ make: random => [randomNumber(length, random), digit(2, 9, random)], check });
+// divisor: vị trí thừa số làm số chia khi đổi sang phép chia (bảng chia 7 → chia cho 7; chia cho số 1 chữ số; chia cho số 11–19).
+const timesOne = (length, check) => ({ make: random => [randomNumber(length, random), digit(2, 9, random)], check, divisor: 1 });
 export const MUL_LEVELS = [
   { title: 'Bảng nhân 2, 3, 5', make: table([2, 3, 5]) },
   { title: 'Bảng nhân 2 đến 5', make: table([2, 3, 4, 5]) },
@@ -122,23 +123,50 @@ export const MUL_LEVELS = [
   { title: '3 chữ số × 1 chữ số, nhớ nhiều lần', ...timesOne(3, ([a, b]) => mulCarryCount(a, b) >= 2) },
   { title: '2 chữ số × 2 chữ số, một số từ 11 đến 19', make: random => [digit(11, 19, random), randomNumber(2, random)] }
 ];
-// 15 giây cho câu khó (anh duyệt 2026-12-04): nhân Lv 12, cộng trừ Lv 11–12 (3 số).
-export const secondsFor = (op, level) => ((op === 'mul' ? level >= 12 : level >= 11) ? 15 : SECONDS_PER_QUESTION);
+// Phép chia (0.6.22): đối xứng phép nhân cùng cấp, a × b = c → c ÷ a = b (luôn chia hết). Số bị chia là tích
+// nên có thể có chữ số 0 (vd 20 ÷ 4), như kết quả phép cộng.
+export const DIV_TITLES = [
+  'Bảng chia 2, 3, 5',
+  'Bảng chia 2 đến 5',
+  'Bảng chia 6 đến 9',
+  'Bảng chia 1 đến 5',
+  'Bảng chia 6, 7',
+  'Bảng chia 8, 9',
+  'Số dưới 100 chia 1 chữ số, thương 2 chữ số',
+  'Số dưới 100 chia 1 chữ số, thương 2 chữ số',
+  'Số 3 chữ số chia 1 chữ số, thương 2 chữ số',
+  'Số 3 chữ số chia 1 chữ số, thương 2 chữ số',
+  'Chia 1 chữ số, thương 3 chữ số (ứng với nhân nhớ ≤ 1 lần)',
+  'Chia 1 chữ số, thương 3 chữ số (ứng với nhân nhớ nhiều lần)',
+  'Chia cho số từ 11 đến 19, thương 2 chữ số'
+];
+// 15 giây cho câu khó (anh duyệt 2026-12-04): nhân chia Lv 12, cộng trừ Lv 11–12 (3 số).
+const isMulDiv = op => op === 'mul' || op === 'div' || op === 'muldiv';
+export const secondsFor = (op, level) => ((isMulDiv(op) ? level >= 12 : level >= 11) ? 15 : SECONDS_PER_QUESTION);
 
-function makeProduct(level, avoid, random) {
+// Cùng cặp thừa số thì coi là lặp, kể cả đổi nhân ↔ chia (7 × 8 rồi 56 ÷ 7).
+function makeProduct(level, avoid, random, op = 'mul') {
   const rule = MUL_LEVELS[Math.min(Math.max(level, 0), MAX_LEVEL)];
   for (let tries = 0; tries < 5000; tries += 1) {
     const numbers = rule.make(random);
     const key = `mul:${questionKey(numbers)}`;
     if ((rule.check && !rule.check(numbers)) || key === avoid) continue;
+    const product = numbers[0] * numbers[1];
+    if (op === 'div') {
+      const divisor = numbers[rule.divisor ?? 0];
+      return { level, op, key, numbers: [product, divisor], answer: product / divisor };
+    }
     const shuffled = shuffle(numbers, random);
-    return { level, op: 'mul', key, numbers: shuffled, answer: numbers[0] * numbers[1] };
+    return { level, op, key, numbers: shuffled, answer: product };
   }
   throw new Error(`Không sinh được phép nhân cho Lv ${level}`);
 }
 
 export function makeQuestion(level, previous = null, { op: wanted = 'add', random = Math.random } = {}) {
-  if (wanted === 'mul') return makeProduct(level, previous?.key || '', random);
+  if (isMulDiv(wanted)) {
+    const pickOp = wanted === 'muldiv' ? (random() < 0.5 ? 'mul' : 'div') : wanted;
+    return makeProduct(level, previous?.key || '', random, pickOp);
+  }
   const op = wanted === 'mix' ? (random() < 0.5 ? 'add' : 'sub') : wanted;
   if (op === 'sub') return makeDifference(level, previous?.key || '', random);
   const rule = LEVELS[Math.min(Math.max(level, 0), MAX_LEVEL)];

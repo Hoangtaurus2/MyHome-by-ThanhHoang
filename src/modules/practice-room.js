@@ -3,11 +3,11 @@
 import { icon } from '../components/icons.js';
 import { MAX_LEVEL, secondsFor, STREAK_TO_MOVE, isCorrect, levelTitle, makeQuestion, nextProgress, questionText } from './practice-math.js';
 
-// Hai mục: Cộng trừ (ra lẫn nhau, chung một cấp) và Nhân. Mỗi mục nhớ cấp riêng; Cộng trừ giữ khoá cũ.
-const MODES = { mix: 'Cộng trừ', mul: 'Nhân' };
+// Hai mục: Cộng trừ và Nhân chia (mỗi mục ra lẫn hai phép, chung một cấp). Mỗi mục nhớ cấp riêng; Cộng trừ giữ khoá cũ.
+const MODES = { mix: 'Cộng trừ', muldiv: 'Nhân chia' };
 const MODE_KEY = 'myhome-practice-mode';
-const levelKey = mode => mode === 'mul' ? 'myhome-practice-level-mul' : 'myhome-practice-level';
-const savedMode = () => localStorage.getItem(MODE_KEY) === 'mul' ? 'mul' : 'mix';
+const levelKey = mode => mode === 'muldiv' ? 'myhome-practice-level-mul' : 'myhome-practice-level';
+const savedMode = () => ['mul', 'muldiv'].includes(localStorage.getItem(MODE_KEY)) ? 'muldiv' : 'mix';
 const savedLevel = mode => {
   const value = Number(localStorage.getItem(levelKey(mode)));
   return Number.isInteger(value) && value >= 0 && value <= MAX_LEVEL ? value : 0;

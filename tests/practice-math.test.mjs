@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { LEVELS, MAX_LEVEL, MUL_LEVELS, SECONDS_PER_QUESTION, mulCarryCount, secondsFor, SUB_TITLES, carryCount, isCorrect, levelTitle, makeQuestion, nextProgress, questionKey, questionText } from '../src/modules/practice-math.js';
+import { DIV_TITLES, LEVELS, MAX_LEVEL, MUL_LEVELS, SECONDS_PER_QUESTION, mulCarryCount, secondsFor, SUB_TITLES, carryCount, isCorrect, levelTitle, makeQuestion, nextProgress, questionKey, questionText } from '../src/modules/practice-math.js';
 
 assert.equal(LEVELS.length, 13);
 assert.equal(carryCount([2, 3]), 0);
@@ -140,6 +140,33 @@ for (let level = 0; level <= MAX_LEVEL; level += 1) {
     if (level === 12) assert.ok(a >= 11 && a <= 19 && len(b) === 2);
     previous = q;
   }
+}
+
+// Phép chia (0.6.22): đối xứng phép nhân cùng cấp, luôn chia hết; ra lẫn với phép nhân trong mục Nhân chia.
+assert.equal(DIV_TITLES.length, 13);
+assert.equal(questionText({ op: 'div', numbers: [56, 7] }), '56 ÷ 7');
+assert.deepEqual([11, 12].map(level => secondsFor('muldiv', level)), [8, 15]);
+assert.equal(levelTitle('muldiv', 4), `${MUL_LEVELS[4].title}\n${DIV_TITLES[4]}`);
+for (let level = 0; level <= MAX_LEVEL; level += 1) {
+  let previous = null;
+  const seen = new Set();
+  for (let i = 0; i < 300; i += 1) {
+    const d = makeQuestion(level, null, { op: 'div' });
+    const [dividend, divisor] = d.numbers;
+    assert.equal(d.answer * divisor, dividend);
+    assert.doesNotMatch(String(divisor), /0/);
+    assert.doesNotMatch(String(d.answer), /0/);
+    if (tables[level]) assert.ok(tables[level].includes(divisor) && d.answer <= 9, `Lv ${level}: ${questionText(d)}`);
+    if (level >= 6 && level <= 11) assert.ok(divisor >= 2 && divisor <= 9);
+    if (level >= 6 && level <= 9) assert.equal(len(d.answer), 2);
+    if (level === 10 || level === 11) assert.equal(len(d.answer), 3);
+    if (level === 12) assert.ok(divisor >= 11 && divisor <= 19 && len(d.answer) === 2);
+    const q = makeQuestion(level, previous, { op: 'muldiv' });
+    seen.add(q.op);
+    if (previous) assert.notEqual(q.key, previous.key);
+    previous = q;
+  }
+  assert.deepEqual([...seen].sort(), ['div', 'mul']);
 }
 
 console.log('practice-math ok');
