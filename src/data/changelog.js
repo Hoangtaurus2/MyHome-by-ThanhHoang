@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.22',
     date: '2026-12-04',
     title: 'Phòng tập: nhân chia, mục Tổng hợp',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Phòng tập có thêm mục Nhân (bấm Cộng trừ / Nhân để đổi, mỗi mục nhớ cấp riêng). 13 cấp: Lv 0–5 bảng cửu chương (2, 3, 5 → 2–5 → 6–9 → 1–5 → 6, 7 → 8, 9), Lv 6–7 2 chữ số × 1 chữ số có nhớ, tích < 100, Lv 8–9 tích > 100, Lv 10–11 3 chữ số × 1 chữ số, Lv 12 2 chữ số × 2 chữ số (một số từ 11 đến 19, được 15 giây). Vẫn không có số 0, không lặp phép vừa ra.'
@@ -25,7 +25,7 @@ export const CHANGELOG = [
     version: '0.6.21',
     date: '2026-12-04',
     title: 'Phòng tập: thêm phép trừ, 8 giây mỗi câu',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Phòng tập: thêm phép trừ, ra lẫn với phép cộng trong cùng một cấp (mỗi câu ngẫu nhiên cộng hoặc trừ). Phép trừ đối xứng phép cộng của cấp đó (vd Lv 1: 13 − 5, Lv 6: 125 − 68, Lv 11: 141 − 47 − 58), chỗ "nhớ" thành "mượn" đúng ở cột đó.'
@@ -39,7 +39,7 @@ export const CHANGELOG = [
     version: '0.6.20',
     date: '2026-12-03',
     title: 'Phòng tập: tính nhẩm phép cộng 13 cấp',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Phòng tập (tab mới trên thanh đầu trang): game tính nhẩm phép cộng từ Lv 0 (1 chữ số, không nhớ) đến Lv 12 (cộng 3 số có 3 chữ số). Đề do app tự sinh ngẫu nhiên và chấm, không dùng AI: không có số 0, đổi ngẫu nhiên thứ tự các số, không lặp phép vừa ra.',
