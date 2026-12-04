@@ -29,6 +29,7 @@ export const icon = (name, size = 20) => {
     muscle: '<path d="M12.4 13A5 5 0 0 1 22 15c0 3.9-4 7-9 7-4.1 0-8.2-.8-10.4-2.5-.4-.3-.6-.8-.6-1.4C2.1 12.7 2.6 2 10 2a3 3 0 0 1 3 2c0 2-2 3-2 3"/><path d="M15 14a5 5 0 0 0-7.6 2"/><path d="M10 6.8C8 8 9.5 13 8 15"/>',
     nerve: '<circle cx="8" cy="10" r="3"/><path d="M8 7V3M5.4 8.5 2.5 7M5.6 12 3.5 15M10.8 11.2 14 13h3l2.5 2.5M17 13l2-2.5M19.5 15.5 21 15M19.5 15.5 20 18"/>',
     times: '<path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/>',
+    stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2.2"/>',
     divide: '<path d="M5 12h14"/><circle cx="12" cy="6.5" r="1.3"/><circle cx="12" cy="17.5" r="1.3"/>',
     grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3" cy="6" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="3" cy="18" r="1"/>',

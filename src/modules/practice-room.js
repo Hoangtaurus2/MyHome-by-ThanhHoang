@@ -69,6 +69,7 @@ export function renderPracticeRoom() {
       <p class="practice-feedback" data-practice-feedback role="status"></p>
       <div class="practice-foot">
         <span class="practice-score" data-practice-score>Mỗi câu ${secondsFor(mode, level)} giây · đúng ${STREAK_TO_MOVE} câu liên tục lên cấp</span>
+        <button type="button" class="icon-btn practice-stop" data-practice-stop aria-label="Dừng" title="Dừng (Esc)" hidden>${icon('stop', 18)}</button>
       </div>
       </div>
     </div>
@@ -77,7 +78,7 @@ export function renderPracticeRoom() {
 
 export function mountPracticeRoom(root) {
   const $ = name => root.querySelector(`[data-practice-${name}]`);
-  const els = { level: $('level'), title: $('level-title'), streak: $('streak'), bar: $('bar'), question: $('question'), form: $('form'), input: $('input'), feedback: $('feedback'), score: $('score'), ready: $('ready') };
+  const els = { level: $('level'), title: $('level-title'), streak: $('streak'), bar: $('bar'), question: $('question'), form: $('form'), input: $('input'), feedback: $('feedback'), score: $('score'), ready: $('ready'), stopButton: $('stop') };
   const COUNTDOWN = 5; // bấm Sẵn sàng thì đếm ngược 5 giây rồi mới ra câu đầu
   let countdown = 0;
   let mode = DEFAULT_MODE;
@@ -94,7 +95,10 @@ export function mountPracticeRoom(root) {
     els.title.textContent = levelTitle(mode === 'all' && running && question ? question.op : mode, progress.level);
     els.streak.innerHTML = dots(progress.right, progress.wrong);
   };
-  const paintScore = () => { els.score.textContent = `Đúng ${tally.right} · Sai ${tally.wrong}`; };
+  // Điểm dạng phân số (anh dặn 2026-12-04): trên là số câu đã trả lời, dưới là ✓ số câu đúng, ✗ số câu sai.
+  const paintScore = () => {
+    els.score.innerHTML = `<span class="practice-fraction" aria-label="Đã trả lời ${tally.right + tally.wrong} câu: đúng ${tally.right}, sai ${tally.wrong}"><b>${tally.right + tally.wrong}</b><span><i class="is-right">${icon('check', 14)}${tally.right}</i><i class="is-wrong">${icon('times', 14)}${tally.wrong}</i></span></span>`;
+  };
   const restartBar = seconds => {
     els.bar.classList.remove('is-running');
     void els.bar.offsetWidth; // chạy lại hiệu ứng từ đầu
@@ -138,6 +142,7 @@ export function mountPracticeRoom(root) {
     els.question.hidden = true;
     els.ready.hidden = false;
     root.querySelector('.practice-head').hidden = false;
+    els.stopButton.hidden = true;
     els.feedback.textContent = '';
     progress = { ...progress, right: 0, wrong: 0 };
     paintLevel();
@@ -147,6 +152,7 @@ export function mountPracticeRoom(root) {
     running = true; tally = { right: 0, wrong: 0 }; question = null;
     els.ready.hidden = true;
     root.querySelector('.practice-head').hidden = true; // đang chơi thì ẩn khối chọn bài (anh dặn)
+    els.stopButton.hidden = false;
     els.question.hidden = false;
     els.form.hidden = false;
     els.input.value = ''; els.input.focus();
@@ -162,6 +168,7 @@ export function mountPracticeRoom(root) {
   };
 
   els.ready.addEventListener('click', start);
+  els.stopButton.addEventListener('click', stop);
   // Đổi mục: dừng lượt đang chơi, lấy cấp đã nhớ của mục đó.
   root.querySelectorAll('[data-practice-mode]').forEach(button => button.addEventListener('click', () => {
     if (button.dataset.practiceMode === mode) return;

@@ -1711,3 +1711,12 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 @media (max-width: 420px) {
   .app-header nav button, .app-header nav:has(.study-fire-slot) button { padding: 0 1px; font-size: 10px; letter-spacing: -.02em; }
 }
+/* Điểm dạng phân số: trên số câu đã trả lời, gạch ngang, dưới ✓ đúng (xanh) và ✗ sai (đỏ). */
+.practice-fraction { display: inline-grid; justify-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
+.practice-fraction > b { color: var(--ink); font-size: 18px; line-height: 1; }
+.practice-fraction > span { display: flex; gap: 12px; padding-top: 4px; border-top: 1.5px solid var(--muted); }
+.practice-fraction i { display: inline-flex; align-items: center; gap: 3px; font-style: normal; font-size: 13px; font-weight: 650; }
+.practice-fraction i.is-right { color: #3f7a3a; }
+.practice-fraction i.is-wrong { color: #a2453d; }
+.practice-fraction svg { stroke-width: 2.4; }
+.practice-stop[hidden] { display: none; }
