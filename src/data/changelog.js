@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.24',
     date: '2026-12-04',
     title: 'Học kỳ 5: thêm Năng lực số, ngày học',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Học kỳ 5 có thêm học phần Năng lực số (NLS01, 1 tín chỉ, 28/01–25/02/2027, ThS. Giảng Viên Hạnh) theo lịch học tín chỉ HIU. Học kỳ 5 thành 12 tín chỉ.',
