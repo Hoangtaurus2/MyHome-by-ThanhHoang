@@ -11,7 +11,7 @@ assert.equal(carryCount([47, 58, 36]), 2);
 const examples = [
   [[2, 3], [4, 1], [6, 3]], [[5, 7], [8, 3], [9, 6]], [[14, 2], [3, 25], [41, 7]], [[8, 12], [27, 6], [5, 49]],
   [[12, 25], [34, 42], [51, 36]], [[27, 35], [48, 26], [39, 45]], [[68, 57], [79, 86], [95, 38]],
-  [[125, 4], [342, 18], [513, 26]], [[247, 38], [486, 57], [375, 68]], [[123, 456], [345, 231], [218, 465]],
+  [[257, 5], [342, 18], [826, 37]], [[247, 38], [486, 57], [375, 68]], [[345, 238], [218, 465], [127, 356]],
   [[678, 459], [857, 768], [594, 378]], [[47, 58, 36], [25, 39, 18], [64, 27, 53]], [[128, 376, 245], [215, 348, 197], [463, 182, 259]]
 ];
 // Luật kiểm theo thứ tự "số ngắn trước" như trong LEVELS.digits; ví dụ có thể viết đảo.
@@ -43,6 +43,8 @@ for (let level = 0; level <= MAX_LEVEL; level += 1) {
   }
   if (level >= 2) assert.ok(swapped, `Lv ${level}: chưa thấy đổi thứ tự`);
 }
+// Lv 7, Lv 9 nhớ đúng 1 lần (anh duyệt 2026-12-04).
+for (let i = 0; i < 300; i += 1) [7, 9].forEach(level => assert.equal(carryCount(makeQuestion(level).numbers), 1));
 // Lv 1 luôn có nhớ, tổng 11–18; Lv 6 luôn > 100; Lv 10 nhớ ≥ 2 lần.
 for (let i = 0; i < 300; i += 1) {
   const a = makeQuestion(1); assert.ok(a.answer >= 11 && a.answer <= 18);
@@ -77,7 +79,7 @@ assert.equal(questionText({ op: 'sub', numbers: [97, 21, 55] }), '97 − 21 − 
 assert.equal(questionText({ op: 'add', numbers: [2, 3] }), '2 + 3');
 const len = n => String(n).length;
 const subShape = { 0: [1, 1], 1: [2, 1], 2: [2, 1], 3: [2, 1], 4: [2, 2], 5: [2, 2], 6: [3, 2], 8: [3, 2], 9: [3, 3], 10: [3, 3], 11: [2, 2, 2], 12: [3, 3, 3] };
-const subBorrows = { 0: [0], 1: [1], 2: [0], 3: [1], 4: [0], 5: [1], 6: [2], 7: [0, 1], 8: [1, 2], 9: [0, 1], 10: [2] };
+const subBorrows = { 0: [0], 1: [1], 2: [0], 3: [1], 4: [0], 5: [1], 6: [2], 7: [1], 8: [1, 2], 9: [1], 10: [2] };
 for (let level = 0; level <= MAX_LEVEL; level += 1) {
   let previous = null;
   for (let i = 0; i < 400; i += 1) {
@@ -117,7 +119,7 @@ assert.equal(mulCarryCount(213, 3), 0);
 assert.equal(mulCarryCount(16, 4), 1);
 assert.equal(mulCarryCount(274, 6), 3);
 assert.deepEqual([0, 11, 12].map(level => secondsFor('mul', level)), [8, 8, 15]);
-assert.equal(secondsFor('mix', 12), 8);
+assert.deepEqual([0, 10, 11, 12].map(level => secondsFor('mix', level)), [8, 8, 15, 15]);
 assert.equal(questionText({ op: 'mul', numbers: [7, 8] }), '7 × 8');
 const tables = { 0: [2, 3, 5], 1: [2, 3, 4, 5], 2: [6, 7, 8, 9], 3: [1, 2, 3, 4, 5], 4: [6, 7], 5: [8, 9] };
 for (let level = 0; level <= MAX_LEVEL; level += 1) {

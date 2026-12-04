@@ -32,9 +32,9 @@ export const LEVELS = [
   { title: '2 chữ số + 2 chữ số, không nhớ', digits: [2, 2], check: n => carryCount(n) === 0 },
   { title: '2 chữ số + 2 chữ số, nhớ hàng đơn vị, tổng < 100', digits: [2, 2], check: n => carryCount(n) === 1 && sum(n) < 100 },
   { title: '2 chữ số + 2 chữ số, nhớ 2 lần, tổng > 100', digits: [2, 2], check: n => carryCount(n) === 2 && sum(n) > 100 },
-  { title: '3 chữ số + 1–2 chữ số, nhớ tối đa 1 lần', digits: [3, [1, 2]], check: n => carryCount(n) <= 1 },
+  { title: '3 chữ số + 1–2 chữ số, nhớ đúng 1 lần', digits: [3, [1, 2]], check: n => carryCount(n) === 1 },
   { title: '3 chữ số + 2 chữ số, nhớ 1–2 lần', digits: [3, 2], check: n => carryCount(n) >= 1 && carryCount(n) <= 2 },
-  { title: '3 chữ số + 3 chữ số, nhớ tối đa 1 lần', digits: [3, 3], check: n => carryCount(n) <= 1 },
+  { title: '3 chữ số + 3 chữ số, nhớ đúng 1 lần', digits: [3, 3], check: n => carryCount(n) === 1 },
   { title: '3 chữ số + 3 chữ số, nhớ nhiều lần', digits: [3, 3], check: n => carryCount(n) >= 2 },
   { title: 'Cộng 3 số có 2 chữ số', digits: [2, 2, 2], check: () => true },
   { title: 'Cộng 3 số có 3 chữ số', digits: [3, 3, 3], check: () => true }
@@ -52,9 +52,9 @@ export const SUB_LEVELS = [
   { title: '2 chữ số − 2 chữ số, không mượn', digits: [2, 2], check: (top, subs, c) => borrows(top, subs, c) === 0 },
   { title: '2 chữ số − 2 chữ số, có mượn', digits: [2, 2], check: (top, subs, c) => borrows(top, subs, c) === 1 },
   { title: '3 chữ số (dưới 200) − 2 chữ số, mượn 2 lần', digits: [3, 2], check: (top, subs, c) => top < 200 && borrows(top, subs, c) === 2 },
-  { title: '3 chữ số − 1–2 chữ số, mượn tối đa 1 lần', digits: [3, [1, 2]], check: (top, subs, c) => borrows(top, subs, c) <= 1 },
+  { title: '3 chữ số − 1–2 chữ số, mượn đúng 1 lần', digits: [3, [1, 2]], check: (top, subs, c) => borrows(top, subs, c) === 1 },
   { title: '3 chữ số − 2 chữ số, mượn 1–2 lần', digits: [3, 2], check: (top, subs, c) => borrows(top, subs, c) >= 1 },
-  { title: '3 chữ số − 3 chữ số, mượn tối đa 1 lần', digits: [3, 3], check: (top, subs, c) => borrows(top, subs, c) <= 1 },
+  { title: '3 chữ số − 3 chữ số, mượn đúng 1 lần', digits: [3, 3], check: (top, subs, c) => borrows(top, subs, c) === 1 },
   { title: '3 chữ số − 3 chữ số, mượn 2 lần', digits: [3, 3], check: (top, subs, c) => borrows(top, subs, c) >= 2 },
   { title: 'Trừ 3 số có 2 chữ số', digits: [2, 2, 2], check: () => true },
   { title: 'Trừ 3 số có 3 chữ số', digits: [3, 3, 3], check: () => true }
@@ -122,7 +122,8 @@ export const MUL_LEVELS = [
   { title: '3 chữ số × 1 chữ số, nhớ nhiều lần', ...timesOne(3, ([a, b]) => mulCarryCount(a, b) >= 2) },
   { title: '2 chữ số × 2 chữ số, một số từ 11 đến 19', make: random => [digit(11, 19, random), randomNumber(2, random)] }
 ];
-export const secondsFor = (op, level) => (op === 'mul' && level >= MAX_LEVEL ? 15 : SECONDS_PER_QUESTION);
+// 15 giây cho câu khó (anh duyệt 2026-12-04): nhân Lv 12, cộng trừ Lv 11–12 (3 số).
+export const secondsFor = (op, level) => ((op === 'mul' ? level >= 12 : level >= 11) ? 15 : SECONDS_PER_QUESTION);
 
 function makeProduct(level, avoid, random) {
   const rule = MUL_LEVELS[Math.min(Math.max(level, 0), MAX_LEVEL)];
