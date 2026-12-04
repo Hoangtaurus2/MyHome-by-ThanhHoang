@@ -16,8 +16,10 @@ const savedLevel = mode => {
 const dots = (right, wrong) => Array.from({ length: STREAK_TO_MOVE }, (_, i) =>
   `<i class="${i < right ? 'is-right' : i < wrong ? 'is-wrong' : ''}"></i>`).join('');
 
-const modeTabs = current => Object.entries(MODES).map(([mode, label]) =>
-  `<button type="button" data-practice-mode="${mode}"${mode === current ? ' class="is-current" aria-pressed="true"' : ' aria-pressed="false"'}>${label}</button>`).join('');
+// Khối chọn 2 tầng (anh dặn 2026-12-04): trên là Tổng hợp, dưới là 4 nút icon + − × ÷.
+const OP_ICONS = { add: 'plus', sub: 'minus', mul: 'times', div: 'divide' };
+const modeButton = (mode, current, content) => `<button type="button" data-practice-mode="${mode}" class="${mode === current ? 'is-current' : ''}" aria-pressed="${mode === current}" aria-label="${MODES[mode]}" title="${MODES[mode]}">${content}</button>`;
+const modeTabs = current => `${modeButton('all', current, MODES.all)}<div class="practice-mode-ops">${Object.entries(OP_ICONS).map(([mode, name]) => modeButton(mode, current, icon(name, 18))).join('')}</div>`;
 
 export function renderPracticeRoom() {
   const mode = DEFAULT_MODE;
@@ -27,7 +29,7 @@ export function renderPracticeRoom() {
     <div class="panel practice-card">
       <div class="practice-head">
         <span class="panel-kicker">${icon('dumbbell', 15)} Tính nhẩm</span>
-        <div class="lesson-qa-tabs practice-modes" role="group" aria-label="Chọn phép tính">${modeTabs(mode)}</div>
+        <div class="practice-modes" role="group" aria-label="Chọn phép tính">${modeTabs(mode)}</div>
       </div>
       <div class="practice-top">
         <div>
