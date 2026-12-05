@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.35',
     date: '2026-12-05',
     title: 'Thư viện: bấm chép SĐT/email, bấm tên xem ảnh giảng viên',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Thẻ học phần ở Thư viện: rê chuột vào tên, SĐT hoặc email thì chữ phóng nhẹ; bấm SĐT/email để chép (SĐT chép dạng số liền) và hiện thông báo "Đã chép…".',
