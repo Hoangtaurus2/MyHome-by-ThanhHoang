@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.33',
+    date: '2026-12-05',
+    title: 'Cập nhật sự kiện ĐRL: chỉ báo số sự kiện mới, bỏ bài đăng lại',
+    status: 'production',
+    changes: {
+      improved: [
+        'Bấm Cập nhật sự kiện ĐRL xong chỉ báo "Sự kiện mới: +3" (không liệt kê tên, vì lịch bên dưới đã có).',
+        'Quét ĐRL bỏ bài đăng lại: dòng mới trùng Bắt đầu, Kết thúc, Số điểm, Tiêu chí và chung ≥ 2 từ khoá trong tên với sự kiện đã có thì không ghi vào sheet (báo "bỏ qua N bài đăng lại"); Claude cũng được xem danh sách sự kiện đã có để bỏ bài trùng.',
+        'Bài đăng lại đã có trong sheet (không xoá dòng): web gộp thành 1 sự kiện ở lịch, danh sách và Điểm rèn luyện, hiện bài cũ nhất; tick trên bài nào cũng tính cho cả nhóm, không cộng/trừ 2 lần.'
+      ]
+    }
+  },
+  {
     version: '0.6.32',
     date: '2026-12-05',
     title: 'Sự kiện ĐRL chỉ tải lại khi Admin bấm Cập nhật',

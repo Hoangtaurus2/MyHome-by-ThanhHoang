@@ -91,6 +91,17 @@ export function rowsToEvents(rows) {
 }
 
 export const parseDrlCsv = text => rowsToEvents(parseCsv(text));
+
+// Bài đăng lại (trang khác / bài khác của cùng sự kiện) — dùng khi quét (bỏ dòng mới) và khi gộp nhóm hiển thị (groupEvents: hiện bài đăng sớm nhất): cùng Bắt đầu + Kết thúc + Số điểm + Tiêu chí
+// và tên có chung ≥ 2 từ khoá (bỏ dấu, bỏ số và các từ chung như "thông báo", "tổ chức", "năm học"…).
+const COMMON_WORDS = new Set('thong bao to chuc nam hoc dang ky tham gia su kien drl diem ren luyen hiu tai va cho cac nhung ngay thu tu den tu tu tu duoc cong mua ve sinh vien truong dai quoc te hong bang clb khoa minigame cuoc thi chuong trinh hoat dong the cua mot trong voi la co hoac'.split(' '));
+const keyWords = event => new Set(fold(shortTitle(event.content || event.title || '')).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(word => word.length > 1 && !/\d/.test(word) && !COMMON_WORDS.has(word)));
+const samePoints = (a, b) => String(a || '').replace('+', '').trim() === String(b || '').replace('+', '').trim();
+const sharedKeyWords = (a, b) => { const words = keyWords(a); return [...keyWords(b)].filter(word => words.has(word)).length; };
+export function isRepost(event, existing) {
+  return existing.some(other => other.start === event.start && other.end === event.end && samePoints(other.points, event.points) && other.criterion === event.criterion
+    && sharedKeyWords(other, event) >= 2);
+}
 export const hasDrl = item => Boolean(item.points || item.criterion);
 
 // Tên gần giống: so theo chữ (bỏ dấu), trùng ≥ 60% từ của tên ngắn hơn, hoặc tên này chứa tên kia.
@@ -111,8 +122,8 @@ export function groupEvents(items) {
   const groups = [];
   const sorted = [...items].sort((a, b) => (a.postedAt || '9999').localeCompare(b.postedAt || '9999'));
   for (const item of sorted) {
-    const group = groups.find(entry => entry.start === item.start && entry.end === item.end && entry.points === item.points && entry.criterion === item.criterion && similarTitle(entry.title, item.title));
-    if (group) group.others.push(item);
+    const group = groups.find(entry => entry.start === item.start && entry.end === item.end && entry.points === item.points && entry.criterion === item.criterion && (similarTitle(entry.title, item.title) || sharedKeyWords(entry, item) >= 2));
+    if (group) { group.others.push(item); if (item.rule === 'absent') group.rule = 'absent'; }
     else groups.push({ ...item, others: [] });
   }
   return groups;
@@ -264,12 +275,17 @@ const criterionCode = value => { const match = String(value || '').match(/(\d+)/
 // sự kiện không còn trong sheet thì dùng ảnh chụp lưu kèm dấu.
 // Sự kiện kiểu "absent" (trừ điểm nếu KHÔNG tham gia): chưa tick "Đã tham gia" → tự trừ (missed); đã tick → 0 (excused).
 export function drlTracking(marks, { ensure = '', events = [] } = {}) {
-  const current = new Map(groupEvents(events).map(group => [drlEventKey(group), markSnapshot(group)]));
-  const joined = Object.entries(marks || {}).filter(([, mark]) => mark?.joined).map(([key, mark]) => {
+  const groups = groupEvents(events);
+  const current = new Map(groups.map(group => [drlEventKey(group), markSnapshot(group)]));
+  // Dấu tick lưu theo khoá của bất kỳ bài nào trong nhóm (bài đăng lại) → quy về khoá bài cũ nhất, mỗi nhóm tính 1 lần.
+  const groupKey = new Map(groups.flatMap(group => [group, ...group.others].map(item => [drlEventKey(item), drlEventKey(group)])));
+  const joinedMarks = new Map();
+  for (const [key, mark] of Object.entries(marks || {})) if (mark?.joined) { const main = groupKey.get(key) || key; if (!joinedMarks.has(main)) joinedMarks.set(main, mark); }
+  const joined = [...joinedMarks].map(([key, mark]) => {
     const item = { key, ...mark, ...(current.get(key) || {}) };
     return item.rule === 'absent' ? { ...item, excused: true, value: 0 } : { ...item, value: pointValue(item.points) };
   });
-  const missed = groupEvents(events.filter(item => item.rule === 'absent'))
+  const missed = groups.filter(group => group.rule === 'absent')
     .map(group => ({ group, key: drlEventKey(group), mark: groupMark(group, marks) }))
     .filter(({ mark }) => !mark?.joined)
     .map(({ group, key }) => ({ key, ...markSnapshot(group), rule: 'absent', missed: true, value: pointValue(group.points) }));

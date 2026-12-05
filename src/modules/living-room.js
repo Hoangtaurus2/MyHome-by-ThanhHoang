@@ -859,7 +859,8 @@ export function mountLivingRoom(root, account = null) {
       }
       const scannedAt = await markDrlScan();
       if (!unmounted) { view.drl = { items: data.items, fetchedAt: data.fetchedAt, error: '' }; view.drlScanAt = scannedAt; draw(); }
-      showStatus(`Đã cập nhật sự kiện. ${result.message}`, false);
+      // Tên sự kiện mới đã hiện ở lịch bên dưới: chỉ báo số lượng (+ trang không đọc được nếu có).
+      showStatus(`Sự kiện mới: +${result.added || 0}${result.skipped ? ` · bỏ qua ${result.skipped} bài đăng lại` : ''}${result.note ? ` · ${result.note}` : ''}`, false);
     } catch (error) {
       showStatus(error?.message || 'Không cập nhật được sự kiện.', false);
     } finally { view.drlUpdating = false; button.disabled = false; }

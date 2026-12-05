@@ -4,7 +4,7 @@
 //      (không tốn token), lọc bài mới có nhắc ĐRL. Reel mở riêng để đọc đúng chữ.
 //   3. Chỉ các bài mới đó gửi Claude (Sonnet, claude -p trên Mac) điền 10 cột rồi ghi tiếp vào sheet.
 // Cách đọc giống skill quet-drl-clb; script trả kết quả bằng cách chuyển tới https://myhome-drl.invalid/r?d=… (Rust chặn lại).
-import { DRL_CLUB_SHEET, DRL_DATA_SHEET, isoFromVnDate, parseCsv, sheetCsvUrl, shortTitle } from './drl-events.js';
+import { DRL_CLUB_SHEET, DRL_DATA_SHEET, isRepost, isoFromVnDate, parseCsv, rowsToEvents, sheetCsvUrl, shortTitle } from './drl-events.js';
 import { drlAppendRows, drlScanPage, lessonClaude } from './tauri-app.js';
 
 const FIRST_DAY = '2026-11-01';
@@ -85,7 +85,7 @@ done({ m: t.slice(0, 2500) });
 
 const vnDate = iso => { const [y, m, d] = String(iso).split('-'); return `${d}/${m}/${y}`; };
 
-export function claudePrompt(posts, todayIso) {
+export function claudePrompt(posts, todayIso, known = []) {
   return `Em là trợ lí điền bảng sự kiện điểm rèn luyện (ĐRL) của sinh viên HIU. Hôm nay là ${vnDate(todayIso)}.
 Dưới đây là các bài Facebook mới (JSON: club, link, posted, text). Với mỗi bài thật sự cho điểm rèn luyện khi tham gia một hoạt động (hoặc cảnh báo trừ điểm), tạo một dòng 10 ô theo thứ tự:
 Ngày quét · CLB · Link bài · Ngày đăng · Nội dung · Số điểm · Tiêu chí · Bắt đầu · Kết thúc · Học kì
@@ -95,9 +95,26 @@ Ngày quét · CLB · Link bài · Ngày đăng · Nội dung · Số điểm ·
 - Bắt đầu / Kết thúc: ngày diễn ra hoặc hạn tham gia; tin hoặc sự kiện 1 ngày thì Bắt đầu = Kết thúc.
 - Học kì: theo bài ghi (HKI, HKII, HKIII); bài không ghi thì theo ngày diễn ra: đến 03/12/2026 là HKI, từ 04/12/2026 là HKII.
 - Bỏ bài chỉ nhắc ĐRL chung chung, tổng kết, không có hoạt động mới để lấy điểm. Nhiều bài cùng một sự kiện thì gộp 1 dòng, giữ link bài của trang tổ chức.
+- Bài đăng lại / nhắc lại một sự kiện đã có trong bảng (danh sách bên dưới: tên, bắt đầu, kết thúc, số điểm, tiêu chí) thì BỎ, không tạo dòng.
 Trả về DUY NHẤT một mảng JSON các dòng (mỗi dòng là mảng 10 chuỗi), không thêm chữ nào khác. Không có bài nào đạt thì trả [].
 
+Sự kiện đã có trong bảng:
+${JSON.stringify(known)}
+
+Bài mới:
 ${JSON.stringify(posts)}`;
+}
+
+// Bỏ dòng mới là bài đăng lại của sự kiện đã có (hoặc của dòng mới đứng trước nó).
+export const ROW_HEADER = ['Ngày quét', 'CLB', 'Link bài', 'Ngày đăng', 'Nội dung', 'Số điểm', 'Tiêu chí', 'Bắt đầu', 'Kết thúc', 'Học kì'];
+export function dropReposts(rows, existing) {
+  const seen = [...existing]; const kept = [];
+  for (const row of rows) {
+    const [event] = rowsToEvents([ROW_HEADER, row]);
+    if (isRepost(event, seen)) continue;
+    kept.push(row); seen.push(event);
+  }
+  return { rows: kept, skipped: rows.length - kept.length };
 }
 
 export function parseClaudeRows(text) {
@@ -135,10 +152,13 @@ export async function runDrlUpdate({ onProgress = () => {} } = {}) {
     try { const result = JSON.parse(await drlScanPage(post.link, postScript())); if (result.m) post.text = result.m; } catch { /* giữ chữ đọc từ trang */ }
   }
   const failNote = failed.length ? ` Không đọc được: ${failed.join(', ')}.` : '';
-  if (!found.length) return { added: 0, message: `Đã quét ${clubs.length} trang, không có sự kiện ĐRL mới.${failNote}` };
+  if (!found.length) return { added: 0, note: failNote.trim(), message: `Đã quét ${clubs.length} trang, không có sự kiện ĐRL mới.${failNote}` };
   onProgress(`Có ${found.length} bài mới nhắc ĐRL, đang nhờ Claude điền bảng…`);
-  const rows = parseClaudeRows(await lessonClaude(claudePrompt(found, plan.today), 'claude-sonnet-5-5'));
+  // Sự kiện đã có (còn trong khoảng quét) đưa cho Claude để bỏ bài đăng lại; code lọc thêm lần nữa trước khi ghi.
+  const existing = rowsToEvents(dataRows);
+  const known = existing.filter(event => event.end >= plan.since).map(event => [shortTitle(event.content, 60), vnDate(event.start), vnDate(event.end), event.points, event.criterion]);
+  const { rows, skipped } = dropReposts(parseClaudeRows(await lessonClaude(claudePrompt(found, plan.today, known), 'claude-sonnet-5-5')), existing);
   if (rows.length) { onProgress('Đang ghi vào sheet…'); await drlAppendRows(rows); }
   const names = rows.map(row => shortTitle(row[4], 50)).join('; ');
-  return { added: rows.length, message: rows.length ? `Đã thêm ${rows.length} sự kiện: ${names}.${failNote}` : `Đã quét ${clubs.length} trang, ${found.length} bài nhắc ĐRL nhưng không có sự kiện mới.${failNote}` };
+  return { added: rows.length, skipped, note: failNote.trim(), message: rows.length ? `Đã thêm ${rows.length} sự kiện: ${names}.${failNote}` : `Đã quét ${clubs.length} trang, ${found.length} bài nhắc ĐRL nhưng không có sự kiện mới.${failNote}` };
 }
