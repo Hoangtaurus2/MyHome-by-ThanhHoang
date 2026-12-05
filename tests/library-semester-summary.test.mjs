@@ -92,3 +92,10 @@ assert.match(librarySource, /\[data-copy-chip\], \[data-lecturer-photo\][\s\S]*?
 assert.match(css, /\.lecturer-chip:hover \{ transform: scale\(1\.08\)/);
 assert.match(css, /\.semester-course-lecturer-row \{[^}]*grid-template-columns: minmax\(0, 230px\) 112px minmax\(0, 1fr\) auto/);
 assert.match(css, /@media \(max-width: 640px\) \{\s*\.semester-course-lecturer-row \{ grid-template-columns: minmax\(0, 1fr\) auto;[\s\S]*?small:empty \{ display: none; \}/);
+
+// Ảnh giảng viên: chỉ hiện tấm ảnh (không khung, không tên/SĐT/email, không nút ×); chưa có ảnh thì báo nhỏ.
+const photoFn = librarySource.slice(librarySource.indexOf('function openLecturerPhoto'), librarySource.indexOf('function lecturerDriveList'));
+assert.match(photoFn, /if \(!photo\) \{ chipToast\(event, 'Chưa có ảnh'\); return; \}/);
+assert.match(photoFn, /class="lecturer-photo-view"[\s\S]*?<img class="lecturer-photo"/);
+assert.doesNotMatch(photoFn, /admin-dialog|<h2|data-close-photo|lecturer\.email|lecturer\.phone/);
+assert.match(photoFn, /root\.addEventListener\('click', close\)/);

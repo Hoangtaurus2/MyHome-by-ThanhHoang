@@ -415,19 +415,17 @@ function chipToast(event, message) {
   chipToast.timer = setTimeout(() => toast.classList.remove('is-visible'), 1400);
 }
 
-// Hộp xem ảnh giảng viên (bấm tên ở thẻ học phần). Chưa có ảnh thì hiện chữ cái đại diện.
-function openLecturerPhoto(lecturer) {
-  const name = escapeAttribute(lecturer.name);
+// Bấm tên giảng viên: chỉ hiện tấm ảnh nổi giữa màn hình trên nền mờ tối. Bấm ra ngoài/vào ảnh hoặc Esc để đóng.
+function openLecturerPhoto(lecturer, event) {
   const photo = lecturerPhotoFor(lecturer.name, LECTURER_PHOTOS);
-  const contact = [formatLecturerPhone(lecturer.phone), lecturer.email].filter(Boolean).map(escapeAttribute).join(' · ');
-  const initial = escapeAttribute(lecturer.name.split(' ').at(-1)?.[0] || '?');
-  document.body.insertAdjacentHTML('beforeend', `<div class="admin-dialog-backdrop" data-lecturer-photo-dialog><section class="admin-dialog lecturer-photo-dialog" role="dialog" aria-modal="true" aria-labelledby="lecturer-photo-title"><header><div><h2 id="lecturer-photo-title">${name}</h2>${contact ? `<p>${contact}</p>` : ''}</div><button type="button" data-close-photo aria-label="Đóng">×</button></header>${photo ? `<img class="lecturer-photo" src="${escapeAttribute(photo)}" alt="Ảnh ${name}">` : `<div class="lecturer-photo is-empty"><span class="lecturer-avatar">${initial}</span><p>Chưa có ảnh</p></div>`}</section></div>`);
+  if (!photo) { chipToast(event, 'Chưa có ảnh'); return; }
+  document.body.insertAdjacentHTML('beforeend', `<div class="lecturer-photo-view" data-lecturer-photo-dialog role="dialog" aria-modal="true" aria-label="Ảnh ${escapeAttribute(lecturer.name)}"><img class="lecturer-photo" src="${escapeAttribute(photo)}" alt="Ảnh ${escapeAttribute(lecturer.name)}"></div>`);
   const root = document.body.lastElementChild;
   document.body.classList.add('modal-open');
   const close = () => { root.remove(); document.body.classList.remove('modal-open'); document.removeEventListener('keydown', onKey); };
-  const onKey = event => { if (event.key === 'Escape') close(); };
+  const onKey = keyEvent => { if (keyEvent.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
-  root.addEventListener('click', event => { if (event.target === root || event.target.closest('[data-close-photo]')) close(); });
+  root.addEventListener('click', close);
 }
 
 function lecturerDriveList(course) {
@@ -1244,7 +1242,7 @@ export function mountLibrary(root, account) {
         }
         const [semesterId, courseId, lecturerId] = chip.dataset.lecturerPhoto.split('|');
         const lecturer = effectiveLecturers(courseFromIds(semesterId, courseId) || { lecturers: [], id: '' }).find(item => item.id === lecturerId);
-        if (lecturer) openLecturerPhoto(lecturer);
+        if (lecturer) openLecturerPhoto(lecturer, event);
       });
     });
     contentRoot.querySelectorAll('[data-course-lecturers]').forEach(button => button.addEventListener('click', () => {
