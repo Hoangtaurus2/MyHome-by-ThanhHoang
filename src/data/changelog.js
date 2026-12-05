@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.34',
     date: '2026-12-05',
     title: 'Lửa động và bảng chuỗi giữ lửa',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Bấm vào 🔥 trên thanh điều hướng hiện bảng chuỗi giữ lửa: mỗi dòng có STT, ngày (dd/mm), số thẻ đã học và giờ học; ngày đã giữ lửa có 🔥 và chữ đậm.'
