@@ -94,8 +94,11 @@ assert.match(css, /\.semester-course-lecturer-row \{[^}]*grid-template-columns: 
 assert.match(css, /@media \(max-width: 640px\) \{\s*\.semester-course-lecturer-row \{ grid-template-columns: minmax\(0, 1fr\) auto;[\s\S]*?small:empty \{ display: none; \}/);
 
 // Ảnh giảng viên: chỉ hiện tấm ảnh (không khung, không tên/SĐT/email, không nút ×); chưa có ảnh thì báo nhỏ.
-const photoFn = librarySource.slice(librarySource.indexOf('function openLecturerPhoto'), librarySource.indexOf('function lecturerDriveList'));
-assert.match(photoFn, /if \(!photo\) \{ chipToast\(event, 'Chưa có ảnh'\); return; \}/);
-assert.match(photoFn, /class="lecturer-photo-view"[\s\S]*?<img class="lecturer-photo"/);
+const photoFn = librarySource.slice(librarySource.indexOf('let lecturerPhotoView'), librarySource.indexOf('function lecturerDriveList'));
+assert.match(photoFn, /class="lecturer-photo-view[\s\S]*?<img class="lecturer-photo"/);
 assert.doesNotMatch(photoFn, /admin-dialog|<h2|data-close-photo|lecturer\.email|lecturer\.phone/);
-assert.match(photoFn, /root\.addEventListener\('click', close\)/);
+assert.match(photoFn, /root\.addEventListener\('click', closeLecturerPhoto\)/);
+assert.match(photoFn, /if \(!photo\) \{ if \(!hover\) chipToast\(event, 'Chưa có ảnh'\); return; \}/);
+assert.doesNotMatch(librarySource, /Bấm để xem ảnh giảng viên/);
+assert.match(librarySource, /pointerenter[\s\S]*?pointerType !== 'mouse'[\s\S]*?openLecturerPhoto\(lecturer, event, \{ hover: true \}\); \}, 500\)/);
+assert.match(librarySource, /pointerleave[\s\S]*?is-hover'\)\) closeLecturerPhoto\(\)/);

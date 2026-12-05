@@ -237,7 +237,7 @@ function semesterView() {
           const lecturerList = lecturers.length ? lecturers : [{ name: 'Chưa cập nhật giảng viên' }];
           const ids = lecturer => `${semester.id}|${course.id}|${lecturer.id}`;
           const copyChip = (value, label, display = value) => value ? ` lecturer-chip" data-copy-chip="${escapeAttribute(value)}" data-copy-name="${label}" title="Bấm để chép ${label}">${escapeAttribute(display)}` : `">`;
-          const lecturerRows = lecturerList.map((lecturer, index) => `<span class="semester-course-lecturer-row"><small${lecturer.id ? ` class="lecturer-chip" data-lecturer-photo="${escapeAttribute(ids(lecturer))}" title="Bấm để xem ảnh giảng viên"` : ''}>${lecturer.name}</small><small class="lecturer-phone${copyChip((lecturer.phone || '').split(',')[0].replace(/\D/g, ''), 'số điện thoại', formatLecturerPhone(lecturer.phone))}</small><small class="lecturer-mail${copyChip(lecturer.email || '', 'email')}</small>${index === lecturerList.length - 1 ? `<span class="course-credit" aria-label="${course.credits} tín chỉ">${course.credits}TC</span>` : ''}</span>`).join('');
+          const lecturerRows = lecturerList.map((lecturer, index) => `<span class="semester-course-lecturer-row"><small${lecturer.id ? ` class="lecturer-chip" data-lecturer-photo="${escapeAttribute(ids(lecturer))}"` : ''}>${lecturer.name}</small><small class="lecturer-phone${copyChip((lecturer.phone || '').split(',')[0].replace(/\D/g, ''), 'số điện thoại', formatLecturerPhone(lecturer.phone))}</small><small class="lecturer-mail${copyChip(lecturer.email || '', 'email')}</small>${index === lecturerList.length - 1 ? `<span class="course-credit" aria-label="${course.credits} tín chỉ">${course.credits}TC</span>` : ''}</span>`).join('');
           const courseContent = `<strong>${course.name}</strong><span class="semester-course-lecturers">${lecturerRows}</span>`;
           return `<div class="semester-course-item" data-course-id="${course.id}"><button class="semester-course-link" data-course-lecturers="${semester.id}|${course.id}">${courseContent}</button></div>`;
         }).join('')}${ownOrder && expanded ? `<button type="button" class="course-order-reset" data-course-order-reset="${semester.id}">Về thứ tự chung</button>` : ''}</div>
@@ -415,17 +415,27 @@ function chipToast(event, message) {
   chipToast.timer = setTimeout(() => toast.classList.remove('is-visible'), 1400);
 }
 
-// Bấm tên giảng viên: chỉ hiện tấm ảnh nổi giữa màn hình trên nền mờ tối. Bấm ra ngoài/vào ảnh hoặc Esc để đóng.
-function openLecturerPhoto(lecturer, event) {
+// Ảnh giảng viên: rê chuột vào tên ~0.5 giây thì hiện (rời tên thì ẩn), bấm tên thì hiện ngay và giữ đến khi bấm ra ngoài/vào ảnh hoặc Esc.
+let lecturerPhotoView = null;
+function closeLecturerPhoto() {
+  if (!lecturerPhotoView) return;
+  lecturerPhotoView.root.remove();
+  document.body.classList.remove('modal-open');
+  document.removeEventListener('keydown', lecturerPhotoView.onKey);
+  lecturerPhotoView = null;
+}
+function openLecturerPhoto(lecturer, event, { hover = false } = {}) {
   const photo = lecturerPhotoFor(lecturer.name, LECTURER_PHOTOS);
-  if (!photo) { chipToast(event, 'Chưa có ảnh'); return; }
-  document.body.insertAdjacentHTML('beforeend', `<div class="lecturer-photo-view" data-lecturer-photo-dialog role="dialog" aria-modal="true" aria-label="Ảnh ${escapeAttribute(lecturer.name)}"><img class="lecturer-photo" src="${escapeAttribute(photo)}" alt="Ảnh ${escapeAttribute(lecturer.name)}"></div>`);
+  if (!photo) { if (!hover) chipToast(event, 'Chưa có ảnh'); return; }
+  if (lecturerPhotoView?.photo === photo) { if (!hover) lecturerPhotoView.root.classList.remove('is-hover'); return; }
+  closeLecturerPhoto();
+  document.body.insertAdjacentHTML('beforeend', `<div class="lecturer-photo-view${hover ? ' is-hover' : ''}" data-lecturer-photo-dialog role="dialog" aria-modal="true" aria-label="Ảnh ${escapeAttribute(lecturer.name)}"><img class="lecturer-photo" src="${escapeAttribute(photo)}" alt="Ảnh ${escapeAttribute(lecturer.name)}"></div>`);
   const root = document.body.lastElementChild;
+  const onKey = keyEvent => { if (keyEvent.key === 'Escape') closeLecturerPhoto(); };
+  lecturerPhotoView = { root, photo, onKey };
   document.body.classList.add('modal-open');
-  const close = () => { root.remove(); document.body.classList.remove('modal-open'); document.removeEventListener('keydown', onKey); };
-  const onKey = keyEvent => { if (keyEvent.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
-  root.addEventListener('click', close);
+  root.addEventListener('click', closeLecturerPhoto);
 }
 
 function lecturerDriveList(course) {
@@ -1230,7 +1240,11 @@ export function mountLibrary(root, account) {
     contentRoot.querySelectorAll('[data-pin]').forEach(button => button.addEventListener('click', event => { if (previewRole() === 'guest') return; event.stopPropagation(); const pins = pinnedCourses(); const id = button.dataset.pin; savePins(pins.includes(id) ? pins.filter(item => item !== id) : [...pins, id]); draw(); }));
     contentRoot.querySelectorAll('[data-result]').forEach(button => button.addEventListener('click', () => { [state.semesterId, state.courseId, state.lecturerId] = button.dataset.result.split('|'); state.query = ''; state.rawQuery = ''; draw(); }));
     contentRoot.querySelectorAll('[data-document]').forEach(link => link.addEventListener('click', event => { if (link.getAttribute('href') === '#') event.preventDefault(); }));
-    // SĐT/email: bấm để chép; tên: bấm để xem ảnh. Không mở thẻ, không bắt đầu kéo đổi thứ tự.
+    const chipLecturer = chip => {
+      const [semesterId, courseId, lecturerId] = chip.dataset.lecturerPhoto.split('|');
+      return effectiveLecturers(courseFromIds(semesterId, courseId) || { lecturers: [], id: '' }).find(item => item.id === lecturerId);
+    };
+    // SĐT/email: bấm để chép; tên: rê chuột hoặc bấm để xem ảnh. Không mở thẻ, không bắt đầu kéo đổi thứ tự.
     contentRoot.querySelectorAll('[data-copy-chip], [data-lecturer-photo]').forEach(chip => {
       chip.addEventListener('pointerdown', event => event.stopPropagation());
       chip.addEventListener('click', event => {
@@ -1240,9 +1254,18 @@ export function mountLibrary(root, account) {
           copyToClipboard(chip.dataset.copyChip).then(ok => chipToast(event, ok ? `Đã chép ${chip.dataset.copyName}: ${chip.dataset.copyChip}` : 'Không chép được. Vui lòng thử lại.'));
           return;
         }
-        const [semesterId, courseId, lecturerId] = chip.dataset.lecturerPhoto.split('|');
-        const lecturer = effectiveLecturers(courseFromIds(semesterId, courseId) || { lecturers: [], id: '' }).find(item => item.id === lecturerId);
+        clearTimeout(chip.hoverTimer);
+        const lecturer = chipLecturer(chip);
         if (lecturer) openLecturerPhoto(lecturer, event);
+      });
+      if (!chip.dataset.lecturerPhoto) return;
+      chip.addEventListener('pointerenter', event => {
+        if (event.pointerType !== 'mouse') return;
+        chip.hoverTimer = setTimeout(() => { const lecturer = chipLecturer(chip); if (lecturer) openLecturerPhoto(lecturer, event, { hover: true }); }, 500);
+      });
+      chip.addEventListener('pointerleave', () => {
+        clearTimeout(chip.hoverTimer);
+        if (lecturerPhotoView?.root.classList.contains('is-hover')) closeLecturerPhoto();
       });
     });
     contentRoot.querySelectorAll('[data-course-lecturers]').forEach(button => button.addEventListener('click', () => {

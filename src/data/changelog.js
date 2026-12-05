@@ -10,7 +10,7 @@ export const CHANGELOG = [
     changes: {
       added: [
         'Thẻ học phần ở Thư viện: rê chuột vào tên, SĐT hoặc email thì chữ phóng nhẹ; bấm SĐT/email để chép (SĐT chép dạng số liền) và hiện thông báo "Đã chép…".',
-        'Bấm tên giảng viên chỉ hiện tấm ảnh nổi giữa màn hình trên nền mờ tối (hiện trọn ảnh, không cắt); bấm ra ngoài, bấm vào ảnh hoặc Esc để đóng. Chưa có ảnh thì hiện thông báo nhỏ "Chưa có ảnh". Ảnh đặt trong src/assets/giang-vien/ theo tên không dấu (ví dụ tran-thi-diep.jpg).'
+        'Rê chuột vào tên giảng viên khoảng nửa giây thì ảnh hiện nổi giữa màn hình trên nền mờ tối (hiện trọn ảnh, không cắt, cỡ vừa), rời tên thì ảnh ẩn; bấm tên thì ảnh hiện ngay và giữ đến khi bấm ra ngoài, bấm vào ảnh hoặc Esc. Chưa có ảnh thì rê chuột không hiện gì, bấm thì có thông báo nhỏ "Chưa có ảnh". Ảnh đặt trong src/assets/giang-vien/ theo tên không dấu (ví dụ tran-thi-diep.jpg).'
       ]
     }
   },
