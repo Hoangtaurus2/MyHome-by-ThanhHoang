@@ -22,13 +22,3 @@ export async function saveDrlMark(uid, key, mark) {
   await setDoc(marksRef(uid), { marks: { [key]: used ? mark : deleteField() }, updatedAt: serverTimestamp() }, { merge: true });
 }
 
-// Bản chỉnh sự kiện ĐRL của Admin: shared/drlEventOverrides { items: { [khoá sự kiện]: { title, points, criterion, semester, start, end, link, rule, updatedBy } } }.
-// Mọi người đọc (áp lên dữ liệu sheet khi hiển thị/tính điểm); chỉ Admin ghi (firestore.rules).
-const overridesRef = () => doc(db, 'shared', 'drlEventOverrides');
-export function subscribeDrlOverrides(onChange, onError) {
-  return listenDoc(overridesRef(), snapshot => onChange(snapshot.data()?.items || {}), onError);
-}
-// override = null → xoá bản chỉnh (về như sheet).
-export async function saveDrlOverride(key, override, actorUid) {
-  await setDoc(overridesRef(), { items: { [key]: override ? { ...override, updatedBy: actorUid || '' } : deleteField() }, updatedAt: serverTimestamp() }, { merge: true });
-}

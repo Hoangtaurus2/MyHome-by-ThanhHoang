@@ -80,6 +80,62 @@ pub async fn drl_append_rows(app: AppHandle, rows: Vec<Vec<String>>) -> Result<u
   Ok(rows.len())
 }
 
+// Chỉnh sự kiện (bánh răng Admin): ghi thẳng vào các dòng có "Link bài" trùng `links` (bài gốc + bài chia sẻ cùng nhóm).
+// fields: tên cột tiêu đề → giá trị; cột chưa có (vd "Cách tính") thì thêm ở cuối hàng tiêu đề.
+const DATA_SHEET: &str = "Dữ liệu script";
+
+fn column_letter(index: usize) -> String {
+  let mut n = index + 1;
+  let mut out = String::new();
+  while n > 0 { let rem = (n - 1) % 26; out.insert(0, (b'A' + rem as u8) as char); n = (n - 1) / 26; }
+  out
+}
+
+fn plan_updates(rows: &[Vec<String>], links: &[String], fields: &[(String, String)]) -> Result<(Vec<(String, String)>, usize), String> {
+  let header = rows.first().ok_or("Sheet chưa có hàng tiêu đề.")?;
+  let find = |name: &str| header.iter().position(|cell| cell.trim().to_lowercase() == name.trim().to_lowercase());
+  let link_col = find("Link bài").ok_or("Sheet không có cột \"Link bài\".")?;
+  let mut updates = Vec::new();
+  let mut next = header.len();
+  let mut columns = Vec::new();
+  for (name, value) in fields {
+    let col = match find(name) { Some(col) => col, None => { updates.push((format!("{DATA_SHEET}!{}1", column_letter(next)), name.clone())); next += 1; next - 1 } };
+    columns.push((col, value.clone()));
+  }
+  let wanted: Vec<&str> = links.iter().map(|link| link.trim()).filter(|link| !link.is_empty()).collect();
+  let mut matched = 0;
+  for (index, row) in rows.iter().enumerate().skip(1) {
+    let link = row.get(link_col).map(|cell| cell.trim()).unwrap_or_default();
+    if link.is_empty() || !wanted.contains(&link) { continue; }
+    matched += 1;
+    for (col, value) in &columns { updates.push((format!("{DATA_SHEET}!{}{}", column_letter(*col), index + 1), value.clone())); }
+  }
+  if matched == 0 { return Err("Không tìm thấy dòng của sự kiện này trong sheet (theo Link bài).".into()); }
+  Ok((updates, matched))
+}
+
+#[tauri::command]
+pub async fn drl_update_row(app: AppHandle, links: Vec<String>, fields: Vec<(String, String)>) -> Result<usize, String> {
+  if links.is_empty() || links.len() > 20 || fields.is_empty() || fields.len() > 12 { return Err("Dữ liệu chỉnh sự kiện không hợp lệ.".into()); }
+  let token = crate::drive::access_token(&app).await?;
+  let client = reqwest::Client::new();
+  let mut url = url::Url::parse("https://sheets.googleapis.com/v4/spreadsheets/").map_err(|error| error.to_string())?;
+  url.path_segments_mut().map_err(|_| "Sai địa chỉ.".to_string())?.pop_if_empty().push(SHEET_ID).push("values").push(&format!("{DATA_SHEET}!A1:Z"));
+  let response = client.get(url).bearer_auth(&token).send().await.map_err(|error| error.to_string())?;
+  let status = response.status();
+  let body: Value = response.json().await.unwrap_or(Value::Null);
+  if !status.is_success() { return Err(format!("Google Sheets báo lỗi: {}", body["error"]["message"].as_str().unwrap_or(status.as_str()))); }
+  let rows: Vec<Vec<String>> = body["values"].as_array().map(|rows| rows.iter().map(|row| row.as_array().map(|cells| cells.iter().map(|cell| cell.as_str().unwrap_or_default().to_string()).collect()).unwrap_or_default()).collect()).unwrap_or_default();
+  let (updates, matched) = plan_updates(&rows, &links, &fields)?;
+  let url = format!("https://sheets.googleapis.com/v4/spreadsheets/{SHEET_ID}/values:batchUpdate");
+  let data: Vec<Value> = updates.iter().map(|(range, value)| json!({ "range": range, "values": [[value]] })).collect();
+  let response = client.post(url).bearer_auth(&token).json(&json!({ "valueInputOption": "USER_ENTERED", "data": data })).send().await.map_err(|error| error.to_string())?;
+  let status = response.status();
+  let body: Value = response.json().await.unwrap_or(Value::Null);
+  if !status.is_success() { return Err(format!("Google Sheets báo lỗi: {}", body["error"]["message"].as_str().unwrap_or(status.as_str()))); }
+  Ok(matched)
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
@@ -90,6 +146,24 @@ mod tests {
     assert!(facebook_url("https://facebook.com/reel/123").is_ok());
     assert!(facebook_url("http://www.facebook.com/x").is_err());
     assert!(facebook_url("https://evilfacebook.com/x").is_err());
+  }
+
+  #[test]
+  fn plans_row_updates() {
+    let rows = vec![
+      vec!["Ngày quét".into(), "CLB".into(), "Link bài".into(), "Số điểm".into()],
+      vec!["".into(), "A".into(), "https://x/1".into(), "-5".into()],
+      vec!["".into(), "B".into(), "https://x/2".into(), "3".into()],
+      vec!["".into(), "C".into(), " https://x/1 ".into(), "-5".into()],
+    ];
+    let (updates, matched) = plan_updates(&rows, &["https://x/1".into()], &[("Số điểm".into(), "-3".into()), ("Cách tính".into(), "Trừ nếu không tham gia".into())]).unwrap();
+    assert_eq!(matched, 2);
+    assert!(updates.contains(&("Dữ liệu script!E1".into(), "Cách tính".into())));
+    assert!(updates.contains(&("Dữ liệu script!D2".into(), "-3".into())));
+    assert!(updates.contains(&("Dữ liệu script!E4".into(), "Trừ nếu không tham gia".into())));
+    assert!(!updates.iter().any(|(range, _)| range.ends_with("D3")));
+    assert!(plan_updates(&rows, &["https://x/9".into()], &[("Số điểm".into(), "1".into())]).is_err());
+    assert_eq!(column_letter(0), "A"); assert_eq!(column_letter(10), "K"); assert_eq!(column_letter(26), "AA");
   }
 
   #[test]

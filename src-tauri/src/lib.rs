@@ -30,6 +30,7 @@ pub fn run() {
       drive::drive_find_doc,
       drl::drl_scan_page,
       drl::drl_append_rows,
+      drl::drl_update_row,
       lesson::lesson_fetch_slide,
       lesson::lesson_claude,
       lesson::lesson_datalab,

@@ -31,6 +31,8 @@ export const lessonClaude = (prompt, model) => call('lesson_claude', { prompt, m
 // Quét sự kiện ĐRL: mở link Facebook trong cửa sổ riêng của app, chạy script, nhận kết quả (chuỗi JSON).
 export const drlScanPage = (url, script) => call('drl_scan_page', { url, script });
 export const drlAppendRows = rows => call('drl_append_rows', { rows });
+// Chỉnh sự kiện ĐRL: ghi các cột (tên cột → giá trị) vào mọi dòng có Link bài trong links.
+export const drlUpdateRow = (links, fields) => call('drl_update_row', { links, fields });
 export const openLink = url => call('open_link', { url });
 // Link Drive của Slide: mở file đã đồng bộ trên máy (Preview…), không có trên máy thì mở link web.
 export const openDriveFile = url => call('open_drive_file', { url });

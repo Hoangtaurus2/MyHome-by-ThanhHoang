@@ -200,8 +200,24 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .drl-date small { color: var(--muted); font-size: 11px; font-weight: 600; }
 .drl-date strong { font-size: 18px; }
 .drl-date span { color: var(--muted); font-size: 11px; font-weight: 600; }
-.drl-gear { justify-self: center; display: grid; place-items: center; width: 24px; height: 24px; margin-top: 4px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.drl-date:has(.drl-gear) { align-self: stretch; grid-template-rows: auto auto auto 1fr; }
+.drl-gear { justify-self: center; align-self: center; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
 .drl-gear:hover { background: var(--paper-2); color: var(--ink); }
+/* Bánh răng: ẩn, rê chuột đúng chỗ bánh răng mới hiện (màn cảm ứng: luôn hiện mờ). Thẻ sắp ẩn (vừa tick) mờ dần. */
+.drl-gear { opacity: 0; transition: opacity .15s ease, transform .15s ease; }
+.drl-gear:hover, .drl-gear:focus-visible { opacity: 1; }
+@media (hover: none) { .drl-gear { opacity: .6; } }
+.drl-item { transition: opacity .3s ease; }
+.drl-item.is-leaving { animation: drl-fade-out 2s ease forwards; }
+.drl-checks label.is-fading { animation: drl-fade-out 2s ease forwards; }
+.drl-checks label.is-gone { display: none; }
+@keyframes drl-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .drl-item.is-leaving, .drl-checks label.is-fading { animation: none; } }
+/* Hover kiểu macOS: phóng nhẹ chip, ô check, bánh răng. */
+.drl-chip, .drl-checks label { transition: transform .15s ease; transform-origin: center; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .drl-chip:hover, .drl-checks label:hover, .drl-gear:hover { transform: scale(1.06); }
+}
 .drl-body h4 { margin: 0 0 6px; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
 .drl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .drl-chip { padding: 2px 9px; border-radius: 999px; background: var(--paper-2); color: var(--ink); font-size: 12px; font-weight: 600; line-height: 1.5; }
@@ -215,7 +231,7 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .drl-item.is-muted { opacity: .55; }
 .drl-checks { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
 .drl-checks label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
-.drl-checks input { width: 14px; height: 14px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+.drl-checks input { width: 14px; height: 14px; margin: 0; accent-color: #3f7d3a; cursor: pointer; }
 .drl-checks input:checked + span { color: var(--ink); }
 .drl-show-hidden { justify-self: start; font-size: 12px; }
 .drl-tracking { display: grid; gap: 14px; }

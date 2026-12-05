@@ -35,7 +35,7 @@ export function parseCsv(text) {
   return rows.filter(cells => cells.some(value => value.trim()));
 }
 
-const COLUMNS = { scannedAt: 'Ngày quét', club: 'CLB', link: 'Link bài', postedAt: 'Ngày đăng', content: 'Nội dung', points: 'Số điểm', criterion: 'Tiêu chí', start: 'Bắt đầu', end: 'Kết thúc', semester: 'Học kì' };
+const COLUMNS = { scannedAt: 'Ngày quét', club: 'CLB', link: 'Link bài', postedAt: 'Ngày đăng', content: 'Nội dung', points: 'Số điểm', criterion: 'Tiêu chí', start: 'Bắt đầu', end: 'Kết thúc', semester: 'Học kì', rule: 'Cách tính' };
 const fold = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
 // "13/12/2026" → "2026-12-13"; ô trống hoặc sai dạng → ''.
@@ -84,7 +84,9 @@ export function rowsToEvents(rows) {
     return {
       club: read(row, 'club'), link: read(row, 'link'), postedAt: isoFromVnDate(read(row, 'postedAt')), scannedAt: isoFromVnDate(read(row, 'scannedAt')),
       content: read(row, 'content'), title: shortTitle(read(row, 'content')), points: read(row, 'points'), criterion: read(row, 'criterion'),
-      start: start || end, end, semester: read(row, 'semester')
+      start: start || end, end, semester: read(row, 'semester'),
+      // Cột "Cách tính": "Trừ nếu không tham gia" → absent; trống = cộng khi tham gia.
+      rule: /tr[uừ]/i.test(fold(read(row, 'rule'))) ? 'absent' : ''
     };
   });
 }
@@ -194,7 +196,7 @@ function withMarks(groups, marks, showHidden) {
     .filter(group => showHidden || !group.muted);
 }
 // Ảnh chụp thông tin sự kiện lưu kèm dấu, để Theo dõi ĐRL vẫn đủ khi sheet đổi.
-export const markSnapshot = item => ({ title: item.title || '', points: item.points || '', criterion: item.criterion || '', semester: item.semester || '', link: item.link || '', start: item.start || '', end: item.end || '', club: item.club || '' });
+export const markSnapshot = item => ({ title: item.title || '', points: item.points || '', criterion: item.criterion || '', semester: item.semester || '', link: item.link || '', start: item.start || '', end: item.end || '', club: item.club || '', rule: item.rule || '' });
 
 // Năm học theo ngày: từ tháng 8 là năm học mới (25/08/2026 → 2026-2027).
 export function schoolYear(iso) {
@@ -255,30 +257,17 @@ export function currentSemesterLabel(todayIso) {
   const first = 2025 + Math.floor((number - 1) / 3);
   return `HK${['I', 'II', 'III'][(number - 1) % 3]} ${first}-${first + 1}`;
 }
-// Bản chỉnh sự kiện của Admin (shared/drlEventOverrides): các trường được phép sửa.
-export const DRL_OVERRIDE_FIELDS = ['title', 'points', 'criterion', 'semester', 'start', 'end', 'link', 'rule'];
-const pickOverride = override => Object.fromEntries(DRL_OVERRIDE_FIELDS.filter(field => override?.[field] !== undefined).map(field => [field, override[field]]));
-// Áp bản chỉnh lên dữ liệu sheet: khoá theo bài đại diện của nhóm (như ô check), áp cho cả các bài chia sẻ cùng nhóm.
-export function applyDrlOverrides(items, overrides = {}) {
-  if (!overrides || !Object.keys(overrides).length) return items;
-  return groupEvents(items).flatMap(group => {
-    const key = drlEventKey(group);
-    const override = pickOverride(overrides[key]);
-    // Bài không có link: khoá băm theo tên + ngày bắt đầu → không đổi 2 trường này để khoá (và dấu tick) giữ nguyên.
-    if (key.startsWith('h')) { delete override.title; delete override.start; }
-    const { others, ...lead } = group;
-    return [lead, ...others].map(item => ({ ...item, ...override }));
-  });
-}
 // "TC3", "tc 3", "TC1.4" → "TC1".."TC5"; không nhận ra thì giữ nguyên.
 const criterionCode = value => { const match = String(value || '').match(/(\d+)/); return match && Number(match[1]) >= 1 && Number(match[1]) <= 5 ? `TC${Number(match[1])}` : (value || 'Chưa rõ TC'); };
 // Theo dõi ĐRL: các sự kiện đã tham gia, chia theo học kì (kèm năm học) rồi theo tiêu chí, cộng điểm.
 // Mỗi học kì luôn có đủ 5 tiêu chí (chưa có hoạt động thì 0 điểm).
-// events = sự kiện sheet đã áp bản chỉnh của Admin (applyDrlOverrides); overrides = bản chỉnh theo khoá sự kiện.
+// events = sự kiện đọc từ sheet (bảng chính): dấu đã tham gia lấy thông tin mới nhất của sheet (điểm, tiêu chí, cách tính…),
+// sự kiện không còn trong sheet thì dùng ảnh chụp lưu kèm dấu.
 // Sự kiện kiểu "absent" (trừ điểm nếu KHÔNG tham gia): chưa tick "Đã tham gia" → tự trừ (missed); đã tick → 0 (excused).
-export function drlTracking(marks, { ensure = '', events = [], overrides = {} } = {}) {
+export function drlTracking(marks, { ensure = '', events = [] } = {}) {
+  const current = new Map(groupEvents(events).map(group => [drlEventKey(group), markSnapshot(group)]));
   const joined = Object.entries(marks || {}).filter(([, mark]) => mark?.joined).map(([key, mark]) => {
-    const item = { key, ...mark, ...pickOverride(overrides?.[key]) };
+    const item = { key, ...mark, ...(current.get(key) || {}) };
     return item.rule === 'absent' ? { ...item, excused: true, value: 0 } : { ...item, value: pointValue(item.points) };
   });
   const missed = groupEvents(events.filter(item => item.rule === 'absent'))

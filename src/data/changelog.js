@@ -3,6 +3,21 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.31',
+    date: '2026-12-05',
+    title: 'Chỉnh sự kiện ĐRL lưu thẳng vào Google Sheet; bánh răng ẩn, hiệu ứng phóng nhẹ, tick xanh giữ 2 giây',
+    status: 'production',
+    changes: {
+      improved: [
+        'Bánh răng chỉnh sự kiện ĐRL (Admin) to hơn, nằm giữa khoảng trống dưới ô ngày; bình thường ẩn, rê chuột đúng chỗ bánh răng mới hiện (điện thoại: luôn hiện mờ).',
+        'Thẻ sự kiện ĐRL: rê chuột vào chip (+3, TC, HK, Xem bài gốc), ô check, bánh răng thì phóng nhẹ kiểu macOS.',
+        'Tick ô check: dấu tick màu xanh lá; tick Đã tham gia / Sự kiện trùng / Ẩn sự kiện thì ô đó (cả chữ) mờ dần trong 2 giây rồi biến mất, sau đó cả thẻ mờ dần thêm 2 giây rồi ẩn.',
+        'Sheet ĐRL là bảng chính: Admin bấm Lưu trong "Chỉnh sự kiện" thì ghi thẳng vào dòng có cùng Link bài trong tab "Dữ liệu script" (chỉ trên app Mac; web báo "Chỉ lưu được trên app Mac"). Bỏ bản chỉnh lưu trên Firebase và nút "Về như sheet".',
+        'Sheet thêm cột "Cách tính": ghi "Trừ nếu không tham gia" thì chưa tick Đã tham gia sẽ bị trừ điểm (vd Khám sức khoẻ −5); để trống = cộng khi tham gia.'
+      ]
+    }
+  },
+  {
     version: '0.6.30',
     date: '2026-12-05',
     title: 'Điểm rèn luyện theo phiếu ĐRL, tên sự kiện trong ô lịch, Admin chỉnh sự kiện',
