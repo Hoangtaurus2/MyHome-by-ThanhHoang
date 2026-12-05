@@ -71,7 +71,7 @@ export function fireInfo(snapshot, days = {}, today, gifts = {}) {
 }
 
 // ---------- Trạng thái trong trình duyệt ----------
-const state = { uid: '', role: '', snapshot: null, days: {}, gifts: {}, today: null, loading: null };
+const state = { uid: '', role: '', snapshot: null, days: {}, years: new Set(), gifts: {}, today: null, loading: null };
 const store = () => Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
 
 export const fireReady = uid => Boolean(uid) && state.uid === uid && Boolean(state.snapshot);
@@ -93,7 +93,7 @@ const mergeEntry = (a = {}, b = {}) => ({
 // Tải lửa của tài khoản (một lần mỗi phiên): 1 lượt đọc bản lưu + lịch học các năm cần dùng; sang ngày mới thì ghi bản lưu 1 lần.
 export function ensureFire(uid, role = state.role) {
   if (!uid) return Promise.resolve(null);
-  if (state.uid !== uid) Object.assign(state, { uid, snapshot: null, days: {}, gifts: {}, today: null, loading: null });
+  if (state.uid !== uid) Object.assign(state, { uid, snapshot: null, days: {}, years: new Set(), gifts: {}, today: null, loading: null });
   state.role = role || state.role;
   if (state.snapshot) { paintFire(); return Promise.resolve(currentFire()); }
   if (state.loading) return state.loading;
@@ -111,7 +111,7 @@ export function ensureFire(uid, role = state.role) {
     if (state.uid !== uid) return null;
     const rolled = rollFire(saved, withLocalTime(uid, days, now.getTime()), today);
     if (rolled.day !== saved.day) setDoc(fireRef, { fire: rolled.fire, day: rolled.day, updatedAt: serverTimestamp() }).catch(() => {});
-    Object.assign(state, { snapshot: rolled, days, gifts: giftDoc?.data() || {} });
+    Object.assign(state, { snapshot: rolled, days, years: new Set(years), gifts: giftDoc?.data() || {} });
     paintFire();
     return currentFire();
   })().catch(() => { state.loading = null; return null; });
@@ -127,6 +127,66 @@ export function noteFireToday(uid, entry) {
 }
 
 const fmt = value => Number(value || 0).toLocaleString('vi-VN');
+// Bảng chuỗi (0.6.34): mỗi ngày từ FIRE_START đến hôm nay, mới nhất ở đầu; STT đếm từ ngày đầu (= 1).
+export function fireRows(days = {}, today, start = FIRE_START) {
+  const rows = [];
+  for (let day = start, no = 1; day <= today; day = nextDay(day), no += 1) {
+    const entry = days[day];
+    rows.push({ no, day, cards: Number(entry?.cards) || 0, seconds: studySeconds(entry), kept: dayKept(entry) });
+  }
+  return rows.reverse();
+}
+// 0 → "0 phút", 25 phút → "25 phút", 65 phút → "1 giờ 05".
+export const hoursText = seconds => { const minutes = Math.floor(Math.max(0, Number(seconds) || 0) / 60); return minutes < 60 ? `${minutes} phút` : `${Math.floor(minutes / 60)} giờ ${pad(minutes % 60)}`; };
+const escapeText = value => String(value).replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[char]));
+
+export function fireTableMarkup(info, rows) {
+  const body = rows.map(row => `<tr class="${row.kept ? 'is-kept' : ''}"><td>${row.no}</td><td>${row.day.slice(8, 10)}/${row.day.slice(5, 7)}</td><td>${fmt(row.cards)}</td><td>${hoursText(row.seconds)}</td><td aria-label="${row.kept ? 'Giữ lửa' : 'Chưa giữ lửa'}">${row.kept ? '🔥' : ''}</td></tr>`).join('');
+  return `<div class="admin-dialog-backdrop fire-table-backdrop" data-fire-table><section class="admin-dialog fire-table-dialog" role="dialog" aria-modal="true" aria-label="Chuỗi giữ lửa"><header><div><span class="eyebrow">Giữ lửa</span><h2>🔥 ${info ? info.fire : 0} ngày</h2></div><button type="button" data-fire-close aria-label="Đóng">×</button></header><p class="fire-table-note">${escapeText(`Mỗi ngày học ít nhất ${KEEP_CARDS} thẻ và ${KEEP_SECONDS / 60} phút để giữ lửa (dòng có 🔥).`)}</p><div class="fire-table-wrap"><table class="fire-table"><thead><tr><th>STT</th><th>Ngày</th><th>Số thẻ</th><th>Giờ học</th><th></th></tr></thead><tbody>${body}</tbody></table></div></section></div>`;
+}
+
+// Lịch học các năm từ FIRE_START (bản lưu chỉ tải từ năm của nó); tải thiếu năm nào thì đọc thêm năm đó.
+async function loadAllDays() {
+  const uid = state.uid; const now = new Date();
+  const need = [];
+  for (let year = Number(FIRE_START.slice(0, 4)); year <= now.getFullYear(); year += 1) if (!state.years?.has(year)) need.push(year);
+  if (!need.length) return;
+  const [{ doc, getDoc }, { db }] = await store();
+  const docs = await Promise.all(need.map(year => getDoc(doc(db, 'users', uid, 'ankiActivity', String(year)))));
+  if (state.uid !== uid) return;
+  state.days = Object.assign({}, ...docs.map(snapshot => snapshot.data()?.days || {}), state.days);
+  need.forEach(year => state.years.add(year));
+}
+
+function closeFireTable() {
+  document.querySelector('[data-fire-table]')?.remove();
+  if (!document.querySelector('.admin-dialog-backdrop')) document.body.classList.remove('modal-open');
+}
+export async function openFireTable() {
+  if (typeof document === 'undefined' || !state.snapshot || document.querySelector('[data-fire-table]')) return;
+  await loadAllDays().catch(() => {});
+  const now = Date.now(); const today = dayOf(now);
+  const days = withLocalTime(state.uid, state.today ? { ...state.days, [today]: mergeEntry(state.days[today], state.today) } : state.days, now);
+  document.body.insertAdjacentHTML('beforeend', fireTableMarkup(currentFire(), fireRows(days, today)));
+  document.body.classList.add('modal-open');
+  document.querySelector('[data-fire-close]')?.focus();
+}
+
+let fireClickBound = false;
+function bindFireClick() {
+  if (fireClickBound || typeof document === 'undefined') return;
+  fireClickBound = true;
+  document.addEventListener('click', event => {
+    if (event.target.closest?.('[data-study-fire] .study-fire')) openFireTable();
+    const box = event.target.closest?.('[data-fire-table]');
+    if (box && (event.target === box || event.target.closest('[data-fire-close]'))) closeFireTable();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && document.querySelector('[data-fire-table]')) closeFireTable();
+    else if ((event.key === 'Enter' || event.key === ' ') && event.target.closest?.('[data-study-fire] .study-fire')) { event.preventDefault(); openFireTable(); }
+  });
+}
+
 export function fireBadgeMarkup(info, role) {
   if (!info) return '';
   const tip = [`Giữ lửa ${info.fire} ngày`];
@@ -134,11 +194,13 @@ export function fireBadgeMarkup(info, role) {
   tip.push(info.keptToday ? 'hôm nay đã giữ lửa' : `học ${KEEP_CARDS} thẻ và ${KEEP_SECONDS / 60} phút để giữ lửa hôm nay`);
   const gifts = info.gifts || [];
   for (const gift of gifts) tip.push(`${gift.emoji} ${gift.name}${role === 'user' ? ` +${gift.bonus} thẻ` : ''} đến ${gift.until.slice(8, 10)}/${gift.until.slice(5, 7)}`);
-  return `<span class="study-fire${info.fire ? '' : ' is-off'}" title="${tip.join(' · ')}" aria-label="${tip.join(', ')}"><span class="study-fire-icon" aria-hidden="true">🔥</span>${info.fire ? `<b>${info.fire}</b>` : ''}</span>`; // lửa tắt (0): chỉ 🔥 xám, không số
+  tip.push('bấm để xem chuỗi ngày');
+  return `<span class="study-fire${info.fire ? '' : ' is-off'}${info.keptToday ? ' is-kept' : ''}" role="button" tabindex="0" title="${tip.join(' · ')}" aria-label="${tip.join(', ')}"><span class="study-fire-icon" aria-hidden="true">🔥</span>${info.fire ? `<b>${info.fire}</b>` : ''}</span>`; // lửa tắt (0): chỉ 🔥 xám, không số
 }
 
 export function paintFire() {
   if (typeof document === 'undefined') return;
+  bindFireClick();
   const info = currentFire();
   document.querySelectorAll('[data-study-fire]').forEach(element => {
     element.hidden = !info;

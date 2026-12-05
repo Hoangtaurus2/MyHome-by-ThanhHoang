@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.34',
+    date: '2026-12-05',
+    title: 'Lửa động và bảng chuỗi giữ lửa',
+    status: 'local',
+    changes: {
+      added: [
+        'Bấm vào 🔥 trên thanh điều hướng hiện bảng chuỗi giữ lửa: mỗi dòng có STT, ngày (dd/mm), số thẻ đã học và giờ học; ngày đã giữ lửa có 🔥 và chữ đậm.'
+      ],
+      improved: [
+        'Lửa toả sáng nhấp nháy và có tàn lửa bay lên; hôm nay đã giữ lửa thì sáng hơn, tàn bay nhanh hơn.'
+      ]
+    }
+  },
+  {
     version: '0.6.33',
     date: '2026-12-05',
     title: 'Cập nhật sự kiện ĐRL: chỉ báo số sự kiện mới, bỏ bài đăng lại',

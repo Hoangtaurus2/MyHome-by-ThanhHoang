@@ -93,3 +93,21 @@ assert.ok(adminSource.indexOf("closest('[data-admin-gift-clear]')") < adminSourc
 assert.match(table, /data-admin-gift-clear data-uid="u" title="Thu hết quà"/);
 assert.doesNotMatch(adminReadsMarkup([{ uid: 'v', name: 'B', email: '', role: 'user', gifts: giftCells({}, '2026-11-24'), today: 0, month: 0, lastMonth: 0 }]), /data-admin-gift-clear/);
 console.log('PASS study fire');
+
+// Bảng chuỗi (0.6.34): mỗi ngày từ FIRE_START đến hôm nay, mới nhất ở đầu, STT từ ngày đầu.
+{
+  const { fireRows, hoursText, fireTableMarkup } = await import('../src/modules/study-fire.js');
+  const rows = fireRows({ '2026-11-24': kept, '2026-11-26': { cards: 5, room: { a: 3900 } } }, '2026-11-26');
+  assert.deepEqual(rows.map(row => [row.no, row.day, row.cards, row.seconds, row.kept]), [
+    [3, '2026-11-26', 5, 3900, false],
+    [2, '2026-11-25', 0, 0, false],
+    [1, '2026-11-24', 20, 300, true]
+  ]);
+  assert.deepEqual([0, 59, 300, 3599, 3900, 7260].map(hoursText), ['0 phút', '0 phút', '5 phút', '59 phút', '1 giờ 05', '2 giờ 01']);
+  const html = fireTableMarkup({ fire: 7 }, rows);
+  assert.match(html, /🔥 7 ngày/);
+  assert.match(html, /<td>26\/11<\/td><td>5<\/td><td>1 giờ 05<\/td>/);
+  assert.equal((html.match(/class="is-kept"/g) || []).length, 1);
+  // Lửa bấm được (mở bảng) và có lớp is-kept khi hôm nay đã giữ lửa.
+  assert.match(fireBadgeMarkup({ fire: 3, keptToday: true, limit: 140 }, 'user'), /study-fire is-kept" role="button" tabindex="0"/);
+}
