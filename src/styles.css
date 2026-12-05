@@ -466,9 +466,19 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
 .semester-course-link:hover { border-color: rgba(45,45,39,.25); background: #fff; }
 .semester-course-item strong { min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
 .semester-course-lecturers { min-width: 0; display: grid; gap: 2px; color: var(--muted); font-size: 12px; line-height: 1.45; }
-.semester-course-lecturer-row { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 12px; }
+/* Mỗi giảng viên 1 hàng 3 cột Tên | SĐT | Email, cột cố định để thẳng hàng giữa các thẻ; điện thoại thì xếp dọc. */
+.semester-course-lecturer-row { min-width: 0; display: grid; grid-template-columns: minmax(0, 230px) 112px minmax(0, 1fr) auto; align-items: end; column-gap: 12px; }
+.semester-course-lecturer-row .lecturer-phone { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .semester-course-lecturer-row small { min-width: 0; color: inherit; font-size: inherit; line-height: inherit; white-space: normal; overflow-wrap: anywhere; }
 .course-credit { align-self: end; justify-self: end; color: var(--ink); font-family: inherit; font-size: calc(14px * 2 / 3); font-weight: 600; line-height: 1.45; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.semester-course-lecturer-row .course-credit { grid-column: 4; }
+@media (max-width: 640px) {
+  .semester-course-lecturer-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; }
+  .semester-course-lecturer-row small { grid-column: 1; }
+  .semester-course-lecturer-row small:empty { display: none; }
+  .semester-course-lecturer-row .course-credit { grid-column: 2; grid-row: 1 / span 3; }
+  .semester-course-lecturers { gap: 6px; }
+}
 .drive-editor { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 24px; background: rgba(27,28,24,.55); backdrop-filter: blur(9px); }
 /* Cửa sổ con nổi trên danh sách giảng viên */
 .drive-editor.is-stacked { z-index: 95; background: rgba(27,28,24,.35); backdrop-filter: blur(3px); }

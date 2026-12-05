@@ -12,7 +12,8 @@ export const CHANGELOG = [
         'Bấm vào 🔥 trên thanh điều hướng hiện bảng chuỗi giữ lửa: mỗi dòng có STT, ngày (dd/mm), số thẻ đã học và giờ học; ngày đã giữ lửa có 🔥 và chữ đậm.'
       ],
       improved: [
-        'Lửa toả sáng nhấp nháy và có tàn lửa bay lên; hôm nay đã giữ lửa thì sáng hơn, tàn bay nhanh hơn.'
+        'Lửa toả sáng nhấp nháy và có tàn lửa bay lên; hôm nay đã giữ lửa thì sáng hơn, tàn bay nhanh hơn.',
+        'Thư viện: thẻ học phần hiện SĐT và email ngay sau tên giảng viên, chia 3 cột Tên | SĐT | Email thẳng hàng; trên điện thoại thì xếp dọc. Đã nạp SĐT/email giảng viên Học kỳ 5.'
       ]
     }
   },

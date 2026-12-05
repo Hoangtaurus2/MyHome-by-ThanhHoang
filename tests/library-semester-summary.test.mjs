@@ -84,3 +84,8 @@ console.log('PASS library semester summary');
   assert.match(library, /\$\{libraryDriveCard\(\)\}\s*<\/div>\s*\$\{searchBox\(\)\}/, 'ô tìm kiếm ngay dưới hàng tóm tắt');
   console.log('PASS library header and search position');
 }
+
+// Thẻ học phần: mỗi giảng viên 1 hàng Tên | SĐT | Email; điện thoại xếp dọc, ô trống ẩn.
+assert.match(librarySource, /<small>\$\{lecturer\.name\}<\/small><small class="lecturer-phone">\$\{escapeAttribute\(formatLecturerPhone\(lecturer\.phone\)\)\}<\/small><small class="lecturer-mail">/);
+assert.match(css, /\.semester-course-lecturer-row \{[^}]*grid-template-columns: minmax\(0, 230px\) 112px minmax\(0, 1fr\) auto/);
+assert.match(css, /@media \(max-width: 640px\) \{\s*\.semester-course-lecturer-row \{ grid-template-columns: minmax\(0, 1fr\) auto;[\s\S]*?small:empty \{ display: none; \}/);
