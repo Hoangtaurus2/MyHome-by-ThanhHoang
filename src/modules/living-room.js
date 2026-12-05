@@ -39,8 +39,8 @@ import { buildHiuBookmarklet, hiuTargetOrigin } from '../hiu/bookmarklet.js';
 import { removeNote, saveNote, subscribeNotes } from './notes-store.js';
 import { requestLibraryCourse } from './library-link.js';
 import hiuCollectorSource from '../hiu/collector.js?raw';
-import { DRL_MARKS, drlCacheFresh, drlEventDays, drlEventsForDay, drlEventsOn, drlTracking, loadDrlEvents, markSnapshot, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
-import { saveDrlMark, subscribeDrlMarks } from './drl-marks-store.js';
+import { DRL_MARKS, applyDrlOverrides, currentSemesterLabel, drlCacheFresh, drlScore, drlEventDays, drlEventsForDay, drlEventsOn, drlTracking, loadDrlEvents, markSnapshot, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
+import { saveDrlExtra, saveDrlMark, saveDrlOverride, subscribeDrlMarks, subscribeDrlOverrides } from './drl-marks-store.js';
 import { isTauriApp } from './tauri-app.js';
 
 const previewRole = () => currentEffectiveRole();
@@ -80,19 +80,17 @@ export function renderLivingRoom(account = null, now = new Date()) {
           <header class="panel-header calendar-header"><h3 data-month-label></h3>
             <div class="calendar-toolbar"><div class="calendar-nav"><button type="button" class="icon-btn" data-month-step="-1" aria-label="Tháng trước">‹</button><button type="button" class="text-btn" data-month-today>Hôm nay</button><button type="button" class="icon-btn" data-month-step="1" aria-label="Tháng sau">›</button></div><div class="calendar-scan-row">${member ? '<button type="button" class="text-btn timetable-upload" data-hiu-update>Cập nhật</button>' : ''}${admin ? `<button type="button" class="text-btn timetable-upload${isTauriApp() ? '' : ' is-unavailable'}" data-drl-update title="${isTauriApp() ? 'Quét fanpage CLB lấy sự kiện ĐRL mới' : 'Chỉ chạy trên app Mac'}">Cập nhật</button>` : ''}<span class="calendar-scan" data-last-scan title="Lần quét thời khoá biểu HIU gần nhất"></span></div></div>
           </header>
-          ${canMarkDrl(account) ? '<div class="drl-subtabs" data-drl-subtabs role="tablist" aria-label="Sự kiện"><button type="button" role="tab" data-drl-view="calendar">Lịch sự kiện</button><button type="button" role="tab" data-drl-view="tracking">Theo dõi Điểm rèn luyện</button></div>' : ''}
           <p class="calendar-status" data-timetable-status role="status"></p>
           <div class="hiu-pending" data-hiu-pending hidden></div>
           ${member ? '<div class="hiu-pending lesson-conflicts" data-lesson-conflicts hidden></div>' : ''}
           <div class="calendar-grid" data-calendar-grid></div>
           <div class="calendar-day-detail"><strong class="date-row" data-agenda-date></strong><div data-agenda></div></div>
-          <section class="drl-tracking" data-drl-tracking hidden></section>
           <section class="drl-section" data-drl-section aria-label="Sự kiện điểm rèn luyện"><div class="drl-list" data-drl-list></div></section>
           ${admin ? `<form class="calendar-add" data-calendar-add><input type="date" name="date" required aria-label="Ngày"><input name="title" maxlength="120" required placeholder="Thêm sự kiện lịch chung"><button type="submit" class="primary-btn">Thêm</button></form>` : ''}
         </article>
 
         <article class="panel deadline-panel">
-          <header class="panel-header"><div><span class="panel-kicker">${icon('calendar', 17)} Sắp tới</span><h3>Deadline</h3></div></header>
+          <header class="panel-header"><div><span class="panel-kicker" data-side-kicker>${icon('calendar', 17)} Sắp tới</span><h3 data-side-title>Deadline</h3></div></header>
           <div class="deadline-list" data-deadlines></div>
         </article>
 
@@ -157,7 +155,7 @@ function agendaHtml({ iso, todayIso, now, lessons, extras = [], hiddenLessons = 
     const star = `<button type="button" class="lesson-star${on ? ' is-on' : ''}" data-star-lesson="${escapeHtml(key)}" aria-pressed="${on}" aria-label="${on ? 'Bỏ đánh dấu ngày quan trọng' : 'Đánh dấu ngày quan trọng'}" title="${on ? 'Bỏ đánh dấu' : 'Đánh dấu ngày quan trọng'}">${STAR_ICON}</button>`;
     return `<div class="day-lesson ${lessonKind(item)} ${current ? 'is-current' : ''} ${item.cancelled ? 'is-cancelled' : ''} ${item.hidden ? 'is-hidden' : ''}"><div class="day-lesson-side"><span class="day-lesson-time">${escapeHtml(time)}</span>${stars ? star : ''}</div><div><h4><button type="button" class="lesson-link" data-open-course="${escapeHtml(item.subject)}" title="Mở học phần trong Thư viện">${escapeHtml(item.subject)}</button>${count(order?.course)}</h4><p class="day-lesson-meta">${meta}${mark}</p>${title ? `<p class="day-lesson-title">${escapeHtml(title)}</p>` : ''}</div>${wrench}</div>`;
   }).join('');
-  const empty = member ? 'Không có lịch học trong ngày này.' : 'Không có sự kiện trong ngày này.';
+  const empty = eventsMode ? 'Không có sự kiện trong ngày này.' : 'Không có lịch học trong ngày này.';
   const hint = member && stars && !lessons.length && !dayLessons.length ? '<p class="agenda-empty">Chưa có lịch HIU. Bấm “Cập nhật lịch HIU” để tải file timetable.json.</p>' : '';
   // Tab Sự kiện: sự kiện ĐRL nằm ở danh sách ngay dưới (data-drl-list), dòng "không có sự kiện" cũng do danh sách đó ghi.
   return `${eventRows ? `<div class="agenda-events">${eventRows}</div>` : ''}${lessonRows || (eventRows || eventsMode ? '' : `<p class="agenda-empty">${empty}</p>`)}${hint}`;
@@ -168,13 +166,13 @@ const WEEKDAY_NAMES = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Th
 const dayMonth = iso => { const date = fromIsoDate(iso); return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}`; };
 const safeLink = url => /^https?:\/\//i.test(url || '') ? url : '';
 // Sự kiện ĐRL: tên + các thẻ riêng (điểm, tiêu chí, học kì, khoảng ngày nếu nhiều ngày, link bài gốc); điểm âm tô đỏ.
-function drlItemHtml(item, { canMark = false } = {}) {
+function drlItemHtml(item, { canMark = false, admin = false } = {}) {
   const tileIso = item.ongoing ? item.end : item.start;
   const points = pointsLabel(item.points);
   const range = item.start !== item.end ? `${dayMonth(item.start)} – ${dayMonth(item.end)}` : '';
   const link = safeLink(item.link);
   const chips = [
-    points.text ? `<span class="drl-chip is-points${points.negative ? ' is-negative' : ''}"${points.negative ? ' title="Cảnh báo trừ điểm"' : ''}>${escapeHtml(points.text)}</span>` : '',
+    points.text ? `<span class="drl-chip is-points${points.negative ? ' is-negative' : ''}"${points.negative ? ' title="Cảnh báo trừ điểm"' : ''}>${escapeHtml(points.text)}${item.rule === 'absent' ? ' nếu không tham gia' : ''}</span>` : '',
     item.criterion ? `<span class="drl-chip">${escapeHtml(item.criterion)}</span>` : '',
     item.semester ? `<span class="drl-chip">${escapeHtml(item.semester)}</span>` : '',
     range ? `<span class="drl-chip">${escapeHtml(range)}</span>` : '',
@@ -183,41 +181,100 @@ function drlItemHtml(item, { canMark = false } = {}) {
   // Ô check của Member: Đã đăng kí vẫn hiện; ba ô còn lại tick thì sự kiện ẩn khỏi lịch.
   // Dưới Member vẫn thấy 4 ô, bấm vào thì báo "chỉ dành cho Member" (không lưu).
   const checks = item.key ? `<div class="drl-checks" data-drl-key="${escapeHtml(item.key)}"${canMark ? '' : ' data-drl-locked'}>${DRL_MARKS.map(({ field, label }) => `<label><input type="checkbox" data-drl-mark="${field}"${canMark && item.mark?.[field] ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div>` : '';
-  const tile = `<div class="drl-date"><small>${item.ongoing ? 'Đến' : '&nbsp;'}</small><strong>${dayMonth(tileIso)}</strong><span>${WEEKDAY_NAMES[fromIsoDate(tileIso).getDay()]}</span></div>`;
+  // Admin: bánh răng dưới ô ngày để chỉnh sự kiện (điểm, tiêu chí, cách tính…).
+  const gear = admin && item.key ? `<button type="button" class="drl-gear" data-drl-edit="${escapeHtml(item.key)}" title="Chỉnh sự kiện" aria-label="Chỉnh sự kiện ${escapeHtml(item.title)}">${icon('cog', 14)}</button>` : '';
+  const tile = `<div class="drl-date"><small>${item.ongoing ? 'Đến' : '&nbsp;'}</small><strong>${dayMonth(tileIso)}</strong><span>${WEEKDAY_NAMES[fromIsoDate(tileIso).getDay()]}</span>${gear}</div>`;
   const classes = ['drl-item', item.ongoing ? 'is-ongoing' : '', item.mark?.registered ? 'is-registered' : '', item.muted ? 'is-muted' : ''].filter(Boolean).join(' ');
   return `<div class="${classes}">${tile}<div class="drl-body"><h4>${escapeHtml(item.title)}${item.ongoing ? ' <span class="drl-live">Đang diễn ra</span>' : ''}</h4><div class="drl-chips">${chips}</div>${checks}</div></div>`;
 }
-function drlListHtml(drl, todayIso, { iso = todayIso, hasDayEvents = false, marks = null, canMark = false, showHidden = false } = {}) {
+function drlListHtml(drl, todayIso, { iso = todayIso, hasDayEvents = false, marks = null, canMark = false, showHidden = false, admin = false } = {}) {
   if (!drl.fetchedAt) return `<p class="agenda-empty">${drl.error ? 'Chưa tải được sự kiện.' : 'Đang tải sự kiện…'}</p>`;
   const all = drlEventsForDay(drl.items, iso, todayIso, { marks, showHidden: true });
   const hiddenCount = all.filter(item => item.muted).length;
   const items = showHidden ? all : all.filter(item => !item.muted);
   const toggle = hiddenCount ? `<button type="button" class="text-btn drl-show-hidden" data-drl-show-hidden>${showHidden ? 'Ẩn lại' : `Hiện ${hiddenCount} sự kiện đã ẩn`}</button>` : '';
   const empty = iso !== todayIso ? (hasDayEvents ? '' : '<p class="agenda-empty">Không có sự kiện trong ngày này.</p>') : '<p class="agenda-empty">Chưa có sự kiện điểm rèn luyện sắp tới.</p>';
-  return (items.length ? items.map(item => drlItemHtml(item, { canMark })).join('') : empty) + toggle;
+  return (items.length ? items.map(item => drlItemHtml(item, { canMark, admin })).join('') : empty) + toggle;
 }
 const signed = value => (value > 0 ? `+${value}` : String(value));
-// Theo dõi điểm rèn luyện: các sự kiện đã tick "Đã tham gia", chia theo học kì rồi tiêu chí.
-function drlTrackingHtml(marks) {
-  const semesters = drlTracking(marks);
-  if (!semesters.length) return '<p class="agenda-empty">Chưa có hoạt động nào. Tick “Đã tham gia” ở sự kiện để cộng điểm vào đây.</p>';
-  return semesters.map(semester => `<section class="drl-track-semester"><header><h4>${escapeHtml(semester.label)}</h4><strong>${escapeHtml(signed(semester.total))} điểm</strong></header>${semester.criteria.map(entry => `<div class="drl-track-criterion"><div class="drl-track-head"><span>${escapeHtml(entry.criterion)}</span><b>${escapeHtml(signed(entry.total))}</b></div><ul>${entry.items.map(item => {
+// Theo dõi điểm rèn luyện theo phiếu ĐRL (src/data/drl-criteria.js): mỗi học kì = các hàng tiêu chí "Tiêu chí 1 (Ý thức học tập) 13/40".
+// Bấm hàng tiêu chí → các mục con; bấm mục con → mức điểm (chọn/tick/nhập), sự kiện "Đã tham gia" tự cộng vào mục của tiêu chí đó.
+// Trạng thái mở/đóng nhớ trong localStorage.
+const DRL_OPEN_KEY = 'myhome.drlOpen';
+const readDrlOpen = () => { try { return new Set(JSON.parse(localStorage.getItem(DRL_OPEN_KEY) || '[]')); } catch { return new Set(); } };
+function rememberDrlOpen(key, isOpen) {
+  const open = readDrlOpen();
+  if (isOpen) open.add(key); else open.delete(key);
+  try { localStorage.setItem(DRL_OPEN_KEY, JSON.stringify([...open].slice(-200))); } catch { /* bỏ qua */ }
+}
+const pointsWord = value => `${value > 0 ? '+' : ''}${value} điểm`;
+// Đạt tối đa: số to hơn, màu xanh lá.
+const drlScoreText = (score, max) => `<b${max && Number(score) >= max ? ' class="is-full"' : ''}>${escapeHtml(String(score))}${max ? `<small> /${max}</small>` : ''}</b>`;
+function drlEventList(items) {
+  if (!items.length) return '<p class="drl-part-empty">Chưa có sự kiện nào được tick “Đã tham gia”.</p>';
+  return `<ul>${items.map(item => {
     const link = safeLink(item.link);
     const name = link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title || 'Sự kiện')} ↗</a>` : `<span>${escapeHtml(item.title || 'Sự kiện')}</span>`;
-    return `<li>${name}<span class="drl-track-meta">${escapeHtml(pointsLabel(item.points).text || '0')}${item.start ? ` · ${dayMonth(item.start)}` : ''}</span><button type="button" class="drl-track-remove" data-drl-unjoin="${escapeHtml(item.key)}" title="Bỏ “Đã tham gia”" aria-label="Bỏ đã tham gia ${escapeHtml(item.title || '')}">×</button></li>`;
-  }).join('')}</ul></div>`).join('')}</section>`).join('');
+    // Sự kiện "trừ nếu không tham gia": chưa tick → trừ (chưa tham gia); đã tick → 0.
+    const value = item.missed ? `${pointsLabel(item.points).text} · chưa tham gia` : item.excused ? '0 · đã tham gia' : pointsLabel(item.points).text || '0';
+    const remove = item.missed ? '<span></span>' : `<button type="button" class="drl-track-remove" data-drl-unjoin="${escapeHtml(item.key)}" title="Bỏ “Đã tham gia”" aria-label="Bỏ đã tham gia ${escapeHtml(item.title || '')}">×</button>`;
+    return `<li${item.missed ? ' class="is-missed"' : ''}>${name}<span class="drl-track-meta">${escapeHtml(value)}${item.start && !item.missed ? ` · ${dayMonth(item.start)}` : ''}</span>${remove}</li>`;
+  }).join('')}</ul>`;
+}
+function drlPartHtml(part, { semester, group, events }) {
+  const data = `data-drl-part="${escapeHtml(part.id)}" data-drl-kind="${part.kind}" data-drl-semester="${escapeHtml(semester)}"`;
+  const has = part.value !== undefined && part.value !== null && part.value !== '';
+  switch (part.kind) {
+    case 'fixed': return `<p class="drl-part-line">${escapeHtml(part.label)}: <b>${part.points} điểm</b></p>`;
+    case 'events': return `<div class="drl-part-events"><p class="drl-part-line">Sự kiện (tự cộng/trừ): <b>${escapeHtml(signed(part.score))}</b></p>${drlEventList(events)}</div>`;
+    case 'check': return `<label class="drl-part-check"><input type="checkbox" ${data}${part.value ? ' checked' : ''}><span>${escapeHtml(part.label)} (${pointsWord(part.points)})</span></label>`;
+    case 'choice': return `<fieldset class="drl-part-choice"><legend>${escapeHtml(part.label)}</legend>${part.options.map(([text, points]) => `<label><input type="radio" name="drl-${group}-${escapeHtml(part.id)}" value="${points}" ${data}${has && Number(part.value) === points ? ' checked' : ''}><span>${escapeHtml(text)} (${points} điểm)</span></label>`).join('')}${has ? `<button type="button" class="text-btn drl-part-clear" data-drl-clear="${escapeHtml(part.id)}" data-drl-semester="${escapeHtml(semester)}">Bỏ chọn</button>` : ''}</fieldset>`;
+    default: {
+      const unit = part.kind === 'count' ? ` (${pointsWord(part.points)}/lần)` : part.kind === 'deduct' ? ' (điểm)' : '';
+      const suffix = part.kind === 'count' ? '<small>lần</small>' : '';
+      const min = part.kind === 'number' ? '' : ' min="0"';
+      return `<label class="drl-part-number"><span>${escapeHtml(part.label)}${unit}</span><input type="number" step="1"${min} inputmode="numeric" class="drl-extra-input" ${data} value="${has ? escapeHtml(String(part.value)) : ''}" placeholder="0">${suffix}</label>`;
+    }
+  }
+}
+function drlTrackingHtml(marks, extra = {}, todayIso = '', { events = [], overrides = {} } = {}) {
+  const open = readDrlOpen();
+  const semesters = drlTracking(marks, { ensure: currentSemesterLabel(todayIso), events, overrides });
+  return semesters.map((semester, index) => {
+    const score = drlScore(semester.criteria, extra?.[semester.label] || {});
+    const sections = score.sections.map(section => {
+      const key = `${semester.label}|${section.code}`;
+      const label = /^TC\d$/.test(section.code) ? `Tiêu chí ${section.code.slice(2)} (${section.short})` : section.short;
+      const items = section.items.map(item => {
+        // Hàng "Khác": ô nhập hiện luôn, không cần bấm mở.
+        if (item.inline) return `<div class="drl-other">${item.parts.map(part => drlPartHtml(part, { semester: semester.label, group: index, events: section.events })).join('')}<b>${escapeHtml(signed(item.score))}</b></div>`;
+        const itemKey = `${key}|${item.id}`;
+        const notes = item.notes?.length ? `<ul class="drl-rubric-notes">${item.notes.map(note => `<li>${escapeHtml(note)}</li>`).join('')}</ul>` : '';
+        const parts = item.parts.map(part => drlPartHtml(part, { semester: semester.label, group: index, events: section.events })).join('');
+        return `<details class="drl-rubric" data-drl-open="${escapeHtml(itemKey)}"${open.has(itemKey) ? ' open' : ''}><summary><span>${escapeHtml(item.name)}</span>${drlScoreText(item.max ? item.score : signed(item.score), item.max)}</summary><div class="drl-rubric-body">${notes}${parts}</div></details>`;
+      }).join('');
+      return `<details class="drl-crit" data-drl-open="${escapeHtml(key)}"${open.has(key) ? ' open' : ''}><summary class="drl-track-head" title="${escapeHtml(`${section.roman}. ${section.name}`)}"><span>${escapeHtml(label)}</span>${drlScoreText(section.max ? section.score : signed(section.score), section.max)}</summary><div class="drl-crit-body"><p class="drl-crit-name">${escapeHtml(`${section.roman}. ${section.name}`)}</p>${items}</div></details>`;
+    }).join('');
+    // Sự kiện có tiêu chí lạ (không phải TC1–TC5): vẫn liệt kê để anh thấy, nhưng không tính điểm.
+    const unknown = semester.criteria.filter(entry => !/^TC[1-5]$/.test(entry.criterion) && entry.items.length).flatMap(entry => entry.items);
+    const other = unknown.length ? `<div class="drl-track-criterion"><p class="drl-part-line">Sự kiện chưa rõ tiêu chí (không tính điểm)</p>${drlEventList(unknown)}</div>` : '';
+    return `<section class="drl-track-semester"><header><h4>${escapeHtml(semester.label)}</h4><strong>${escapeHtml(String(score.total))}/100 · ${escapeHtml(score.rank)}</strong></header>${sections}${other}</section>`;
+  }).join('') + '<ul class="drl-track-note"><li>Bấm vào từng tiêu chí để xem chi tiết</li><li>Sự kiện “Đã tham gia” tự động cộng vào mục phù hợp</li><li>Mục “Khác” để tự nhập điểm</li><li>Tài khoản Member mới được hỗ trợ lưu thông tin</li></ul>';
 }
 
 // Tên học phần trong ô lịch: mỗi tên 1 dòng; dài quá thì co chữ dần (nhỏ nhất 5.5px).
 // Vẫn không vừa: thấy được ≥ 85% tên thì cắt bằng …, ít hơn (ô điện thoại hẹp) thì dùng tên viết tắt (VĐTL).
 const MIN_COURSE_FONT = 5.5;
+const MIN_DRL_FONT = 5;
 export function fitCourseNames(container) {
   for (const span of container.querySelectorAll('.calendar-courses span')) {
     if (span.dataset.full) span.textContent = span.dataset.full;
     const shrink = () => {
       span.style.fontSize = '';
       let size = parseFloat(getComputedStyle(span).fontSize) || 9;
-      while (span.scrollWidth > span.clientWidth + 0.5 && size > MIN_COURSE_FONT) { size -= 0.5; span.style.fontSize = `${size}px`; }
+      // Tên sự kiện ĐRL dài hơn tên học phần: cho co nhỏ hơn nữa để thấy thêm chữ (nhất là trên điện thoại).
+      const min = span.closest('.calendar-drl') ? MIN_DRL_FONT : MIN_COURSE_FONT;
+      while (span.scrollWidth > span.clientWidth + 0.5 && size > min) { size -= 0.25; span.style.fontSize = `${size}px`; }
     };
     shrink();
     if (span.dataset.short && span.clientWidth / span.scrollWidth < 0.85) { span.dataset.full = span.textContent; span.textContent = span.dataset.short; shrink(); }
@@ -241,7 +298,9 @@ function calendarHtml({ year, month, selectedIso, todayIso, events, lessons, mem
     // Tên học phần đầy đủ ngay dưới cột chấm, căn giữa, mỗi học phần 1 dòng (tối đa 2 học phần).
     const courses = member ? dayCourseNames(lessons, cell.iso) : [];
     const drlDay = drlDays.has(cell.iso);
-    const courseHtml = drlDay ? '<span class="calendar-courses calendar-drl"><span>Sự kiện</span></span>' : courses.length ? `<span class="calendar-courses" title="${escapeHtml(courses.map(entry => entry.full).join(', '))}">${courses.slice(0, 2).map(entry => `<span data-short="${escapeHtml(entry.short)}">${escapeHtml(entry.name)}</span>`).join('')}</span>` : '';
+    // Tab Sự kiện: 6 chữ đầu tên từng sự kiện ĐRL của ngày, mỗi sự kiện một dòng.
+    const drlNames = drlDay ? drlDays.get(cell.iso) : [];
+    const courseHtml = drlDay ? `<span class="calendar-courses calendar-drl" title="${escapeHtml(drlNames.map(entry => entry.full).join('\n'))}">${drlNames.map(entry => `<span>${escapeHtml(entry.short)}</span>`).join('')}</span>` : courses.length ? `<span class="calendar-courses" title="${escapeHtml(courses.map(entry => entry.full).join(', '))}">${courses.slice(0, 2).map(entry => `<span data-short="${escapeHtml(entry.short)}">${escapeHtml(entry.name)}</span>`).join('')}</span>` : '';
     const label = [cell.iso, ...courses.map(entry => entry.full), ...(marks ? Object.entries(marks).filter(([, kind]) => kind).map(([session, kind]) => `buổi ${SESSION_LABELS[session]} ${KIND_LABELS[kind]}`) : []), eventDays.has(cell.iso) || drlDay ? 'có sự kiện' : ''].filter(Boolean).join(', ');
     return `<button type="button" class="${classes}" data-calendar-day="${cell.iso}" aria-label="${escapeHtml(label)}"${cell.iso === selectedIso ? ' aria-pressed="true"' : ''}><span class="calendar-day-number">${cell.day}${eventDays.has(cell.iso) ? '<i class="event-mark"></i>' : ''}</span>${courseHtml}${dots}${dotSlots}</button>`;
   }).join('');
@@ -332,6 +391,34 @@ function noteDialogHtml(note) {
   </div>`;
 }
 
+// Hộp thoại Admin chỉnh một sự kiện ĐRL.
+function drlEventDialogHtml(item, edited) {
+  const value = field => escapeHtml(item[field] || '');
+  const option = (current, list) => list.map(([code, label]) => `<option value="${code}"${current === code ? ' selected' : ''}>${label}</option>`).join('');
+  const criteria = [['', 'Chưa rõ'], ['TC1', 'TC1'], ['TC2', 'TC2'], ['TC3', 'TC3'], ['TC4', 'TC4'], ['TC5', 'TC5'], ['Thưởng', 'Thưởng']];
+  if (item.criterion && !criteria.some(([code]) => code === item.criterion)) criteria.push([item.criterion, item.criterion]);
+  const absent = item.rule === 'absent';
+  return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="drl-event-dialog-title" data-drl-event-dialog>
+    <form class="drive-editor-panel drl-event-form" data-drl-event-form>
+      <header><div><h2 id="drl-event-dialog-title">Chỉnh sự kiện</h2><p>Áp cho mọi tài khoản</p></div><button type="button" data-close-dialog aria-label="Đóng">×</button></header>
+      <label for="drl-ev-title">Tên</label><input id="drl-ev-title" name="title" maxlength="200" value="${value('title')}">
+      <div class="drl-event-grid">
+        <label>Số điểm<input name="points" inputmode="decimal" value="${value('points')}" placeholder="3 hoặc -5"></label>
+        <label>Tiêu chí<select name="criterion">${option(item.criterion || '', criteria)}</select></label>
+        <label>Học kì<select name="semester">${option(item.semester || '', [['', 'Chưa rõ'], ['HKI', 'HKI'], ['HKII', 'HKII'], ['HKIII', 'HKIII']])}</select></label>
+        <label>Bắt đầu<input type="date" name="start" value="${value('start')}"></label>
+        <label>Kết thúc<input type="date" name="end" value="${value('end')}"></label>
+      </div>
+      <label for="drl-ev-link">Link</label><input id="drl-ev-link" name="link" type="url" value="${value('link')}">
+      <fieldset class="drl-event-rule"><legend>Cách tính</legend>
+        <label><input type="radio" name="rule" value="join"${absent ? '' : ' checked'}> Cộng điểm khi tham gia</label>
+        <label><input type="radio" name="rule" value="absent"${absent ? ' checked' : ''}> Trừ điểm nếu KHÔNG tham gia</label>
+      </fieldset>
+      <p class="drive-editor-error" data-dialog-error role="alert"></p>
+      <footer>${edited ? '<button type="button" class="text-btn" data-reset-item>Về như sheet</button>' : '<span></span>'}<div><button type="button" class="outline-btn" data-close-dialog>Huỷ</button><button type="submit" class="primary-btn">Lưu</button></div></footer>
+    </form>
+  </div>`;
+}
 function deadlineDialogHtml(item) {
   return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="deadline-dialog-title" data-deadline-dialog>
     <form class="drive-editor-panel" data-deadline-form>
@@ -349,11 +436,10 @@ export function mountLivingRoom(root, account = null) {
   const member = hasPersonalTimetable(account);
   const admin = account?.role === 'admin';
   const drlMember = canMarkDrl(account);
-  const DRL_VIEW_KEY = 'myhome-drl-view';
 
   const now = new Date();
   const todayIso = toIsoDate(now);
-  const view = { drlMarks: {}, drlShowHidden: false, drlUpdating: false, drlView: (() => { try { return localStorage.getItem(DRL_VIEW_KEY) === 'tracking' ? 'tracking' : 'calendar'; } catch { return 'calendar'; } })(), selectedIso: todayIso, year: now.getFullYear(), month: now.getMonth(), lessons: [], custom: [], deadlineEdits: {}, lessonEdits: {}, scannedAt: '', customEvents: [], personalTitles: {}, publicPlans: {}, starred: {}, drl: { items: [], fetchedAt: '', error: '' } };
+  const view = { drlMarks: {}, drlExtra: {}, drlOverrides: {}, drlShowHidden: false, drlUpdating: false, selectedIso: todayIso, year: now.getFullYear(), month: now.getMonth(), lessons: [], custom: [], deadlineEdits: {}, lessonEdits: {}, scannedAt: '', customEvents: [], personalTitles: {}, publicPlans: {}, starred: {}, drl: { items: [], fetchedAt: '', error: '' } };
   // Tên bài: tên riêng Member đã gõ, nếu chưa có thì lấy tên Admin đã đăng.
   const lessonTitles = () => {
     const titles = {};
@@ -371,33 +457,25 @@ export function mountLivingRoom(root, account = null) {
   const MODE_KEY = 'myhome-calendar-mode';
   const readMode = () => { try { return localStorage.getItem(MODE_KEY) === 'common' ? 'common' : 'personal'; } catch { return 'personal'; } };
   view.mode = member ? readMode() : 'common';
-  const personal = () => member && view.mode === 'personal';
+  const personal = () => view.mode === 'personal';
+  const NO_TIMETABLE = 'Lịch học chỉ hỗ trợ tài khoản Member';
   root.querySelectorAll('[data-calendar-mode]').forEach(button => button.addEventListener('click', () => {
-    // Mọi tài khoản đều thấy hai tab; Lịch học chỉ dành cho Member và Mod.
-    if (button.dataset.calendarMode === 'personal' && !member) { showStatus('Lịch học chỉ hỗ trợ tài khoản Member, Mod.'); return; }
+    // Mọi tài khoản đều chuyển được hai tab; User/Guest ở Lịch học thấy lịch trống + dòng nhắc (không nhớ lựa chọn, không đọc dữ liệu riêng).
     view.mode = button.dataset.calendarMode;
-    try { localStorage.setItem(MODE_KEY, view.mode); } catch { /* chỉ là ghi nhớ lựa chọn */ }
+    if (member) try { localStorage.setItem(MODE_KEY, view.mode); } catch { /* chỉ là ghi nhớ lựa chọn */ }
     draw();
   }));
   const draw = () => {
     const showPersonal = personal();
+    if (!member) { if (showPersonal) showStatus(NO_TIMETABLE, false); else if (status.textContent === NO_TIMETABLE) showStatus(''); }
     root.querySelectorAll('[data-calendar-mode]').forEach(button => { const on = button.dataset.calendarMode === view.mode; button.classList.toggle('is-active', on); button.setAttribute('aria-selected', String(on)); });
     root.querySelector('[data-hiu-update]')?.toggleAttribute('hidden', !showPersonal);
     root.querySelector('[data-drl-update]')?.toggleAttribute('hidden', showPersonal);
-    // Tab Sự kiện có 2 tab con: Lịch sự kiện / Theo dõi Điểm rèn luyện (Member trở lên).
-    const tracking = !showPersonal && drlMember && view.drlView === 'tracking';
-    const subtabs = root.querySelector('[data-drl-subtabs]');
-    if (subtabs) {
-      subtabs.hidden = showPersonal;
-      subtabs.querySelectorAll('[data-drl-view]').forEach(button => { const on = button.dataset.drlView === (tracking ? 'tracking' : 'calendar'); button.classList.toggle('is-active', on); button.setAttribute('aria-selected', String(on)); });
-    }
     root.querySelector('.calendar-panel')?.classList.toggle('is-events-mode', !showPersonal);
-    root.querySelector('.calendar-panel')?.classList.toggle('is-tracking', tracking);
-    const trackingBox = root.querySelector('[data-drl-tracking]');
-    trackingBox.hidden = !tracking;
-    if (tracking) trackingBox.innerHTML = drlTrackingHtml(view.drlMarks);
-    const drlMarks = drlMember ? view.drlMarks : null;
-    if (addForm) addForm.hidden = showPersonal || (!showPersonal && drlMember && view.drlView === 'tracking');
+    // User/Guest cũng tick được (chỉ giữ trên màn hình, không lưu) — xem updateDrlMark.
+    const drlMarks = view.drlMarks;
+    const drlItems = applyDrlOverrides(view.drl.items, view.drlOverrides);
+    if (addForm) addForm.hidden = showPersonal;
     // Sự kiện: ngày lễ lớn + sự kiện Admin thêm; Lịch học: chỉ buổi học (TKB + học thêm), không có sự kiện.
     const events = showPersonal ? [] : [...vnHolidays(view.year - 1), ...vnHolidays(view.year), ...vnHolidays(view.year + 1), ...view.customEvents.map(item => ({ ...item, kind: 'custom' }))];
     // Buổi học chỉ hiện ở tab Lịch học; tab Sự kiện chỉ có sự kiện.
@@ -406,7 +484,7 @@ export function mountLivingRoom(root, account = null) {
     const shownLessons = showPersonal ? myLessons : [];
     const conflictBox = root.querySelector('[data-lesson-conflicts]');
     if (conflictBox) { conflictBox.innerHTML = lessonConflictsHtml(conflicts); conflictBox.hidden = !conflicts.length; }
-    const hasLessons = showPersonal;
+    const hasLessons = showPersonal && member; // User/Guest ở tab Lịch học: lịch trống, không gợi ý cập nhật HIU.
     // "Cập nhật vào lúc …" khi có nút Cập nhật; nơi khác ghi "TKB quét lúc …".
     const scan = root.querySelector('[data-last-scan]');
     // Tab Sự kiện: giờ tải sheet sự kiện ĐRL gần nhất.
@@ -416,35 +494,60 @@ export function mountLivingRoom(root, account = null) {
       scan.title = showPersonal ? 'Lần quét thời khoá biểu HIU gần nhất' : 'Lần tải danh sách sự kiện gần nhất';
     }
     const drlSection = root.querySelector('[data-drl-section]');
-    drlSection.hidden = showPersonal || tracking;
-    if (!showPersonal) root.querySelector('[data-drl-list]').innerHTML = drlListHtml(view.drl, todayIso, { iso: view.selectedIso, hasDayEvents: events.some(item => item.date === view.selectedIso), marks: drlMarks, canMark: drlMember, showHidden: view.drlShowHidden });
+    drlSection.hidden = showPersonal;
+    if (!showPersonal) root.querySelector('[data-drl-list]').innerHTML = drlListHtml({ ...view.drl, items: drlItems }, todayIso, { iso: view.selectedIso, hasDayEvents: events.some(item => item.date === view.selectedIso), marks: drlMarks, canMark: true, showHidden: view.drlShowHidden, admin });
     root.querySelector('[data-agenda-date]').innerHTML = dateRow(fromIsoDate(view.selectedIso), view.selectedIso);
     root.querySelector('[data-agenda]').innerHTML = agendaHtml({ iso: view.selectedIso, todayIso, now, lessons: shownLessons, extras: showPersonal ? view.custom : [], hiddenLessons: showPersonal ? allMine.filter(item => item.hidden) : [], events, member: hasLessons, admin, titles: lessonTitles(), starred: view.starred, stars: showPersonal, eventsMode: !showPersonal });
     root.querySelector('[data-month-label]').textContent = `${MONTH_NAMES[view.month]}, ${view.year}`;
     const grid = root.querySelector('[data-calendar-grid]');
-    grid.innerHTML = calendarHtml({ year: view.year, month: view.month, selectedIso: view.selectedIso, todayIso, events, lessons: showPersonal ? [...shownLessons, ...view.custom] : shownLessons, member: hasLessons, starredDays: showPersonal ? starredDays(myLessons) : new Set(), drlDays: showPersonal ? new Set() : drlEventDays(view.drl.items, { marks: drlMarks }) });
+    grid.innerHTML = calendarHtml({ year: view.year, month: view.month, selectedIso: view.selectedIso, todayIso, events, lessons: showPersonal ? [...shownLessons, ...view.custom] : shownLessons, member: hasLessons, starredDays: showPersonal ? starredDays(myLessons) : new Set(), drlDays: showPersonal ? new Set() : drlEventDays(drlItems, { marks: drlMarks }) });
     fitCourseNames(grid);
-    // Deadline là của riêng tài khoản Member, xem ở tab nào cũng thấy.
-    root.querySelector('[data-deadlines]').innerHTML = deadlinesHtml({ member, lessons: [...myLessons, ...view.custom], todayIso, starred: view.starred, edits: view.deadlineEdits });
+    // Tab Lịch học: khung Deadline (của riêng tài khoản Member). Tab Sự kiện: khung "Sự kiện đã tham gia".
+    // Tab Sự kiện: khung bên phải (chỗ Deadline) là Theo dõi Điểm rèn luyện (Member trở lên).
+    root.querySelector('[data-side-kicker]').innerHTML = showPersonal ? `${icon('calendar', 17)} Sắp tới` : `${icon('calendar', 17)} Điểm rèn luyện`;
+    // Tab Sự kiện: chỉ dòng nhỏ "Điểm rèn luyện", không lặp tiêu đề to.
+    const sideTitle = root.querySelector('[data-side-title]');
+    sideTitle.textContent = 'Deadline';
+    sideTitle.hidden = !showPersonal;
+    root.querySelector('[data-deadlines]').innerHTML = showPersonal ? deadlinesHtml({ member, lessons: [...myLessons, ...view.custom], todayIso, starred: view.starred, edits: view.deadlineEdits }) : `<div class="drl-tracking">${drlTrackingHtml(view.drlMarks, view.drlExtra, todayIso, { events: drlItems, overrides: view.drlOverrides })}</div>`;
     if (addForm && !addForm.elements.date.value) addForm.elements.date.value = view.selectedIso;
-    root.querySelector('.calendar-day-detail').hidden = tracking;
-    grid.hidden = tracking;
     root.querySelector('[data-drl-show-hidden]')?.addEventListener('click', () => { view.drlShowHidden = !view.drlShowHidden; draw(); });
-    // Tick ô check: lưu ngay (kèm ảnh chụp thông tin sự kiện để Theo dõi ĐRL vẫn đủ khi sheet đổi).
-    const drlGroups = new Map([...upcomingDrlEvents(view.drl.items, todayIso, { marks: drlMarks, showHidden: true }), ...drlEventsOn(view.drl.items, view.selectedIso, { marks: drlMarks, showHidden: true })].map(item => [item.key, item]));
+    // Tick ô check: Member lưu ngay (kèm ảnh chụp thông tin sự kiện để Theo dõi ĐRL vẫn đủ khi sheet đổi).
+    const drlGroups = new Map([...upcomingDrlEvents(drlItems, todayIso, { marks: drlMarks, showHidden: true }), ...drlEventsOn(drlItems, view.selectedIso, { marks: drlMarks, showHidden: true })].map(item => [item.key, item]));
     root.querySelectorAll('[data-drl-key] input[data-drl-mark]').forEach(input => input.addEventListener('change', () => {
-      if (!drlMember) {
-        // Dưới Member: bỏ tick lại, báo ngay cạnh ô (thông báo đầu lịch có thể nằm ngoài màn hình).
-        input.checked = false;
-        const box = input.closest('[data-drl-key]');
-        let note = box.querySelector('.drl-checks-note');
-        if (!note) { note = document.createElement('span'); note.className = 'drl-checks-note'; note.setAttribute('role', 'status'); box.append(note); }
-        note.textContent = 'Chức năng này chỉ dành cho Member.';
-        return;
-      }
       const key = input.closest('[data-drl-key]').dataset.drlKey;
       const group = drlGroups.get(key);
       if (group) updateDrlMark(key, { ...markSnapshot(group), ...(view.drlMarks[key] || {}), ...(group.mark || {}), [input.dataset.drlMark]: input.checked });
+    }));
+    // Phiếu ĐRL: mọi tài khoản xem và chọn thử được; chỉ Member lưu (lưu ngay khi chọn/tick, ô số lưu khi rời ô / Enter; ô trống hoặc 0 thì xoá).
+    const saveDrlPart = async (semester, id, value) => {
+      const before = view.drlExtra;
+      const own = { ...(view.drlExtra[semester] || {}) };
+      if (value === null) delete own[id]; else own[id] = value;
+      view.drlExtra = { ...view.drlExtra, [semester]: own };
+      draw();
+      if (!drlMember) return; // User/Guest: chỉ tính thử trên màn hình, không lưu.
+      try { await saveDrlExtra(account.uid, semester, id, value); } catch { view.drlExtra = before; draw(); showStatus('Không lưu được điểm rèn luyện, anh thử lại nhé.'); }
+    };
+    root.querySelectorAll('[data-drl-part]').forEach(input => input.addEventListener('change', () => {
+      const kind = input.dataset.drlKind;
+      let value;
+      if (kind === 'check') value = input.checked ? true : null;
+      else if (kind === 'choice') value = Number(input.value);
+      else {
+        const text = input.value.trim();
+        value = text === '' ? null : Math.round(Number(text));
+        if (value !== null && !Number.isFinite(value)) return;
+        if (value !== null && kind !== 'number') value = Math.abs(value);
+        if (value === 0) value = null;
+      }
+      saveDrlPart(input.dataset.drlSemester, input.dataset.drlPart, value);
+    }));
+    root.querySelectorAll('[data-drl-clear]').forEach(button => button.addEventListener('click', () => saveDrlPart(button.dataset.drlSemester, button.dataset.drlClear, null)));
+    root.querySelectorAll('details[data-drl-open]').forEach(details => details.addEventListener('toggle', () => rememberDrlOpen(details.dataset.drlOpen, details.open)));
+    root.querySelectorAll('[data-drl-edit]').forEach(button => button.addEventListener('click', () => {
+      const group = drlGroups.get(button.dataset.drlEdit);
+      if (group) openDrlEventDialog(group);
     }));
     root.querySelectorAll('[data-drl-unjoin]').forEach(button => button.addEventListener('click', () => {
       const key = button.dataset.drlUnjoin;
@@ -499,17 +602,14 @@ export function mountLivingRoom(root, account = null) {
     if (used) next[key] = mark; else delete next[key];
     view.drlMarks = next;
     draw();
+    if (!drlMember) return; // User/Guest: chỉ thử trên màn hình, tải lại trang là mất.
     try { await saveDrlMark(account.uid, key, mark); } catch {
       const back = { ...view.drlMarks };
       if (previous) back[key] = previous; else delete back[key];
       view.drlMarks = back; draw(); showStatus('Không lưu được ô check, anh thử lại nhé.');
     }
   };
-  root.querySelectorAll('[data-drl-view]').forEach(button => button.addEventListener('click', () => {
-    view.drlView = button.dataset.drlView;
-    try { localStorage.setItem(DRL_VIEW_KEY, view.drlView); } catch { /* chỉ là ghi nhớ lựa chọn */ }
-    draw();
-  }));
+
   let unmounted = false;
   // Bảng sửa (nội dung tự thêm / deadline): dùng chung khung hộp thoại.
   let editor = null;
@@ -532,6 +632,18 @@ export function mountLivingRoom(root, account = null) {
     editor.querySelector('[data-reset-item]')?.addEventListener('click', () => run(onReset));
     form.querySelector('input[name="subject"], input[name="title"], textarea[name="text"]')?.focus();
   };
+  // Admin chỉnh sự kiện ĐRL: lưu bản chỉnh chung (shared/drlEventOverrides), "Về như sheet" xoá bản chỉnh.
+  const openDrlEventDialog = group => openEditor(
+    drlEventDialogHtml(group, Boolean(view.drlOverrides[group.key])),
+    values => {
+      const points = String(values.points || '').trim().replace(',', '.');
+      if (points && !Number.isFinite(Number(points))) throw new Error('Số điểm phải là số, ví dụ 3 hoặc -5.');
+      if (values.start && values.end && values.end < values.start) throw new Error('Ngày kết thúc phải sau ngày bắt đầu.');
+      return saveDrlOverride(group.key, { title: String(values.title || '').trim().slice(0, 200), points, criterion: values.criterion || '', semester: values.semester || '', start: values.start || '', end: values.end || values.start || '', link: String(values.link || '').trim(), rule: values.rule === 'absent' ? 'absent' : 'join' }, account.uid);
+    },
+    null,
+    () => saveDrlOverride(group.key, null, account.uid)
+  );
   const openCustomDialog = item => openEditor(
     customDialogHtml(item, formatFullVietnameseDate(fromIsoDate(item.date))),
     values => saveCustomItem(account.uid, { ...values, id: item.id, date: item.date }),
@@ -682,7 +794,8 @@ export function mountLivingRoom(root, account = null) {
     .then(data => { if (!unmounted) { view.drl = { items: data.items, fetchedAt: data.fetchedAt, error: '' }; draw(); } })
     .catch(() => { if (!unmounted) { view.drl = { ...view.drl, error: 'Chưa tải được sự kiện' }; draw(); } });
 
-  const stopDrlMarks = drlMember ? subscribeDrlMarks(account.uid, marks => { view.drlMarks = marks; draw(); }, () => {}) : () => {};
+  const stopDrlOverrides = subscribeDrlOverrides(items => { view.drlOverrides = items; draw(); }, () => {});
+  const stopDrlMarks = drlMember ? subscribeDrlMarks(account.uid, (marks, extra) => { view.drlMarks = marks; view.drlExtra = extra; draw(); }, () => {}) : () => {};
   // Admin: nút Cập nhật sự kiện ĐRL (chỉ app Mac) quét fanpage CLB rồi ghi sheet.
   root.querySelector('[data-drl-update]')?.addEventListener('click', async event => {
     const button = event.currentTarget;
@@ -724,5 +837,5 @@ export function mountLivingRoom(root, account = null) {
     if (!uid || unmounted) return;
     stopMemberScan = subscribePersonalTimetable(uid, data => { view.scannedAt = data?.scrapedAt || data?.updatedAt?.toDate?.() || ''; draw(); }, () => {});
   }).catch(() => {});
-  return () => { stopDrlMarks(); stopEvents(); stopTimetable(); stopTitles(); stopStarred(); stopPlans(); stopCustom(); stopDeadlineEdits(); stopLessonEdits(); stopNotes(); unmounted = true; stopMemberScan(); closeDialog(); closeEditor(); window.removeEventListener(PENDING_EVENT, drawPending); window.removeEventListener(PROGRESS_EVENT, onProgress); window.removeEventListener('resize', onResize); clearTimeout(fitTimer); };
+  return () => { stopDrlMarks(); stopDrlOverrides(); stopEvents(); stopTimetable(); stopTitles(); stopStarred(); stopPlans(); stopCustom(); stopDeadlineEdits(); stopLessonEdits(); stopNotes(); unmounted = true; stopMemberScan(); closeDialog(); closeEditor(); window.removeEventListener(PENDING_EVENT, drawPending); window.removeEventListener(PROGRESS_EVENT, onProgress); window.removeEventListener('resize', onResize); clearTimeout(fitTimer); };
 }

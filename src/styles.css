@@ -188,7 +188,7 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .calendar-courses span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .calendar-day.is-outside .calendar-courses { opacity: .6; }
 .event-mark { position: absolute; left: 50%; bottom: -6px; width: 12px; height: 2px; border-radius: 2px; background: var(--terracotta); transform: translateX(-50%); }
-.calendar-courses.calendar-drl { color: var(--terracotta); }
+.calendar-courses.calendar-drl { color: var(--terracotta); letter-spacing: -.03em; }
 /* Sự kiện điểm rèn luyện (Google Sheet) dưới lịch tab Sự kiện */
 .drl-section { display: grid; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .drl-section[hidden] { display: none; }
@@ -200,6 +200,8 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .drl-date small { color: var(--muted); font-size: 11px; font-weight: 600; }
 .drl-date strong { font-size: 18px; }
 .drl-date span { color: var(--muted); font-size: 11px; font-weight: 600; }
+.drl-gear { justify-self: center; display: grid; place-items: center; width: 24px; height: 24px; margin-top: 4px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.drl-gear:hover { background: var(--paper-2); color: var(--ink); }
 .drl-body h4 { margin: 0 0 6px; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
 .drl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .drl-chip { padding: 2px 9px; border-radius: 999px; background: var(--paper-2); color: var(--ink); font-size: 12px; font-weight: 600; line-height: 1.5; }
@@ -208,26 +210,33 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .drl-chip.is-link { color: var(--indigo); text-decoration: none; }
 .drl-chip.is-link:hover { background: #e4e7ee; }
 .calendar-panel.is-events-mode .calendar-day-detail, .calendar-panel.is-events-mode .drl-section { border-top: 0; padding-top: 0; }
-.calendar-day-detail[hidden], .calendar-grid[hidden], .drl-tracking[hidden], .drl-subtabs[hidden] { display: none; }
+.calendar-day-detail[hidden], .calendar-grid[hidden] { display: none; }
 .drl-item.is-registered { border-left-color: var(--indigo); }
 .drl-item.is-muted { opacity: .55; }
 .drl-checks { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
 .drl-checks label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
 .drl-checks input { width: 14px; height: 14px; margin: 0; accent-color: var(--ink); cursor: pointer; }
 .drl-checks input:checked + span { color: var(--ink); }
-.drl-checks-note { flex-basis: 100%; color: var(--terracotta); font-size: 12px; font-weight: 600; }
 .drl-show-hidden { justify-self: start; font-size: 12px; }
-.drl-subtabs { display: inline-flex; justify-self: start; gap: 4px; margin: 4px 0 10px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); }
-.drl-subtabs button { padding: 6px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.drl-subtabs button.is-active { background: var(--paper-2); color: var(--ink); }
 .drl-tracking { display: grid; gap: 14px; }
-.drl-track-semester { display: grid; gap: 8px; padding: 12px 14px; border-radius: 10px; background: var(--paper); }
+.drl-track-semester { display: grid; gap: 2px; padding: 12px 14px; border-radius: 10px; background: var(--paper); }
 .drl-track-semester > header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .drl-track-semester h4 { margin: 0; font-size: 14px; }
+.drl-track-semester > header { margin-bottom: 6px; }
 .drl-track-semester > header strong { color: var(--sage); font-size: 15px; }
 .drl-track-criterion { display: grid; gap: 4px; }
 .drl-track-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; }
 .drl-track-head b { color: var(--sage); }
+.drl-track-head b small { color: var(--muted); font-size: 11px; font-weight: 600; }
+.drl-track-head { align-items: center; gap: 8px; }
+.drl-track-head span { flex: 1; min-width: 0; }
+.drl-track-head b { white-space: nowrap; min-width: 52px; text-align: right; }
+.drl-extra-input { width: 52px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--white); color: var(--ink); font: inherit; font-size: 12px; text-align: right; }
+.drl-extra-input:focus { outline: 2px solid var(--indigo); outline-offset: 0; }
+.drl-track-note { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.drl-tracking b.is-full { color: #3f7d3a; font-size: 1.15em; }
+.drl-tracking b.is-full small { color: #3f7d3a; font-size: 11px; }
+.drl-track-criterion ul:empty { display: none; }
 .drl-track-criterion ul { display: grid; gap: 4px; margin: 0; padding: 0 0 0 12px; list-style: none; }
 .drl-track-criterion li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; font-size: 13px; }
 .drl-track-criterion li a { color: var(--indigo); text-decoration: none; overflow-wrap: anywhere; }
@@ -235,6 +244,39 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .drl-track-meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .drl-track-remove { width: 22px; height: 22px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 15px; cursor: pointer; }
 .drl-track-remove:hover { background: var(--paper-2); color: var(--ink); }
+/* Phiếu ĐRL: tiêu chí → mục con → mức điểm (mở/đóng) */
+.drl-crit > summary, .drl-rubric > summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; }
+.drl-crit > summary::-webkit-details-marker, .drl-rubric > summary::-webkit-details-marker { display: none; }
+.drl-crit > summary { padding: 5px 0; }
+.drl-crit > summary::before, .drl-rubric > summary::before { content: '›'; display: inline-block; width: 10px; color: var(--muted); font-weight: 700; transition: transform .15s; }
+.drl-crit[open] > summary::before, .drl-rubric[open] > summary::before { transform: rotate(90deg); }
+.drl-crit-body { display: grid; padding: 0 0 6px 18px; }
+.drl-crit-name { margin: 0 0 2px; color: var(--muted); font-size: 12px; }
+.drl-rubric > summary { padding: 3px 0; font-size: 13px; }
+.drl-rubric > summary span { flex: 1; min-width: 0; }
+.drl-rubric > summary b { color: var(--sage); white-space: nowrap; text-align: right; }
+.drl-rubric > summary b small { color: var(--muted); font-size: 11px; font-weight: 600; }
+.drl-rubric-body { display: grid; gap: 6px; padding: 2px 0 6px 18px; font-size: 13px; }
+.drl-other { display: flex; align-items: center; gap: 8px; padding: 3px 0 3px 18px; font-size: 13px; }
+.drl-other .drl-part-number { flex: 1; min-width: 0; }
+.drl-other > b { min-width: 28px; color: var(--sage); text-align: right; }
+.drl-rubric-notes { margin: 0; padding-left: 16px; color: var(--muted); font-size: 12px; }
+.drl-part-line { margin: 0; }
+.drl-part-line b { color: var(--sage); }
+.drl-part-empty { margin: 0; color: var(--muted); font-size: 12px; }
+.drl-part-check { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.drl-part-check input, .drl-part-choice input { margin: 2px 0 0; accent-color: var(--ink); cursor: pointer; }
+.drl-part-choice { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; }
+.drl-part-choice legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
+.drl-part-choice label { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.drl-part-clear { justify-self: start; font-size: 12px; }
+.drl-part-number { display: flex; align-items: center; gap: 8px; }
+.drl-part-number span { flex: 1; min-width: 0; }
+.drl-part-number small { color: var(--muted); }
+.drl-part-events ul { display: grid; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; }
+.drl-part-events li, .drl-track-semester .drl-track-criterion li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; font-size: 13px; }
+.drl-part-events li a { color: var(--indigo); text-decoration: none; overflow-wrap: anywhere; }
+.drl-tracking li.is-missed .drl-track-meta { color: var(--terracotta); font-weight: 600; }
 .timetable-upload.is-unavailable { opacity: .45; }
 .drl-live { margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: #e9f0e4; color: var(--sage); font-size: 11px; font-weight: 700; vertical-align: middle; white-space: nowrap; }
 .session-dots { grid-column: 3; justify-self: start; display: grid; gap: 9px; margin-left: 7px; }
@@ -425,6 +467,13 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
 .drive-editor-error { min-height: 28px; margin: 7px 0; color: var(--terracotta); font-size: 11px; }
 .drive-editor-panel > footer { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
 .drive-editor-panel > footer > div { display: flex; gap: 8px; }
+.drl-event-form { width: min(560px, 100%); }
+.drl-event-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.drl-event-grid label, .drl-event-rule legend { display: grid; gap: 6px; font-size: 12px; font-weight: 700; }
+.drl-event-grid input, .drl-event-grid select { width: 100%; height: 42px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); font: inherit; font-size: 14px; font-weight: 400; }
+.drl-event-rule { display: grid; gap: 8px; margin: 18px 0 0; padding: 0; border: 0; }
+.drl-event-rule label { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+@media (max-width: 640px) { .drl-event-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .drive-remove-btn { border: 0; color: #9b4938; background: transparent; font-size: 12px; font-weight: 700; cursor: pointer; }
 .drive-manager-actions { margin-top: 24px; display: grid; gap: 10px; }
 .drive-manager-actions > button { width: 100%; min-height: 46px; }

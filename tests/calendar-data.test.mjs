@@ -99,7 +99,9 @@ assert.match(living, /if \(admin\) findAdminMemberUid[\s\S]*subscribePersonalTim
 assert.match(living, /data-calendar-mode="common">Sự kiện</);
 assert.match(living, /data-calendar-mode="personal">Lịch học</);
 assert.doesNotMatch(living, /\$\{member \? `<div class="overview-heading calendar-mode-bar">/, 'mọi tài khoản đều thấy hai tab');
-assert.match(living, /calendarMode === 'personal' && !member\) \{ showStatus\('Lịch học chỉ hỗ trợ tài khoản Member, Mod\.'\)/);
+assert.match(living, /const NO_TIMETABLE = 'Lịch học chỉ hỗ trợ tài khoản Member';/);
+assert.match(living, /if \(!member\) \{ if \(showPersonal\) showStatus\(NO_TIMETABLE, false\)/, 'User/Guest vào được tab Lịch học (trống) kèm dòng nhắc');
+assert.match(living, /if \(member\) try \{ localStorage\.setItem\(MODE_KEY/, 'không nhớ tab Lịch học cho User/Guest');
 assert.match(living, /cancelled: 'Tạm ngưng', custom: 'Học thêm' \}/, 'Học thêm nằm sau Tạm ngưng');
 assert.match(living, /<\/div>\$\{wrench\}<\/div>`/, 'cờ lê buổi học nằm mép phải');
 assert.match(living, /const events = showPersonal \? \[\] : \[\.\.\.vnHolidays\(view\.year - 1\)[^\n]*view\.customEvents/, 'Sự kiện = ngày lễ lớn + sự kiện Admin thêm; Lịch học không có sự kiện');

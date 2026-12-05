@@ -3,6 +3,25 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.30',
+    date: '2026-12-05',
+    title: 'Điểm rèn luyện theo phiếu ĐRL, tên sự kiện trong ô lịch, Admin chỉnh sự kiện',
+    status: 'production',
+    changes: {
+      improved: [
+        'Tab Sự kiện: khung Deadline bên phải đổi thành "Điểm rèn luyện" (trước là tab con trong khung lịch); bỏ thanh tab con, khung lịch luôn là lịch sự kiện. Tab Lịch học vẫn là Deadline.',
+        'User/Guest cũng thấy đủ khung Điểm rèn luyện và 4 ô check sự kiện: tick, chọn mức, nhập số đều được và điểm tính lại ngay (bản xem thử), nhưng không lưu — tải lại trang là mất. Chỉ Member trở lên mới lưu.',
+        'User/Guest bấm tab Lịch học thì chuyển sang được: lịch tháng trống, có dòng "Lịch học chỉ hỗ trợ tài khoản Member" (trước bị chặn, ở lại tab Sự kiện). Tải lại trang thì về tab Sự kiện.',
+        'Admin có bánh răng nhỏ dưới ô ngày của mỗi sự kiện ĐRL: chỉnh Tên, Số điểm, Tiêu chí, Học kì, Bắt đầu, Kết thúc, Link và Cách tính (Cộng điểm khi tham gia / Trừ điểm nếu KHÔNG tham gia); "Về như sheet" bỏ bản chỉnh. Bản chỉnh áp cho mọi tài khoản.',
+        'Sự kiện kiểu "Trừ điểm nếu không tham gia" (ví dụ Khám sức khoẻ): chip ghi "-5 nếu không tham gia"; chưa tick "Đã tham gia" thì học kì đó tự trừ điểm ở tiêu chí của sự kiện (ghi "chưa tham gia"), tick "Đã tham gia" thì không trừ.',
+        'Ô lịch tab Sự kiện hiện 6 chữ đầu tên từng sự kiện ĐRL của ngày đó (thay cho chữ "Sự kiện"); nhiều sự kiện thì mỗi sự kiện một dòng. Chữ tự co cho vừa ô, thấy khoảng 2–3 chữ rồi "…".',
+        'Theo dõi Điểm rèn luyện theo đúng phiếu đánh giá ĐRL của HIU: mỗi học kì là các hàng Tiêu chí 1 (Ý thức học tập) /40, Tiêu chí 2 (Chấp hành nội quy) /40, Tiêu chí 3 (Hoạt động ngoại khoá) /20, Tiêu chí 4 (Công dân, cộng đồng) /10, Tiêu chí 5 (Nỗ lực, thành tích) /10, Điểm thưởng /10, Điểm trừ; đầu học kì là Tổng /100 kèm xếp loại.',
+        'Bấm một tiêu chí để mở các mục con của phiếu (ví dụ Tiêu chí 1: Kết quả học tập, Điểm học tập tăng, Bị cấm thi, Tham gia hoạt động NCKH/học thuật, CLB học thuật); bấm mục con để xem mức điểm và chọn/tick/nhập (ví dụ Kết quả học tập: 3.6 - 4 (26 điểm) … 0 - 1.99 (0 điểm)). Lưu ngay, nhớ mục đang mở.',
+        'Sự kiện tick "Đã tham gia" tự cộng vào mục hoạt động của tiêu chí đó (kèm link, bấm × để bỏ). Mỗi tiêu chí (kể cả Điểm thưởng, Điểm trừ) có hàng "Khác" ở cuối, ô nhập điểm hiện luôn trên hàng, không cần bấm mở. Mỗi mục, mỗi tiêu chí không quá mức tối đa (đạt tối đa thì số điểm to hơn, màu xanh lá), tổng không quá 100. Cuối khung có 4 dòng hướng dẫn ngắn. Mặc định Tiêu chí 2: 30, Tiêu chí 4: 5. Các hàng gọn, không gạch ngang.'
+      ]
+    }
+  },
+  {
     version: '0.6.29',
     date: '2026-12-05',
     title: 'Sự kiện ĐRL: một danh sách, ô check cho mọi tài khoản',

@@ -398,6 +398,11 @@ service cloud.firestore {
       allow read: if canEditAnki();
       allow write: if canEditAnki() && request.resource.data.items is list && request.resource.data.items.size() <= 100;
     }
+    // Bản chỉnh sự kiện ĐRL (điểm, tiêu chí, cách tính…): ai cũng đọc; chỉ Admin sửa.
+    match /shared/drlEventOverrides {
+      allow read: if true;
+      allow write: if isAdmin() && request.resource.data.items is map && request.resource.data.items.size() <= 2000;
+    }
     // Cờ Quan trọng / Tạm dừng / Ẩn của cây Bộ thẻ: ai cũng đọc (cây hiện cả cho Guest); chỉ Admin sửa.
     match /shared/deckFlags {
       allow read: if true;

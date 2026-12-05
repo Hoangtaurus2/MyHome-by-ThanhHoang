@@ -3,6 +3,8 @@
 // headers=1: bắt Google lấy đúng 1 dòng tiêu đề (không có thì Google tự gộp hơn chục dòng đầu vào tiêu đề, mất dữ liệu).
 // Cột: Ngày quét · CLB · Link bài · Ngày đăng · Nội dung · Số điểm · Tiêu chí · Bắt đầu · Kết thúc · Học kì (ngày dd/mm/yyyy).
 // Phần parse / gom / lọc là hàm thuần để test (tests/drl-events.test.mjs).
+import { SEMESTER_DATES } from '../data/semester-calendar.js';
+import { DRL_FORM } from '../data/drl-criteria.js';
 
 export const DRL_SHEET_ID = '1jpHWTIi8f7V2LgUwqBVpzywAAzr3jLhv1JBEONyFeS8';
 export const DRL_DATA_SHEET = 'Dữ liệu script';
@@ -136,13 +138,23 @@ export function drlEventsForDay(items, iso, todayIso, options = {}) {
   return drlEventsOn(items, iso, options).map(item => ({ ...item, ongoing: item.start <= todayIso && todayIso <= item.end }));
 }
 
+// 6 chữ (từ) đầu của tên sự kiện, dài hơn thì thêm "…" — hiện trong ô lịch.
+export function firstWords(title, words = 6) {
+  const parts = String(title || '').trim().split(/\s+/).filter(Boolean);
+  return parts.length > words ? `${parts.slice(0, words).join(' ')} …` : parts.join(' ');
+}
+
+// Ngày có sự kiện ĐRL → tên rút gọn các sự kiện ngày đó (theo ngày bắt đầu). Map dùng như Set (has/size).
 export function drlEventDays(items, { onlyDrl = true, marks = null } = {}) {
-  const days = new Set();
-  const kept = withMarks(groupEvents(items.filter(item => item.start && (!onlyDrl || hasDrl(item)))), marks, false);
+  const days = new Map();
+  const kept = withMarks(groupEvents(items.filter(item => item.start && (!onlyDrl || hasDrl(item)))), marks, false)
+    .sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title));
   for (const item of kept) {
     const cursor = new Date(`${item.start}T00:00:00`); const last = new Date(`${item.end}T00:00:00`);
     for (let guard = 0; cursor <= last && guard < 400; guard += 1) {
-      days.add(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`);
+      const iso = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+      if (!days.has(iso)) days.set(iso, []);
+      days.get(iso).push({ short: firstWords(item.title), full: item.title });
       cursor.setDate(cursor.getDate() + 1);
     }
   }
@@ -193,23 +205,103 @@ export function schoolYear(iso) {
 }
 const pointValue = points => { const number = Number(String(points || '').trim().replace(',', '.')); return Number.isFinite(number) ? number : 0; };
 const criterionOrder = value => { const match = String(value || '').match(/\d+/); return match ? Number(match[0]) : 99; };
+// 5 tiêu chí ĐRL (tên rút gọn ~4 chữ, điểm tối đa) lấy từ phiếu đánh giá (src/data/drl-criteria.js).
+export const DRL_CRITERIA = DRL_FORM.filter(section => /^TC\d$/.test(section.code)).map(section => ({ code: section.code, name: section.short, max: section.max }));
+// Xếp loại (Điều 11).
+export function drlRank(total) {
+  if (total >= 90) return 'Xuất sắc';
+  if (total >= 80) return 'Tốt';
+  if (total >= 65) return 'Khá';
+  if (total >= 50) return 'Trung bình';
+  if (total >= 35) return 'Yếu';
+  return 'Kém';
+}
+const extraNumber = value => { const number = Number(value); return Number.isFinite(number) ? number : 0; };
+// Điểm một ô của phiếu từ giá trị anh đã nhập (events = tổng điểm sự kiện đã tham gia của tiêu chí).
+function partScore(part, value, eventsTotal) {
+  switch (part.kind) {
+    case 'fixed': return part.points || 0;
+    case 'events': return eventsTotal;
+    case 'check': return value ? part.points || 0 : 0;
+    case 'count': return Math.max(0, Math.round(extraNumber(value))) * (part.points || 0);
+    case 'deduct': return -Math.abs(extraNumber(value));
+    default: return extraNumber(value); // choice, number
+  }
+}
+// Điểm một học kì theo phiếu: mỗi mục ≤ mức tối đa của mục, mỗi phần trong 0..tối đa (Điểm trừ ≤ 0),
+// tổng = TC1..TC5 + Điểm thưởng + Điểm trừ, trong 0..100. criteria = các tiêu chí của drlTracking (sự kiện đã tham gia).
+export function drlScore(criteria = [], extra = {}) {
+  const byCode = new Map(criteria.map(entry => [entry.criterion, entry]));
+  const sections = DRL_FORM.map(section => {
+    const events = byCode.get(section.code) || { total: 0, items: [] };
+    const items = section.items.map(item => {
+      const parts = item.parts.map(part => ({ ...part, value: extra?.[part.id], score: partScore(part, extra?.[part.id], events.total || 0) }));
+      const raw = parts.reduce((sum, part) => sum + part.score, 0);
+      const score = item.max ? Math.min(item.max, raw) : raw;
+      return { ...item, parts, raw, score, capped: Boolean(item.max) && raw > item.max };
+    });
+    const raw = items.reduce((sum, item) => sum + item.score, 0);
+    const score = section.max ? Math.max(0, Math.min(section.max, raw)) : Math.min(0, raw);
+    return { ...section, items, events: events.items || [], raw, score, capped: Boolean(section.max) && raw > section.max };
+  });
+  const total = Math.max(0, Math.min(100, sections.reduce((sum, section) => sum + section.score, 0)));
+  return { sections, total, rank: drlRank(total) };
+}
+// Học kì hiện tại theo lịch HIU (3 học kì/năm từ 2025-2026): "HKII 2026-2027".
+export function currentSemesterLabel(todayIso) {
+  let number = 0;
+  Object.entries(SEMESTER_DATES).forEach(([key, value]) => { if ((value.from || value.start) <= todayIso) number = Number(key.replace(/\D/g, '')) || number; });
+  if (!number) return '';
+  const first = 2025 + Math.floor((number - 1) / 3);
+  return `HK${['I', 'II', 'III'][(number - 1) % 3]} ${first}-${first + 1}`;
+}
+// Bản chỉnh sự kiện của Admin (shared/drlEventOverrides): các trường được phép sửa.
+export const DRL_OVERRIDE_FIELDS = ['title', 'points', 'criterion', 'semester', 'start', 'end', 'link', 'rule'];
+const pickOverride = override => Object.fromEntries(DRL_OVERRIDE_FIELDS.filter(field => override?.[field] !== undefined).map(field => [field, override[field]]));
+// Áp bản chỉnh lên dữ liệu sheet: khoá theo bài đại diện của nhóm (như ô check), áp cho cả các bài chia sẻ cùng nhóm.
+export function applyDrlOverrides(items, overrides = {}) {
+  if (!overrides || !Object.keys(overrides).length) return items;
+  return groupEvents(items).flatMap(group => {
+    const key = drlEventKey(group);
+    const override = pickOverride(overrides[key]);
+    // Bài không có link: khoá băm theo tên + ngày bắt đầu → không đổi 2 trường này để khoá (và dấu tick) giữ nguyên.
+    if (key.startsWith('h')) { delete override.title; delete override.start; }
+    const { others, ...lead } = group;
+    return [lead, ...others].map(item => ({ ...item, ...override }));
+  });
+}
+// "TC3", "tc 3", "TC1.4" → "TC1".."TC5"; không nhận ra thì giữ nguyên.
+const criterionCode = value => { const match = String(value || '').match(/(\d+)/); return match && Number(match[1]) >= 1 && Number(match[1]) <= 5 ? `TC${Number(match[1])}` : (value || 'Chưa rõ TC'); };
 // Theo dõi ĐRL: các sự kiện đã tham gia, chia theo học kì (kèm năm học) rồi theo tiêu chí, cộng điểm.
-export function drlTracking(marks) {
-  const joined = Object.entries(marks || {}).filter(([, mark]) => mark?.joined).map(([key, mark]) => ({ key, ...mark, value: pointValue(mark.points) }));
+// Mỗi học kì luôn có đủ 5 tiêu chí (chưa có hoạt động thì 0 điểm).
+// events = sự kiện sheet đã áp bản chỉnh của Admin (applyDrlOverrides); overrides = bản chỉnh theo khoá sự kiện.
+// Sự kiện kiểu "absent" (trừ điểm nếu KHÔNG tham gia): chưa tick "Đã tham gia" → tự trừ (missed); đã tick → 0 (excused).
+export function drlTracking(marks, { ensure = '', events = [], overrides = {} } = {}) {
+  const joined = Object.entries(marks || {}).filter(([, mark]) => mark?.joined).map(([key, mark]) => {
+    const item = { key, ...mark, ...pickOverride(overrides?.[key]) };
+    return item.rule === 'absent' ? { ...item, excused: true, value: 0 } : { ...item, value: pointValue(item.points) };
+  });
+  const missed = groupEvents(events.filter(item => item.rule === 'absent'))
+    .map(group => ({ group, key: drlEventKey(group), mark: groupMark(group, marks) }))
+    .filter(({ mark }) => !mark?.joined)
+    .map(({ group, key }) => ({ key, ...markSnapshot(group), rule: 'absent', missed: true, value: pointValue(group.points) }));
   const semesters = new Map();
-  for (const item of joined) {
+  for (const item of [...joined, ...missed]) {
     const year = schoolYear(item.start || item.end);
     const label = [item.semester || 'Chưa rõ học kì', year].filter(Boolean).join(' ');
-    const semester = semesters.get(label) || { label, latest: '', total: 0, criteria: new Map() };
+    const semester = semesters.get(label) || { label, latest: '', total: 0, criteria: new Map(DRL_CRITERIA.map(entry => [entry.code, { criterion: entry.code, name: entry.name, max: entry.max, total: 0, items: [] }])) };
     semester.total += item.value;
     if ((item.start || '') > semester.latest) semester.latest = item.start || '';
-    const name = item.criterion || 'Chưa rõ TC';
-    const criterion = semester.criteria.get(name) || { criterion: name, total: 0, items: [] };
+    const name = criterionCode(item.criterion);
+    const criterion = semester.criteria.get(name) || { criterion: name, name: '', max: 0, total: 0, items: [] };
     criterion.total += item.value;
     criterion.items.push(item);
     semester.criteria.set(name, criterion);
     semesters.set(label, semester);
   }
+  // Học kì hiện tại luôn có khối (để tự bổ sung điểm) kể cả khi chưa tick sự kiện nào.
+  if (ensure && semesters.has(ensure)) semesters.get(ensure).latest = '9999'; // học kì hiện tại luôn đứng đầu
+  if (ensure && !semesters.has(ensure)) semesters.set(ensure, { label: ensure, latest: '9999', total: 0, criteria: new Map(DRL_CRITERIA.map(entry => [entry.code, { criterion: entry.code, name: entry.name, max: entry.max, total: 0, items: [] }])) });
   return [...semesters.values()]
     .sort((a, b) => b.latest.localeCompare(a.latest))
     .map(semester => ({
