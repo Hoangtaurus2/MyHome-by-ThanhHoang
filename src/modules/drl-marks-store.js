@@ -1,7 +1,7 @@
 // Ô check sự kiện ĐRL của từng Member: users/{uid}/timetable/drlMarks
 //   { marks: { [khoá sự kiện]: { registered, joined, duplicate, hidden, title, points, criterion, semester, link, start, end, club } } }
 // Bỏ hết ô check thì xoá hẳn khoá đó. Rules: chủ tài khoản đọc/ghi được (nhánh users/{uid}/{subcollection}).
-import { deleteField, doc, serverTimestamp, setDoc } from './firestore-metered.js';
+import { deleteField, doc, getDoc, serverTimestamp, setDoc } from './firestore-metered.js';
 import { listenDoc } from './live-listeners.js';
 import { db } from '../firebase.js';
 
@@ -22,3 +22,14 @@ export async function saveDrlMark(uid, key, mark) {
   await setDoc(marksRef(uid), { marks: { [key]: used ? mark : deleteField() }, updatedAt: serverTimestamp() }, { merge: true });
 }
 
+// Giờ Admin cập nhật sự kiện ĐRL xong (quét fanpage hoặc Lưu Chỉnh sự kiện): shared/drlScan { scannedAt }.
+// Mọi người đọc 1 lần lúc mở tab để biết có cần tải lại sheet không; chỉ Admin ghi (firestore.rules).
+const scanRef = () => doc(db, 'shared', 'drlScan');
+export async function readDrlScan() {
+  return (await getDoc(scanRef())).data()?.scannedAt || '';
+}
+export async function markDrlScan() {
+  const scannedAt = new Date().toISOString();
+  await setDoc(scanRef(), { scannedAt, updatedAt: serverTimestamp() });
+  return scannedAt;
+}

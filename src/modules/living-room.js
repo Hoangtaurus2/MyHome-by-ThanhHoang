@@ -39,8 +39,8 @@ import { buildHiuBookmarklet, hiuTargetOrigin } from '../hiu/bookmarklet.js';
 import { removeNote, saveNote, subscribeNotes } from './notes-store.js';
 import { requestLibraryCourse } from './library-link.js';
 import hiuCollectorSource from '../hiu/collector.js?raw';
-import { DRL_MARKS, hiddenByMark, currentSemesterLabel, drlCacheFresh, drlScore, drlEventDays, drlEventsForDay, drlEventsOn, drlTracking, loadDrlEvents, markSnapshot, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
-import { saveDrlExtra, saveDrlMark, subscribeDrlMarks } from './drl-marks-store.js';
+import { DRL_MARKS, hiddenByMark, currentSemesterLabel, drlNeedsReload, drlScore, drlEventDays, drlEventsForDay, drlEventsOn, drlTracking, loadDrlEvents, markSnapshot, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
+import { markDrlScan, readDrlScan, saveDrlExtra, saveDrlMark, subscribeDrlMarks } from './drl-marks-store.js';
 import { drlUpdateRow, isTauriApp } from './tauri-app.js';
 
 const previewRole = () => currentEffectiveRole();
@@ -449,7 +449,7 @@ export function mountLivingRoom(root, account = null) {
 
   const now = new Date();
   const todayIso = toIsoDate(now);
-  const view = { drlMarks: {}, drlExtra: {}, drlShowHidden: false, drlUpdating: false, selectedIso: todayIso, year: now.getFullYear(), month: now.getMonth(), lessons: [], custom: [], deadlineEdits: {}, lessonEdits: {}, scannedAt: '', customEvents: [], personalTitles: {}, publicPlans: {}, starred: {}, drl: { items: [], fetchedAt: '', error: '' } };
+  const view = { drlMarks: {}, drlExtra: {}, drlScanAt: '', drlShowHidden: false, drlUpdating: false, selectedIso: todayIso, year: now.getFullYear(), month: now.getMonth(), lessons: [], custom: [], deadlineEdits: {}, lessonEdits: {}, scannedAt: '', customEvents: [], personalTitles: {}, publicPlans: {}, starred: {}, drl: { items: [], fetchedAt: '', error: '' } };
   // Tên bài: tên riêng Member đã gõ, nếu chưa có thì lấy tên Admin đã đăng.
   const lessonTitles = () => {
     const titles = {};
@@ -497,11 +497,11 @@ export function mountLivingRoom(root, account = null) {
     const hasLessons = showPersonal && member; // User/Guest ở tab Lịch học: lịch trống, không gợi ý cập nhật HIU.
     // "Cập nhật vào lúc …" khi có nút Cập nhật; nơi khác ghi "TKB quét lúc …".
     const scan = root.querySelector('[data-last-scan]');
-    // Tab Sự kiện: giờ tải sheet sự kiện ĐRL gần nhất.
-    const scanText = scanAgoText(showPersonal ? view.scannedAt : view.drl.fetchedAt, new Date());
+    // Tab Sự kiện: giờ Admin cập nhật sự kiện ĐRL xong gần nhất (shared/drlScan).
+    const scanText = scanAgoText(showPersonal ? view.scannedAt : view.drlScanAt, new Date());
     if (scan) {
       scan.textContent = showPersonal ? (scanText ? `vào lúc ${scanText}` : '') : scanText ? `Sự kiện cập nhật lúc ${scanText}` : view.drl.error ? 'Chưa tải được sự kiện' : '';
-      scan.title = showPersonal ? 'Lần quét thời khoá biểu HIU gần nhất' : 'Lần tải danh sách sự kiện gần nhất';
+      scan.title = showPersonal ? 'Lần quét thời khoá biểu HIU gần nhất' : 'Lần cập nhật sự kiện gần nhất';
     }
     const drlSection = root.querySelector('[data-drl-section]');
     drlSection.hidden = showPersonal;
@@ -678,7 +678,7 @@ export function mountLivingRoom(root, account = null) {
       draw();
       const fresh = data => data.items.some(item => item.link === next.link && item.points === next.points && item.rule === next.rule && item.start === next.start);
       const reload = delays => delays.length && setTimeout(() => loadDrlEvents({ force: true })
-        .then(data => { if (unmounted) return; if (fresh(data)) { view.drl = { items: data.items, fetchedAt: data.fetchedAt, error: '' }; draw(); } else reload(delays.slice(1)); })
+        .then(data => { if (unmounted) return; if (fresh(data)) { view.drl = { items: data.items, fetchedAt: data.fetchedAt, error: '' }; draw(); markDrlScan().then(at => { if (!unmounted) { view.drlScanAt = at; draw(); } }).catch(() => {}); } else reload(delays.slice(1)); })
         .catch(() => reload(delays.slice(1))), delays[0]);
       reload([5000, 15000, 30000]);
     }
@@ -826,12 +826,16 @@ export function mountLivingRoom(root, account = null) {
   window.addEventListener(PROGRESS_EVENT, onProgress);
   drawPending();
 
-  // Sự kiện ĐRL: dùng bản lưu trong máy, quá 30 phút thì tải lại sheet.
+  // Sự kiện ĐRL: dùng bản lưu trong máy; chỉ tải lại sheet khi chưa có bản lưu hoặc Admin đã cập nhật sau lần tải đó.
   const drlCache = readDrlCache();
   if (drlCache) view.drl = { items: drlCache.items, fetchedAt: drlCache.fetchedAt, error: '' };
-  if (!drlCacheFresh(drlCache)) loadDrlEvents({ force: true })
-    .then(data => { if (!unmounted) { view.drl = { items: data.items, fetchedAt: data.fetchedAt, error: '' }; draw(); } })
-    .catch(() => { if (!unmounted) { view.drl = { ...view.drl, error: 'Chưa tải được sự kiện' }; draw(); } });
+  readDrlScan().catch(() => '').then(scannedAt => {
+    if (unmounted) return;
+    view.drlScanAt = scannedAt; draw();
+    if (drlNeedsReload(drlCache, scannedAt)) return loadDrlEvents({ force: true })
+      .then(data => { if (!unmounted) { view.drl = { items: data.items, fetchedAt: data.fetchedAt, error: '' }; draw(); } })
+      .catch(() => { if (!unmounted) { view.drl = { ...view.drl, error: 'Chưa tải được sự kiện' }; draw(); } });
+  });
 
   const stopDrlMarks = drlMember ? subscribeDrlMarks(account.uid, (marks, extra) => { view.drlMarks = marks; view.drlExtra = extra; draw(); }, () => {}) : () => {};
   // Admin: nút Cập nhật sự kiện ĐRL (chỉ app Mac) quét fanpage CLB rồi ghi sheet.
@@ -842,10 +846,20 @@ export function mountLivingRoom(root, account = null) {
     view.drlUpdating = true; button.disabled = true;
     try {
       const { runDrlUpdate } = await import('./drl-update.js');
+      // Quét fanpage xong → tải lại sheet → tải xong mới ghi giờ cập nhật và báo.
+      const before = view.drl.items.length;
       const result = await runDrlUpdate({ onProgress: text => showStatus(text, false) });
-      const data = await loadDrlEvents({ force: true });
-      if (!unmounted) { view.drl = { items: data.items, fetchedAt: data.fetchedAt, error: '' }; draw(); }
-      showStatus(result.message, false);
+      showStatus('Đang tải lại sự kiện từ sheet…', false);
+      // Google cần vài giây mới đưa dòng mới vào bản CSV: thử lại tới khi đủ số dòng (tối đa ~30 giây).
+      let data = await loadDrlEvents({ force: true });
+      for (const wait of [5000, 10000, 15000]) {
+        if (data.items.length >= before + (result.added || 0)) break;
+        await new Promise(resolve => setTimeout(resolve, wait));
+        data = await loadDrlEvents({ force: true });
+      }
+      const scannedAt = await markDrlScan();
+      if (!unmounted) { view.drl = { items: data.items, fetchedAt: data.fetchedAt, error: '' }; view.drlScanAt = scannedAt; draw(); }
+      showStatus(`Đã cập nhật sự kiện. ${result.message}`, false);
     } catch (error) {
       showStatus(error?.message || 'Không cập nhật được sự kiện.', false);
     } finally { view.drlUpdating = false; button.disabled = false; }

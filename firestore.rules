@@ -403,6 +403,11 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin() && request.resource.data.items is map && request.resource.data.items.size() <= 2000;
     }
+    // Giờ Admin cập nhật sự kiện ĐRL xong: ai cũng đọc (để biết khi nào tải lại sheet); chỉ Admin ghi.
+    match /shared/drlScan {
+      allow read: if true;
+      allow write: if isAdmin() && request.resource.data.keys().hasOnly(['scannedAt', 'updatedAt']) && request.resource.data.scannedAt is string;
+    }
     // Cờ Quan trọng / Tạm dừng / Ẩn của cây Bộ thẻ: ai cũng đọc (cây hiện cả cho Guest); chỉ Admin sửa.
     match /shared/deckFlags {
       allow read: if true;

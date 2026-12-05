@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.32',
+    date: '2026-12-05',
+    title: 'Sự kiện ĐRL chỉ tải lại khi Admin bấm Cập nhật',
+    status: 'production',
+    changes: {
+      improved: [
+        'Bỏ việc web tự tải lại sheet sự kiện ĐRL mỗi 30 phút. Admin bấm Cập nhật (app Mac): quét fanpage CLB xong → tải lại sheet → tải xong mới báo "Đã cập nhật sự kiện".',
+        'Dòng "Sự kiện cập nhật lúc …" giờ là lúc Admin cập nhật xong gần nhất (giống nhau ở mọi tài khoản), không còn là giờ máy tải sheet.',
+        'Máy/tài khoản khác: mở tab thì đọc giờ cập nhật 1 lần, chỉ tải lại sheet khi Admin đã cập nhật sau lần tải trước. Lưu trong Chỉnh sự kiện cũng tính là một lần cập nhật.'
+      ]
+    }
+  },
+  {
     version: '0.6.31',
     date: '2026-12-05',
     title: 'Chỉnh sự kiện ĐRL lưu thẳng vào Google Sheet; bánh răng ẩn, hiệu ứng phóng nhẹ, tick xanh giữ 2 giây',

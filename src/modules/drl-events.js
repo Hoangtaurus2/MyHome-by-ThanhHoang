@@ -12,7 +12,6 @@ export const DRL_CLUB_SHEET = 'Danh sách CLB';
 export const sheetCsvUrl = name => `https://docs.google.com/spreadsheets/d/${DRL_SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(name)}`;
 export const DRL_CSV_URL = sheetCsvUrl(DRL_DATA_SHEET);
 const CACHE_KEY = 'myhome-drl-events-v2';
-const CACHE_MS = 30 * 60_000;
 
 // CSV đúng chuẩn: ô trong ngoặc kép có thể chứa dấu phẩy, xuống dòng, "" = một dấu ngoặc kép.
 export function parseCsv(text) {
@@ -300,17 +299,18 @@ export function drlTracking(marks, { ensure = '', events = [] } = {}) {
     }));
 }
 
-// --- Tải sheet (có cache localStorage 30 phút) ---
+// --- Tải sheet (cache localStorage; chỉ tải lại khi Admin bấm Cập nhật / Lưu, xem drlNeedsReload) ---
 export function readDrlCache() {
   try { const data = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); return data && Array.isArray(data.items) ? data : null; } catch { return null; }
 }
 const writeCache = data => { try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch { /* bộ nhớ đầy: bỏ qua */ } };
-export const drlCacheFresh = (cache, now = Date.now()) => Boolean(cache?.fetchedAt) && now - new Date(cache.fetchedAt).getTime() < CACHE_MS;
+// Cần tải lại CSV khi: chưa có cache, hoặc lần cập nhật gần nhất (shared/drlScan.scannedAt) mới hơn lúc tải cache.
+export const drlNeedsReload = (cache, scannedAt = '') => !cache?.fetchedAt || Boolean(scannedAt && scannedAt > cache.fetchedAt);
 
 // Trả về { items, fetchedAt }; sheet chưa chia sẻ công khai thì Google trả trang đăng nhập (HTML) → báo lỗi.
 export async function loadDrlEvents({ force = false, fetcher = globalThis.fetch } = {}) {
   const cache = readDrlCache();
-  if (!force && drlCacheFresh(cache)) return cache;
+  if (!force && cache) return cache;
   const response = await fetcher(DRL_CSV_URL, { cache: 'no-store' });
   const text = response.ok ? await response.text() : '';
   if (!response.ok || /^\s*</.test(text) || !fold(text.split('\n')[0]).includes('noi dung')) throw new Error('Chưa tải được sự kiện');
