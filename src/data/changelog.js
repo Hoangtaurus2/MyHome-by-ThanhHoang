@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.35',
+    date: '2026-12-05',
+    title: 'Thư viện: bấm chép SĐT/email, bấm tên xem ảnh giảng viên',
+    status: 'local',
+    changes: {
+      added: [
+        'Thẻ học phần ở Thư viện: rê chuột vào tên, SĐT hoặc email thì chữ phóng nhẹ; bấm SĐT/email để chép (SĐT chép dạng số liền) và hiện thông báo "Đã chép…".',
+        'Bấm tên giảng viên mở hộp xem ảnh kèm SĐT, email; chưa có ảnh thì hiện chữ cái đại diện và dòng "Chưa có ảnh". Ảnh đặt trong src/assets/giang-vien/ theo tên không dấu (ví dụ tran-thi-diep.webp).'
+      ]
+    }
+  },
+  {
     version: '0.6.34',
     date: '2026-12-05',
     title: 'Lửa động và bảng chuỗi giữ lửa',

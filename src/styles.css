@@ -472,6 +472,16 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
 .semester-course-lecturer-row small { min-width: 0; color: inherit; font-size: inherit; line-height: inherit; white-space: normal; overflow-wrap: anywhere; }
 .course-credit { align-self: end; justify-self: end; color: var(--ink); font-family: inherit; font-size: calc(14px * 2 / 3); font-weight: 600; line-height: 1.45; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .semester-course-lecturer-row .course-credit { grid-column: 4; }
+/* Tên, SĐT, email ở thẻ học phần: rê chuột phóng nhẹ, bấm tên xem ảnh, bấm SĐT/email để chép */
+.lecturer-chip { justify-self: start; margin-inline: -4px; padding-inline: 4px; border-radius: 6px; cursor: pointer; transform-origin: left center; transition: transform .16s ease, color .16s ease, background-color .16s ease; }
+.lecturer-chip:hover { transform: scale(1.08); color: #8d4835; background: #fbf1ec; }
+@media (prefers-reduced-motion: reduce) { .lecturer-chip { transition: none; } .lecturer-chip:hover { transform: none; } }
+.lecturer-photo-dialog { width: min(440px, 100%); }
+.lecturer-photo-dialog > header p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+.lecturer-photo { display: block; width: 100%; max-height: min(60vh, 520px); aspect-ratio: 4 / 5; object-fit: cover; border-radius: 16px; background: var(--paper-2); }
+.lecturer-photo.is-empty { display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+.lecturer-photo.is-empty p { margin: 0; }
+.lecturer-photo.is-empty .lecturer-avatar { width: 96px; height: 96px; font-size: 40px; }
 @media (max-width: 640px) {
   .semester-course-lecturer-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; }
   .semester-course-lecturer-row small { grid-column: 1; }

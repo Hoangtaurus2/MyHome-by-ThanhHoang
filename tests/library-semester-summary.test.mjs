@@ -86,6 +86,9 @@ console.log('PASS library semester summary');
 }
 
 // Thẻ học phần: mỗi giảng viên 1 hàng Tên | SĐT | Email; điện thoại xếp dọc, ô trống ẩn.
-assert.match(librarySource, /<small>\$\{lecturer\.name\}<\/small><small class="lecturer-phone">\$\{escapeAttribute\(formatLecturerPhone\(lecturer\.phone\)\)\}<\/small><small class="lecturer-mail">/);
+assert.match(librarySource, /<small\$\{lecturer\.id \? ` class="lecturer-chip" data-lecturer-photo=[\s\S]*?>\$\{lecturer\.name\}<\/small><small class="lecturer-phone\$\{copyChip\([\s\S]*?<small class="lecturer-mail\$\{copyChip\(lecturer\.email/);
+// Bấm SĐT/email/tên không mở thẻ và không bắt đầu kéo đổi thứ tự.
+assert.match(librarySource, /\[data-copy-chip\], \[data-lecturer-photo\][\s\S]*?pointerdown', event => event\.stopPropagation\(\)[\s\S]*?event\.stopPropagation\(\);/);
+assert.match(css, /\.lecturer-chip:hover \{ transform: scale\(1\.08\)/);
 assert.match(css, /\.semester-course-lecturer-row \{[^}]*grid-template-columns: minmax\(0, 230px\) 112px minmax\(0, 1fr\) auto/);
 assert.match(css, /@media \(max-width: 640px\) \{\s*\.semester-course-lecturer-row \{ grid-template-columns: minmax\(0, 1fr\) auto;[\s\S]*?small:empty \{ display: none; \}/);

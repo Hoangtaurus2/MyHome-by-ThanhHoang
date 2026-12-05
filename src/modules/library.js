@@ -17,6 +17,11 @@ import { lessonHeading, sessionTimeLabel } from './lesson-builder.js';
 import { canEditAnki, canStudyAnki, renameDeck, subscribeAnkiIndex } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
 import { requestStudyNode, studyNodeForDeck, studyNodeForLecturer } from './study-room.js';
+import { copyToClipboard } from './card-tools.js';
+import { lecturerPhotoFor } from './lecturer-photo.js';
+
+// Ảnh giảng viên trong src/assets/giang-vien/ (tên tệp không dấu, xem README ở đó).
+const LECTURER_PHOTOS = import.meta.glob('../assets/giang-vien/*.{webp,jpg,jpeg,png}', { eager: true, import: 'default' });
 
 const state = { semesterId: null, courseId: null, lecturerId: null, query: '' };
 const expandedCollapsedSemesters = new Set();
@@ -230,7 +235,9 @@ function semesterView() {
         <div class="semester-course-list${sortable ? ' is-sortable' : ''}" id="courses-${semester.id}"${sortable ? ` data-sort-semester="${semester.id}" title="Nhấp giữ rồi kéo để đổi thứ tự học phần"` : ''}${expanded ? '' : ' hidden'}>${semester.courses.map(course => {
           const lecturers = effectiveLecturers(course);
           const lecturerList = lecturers.length ? lecturers : [{ name: 'Chưa cập nhật giảng viên' }];
-          const lecturerRows = lecturerList.map((lecturer, index) => `<span class="semester-course-lecturer-row"><small>${lecturer.name}</small><small class="lecturer-phone">${escapeAttribute(formatLecturerPhone(lecturer.phone))}</small><small class="lecturer-mail">${escapeAttribute(lecturer.email || '')}</small>${index === lecturerList.length - 1 ? `<span class="course-credit" aria-label="${course.credits} tín chỉ">${course.credits}TC</span>` : ''}</span>`).join('');
+          const ids = lecturer => `${semester.id}|${course.id}|${lecturer.id}`;
+          const copyChip = (value, label, display = value) => value ? ` lecturer-chip" data-copy-chip="${escapeAttribute(value)}" data-copy-name="${label}" title="Bấm để chép ${label}">${escapeAttribute(display)}` : `">`;
+          const lecturerRows = lecturerList.map((lecturer, index) => `<span class="semester-course-lecturer-row"><small${lecturer.id ? ` class="lecturer-chip" data-lecturer-photo="${escapeAttribute(ids(lecturer))}" title="Bấm để xem ảnh giảng viên"` : ''}>${lecturer.name}</small><small class="lecturer-phone${copyChip((lecturer.phone || '').split(',')[0].replace(/\D/g, ''), 'số điện thoại', formatLecturerPhone(lecturer.phone))}</small><small class="lecturer-mail${copyChip(lecturer.email || '', 'email')}</small>${index === lecturerList.length - 1 ? `<span class="course-credit" aria-label="${course.credits} tín chỉ">${course.credits}TC</span>` : ''}</span>`).join('');
           const courseContent = `<strong>${course.name}</strong><span class="semester-course-lecturers">${lecturerRows}</span>`;
           return `<div class="semester-course-item" data-course-id="${course.id}"><button class="semester-course-link" data-course-lecturers="${semester.id}|${course.id}">${courseContent}</button></div>`;
         }).join('')}${ownOrder && expanded ? `<button type="button" class="course-order-reset" data-course-order-reset="${semester.id}">Về thứ tự chung</button>` : ''}</div>
@@ -391,6 +398,36 @@ function lecturerSessionList(courseId, lecturer, courseLabel = '') {
   const header = `<div class="lecturer-sessions-head"><span class="session-plan-status is-${status}">${PLAN_STATUS_LABELS[status]}</span><div class="session-plan-tools">${actions}</div></div>`;
   const body = sessions.length ? sessionRows(sessions, { planKeyValue: key, resources, controls: { mode: 'admin', plan: key, proposals, editing: editingIn(key, view) } }) : '<p class="lecturer-sessions-empty">Chưa có buổi học trong lịch HIU của tài khoản Member.</p>';
   return header + body;
+}
+
+// Thông báo nhỏ cạnh con trỏ sau khi chép SĐT/email ở thẻ học phần.
+function chipToast(event, message) {
+  let toast = document.querySelector('[data-chip-toast]');
+  if (!toast) {
+    document.body.insertAdjacentHTML('beforeend', '<p class="lecturer-copy-toast" data-chip-toast role="status" aria-live="polite"></p>');
+    toast = document.body.lastElementChild;
+  }
+  toast.style.left = `${event.clientX}px`;
+  toast.style.top = `${event.clientY + 14}px`;
+  toast.textContent = message;
+  toast.classList.add('is-visible');
+  clearTimeout(chipToast.timer);
+  chipToast.timer = setTimeout(() => toast.classList.remove('is-visible'), 1400);
+}
+
+// Hộp xem ảnh giảng viên (bấm tên ở thẻ học phần). Chưa có ảnh thì hiện chữ cái đại diện.
+function openLecturerPhoto(lecturer) {
+  const name = escapeAttribute(lecturer.name);
+  const photo = lecturerPhotoFor(lecturer.name, LECTURER_PHOTOS);
+  const contact = [formatLecturerPhone(lecturer.phone), lecturer.email].filter(Boolean).map(escapeAttribute).join(' · ');
+  const initial = escapeAttribute(lecturer.name.split(' ').at(-1)?.[0] || '?');
+  document.body.insertAdjacentHTML('beforeend', `<div class="admin-dialog-backdrop" data-lecturer-photo-dialog><section class="admin-dialog lecturer-photo-dialog" role="dialog" aria-modal="true" aria-labelledby="lecturer-photo-title"><header><div><h2 id="lecturer-photo-title">${name}</h2>${contact ? `<p>${contact}</p>` : ''}</div><button type="button" data-close-photo aria-label="Đóng">×</button></header>${photo ? `<img class="lecturer-photo" src="${escapeAttribute(photo)}" alt="Ảnh ${name}">` : `<div class="lecturer-photo is-empty"><span class="lecturer-avatar">${initial}</span><p>Chưa có ảnh</p></div>`}</section></div>`);
+  const root = document.body.lastElementChild;
+  document.body.classList.add('modal-open');
+  const close = () => { root.remove(); document.body.classList.remove('modal-open'); document.removeEventListener('keydown', onKey); };
+  const onKey = event => { if (event.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  root.addEventListener('click', event => { if (event.target === root || event.target.closest('[data-close-photo]')) close(); });
 }
 
 function lecturerDriveList(course) {
@@ -1195,6 +1232,21 @@ export function mountLibrary(root, account) {
     contentRoot.querySelectorAll('[data-pin]').forEach(button => button.addEventListener('click', event => { if (previewRole() === 'guest') return; event.stopPropagation(); const pins = pinnedCourses(); const id = button.dataset.pin; savePins(pins.includes(id) ? pins.filter(item => item !== id) : [...pins, id]); draw(); }));
     contentRoot.querySelectorAll('[data-result]').forEach(button => button.addEventListener('click', () => { [state.semesterId, state.courseId, state.lecturerId] = button.dataset.result.split('|'); state.query = ''; state.rawQuery = ''; draw(); }));
     contentRoot.querySelectorAll('[data-document]').forEach(link => link.addEventListener('click', event => { if (link.getAttribute('href') === '#') event.preventDefault(); }));
+    // SĐT/email: bấm để chép; tên: bấm để xem ảnh. Không mở thẻ, không bắt đầu kéo đổi thứ tự.
+    contentRoot.querySelectorAll('[data-copy-chip], [data-lecturer-photo]').forEach(chip => {
+      chip.addEventListener('pointerdown', event => event.stopPropagation());
+      chip.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (chip.dataset.copyChip) {
+          copyToClipboard(chip.dataset.copyChip).then(ok => chipToast(event, ok ? `Đã chép ${chip.dataset.copyName}: ${chip.dataset.copyChip}` : 'Không chép được. Vui lòng thử lại.'));
+          return;
+        }
+        const [semesterId, courseId, lecturerId] = chip.dataset.lecturerPhoto.split('|');
+        const lecturer = effectiveLecturers(courseFromIds(semesterId, courseId) || { lecturers: [], id: '' }).find(item => item.id === lecturerId);
+        if (lecturer) openLecturerPhoto(lecturer);
+      });
+    });
     contentRoot.querySelectorAll('[data-course-lecturers]').forEach(button => button.addEventListener('click', () => {
       const [semesterId, courseId] = button.dataset.courseLecturers.split('|');
       const course = courseFromIds(semesterId, courseId);
