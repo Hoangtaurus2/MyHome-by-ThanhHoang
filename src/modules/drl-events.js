@@ -129,6 +129,13 @@ export function drlEventsOn(items, iso, { onlyDrl = true, marks = null, showHidd
     .sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title));
 }
 
+// Danh sách ĐRL dưới dòng ngày (một danh sách duy nhất): chọn hôm nay → mọi sự kiện đang/sắp diễn ra;
+// chọn ngày khác → chỉ sự kiện của ngày đó.
+export function drlEventsForDay(items, iso, todayIso, options = {}) {
+  if (iso === todayIso) return upcomingDrlEvents(items, todayIso, options);
+  return drlEventsOn(items, iso, options).map(item => ({ ...item, ongoing: item.start <= todayIso && todayIso <= item.end }));
+}
+
 export function drlEventDays(items, { onlyDrl = true, marks = null } = {}) {
   const days = new Set();
   const kept = withMarks(groupEvents(items.filter(item => item.start && (!onlyDrl || hasDrl(item)))), marks, false);

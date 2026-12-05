@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.29',
+    date: '2026-12-05',
+    title: 'Sự kiện ĐRL: một danh sách, ô check cho mọi tài khoản',
+    status: 'production',
+    changes: {
+      improved: [
+        'Tab Sự kiện chỉ còn một danh sách sự kiện ĐRL ngay dưới dòng ngày (trước đây hiện trùng hai lần). Chọn hôm nay: hiện mọi sự kiện đang và sắp diễn ra; bấm sang ngày khác: chỉ sự kiện của ngày đó.',
+        'Tài khoản User và Guest cũng thấy 4 ô check; bấm vào thì báo "Chức năng này chỉ dành cho Member" (không lưu).',
+        'Ô check lưu riêng từng tài khoản: Member A ẩn sự kiện thì Member B vẫn thấy.'
+      ]
+    }
+  },
+  {
     version: '0.6.28',
     date: '2026-12-04',
     title: 'Sự kiện ĐRL: ô check, Theo dõi điểm rèn luyện, nút Cập nhật',

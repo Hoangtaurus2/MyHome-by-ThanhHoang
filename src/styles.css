@@ -192,7 +192,6 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 /* Sự kiện điểm rèn luyện (Google Sheet) dưới lịch tab Sự kiện */
 .drl-section { display: grid; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .drl-section[hidden] { display: none; }
-.drl-heading { margin: 0; font-size: 13px; }
 .drl-list { display: grid; gap: 8px; }
 .drl-item { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 14px; align-items: start; padding: 12px 14px; border-left: 4px solid var(--gold); border-radius: 10px; background: var(--paper); }
 .drl-item.is-ongoing { border-left-color: var(--sage); }
@@ -216,6 +215,7 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .drl-checks label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
 .drl-checks input { width: 14px; height: 14px; margin: 0; accent-color: var(--ink); cursor: pointer; }
 .drl-checks input:checked + span { color: var(--ink); }
+.drl-checks-note { flex-basis: 100%; color: var(--terracotta); font-size: 12px; font-weight: 600; }
 .drl-show-hidden { justify-self: start; font-size: 12px; }
 .drl-subtabs { display: inline-flex; justify-self: start; gap: 4px; margin: 4px 0 10px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); }
 .drl-subtabs button { padding: 6px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
