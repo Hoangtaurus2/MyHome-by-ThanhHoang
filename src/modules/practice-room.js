@@ -2,6 +2,8 @@
 // Không đọc ghi database, không lưu gì: mỗi lần bấm Sẵn sàng là bắt đầu lại từ Lv 0 (anh dặn 2026-12-04).
 import { icon } from '../components/icons.js';
 import { MAX_LEVEL, secondsFor, STREAK_TO_MOVE, isCorrect, levelTitle, makeQuestion, nextProgress, questionText } from './practice-math.js';
+import { mountTopicQuiz } from './practice-quiz.js';
+import { currentEffectiveRole } from './role-preview.js';
 
 // 5 mục (anh dặn 2026-12-04): Tổng hợp (ra lẫn 4 phép, luôn mở mục này trước) và từng phép riêng.
 const MODES = { all: 'Tính nhẩm', add: 'Cộng', sub: 'Trừ', mul: 'Nhân', div: 'Chia' };
@@ -41,8 +43,11 @@ export function renderPracticeRoom() {
         ${modeTabs(mode)}
       </div>
       <div class="practice-anatomy" data-practice-anatomy hidden>
-        <h2 class="practice-level" data-practice-anatomy-title>Giải phẫu</h2>
-        <p class="practice-level-title">Đang phát triển.</p>
+        <div class="practice-topic-head">
+          <h2 class="practice-level" data-practice-anatomy-title>Giải phẫu</h2>
+          ${currentEffectiveRole() === 'admin' ? `<button type="button" class="icon-btn" data-practice-settings aria-label="Cài đặt Phòng tập" title="Cài đặt: tạo câu hỏi">${icon('settings', 18)}</button>` : ''}
+        </div>
+        <div class="practice-quiz" data-practice-quiz></div>
       </div>
       <div class="practice-game" data-practice-game>
       <div class="practice-top">
@@ -70,7 +75,7 @@ export function renderPracticeRoom() {
   </section>`;
 }
 
-export function mountPracticeRoom(root) {
+export function mountPracticeRoom(root, account) {
   const $ = name => root.querySelector(`[data-practice-${name}]`);
   const els = { level: $('level'), title: $('level-title'), streak: $('streak'), bar: $('bar'), question: $('question'), form: $('form'), input: $('input'), feedback: $('feedback'), score: $('score'), ready: $('ready'), stopButton: $('stop') };
   const COUNTDOWN = 5; // bấm Sẵn sàng thì đếm ngược 5 giây rồi mới ra câu đầu
@@ -208,6 +213,13 @@ export function mountPracticeRoom(root) {
     countdown = setInterval(tick, 1000);
   };
 
+  // Giải phẫu, Sinh lý…: câu hỏi Admin tạo (practice-quiz.js); Admin bấm bánh răng để tạo thêm.
+  const quiz = mountTopicQuiz($('quiz'));
+  $('settings')?.addEventListener('click', async () => {
+    const { openPracticeAdmin } = await import('./practice-admin.js');
+    openPracticeAdmin({ topic: mode, uid: account?.uid || '', onSaved: () => quiz.show(mode, { fresh: true }) });
+  });
+
   els.ready.addEventListener('click', start);
   els.stopButton.addEventListener('click', () => (paused ? resumeGame() : pauseGame()));
   // Đổi mục: dừng lượt đang chơi, lấy cấp đã nhớ của mục đó.
@@ -218,6 +230,7 @@ export function mountPracticeRoom(root) {
     $('game').hidden = isTopic(mode);
     $('anatomy').hidden = !isTopic(mode);
     $('anatomy-title').textContent = TOPICS[mode] || '';
+    quiz.show(isTopic(mode) ? mode : '');
     progress = { level: 0, right: 0, wrong: 0 };
     question = null;
     root.querySelectorAll('[data-practice-mode]').forEach(item => {
@@ -238,5 +251,5 @@ export function mountPracticeRoom(root) {
   // Esc: tạm dừng / chơi tiếp.
   const onKey = event => { if (event.key === 'Escape' && running) (paused ? resumeGame() : pauseGame()); };
   document.addEventListener('keydown', onKey);
-  return () => { stop(); document.removeEventListener('visibilitychange', onHidden); document.removeEventListener('keydown', onKey); };
+  return () => { stop(); quiz.show(''); document.removeEventListener('visibilitychange', onHidden); document.removeEventListener('keydown', onKey); };
 }

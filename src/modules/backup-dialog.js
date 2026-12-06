@@ -10,7 +10,7 @@ const summaryList = summary => `<ul class="backup-summary">
   <li><strong>${summary.plans}</strong> danh sách buổi học (${summary.planTitles} tên bài giảng, ${summary.published} đã đăng)</li>
   <li><strong>${summary.lessons}</strong> buổi trong lịch HIU · <strong>${summary.memberTitles}</strong> tên bài riêng của Member</li>
   <li><strong>${summary.events}</strong> sự kiện lịch chung · <strong>${summary.semesters}</strong> học kỳ</li>
-  <li><strong>${summary.ankiDecks || 0}</strong> bộ thẻ Anki (${summary.ankiCards || 0} thẻ) · tiến độ học <strong>${summary.ankiProgress || 0}</strong> câu của Member</li>
+  <li><strong>${summary.ankiDecks || 0}</strong> bộ thẻ Anki (${summary.ankiCards || 0} thẻ) · <strong>${summary.practiceQuestions || 0}</strong> câu hỏi Phòng tập · tiến độ học <strong>${summary.ankiProgress || 0}</strong> câu của Member</li>
   <li><strong>${summary.starred || 0}</strong> buổi có sao · <strong>${summary.customItems || 0}</strong> nội dung tự thêm · <strong>${summary.deadlineEdits || 0}</strong> deadline đã sửa · <strong>${summary.lessonEdits || 0}</strong> buổi học đã sửa · <strong>${summary.notes || 0}</strong> ghi chú</li>
 </ul>`;
 

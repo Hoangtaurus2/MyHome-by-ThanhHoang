@@ -33,6 +33,8 @@ pub fn run() {
       drl::drl_update_row,
       lesson::lesson_fetch_slide,
       lesson::lesson_claude,
+      lesson::practice_claude,
+      lesson::practice_image,
       lesson::lesson_datalab,
       lesson::lesson_datalab_key_saved,
       lesson::lesson_save_datalab_key,

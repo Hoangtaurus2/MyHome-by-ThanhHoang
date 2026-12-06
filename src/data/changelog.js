@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.42',
+    date: '2026-12-06',
+    title: 'Phòng tập: câu hỏi Giải phẫu, Sinh lý do Claude soạn',
+    status: 'local',
+    changes: {
+      added: [
+        'Phòng tập, mục Giải phẫu, Giải phẫu chức năng, Sinh lý: Admin bấm bánh răng, thả ảnh (JPG, PNG, GIF, SVG, HEIC, RAW, PDF) hoặc dán chữ vào "Câu hỏi", dán "Đáp án", bấm Tạo câu hỏi. Claude soạn nhiều câu gồm cả thẻ lật và trắc nghiệm; Bỏ hoặc Lưu từng câu, xoá được câu đã lưu. Tạo câu hỏi chạy trên app Mac.',
+        'Ai cũng học được câu đã lưu: bấm Sẵn sàng, câu ra theo thứ tự xáo, trắc nghiệm chọn đáp án, thẻ lật bấm Lật thẻ rồi Nhớ rồi / Chưa nhớ. Ảnh nén khoảng 200 KB, lưu cùng ảnh thẻ Anki.',
+        'Sao lưu dữ liệu có thêm câu hỏi Phòng tập.'
+      ]
+    }
+  },
+  {
     version: '0.6.41',
     date: '2026-12-06',
     title: 'iPhone: hết đứng trang ở Phòng khách',

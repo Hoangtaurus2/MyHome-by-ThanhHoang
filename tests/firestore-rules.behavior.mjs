@@ -222,6 +222,16 @@ try {
   await assertSucceeds(getDoc(doc(auth('member-1'), 'ankiImages/img_seeded')));
   await assertSucceeds(getDoc(doc(auth('user-active'), 'ankiImages/img_seeded')));
   await assertSucceeds(getDoc(doc(guest(), 'ankiImages/img_seeded')));
+  // Câu hỏi Phòng tập (0.6.42): ai cũng đọc, chỉ Admin ghi/xoá.
+  const practice = { topic: 'bone', card: { id: 'c1', type: 'flip', front: 'a', back: 'b' }, createdBy: 'admin', createdAt: serverTimestamp() };
+  await assertSucceeds(setDoc(doc(adminDb, 'practiceQuestions/pq_1'), practice));
+  await assertFails(setDoc(doc(adminDb, 'practiceQuestions/pq_extra'), { ...practice, owner: 'x' }));
+  await assertFails(setDoc(doc(auth('mod-1'), 'practiceQuestions/pq_mod'), practice));
+  await assertFails(setDoc(doc(auth('member-1'), 'practiceQuestions/pq_member'), practice));
+  await assertSucceeds(getDoc(doc(guest(), 'practiceQuestions/pq_1')));
+  await assertSucceeds(getDocs(query(collection(auth('user-active'), 'practiceQuestions'), where('topic', 'in', ['anatomy', 'bone']))));
+  await assertFails(deleteDoc(doc(auth('mod-1'), 'practiceQuestions/pq_1')));
+  await assertSucceeds(deleteDoc(doc(adminDb, 'practiceQuestions/pq_1')));
   await assertFails(setDoc(doc(auth('member-1'), 'ankiDecks/member-write'), deck()));
   await assertSucceeds(setDoc(doc(auth('mod-1'), 'ankiDecks/mod-write'), deck('draft')));
   await assertSucceeds(setDoc(doc(adminDb, 'ankiDecks/admin-write'), deck()));

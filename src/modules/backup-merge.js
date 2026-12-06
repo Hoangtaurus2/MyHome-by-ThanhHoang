@@ -90,6 +90,7 @@ export function summarizeBackup(backup) {
     memberTitles: Object.keys(data.member?.titles || {}).length,
     ankiDecks: Object.keys(data.ankiDecks || {}).length,
     ankiCards: Object.values(data.ankiDecks || {}).reduce((total, deck) => total + (Array.isArray(deck?.cards) ? deck.cards.length : 0), 0),
+    practiceQuestions: Object.keys(data.practiceQuestions || {}).length,
     starred: Object.values(data.member?.starred || {}).filter(on => on === true).length,
     customItems: (data.member?.customItems || []).length,
     deadlineEdits: Object.keys(data.member?.deadlineEdits || {}).length,

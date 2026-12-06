@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { cardImage, choiceOrder, fileKind, parsePracticeQuestions, practicePrompt, topicFullLabel, topicKeys, withImage } from '../src/modules/practice-questions.js';
+
+// Mục cha gồm câu của mục con; mục con chỉ có câu của nó.
+assert.deepEqual(topicKeys('anatomy'), ['anatomy', 'bone', 'joint', 'muscle', 'nerve']);
+assert.deepEqual(topicKeys('bone'), ['bone']);
+assert.deepEqual(topicKeys('all'), []);
+assert.equal(topicFullLabel('bone'), 'Giải phẫu – Xương');
+assert.equal(topicFullLabel('physiology'), 'Sinh lý');
+
+// File thả vào: JPG/PNG/GIF/SVG trình duyệt đọc; HEIC/RAW/PDF nhờ máy Mac đổi; file khác thì không nhận.
+assert.equal(fileKind('a.JPG'), 'browser');
+assert.equal(fileKind('x.svg'), 'browser');
+assert.equal(fileKind('IMG_1.HEIC'), 'convert');
+assert.equal(fileKind('scan.pdf'), 'convert');
+assert.equal(fileKind('raw.CR3'), 'convert');
+assert.equal(fileKind('', 'image/png'), 'browser');
+assert.equal(fileKind('a.docx'), '');
+
+// Lời nhắc: có ảnh thì dặn hỏi "đây là gì" và đánh dấu image; chữ thì bám câu hỏi anh đưa.
+const imagePrompt = practicePrompt({ topic: 'bone', question: '', answer: 'Xương đòn', hasImage: true });
+assert.ok(imagePrompt.includes('ảnh đính kèm') && imagePrompt.includes('"image": true') && imagePrompt.includes('Xương đòn') && imagePrompt.includes('Giải phẫu – Xương'));
+const textPrompt = practicePrompt({ topic: 'phys-blood', question: 'Hồng cầu sống bao lâu?', answer: '120 ngày', hasImage: false });
+assert.ok(textPrompt.includes('<cau-hoi>\nHồng cầu sống bao lâu?\n</cau-hoi>') && !textPrompt.includes('ảnh đính kèm'));
+
+// Đọc kết quả: giữ thẻ lật + trắc nghiệm hợp lệ, bỏ chữ đậm, bỏ câu thiếu lựa chọn.
+const parsed = parsePracticeQuestions('```json\n{"cards":[{"type":"flip","front":"Cấu trúc trong hình là gì?","back":"**Xương đòn**","image":true},{"type":"mcq","question":"Xương đòn thuộc phần nào?","choices":["Chi trên","Chi dưới","Thân mình","Đầu mặt"],"correct":0,"explanation":"Đai vai thuộc chi trên.","image":false},{"type":"mcq","question":"Thiếu","choices":["a","b"],"correct":0}]}\n```');
+assert.equal(parsed.length, 2);
+assert.equal(parsed[0].withImage, true);
+assert.equal(parsed[0].card.back, 'Xương đòn');
+assert.equal(parsed[1].card.type, 'mcq');
+assert.equal(parsed[1].withImage, false);
+assert.throws(() => parsePracticeQuestions('không có JSON'), /Không đọc được/);
+assert.throws(() => parsePracticeQuestions('{"cards":[]}'), /không trả về câu hỏi/);
+
+// Gắn ảnh: trắc nghiệm vào câu hỏi, thẻ lật vào mặt trước.
+assert.equal(cardImage(withImage(parsed[0].card, 'img_abc123')), 'img_abc123');
+assert.equal(withImage(parsed[1].card, 'img_abc123').image, 'img_abc123');
+
+// Xáo lựa chọn: chỉ các ô có chữ, đủ cả.
+assert.deepEqual([...choiceOrder(parsed[1].card)].sort(), [0, 1, 2, 3]);
+
+// Admin mới thấy nút cài đặt; mục Giải phẫu… không còn chữ "Đang phát triển".
+const room = readFileSync(new URL('../src/modules/practice-room.js', import.meta.url), 'utf8');
+assert.ok(room.includes("currentEffectiveRole() === 'admin'") && room.includes('data-practice-settings'));
+assert.ok(!room.includes('Đang phát triển.'));
+console.log('PASS practice questions');

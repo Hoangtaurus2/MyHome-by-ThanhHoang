@@ -28,6 +28,9 @@ export const datalabKeys = () => call('lesson_datalab_keys');
 export const removeDatalabKey = index => call('lesson_remove_datalab_key', { index });
 export const moveDatalabKey = (index, up) => call('lesson_move_datalab_key', { index, up });
 export const lessonClaude = (prompt, model) => call('lesson_claude', { prompt, model });
+// Phòng tập: Claude soạn câu hỏi từ chữ + ảnh (data URL); đổi HEIC/RAW/PDF sang JPEG (base64) bằng sips.
+export const practiceClaude = (prompt, images, model) => call('practice_claude', { prompt, images, model });
+export const practiceImage = (ext, data) => call('practice_image', { ext, data });
 // Quét sự kiện ĐRL: mở link Facebook trong cửa sổ riêng của app, chạy script, nhận kết quả (chuỗi JSON).
 export const drlScanPage = (url, script) => call('drl_scan_page', { url, script });
 export const drlAppendRows = rows => call('drl_append_rows', { rows });

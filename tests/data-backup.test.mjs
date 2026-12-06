@@ -20,7 +20,7 @@ const backup = validateBackup({ kind: BACKUP_KIND, format: 1, data: {
   lessonPlansAdmin: { p: { titles: { k: 'Bụng', k2: '' } } }, lessonPlans: { p: {} },
   member: { lessons: [lesson('2026-10-01', '07:00', 'X')], titles: { a: 'x' } }, calendarEvents: [{}]
 } });
-assert.deepEqual(summarizeBackup(backup), { links: 1, lecturerProfiles: 1, semesters: 0, events: 1, plans: 1, published: 1, planTitles: 1, lessons: 1, memberTitles: 1, ankiDecks: 0, ankiCards: 0, starred: 0, customItems: 0, deadlineEdits: 0, lessonEdits: 0, notes: 0, ankiProgress: 0 });
+assert.deepEqual(summarizeBackup(backup), { links: 1, lecturerProfiles: 1, semesters: 0, events: 1, plans: 1, published: 1, planTitles: 1, lessons: 1, memberTitles: 1, ankiDecks: 0, ankiCards: 0, practiceQuestions: 0, starred: 0, customItems: 0, deadlineEdits: 0, lessonEdits: 0, notes: 0, ankiProgress: 0 });
 
 // Sao lưu hết dữ liệu của Member: sao, nội dung tự thêm, deadline đã sửa, tiến độ và lịch học Anki — chỉ gộp, không xoá.
 assert.deepEqual(mergeFlags({ a: true }, { b: true, c: false }), { a: true, b: true });

@@ -27,7 +27,7 @@ export async function exportBackup(rootAccount) {
   const [adminNotes, memberNotes] = await Promise.all([rootAccount?.uid ? read('users', rootAccount.uid, 'notes', 'list') : null, memberUid ? read('users', memberUid, 'notes', 'list') : null]);
   const docsOf = async name => memberUid ? Object.fromEntries((await getDocs(collection(db, 'users', memberUid, name))).docs.map(item => [item.id, item.data()])) : {};
   const [progressDocs, activityDocs, cardEditDocs] = await Promise.all([docsOf('ankiProgress'), docsOf('ankiActivity'), docsOf('ankiCardEdits')]);
-  const [deckDocs, imageDocs] = await Promise.all([getDocs(collection(db, 'ankiDecks')), getDocs(collection(db, 'ankiImages'))]);
+  const [deckDocs, imageDocs, practiceDocs] = await Promise.all([getDocs(collection(db, 'ankiDecks')), getDocs(collection(db, 'ankiImages')), getDocs(collection(db, 'practiceQuestions'))]);
   const ankiDecks = Object.fromEntries(deckDocs.docs.map(item => { const { updatedAt, ...deck } = item.data(); return [item.id, deck]; }));
   const ankiImages = Object.fromEntries(imageDocs.docs.map(item => { const { data, width, height, deckId } = item.data(); return [item.id, { data, width, height, deckId: deckId || '' }]; }));
   return {
@@ -54,7 +54,8 @@ export async function exportBackup(rootAccount) {
         ankiCardEdits: Object.fromEntries(Object.entries(cardEditDocs).map(([deckId, value]) => [deckId, value.cards || {}]))
       },
       ankiDecks,
-      ankiImages
+      ankiImages,
+      practiceQuestions: Object.fromEntries(practiceDocs.docs.map(item => [item.id, { topic: item.data().topic, card: item.data().card }]))
     }
   };
 }
@@ -94,6 +95,13 @@ export async function importBackup(rawBackup, rootAccount) {
     await setDoc(ref('ankiImages', id), { data: image.data, width: Number(image.width) || 0, height: Number(image.height) || 0, deckId: String(image.deckId || ''), createdBy: rootAccount?.uid || '', createdAt: serverTimestamp() });
   }
   if (images.length) steps.push('Ảnh Anki');
+  // Câu hỏi Phòng tập: chỉ thêm câu chưa có (ảnh của câu đã nhập ở bước Ảnh Anki bên trên).
+  const practice = Object.entries(data.practiceQuestions || {}).filter(([id, item]) => /^pq_[A-Za-z0-9]+$/.test(id) && typeof item?.topic === 'string' && item?.card);
+  for (const [id, item] of practice) {
+    if (await read('practiceQuestions', id)) continue;
+    await setDoc(ref('practiceQuestions', id), { topic: item.topic.slice(0, 40), card: normalizeCard(item.card), createdBy: rootAccount?.uid || '', createdAt: serverTimestamp() });
+  }
+  if (practice.length) steps.push('Câu hỏi Phòng tập');
   const incomingDecks = Object.entries(data.ankiDecks || {});
   if (incomingDecks.length) {
     const currentDecks = Object.fromEntries((await getDocs(collection(db, 'ankiDecks'))).docs.map(item => [item.id, item.data()]));

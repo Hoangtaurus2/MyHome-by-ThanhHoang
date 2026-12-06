@@ -1892,3 +1892,49 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-fraction i.is-wrong { color: #a2453d; }
 .practice-fraction svg { stroke-width: 2.4; }
 .practice-stop[hidden] { display: none; }
+
+/* 0.6.42 Phòng tập: câu hỏi Giải phẫu, Sinh lý… (Admin tạo bằng Claude, ai cũng học). */
+.practice-topic-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.practice-quiz { display: grid; gap: 14px; }
+.practice-quiz:empty { display: none; }
+.practice-quiz-top { display: flex; justify-content: flex-end; }
+.practice-quiz-image img { display: block; max-width: 100%; max-height: 360px; margin: 0 auto; border-radius: 14px; }
+.practice-quiz-question { margin: 0; font-size: 18px; font-weight: 650; line-height: 1.5; }
+.practice-quiz-back, .practice-quiz-note { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--paper-2); line-height: 1.55; }
+.practice-quiz-note { color: var(--muted); font-size: 14px; }
+.practice-quiz-done { margin: 0; text-align: center; font-size: 16px; font-weight: 650; }
+.practice-choices { display: grid; gap: 8px; }
+.practice-choice { display: flex; gap: 10px; align-items: baseline; width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color .16s, background .16s; }
+.practice-choice b { color: var(--muted); }
+.practice-choice:hover:not(:disabled) { border-color: var(--terracotta); }
+.practice-choice:disabled { cursor: default; }
+.practice-choice.is-right { border-color: #3f7a3a; background: #e9f0e4; }
+.practice-choice.is-wrong { border-color: #a2453d; background: #f6e3dc; }
+.practice-quiz-grade { display: flex; justify-content: flex-end; gap: 9px; }
+.practice-quiz > .primary-btn { justify-self: end; }
+.practice-admin { width: min(720px, 100%); }
+.practice-admin-field { display: grid; gap: 6px; margin-bottom: 14px; color: var(--muted); font-size: 12px; font-weight: 700; }
+.practice-admin-field select, .practice-admin-field textarea { width: 100%; min-height: 40px; padding: 0 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); color: var(--ink); font: inherit; font-weight: 400; }
+.practice-admin-field textarea { padding-block: 10px; resize: vertical; }
+.practice-admin-drop { display: grid; gap: 8px; padding: 8px; border: 1px dashed var(--line); border-radius: 12px; }
+.practice-admin-drop.is-over { border-color: var(--terracotta); background: var(--paper-2); }
+.practice-admin-pick { justify-self: start; cursor: pointer; font-size: 12px; }
+.practice-admin-image { position: relative; justify-self: start; }
+.practice-admin-image[hidden] { display: none; }
+.practice-admin-image img { display: block; max-width: 100%; max-height: 220px; border-radius: 10px; }
+.practice-admin-image button { position: absolute; top: 6px; right: 6px; background: rgba(255,255,255,.9); }
+.practice-admin-actions { margin-top: 0 !important; }
+.practice-admin-items-head { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 8px; }
+.practice-admin-items { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.practice-admin-item { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--white); font-size: 14px; line-height: 1.5; }
+.practice-admin-item p { margin: 6px 0 0; }
+.practice-admin-item-head { display: flex; align-items: center; gap: 8px; }
+.practice-admin-item-btns { margin-left: auto; display: flex; gap: 6px; }
+.practice-admin-item-btns button, .practice-admin-items-head button { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.practice-admin-choices { margin: 6px 0 0; padding-left: 0; list-style: none; }
+.practice-admin-choices .is-correct { color: #3f7a3a; font-weight: 650; }
+.practice-admin-back { color: var(--muted); }
+.practice-admin-muted { color: var(--muted); font-size: 12px; }
+.practice-admin-saved { margin-top: 18px; }
+.practice-admin-saved summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 650; margin-bottom: 8px; }
+@media (prefers-reduced-motion: reduce) { .practice-choice { transition: none; } }
