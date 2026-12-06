@@ -25,6 +25,7 @@ import {
   switchToAccountType
 } from './modules/auth.js';
 import { escapeHtml } from './modules/access-policy.js';
+import { debugMark } from './modules/debug-timing.js';
 import { buildLabel, renderLatestInfo } from './modules/app-info.js';
 import { isTauriApp, routeExternalLinks } from './modules/tauri-app.js';
 if (isTauriApp()) routeExternalLinks();
@@ -119,7 +120,14 @@ function renderApp() {
   if (!account && !guestVisit) {
     resetManagedWatch();
     app.innerHTML = renderLogin();
-    mountLogin({ onGuestVisit: () => { sessionStorage.setItem(GUEST_VISIT_STORAGE_KEY, 'true'); renderApp(); } });
+    debugMark('hiện trang chào mừng');
+    mountLogin({ onGuestVisit: () => {
+      debugMark('bấm Ghé thăm', true);
+      sessionStorage.setItem(GUEST_VISIT_STORAGE_KEY, 'true');
+      renderApp();
+      debugMark('dựng xong Phòng khách');
+      requestAnimationFrame(() => debugMark('Phòng khách hiện lên màn hình'));
+    } });
     return;
   }
   if (account && account.status !== 'active') {

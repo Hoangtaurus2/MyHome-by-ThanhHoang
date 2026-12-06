@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.37',
+    date: '2026-12-06',
+    title: 'Ghé thăm: phản hồi ngay khi bấm',
+    status: 'production',
+    changes: {
+      improved: [
+        'Bấm "Ghé thăm chút thôi": nút đổi ngay thành "Đang mở…" để biết web đã nhận lệnh; khách mở lần đầu thì bảng sự kiện ĐRL tải song song, không chờ dữ liệu khác.',
+        'Thêm chế độ đo tốc độ: mở web với ?debug=1 (vd thanhhoang.web.app/?debug=1) thì góc dưới hiện thời gian từng bước và lỗi nếu có, để chụp màn hình gửi lại.'
+      ]
+    }
+  },
+  {
     version: '0.6.36',
     date: '2026-12-06',
     title: 'Sự kiện ĐRL: nhãn "Sắp bắt đầu"; mở trang nhanh hơn',

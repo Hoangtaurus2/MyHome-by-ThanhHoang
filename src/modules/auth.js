@@ -203,7 +203,15 @@ export function renderAccountStatus(account) {
 export function mountLogin(options = {}) {
   const button = document.querySelector('[data-google-login]');
   const message = document.querySelector('#login-message');
-  document.querySelector('[data-guest-visit]')?.addEventListener('click', () => options.onGuestVisit?.());
+  // Ghé thăm: đổi chữ nút ngay ("Đang mở…") và để trình duyệt vẽ xong rồi mới dựng Phòng khách,
+  // để người bấm thấy có phản hồi tức thì (iPhone trước đây đứng im vài giây).
+  const guest = document.querySelector('[data-guest-visit]');
+  guest?.addEventListener('click', () => {
+    if (guest.disabled) return;
+    guest.disabled = true;
+    guest.textContent = 'Đang mở…';
+    requestAnimationFrame(() => setTimeout(() => options.onGuestVisit?.(), 0));
+  });
   button?.addEventListener('click', async () => {
     button.disabled = true;
     message.textContent = '';

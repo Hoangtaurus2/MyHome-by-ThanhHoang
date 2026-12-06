@@ -39,6 +39,7 @@ import { buildHiuBookmarklet, hiuTargetOrigin } from '../hiu/bookmarklet.js';
 import { removeNote, saveNote, subscribeNotes } from './notes-store.js';
 import { requestLibraryCourse } from './library-link.js';
 import hiuCollectorSource from '../hiu/collector.js?raw';
+import { debugMark } from './debug-timing.js';
 import { DRL_MARKS, hiddenByMark, currentSemesterLabel, drlNeedsReload, drlScore, drlEventDays, drlEventsForDay, drlEventsOn, drlTracking, loadDrlEvents, markSnapshot, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
 import { markDrlScan, readDrlScan, saveDrlExtra, saveDrlMark, subscribeDrlMarks } from './drl-marks-store.js';
 import { drlUpdateRow, isTauriApp } from './tauri-app.js';
@@ -833,12 +834,16 @@ export function mountLivingRoom(root, account = null) {
   // Sự kiện ĐRL: dùng bản lưu trong máy; chỉ tải lại sheet khi chưa có bản lưu hoặc Admin đã cập nhật sau lần tải đó.
   const drlCache = readDrlCache();
   if (drlCache) view.drl = { items: drlCache.items, fetchedAt: drlCache.fetchedAt, error: '' };
+  const applyDrl = loading => loading
+    .then(data => { debugMark('sự kiện ĐRL về'); if (!unmounted) { view.drl = { items: data.items, fetchedAt: data.fetchedAt, error: '' }; draw(); } })
+    .catch(() => { if (!unmounted) { view.drl = { ...view.drl, error: 'Chưa tải được sự kiện' }; draw(); } });
+  // Chưa có bản lưu (khách mở lần đầu): tải sheet ngay, song song với Firestore, không chờ nhau.
+  if (!drlCache) applyDrl(loadDrlEvents({ force: true }));
   readDrlScan().catch(() => '').then(scannedAt => {
+    debugMark('Firestore trả lời lần đầu');
     if (unmounted) return;
     view.drlScanAt = scannedAt; draw();
-    if (drlNeedsReload(drlCache, scannedAt)) return loadDrlEvents({ force: true })
-      .then(data => { if (!unmounted) { view.drl = { items: data.items, fetchedAt: data.fetchedAt, error: '' }; draw(); } })
-      .catch(() => { if (!unmounted) { view.drl = { ...view.drl, error: 'Chưa tải được sự kiện' }; draw(); } });
+    if (drlCache && drlNeedsReload(drlCache, scannedAt)) return applyDrl(loadDrlEvents({ force: true }));
   });
 
   const stopDrlMarks = drlMember ? subscribeDrlMarks(account.uid, (marks, extra) => { view.drlMarks = marks; view.drlExtra = extra; draw(); }, () => {}) : () => {};

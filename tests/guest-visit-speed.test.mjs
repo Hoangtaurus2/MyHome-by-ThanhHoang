@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+// Bấm "Ghé thăm": nút đổi chữ ngay rồi mới dựng Phòng khách.
+const auth = read('src/modules/auth.js');
+assert.match(auth, /guest\.textContent = 'Đang mở…';\n\s*requestAnimationFrame\(\(\) => setTimeout\(\(\) => options\.onGuestVisit\?\.\(\), 0\)\);/);
+console.log('PASS guest button shows feedback before rendering');
+
+// Khách mở lần đầu (chưa có bản lưu ĐRL): tải sheet ngay, không chờ Firestore.
+const living = read('src/modules/living-room.js');
+assert.match(living, /if \(!drlCache\) applyDrl\(loadDrlEvents\(\{ force: true \}\)\);\n\s*readDrlScan\(\)/);
+console.log('PASS DRL sheet loads in parallel with Firestore on first visit');
+
+// Chế độ gỡ lỗi chỉ bật khi có ?debug=1; không có thì debugMark không làm gì.
+globalThis.location = { search: '' };
+const { debugMark } = await import('../src/modules/debug-timing.js');
+assert.doesNotThrow(() => debugMark('x'));
+assert.match(read('src/modules/debug-timing.js'), /\[\?&\]debug=1/);
+console.log('PASS debug timing only with ?debug=1');
