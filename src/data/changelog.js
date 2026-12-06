@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.44',
+    date: '2026-12-06',
+    title: 'Phòng tập: đồng hồ đếm ngược, bộ đếm câu lên hàng trên',
+    status: 'local',
+    changes: {
+      improved: [
+        'Tính nhẩm: bỏ thanh ngang hết giờ, thay bằng đồng hồ đếm ngược (số giây) dưới 3 chấm, còn 3 giây thì đổi màu. Bộ đếm câu đúng/sai lên giữa hàng Lv; câu hỏi cách xa dòng thông tin hơn.',
+        'Giải phẫu, Sinh lý…: bộ đếm câu lên giữa hàng tên mục, câu hỏi cách xa dòng trên hơn.'
+      ]
+    }
+  },
+  {
     version: '0.6.43',
     date: '2026-12-06',
     title: 'Phòng tập: chỉ tạo câu trắc nghiệm, Cài đặt chia hai cột',

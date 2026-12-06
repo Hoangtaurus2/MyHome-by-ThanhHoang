@@ -45,7 +45,8 @@ export function renderPracticeRoom() {
       <div class="practice-anatomy" data-practice-anatomy hidden>
         <div class="practice-topic-head">
           <h2 class="practice-level" data-practice-anatomy-title>Giải phẫu</h2>
-          ${currentEffectiveRole() === 'admin' ? `<button type="button" class="icon-btn" data-practice-settings aria-label="Cài đặt Phòng tập" title="Cài đặt: tạo câu hỏi">${icon('settings', 18)}</button>` : ''}
+          <div class="practice-score" data-practice-topic-score></div>
+          <div class="practice-side">${currentEffectiveRole() === 'admin' ? `<button type="button" class="icon-btn" data-practice-settings aria-label="Cài đặt Phòng tập" title="Cài đặt: tạo câu hỏi">${icon('settings', 18)}</button>` : ''}</div>
         </div>
         <div class="practice-quiz" data-practice-quiz></div>
       </div>
@@ -55,9 +56,13 @@ export function renderPracticeRoom() {
           <h2 class="practice-level"><span data-practice-level>Lv ${level}</span><small>/ ${MAX_LEVEL}</small></h2>
           <p class="practice-level-title" data-practice-level-title>${levelTitle(mode, level)}</p>
         </div>
-        <div class="practice-streak" data-practice-streak title="Đúng ${STREAK_TO_MOVE} câu liên tục lên cấp, sai ${STREAK_TO_MOVE} câu liên tục xuống cấp">${dots(0, 0)}</div>
+        <!-- Anh dặn 2026-12-06: bỏ thanh ngang hết giờ; bộ đếm câu lên giữa hàng Lv, đồng hồ đếm ngược dưới 3 chấm. -->
+        <div class="practice-score" data-practice-score></div>
+        <div class="practice-side">
+          <div class="practice-streak" data-practice-streak title="Đúng ${STREAK_TO_MOVE} câu liên tục lên cấp, sai ${STREAK_TO_MOVE} câu liên tục xuống cấp">${dots(0, 0)}</div>
+          <span class="practice-clock" data-practice-clock aria-label="Số giây còn lại"></span>
+        </div>
       </div>
-      <div class="practice-timer" aria-hidden="true"><i data-practice-bar></i></div>
       <button type="button" class="practice-ready" data-practice-ready>Sẵn sàng</button>
       <p class="practice-question" data-practice-question aria-live="polite" hidden></p>
       <!-- Không có nút Trả lời (anh dặn 2026-12-04): máy tính bấm Enter, điện thoại bấm phím Gửi trên bàn phím.
@@ -67,7 +72,7 @@ export function renderPracticeRoom() {
       </form>
       <p class="practice-feedback" data-practice-feedback role="status"></p>
       <div class="practice-foot">
-        <span class="practice-score" data-practice-score>Mỗi câu ${secondsFor(mode, level)} giây · đúng ${STREAK_TO_MOVE} câu liên tục lên cấp</span>
+        <span class="practice-hint" data-practice-hint>Mỗi câu ${secondsFor(mode, level)} giây · đúng ${STREAK_TO_MOVE} câu liên tục lên cấp</span>
         <button type="button" class="icon-btn practice-stop" data-practice-stop aria-label="Tạm dừng" title="Tạm dừng (Esc)" hidden>${icon('pauseLine', 18)}</button>
       </div>
       </div>
@@ -77,7 +82,7 @@ export function renderPracticeRoom() {
 
 export function mountPracticeRoom(root, account) {
   const $ = name => root.querySelector(`[data-practice-${name}]`);
-  const els = { level: $('level'), title: $('level-title'), streak: $('streak'), bar: $('bar'), question: $('question'), form: $('form'), input: $('input'), feedback: $('feedback'), score: $('score'), ready: $('ready'), stopButton: $('stop') };
+  const els = { level: $('level'), title: $('level-title'), streak: $('streak'), clock: $('clock'), hint: $('hint'), question: $('question'), form: $('form'), input: $('input'), feedback: $('feedback'), score: $('score'), ready: $('ready'), stopButton: $('stop') };
   const COUNTDOWN = 5; // bấm Sẵn sàng thì đếm ngược 5 giây rồi mới ra câu đầu
   let countdown = 0;
   let left = 0; // số giây đếm ngược còn lại
@@ -104,12 +109,15 @@ export function mountPracticeRoom(root, account) {
   const paintScore = () => {
     els.score.innerHTML = `<span class="practice-fraction" aria-label="Đã trả lời ${tally.right + tally.wrong} câu: đúng ${tally.right}, sai ${tally.wrong}"><b>${tally.right + tally.wrong}</b><span><i class="is-right">${icon('check', 14)}${tally.right}</i><i class="is-wrong">${icon('times', 14)}${tally.wrong}</i></span></span>`;
   };
-  const restartBar = seconds => {
-    els.bar.classList.remove('is-running');
-    void els.bar.offsetWidth; // chạy lại hiệu ứng từ đầu
-    els.bar.style.animationDuration = `${seconds}s`;
-    els.bar.classList.add('is-running');
+  // Đồng hồ đếm ngược (số giây còn lại), còn 3 giây thì đổi màu.
+  let clockTimer = 0;
+  const paintClock = () => {
+    const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    els.clock.textContent = String(left);
+    els.clock.classList.toggle('is-low', left <= 3);
   };
+  const runClock = () => { clearInterval(clockTimer); paintClock(); clockTimer = setInterval(paintClock, 200); };
+  const stopClock = () => clearInterval(clockTimer);
 
   const ask = () => {
     question = makeQuestion(progress.level, question, { op: mode });
@@ -119,9 +127,9 @@ export function mountPracticeRoom(root, account) {
     els.feedback.textContent = ''; els.feedback.className = 'practice-feedback';
     els.input.value = ''; els.input.focus();
     const seconds = secondsFor(question.op, progress.level);
-    restartBar(seconds);
     phase = 'question';
     deadline = Date.now() + seconds * 1000;
+    runClock();
     timer = setTimeout(() => finish(false, true), seconds * 1000);
   };
   const nextQuestion = () => { if (running && !paused) ask(); };
@@ -136,7 +144,7 @@ export function mountPracticeRoom(root, account) {
     if (!answering) return;
     answering = false;
     clearTimeout(timer);
-    els.bar.classList.remove('is-running');
+    stopClock();
     // Không khoá ô nhập giữa các câu: khoá thì điện thoại sẽ đóng bàn phím. Câu trả lời lúc chờ bị bỏ qua (answering = false).
     tally[ok ? 'right' : 'wrong'] += 1;
     progress = nextProgress(progress, ok);
@@ -159,7 +167,7 @@ export function mountPracticeRoom(root, account) {
     paused = true;
     clearTimeout(timer); clearTimeout(pause); clearInterval(countdown);
     remaining = Math.max(0, deadline - Date.now());
-    els.bar.style.animationPlayState = 'paused';
+    stopClock();
     root.querySelector('.practice-head').hidden = false;
     if (phase !== 'gap') { els.feedback.textContent = 'Tạm dừng'; els.feedback.className = 'practice-feedback'; }
     setPauseButton();
@@ -168,12 +176,12 @@ export function mountPracticeRoom(root, account) {
     if (!running || !paused) return;
     paused = false;
     root.querySelector('.practice-head').hidden = true;
-    els.bar.style.animationPlayState = 'running';
     setPauseButton();
     els.input.focus();
     if (phase === 'question') {
       els.feedback.textContent = '';
       deadline = Date.now() + remaining;
+      runClock();
       timer = setTimeout(() => finish(false, true), remaining);
     } else if (phase === 'gap') nextQuestion();
     else { els.feedback.textContent = ''; countdown = setInterval(tick, 1000); }
@@ -181,10 +189,10 @@ export function mountPracticeRoom(root, account) {
 
   const stop = () => {
     running = false; answering = false; paused = false; phase = '';
-    els.bar.style.animationPlayState = '';
     setPauseButton();
     clearTimeout(timer); clearTimeout(pause); clearInterval(countdown);
-    els.bar.classList.remove('is-running');
+    stopClock(); els.clock.textContent = '';
+    els.hint.hidden = false;
     els.form.hidden = true;
     els.question.hidden = true;
     els.ready.hidden = false;
@@ -201,6 +209,7 @@ export function mountPracticeRoom(root, account) {
     progress = { level: 0, right: 0, wrong: 0 };
     paintLevel();
     els.ready.hidden = true;
+    els.hint.hidden = true; els.clock.textContent = '';
     root.querySelector('.practice-head').hidden = true; // đang chơi thì ẩn khối chọn bài (anh dặn)
     els.stopButton.hidden = false;
     els.question.hidden = false;
@@ -214,7 +223,7 @@ export function mountPracticeRoom(root, account) {
   };
 
   // Giải phẫu, Sinh lý…: câu hỏi Admin tạo (practice-quiz.js); Admin bấm bánh răng để tạo thêm.
-  const quiz = mountTopicQuiz($('quiz'));
+  const quiz = mountTopicQuiz($('quiz'), $('topic-score'));
   $('settings')?.addEventListener('click', async () => {
     const { openPracticeAdmin } = await import('./practice-admin.js');
     openPracticeAdmin({ topic: mode, uid: account?.uid || '', onSaved: () => quiz.show(mode, { fresh: true }) });

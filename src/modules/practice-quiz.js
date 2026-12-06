@@ -8,14 +8,17 @@ import { loadPracticeQuestions } from './practice-store.js';
 
 const lines = value => escapeHtml(value).replace(/\n/g, '<br>');
 
-export function mountTopicQuiz(box) {
+// scoreBox: chỗ bộ đếm câu trên hàng tiêu đề (giữa tên mục và bánh răng), giống hàng Lv của Tính nhẩm.
+export function mountTopicQuiz(box, scoreBox = null) {
   let topic = '';
   let ticket = 0;
   let questions = [];
   let run = null; // { list, at, right, wrong, answered, flipped, order }
 
   const score = () => `<span class="practice-fraction" aria-label="Đúng ${run.right}, sai ${run.wrong}"><b>${run.at + 1}/${run.list.length}</b><span><i class="is-right">${icon('check', 14)}${run.right}</i><i class="is-wrong">${icon('times', 14)}${run.wrong}</i></span></span>`;
+  const setScore = html => { if (scoreBox) scoreBox.innerHTML = html; };
   const idle = () => {
+    setScore('');
     box.innerHTML = questions.length
       ? `<p class="practice-level-title">${questions.length} câu hỏi</p><button type="button" class="practice-ready" data-quiz-start>Sẵn sàng</button>`
       : '<p class="practice-level-title">Chưa có câu hỏi.</p>';
@@ -51,7 +54,8 @@ export function mountTopicQuiz(box) {
         : '<button type="button" class="primary-btn" data-quiz-flip>Lật thẻ</button>';
       body = `<p class="practice-quiz-question">${lines(card.front)}</p>${after}`;
     }
-    box.innerHTML = `<div class="practice-quiz-top">${score()}</div>${image ? '<div class="practice-quiz-image" data-quiz-image></div>' : ''}${body}`;
+    setScore(score());
+    box.innerHTML = `${image ? '<div class="practice-quiz-image" data-quiz-image></div>' : ''}${body}`;
     loadImage(image, ticket);
     box.querySelectorAll('[data-quiz-choice]').forEach(button => button.addEventListener('click', () => {
       run.answered = Number(button.dataset.quizChoice);
@@ -78,6 +82,7 @@ export function mountTopicQuiz(box) {
       topic = next;
       const mine = ++ticket;
       run = null;
+      setScore('');
       if (!topic) { box.innerHTML = ''; return; }
       box.innerHTML = '<p class="practice-level-title">Đang tải câu hỏi…</p>';
       try {

@@ -1849,7 +1849,7 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-modes button.is-current { background: var(--white); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
 @media (prefers-reduced-motion: reduce) { .practice-modes button { transition: none; } }
 .practice-card { display: grid; gap: 18px; }
-.practice-top { display: flex; align-items: start; justify-content: space-between; gap: 18px; }
+.practice-top, .practice-topic-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 18px; }
 .practice-level { display: flex; align-items: baseline; gap: 6px; margin: 0 0 2px; font-family: var(--serif); font-size: 40px; font-weight: 700; line-height: 1; }
 .practice-level small { color: var(--muted); font-family: var(--sans); font-size: 14px; font-weight: 600; }
 .practice-level-title { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; white-space: pre-line; }
@@ -1857,10 +1857,6 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-streak i { width: 12px; height: 12px; border-radius: 50%; background: var(--paper-2); border: 1px solid var(--line); transition: background .16s; }
 .practice-streak i.is-right { background: #3f7a3a; border-color: #3f7a3a; }
 .practice-streak i.is-wrong { background: #a2453d; border-color: #a2453d; }
-.practice-timer { height: 6px; border-radius: 999px; background: var(--paper-2); overflow: hidden; }
-.practice-timer i { display: block; height: 100%; width: 100%; border-radius: inherit; background: var(--terracotta); transform-origin: left; transform: scaleX(0); }
-.practice-timer i.is-running { animation: practice-timer linear forwards; }
-@keyframes practice-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .practice-question { margin: 18px 0 4px; text-align: center; font-family: var(--serif); font-size: clamp(40px, 8vw, 64px); font-weight: 700; font-variant-numeric: tabular-nums; }
 .practice-answer { display: flex; justify-content: center; gap: 10px; }
 .practice-answer[hidden] { display: none; }
@@ -1894,10 +1890,8 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-stop[hidden] { display: none; }
 
 /* 0.6.42 Phòng tập: câu hỏi Giải phẫu, Sinh lý… (Admin tạo bằng Claude, ai cũng học). */
-.practice-topic-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .practice-quiz { display: grid; gap: 14px; }
 .practice-quiz:empty { display: none; }
-.practice-quiz-top { display: flex; justify-content: flex-end; }
 .practice-quiz-image img { display: block; max-width: 100%; max-height: 360px; margin: 0 auto; border-radius: 14px; }
 .practice-quiz-question { margin: 0; font-size: 18px; font-weight: 650; line-height: 1.5; }
 .practice-quiz-back, .practice-quiz-note { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--paper-2); line-height: 1.55; }
@@ -1959,3 +1953,17 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-admin-edit-choice.is-correct .practice-admin-letter { background: #4f8f4f; color: #fff; }
 @media (prefers-reduced-motion: reduce) { .admin-dialog .practice-admin-edit, .practice-admin-letter { transition: none; transform: none; } }
 .practice-admin-actions .primary-btn { white-space: nowrap; }
+
+/* 0.6.44 Phòng tập: hàng trên cùng = Lv (trái) · bộ đếm câu (giữa) · 3 chấm + đồng hồ đếm ngược (phải). */
+.practice-score { justify-self: center; padding-top: 4px; }
+.practice-score:empty { display: none; }
+.practice-side { justify-self: end; display: grid; justify-items: end; gap: 10px; }
+.practice-side .practice-streak { padding-top: 6px; }
+.practice-clock { min-width: 2ch; color: var(--ink); font-family: var(--serif); font-size: 30px; font-weight: 700; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; }
+.practice-clock.is-low { color: var(--terracotta); }
+.practice-clock:empty { display: none; }
+.practice-question { margin-top: 44px; }
+.practice-anatomy .practice-quiz { margin-top: 26px; }
+.practice-hint { color: var(--muted); font-size: 13px; }
+.practice-hint[hidden] { display: none; }
+.practice-foot .practice-stop { margin-left: auto; }
