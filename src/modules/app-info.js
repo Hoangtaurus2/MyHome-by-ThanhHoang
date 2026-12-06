@@ -1,5 +1,5 @@
 // Mục "Thông tin" trong menu tài khoản: danh sách phiên bản, bấm vào để xem nội dung cập nhật.
-import { CHANGELOG, CURRENT_VERSION } from '../data/changelog.js';
+// Nhật ký phiên bản (~100 KB) KHÔNG nạp lúc mở trang: main.js tải sau khi trang đã hiện rồi truyền vào đây.
 import { escapeHtml } from './access-policy.js';
 
 export const CHANGE_GROUPS = [
@@ -13,7 +13,7 @@ export const STATUS_LABELS = { local: 'Đang thử', dev: 'Bản Dev', released:
 export const formatVersionDate = iso => { const [y, m, d] = String(iso || '').split('-'); return d ? `${d}.${m}.${y}` : ''; };
 
 // Tên bản ở mục Thông tin: yy.dd.mm.vxx, xx = lượt phát hành trong ngày (số bản cùng ngày trong nhật ký). Ví dụ 26.22.11.v02.
-export function buildLabel(entries = CHANGELOG) {
+export function buildLabel(entries = []) {
   const date = entries[0]?.date;
   const [y, m, d] = String(date || '').split('-');
   if (!d) return '';
@@ -34,15 +34,15 @@ function versionItem(entry, index, open = false) {
 }
 
 // Mặc định chỉ hiện 2 phiên bản mới nhất; bấm "Xem tất cả" để mở cả danh sách.
-export function renderAppInfo(entries = CHANGELOG) {
+export function renderAppInfo(entries = []) {
   return `<section class="app-info" aria-label="Thông tin phiên bản">
-    <div class="app-info-head"><strong>Thông tin</strong><small>My Home · phiên bản ${escapeHtml(CURRENT_VERSION)}</small></div>
+    <div class="app-info-head"><strong>Thông tin</strong><small>My Home · phiên bản ${escapeHtml(entries[0]?.version || '')}</small></div>
     <div class="version-list">${entries.slice(0, 2).map(versionItem).join('')}${entries.length > 2 ? `<details class="version-more"><summary>Xem tất cả ${entries.length} phiên bản</summary><div class="version-list">${entries.slice(2).map((entry, index) => versionItem(entry, index + 2)).join('')}</div></details>` : ''}</div>
   </section>`;
 }
 
 // Menu Tài khoản › Thông tin: cập nhật mới nhất mở sẵn, các bản cũ nằm trong "Xem tất cả".
-export function renderLatestInfo(entries = CHANGELOG) {
+export function renderLatestInfo(entries = []) {
   if (!entries.length) return '';
   return `<div class="version-list">${versionItem(entries[0], 0, true)}${entries.length > 1 ? `<details class="version-more"><summary>Xem tất cả ${entries.length} phiên bản</summary><div class="version-list">${entries.slice(1).map((entry, index) => versionItem(entry, index + 1)).join('')}</div></details>` : ''}</div>`;
 }

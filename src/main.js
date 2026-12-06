@@ -101,6 +101,17 @@ function resetManagedWatch() {
   managedChildren = [];
 }
 
+// Nhật ký phiên bản tải sau khi trang đã hiện (không nằm trong code lúc mở trang), xong thì điền vào mục Thông tin.
+let changelog = null;
+function loadChangelog() {
+  import('./data/changelog.js').then(({ CHANGELOG }) => {
+    changelog = CHANGELOG;
+    document.querySelectorAll('[data-build-label]').forEach(node => { node.textContent = buildLabel(changelog); });
+    document.querySelectorAll('[data-latest-info]').forEach(node => { node.innerHTML = renderLatestInfo(changelog); });
+  }).catch(() => {});
+}
+const whenIdle = callback => (self.requestIdleCallback ? requestIdleCallback(callback, { timeout: 3000 }) : setTimeout(callback, 1500));
+
 function renderApp() {
   activeRouteCleanup?.(); activeRouteCleanup = null;
   const guestVisit = !account && sessionStorage.getItem(GUEST_VISIT_STORAGE_KEY) === 'true';
@@ -158,7 +169,7 @@ function renderApp() {
   const accountBody = `${canSwitchTypes ? '' : accountInfoMarkup(viewingAccount)}${managedAccounts}${parentAction}${adminAction}${backupAction}${obsidianAction}${submissionAction}`;
   const sections = [
     hasHistory ? accountSection('history', 'Lịch sử', 'Đang tải…', '<p class="account-muted">Đang tải…</p>', openAccountSections.has('history')) : '',
-    accountSection('info', 'Thông tin', `My Home ${escapeHtml(buildLabel())}<br><span class="presence-lines" data-presence-line>${presenceLine(null)}</span>`, renderLatestInfo(), openAccountSections.has('info'))
+    accountSection('info', 'Thông tin', `My Home <span data-build-label>${escapeHtml(buildLabel(changelog || []))}</span><br><span class="presence-lines" data-presence-line>${presenceLine(null)}</span>`, `<div data-latest-info>${changelog ? renderLatestInfo(changelog) : ''}</div>`, openAccountSections.has('info'))
   ].join('');
   const accountPopover = guestVisit ? '' : `<div class="account-popover${accountExpanded ? ' is-expanded' : ''}" data-account-popover hidden><button type="button" class="account-heading" data-account-expand aria-expanded="${accountExpanded}"><span>${initial}</span><div><strong>${headingName}</strong>${canSwitchTypes ? '<small class="role-row-spacer" aria-hidden="true"></small>' : `<small>${safeSubtitle}</small>`}</div><i class="version-chevron" aria-hidden="true">›</i></button>${accountTypeSwitcher}<div class="account-details" data-account-details${accountExpanded ? '' : ' hidden'}>${accountBody}</div><div class="account-sections" data-account-sections>${sections}<button type="button" class="account-logout" data-logout>Rời nhà</button></div></div>`;
   const searchHint = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Tra cứu (⌘K)' : 'Tra cứu (Ctrl+K)';
@@ -354,3 +365,4 @@ onSessionChanged(nextAccount => {
     ensureCurriculumSeeded(rootDb, account.uid).catch(() => { curriculumSeedChecked = false; });
   }
 });
+whenIdle(loadChangelog);

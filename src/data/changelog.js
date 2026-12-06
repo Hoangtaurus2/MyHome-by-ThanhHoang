@@ -5,7 +5,7 @@ export const CHANGELOG = [
   {
     version: '0.6.36',
     date: '2026-12-06',
-    title: 'Sự kiện ĐRL: nhãn "Sắp bắt đầu"; mở nhanh hơn trên iPhone',
+    title: 'Sự kiện ĐRL: nhãn "Sắp bắt đầu"; mở trang nhanh hơn',
     status: 'production',
     changes: {
       added: [
@@ -13,7 +13,8 @@ export const CHANGELOG = [
       ],
       improved: [
         'Nhãn trạng thái tách thành một hàng riêng ngay dưới tên sự kiện: Tiêu đề → nhãn (Đang diễn ra / Sắp bắt đầu) → điểm, tiêu chí, học kì, link và các ô check như cũ.',
-        'Mở web nhanh hơn trên iPhone/iPad: trang hiện ngay bằng font hệ thống (không chờ font Google), kết nối sẵn tới máy chủ dữ liệu và App Check; bộ nhớ dữ liệu trên iPhone/iPad dùng chế độ một tab cho nhẹ.'
+        'Mở web nhanh hơn trên iPhone/iPad: trang hiện ngay bằng font hệ thống (không chờ font Google), kết nối sẵn tới máy chủ dữ liệu và App Check; bộ nhớ dữ liệu trên iPhone/iPad dùng chế độ một tab cho nhẹ.',
+        'Mở trang nhẹ hơn trên mọi máy (web, Android, iPhone): nhật ký phiên bản (khoảng một phần tư code lúc mở trang) chuyển sang tải sau khi trang đã hiện.'
       ]
     }
   },

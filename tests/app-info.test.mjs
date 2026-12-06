@@ -16,7 +16,7 @@ for (const entry of CHANGELOG) {
   assert.match(entry.date, /^\d{4}-\d{2}-\d{2}$/);
   assert.ok(entry.title && Object.values(entry.changes).some(list => list.length), `${entry.version} có nội dung`);
 }
-const html = renderAppInfo();
+const html = renderAppInfo(CHANGELOG);
 assert.match(html, /Thông tin/);
 assert.equal((html.match(/class="version-item"/g) || []).length, CHANGELOG.length);
 assert.match(html, /v0\.4\.0/);

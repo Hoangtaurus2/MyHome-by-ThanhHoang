@@ -67,7 +67,10 @@ assert.match(main, /data-account-expand/);
 assert.match(main, /data-account-details\$\{accountExpanded \? '' : ' hidden'\}/, 'bấm dòng tên mới hiện phần chuyển loại / thông tin tài khoản');
 assert.doesNotMatch(main, /accountSection\('account'/, 'không còn ô Tài khoản riêng');
 assert.ok(main.indexOf("accountSection('history'") < main.indexOf("accountSection('info'"), 'thứ tự Lịch sử → Thông tin');
-assert.match(main, /My Home \$\{escapeHtml\(buildLabel\(\)\)\}<br><span class=\"presence-lines\" data-presence-line>/, 'Thông tin: dòng My Home rồi hai dòng online / tổng lượt');
+assert.match(main, /My Home <span data-build-label>\$\{escapeHtml\(buildLabel\(changelog \|\| \[\]\)\)\}<\/span><br><span class=\"presence-lines\" data-presence-line>/, 'Thông tin: dòng My Home rồi hai dòng online / tổng lượt');
+// Nhật ký phiên bản (~100 KB) tải sau khi trang hiện, không nằm trong code lúc mở trang.
+assert.match(main, /import\('\.\/data\/changelog\.js'\)/);
+assert.doesNotMatch(read('src/modules/app-info.js'), /from '\.\.\/data\/changelog\.js'/);
 assert.match(main, /canSwitchTypes \? '' : accountInfoMarkup\(viewingAccount\)/);
 // Admin gốc: dãy vai trò ngang ngay dưới tên (2026-11-25).
 assert.match(main, /<\/button>\$\{accountTypeSwitcher\}<div class="account-details"/, 'dãy vai trò nằm ngay dưới dòng tên');
