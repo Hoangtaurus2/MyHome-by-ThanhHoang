@@ -39,14 +39,15 @@ export function renderPracticeRoom() {
   return `<section class="page practice-room" aria-labelledby="practice-title">
     <h1 id="practice-title" class="sr-only">Phòng tập</h1>
     <div class="panel practice-card">
-      <!-- Anh dặn 2026-12-06: vào Phòng tập chỉ hiện 4 khối bài tập; chọn bài thì ẩn khối chọn để chỗ cho câu hỏi, nút "Chọn bài" để quay lại. -->
+      <!-- Anh dặn 2026-12-06: vào Phòng tập chỉ hiện 4 khối bài tập; chọn bài thì ẩn khối chọn để chỗ cho câu hỏi.
+           Không có nút "Chọn bài" (bỏ 0.6.46): bấm tab Phòng tập trên thanh đầu trang để chọn bài khác.
+           Bấm tên bài: phóng to bài tập đầy màn hình, khoá cuộn; bấm lại để thu về. -->
       <div class="practice-head">
         ${modeTabs('')}
       </div>
-      <button type="button" class="text-btn practice-back" data-practice-back hidden>‹ Chọn bài</button>
       <div class="practice-anatomy" data-practice-anatomy hidden>
         <div class="practice-topic-head">
-          <h2 class="practice-level" data-practice-anatomy-title>Giải phẫu</h2>
+          <h2 class="practice-level practice-zoom" data-practice-anatomy-title data-practice-zoom role="button" tabindex="0" title="Bấm để phóng to / thu nhỏ">Giải phẫu</h2>
           <div class="practice-score" data-practice-topic-score></div>
           <div class="practice-side">${currentEffectiveRole() === 'admin' ? `<button type="button" class="icon-btn" data-practice-settings aria-label="Cài đặt Phòng tập" title="Cài đặt: tạo câu hỏi">${icon('settings', 18)}</button>` : ''}<span class="practice-clock" data-practice-topic-clock aria-label="Số giây còn lại"></span></div>
         </div>
@@ -55,7 +56,7 @@ export function renderPracticeRoom() {
       <div class="practice-game" data-practice-game hidden>
       <div class="practice-top">
         <div>
-          <h2 class="practice-level"><span data-practice-level>Lv ${level}</span><small>/ ${MAX_LEVEL}</small></h2>
+          <h2 class="practice-level practice-zoom" data-practice-zoom role="button" tabindex="0" title="Bấm để phóng to / thu nhỏ"><span data-practice-level>Lv ${level}</span><small>/ ${MAX_LEVEL}</small></h2>
           <p class="practice-level-title" data-practice-level-title>${levelTitle(mode, level)}</p>
         </div>
         <!-- Anh dặn 2026-12-06: bỏ thanh ngang hết giờ; bộ đếm câu lên giữa hàng Lv, đồng hồ đếm ngược dưới 3 chấm. -->
@@ -163,21 +164,19 @@ export function mountPracticeRoom(root, account) {
     els.stopButton.setAttribute('aria-label', paused ? 'Chơi tiếp' : 'Tạm dừng');
     els.stopButton.title = paused ? 'Chơi tiếp (Esc)' : 'Tạm dừng (Esc)';
   };
-  // Tạm dừng: đóng băng đồng hồ; lúc dừng hiện nút "Chọn bài" (bấm là thôi lượt này, về 4 khối bài tập).
+  // Tạm dừng: đóng băng đồng hồ.
   const pauseGame = () => {
     if (!running || paused) return;
     paused = true;
     clearTimeout(timer); clearTimeout(pause); clearInterval(countdown);
     remaining = Math.max(0, deadline - Date.now());
     stopClock();
-    $('back').hidden = false;
     if (phase !== 'gap') { els.feedback.textContent = 'Tạm dừng'; els.feedback.className = 'practice-feedback'; }
     setPauseButton();
   };
   const resumeGame = () => {
     if (!running || !paused) return;
     paused = false;
-    $('back').hidden = true;
     setPauseButton();
     els.input.focus();
     if (phase === 'question') {
@@ -211,7 +210,6 @@ export function mountPracticeRoom(root, account) {
     paintLevel();
     els.ready.hidden = true;
     els.hint.hidden = true; els.clock.textContent = '';
-    $('back').hidden = true; // đang chơi thì ẩn nút Chọn bài (bấm Tạm dừng mới hiện)
     els.stopButton.hidden = false;
     els.question.hidden = false;
     els.form.hidden = false;
@@ -232,17 +230,21 @@ export function mountPracticeRoom(root, account) {
 
   els.ready.addEventListener('click', start);
   els.stopButton.addEventListener('click', () => (paused ? resumeGame() : pauseGame()));
+  // Phóng to (anh dặn 2026-12-06): bấm tên bài thì bài tập chiếm cả màn hình, ẩn thanh đầu trang, khoá cuộn trang.
+  const room = root.querySelector('.practice-room');
+  const setZoom = on => {
+    room.style.animation = 'none'; // tắt hiệu ứng mở trang (transform) để khung phóng to bám đúng màn hình; thu nhỏ lại không nháy
+    room.classList.toggle('is-zoomed', on); document.body.classList.toggle('practice-zoomed', on);
+  };
+  root.querySelectorAll('[data-practice-zoom]').forEach(title => {
+    title.addEventListener('click', () => setZoom(!room.classList.contains('is-zoomed')));
+    title.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); title.click(); } });
+  });
   // Chọn bài: ẩn 4 khối bài tập, hiện màn chơi của bài đó (về Sẵn sàng).
   const head = root.querySelector('.practice-head');
-  $('back').addEventListener('click', () => {
-    stop();
-    quiz.show('');
-    $('game').hidden = true; $('anatomy').hidden = true;
-    $('back').hidden = true; head.hidden = false;
-  });
   root.querySelectorAll('[data-practice-mode]').forEach(button => button.addEventListener('click', () => {
     stop();
-    head.hidden = true; $('back').hidden = false;
+    head.hidden = true;
     mode = button.dataset.practiceMode;
     $('game').hidden = isTopic(mode);
     $('anatomy').hidden = !isTopic(mode);
@@ -268,5 +270,5 @@ export function mountPracticeRoom(root, account) {
   // Esc: tạm dừng / chơi tiếp.
   const onKey = event => { if (event.key === 'Escape' && running) (paused ? resumeGame() : pauseGame()); };
   document.addEventListener('keydown', onKey);
-  return () => { stop(); quiz.show(''); document.removeEventListener('visibilitychange', onHidden); document.removeEventListener('keydown', onKey); };
+  return () => { stop(); quiz.show(''); setZoom(false); document.removeEventListener('visibilitychange', onHidden); document.removeEventListener('keydown', onKey); };
 }

@@ -1894,8 +1894,7 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-quiz:empty { display: none; }
 .practice-quiz-image img { display: block; max-width: 100%; max-height: 360px; margin: 0 auto; border-radius: 14px; }
 .practice-quiz-question { margin: 0; font-size: 18px; font-weight: 650; line-height: 1.5; }
-.practice-quiz-back, .practice-quiz-note { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--paper-2); line-height: 1.55; }
-.practice-quiz-note { color: var(--muted); font-size: 14px; }
+.practice-quiz-back { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--paper-2); line-height: 1.55; }
 .practice-quiz-done { margin: 0; text-align: center; font-size: 16px; font-weight: 650; }
 .practice-choices { display: grid; gap: 8px; }
 .practice-choice { display: flex; gap: 10px; align-items: baseline; width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color .16s, background .16s; }
@@ -1968,9 +1967,7 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-hint[hidden] { display: none; }
 .practice-foot .practice-stop { margin-left: auto; }
 
-/* 0.6.45: nút Chọn bài; câu có ảnh: máy tính trái ảnh – phải câu hỏi, điện thoại trên – dưới. */
-.practice-back { justify-self: start; padding: 0; font-size: 13px; }
-.practice-back[hidden] { display: none; }
+/* 0.6.45: câu có ảnh: máy tính trái ảnh – phải câu hỏi, điện thoại trên – dưới. */
 .practice-quiz-main { display: grid; gap: 14px; align-content: start; }
 .practice-quiz-layout { display: grid; gap: 18px; }
 @media (min-width: 761px) {
@@ -1978,3 +1975,50 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
   .practice-quiz-layout .practice-quiz-image img { max-height: 70vh; }
 }
 .practice-room:has(.practice-anatomy:not([hidden])) { max-width: 1120px; } /* Giải phẫu: rộng hơn để ảnh và câu hỏi nằm cạnh nhau */
+
+/* 0.6.46 (anh thử trên điện thoại): bài vừa một màn hình, ảnh giữ chỗ cố định để không nhảy, bấm tên bài để phóng to. */
+.practice-zoom { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.practice-zoom:focus-visible { outline: 2px solid var(--terracotta); outline-offset: 4px; border-radius: 6px; }
+.practice-quiz-image { display: block; overflow: hidden; }
+.practice-quiz-image img { width: 100%; height: 100%; max-height: none; object-fit: contain; }
+@media (min-width: 761px) {
+  .practice-quiz-layout .practice-quiz-image { height: min(70vh, 640px); }
+  .practice-quiz-layout .practice-quiz-image img { max-height: none; }
+}
+@media (max-width: 760px) {
+  .practice-room .practice-card { gap: 10px; padding: 16px; }
+  .practice-anatomy { gap: 4px; padding-top: 4px; }
+  .practice-topic-head { grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; }
+  .practice-topic-head .practice-level { font-size: 26px; line-height: 1.1; }
+  .practice-anatomy .practice-quiz { margin-top: 8px; }
+  .practice-quiz-layout { gap: 10px; }
+  .practice-quiz-main { gap: 10px; }
+  /* Ảnh chiếm phần còn lại của màn hình (trừ thanh đầu trang, tiêu đề, câu hỏi và 4 lựa chọn). */
+  .practice-quiz-image { height: max(150px, calc(100dvh - 470px)); }
+  .practice-quiz-question { font-size: 16px; line-height: 1.4; }
+  .practice-choices { gap: 6px; }
+  .practice-choice { padding: 8px 12px; font-size: 15px; line-height: 1.35; }
+  .practice-question { margin-top: 24px; }
+}
+/* Phóng to: bài tập phủ cả màn hình, ẩn thanh đầu trang, trang không cuộn. */
+body.practice-zoomed { overflow: hidden; overscroll-behavior: none; }
+body.practice-zoomed .app-header { display: none; }
+.practice-room.is-zoomed { animation: none; transform: none; } /* .page có hiệu ứng transform làm position: fixed bám theo trang thay vì màn hình */
+.practice-room.is-zoomed .practice-card {
+  position: fixed; inset: 0; z-index: 40; max-width: none; margin: 0; border: 0; border-radius: 0; background: var(--paper);
+  display: flex; flex-direction: column; overflow: hidden; touch-action: manipulation;
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.practice-room.is-zoomed .practice-anatomy:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0; }
+.practice-room.is-zoomed .practice-quiz { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.practice-room.is-zoomed .practice-quiz-layout { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.practice-room.is-zoomed .practice-quiz-image { flex: 1; min-height: 120px; height: auto; }
+.practice-room.is-zoomed .practice-quiz-main { flex: none; }
+@media (min-width: 761px) {
+  .practice-room.is-zoomed .practice-card { padding: 24px 40px; }
+  .practice-room.is-zoomed .practice-quiz-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; }
+  .practice-room.is-zoomed .practice-quiz-image { height: 100%; }
+  .practice-room.is-zoomed .practice-quiz-main { width: 100%; max-width: 620px; }
+}
+.practice-room.is-zoomed .practice-game:not([hidden]) { display: flex; flex-direction: column; gap: 18px; flex: 1; }
+.practice-room.is-zoomed .practice-foot { margin-top: auto; }

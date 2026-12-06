@@ -6,8 +6,8 @@ import { CHOICE_LETTERS } from './anki-cards.js';
 import { cardImage, choiceOrder, quizItems, shuffled } from './practice-questions.js';
 import { loadPracticeQuestions } from './practice-store.js';
 
-// Mỗi câu 8 giây (anh dặn 2026-12-06). Chọn đúng: hiện xanh 1,5 giây; chọn sai hoặc hết giờ: hiện đỏ + đáp án đúng 2 giây; rồi tự qua câu.
-export const QUIZ_SECONDS = 8;
+// Mỗi câu 10 giây (anh dặn 2026-12-06, trước là 8). Chọn đúng: hiện xanh 1,5 giây; chọn sai hoặc hết giờ: hiện đỏ + đáp án đúng 2 giây; rồi tự qua câu.
+export const QUIZ_SECONDS = 10;
 export const RIGHT_PAUSE = 1500;
 export const WRONG_PAUSE = 2000;
 const lines = value => escapeHtml(value).replace(/\n/g, '<br>');
@@ -68,8 +68,8 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
         const state = run.answered === null ? '' : index === card.correct ? ' is-right' : index === run.answered ? ' is-wrong' : '';
         return `<button type="button" class="practice-choice${state}" data-quiz-choice="${index}"${run.answered === null ? '' : ' disabled'}><b>${CHOICE_LETTERS[at]}</b>${escapeHtml(card.choices[index])}</button>`;
       }).join('');
-      const after = run.answered === null || run.answered === card.correct || !card.explanation ? '' : `<p class="practice-quiz-note">${lines(card.explanation)}</p>`;
-      body = `<p class="practice-quiz-question">${lines(card.question)}</p><div class="practice-choices">${choices}</div>${after}`;
+      // Không hiện giải thích khi chọn sai (anh dặn 2026-12-06): màn hình không bị nhảy.
+      body = `<p class="practice-quiz-question">${lines(card.question)}</p><div class="practice-choices">${choices}</div>`;
     } else {
       const after = run.flipped
         ? `<p class="practice-quiz-back">${lines(card.back)}</p><div class="practice-quiz-grade"><button type="button" class="outline-btn" data-quiz-grade="0">Chưa nhớ</button><button type="button" class="primary-btn" data-quiz-grade="1">Nhớ rồi</button></div>`

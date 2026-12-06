@@ -2,7 +2,7 @@
 // cả thẻ lật và trắc nghiệm, anh Bỏ hoặc Lưu từng câu. Tạo câu hỏi chỉ chạy trên app Mac (gọi Claude trên máy).
 import { escapeHtml } from './access-policy.js';
 import { askConfirm } from './ask-confirm.js';
-import { compressImage } from './anki-image.js';
+import { SHARP_IMAGE, compressImage } from './anki-image.js';
 import { CHOICE_LETTERS, normalizeCard, validateCard } from './anki-cards.js';
 import { ACCEPT_FILES, PRACTICE_TOPICS, cardImage, fileExtension, fileKind, isAnatomyTopic, parsePracticeQuestions, pastedFile, practicePrompt, withImage } from './practice-questions.js';
 import { DEFAULT_MODEL, MODELS } from './lesson-builder.js';
@@ -24,11 +24,11 @@ const readBase64 = file => new Promise((resolve, reject) => {
 async function toImage(file) {
   const kind = fileKind(file.name, file.type);
   if (!kind) throw new Error('File này không phải ảnh hoặc PDF.');
-  if (kind === 'browser') return compressImage(file.type ? file : new File([file], file.name, { type: 'image/jpeg' }));
+  if (kind === 'browser') return compressImage(file.type ? file : new File([file], file.name, { type: 'image/jpeg' }), SHARP_IMAGE);
   if (!isTauriApp()) throw new Error('File HEIC, RAW, PDF chỉ đọc được trên app Mac.');
   const jpeg = await practiceImage(fileExtension(file.name), await readBase64(file));
   const bytes = Uint8Array.from(atob(jpeg), char => char.charCodeAt(0));
-  return compressImage(new File([bytes], 'anh.jpg', { type: 'image/jpeg' }));
+  return compressImage(new File([bytes], 'anh.jpg', { type: 'image/jpeg' }), SHARP_IMAGE);
 }
 
 const cardView = card => {

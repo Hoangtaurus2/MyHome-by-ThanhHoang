@@ -3,6 +3,21 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.46',
+    date: '2026-12-06',
+    title: 'Phòng tập: vừa một màn hình điện thoại, ảnh nét hơn',
+    status: 'local',
+    changes: {
+      added: ['Bấm tên bài (Giải phẫu…, hoặc Lv ở Tính nhẩm) để phóng to bài tập đầy màn hình, ẩn thanh đầu trang và khoá cuộn; bấm lại để thu về.'],
+      improved: [
+        'Giải phẫu, Sinh lý… trên điện thoại: ảnh, câu hỏi và 4 lựa chọn vừa một màn hình, không phải kéo lên kéo xuống; khung ảnh giữ cỡ cố định nên màn hình không nhảy khi đổi câu.',
+        'Mỗi câu có 10 giây (trước là 8 giây).',
+        'Ảnh câu hỏi nét hơn: lưu cạnh dài tới 2000px (trước 1200px), chất lượng cao hơn; file PDF được vẽ ở độ phân giải cao (trước chỉ 72 dpi nên nhòe). Ảnh đã lưu trước đây giữ nguyên, muốn nét thì tạo lại.'
+      ],
+      removed: ['Bỏ phần giải thích hiện ra khi chọn sai (màn hình không nhảy).', 'Bỏ nút "‹ Chọn bài": muốn chọn bài khác thì bấm tab Phòng tập trên thanh đầu trang.']
+    }
+  },
+  {
     version: '0.6.45',
     date: '2026-12-06',
     title: 'Phòng tập: chọn bài trước, ảnh cạnh câu hỏi',

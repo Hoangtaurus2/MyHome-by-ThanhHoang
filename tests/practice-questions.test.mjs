@@ -66,3 +66,10 @@ assert.deepEqual(quizItems([mcqImg, mcqText, flip], 'bone'), [mcqImg]);
 assert.deepEqual(quizItems([mcqImg, mcqText, flip], 'anatomy'), [mcqImg]);
 assert.deepEqual(quizItems([mcqImg, mcqText, flip], 'phys-blood'), [mcqImg, mcqText]);
 console.log('PASS practice quiz filter');
+
+// Ảnh Phòng tập nét hơn (0.6.46): cạnh dài 2000px, nhưng chuỗi ảnh vẫn dưới giới hạn 1.000.000 ký tự của luật ankiImages.
+import { SHARP_IMAGE, fitSize } from '../src/modules/anki-image.js';
+assert.deepEqual(fitSize(4000, 3000, SHARP_IMAGE.maxSide), { width: 2000, height: 1500 });
+assert.deepEqual(fitSize(800, 600, SHARP_IMAGE.maxSide), { width: 800, height: 600 });
+assert.ok(Math.ceil(SHARP_IMAGE.max * 4 / 3) + 30 < 1000000);
+console.log('PASS practice sharp image');

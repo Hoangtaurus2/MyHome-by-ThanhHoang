@@ -20,10 +20,14 @@ const loadBitmap = file => new Promise((resolve, reject) => {
   image.src = url;
 });
 
-export async function compressImage(file) {
+// Phòng tập cần ảnh nét hơn (anh dặn 2026-12-06): truyền { maxSide, target, max, qualities } lớn hơn.
+// max phải dưới ~730 KB vì luật ankiImages giới hạn chuỗi ảnh dưới 1.000.000 ký tự.
+export const SHARP_IMAGE = { maxSide: 2000, target: 600 * 1024, max: 720 * 1024, qualities: [0.92, 0.85, 0.78, 0.7] };
+
+export async function compressImage(file, { maxSide = MAX_IMAGE_SIDE, target = TARGET_BYTES, max = MAX_BYTES, qualities = [0.8, 0.7, 0.6, 0.5] } = {}) {
   if (!file || !String(file.type).startsWith('image/')) throw new Error('Chỉ nhận file ảnh.');
   const image = await loadBitmap(file);
-  let { width, height } = fitSize(image.naturalWidth, image.naturalHeight);
+  let { width, height } = fitSize(image.naturalWidth, image.naturalHeight, maxSide);
   const canvas = document.createElement('canvas');
   for (let attempt = 0; attempt < 6; attempt += 1) {
     canvas.width = width; canvas.height = height;
@@ -31,12 +35,12 @@ export async function compressImage(file) {
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, width, height);
     context.drawImage(image, 0, 0, width, height);
-    for (const quality of [0.8, 0.7, 0.6, 0.5]) {
+    for (const quality of qualities) {
       let dataUrl = canvas.toDataURL('image/webp', quality);
       // Trình duyệt không hỗ trợ WebP thì dùng JPEG.
       if (!dataUrl.startsWith('data:image/webp')) dataUrl = canvas.toDataURL('image/jpeg', quality);
-      if (dataUrlBytes(dataUrl) <= TARGET_BYTES) return { dataUrl, width, height };
-      if (quality === 0.5 && dataUrlBytes(dataUrl) <= MAX_BYTES && attempt >= 2) return { dataUrl, width, height };
+      if (dataUrlBytes(dataUrl) <= target) return { dataUrl, width, height };
+      if (quality === qualities.at(-1) && dataUrlBytes(dataUrl) <= max && attempt >= 2) return { dataUrl, width, height };
     }
     width = Math.round(width * 0.8); height = Math.round(height * 0.8);
   }

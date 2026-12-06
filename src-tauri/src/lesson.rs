@@ -335,8 +335,13 @@ pub async fn practice_image(ext: String, data: String) -> Result<String, String>
   let output = dir.join("phong-tap-anh.jpg");
   std::fs::write(&input, bytes).map_err(|error| error.to_string())?;
   let _ = std::fs::remove_file(&output);
-  let done = Command::new("/usr/bin/sips")
-    .args(["-s", "format", "jpeg", "-s", "formatOptions", "85"])
+  // PDF mặc định chỉ ra 72 dpi (nhòe): -Z 2400 cho sips vẽ trang ở độ phân giải cao. Ảnh khác giữ nguyên cỡ (không phóng to).
+  let mut sips = Command::new("/usr/bin/sips");
+  sips.args(["-s", "format", "jpeg", "-s", "formatOptions", "92"]);
+  if ext == "pdf" {
+    sips.args(["-Z", "2400"]);
+  }
+  let done = sips
     .arg(&input)
     .arg("--out")
     .arg(&output)
