@@ -20,19 +20,22 @@ assert.equal(fileKind('a.docx'), '');
 
 // Lời nhắc: có ảnh thì dặn hỏi "đây là gì" và đánh dấu image; chữ thì bám câu hỏi anh đưa.
 const imagePrompt = practicePrompt({ topic: 'bone', question: '', answer: 'Xương đòn', hasImage: true });
+assert.ok(imagePrompt.includes('Chỉ tạo câu trắc nghiệm') && !imagePrompt.includes('"flip"'));
 assert.ok(imagePrompt.includes('ảnh đính kèm') && imagePrompt.includes('"image": true') && imagePrompt.includes('Xương đòn') && imagePrompt.includes('Giải phẫu – Xương'));
 const textPrompt = practicePrompt({ topic: 'phys-blood', question: 'Hồng cầu sống bao lâu?', answer: '120 ngày', hasImage: false });
 assert.ok(textPrompt.includes('<cau-hoi>\nHồng cầu sống bao lâu?\n</cau-hoi>') && !textPrompt.includes('ảnh đính kèm'));
 
-// Đọc kết quả: giữ thẻ lật + trắc nghiệm hợp lệ, bỏ chữ đậm, bỏ câu thiếu lựa chọn.
-const parsed = parsePracticeQuestions('```json\n{"cards":[{"type":"flip","front":"Cấu trúc trong hình là gì?","back":"**Xương đòn**","image":true},{"type":"mcq","question":"Xương đòn thuộc phần nào?","choices":["Chi trên","Chi dưới","Thân mình","Đầu mặt"],"correct":0,"explanation":"Đai vai thuộc chi trên.","image":false},{"type":"mcq","question":"Thiếu","choices":["a","b"],"correct":0}]}\n```');
+// Đọc kết quả: chỉ giữ trắc nghiệm hợp lệ (bỏ thẻ lật, bỏ câu thiếu lựa chọn), bỏ chữ đậm.
+const parsed = parsePracticeQuestions('```json\n{"cards":[{"type":"flip","front":"Bỏ","back":"x"},{"type":"mcq","question":"Cấu trúc trong hình là gì?","choices":["**Xương đòn**","Xương vai","Xương cánh tay","Xương ức"],"correct":0,"image":true},{"type":"mcq","question":"Xương đòn thuộc phần nào?","choices":["Chi trên","Chi dưới","Thân mình","Đầu mặt"],"correct":0,"explanation":"Đai vai thuộc chi trên.","image":false},{"type":"mcq","question":"Thiếu","choices":["a","b"],"correct":0}]}\n```');
 assert.equal(parsed.length, 2);
 assert.equal(parsed[0].withImage, true);
-assert.equal(parsed[0].card.back, 'Xương đòn');
+assert.equal(parsed[0].card.choices[0], 'Xương đòn');
+assert.equal(parsed[0].card.type, 'mcq');
 assert.equal(parsed[1].card.type, 'mcq');
 assert.equal(parsed[1].withImage, false);
 assert.throws(() => parsePracticeQuestions('không có JSON'), /Không đọc được/);
 assert.throws(() => parsePracticeQuestions('{"cards":[]}'), /không trả về câu hỏi/);
+assert.throws(() => parsePracticeQuestions('{"cards":[{"type":"flip","front":"a","back":"b"}]}'), /không trả về câu hỏi/);
 
 // Gắn ảnh: trắc nghiệm vào câu hỏi, thẻ lật vào mặt trước.
 assert.equal(cardImage(withImage(parsed[0].card, 'img_abc123')), 'img_abc123');

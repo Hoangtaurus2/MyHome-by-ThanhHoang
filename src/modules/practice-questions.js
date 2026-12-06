@@ -1,5 +1,5 @@
 // Câu hỏi Phòng tập (anh chốt 2026-12-06): Admin thả ảnh hoặc dán chữ vào "Câu hỏi", dán "Đáp án", Claude soạn
-// nhiều câu gồm cả thẻ lật và trắc nghiệm; Lưu thì vào practiceQuestions, ai cũng xem và học được.
+// nhiều câu, chỉ trắc nghiệm (0.6.43, trước đó có cả thẻ lật); Lưu thì vào practiceQuestions, ai cũng xem và học được.
 // Không phụ thuộc Firebase/Tauri để kiểm thử được.
 import { MCQ_CHOICES, normalizeCard, validateCard } from './anki-cards.js';
 import { plainBold } from './lesson-builder.js';
@@ -48,7 +48,7 @@ export function pastedFile(data) {
 export const ACCEPT_FILES = [...BROWSER_IMAGES, ...CONVERT_IMAGES].map(ext => `.${ext}`).join(',');
 
 export const PRACTICE_FORMAT = `Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
-{"cards":[{"type":"flip","front":"…","back":"…","image":false},{"type":"mcq","question":"…","choices":["…","…","…","…"],"correct":0,"explanation":"…","image":false}]}`;
+{"cards":[{"type":"mcq","question":"…","choices":["…","…","…","…"],"correct":0,"explanation":"…","image":false}]}`;
 
 export function practicePrompt({ topic = '', question = '', answer = '', hasImage = false }) {
   const asked = String(question || '').trim();
@@ -57,7 +57,7 @@ export function practicePrompt({ topic = '', question = '', answer = '', hasImag
     ? `Phần "Câu hỏi" là ảnh đính kèm${asked ? `, kèm ghi chú:\n<cau-hoi>\n${asked}\n</cau-hoi>` : '.'}`
     : `Phần "Câu hỏi":\n<cau-hoi>\n${asked}\n</cau-hoi>`;
   const imageRules = hasImage
-    ? `- Ảnh cho thấy thứ được nêu trong phần Đáp án. Có câu nhìn ảnh hỏi "đây là gì" (ví dụ "Cấu trúc trong hình là gì?") ở cả thẻ lật và trắc nghiệm.
+    ? `- Ảnh cho thấy thứ được nêu trong phần Đáp án. Có câu nhìn ảnh hỏi "đây là gì" (ví dụ "Cấu trúc trong hình là gì?").
 - Câu nào phải nhìn ảnh mới trả lời được thì ghi "image": true; câu tự đứng được không cần ảnh thì "image": false.`
     : `- Phần Câu hỏi cho biết anh muốn hỏi gì; hỏi ý đó từ nhiều góc khác nhau, mỗi câu một cách hỏi. Mọi câu ghi "image": false.`;
   return `Soạn câu hỏi ôn tập${label ? ` môn ${label}` : ''} cho sinh viên.
@@ -72,9 +72,8 @@ ${String(answer || '').trim()}
 Yêu cầu:
 - Mọi câu bám đúng nội dung phần Đáp án, không thêm kiến thức ngoài (trừ phương án nhiễu).
 ${imageRules}
-- Tạo cả thẻ lật và trắc nghiệm, số câu đủ bao quát các ý trong Đáp án. Thẻ lật xếp trước, trắc nghiệm sau.
-- Thẻ lật: mỗi thẻ đúng một ý; mặt trước là câu hỏi ngắn, tự đứng được, không gợi ý; mặt sau trả lời ngắn gọn, nhiều ý thì mỗi ý một dòng "- ".
-- Trắc nghiệm: 4 lựa chọn, 1 đáp án đúng; phương án nhiễu là khái niệm cùng nhóm, nghe hợp lý; không dùng kiểu "Chỉ…", "không bao giờ…", "Tất cả đều đúng". Đáp án có từ 3 ý trở lên thì có câu tổ hợp 4 mệnh đề (1)–(4), lựa chọn là các tổ hợp như "(1), (2) và (3)".
+- Chỉ tạo câu trắc nghiệm, số câu đủ bao quát các ý trong Đáp án: mỗi ý ít nhất một câu.
+- Câu hỏi ngắn, tự đứng được, không gợi ý đáp án. Mỗi câu 4 lựa chọn, 1 đáp án đúng; phương án nhiễu là khái niệm cùng nhóm, nghe hợp lý; không dùng kiểu "Chỉ…", "không bao giờ…", "Tất cả đều đúng". Đáp án có từ 3 ý trở lên thì có câu tổ hợp 4 mệnh đề (1)–(4), lựa chọn là các tổ hợp như "(1), (2) và (3)".
 - Giải thích của câu trắc nghiệm: 1–2 câu nói vì sao đáp án đúng.
 - Không ghi "theo đáp án", "theo ảnh", "theo bài"; không dùng chữ đậm; viết đúng chính tả tiếng Việt.
 
@@ -93,6 +92,7 @@ export function parsePracticeQuestions(text) {
     const card = item?.type === 'mcq'
       ? normalizeCard({ type: 'mcq', question: plainBold(item.question), choices: (Array.isArray(item.choices) ? item.choices : []).map(plainBold).slice(0, MCQ_CHOICES - 1), correct: Number(item.correct) || 0, explanation: plainBold(item.explanation) })
       : normalizeCard({ type: 'flip', front: plainBold(item?.front), back: plainBold(item?.back) });
+    if (card.type !== 'mcq') continue; // chỉ nhận trắc nghiệm (anh dặn 2026-12-06)
     if (!validateCard(card)) out.push({ card, withImage: item?.image === true });
   }
   if (!out.length) throw new Error('Claude không trả về câu hỏi hợp lệ nào.');

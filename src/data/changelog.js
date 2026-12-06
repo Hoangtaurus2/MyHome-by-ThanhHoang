@@ -5,10 +5,11 @@ export const CHANGELOG = [
   {
     version: '0.6.43',
     date: '2026-12-06',
-    title: 'Cài đặt Phòng tập chia hai cột',
-    status: 'local',
+    title: 'Phòng tập: chỉ tạo câu trắc nghiệm, Cài đặt chia hai cột',
+    status: 'production',
     changes: {
       improved: [
+        'Tạo câu hỏi ở Phòng tập giờ chỉ soạn câu trắc nghiệm (không còn thẻ lật).',
         'Hộp Cài đặt Phòng tập chia hai cột: bên trái là Câu hỏi (ảnh hiện to), bên phải là Đáp án và các câu Claude soạn; mỗi cột cuộn riêng.',
         'Lưu bị chặn quyền thì báo rõ và giữ nguyên câu để bấm Lưu lại.'
       ]
