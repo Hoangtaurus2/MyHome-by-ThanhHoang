@@ -38,6 +38,11 @@ const list = upcomingDrlEvents(items, today);
 // Đang diễn ra (giấy khám sức khoẻ) trước, rồi Business Fitness Star 05/12, rồi CHẠM 13/12; Chai nhựa (đã qua) và bài không có ĐRL bị bỏ.
 assert.deepEqual(list.map(item => item.title), ['Nộp giấy khám sức khoẻ trước 31/12, không nộp bị trừ điểm', 'Đêm chung kết Business Fitness Star', 'CHẠM 2026 – LIGHTING HEARTS']);
 assert.equal(list[0].ongoing, true);
+// Sắp bắt đầu: bắt đầu trong 3 ngày tới (05/12 → ngày mai); 13/12 còn xa nên không gắn.
+assert.equal(list[0].soon, 0);
+assert.equal(list[1].soon, 1);
+assert.equal(list[2].soon, 0);
+assert.equal(upcomingDrlEvents(items, '2026-12-10')[1].soon, 3);
 assert.equal(list[2].others.length, 2);
 assert.equal(list[2].link, 'https://fb.com/youth/1');
 assert.equal(upcomingDrlEvents(items, today, { onlyDrl: false }).length, 4);

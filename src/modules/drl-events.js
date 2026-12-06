@@ -129,11 +129,23 @@ export function groupEvents(items) {
   return groups;
 }
 
+// Nhãn "Sắp bắt đầu": sự kiện bắt đầu trong SOON_DAYS ngày tới (không tính hôm nay).
+export const SOON_DAYS = 3;
+export function daysUntil(fromIso, toIso) {
+  if (!fromIso || !toIso) return NaN;
+  return Math.round((new Date(`${toIso}T00:00:00Z`) - new Date(`${fromIso}T00:00:00Z`)) / 86400000);
+}
+export function withStatus(item, todayIso) {
+  const ongoing = item.start <= todayIso && todayIso <= item.end;
+  const startsIn = daysUntil(todayIso, item.start);
+  return { ...item, ongoing, soon: !ongoing && startsIn >= 1 && startsIn <= SOON_DAYS ? startsIn : 0 };
+}
+
 // Danh sách dưới lịch: đang diễn ra trước, rồi sắp diễn ra (Kết thúc ≥ hôm nay); đã qua thì bỏ.
 export function upcomingDrlEvents(items, todayIso, { onlyDrl = true, marks = null, showHidden = false } = {}) {
   const kept = items.filter(item => item.end && item.end >= todayIso && (!onlyDrl || hasDrl(item)));
   return withMarks(groupEvents(kept), marks, showHidden)
-    .map(item => ({ ...item, ongoing: item.start <= todayIso }))
+    .map(item => withStatus(item, todayIso))
     .sort((a, b) => (a.ongoing === b.ongoing ? 0 : a.ongoing ? -1 : 1) || (a.ongoing ? a.end.localeCompare(b.end) : a.start.localeCompare(b.start)) || a.title.localeCompare(b.title));
 }
 
@@ -147,7 +159,7 @@ export function drlEventsOn(items, iso, { onlyDrl = true, marks = null, showHidd
 // chọn ngày khác → chỉ sự kiện của ngày đó.
 export function drlEventsForDay(items, iso, todayIso, options = {}) {
   if (iso === todayIso) return upcomingDrlEvents(items, todayIso, options);
-  return drlEventsOn(items, iso, options).map(item => ({ ...item, ongoing: item.start <= todayIso && todayIso <= item.end }));
+  return drlEventsOn(items, iso, options).map(item => withStatus(item, todayIso));
 }
 
 // 6 chữ (từ) đầu của tên sự kiện, dài hơn thì thêm "…" — hiện trong ô lịch.

@@ -192,9 +192,13 @@ function drlItemHtml(item, { canMark = false, admin = false, leaving = null } = 
   // Admin: bánh răng dưới ô ngày để chỉnh sự kiện (điểm, tiêu chí, cách tính…).
   const gear = admin && item.key ? `<button type="button" class="drl-gear" data-drl-edit="${escapeHtml(item.key)}" title="Chỉnh sự kiện" aria-label="Chỉnh sự kiện ${escapeHtml(item.title)}">${icon('cog', 20)}</button>` : '';
   const tile = `<div class="drl-date"><small>${item.ongoing ? 'Đến' : '&nbsp;'}</small><strong>${dayMonth(tileIso)}</strong><span>${WEEKDAY_NAMES[fromIsoDate(tileIso).getDay()]}</span>${gear}</div>`;
+  // Hàng nhãn trạng thái ngay dưới tiêu đề: Đang diễn ra / Sắp bắt đầu (trong 3 ngày tới).
+  const soonText = item.soon === 1 ? 'ngày mai' : `còn ${item.soon} ngày`;
+  const status = item.ongoing ? '<div class="drl-status"><span class="drl-live">Đang diễn ra</span></div>'
+    : item.soon ? `<div class="drl-status"><span class="drl-live is-soon">Sắp bắt đầu · ${soonText}</span></div>` : '';
   const classes = ['drl-item', item.ongoing ? 'is-ongoing' : '', item.mark?.registered ? 'is-registered' : '', item.muted && !leaving ? 'is-muted' : '', leaving ? 'is-leaving' : ''].filter(Boolean).join(' ');
   const leaveStyle = leaving ? ` style="animation-delay:${2000 - (now - leaving.start)}ms"` : '';
-  return `<div class="${classes}"${leaveStyle}>${tile}<div class="drl-body"><h4>${escapeHtml(item.title)}${item.ongoing ? ' <span class="drl-live">Đang diễn ra</span>' : ''}</h4><div class="drl-chips">${chips}</div>${checks}</div></div>`;
+  return `<div class="${classes}"${leaveStyle}>${tile}<div class="drl-body"><h4>${escapeHtml(item.title)}</h4>${status}<div class="drl-chips">${chips}</div>${checks}</div></div>`;
 }
 // leaving: khoá → { start, fields: Map(ô → lúc tick) } — thẻ vừa tick ô làm ẩn, còn đang chạy hiệu ứng 4 giây.
 function drlListHtml(drl, todayIso, { iso = todayIso, hasDayEvents = false, marks = null, canMark = false, showHidden = false, admin = false, leaving = new Map() } = {}) {

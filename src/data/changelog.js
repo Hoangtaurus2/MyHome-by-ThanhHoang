@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.36',
+    date: '2026-12-06',
+    title: 'Sự kiện ĐRL: nhãn "Sắp bắt đầu"',
+    status: 'production',
+    changes: {
+      added: [
+        'Thẻ sự kiện ĐRL có thêm nhãn cam "Sắp bắt đầu" cho sự kiện bắt đầu trong 3 ngày tới (ghi "ngày mai" hoặc "còn 2/3 ngày"); nhãn xanh "Đang diễn ra" giữ như cũ.'
+      ],
+      improved: [
+        'Nhãn trạng thái tách thành một hàng riêng ngay dưới tên sự kiện: Tiêu đề → nhãn (Đang diễn ra / Sắp bắt đầu) → điểm, tiêu chí, học kì, link và các ô check như cũ.'
+      ]
+    }
+  },
+  {
     version: '0.6.35',
     date: '2026-12-05',
     title: 'Thư viện: bấm chép SĐT/email, bấm tên xem ảnh giảng viên',
