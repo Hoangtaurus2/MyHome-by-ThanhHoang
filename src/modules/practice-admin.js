@@ -59,20 +59,27 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
   document.body.insertAdjacentHTML('beforeend', `<div class="admin-dialog-backdrop" data-practice-admin-dialog>
     <section class="admin-dialog practice-admin" role="dialog" aria-modal="true" aria-labelledby="practice-admin-title">
       <header><div><span class="eyebrow ink">Admin</span><h2 id="practice-admin-title">Cài đặt Phòng tập</h2></div><button type="button" data-practice-admin-close aria-label="Đóng">×</button></header>
-      <label class="practice-admin-field">Mục<select data-practice-admin-topic>${options}</select></label>
-      <div class="practice-admin-field">Câu hỏi
-        <div class="practice-admin-drop" data-practice-admin-drop>
-          <div class="practice-admin-image" data-practice-admin-image hidden></div>
-          <textarea rows="3" data-practice-admin-question placeholder="Dán chữ, hoặc thả / dán ảnh (JPG, PNG, GIF, SVG, HEIC, RAW, PDF)"></textarea>
-          <label class="text-btn practice-admin-pick">Chọn file…<input type="file" accept="${ACCEPT_FILES}" data-practice-admin-file hidden></label>
+      <!-- Hai cột (anh dặn 2026-12-06): trái là Câu hỏi (ảnh/chữ), phải là Đáp án và các câu Claude soạn. Mỗi cột cuộn riêng. -->
+      <div class="practice-admin-body">
+        <div class="practice-admin-col">
+          <label class="practice-admin-field">Mục<select data-practice-admin-topic>${options}</select></label>
+          <div class="practice-admin-field">Câu hỏi
+            <div class="practice-admin-drop" data-practice-admin-drop>
+              <div class="practice-admin-image" data-practice-admin-image hidden></div>
+              <textarea rows="3" data-practice-admin-question placeholder="Dán chữ, hoặc thả / dán ảnh (JPG, PNG, GIF, SVG, HEIC, RAW, PDF)"></textarea>
+              <label class="text-btn practice-admin-pick">Chọn file…<input type="file" accept="${ACCEPT_FILES}" data-practice-admin-file hidden></label>
+            </div>
+          </div>
+        </div>
+        <div class="practice-admin-col">
+          <label class="practice-admin-field">Đáp án<textarea rows="6" data-practice-admin-answer placeholder="Dán câu trả lời"></textarea></label>
+          <footer class="practice-admin-actions"><select class="practice-admin-model" data-practice-admin-model aria-label="Model Claude" title="Model Claude tạo câu hỏi">${MODELS.map(model => `<option value="${model.id}"${model.id === readModel() ? ' selected' : ''}>${escapeHtml(model.label)} · ${escapeHtml(model.power)}</option>`).join('')}</select><button type="button" class="primary-btn" data-practice-admin-generate${inApp ? '' : ' disabled title="Tạo câu hỏi chỉ chạy trên app Mac"'}>Tạo câu hỏi</button></footer>
+          ${inApp ? '' : '<p class="admin-dialog-note">Tạo câu hỏi chỉ chạy trên app Mac (app gọi Claude ngay trên máy).</p>'}
+          <p class="admin-dialog-error" data-practice-admin-error role="status"></p>
+          <div data-practice-admin-items></div>
+          <details class="practice-admin-saved" data-practice-admin-saved><summary>Câu đã lưu</summary><div data-practice-admin-saved-list></div></details>
         </div>
       </div>
-      <label class="practice-admin-field">Đáp án<textarea rows="4" data-practice-admin-answer placeholder="Dán câu trả lời"></textarea></label>
-      <p class="admin-dialog-error" data-practice-admin-error role="status"></p>
-      <footer class="practice-admin-actions"><select class="practice-admin-model" data-practice-admin-model aria-label="Model Claude" title="Model Claude tạo câu hỏi">${MODELS.map(model => `<option value="${model.id}"${model.id === readModel() ? ' selected' : ''}>${escapeHtml(model.label)} · ${escapeHtml(model.power)}</option>`).join('')}</select><button type="button" class="primary-btn" data-practice-admin-generate${inApp ? '' : ' disabled title="Tạo câu hỏi chỉ chạy trên app Mac"'}>Tạo câu hỏi</button></footer>
-      ${inApp ? '' : '<p class="admin-dialog-note">Tạo câu hỏi chỉ chạy trên app Mac (app gọi Claude ngay trên máy).</p>'}
-      <div data-practice-admin-items></div>
-      <details class="practice-admin-saved" data-practice-admin-saved><summary>Câu đã lưu</summary><div data-practice-admin-saved-list></div></details>
     </section>
   </div>`);
   const root = document.body.lastElementChild;
@@ -159,7 +166,7 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
       }
       setError('');
       onSaved();
-    } catch (error) { setError(`Chưa lưu được: ${error?.message || 'lỗi không rõ'}`); }
+    } catch (error) { setError(String(error?.code || '').includes('permission') ? 'Chưa lưu được: máy chủ chưa cho phép ghi (luật phân quyền mới cần vài phút sau khi phát hành). Anh chờ chút rồi bấm Lưu lại, câu vẫn còn đây.' : `Chưa lưu được: ${error?.message || 'lỗi không rõ'}`); }
     state.busy = false;
     paintItems();
     paintSaved();
