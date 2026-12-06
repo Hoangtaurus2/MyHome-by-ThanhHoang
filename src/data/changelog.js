@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.46',
     date: '2026-12-06',
     title: 'Phòng tập: vừa một màn hình điện thoại, ảnh nét hơn',
-    status: 'local',
+    status: 'production',
     changes: {
       added: ['Bấm tên bài (Giải phẫu…, hoặc Lv ở Tính nhẩm) để phóng to bài tập đầy màn hình, ẩn thanh đầu trang và khoá cuộn; bấm lại để thu về.'],
       improved: [
