@@ -28,3 +28,8 @@ assert.match(firebaseSource, /getRedirectResult\(sessionStack\[0\]\.auth, browse
 assert.match(auth, /signInWithPopup\(auth, provider, signInResolver\)/);
 assert.match(auth, /if \(!isTauriApp\(\)\) setTimeout\(warmUpSignIn, 300\);/);
 console.log('PASS auth starts without waiting for the Google sign-in iframe');
+
+// Khung đăng nhập Google chỉ tải khi vừa quay về từ đăng nhập chuyển trang (iPhone không đứng trang).
+assert.match(firebaseSource, /if \(sessionStorage\.getItem\(AUTH_REDIRECT_KEY\) !== '1'\) return;[\s\S]*getRedirectResult/);
+assert.match(auth, /sessionStorage\.setItem\(AUTH_REDIRECT_KEY, '1'\);\n\s*await signInWithRedirect\(auth, provider, signInResolver\)/);
+console.log('PASS sign-in iframe only loads after a redirect sign-in');

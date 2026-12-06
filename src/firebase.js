@@ -95,12 +95,12 @@ export function onAppCheckFailure(callback) {
   if (rootAppCheck) onTokenChanged(rootAppCheck, () => {}, callback);
 }
 
-// Sau khi trang đã hiện: hoàn tất đăng nhập kiểu chuyển trang (nếu vừa quay về từ Google)
-// và nạp sẵn khung đăng nhập để lần bấm "Đăng nhập" mở nhanh.
-let warmedUp = false;
+// Chỉ khi vừa quay về từ đăng nhập kiểu chuyển trang (có cờ) mới hoàn tất đăng nhập bằng getRedirectResult.
+// Không nạp sẵn khung đăng nhập Google: trên iPhone tải iframe đó làm trang đứng 10–19 giây.
+export const AUTH_REDIRECT_KEY = 'myhome-auth-redirect';
 export function warmUpSignIn() {
-  if (warmedUp || useEmulators) return;
-  warmedUp = true;
+  if (sessionStorage.getItem(AUTH_REDIRECT_KEY) !== '1') return;
+  sessionStorage.removeItem(AUTH_REDIRECT_KEY);
   getRedirectResult(sessionStack[0].auth, browserPopupRedirectResolver).catch(() => null);
 }
 

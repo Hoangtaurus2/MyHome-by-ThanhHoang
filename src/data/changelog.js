@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.39',
+    date: '2026-12-06',
+    title: 'iPhone: hết đứng trang sau khi mở',
+    status: 'production',
+    changes: {
+      fixed: [
+        'iPhone không còn bị đứng 10–20 giây sau khi trang hiện: web không nạp sẵn khung đăng nhập Google nữa, chỉ tải khi bấm "Tiếp tục với Google".'
+      ]
+    }
+  },
+  {
     version: '0.6.38',
     date: '2026-12-06',
     title: 'iPhone: hết trang trắng lúc mở web',

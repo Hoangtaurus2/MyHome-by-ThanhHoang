@@ -3,6 +3,7 @@ import {
   activateGuestFirebaseSession,
   activateManagedFirebaseSession,
   auth,
+  AUTH_REDIRECT_KEY,
   clearManagedFirebaseSessions,
   isGuestFirebaseSession,
   managedSessionDepth,
@@ -110,6 +111,7 @@ export async function authenticate() {
     // Popup bị trình duyệt chặn (thường gặp trên di động/webview): chuyển sang đăng nhập trong cùng tab.
     // Sau khi quay về, onAuthStateChanged sẽ gọi ensureUserProfile như bình thường.
     if (error?.code === 'auth/popup-blocked') {
+      sessionStorage.setItem(AUTH_REDIRECT_KEY, '1');
       await signInWithRedirect(auth, provider, signInResolver);
       return null;
     }
