@@ -10,7 +10,9 @@ assert.doesNotMatch(firebaseSource, /ensureAppCheck/);
 console.log('PASS App Check starts before the first Firestore request');
 
 // Firestore lưu bản sao trong trình duyệt cho kết nối gốc (không áp dụng emulator và phiên phụ).
-assert.match(firebaseSource, /persistentLocalCache\(\{ tabManager: persistentMultipleTabManager\(\) \}\)/);
+assert.match(firebaseSource, /persistentLocalCache\(\{ tabManager \}\)/);
+// iPhone/iPad dùng chế độ một tab (WebKit chậm với khoá nhiều tab), máy khác giữ nhiều tab.
+assert.match(firebaseSource, /isAppleMobile\(\) \? persistentSingleTabManager\(\{ forceOwnership: true \}\) : persistentMultipleTabManager\(\)/);
 assert.match(firebaseSource, /if \(useEmulators \|\| app !== rootApp\) return getFirestore\(app\);/);
 console.log('PASS Firestore offline cache for the root session');
 
@@ -22,6 +24,12 @@ for (const module of ['library', 'study-room', 'admin-users', 'resource-submissi
 }
 assert.match(main, /from '\.\/modules\/living-room\.js'/);
 console.log('PASS pages other than the living room load on demand');
+
+// Font Google không chặn vẽ trang; kết nối sẵn tới Firestore và App Check.
+const page = read('index.html');
+assert.match(page, /media="print" onload="this\.media='all'"/);
+for (const host of ['firestore.googleapis.com', 'content-firebaseappcheck.googleapis.com', 'www.google.com']) assert.ok(page.includes(`rel="preconnect" href="https://${host}"`), host);
+console.log('PASS fonts do not block first paint; Firebase hosts preconnected');
 
 // Font nạp từ HTML với preconnect, không @import trong CSS.
 const html = read('index.html');

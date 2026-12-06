@@ -5,14 +5,15 @@ export const CHANGELOG = [
   {
     version: '0.6.36',
     date: '2026-12-06',
-    title: 'Sự kiện ĐRL: nhãn "Sắp bắt đầu"',
+    title: 'Sự kiện ĐRL: nhãn "Sắp bắt đầu"; mở nhanh hơn trên iPhone',
     status: 'production',
     changes: {
       added: [
         'Thẻ sự kiện ĐRL có thêm nhãn cam "Sắp bắt đầu" cho sự kiện bắt đầu trong 3 ngày tới (ghi "ngày mai" hoặc "còn 2/3 ngày"); nhãn xanh "Đang diễn ra" giữ như cũ.'
       ],
       improved: [
-        'Nhãn trạng thái tách thành một hàng riêng ngay dưới tên sự kiện: Tiêu đề → nhãn (Đang diễn ra / Sắp bắt đầu) → điểm, tiêu chí, học kì, link và các ô check như cũ.'
+        'Nhãn trạng thái tách thành một hàng riêng ngay dưới tên sự kiện: Tiêu đề → nhãn (Đang diễn ra / Sắp bắt đầu) → điểm, tiêu chí, học kì, link và các ô check như cũ.',
+        'Mở web nhanh hơn trên iPhone/iPad: trang hiện ngay bằng font hệ thống (không chờ font Google), kết nối sẵn tới máy chủ dữ liệu và App Check; bộ nhớ dữ liệu trên iPhone/iPad dùng chế độ một tab cho nhẹ.'
       ]
     }
   },

@@ -1,7 +1,7 @@
 import { deleteApp, getApp, getApps, initializeApp } from 'firebase/app';
 import { initializeAppCheck, onTokenChanged, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { connectAuthEmulator, getAuth, inMemoryPersistence, setPersistence, signInWithCustomToken } from 'firebase/auth';
-import { connectFirestoreEmulator, getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
+import { connectFirestoreEmulator, getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, persistentSingleTabManager } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
 
 const firebaseConfig = {
@@ -34,11 +34,19 @@ function initializeFirebaseAppCheck(app) {
   });
 }
 
+function isAppleMobile() {
+  if (typeof navigator === 'undefined') return false;
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
 // Kết nối gốc lưu bản sao dữ liệu Firestore trong trình duyệt: lần mở sau dữ liệu cũ hiện ngay rồi mới cập nhật.
 // Phiên phụ (tài khoản con, Guest) có tên app ngẫu nhiên nên chỉ giữ trong bộ nhớ, tránh sinh database rác.
 function createFirestore(app) {
   if (useEmulators || app !== rootApp) return getFirestore(app);
-  return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  // iPhone/iPad (mọi trình duyệt đều là WebKit): chế độ nhiều tab ghi IndexedDB liên tục để giành quyền giữa các tab,
+  // WebKit làm việc này rất chậm → dùng chế độ một tab cho nhẹ. Máy khác giữ nhiều tab như cũ.
+  const tabManager = isAppleMobile() ? persistentSingleTabManager({ forceOwnership: true }) : persistentMultipleTabManager();
+  return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager }) });
 }
 
 function createSession(app) {
