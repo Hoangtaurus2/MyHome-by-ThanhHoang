@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.47',
     date: '2026-12-06',
     title: 'Phòng tập: sửa câu đã lưu, sửa prompt tạo câu hỏi',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Cài đặt Phòng tập: câu đã lưu có nút bút chì để sửa nội dung, đáp án đúng (bấm chữ cái A–D), đổi / bỏ ảnh và đổi mục (lỡ lưu nhầm Xương thì chuyển sang Cơ…).',
