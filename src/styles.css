@@ -1939,13 +1939,17 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-admin-saved summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 650; margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) { .practice-choice { transition: none; } }
 .practice-admin-model { min-height: 40px; padding: 0 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); color: var(--ink); font: inherit; font-size: 13px; }
-/* Câu vừa tạo sửa trực tiếp: trông như chữ thường, bấm vào mới hiện khung. */
-.practice-admin-edit { display: block; width: 100%; margin: 4px 0 0; padding: 4px 6px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; line-height: 1.5; resize: none; overflow: hidden; cursor: text; transition: border-color .16s, background .16s; }
-.practice-admin-edit:hover { background: var(--paper); }
-.practice-admin-edit:focus { outline: none; border-color: var(--line); background: var(--white); }
-.practice-admin-edit.is-muted { color: var(--muted); }
-.practice-admin-edit-choices { display: grid; gap: 2px; margin-top: 4px; }
-.practice-admin-edit-choice { display: flex; align-items: start; gap: 6px; }
-.practice-admin-edit-choice input { margin-top: 10px; accent-color: #3f7a3a; }
-.practice-admin-edit-choice.is-correct .practice-admin-edit { color: #3f7a3a; font-weight: 650; }
-@media (prefers-reduced-motion: reduce) { .practice-admin-edit { transition: none; } }
+/* Câu vừa tạo sửa trực tiếp: trông như chữ thường, bấm vào mới hiện khung. Lựa chọn giống trắc nghiệm ở Phòng học. */
+.admin-dialog .practice-admin-edit { display: block; width: 100%; min-height: 0; margin: 4px 0 0; padding: 3px 6px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: 15px; line-height: 1.5; resize: none; overflow: hidden; cursor: text; transition: border-color .16s, background .16s; }
+.admin-dialog .practice-admin-edit:hover { background: var(--paper); }
+.admin-dialog .practice-admin-edit:focus { outline: none; border-color: var(--line); background: var(--white); }
+.admin-dialog .practice-admin-edit.is-main { font-weight: 600; }
+.admin-dialog .practice-admin-edit.is-muted { color: var(--muted); font-size: 14px; }
+.practice-admin-edit-choices { display: grid; gap: 8px; margin: 10px 0 6px; }
+.practice-admin-edit-choice { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: start; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.practice-admin-edit-choice .practice-admin-edit { margin: 0; }
+.practice-admin-edit-choice.is-correct { border-color: #6aa86a; background: #e9f3e5; }
+.practice-admin-letter { display: grid; place-items: center; width: 26px; height: 26px; margin-top: 2px; padding: 0; border: 0; border-radius: 8px; background: var(--paper-2); color: var(--ink); font: 600 13px var(--sans); cursor: pointer; }
+.practice-admin-letter:hover { transform: scale(1.06); }
+.practice-admin-edit-choice.is-correct .practice-admin-letter { background: #4f8f4f; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .admin-dialog .practice-admin-edit, .practice-admin-letter { transition: none; transform: none; } }

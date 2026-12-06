@@ -42,12 +42,13 @@ const cardView = card => {
 const field = (index, name, value, label, extra = '') => `<textarea rows="1" spellcheck="false" class="practice-admin-edit${extra}" data-practice-admin-edit="${index}" data-field="${name}" aria-label="${label}" placeholder="${label}">${escapeHtml(value || '')}</textarea>`;
 const editView = (card, index) => {
   if (card.type === 'mcq') {
-    const choices = card.choices.slice(0, 4).map((choice, at) => `<label class="practice-admin-edit-choice${at === card.correct ? ' is-correct' : ''}"><input type="radio" name="practice-correct-${index}" data-practice-admin-correct="${index}" value="${at}"${at === card.correct ? ' checked' : ''} aria-label="Đáp án đúng">${field(index, `choice:${at}`, choice, `Lựa chọn ${CHOICE_LETTERS[at]}`)}</label>`).join('');
-    return `${field(index, 'question', card.question, 'Câu hỏi', ' is-main')}<div class="practice-admin-edit-choices" title="Chấm tròn = đáp án đúng">${choices}</div>${field(index, 'explanation', card.explanation, 'Giải thích', ' is-muted')}`;
+    // Giống trắc nghiệm ở Phòng học: mỗi lựa chọn một khung, ô chữ cái A–D; bấm chữ cái để đặt làm đáp án đúng (khung xanh).
+    const choices = card.choices.slice(0, 4).map((choice, at) => `<div class="practice-admin-edit-choice${at === card.correct ? ' is-correct' : ''}"><button type="button" class="practice-admin-letter" data-practice-admin-correct="${index}" data-at="${at}" title="Đặt làm đáp án đúng" aria-label="Đặt ${CHOICE_LETTERS[at]} làm đáp án đúng" aria-pressed="${at === card.correct}">${CHOICE_LETTERS[at]}</button>${field(index, `choice:${at}`, choice, `Lựa chọn ${CHOICE_LETTERS[at]}`)}</div>`).join('');
+    return `${field(index, 'question', card.question, 'Câu hỏi', ' is-main')}<div class="practice-admin-edit-choices">${choices}</div>${field(index, 'explanation', card.explanation, 'Giải thích', ' is-muted')}`;
   }
   return `${field(index, 'front', card.front, 'Mặt trước', ' is-main')}${field(index, 'back', card.back, 'Mặt sau', ' is-muted')}`;
 };
-const fitHeight = area => { area.style.height = 'auto'; area.style.height = `${area.scrollHeight}px`; };
+const fitHeight = area => { area.style.height = 'auto'; area.style.height = `${area.scrollHeight + 2}px`; };
 const kindLabel = card => (card.type === 'mcq' ? 'Trắc nghiệm' : 'Thẻ lật');
 
 export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
@@ -108,9 +109,13 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
         fitHeight(area);
       });
     });
-    box.querySelectorAll('[data-practice-admin-correct]').forEach(radio => radio.addEventListener('change', () => {
-      state.items[Number(radio.dataset.practiceAdminCorrect)].card.correct = Number(radio.value);
-      radio.closest('.practice-admin-edit-choices').querySelectorAll('label').forEach((label, at) => label.classList.toggle('is-correct', at === Number(radio.value)));
+    box.querySelectorAll('[data-practice-admin-correct]').forEach(button => button.addEventListener('click', () => {
+      const at = Number(button.dataset.at);
+      state.items[Number(button.dataset.practiceAdminCorrect)].card.correct = at;
+      button.closest('.practice-admin-edit-choices').querySelectorAll('.practice-admin-edit-choice').forEach((row, k) => {
+        row.classList.toggle('is-correct', k === at);
+        row.querySelector('button').setAttribute('aria-pressed', String(k === at));
+      });
     }));
     box.querySelectorAll('[data-practice-admin-drop-item]').forEach(button => button.addEventListener('click', () => { state.items.splice(Number(button.dataset.practiceAdminDropItem), 1); paintItems(); }));
     box.querySelectorAll('[data-practice-admin-save]').forEach(button => button.addEventListener('click', () => saveItems([Number(button.dataset.practiceAdminSave)])));
