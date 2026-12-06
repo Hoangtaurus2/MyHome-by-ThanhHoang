@@ -1939,3 +1939,13 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-admin-saved summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 650; margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) { .practice-choice { transition: none; } }
 .practice-admin-model { min-height: 40px; padding: 0 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); color: var(--ink); font: inherit; font-size: 13px; }
+/* Câu vừa tạo sửa trực tiếp: trông như chữ thường, bấm vào mới hiện khung. */
+.practice-admin-edit { display: block; width: 100%; margin: 4px 0 0; padding: 4px 6px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; line-height: 1.5; resize: none; overflow: hidden; cursor: text; transition: border-color .16s, background .16s; }
+.practice-admin-edit:hover { background: var(--paper); }
+.practice-admin-edit:focus { outline: none; border-color: var(--line); background: var(--white); }
+.practice-admin-edit.is-muted { color: var(--muted); }
+.practice-admin-edit-choices { display: grid; gap: 2px; margin-top: 4px; }
+.practice-admin-edit-choice { display: flex; align-items: start; gap: 6px; }
+.practice-admin-edit-choice input { margin-top: 10px; accent-color: #3f7a3a; }
+.practice-admin-edit-choice.is-correct .practice-admin-edit { color: #3f7a3a; font-weight: 650; }
+@media (prefers-reduced-motion: reduce) { .practice-admin-edit { transition: none; } }

@@ -3,7 +3,7 @@
 import { escapeHtml } from './access-policy.js';
 import { askConfirm } from './ask-confirm.js';
 import { compressImage } from './anki-image.js';
-import { CHOICE_LETTERS } from './anki-cards.js';
+import { CHOICE_LETTERS, normalizeCard, validateCard } from './anki-cards.js';
 import { ACCEPT_FILES, PRACTICE_TOPICS, cardImage, fileExtension, fileKind, parsePracticeQuestions, pastedFile, practicePrompt, withImage } from './practice-questions.js';
 import { DEFAULT_MODEL, MODELS } from './lesson-builder.js';
 import { deletePracticeQuestion, loadPracticeQuestions, savePracticeQuestion } from './practice-store.js';
@@ -38,6 +38,16 @@ const cardView = card => {
   }
   return `<p>${escapeHtml(card.front)}</p><p class="practice-admin-back">${escapeHtml(card.back).replace(/\n/g, '<br>')}</p>`;
 };
+// Câu vừa tạo: bấm vào chữ là sửa được (ô nhập trông như chữ thường, bấm vào mới hiện khung). Chấm tròn = đáp án đúng.
+const field = (index, name, value, label, extra = '') => `<textarea rows="1" spellcheck="false" class="practice-admin-edit${extra}" data-practice-admin-edit="${index}" data-field="${name}" aria-label="${label}" placeholder="${label}">${escapeHtml(value || '')}</textarea>`;
+const editView = (card, index) => {
+  if (card.type === 'mcq') {
+    const choices = card.choices.slice(0, 4).map((choice, at) => `<label class="practice-admin-edit-choice${at === card.correct ? ' is-correct' : ''}"><input type="radio" name="practice-correct-${index}" data-practice-admin-correct="${index}" value="${at}"${at === card.correct ? ' checked' : ''} aria-label="Đáp án đúng">${field(index, `choice:${at}`, choice, `Lựa chọn ${CHOICE_LETTERS[at]}`)}</label>`).join('');
+    return `${field(index, 'question', card.question, 'Câu hỏi', ' is-main')}<div class="practice-admin-edit-choices" title="Chấm tròn = đáp án đúng">${choices}</div>${field(index, 'explanation', card.explanation, 'Giải thích', ' is-muted')}`;
+  }
+  return `${field(index, 'front', card.front, 'Mặt trước', ' is-main')}${field(index, 'back', card.back, 'Mặt sau', ' is-muted')}`;
+};
+const fitHeight = area => { area.style.height = 'auto'; area.style.height = `${area.scrollHeight}px`; };
 const kindLabel = card => (card.type === 'mcq' ? 'Trắc nghiệm' : 'Thẻ lật');
 
 export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
@@ -88,7 +98,20 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
       <ol class="practice-admin-items">${state.items.map((item, index) => `<li class="practice-admin-item">
         <div class="practice-admin-item-head"><span class="lesson-qa-kind is-${item.card.type}">${kindLabel(item.card)}</span>${item.withImage && state.image ? '<span class="practice-admin-muted">kèm ảnh</span>' : ''}
           <span class="practice-admin-item-btns"><button type="button" class="outline-btn" data-practice-admin-drop-item="${index}">Bỏ</button><button type="button" class="primary-btn" data-practice-admin-save="${index}">Lưu</button></span></div>
-        ${cardView(item.card)}</li>`).join('')}</ol>`;
+        ${editView(item.card, index)}</li>`).join('')}</ol>`;
+    box.querySelectorAll('[data-practice-admin-edit]').forEach(area => {
+      fitHeight(area);
+      area.addEventListener('input', () => {
+        const card = state.items[Number(area.dataset.practiceAdminEdit)].card;
+        const [name, at] = area.dataset.field.split(':');
+        if (name === 'choice') card.choices[Number(at)] = area.value; else card[name] = area.value;
+        fitHeight(area);
+      });
+    });
+    box.querySelectorAll('[data-practice-admin-correct]').forEach(radio => radio.addEventListener('change', () => {
+      state.items[Number(radio.dataset.practiceAdminCorrect)].card.correct = Number(radio.value);
+      radio.closest('.practice-admin-edit-choices').querySelectorAll('label').forEach((label, at) => label.classList.toggle('is-correct', at === Number(radio.value)));
+    }));
     box.querySelectorAll('[data-practice-admin-drop-item]').forEach(button => button.addEventListener('click', () => { state.items.splice(Number(button.dataset.practiceAdminDropItem), 1); paintItems(); }));
     box.querySelectorAll('[data-practice-admin-save]').forEach(button => button.addEventListener('click', () => saveItems([Number(button.dataset.practiceAdminSave)])));
     box.querySelector('[data-practice-admin-save-all]').addEventListener('click', () => saveItems(state.items.map((_, index) => index)));
@@ -110,6 +133,11 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
 
   async function saveItems(indexes) {
     if (state.busy) return;
+    // Câu anh đã sửa: kiểm lại trước khi lưu (vd lỡ xoá trắng mặt sau, hai lựa chọn trùng nhau).
+    for (const index of indexes) {
+      const problem = state.items[index] && validateCard(state.items[index].card);
+      if (problem) { setError(`Câu ${index + 1}: ${problem}`); return; }
+    }
     state.busy = true; setError('Đang lưu…');
     try {
       const needImage = indexes.some(index => state.items[index]?.withImage) && state.image;
@@ -120,7 +148,8 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
       for (const index of [...indexes].sort((a, b) => b - a)) {
         const item = state.items[index];
         if (!item) continue;
-        await savePracticeQuestion(state.topic, item.withImage && state.imageId ? withImage(item.card, state.imageId) : item.card, uid);
+        const card = normalizeCard(item.card);
+        await savePracticeQuestion(state.topic, item.withImage && state.imageId ? withImage(card, state.imageId) : card, uid);
         state.items.splice(index, 1);
       }
       setError('');
