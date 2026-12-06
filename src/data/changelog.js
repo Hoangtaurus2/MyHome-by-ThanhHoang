@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.43',
+    date: '2026-12-06',
+    title: 'Cài đặt Phòng tập chia hai cột',
+    status: 'local',
+    changes: {
+      improved: [
+        'Hộp Cài đặt Phòng tập chia hai cột: bên trái là Câu hỏi (ảnh hiện to), bên phải là Đáp án và các câu Claude soạn; mỗi cột cuộn riêng.',
+        'Lưu bị chặn quyền thì báo rõ và giữ nguyên câu để bấm Lưu lại.'
+      ]
+    }
+  },
+  {
     version: '0.6.42',
     date: '2026-12-06',
     title: 'Phòng tập: câu hỏi Giải phẫu, Sinh lý do Claude soạn',
