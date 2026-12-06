@@ -345,7 +345,8 @@ async function paintPresence() {
 }
 // Token tăng trong lúc menu đang mở: vẽ lại dòng Lịch sử (không đọc thêm database).
 if (typeof window !== 'undefined') window.addEventListener(READ_EVENT, () => { if (accountMenuOpen) paintHistory(); });
-startPresence();
+// Đếm người online không cần cho lần vẽ đầu: lùi lại sau khi trang đã hiện.
+whenIdle(() => setTimeout(startPresence, 3000));
 
 onAppCheckFailure(() => {
   if (document.querySelector('.app-check-notice')) return;
@@ -353,9 +354,10 @@ onAppCheckFailure(() => {
 });
 startHiuImportListener();
 // Đọc chương trình đào tạo bằng kết nối gốc (luôn tồn tại); vẽ lại Thư viện/Phòng học khi database thay đổi.
-startCurriculumSync(rootDb);
+// Chạy sau khi trang đã hiện: code có sẵn dữ liệu dựng sẵn nên Phòng khách vẫn hiện bình thường.
+whenIdle(() => startCurriculumSync(rootDb));
 // Thứ tự học phần: chung (Admin/Mod kéo) cho mọi người; Member thêm thứ tự riêng của mình.
-startCourseOrderSync(rootDb);
+whenIdle(() => startCourseOrderSync(rootDb));
 window.addEventListener(CURRICULUM_EVENT, () => {
   const route = location.hash.slice(1);
   if (route === 'library' || route === 'study-room') renderApp();

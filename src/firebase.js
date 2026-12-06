@@ -52,12 +52,24 @@ function isAppleMobile() {
 
 // Kết nối gốc lưu bản sao dữ liệu Firestore trong trình duyệt: lần mở sau dữ liệu cũ hiện ngay rồi mới cập nhật.
 // Phiên phụ (tài khoản con, Guest) có tên app ngẫu nhiên nên chỉ giữ trong bộ nhớ, tránh sinh database rác.
+// Safari/WebKit từ bản 26.4 giữ phản hồi Firestore (kiểu luồng liên tục) tới khi hết keep-alive 30 giây,
+// nên mỗi lần đọc chờ 10–30 giây. Ép Firestore dùng long polling trên WebKit thì hết.
+// https://github.com/firebase/firebase-js-sdk/issues/9789
+// WebKit: mọi trình duyệt trên iPhone/iPad, Safari trên Mac, app Mac (WKWebView). Chrome/Edge/Android thì không.
+function isWebKitEngine() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent;
+  return isAppleMobile() || (ua.includes('AppleWebKit') && !/Chrome|Chromium|Android|Edg\//.test(ua));
+}
+
 function createFirestore(app) {
-  if (useEmulators || app !== rootApp) return getFirestore(app);
+  if (useEmulators) return getFirestore(app);
+  const forceLongPolling = isWebKitEngine();
+  if (app !== rootApp) return forceLongPolling ? initializeFirestore(app, { experimentalForceLongPolling: true }) : getFirestore(app);
   // iPhone/iPad (mọi trình duyệt đều là WebKit): chế độ nhiều tab ghi IndexedDB liên tục để giành quyền giữa các tab,
   // WebKit làm việc này rất chậm → dùng chế độ một tab cho nhẹ. Máy khác giữ nhiều tab như cũ.
   const tabManager = isAppleMobile() ? persistentSingleTabManager({ forceOwnership: true }) : persistentMultipleTabManager();
-  return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager }) });
+  return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager }), ...(forceLongPolling ? { experimentalForceLongPolling: true } : {}) });
 }
 
 // getAuth() gắn sẵn bộ đăng nhập popup/chuyển trang: trên iPhone/Safari/điện thoại Firebase sẽ chờ tải xong

@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.40',
+    date: '2026-12-06',
+    title: 'Mở web nhanh hơn trên iPhone và app Mac',
+    status: 'production',
+    changes: {
+      improved: [
+        'Trên iPhone, Safari và app Mac: dữ liệu về nhanh, không còn chờ 10–30 giây mỗi lần đọc (lách lỗi của Safari từ bản 26.4).',
+        'Lúc mở trang chỉ tải những gì cần để hiện Phòng khách; chương trình học, thứ tự học phần và đếm người online tải sau khi trang đã hiện.'
+      ]
+    }
+  },
+  {
     version: '0.6.39',
     date: '2026-12-06',
     title: 'iPhone: hết đứng trang sau khi mở',

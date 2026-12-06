@@ -33,3 +33,16 @@ console.log('PASS auth starts without waiting for the Google sign-in iframe');
 assert.match(firebaseSource, /if \(sessionStorage\.getItem\(AUTH_REDIRECT_KEY\) !== '1'\) return;[\s\S]*getRedirectResult/);
 assert.match(auth, /sessionStorage\.setItem\(AUTH_REDIRECT_KEY, '1'\);\n\s*await signInWithRedirect\(auth, provider, signInResolver\)/);
 console.log('PASS sign-in iframe only loads after a redirect sign-in');
+
+// WebKit (iPhone, Safari, app Mac): Firestore ép long polling (lỗi Safari 26.4+, firebase-js-sdk #9789).
+assert.match(firebaseSource, /function isWebKitEngine\(\)/);
+assert.match(firebaseSource, /initializeFirestore\(app, \{ experimentalForceLongPolling: true \}\)/);
+assert.match(firebaseSource, /forceLongPolling \? \{ experimentalForceLongPolling: true \} : \{\}/);
+console.log('PASS Firestore forces long polling on WebKit');
+
+// Việc không cần cho lần vẽ đầu chạy sau khi trang đã hiện.
+const mainSource = read('src/main.js');
+assert.doesNotMatch(mainSource, /^(startPresence|startCurriculumSync|startCourseOrderSync)\(/m);
+assert.match(mainSource, /whenIdle\(\(\) => setTimeout\(startPresence, 3000\)\)/);
+assert.match(mainSource, /whenIdle\(\(\) => startCourseOrderSync\(rootDb\)\)/);
+console.log('PASS non-essential startup work is deferred');

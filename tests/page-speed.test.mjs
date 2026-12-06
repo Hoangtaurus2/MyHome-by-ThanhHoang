@@ -13,7 +13,7 @@ console.log('PASS App Check starts before the first Firestore request');
 assert.match(firebaseSource, /persistentLocalCache\(\{ tabManager \}\)/);
 // iPhone/iPad dùng chế độ một tab (WebKit chậm với khoá nhiều tab), máy khác giữ nhiều tab.
 assert.match(firebaseSource, /isAppleMobile\(\) \? persistentSingleTabManager\(\{ forceOwnership: true \}\) : persistentMultipleTabManager\(\)/);
-assert.match(firebaseSource, /if \(useEmulators \|\| app !== rootApp\) return getFirestore\(app\);/);
+assert.match(firebaseSource, /if \(useEmulators\) return getFirestore\(app\);[\s\S]*if \(app !== rootApp\) return forceLongPolling \? initializeFirestore\(app, \{ experimentalForceLongPolling: true \}\) : getFirestore\(app\);/);
 console.log('PASS Firestore offline cache for the root session');
 
 // Chỉ Phòng khách tải sẵn; các trang khác tải code khi mở.
