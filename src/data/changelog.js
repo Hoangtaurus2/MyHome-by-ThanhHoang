@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.44',
     date: '2026-12-06',
     title: 'Phòng tập: đồng hồ đếm ngược, bộ đếm câu lên hàng trên',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Tính nhẩm: bỏ thanh ngang hết giờ, thay bằng đồng hồ đếm ngược (số giây) dưới 3 chấm, còn 3 giây thì đổi màu. Bộ đếm câu đúng/sai lên giữa hàng Lv; câu hỏi cách xa dòng thông tin hơn.',
