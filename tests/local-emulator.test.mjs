@@ -56,7 +56,7 @@ console.log('PASS local emulator environment');
 // Popup bị chặn → fallback signInWithRedirect.
 const authSource = read('src/modules/auth.js');
 assert.match(authSource, /error\?\.code === 'auth\/popup-blocked'/);
-assert.match(authSource, /await signInWithRedirect\(auth, provider\)/);
+assert.match(authSource, /await signInWithRedirect\(auth, provider, signInResolver\)/);
 console.log('PASS popup-blocked redirect fallback');
 
 // Emulator traffic is proxied through the Vite origin (single port for the browser).

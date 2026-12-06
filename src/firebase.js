@@ -1,6 +1,17 @@
 import { deleteApp, getApp, getApps, initializeApp } from 'firebase/app';
 import { initializeAppCheck, onTokenChanged, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
-import { connectAuthEmulator, getAuth, inMemoryPersistence, setPersistence, signInWithCustomToken } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
+  connectAuthEmulator,
+  getAuth,
+  getRedirectResult,
+  indexedDBLocalPersistence,
+  initializeAuth,
+  inMemoryPersistence,
+  setPersistence,
+  signInWithCustomToken
+} from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, persistentSingleTabManager } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
 
@@ -49,8 +60,21 @@ function createFirestore(app) {
   return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager }) });
 }
 
+// getAuth() gắn sẵn bộ đăng nhập popup/chuyển trang: trên iPhone/Safari/điện thoại Firebase sẽ chờ tải xong
+// khung đăng nhập Google (iframe) rồi mới báo trạng thái đăng nhập → trang trắng ~10 giây lúc mở web.
+// Khởi tạo Auth không kèm bộ đó; chỉ truyền signInResolver khi thật sự bấm đăng nhập.
+function createAuth(app) {
+  try {
+    return initializeAuth(app, { persistence: app === rootApp ? [indexedDBLocalPersistence, browserLocalPersistence] : inMemoryPersistence });
+  } catch {
+    return getAuth(app);
+  }
+}
+
+export const signInResolver = browserPopupRedirectResolver;
+
 function createSession(app) {
-  const session = { app, auth: getAuth(app), db: createFirestore(app), functions: getFunctions(app, 'asia-southeast1') };
+  const session = { app, auth: createAuth(app), db: createFirestore(app), functions: getFunctions(app, 'asia-southeast1') };
   if (useEmulators) {
     const port = Number(emulatorOrigin.port) || 80;
     connectAuthEmulator(session.auth, `${emulatorOrigin.protocol}//${emulatorOrigin.hostname}:${port}`, { disableWarnings: true });
@@ -69,6 +93,15 @@ const sessionStack = [createSession(rootApp)];
 // Không lấy được mã App Check (mạng hoặc tiện ích chặn reCAPTCHA của Google): Firestore sẽ từ chối mọi đọc/ghi.
 export function onAppCheckFailure(callback) {
   if (rootAppCheck) onTokenChanged(rootAppCheck, () => {}, callback);
+}
+
+// Sau khi trang đã hiện: hoàn tất đăng nhập kiểu chuyển trang (nếu vừa quay về từ Google)
+// và nạp sẵn khung đăng nhập để lần bấm "Đăng nhập" mở nhanh.
+let warmedUp = false;
+export function warmUpSignIn() {
+  if (warmedUp || useEmulators) return;
+  warmedUp = true;
+  getRedirectResult(sessionStack[0].auth, browserPopupRedirectResolver).catch(() => null);
 }
 
 // Kết nối gốc (tài khoản đăng nhập thật), không đổi theo tài khoản con.

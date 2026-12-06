@@ -363,6 +363,7 @@ window.addEventListener(CURRICULUM_EVENT, () => {
 let curriculumSeedChecked = false;
 let listenerOwner = account?.uid || '';
 onSessionChanged(nextAccount => {
+  debugMark('Firebase kiểm tra đăng nhập xong');
   // Đổi tài khoản / đăng xuất: đóng các kênh dữ liệu của tài khoản cũ (kênh giữ suốt phiên, xem live-listeners.js).
   if ((nextAccount?.uid || '') !== listenerOwner) { flushReads(); closeAllListeners(); listenerOwner = nextAccount?.uid || ''; }
   account = nextAccount;

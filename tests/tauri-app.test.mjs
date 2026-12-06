@@ -11,7 +11,7 @@ assert.equal(isTauriApp(), true);
 delete globalThis.window;
 
 const auth = readFileSync(new URL('../src/modules/auth.js', import.meta.url), 'utf8');
-assert.match(auth, /if \(isTauriApp\(\)\)[\s\S]*signInWithCredential\(auth, credential\)[\s\S]*signInWithPopup\(auth, provider\)/);
+assert.match(auth, /if \(isTauriApp\(\)\)[\s\S]*signInWithCredential\(auth, credential\)[\s\S]*signInWithPopup\(auth, provider, signInResolver\)/);
 
 // Thư viện Tauri chỉ được import động; file khoá OAuth và mã App Check không được lên git.
 const app = readFileSync(new URL('../src/modules/tauri-app.js', import.meta.url), 'utf8');

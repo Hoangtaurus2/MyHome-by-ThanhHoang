@@ -19,3 +19,12 @@ const { debugMark } = await import('../src/modules/debug-timing.js');
 assert.doesNotThrow(() => debugMark('x'));
 assert.match(read('src/modules/debug-timing.js'), /\[\?&\]debug=1/);
 console.log('PASS debug timing only with ?debug=1');
+
+// Auth khởi động không kèm bộ đăng nhập popup/chuyển trang (iPhone không chờ iframe Google).
+const firebaseSource = read('src/firebase.js');
+assert.doesNotMatch(firebaseSource, /auth: getAuth\(app\)/);
+assert.match(firebaseSource, /initializeAuth\(app, \{ persistence: app === rootApp \? \[indexedDBLocalPersistence, browserLocalPersistence\] : inMemoryPersistence \}\)/);
+assert.match(firebaseSource, /getRedirectResult\(sessionStack\[0\]\.auth, browserPopupRedirectResolver\)/);
+assert.match(auth, /signInWithPopup\(auth, provider, signInResolver\)/);
+assert.match(auth, /if \(!isTauriApp\(\)\) setTimeout\(warmUpSignIn, 300\);/);
+console.log('PASS auth starts without waiting for the Google sign-in iframe');

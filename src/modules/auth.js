@@ -6,7 +6,9 @@ import {
   clearManagedFirebaseSessions,
   isGuestFirebaseSession,
   managedSessionDepth,
-  returnToParentFirebaseSession
+  returnToParentFirebaseSession,
+  signInResolver,
+  warmUpSignIn
 } from '../firebase.js';
 import { ensureUserProfile, getUserProfile } from './user-store.js';
 import { normalizeProfile } from './access-policy.js';
@@ -53,6 +55,8 @@ const accountFrom = (user, rawProfile) => {
 function observeCurrentAuth() {
   stopObserver?.();
   stopObserver = onAuthStateChanged(auth, async user => {
+    // Trang đã có trạng thái đăng nhập: giờ mới nạp ngầm khung đăng nhập Google (web, không phải app Mac).
+    if (!isTauriApp()) setTimeout(warmUpSignIn, 300);
     if (isGuestFirebaseSession()) {
       session = GUEST_SESSION;
       sessionListener(session);
@@ -101,12 +105,12 @@ export async function authenticate() {
   const provider = new GoogleAuthProvider();
   let result;
   try {
-    result = await signInWithPopup(auth, provider);
+    result = await signInWithPopup(auth, provider, signInResolver);
   } catch (error) {
     // Popup bị trình duyệt chặn (thường gặp trên di động/webview): chuyển sang đăng nhập trong cùng tab.
     // Sau khi quay về, onAuthStateChanged sẽ gọi ensureUserProfile như bình thường.
     if (error?.code === 'auth/popup-blocked') {
-      await signInWithRedirect(auth, provider);
+      await signInWithRedirect(auth, provider, signInResolver);
       return null;
     }
     throw error;

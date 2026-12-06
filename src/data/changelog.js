@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.38',
+    date: '2026-12-06',
+    title: 'iPhone: hết trang trắng lúc mở web',
+    status: 'production',
+    changes: {
+      fixed: [
+        'Trên iPhone (và Safari, điện thoại), web không còn trắng khoảng 10 giây lúc mở: trước đây phải chờ tải xong khung đăng nhập Google rồi mới vẽ trang, giờ trang hiện ngay, khung đăng nhập được nạp ngầm sau.'
+      ]
+    }
+  },
+  {
     version: '0.6.37',
     date: '2026-12-06',
     title: 'Ghé thăm: phản hồi ngay khi bấm',
