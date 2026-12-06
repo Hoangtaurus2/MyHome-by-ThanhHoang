@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.41',
+    date: '2026-12-06',
+    title: 'iPhone: hết đứng trang ở Phòng khách',
+    status: 'production',
+    changes: {
+      fixed: [
+        'iPhone không còn đứng khoảng 20 giây mỗi lần lịch tháng vẽ lại: phần co chữ tên sự kiện trong ô lịch trước đây bắt trình duyệt tính lại cả trang ~700 lần, giờ chỉ vài lần (nhanh hơn khoảng 150 lần).'
+      ]
+    }
+  },
+  {
     version: '0.6.40',
     date: '2026-12-06',
     title: 'Mở web nhanh hơn trên iPhone và app Mac',

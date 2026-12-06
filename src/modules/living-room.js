@@ -281,19 +281,39 @@ function drlTrackingHtml(marks, extra = {}, todayIso = '', { events = [] } = {})
 // Vẫn không vừa: thấy được ≥ 85% tên thì cắt bằng …, ít hơn (ô điện thoại hẹp) thì dùng tên viết tắt (VĐTL).
 const MIN_COURSE_FONT = 5.5;
 const MIN_DRL_FONT = 5;
-export function fitCourseNames(container) {
-  for (const span of container.querySelectorAll('.calendar-courses span')) {
-    if (span.dataset.full) span.textContent = span.dataset.full;
-    const shrink = () => {
-      span.style.fontSize = '';
-      let size = parseFloat(getComputedStyle(span).fontSize) || 9;
-      // Tên sự kiện ĐRL dài hơn tên học phần: cho co nhỏ hơn nữa để thấy thêm chữ (nhất là trên điện thoại).
-      const min = span.closest('.calendar-drl') ? MIN_DRL_FONT : MIN_COURSE_FONT;
-      while (span.scrollWidth > span.clientWidth + 0.5 && size > min) { size -= 0.25; span.style.fontSize = `${size}px`; }
-    };
-    shrink();
-    if (span.dataset.short && span.clientWidth / span.scrollWidth < 0.85) { span.dataset.full = span.textContent; span.textContent = span.dataset.short; shrink(); }
+// Co chữ tên học phần / sự kiện cho vừa ô lịch. Ghi và đọc kích thước theo từng lượt cho CẢ lịch (không xen kẽ
+// từng ô, từng bước 0,25px): mỗi lần đọc sau khi ghi buộc trình duyệt tính lại bố cục cả trang. Cách cũ làm ~700 lần
+// như vậy mỗi lần vẽ lịch, trên iPhone mất ~20 giây và làm trang đứng. Giờ chỉ vài lần.
+const fitFontSizes = spans => {
+  spans.forEach(span => { span.style.fontSize = ''; });
+  const items = spans.map(span => ({
+    span,
+    size: parseFloat(getComputedStyle(span).fontSize) || 9,
+    scroll: span.scrollWidth,
+    client: span.clientWidth,
+    min: span.closest('.calendar-drl') ? MIN_DRL_FONT : MIN_COURSE_FONT
+  }));
+  // Chiều rộng chữ tỉ lệ với cỡ chữ: tính thẳng cỡ vừa ô (làm tròn xuống 0,25px, không nhỏ hơn mức tối thiểu).
+  let pending = items.filter(item => item.scroll > item.client + 0.5);
+  pending.forEach(item => {
+    item.size = Math.max(item.min, Math.floor((item.size * item.client) / item.scroll * 4) / 4);
+    item.span.style.fontSize = `${item.size}px`;
+  });
+  // Bù sai số làm tròn: ô nào vẫn tràn thì bớt thêm 0,25px (tối đa 3 lượt).
+  for (let round = 0; round < 3 && pending.length; round += 1) {
+    pending = pending.filter(item => item.size > item.min && item.span.scrollWidth > item.span.clientWidth + 0.5);
+    pending.forEach(item => { item.size = Math.max(item.min, item.size - 0.25); item.span.style.fontSize = `${item.size}px`; });
   }
+};
+
+export function fitCourseNames(container) {
+  const spans = [...container.querySelectorAll('.calendar-courses span')];
+  spans.forEach(span => { if (span.dataset.full) span.textContent = span.dataset.full; });
+  fitFontSizes(spans);
+  // Co tới mức tối thiểu mà vẫn thiếu nhiều chữ: đổi sang tên ngắn (nếu có) rồi co lại.
+  const shorten = spans.filter(span => span.dataset.short && span.clientWidth / span.scrollWidth < 0.85);
+  shorten.forEach(span => { span.dataset.full = span.textContent; span.textContent = span.dataset.short; });
+  if (shorten.length) fitFontSizes(shorten);
 }
 
 const KIND_LABELS = { theory: 'Lý thuyết', practical: 'Thực hành', online: 'Trực tuyến', exam: 'Thi', cancelled: 'Tạm ngưng', custom: 'Học thêm' };

@@ -46,3 +46,10 @@ assert.doesNotMatch(mainSource, /^(startPresence|startCurriculumSync|startCourse
 assert.match(mainSource, /whenIdle\(\(\) => setTimeout\(startPresence, 3000\)\)/);
 assert.match(mainSource, /whenIdle\(\(\) => startCourseOrderSync\(rootDb\)\)/);
 console.log('PASS non-essential startup work is deferred');
+
+// Co chữ tên trong ô lịch: không đọc kích thước trong vòng lặp từng 0,25px (mỗi lần buộc tính lại bố cục cả trang,
+// ~700 lần mỗi lần vẽ lịch → iPhone đứng ~20 giây).
+const livingSource = read('src/modules/living-room.js');
+assert.doesNotMatch(livingSource, /while \(span\.scrollWidth > span\.clientWidth/);
+assert.match(livingSource, /const fitFontSizes = spans =>/);
+console.log('PASS calendar text fitting does not force layout per step');
