@@ -3,7 +3,7 @@
 import { escapeHtml } from './access-policy.js';
 import { icon } from '../components/icons.js';
 import { CHOICE_LETTERS } from './anki-cards.js';
-import { cardImage, choiceOrder, shuffled } from './practice-questions.js';
+import { cardImage, choiceOrder, quizItems, shuffled } from './practice-questions.js';
 import { loadPracticeQuestions } from './practice-store.js';
 
 // Mỗi câu 8 giây (anh dặn 2026-12-06). Chọn đúng: hiện xanh 1,5 giây; chọn sai hoặc hết giờ: hiện đỏ + đáp án đúng 2 giây; rồi tự qua câu.
@@ -135,7 +135,7 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
       try {
         const list = await loadPracticeQuestions(topic, { fresh });
         if (mine !== ticket) return;
-        questions = list;
+        questions = quizItems(list, topic);
         idle();
       } catch (error) {
         if (mine === ticket) box.innerHTML = `<p class="practice-level-title">Chưa tải được câu hỏi: ${escapeHtml(error?.message || 'lỗi không rõ')}</p>`;

@@ -58,3 +58,11 @@ assert.equal(pastedFile({ files: [], items: [{ kind: 'file', getAsFile: () => pd
 assert.deepEqual(pastedFile({ files: [], items: [], getData: () => 'Netter Anatomy-5.pdf' }), { name: 'Netter Anatomy-5.pdf' });
 assert.equal(pastedFile({ files: [], items: [], getData: () => 'Le Fort I: gãy ngang' }), null);
 console.log('PASS practice paste');
+
+// Giải phẫu: chỉ trắc nghiệm kèm ảnh; mục khác chỉ cần là trắc nghiệm.
+import { quizItems } from '../src/modules/practice-questions.js';
+const mcqImg = { card: { type: 'mcq', image: 'img_abcdef1' } }, mcqText = { card: { type: 'mcq', image: '' } }, flip = { card: { type: 'flip', frontImage: 'img_abcdef1' } };
+assert.deepEqual(quizItems([mcqImg, mcqText, flip], 'bone'), [mcqImg]);
+assert.deepEqual(quizItems([mcqImg, mcqText, flip], 'anatomy'), [mcqImg]);
+assert.deepEqual(quizItems([mcqImg, mcqText, flip], 'phys-blood'), [mcqImg, mcqText]);
+console.log('PASS practice quiz filter');

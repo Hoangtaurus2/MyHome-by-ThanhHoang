@@ -16,6 +16,8 @@ export const TOPIC_CHILDREN = {
   physiology: ['phys-blood', 'phys-organs', 'phys-regulation', 'phys-neuromuscle']
 };
 export const isPracticeTopic = topic => Object.hasOwn(PRACTICE_TOPICS, topic);
+// Giải phẫu (mục cha và Xương, Khớp, Cơ, Thần kinh): chỉ câu trắc nghiệm kèm ảnh (anh dặn 2026-12-06).
+export const isAnatomyTopic = topic => topic === 'anatomy' || TOPIC_CHILDREN.anatomy.includes(topic);
 export const topicKeys = topic => (isPracticeTopic(topic) ? [topic, ...(TOPIC_CHILDREN[topic] || [])] : []);
 // Tên đầy đủ để Claude biết môn: "Giải phẫu – Xương".
 export const topicFullLabel = topic => {
@@ -102,6 +104,9 @@ export function parsePracticeQuestions(text) {
 // Gắn mã ảnh (ankiImages) vào câu: trắc nghiệm ở câu hỏi, thẻ lật ở mặt trước.
 export const withImage = (card, imageId) => (card.type === 'mcq' ? { ...card, image: imageId } : { ...card, frontImage: imageId });
 export const cardImage = card => (card?.type === 'mcq' ? card.image : card?.frontImage) || '';
+
+// Câu đưa vào làm bài: chỉ trắc nghiệm; Giải phẫu thì thêm điều kiện phải có ảnh.
+export const quizItems = (list, topic) => list.filter(item => item.card?.type === 'mcq' && (!isAnatomyTopic(topic) || cardImage(item.card)));
 
 export function shuffled(list, random = Math.random) {
   const out = [...list];

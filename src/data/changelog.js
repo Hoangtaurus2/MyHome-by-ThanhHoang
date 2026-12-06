@@ -6,12 +6,13 @@ export const CHANGELOG = [
     version: '0.6.45',
     date: '2026-12-06',
     title: 'Phòng tập: chọn bài trước, ảnh cạnh câu hỏi',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Vào Phòng tập chỉ hiện 4 khối bài tập; chọn bài thì các khối ẩn đi để chỗ cho câu hỏi, bấm "‹ Chọn bài" để quay lại (Tính nhẩm: bấm Tạm dừng mới hiện nút này).',
         'Giải phẫu, Sinh lý…: bấm Sẵn sàng thì đếm ngược 5 giây như Tính nhẩm.',
-        'Câu có ảnh: trên máy tính ảnh bên trái, câu hỏi bên phải; trên điện thoại ảnh trên, câu hỏi dưới.'
+        'Câu có ảnh: trên máy tính ảnh bên trái, câu hỏi bên phải; trên điện thoại ảnh trên, câu hỏi dưới.',
+        'Giải phẫu chỉ có câu trắc nghiệm kèm ảnh: làm bài chỉ ra câu trắc nghiệm có ảnh; tạo câu hỏi ở Giải phẫu phải có ảnh và câu nào cũng gắn ảnh. Các mục khác chỉ ra câu trắc nghiệm.'
       ],
       fixed: ['Tính nhẩm: 3 chấm về lại góc phải khi chưa bắt đầu (trước bị kéo vào giữa).']
     }

@@ -4,7 +4,7 @@ import { escapeHtml } from './access-policy.js';
 import { askConfirm } from './ask-confirm.js';
 import { compressImage } from './anki-image.js';
 import { CHOICE_LETTERS, normalizeCard, validateCard } from './anki-cards.js';
-import { ACCEPT_FILES, PRACTICE_TOPICS, cardImage, fileExtension, fileKind, parsePracticeQuestions, pastedFile, practicePrompt, withImage } from './practice-questions.js';
+import { ACCEPT_FILES, PRACTICE_TOPICS, cardImage, fileExtension, fileKind, isAnatomyTopic, parsePracticeQuestions, pastedFile, practicePrompt, withImage } from './practice-questions.js';
 import { DEFAULT_MODEL, MODELS } from './lesson-builder.js';
 import { deletePracticeQuestion, loadPracticeQuestions, savePracticeQuestion } from './practice-store.js';
 import { isTauriApp, practiceClaude, practiceImage } from './tauri-app.js';
@@ -176,12 +176,15 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
     const question = $('question').value.trim();
     const answer = $('answer').value.trim();
     if (!question && !state.image) { setError('Thả ảnh hoặc dán chữ vào ô Câu hỏi.'); return; }
+    if (isAnatomyTopic(state.topic) && !state.image) { setError('Giải phẫu chỉ có câu kèm ảnh: thả ảnh vào ô Câu hỏi.'); return; }
     if (!answer) { setError('Dán câu trả lời vào ô Đáp án.'); return; }
     const button = event.currentTarget;
     button.disabled = true; button.textContent = 'Đang tạo…'; setError('');
     try {
       const prompt = practicePrompt({ topic: state.topic, question, answer, hasImage: Boolean(state.image) });
       state.items = parsePracticeQuestions(await practiceClaude(prompt, state.image ? [state.image.dataUrl] : [], $('model').value));
+      // Giải phẫu: câu nào cũng kèm ảnh.
+      if (isAnatomyTopic(state.topic)) state.items = state.items.map(item => ({ ...item, withImage: true }));
       paintItems();
     } catch (error) { setError(error?.message || 'Claude chưa tạo được câu hỏi.'); }
     button.disabled = false; button.textContent = 'Tạo câu hỏi';
