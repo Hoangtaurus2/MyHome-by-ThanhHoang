@@ -39,9 +39,11 @@ export function renderPracticeRoom() {
   return `<section class="page practice-room" aria-labelledby="practice-title">
     <h1 id="practice-title" class="sr-only">Phòng tập</h1>
     <div class="panel practice-card">
+      <!-- Anh dặn 2026-12-06: vào Phòng tập chỉ hiện 4 khối bài tập; chọn bài thì ẩn khối chọn để chỗ cho câu hỏi, nút "Chọn bài" để quay lại. -->
       <div class="practice-head">
-        ${modeTabs(mode)}
+        ${modeTabs('')}
       </div>
+      <button type="button" class="text-btn practice-back" data-practice-back hidden>‹ Chọn bài</button>
       <div class="practice-anatomy" data-practice-anatomy hidden>
         <div class="practice-topic-head">
           <h2 class="practice-level" data-practice-anatomy-title>Giải phẫu</h2>
@@ -50,7 +52,7 @@ export function renderPracticeRoom() {
         </div>
         <div class="practice-quiz" data-practice-quiz></div>
       </div>
-      <div class="practice-game" data-practice-game>
+      <div class="practice-game" data-practice-game hidden>
       <div class="practice-top">
         <div>
           <h2 class="practice-level"><span data-practice-level>Lv ${level}</span><small>/ ${MAX_LEVEL}</small></h2>
@@ -161,21 +163,21 @@ export function mountPracticeRoom(root, account) {
     els.stopButton.setAttribute('aria-label', paused ? 'Chơi tiếp' : 'Tạm dừng');
     els.stopButton.title = paused ? 'Chơi tiếp (Esc)' : 'Tạm dừng (Esc)';
   };
-  // Tạm dừng: đóng băng đồng hồ; lúc dừng hiện lại khối chọn bài (bấm mục khác là thôi lượt này).
+  // Tạm dừng: đóng băng đồng hồ; lúc dừng hiện nút "Chọn bài" (bấm là thôi lượt này, về 4 khối bài tập).
   const pauseGame = () => {
     if (!running || paused) return;
     paused = true;
     clearTimeout(timer); clearTimeout(pause); clearInterval(countdown);
     remaining = Math.max(0, deadline - Date.now());
     stopClock();
-    root.querySelector('.practice-head').hidden = false;
+    $('back').hidden = false;
     if (phase !== 'gap') { els.feedback.textContent = 'Tạm dừng'; els.feedback.className = 'practice-feedback'; }
     setPauseButton();
   };
   const resumeGame = () => {
     if (!running || !paused) return;
     paused = false;
-    root.querySelector('.practice-head').hidden = true;
+    $('back').hidden = true;
     setPauseButton();
     els.input.focus();
     if (phase === 'question') {
@@ -197,7 +199,6 @@ export function mountPracticeRoom(root, account) {
     els.question.hidden = true;
     els.ready.hidden = false;
     // Dừng hẳn (đổi mục, rời trang): về Sẵn sàng.
-    root.querySelector('.practice-head').hidden = false;
     els.stopButton.hidden = true;
     els.feedback.textContent = '';
     progress = { ...progress, right: 0, wrong: 0 };
@@ -210,7 +211,7 @@ export function mountPracticeRoom(root, account) {
     paintLevel();
     els.ready.hidden = true;
     els.hint.hidden = true; els.clock.textContent = '';
-    root.querySelector('.practice-head').hidden = true; // đang chơi thì ẩn khối chọn bài (anh dặn)
+    $('back').hidden = true; // đang chơi thì ẩn nút Chọn bài (bấm Tạm dừng mới hiện)
     els.stopButton.hidden = false;
     els.question.hidden = false;
     els.form.hidden = false;
@@ -231,10 +232,17 @@ export function mountPracticeRoom(root, account) {
 
   els.ready.addEventListener('click', start);
   els.stopButton.addEventListener('click', () => (paused ? resumeGame() : pauseGame()));
-  // Đổi mục: dừng lượt đang chơi, lấy cấp đã nhớ của mục đó.
-  root.querySelectorAll('[data-practice-mode]').forEach(button => button.addEventListener('click', () => {
-    if (button.dataset.practiceMode === mode) return;
+  // Chọn bài: ẩn 4 khối bài tập, hiện màn chơi của bài đó (về Sẵn sàng).
+  const head = root.querySelector('.practice-head');
+  $('back').addEventListener('click', () => {
     stop();
+    quiz.show('');
+    $('game').hidden = true; $('anatomy').hidden = true;
+    $('back').hidden = true; head.hidden = false;
+  });
+  root.querySelectorAll('[data-practice-mode]').forEach(button => button.addEventListener('click', () => {
+    stop();
+    head.hidden = true; $('back').hidden = false;
     mode = button.dataset.practiceMode;
     $('game').hidden = isTopic(mode);
     $('anatomy').hidden = !isTopic(mode);

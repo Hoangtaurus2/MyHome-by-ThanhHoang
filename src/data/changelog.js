@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.45',
+    date: '2026-12-06',
+    title: 'Phòng tập: chọn bài trước, ảnh cạnh câu hỏi',
+    status: 'local',
+    changes: {
+      improved: [
+        'Vào Phòng tập chỉ hiện 4 khối bài tập; chọn bài thì các khối ẩn đi để chỗ cho câu hỏi, bấm "‹ Chọn bài" để quay lại (Tính nhẩm: bấm Tạm dừng mới hiện nút này).',
+        'Giải phẫu, Sinh lý…: bấm Sẵn sàng thì đếm ngược 5 giây như Tính nhẩm.',
+        'Câu có ảnh: trên máy tính ảnh bên trái, câu hỏi bên phải; trên điện thoại ảnh trên, câu hỏi dưới.'
+      ],
+      fixed: ['Tính nhẩm: 3 chấm về lại góc phải khi chưa bắt đầu (trước bị kéo vào giữa).']
+    }
+  },
+  {
     version: '0.6.44',
     date: '2026-12-06',
     title: 'Phòng tập: đồng hồ đếm ngược, bộ đếm câu lên hàng trên',

@@ -21,7 +21,7 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
 
   const score = () => `<span class="practice-fraction" aria-label="Đúng ${run.right}, sai ${run.wrong}"><b>${run.at + 1}/${run.list.length}</b><span><i class="is-right">${icon('check', 14)}${run.right}</i><i class="is-wrong">${icon('times', 14)}${run.wrong}</i></span></span>`;
   const setScore = html => { if (scoreBox) scoreBox.innerHTML = html; };
-  let clockTimer = 0, timeout = 0, deadline = 0, moveOn = 0;
+  let clockTimer = 0, timeout = 0, deadline = 0, moveOn = 0, countdown = 0;
   const paintClock = () => {
     if (!clockBox) return;
     const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
@@ -31,7 +31,7 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
   const stopClock = () => { clearInterval(clockTimer); clearTimeout(timeout); };
   // Hiện kết quả một lúc rồi tự qua câu sau.
   const nextAfter = ok => { clearTimeout(moveOn); moveOn = setTimeout(advance, ok ? RIGHT_PAUSE : WRONG_PAUSE); };
-  const clearClock = () => { stopClock(); clearTimeout(moveOn); if (clockBox) clockBox.textContent = ''; };
+  const clearClock = () => { stopClock(); clearTimeout(moveOn); clearInterval(countdown); if (clockBox) clockBox.textContent = ''; };
   const startClock = () => {
     stopClock();
     deadline = Date.now() + QUIZ_SECONDS * 1000;
@@ -77,7 +77,10 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
       body = `<p class="practice-quiz-question">${lines(card.front)}</p>${after}`;
     }
     setScore(score());
-    box.innerHTML = `${image ? '<div class="practice-quiz-image" data-quiz-image></div>' : ''}${body}`;
+    // Có ảnh: máy tính ảnh bên trái, câu hỏi bên phải; điện thoại ảnh trên, câu hỏi dưới (CSS theo bề rộng màn hình).
+    box.innerHTML = image
+      ? `<div class="practice-quiz-layout"><div class="practice-quiz-image" data-quiz-image></div><div class="practice-quiz-main">${body}</div></div>`
+      : `<div class="practice-quiz-main">${body}</div>`;
     loadImage(image, ticket);
     box.querySelectorAll('[data-quiz-choice]').forEach(button => button.addEventListener('click', () => {
       stopClock();
@@ -107,9 +110,18 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
     advance();
   }
   function advance() { if (run.at + 1 < run.list.length) setQuestion(run.at + 1); else finishView(); }
+  // Bấm Sẵn sàng: đếm ngược 5 giây như Tính nhẩm rồi mới ra câu đầu.
   function start() {
+    clearClock();
     run = { list: shuffled(questions), at: 0, right: 0, wrong: 0 };
-    setQuestion(0);
+    let left = 5;
+    box.innerHTML = `<p class="practice-question">${left}</p>`;
+    countdown = setInterval(() => {
+      left -= 1;
+      if (left > 0) { box.querySelector('.practice-question').textContent = String(left); return; }
+      clearInterval(countdown);
+      setQuestion(0);
+    }, 1000);
   }
 
   return {

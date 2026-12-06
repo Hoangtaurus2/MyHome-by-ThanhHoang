@@ -1956,7 +1956,7 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 
 /* 0.6.44 Phòng tập: hàng trên cùng = Lv (trái) · bộ đếm câu (giữa) · 3 chấm + đồng hồ đếm ngược (phải). */
 .practice-score { justify-self: center; padding-top: 4px; }
-.practice-score:empty { display: none; }
+.practice-score:empty { visibility: hidden; } /* giữ ô giữa của lưới, 3 chấm không bị kéo vào giữa */
 .practice-side { justify-self: end; display: grid; justify-items: end; gap: 10px; }
 .practice-side .practice-streak { padding-top: 6px; }
 .practice-clock { min-width: 2ch; color: var(--ink); font-family: var(--serif); font-size: 30px; font-weight: 700; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; }
@@ -1967,3 +1967,14 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-hint { color: var(--muted); font-size: 13px; }
 .practice-hint[hidden] { display: none; }
 .practice-foot .practice-stop { margin-left: auto; }
+
+/* 0.6.45: nút Chọn bài; câu có ảnh: máy tính trái ảnh – phải câu hỏi, điện thoại trên – dưới. */
+.practice-back { justify-self: start; padding: 0; font-size: 13px; }
+.practice-back[hidden] { display: none; }
+.practice-quiz-main { display: grid; gap: 14px; align-content: start; }
+.practice-quiz-layout { display: grid; gap: 18px; }
+@media (min-width: 761px) {
+  .practice-quiz-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 24px; }
+  .practice-quiz-layout .practice-quiz-image img { max-height: 70vh; }
+}
+.practice-room:has(.practice-anatomy:not([hidden])) { max-width: 1120px; } /* Giải phẫu: rộng hơn để ảnh và câu hỏi nằm cạnh nhau */
