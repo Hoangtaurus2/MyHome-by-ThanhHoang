@@ -10,7 +10,7 @@ export const CHANGELOG = [
     changes: {
       improved: [
         'Tính nhẩm: bỏ thanh ngang hết giờ, thay bằng đồng hồ đếm ngược (số giây) dưới 3 chấm, còn 3 giây thì đổi màu. Bộ đếm câu đúng/sai lên giữa hàng Lv; câu hỏi cách xa dòng thông tin hơn.',
-        'Giải phẫu, Sinh lý…: bộ đếm câu lên giữa hàng tên mục, câu hỏi cách xa dòng trên hơn.'
+        'Giải phẫu, Sinh lý…: bộ đếm câu lên giữa hàng tên mục, câu hỏi cách xa dòng trên hơn; thêm đồng hồ đếm ngược 20 giây mỗi câu, hết giờ tính sai và hiện đáp án đúng.'
       ]
     }
   },

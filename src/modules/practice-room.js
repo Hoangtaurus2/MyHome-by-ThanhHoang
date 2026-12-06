@@ -46,7 +46,7 @@ export function renderPracticeRoom() {
         <div class="practice-topic-head">
           <h2 class="practice-level" data-practice-anatomy-title>Giải phẫu</h2>
           <div class="practice-score" data-practice-topic-score></div>
-          <div class="practice-side">${currentEffectiveRole() === 'admin' ? `<button type="button" class="icon-btn" data-practice-settings aria-label="Cài đặt Phòng tập" title="Cài đặt: tạo câu hỏi">${icon('settings', 18)}</button>` : ''}</div>
+          <div class="practice-side">${currentEffectiveRole() === 'admin' ? `<button type="button" class="icon-btn" data-practice-settings aria-label="Cài đặt Phòng tập" title="Cài đặt: tạo câu hỏi">${icon('settings', 18)}</button>` : ''}<span class="practice-clock" data-practice-topic-clock aria-label="Số giây còn lại"></span></div>
         </div>
         <div class="practice-quiz" data-practice-quiz></div>
       </div>
@@ -223,7 +223,7 @@ export function mountPracticeRoom(root, account) {
   };
 
   // Giải phẫu, Sinh lý…: câu hỏi Admin tạo (practice-quiz.js); Admin bấm bánh răng để tạo thêm.
-  const quiz = mountTopicQuiz($('quiz'), $('topic-score'));
+  const quiz = mountTopicQuiz($('quiz'), $('topic-score'), $('topic-clock'));
   $('settings')?.addEventListener('click', async () => {
     const { openPracticeAdmin } = await import('./practice-admin.js');
     openPracticeAdmin({ topic: mode, uid: account?.uid || '', onSaved: () => quiz.show(mode, { fresh: true }) });

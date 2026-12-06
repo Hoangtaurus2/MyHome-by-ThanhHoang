@@ -6,10 +6,12 @@ import { CHOICE_LETTERS } from './anki-cards.js';
 import { cardImage, choiceOrder, shuffled } from './practice-questions.js';
 import { loadPracticeQuestions } from './practice-store.js';
 
+// Mỗi câu 20 giây (anh dặn 2026-12-06 thêm đồng hồ như Tính nhẩm); hết giờ tính là sai và hiện đáp án.
+export const QUIZ_SECONDS = 20;
 const lines = value => escapeHtml(value).replace(/\n/g, '<br>');
 
-// scoreBox: chỗ bộ đếm câu trên hàng tiêu đề (giữa tên mục và bánh răng), giống hàng Lv của Tính nhẩm.
-export function mountTopicQuiz(box, scoreBox = null) {
+// scoreBox: chỗ bộ đếm câu trên hàng tiêu đề (giữa tên mục và bánh răng), giống hàng Lv của Tính nhẩm; clockBox: đồng hồ đếm ngược bên phải.
+export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
   let topic = '';
   let ticket = 0;
   let questions = [];
@@ -17,14 +19,31 @@ export function mountTopicQuiz(box, scoreBox = null) {
 
   const score = () => `<span class="practice-fraction" aria-label="Đúng ${run.right}, sai ${run.wrong}"><b>${run.at + 1}/${run.list.length}</b><span><i class="is-right">${icon('check', 14)}${run.right}</i><i class="is-wrong">${icon('times', 14)}${run.wrong}</i></span></span>`;
   const setScore = html => { if (scoreBox) scoreBox.innerHTML = html; };
+  let clockTimer = 0, timeout = 0, deadline = 0;
+  const paintClock = () => {
+    if (!clockBox) return;
+    const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    clockBox.textContent = String(left);
+    clockBox.classList.toggle('is-low', left <= 3);
+  };
+  const stopClock = () => { clearInterval(clockTimer); clearTimeout(timeout); };
+  const clearClock = () => { stopClock(); if (clockBox) clockBox.textContent = ''; };
+  const startClock = () => {
+    stopClock();
+    deadline = Date.now() + QUIZ_SECONDS * 1000;
+    paintClock();
+    clockTimer = setInterval(paintClock, 200);
+    timeout = setTimeout(timeUp, QUIZ_SECONDS * 1000);
+  };
   const idle = () => {
-    setScore('');
+    setScore(''); clearClock();
     box.innerHTML = questions.length
       ? `<p class="practice-level-title">${questions.length} câu hỏi</p><button type="button" class="practice-ready" data-quiz-start>Sẵn sàng</button>`
       : '<p class="practice-level-title">Chưa có câu hỏi.</p>';
     box.querySelector('[data-quiz-start]')?.addEventListener('click', start);
   };
   const finishView = () => {
+    clearClock();
     box.innerHTML = `<p class="practice-quiz-done">Xong ${run.list.length} câu · đúng ${run.right}, sai ${run.wrong}</p><button type="button" class="practice-ready" data-quiz-start>Làm lại</button>`;
     box.querySelector('[data-quiz-start]').addEventListener('click', start);
   };
@@ -58,11 +77,12 @@ export function mountTopicQuiz(box, scoreBox = null) {
     box.innerHTML = `${image ? '<div class="practice-quiz-image" data-quiz-image></div>' : ''}${body}`;
     loadImage(image, ticket);
     box.querySelectorAll('[data-quiz-choice]').forEach(button => button.addEventListener('click', () => {
+      stopClock();
       run.answered = Number(button.dataset.quizChoice);
       run[run.answered === card.correct ? 'right' : 'wrong'] += 1;
       paint();
     }));
-    box.querySelector('[data-quiz-flip]')?.addEventListener('click', () => { run.flipped = true; paint(); });
+    box.querySelector('[data-quiz-flip]')?.addEventListener('click', () => { stopClock(); run.flipped = true; paint(); });
     box.querySelectorAll('[data-quiz-grade]').forEach(button => button.addEventListener('click', () => { run[button.dataset.quizGrade === '1' ? 'right' : 'wrong'] += 1; advance(); }));
     box.querySelector('[data-quiz-next]')?.addEventListener('click', advance);
   };
@@ -70,7 +90,18 @@ export function mountTopicQuiz(box, scoreBox = null) {
     run.at = at; run.answered = null; run.flipped = false;
     run.order = run.list[at].card.type === 'mcq' ? choiceOrder(run.list[at].card) : [];
     paint();
+    startClock();
   };
+  // Hết giờ: trắc nghiệm tính sai, hiện đáp án đúng; thẻ lật tự lật và tính "Chưa nhớ".
+  function timeUp() {
+    stopClock(); paintClock();
+    if (!run) return;
+    const { card } = run.list[run.at];
+    if (card.type === 'mcq') { if (run.answered !== null) return; run.answered = -1; run.wrong += 1; paint(); return; }
+    if (run.flipped) return;
+    run.wrong += 1;
+    advance();
+  }
   function advance() { if (run.at + 1 < run.list.length) setQuestion(run.at + 1); else finishView(); }
   function start() {
     run = { list: shuffled(questions), at: 0, right: 0, wrong: 0 };
@@ -82,7 +113,7 @@ export function mountTopicQuiz(box, scoreBox = null) {
       topic = next;
       const mine = ++ticket;
       run = null;
-      setScore('');
+      setScore(''); clearClock();
       if (!topic) { box.innerHTML = ''; return; }
       box.innerHTML = '<p class="practice-level-title">Đang tải câu hỏi…</p>';
       try {
