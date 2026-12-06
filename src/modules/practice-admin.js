@@ -2,13 +2,17 @@
 // cả thẻ lật và trắc nghiệm, anh Bỏ hoặc Lưu từng câu. Tạo câu hỏi chỉ chạy trên app Mac (gọi Claude trên máy).
 import { escapeHtml } from './access-policy.js';
 import { askConfirm } from './ask-confirm.js';
-import { compressImage, clipboardImageFile } from './anki-image.js';
+import { compressImage } from './anki-image.js';
 import { CHOICE_LETTERS } from './anki-cards.js';
-import { ACCEPT_FILES, PRACTICE_TOPICS, cardImage, fileExtension, fileKind, parsePracticeQuestions, practicePrompt, withImage } from './practice-questions.js';
+import { ACCEPT_FILES, PRACTICE_TOPICS, cardImage, fileExtension, fileKind, parsePracticeQuestions, pastedFile, practicePrompt, withImage } from './practice-questions.js';
+import { DEFAULT_MODEL, MODELS } from './lesson-builder.js';
 import { deletePracticeQuestion, loadPracticeQuestions, savePracticeQuestion } from './practice-store.js';
 import { isTauriApp, practiceClaude, practiceImage } from './tauri-app.js';
 
-const MODEL = 'claude-sonnet-5-5';
+// Model Claude: anh chọn ở cạnh nút Tạo câu hỏi, máy nhớ lần chọn gần nhất.
+const MODEL_KEY = 'myhome-practice-model';
+const readModel = () => { try { const saved = localStorage.getItem(MODEL_KEY); return MODELS.some(model => model.id === saved) ? saved : DEFAULT_MODEL; } catch { return DEFAULT_MODEL; } };
+const writeModel = id => { try { localStorage.setItem(MODEL_KEY, id); } catch { /* bỏ qua */ } };
 
 const readBase64 = file => new Promise((resolve, reject) => {
   const reader = new FileReader();
@@ -54,7 +58,7 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
       </div>
       <label class="practice-admin-field">Đáp án<textarea rows="4" data-practice-admin-answer placeholder="Dán câu trả lời"></textarea></label>
       <p class="admin-dialog-error" data-practice-admin-error role="status"></p>
-      <footer class="practice-admin-actions"><button type="button" class="primary-btn" data-practice-admin-generate${inApp ? '' : ' disabled title="Tạo câu hỏi chỉ chạy trên app Mac"'}>Tạo câu hỏi</button></footer>
+      <footer class="practice-admin-actions"><select class="practice-admin-model" data-practice-admin-model aria-label="Model Claude" title="Model Claude tạo câu hỏi">${MODELS.map(model => `<option value="${model.id}"${model.id === readModel() ? ' selected' : ''}>${escapeHtml(model.label)} · ${escapeHtml(model.power)}</option>`).join('')}</select><button type="button" class="primary-btn" data-practice-admin-generate${inApp ? '' : ' disabled title="Tạo câu hỏi chỉ chạy trên app Mac"'}>Tạo câu hỏi</button></footer>
       ${inApp ? '' : '<p class="admin-dialog-note">Tạo câu hỏi chỉ chạy trên app Mac (app gọi Claude ngay trên máy).</p>'}
       <div data-practice-admin-items></div>
       <details class="practice-admin-saved" data-practice-admin-saved><summary>Câu đã lưu</summary><div data-practice-admin-saved-list></div></details>
@@ -136,7 +140,7 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
     button.disabled = true; button.textContent = 'Đang tạo…'; setError('');
     try {
       const prompt = practicePrompt({ topic: state.topic, question, answer, hasImage: Boolean(state.image) });
-      state.items = parsePracticeQuestions(await practiceClaude(prompt, state.image ? [state.image.dataUrl] : [], MODEL));
+      state.items = parsePracticeQuestions(await practiceClaude(prompt, state.image ? [state.image.dataUrl] : [], $('model').value));
       paintItems();
     } catch (error) { setError(error?.message || 'Claude chưa tạo được câu hỏi.'); }
     button.disabled = false; button.textContent = 'Tạo câu hỏi';
@@ -146,7 +150,15 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
   drop.addEventListener('dragover', event => { event.preventDefault(); drop.classList.add('is-over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
   drop.addEventListener('drop', event => { event.preventDefault(); drop.classList.remove('is-over'); takeFile(event.dataTransfer?.files?.[0]); });
-  $('question').addEventListener('paste', event => { const file = clipboardImageFile(event.clipboardData); if (file) { event.preventDefault(); takeFile(file); } });
+  // Dán ảnh chụp màn hình hoặc file chép từ Finder (ảnh, PDF…) thì lấy file, không dán tên file thành chữ.
+  $('question').addEventListener('paste', event => {
+    const found = pastedFile(event.clipboardData);
+    if (!found) return;
+    event.preventDefault();
+    if (found.file) takeFile(found.file);
+    else setError(`Máy chỉ dán được tên file "${found.name}". Anh kéo thả file vào khung Câu hỏi hoặc bấm Chọn file…`);
+  });
+  $('model').addEventListener('change', event => writeModel(event.target.value));
   $('file').addEventListener('change', event => { takeFile(event.target.files?.[0]); event.target.value = ''; });
   $('topic').addEventListener('change', event => { state.topic = event.target.value; paintSaved(); });
   root.querySelectorAll('[data-practice-admin-close]').forEach(button => button.addEventListener('click', close));

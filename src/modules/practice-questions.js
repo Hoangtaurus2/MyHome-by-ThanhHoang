@@ -34,6 +34,17 @@ export function fileKind(name, type = '') {
   if (/^image\/(jpeg|png|gif|svg\+xml|webp)$/.test(type)) return 'browser'; // ảnh dán từ bộ nhớ tạm không có tên file
   return '';
 }
+// Dán (⌘V) file chép từ Finder: lấy file ảnh/PDF trong bộ nhớ tạm. Chỉ có tên file (không có file) thì trả về
+// { name } để báo anh kéo thả hoặc bấm Chọn file.
+export function pastedFile(data) {
+  if (!data) return null;
+  const files = [...(data.files || [])];
+  for (const item of [...(data.items || [])]) if (item.kind === 'file') { const found = item.getAsFile?.(); if (found) files.push(found); }
+  const file = files.find(item => fileKind(item.name, item.type));
+  if (file) return { file };
+  const text = String(data.getData?.('text/plain') || '').trim();
+  return !text.includes('\n') && fileKind(text) ? { name: text } : null;
+}
 export const ACCEPT_FILES = [...BROWSER_IMAGES, ...CONVERT_IMAGES].map(ext => `.${ext}`).join(',');
 
 export const PRACTICE_FORMAT = `Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:

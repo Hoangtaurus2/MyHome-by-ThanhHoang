@@ -46,3 +46,12 @@ const room = readFileSync(new URL('../src/modules/practice-room.js', import.meta
 assert.ok(room.includes("currentEffectiveRole() === 'admin'") && room.includes('data-practice-settings'));
 assert.ok(!room.includes('Đang phát triển.'));
 console.log('PASS practice questions');
+
+// Dán từ Finder: lấy file PDF/ảnh; chỉ có tên file thì trả tên để báo kéo thả.
+import { pastedFile } from '../src/modules/practice-questions.js';
+const pdf = { name: 'Netter-5.pdf', type: 'application/pdf' };
+assert.equal(pastedFile({ files: [pdf], items: [], getData: () => 'Netter-5.pdf' }).file, pdf);
+assert.equal(pastedFile({ files: [], items: [{ kind: 'file', getAsFile: () => pdf }], getData: () => '' }).file, pdf);
+assert.deepEqual(pastedFile({ files: [], items: [], getData: () => 'Netter Anatomy-5.pdf' }), { name: 'Netter Anatomy-5.pdf' });
+assert.equal(pastedFile({ files: [], items: [], getData: () => 'Le Fort I: gãy ngang' }), null);
+console.log('PASS practice paste');

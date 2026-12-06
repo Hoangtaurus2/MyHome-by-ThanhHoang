@@ -1938,3 +1938,4 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-admin-saved { margin-top: 18px; }
 .practice-admin-saved summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 650; margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) { .practice-choice { transition: none; } }
+.practice-admin-model { min-height: 40px; padding: 0 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); color: var(--ink); font: inherit; font-size: 13px; }
