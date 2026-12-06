@@ -2022,3 +2022,16 @@ body.practice-zoomed .app-header { display: none; }
 }
 .practice-room.is-zoomed .practice-game:not([hidden]) { display: flex; flex-direction: column; gap: 18px; flex: 1; }
 .practice-room.is-zoomed .practice-foot { margin-top: auto; }
+
+/* 0.6.47: sửa câu đã lưu (mục, ảnh, chữ, đáp án đúng) và ô sửa prompt tạo câu hỏi. */
+.practice-admin-item.is-editing { border-color: var(--terracotta); }
+.practice-admin-item-btns .icon-btn { width: 32px; height: 32px; }
+.practice-admin-edit-image { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; padding: 6px; border: 1px dashed transparent; border-radius: 12px; }
+.practice-admin-edit-image.is-over { border-color: var(--terracotta); background: var(--paper-2); }
+.practice-admin-edit-image-box img { display: block; max-width: 220px; max-height: 160px; border-radius: 10px; }
+.practice-admin-edit-image-btns { display: grid; gap: 6px; justify-items: start; font-size: 12px; }
+.practice-admin-edit-image-btns .text-btn { font-size: 12px; }
+.practice-admin-prompt { margin-top: 4px; }
+.practice-admin-prompt summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 650; margin-bottom: 8px; }
+.admin-dialog .practice-admin-prompt textarea { width: 100%; min-height: 320px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); color: var(--ink); font: 13px/1.5 var(--mono, ui-monospace, Menlo, monospace); resize: vertical; }
+.practice-admin-prompt .text-btn { font-size: 12px; }

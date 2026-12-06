@@ -14,6 +14,7 @@ export const icon = (name, size = 20) => {
     chevron: '<path d="m9 18 6-6-6-6"/>',
     wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    pencil: '<path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/><path d="m15 5 4 4"/>',
     minus: '<path d="M5 12h14"/>',
     // Giải phẫu chức năng: cùng một hình người, vùng đang chọn nét đậm, phần còn lại mờ.
     head: '<g opacity=".4"><path d="M8 8.8h8l-.9 7H8.9z"/><path d="m8 9.2-3.4 5-.6 3.8"/><path d="m16 9.2 3.4 5 .6 3.8"/><path d="m9.6 16-.8 6.2"/><path d="m14.4 16 .8 6.2"/></g><g stroke-width="2.2"><circle cx="12" cy="4.4" r="2.9"/><path d="M12 7.3v1.5"/></g>',

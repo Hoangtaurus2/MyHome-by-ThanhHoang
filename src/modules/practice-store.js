@@ -1,6 +1,6 @@
 // Câu hỏi Phòng tập trên Firestore: practiceQuestions/{id} = { topic, card, createdBy, createdAt }.
 // Ảnh nằm ở ankiImages như ảnh thẻ Anki (nén ~200 KB), câu chỉ giữ mã ảnh.
-import { collection, deleteDoc, doc, getDocs, query, serverTimestamp, setDoc, where } from './firestore-metered.js';
+import { collection, deleteDoc, doc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from './firestore-metered.js';
 import { db } from '../firebase.js';
 import { newId, normalizeCard } from './anki-cards.js';
 import { topicKeys } from './practice-questions.js';
@@ -22,6 +22,12 @@ export async function savePracticeQuestion(topic, card, uid = '') {
   await setDoc(doc(db, 'practiceQuestions', id), { topic, card: normalizeCard(card), createdBy: uid, createdAt: serverTimestamp() });
   cache.clear();
   return id;
+}
+
+// Sửa câu đã lưu (anh dặn 2026-12-06): nội dung, đáp án đúng, ảnh, mục.
+export async function updatePracticeQuestion(id, topic, card) {
+  await updateDoc(doc(db, 'practiceQuestions', id), { topic, card: normalizeCard(card) });
+  cache.clear();
 }
 
 export async function deletePracticeQuestion(id) {

@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.47',
+    date: '2026-12-06',
+    title: 'Phòng tập: sửa câu đã lưu, sửa prompt tạo câu hỏi',
+    status: 'local',
+    changes: {
+      added: [
+        'Cài đặt Phòng tập: câu đã lưu có nút bút chì để sửa nội dung, đáp án đúng (bấm chữ cái A–D), đổi / bỏ ảnh và đổi mục (lỡ lưu nhầm Xương thì chuyển sang Cơ…).',
+        'Ô "Prompt tạo câu hỏi" để sửa thẳng lời dặn gửi Claude; máy nhớ bản anh sửa, có nút Khôi phục mặc định.'
+      ],
+      removed: ['Bỏ phần giải thích: câu đã lưu không hiện, câu tạo mới không có giải thích.']
+    }
+  },
+  {
     version: '0.6.46',
     date: '2026-12-06',
     title: 'Phòng tập: vừa một màn hình điện thoại, ảnh nét hơn',

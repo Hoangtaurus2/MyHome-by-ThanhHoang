@@ -49,10 +49,32 @@ export function pastedFile(data) {
 }
 export const ACCEPT_FILES = [...BROWSER_IMAGES, ...CONVERT_IMAGES].map(ext => `.${ext}`).join(',');
 
+// Không có phần giải thích (anh bỏ 2026-12-06).
 export const PRACTICE_FORMAT = `Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
-{"cards":[{"type":"mcq","question":"…","choices":["…","…","…","…"],"correct":0,"explanation":"…","image":false}]}`;
+{"cards":[{"type":"mcq","question":"…","choices":["…","…","…","…"],"correct":0,"image":false}]}`;
 
-export function practicePrompt({ topic = '', question = '', answer = '', hasImage = false }) {
+// Prompt mẫu anh sửa được trong Cài đặt Phòng tập (anh dặn 2026-12-06). Các chỗ {…} máy tự điền:
+// {mon} tên môn, {cau_hoi} phần Câu hỏi (ảnh hoặc chữ), {dap_an} phần Đáp án, {quy_tac_anh} luật riêng khi có / không có ảnh.
+// Phần định dạng JSON (PRACTICE_FORMAT) luôn thêm ở cuối để máy đọc được kết quả.
+export const PROMPT_PLACEHOLDERS = ['{mon}', '{cau_hoi}', '{dap_an}', '{quy_tac_anh}'];
+export const DEFAULT_PROMPT = `Soạn câu hỏi ôn tập môn {mon} cho sinh viên.
+
+{cau_hoi}
+
+Phần "Đáp án" (kiến thức chuẩn):
+<dap-an>
+{dap_an}
+</dap-an>
+
+Yêu cầu:
+- Mọi câu bám đúng nội dung phần Đáp án, không thêm kiến thức ngoài (trừ phương án nhiễu).
+{quy_tac_anh}
+- Chỉ tạo câu trắc nghiệm, số câu đủ bao quát các ý trong Đáp án: mỗi ý ít nhất một câu.
+- Câu hỏi ngắn, tự đứng được, không gợi ý đáp án. Mỗi câu 4 lựa chọn, 1 đáp án đúng; phương án nhiễu là khái niệm cùng nhóm, nghe hợp lý; không dùng kiểu "Chỉ…", "không bao giờ…", "Tất cả đều đúng". Đáp án có từ 3 ý trở lên thì có câu tổ hợp 4 mệnh đề (1)–(4), lựa chọn là các tổ hợp như "(1), (2) và (3)".
+- Không viết giải thích.
+- Không ghi "theo đáp án", "theo ảnh", "theo bài"; không dùng chữ đậm; viết đúng chính tả tiếng Việt.`;
+
+export function practicePrompt({ topic = '', question = '', answer = '', hasImage = false, template = '' }) {
   const asked = String(question || '').trim();
   const label = topicFullLabel(topic);
   const source = hasImage
@@ -62,24 +84,14 @@ export function practicePrompt({ topic = '', question = '', answer = '', hasImag
     ? `- Ảnh cho thấy thứ được nêu trong phần Đáp án. Có câu nhìn ảnh hỏi "đây là gì" (ví dụ "Cấu trúc trong hình là gì?").
 - Câu nào phải nhìn ảnh mới trả lời được thì ghi "image": true; câu tự đứng được không cần ảnh thì "image": false.`
     : `- Phần Câu hỏi cho biết anh muốn hỏi gì; hỏi ý đó từ nhiều góc khác nhau, mỗi câu một cách hỏi. Mọi câu ghi "image": false.`;
-  return `Soạn câu hỏi ôn tập${label ? ` môn ${label}` : ''} cho sinh viên.
-
-${source}
-
-Phần "Đáp án" (kiến thức chuẩn):
-<dap-an>
-${String(answer || '').trim()}
-</dap-an>
-
-Yêu cầu:
-- Mọi câu bám đúng nội dung phần Đáp án, không thêm kiến thức ngoài (trừ phương án nhiễu).
-${imageRules}
-- Chỉ tạo câu trắc nghiệm, số câu đủ bao quát các ý trong Đáp án: mỗi ý ít nhất một câu.
-- Câu hỏi ngắn, tự đứng được, không gợi ý đáp án. Mỗi câu 4 lựa chọn, 1 đáp án đúng; phương án nhiễu là khái niệm cùng nhóm, nghe hợp lý; không dùng kiểu "Chỉ…", "không bao giờ…", "Tất cả đều đúng". Đáp án có từ 3 ý trở lên thì có câu tổ hợp 4 mệnh đề (1)–(4), lựa chọn là các tổ hợp như "(1), (2) và (3)".
-- Giải thích của câu trắc nghiệm: 1–2 câu nói vì sao đáp án đúng.
-- Không ghi "theo đáp án", "theo ảnh", "theo bài"; không dùng chữ đậm; viết đúng chính tả tiếng Việt.
-
-${PRACTICE_FORMAT}`;
+  const values = { '{mon}': label, '{cau_hoi}': source, '{dap_an}': String(answer || '').trim(), '{quy_tac_anh}': imageRules };
+  const base = String(template || '').trim() || DEFAULT_PROMPT;
+  let text = base;
+  for (const [key, value] of Object.entries(values)) text = text.split(key).join(value);
+  // Lỡ xoá chỗ {cau_hoi} / {dap_an} thì vẫn gửi kèm, Claude mới có nội dung để soạn.
+  if (!base.includes('{cau_hoi}')) text += `\n\n${source}`;
+  if (!base.includes('{dap_an}')) text += `\n\nPhần "Đáp án":\n<dap-an>\n${values['{dap_an}']}\n</dap-an>`;
+  return `${text}\n\n${PRACTICE_FORMAT}`;
 }
 
 // Đọc kết quả của Claude → [{ card, withImage }] (câu không hợp lệ thì bỏ).
@@ -92,7 +104,7 @@ export function parsePracticeQuestions(text) {
   const out = [];
   for (const item of items) {
     const card = item?.type === 'mcq'
-      ? normalizeCard({ type: 'mcq', question: plainBold(item.question), choices: (Array.isArray(item.choices) ? item.choices : []).map(plainBold).slice(0, MCQ_CHOICES - 1), correct: Number(item.correct) || 0, explanation: plainBold(item.explanation) })
+      ? normalizeCard({ type: 'mcq', question: plainBold(item.question), choices: (Array.isArray(item.choices) ? item.choices : []).map(plainBold).slice(0, MCQ_CHOICES - 1), correct: Number(item.correct) || 0, explanation: '' })
       : normalizeCard({ type: 'flip', front: plainBold(item?.front), back: plainBold(item?.back) });
     if (card.type !== 'mcq') continue; // chỉ nhận trắc nghiệm (anh dặn 2026-12-06)
     if (!validateCard(card)) out.push({ card, withImage: item?.image === true });

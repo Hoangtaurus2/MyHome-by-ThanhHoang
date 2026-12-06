@@ -73,3 +73,12 @@ assert.deepEqual(fitSize(4000, 3000, SHARP_IMAGE.maxSide), { width: 2000, height
 assert.deepEqual(fitSize(800, 600, SHARP_IMAGE.maxSide), { width: 800, height: 600 });
 assert.ok(Math.ceil(SHARP_IMAGE.max * 4 / 3) + 30 < 1000000);
 console.log('PASS practice sharp image');
+
+// Prompt anh tự sửa (0.6.47): điền {mon} {cau_hoi} {dap_an}; lỡ xoá chỗ đáp án thì vẫn gửi kèm; luôn có định dạng JSON; không xin giải thích.
+import { DEFAULT_PROMPT, PRACTICE_FORMAT } from '../src/modules/practice-questions.js';
+assert.ok(!PRACTICE_FORMAT.includes('explanation') && DEFAULT_PROMPT.includes('Không viết giải thích'));
+const custom = practicePrompt({ topic: 'bone', question: 'Hỏi gì?', answer: 'Xương đòn', template: 'Môn {mon}. {cau_hoi}' });
+assert.ok(custom.startsWith('Môn Giải phẫu – Xương. Phần "Câu hỏi"') && custom.includes('<dap-an>\nXương đòn\n</dap-an>') && custom.endsWith(PRACTICE_FORMAT));
+assert.equal(practicePrompt({ topic: 'bone', answer: 'x', template: '  ' }), practicePrompt({ topic: 'bone', answer: 'x' }));
+assert.equal(parsePracticeQuestions('{"cards":[{"type":"mcq","question":"Q?","choices":["a","b","c","d"],"correct":1,"explanation":"bỏ"}]}')[0].card.explanation, '');
+console.log('PASS practice custom prompt');

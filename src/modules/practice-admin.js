@@ -1,18 +1,24 @@
 // Cài đặt Phòng tập (Admin): thả ảnh / dán chữ vào "Câu hỏi", dán "Đáp án", bấm Tạo câu hỏi → Claude soạn
-// cả thẻ lật và trắc nghiệm, anh Bỏ hoặc Lưu từng câu. Tạo câu hỏi chỉ chạy trên app Mac (gọi Claude trên máy).
+// câu trắc nghiệm, anh Bỏ hoặc Lưu từng câu. Tạo câu hỏi chỉ chạy trên app Mac (gọi Claude trên máy).
+// Câu đã lưu: bấm bút chì để sửa nội dung, đáp án đúng, ảnh, mục. Không có phần giải thích (anh bỏ 2026-12-06).
 import { escapeHtml } from './access-policy.js';
+import { icon } from '../components/icons.js';
 import { askConfirm } from './ask-confirm.js';
 import { SHARP_IMAGE, compressImage } from './anki-image.js';
 import { CHOICE_LETTERS, normalizeCard, validateCard } from './anki-cards.js';
-import { ACCEPT_FILES, PRACTICE_TOPICS, cardImage, fileExtension, fileKind, isAnatomyTopic, parsePracticeQuestions, pastedFile, practicePrompt, withImage } from './practice-questions.js';
+import { ACCEPT_FILES, DEFAULT_PROMPT, PRACTICE_TOPICS, PROMPT_PLACEHOLDERS, cardImage, fileExtension, fileKind, isAnatomyTopic, parsePracticeQuestions, pastedFile, practicePrompt, withImage } from './practice-questions.js';
 import { DEFAULT_MODEL, MODELS } from './lesson-builder.js';
-import { deletePracticeQuestion, loadPracticeQuestions, savePracticeQuestion } from './practice-store.js';
+import { deletePracticeQuestion, loadPracticeQuestions, savePracticeQuestion, updatePracticeQuestion } from './practice-store.js';
 import { isTauriApp, practiceClaude, practiceImage } from './tauri-app.js';
 
 // Model Claude: anh chọn ở cạnh nút Tạo câu hỏi, máy nhớ lần chọn gần nhất.
 const MODEL_KEY = 'myhome-practice-model';
 const readModel = () => { try { const saved = localStorage.getItem(MODEL_KEY); return MODELS.some(model => model.id === saved) ? saved : DEFAULT_MODEL; } catch { return DEFAULT_MODEL; } };
 const writeModel = id => { try { localStorage.setItem(MODEL_KEY, id); } catch { /* bỏ qua */ } };
+// Prompt tạo câu hỏi anh tự sửa (anh dặn 2026-12-06): máy nhớ bản anh sửa; giống bản mẫu thì không lưu.
+const PROMPT_KEY = 'myhome-practice-prompt';
+const readPrompt = () => { try { return localStorage.getItem(PROMPT_KEY) || DEFAULT_PROMPT; } catch { return DEFAULT_PROMPT; } };
+const writePrompt = text => { try { if (!text.trim() || text === DEFAULT_PROMPT) localStorage.removeItem(PROMPT_KEY); else localStorage.setItem(PROMPT_KEY, text); } catch { /* bỏ qua */ } };
 
 const readBase64 = file => new Promise((resolve, reject) => {
   const reader = new FileReader();
@@ -34,7 +40,7 @@ async function toImage(file) {
 const cardView = card => {
   if (card.type === 'mcq') {
     const choices = card.choices.map((choice, at) => (choice ? `<li class="${at === card.correct ? 'is-correct' : ''}">${CHOICE_LETTERS[at]}. ${escapeHtml(choice)}</li>` : '')).join('');
-    return `<p>${escapeHtml(card.question)}</p><ol class="practice-admin-choices">${choices}</ol>${card.explanation ? `<p class="practice-admin-muted">${escapeHtml(card.explanation)}</p>` : ''}`;
+    return `<p>${escapeHtml(card.question)}</p><ol class="practice-admin-choices">${choices}</ol>`;
   }
   return `<p>${escapeHtml(card.front)}</p><p class="practice-admin-back">${escapeHtml(card.back).replace(/\n/g, '<br>')}</p>`;
 };
@@ -44,18 +50,40 @@ const editView = (card, index) => {
   if (card.type === 'mcq') {
     // Giống trắc nghiệm ở Phòng học: mỗi lựa chọn một khung, ô chữ cái A–D; bấm chữ cái để đặt làm đáp án đúng (khung xanh).
     const choices = card.choices.slice(0, 4).map((choice, at) => `<div class="practice-admin-edit-choice${at === card.correct ? ' is-correct' : ''}"><button type="button" class="practice-admin-letter" data-practice-admin-correct="${index}" data-at="${at}" title="Đặt làm đáp án đúng" aria-label="Đặt ${CHOICE_LETTERS[at]} làm đáp án đúng" aria-pressed="${at === card.correct}">${CHOICE_LETTERS[at]}</button>${field(index, `choice:${at}`, choice, `Lựa chọn ${CHOICE_LETTERS[at]}`)}</div>`).join('');
-    return `${field(index, 'question', card.question, 'Câu hỏi', ' is-main')}<div class="practice-admin-edit-choices">${choices}</div>${field(index, 'explanation', card.explanation, 'Giải thích', ' is-muted')}`;
+    return `${field(index, 'question', card.question, 'Câu hỏi', ' is-main')}<div class="practice-admin-edit-choices">${choices}</div>`;
   }
   return `${field(index, 'front', card.front, 'Mặt trước', ' is-main')}${field(index, 'back', card.back, 'Mặt sau', ' is-muted')}`;
 };
 const fitHeight = area => { area.style.height = 'auto'; area.style.height = `${area.scrollHeight + 2}px`; };
+// Gắn sự kiện sửa cho các ô trong box: gõ chữ thì đổi thẻ, bấm chữ cái thì đổi đáp án đúng. cardAt(index) trả về thẻ đang sửa.
+function bindEdit(box, cardAt) {
+  box.querySelectorAll('[data-practice-admin-edit]').forEach(area => {
+    fitHeight(area);
+    area.addEventListener('input', () => {
+      const card = cardAt(area.dataset.practiceAdminEdit);
+      const [name, at] = area.dataset.field.split(':');
+      if (name === 'choice') card.choices[Number(at)] = area.value; else card[name] = area.value;
+      fitHeight(area);
+    });
+  });
+  box.querySelectorAll('[data-practice-admin-correct]').forEach(button => button.addEventListener('click', () => {
+    const at = Number(button.dataset.at);
+    cardAt(button.dataset.practiceAdminCorrect).correct = at;
+    button.closest('.practice-admin-edit-choices').querySelectorAll('.practice-admin-edit-choice').forEach((row, k) => {
+      row.classList.toggle('is-correct', k === at);
+      row.querySelector('button').setAttribute('aria-pressed', String(k === at));
+    });
+  }));
+}
+const topicOptions = current => Object.entries(PRACTICE_TOPICS).map(([key, label]) => `<option value="${key}"${key === current ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('');
 const kindLabel = card => (card.type === 'mcq' ? 'Trắc nghiệm' : 'Thẻ lật');
 
 export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
   document.querySelector('[data-practice-admin-dialog]')?.remove();
   const inApp = isTauriApp();
-  const state = { topic, image: null, imageId: '', items: [], busy: false, saved: [], error: '' };
-  const options = Object.entries(PRACTICE_TOPICS).map(([key, label]) => `<option value="${key}"${key === topic ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('');
+  // editing: câu đã lưu đang sửa { id, topic, card, imageId, newImage (ảnh mới chưa tải lên) }.
+  const state = { topic, image: null, imageId: '', items: [], busy: false, saved: [], error: '', editing: null };
+  const options = topicOptions(topic);
   document.body.insertAdjacentHTML('beforeend', `<div class="admin-dialog-backdrop" data-practice-admin-dialog>
     <section class="admin-dialog practice-admin" role="dialog" aria-modal="true" aria-labelledby="practice-admin-title">
       <header><div><span class="eyebrow ink">Admin</span><h2 id="practice-admin-title">Cài đặt Phòng tập</h2></div><button type="button" data-practice-admin-close aria-label="Đóng">×</button></header>
@@ -70,6 +98,10 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
               <label class="text-btn practice-admin-pick">Chọn file…<input type="file" accept="${ACCEPT_FILES}" data-practice-admin-file hidden></label>
             </div>
           </div>
+          <details class="practice-admin-prompt"><summary>Prompt tạo câu hỏi</summary>
+            <textarea rows="16" spellcheck="false" data-practice-admin-prompt aria-label="Prompt tạo câu hỏi"></textarea>
+            <p class="practice-admin-muted">Máy tự điền ${PROMPT_PLACEHOLDERS.join(', ')}. Phần định dạng kết quả luôn được thêm ở cuối. <button type="button" class="text-btn" data-practice-admin-prompt-reset>Khôi phục mặc định</button></p>
+          </details>
         </div>
         <div class="practice-admin-col">
           <label class="practice-admin-field">Đáp án<textarea rows="6" data-practice-admin-answer placeholder="Dán câu trả lời"></textarea></label>
@@ -107,34 +139,81 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
         <div class="practice-admin-item-head"><span class="lesson-qa-kind is-${item.card.type}">${kindLabel(item.card)}</span>${item.withImage && state.image ? '<span class="practice-admin-muted">kèm ảnh</span>' : ''}
           <span class="practice-admin-item-btns"><button type="button" class="outline-btn" data-practice-admin-drop-item="${index}">Bỏ</button><button type="button" class="primary-btn" data-practice-admin-save="${index}">Lưu</button></span></div>
         ${editView(item.card, index)}</li>`).join('')}</ol>`;
-    box.querySelectorAll('[data-practice-admin-edit]').forEach(area => {
-      fitHeight(area);
-      area.addEventListener('input', () => {
-        const card = state.items[Number(area.dataset.practiceAdminEdit)].card;
-        const [name, at] = area.dataset.field.split(':');
-        if (name === 'choice') card.choices[Number(at)] = area.value; else card[name] = area.value;
-        fitHeight(area);
-      });
-    });
-    box.querySelectorAll('[data-practice-admin-correct]').forEach(button => button.addEventListener('click', () => {
-      const at = Number(button.dataset.at);
-      state.items[Number(button.dataset.practiceAdminCorrect)].card.correct = at;
-      button.closest('.practice-admin-edit-choices').querySelectorAll('.practice-admin-edit-choice').forEach((row, k) => {
-        row.classList.toggle('is-correct', k === at);
-        row.querySelector('button').setAttribute('aria-pressed', String(k === at));
-      });
-    }));
+    bindEdit(box, index => state.items[Number(index)].card);
     box.querySelectorAll('[data-practice-admin-drop-item]').forEach(button => button.addEventListener('click', () => { state.items.splice(Number(button.dataset.practiceAdminDropItem), 1); paintItems(); }));
     box.querySelectorAll('[data-practice-admin-save]').forEach(button => button.addEventListener('click', () => saveItems([Number(button.dataset.practiceAdminSave)])));
     box.querySelector('[data-practice-admin-save-all]').addEventListener('click', () => saveItems(state.items.map((_, index) => index)));
   };
 
-  const paintSaved = async () => {
+  // Câu đã lưu đang sửa: chọn mục (lỡ lưu nhầm mục thì đổi ở đây), đổi / bỏ ảnh, sửa chữ, bấm chữ cái để đổi đáp án đúng.
+  const savedEditView = () => {
+    const edit = state.editing;
+    const image = edit.newImage ? `<img src="${edit.newImage.dataUrl}" alt="Ảnh câu hỏi">` : edit.imageId ? '<span class="practice-admin-muted" data-practice-admin-edit-img>Đang tải ảnh…</span>' : '<span class="practice-admin-muted">Không có ảnh</span>';
+    return `<li class="practice-admin-item is-editing" data-practice-admin-editing>
+      <div class="practice-admin-item-head"><select class="practice-admin-model" data-practice-admin-edit-topic aria-label="Mục">${topicOptions(edit.topic)}</select>
+        <span class="practice-admin-item-btns"><button type="button" class="outline-btn" data-practice-admin-edit-cancel>Huỷ</button><button type="button" class="primary-btn" data-practice-admin-edit-save>Lưu</button></span></div>
+      <div class="practice-admin-edit-image" data-practice-admin-edit-drop><div class="practice-admin-edit-image-box">${image}</div>
+        <div class="practice-admin-edit-image-btns"><label class="text-btn practice-admin-pick">${edit.imageId || edit.newImage ? 'Đổi ảnh…' : 'Thêm ảnh…'}<input type="file" accept="${ACCEPT_FILES}" data-practice-admin-edit-file hidden></label>${edit.imageId || edit.newImage ? '<button type="button" class="text-btn" data-practice-admin-edit-noimage>Bỏ ảnh</button>' : ''}</div></div>
+      ${editView(edit.card, 'saved')}</li>`;
+  };
+  const bindSavedEdit = list => {
+    const row = list.querySelector('[data-practice-admin-editing]');
+    if (!row) return;
+    const edit = state.editing;
+    bindEdit(row, () => edit.card);
+    if (edit.imageId && !edit.newImage) import('./anki-store.js').then(({ loadImage }) => loadImage(edit.imageId)).then(data => {
+      const holder = row.querySelector('[data-practice-admin-edit-img]');
+      if (data && holder && state.editing === edit) holder.outerHTML = `<img src="${data}" alt="Ảnh câu hỏi">`;
+    }).catch(() => {});
+    const repaint = () => paintSaved({ reload: false });
+    const takeEditFile = async file => {
+      if (!file) return;
+      setError('Đang đọc ảnh…');
+      try { edit.newImage = await toImage(file); setError(''); repaint(); } catch (error) { setError(error?.message || 'Không đọc được ảnh.'); }
+    };
+    row.querySelector('[data-practice-admin-edit-topic]').addEventListener('change', event => { edit.topic = event.target.value; });
+    row.querySelector('[data-practice-admin-edit-file]').addEventListener('change', event => { takeEditFile(event.target.files?.[0]); event.target.value = ''; });
+    row.querySelector('[data-practice-admin-edit-noimage]')?.addEventListener('click', () => { edit.newImage = null; edit.imageId = ''; repaint(); });
+    const dropBox = row.querySelector('[data-practice-admin-edit-drop]');
+    dropBox.addEventListener('dragover', event => { event.preventDefault(); dropBox.classList.add('is-over'); });
+    dropBox.addEventListener('dragleave', () => dropBox.classList.remove('is-over'));
+    dropBox.addEventListener('drop', event => { event.preventDefault(); dropBox.classList.remove('is-over'); takeEditFile(event.dataTransfer?.files?.[0]); });
+    row.querySelector('[data-practice-admin-edit-cancel]').addEventListener('click', () => { state.editing = null; setError(''); repaint(); });
+    row.querySelector('[data-practice-admin-edit-save]').addEventListener('click', async event => {
+      const card = normalizeCard({ ...edit.card, explanation: '' });
+      const problem = validateCard(card);
+      if (problem) { setError(problem); return; }
+      if (isAnatomyTopic(edit.topic) && !edit.imageId && !edit.newImage) { setError('Giải phẫu chỉ có câu kèm ảnh: thêm ảnh cho câu này.'); return; }
+      const button = event.currentTarget;
+      button.disabled = true; setError('Đang lưu…');
+      try {
+        let imageId = edit.imageId;
+        if (edit.newImage) {
+          const { uploadImage } = await import('./anki-store.js');
+          imageId = await uploadImage(edit.newImage, `practice:${edit.topic}`, uid);
+        }
+        await updatePracticeQuestion(edit.id, edit.topic, withImage(card, imageId || ''));
+        state.editing = null; setError('');
+        await paintSaved();
+        onSaved();
+      } catch (error) { setError(`Chưa lưu được: ${error?.message || 'lỗi không rõ'}`); button.disabled = false; }
+    });
+  };
+
+  const paintSaved = async ({ reload = true } = {}) => {
     const list = $('saved-list');
     try {
-      state.saved = await loadPracticeQuestions(state.topic, { fresh: true });
+      if (reload) state.saved = await loadPracticeQuestions(state.topic, { fresh: true });
       $('saved').querySelector('summary').textContent = `Câu đã lưu ở mục này (${state.saved.length})`;
-      list.innerHTML = state.saved.length ? `<ol class="practice-admin-items">${state.saved.map(item => `<li class="practice-admin-item"><div class="practice-admin-item-head"><span class="lesson-qa-kind is-${item.card.type}">${kindLabel(item.card)}</span>${cardImage(item.card) ? '<span class="practice-admin-muted">kèm ảnh</span>' : ''}${item.topic !== state.topic ? `<span class="practice-admin-muted">${escapeHtml(PRACTICE_TOPICS[item.topic] || '')}</span>` : ''}<span class="practice-admin-item-btns"><button type="button" class="outline-btn" data-practice-admin-delete="${item.id}">Xoá</button></span></div>${cardView(item.card)}</li>`).join('')}</ol>` : '<p class="practice-admin-muted">Chưa có câu nào.</p>';
+      if (state.editing && !state.saved.some(item => item.id === state.editing.id)) state.editing = null;
+      list.innerHTML = state.saved.length ? `<ol class="practice-admin-items">${state.saved.map(item => (state.editing?.id === item.id ? savedEditView() : `<li class="practice-admin-item"><div class="practice-admin-item-head"><span class="lesson-qa-kind is-${item.card.type}">${kindLabel(item.card)}</span>${cardImage(item.card) ? '<span class="practice-admin-muted">kèm ảnh</span>' : ''}${item.topic !== state.topic ? `<span class="practice-admin-muted">${escapeHtml(PRACTICE_TOPICS[item.topic] || '')}</span>` : ''}<span class="practice-admin-item-btns"><button type="button" class="icon-btn" data-practice-admin-edit-saved="${item.id}" aria-label="Sửa câu này" title="Sửa: nội dung, đáp án đúng, ảnh, mục">${icon('pencil', 16)}</button><button type="button" class="outline-btn" data-practice-admin-delete="${item.id}">Xoá</button></span></div>${cardView(item.card)}</li>`)).join('')}</ol>` : '<p class="practice-admin-muted">Chưa có câu nào.</p>';
+      list.querySelectorAll('[data-practice-admin-edit-saved]').forEach(button => button.addEventListener('click', () => {
+        const item = state.saved.find(entry => entry.id === button.dataset.practiceAdminEditSaved);
+        const card = normalizeCard(item.card);
+        state.editing = { id: item.id, topic: item.topic, card: { ...card, choices: [...card.choices] }, imageId: cardImage(card), newImage: null };
+        paintSaved({ reload: false });
+      }));
+      bindSavedEdit(list);
       list.querySelectorAll('[data-practice-admin-delete]').forEach(button => button.addEventListener('click', async () => {
         if (!await askConfirm('Xoá câu này khỏi Phòng tập?', { ok: 'Xoá' })) return;
         button.disabled = true;
@@ -181,7 +260,7 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
     const button = event.currentTarget;
     button.disabled = true; button.textContent = 'Đang tạo…'; setError('');
     try {
-      const prompt = practicePrompt({ topic: state.topic, question, answer, hasImage: Boolean(state.image) });
+      const prompt = practicePrompt({ topic: state.topic, question, answer, hasImage: Boolean(state.image), template: $('prompt').value });
       state.items = parsePracticeQuestions(await practiceClaude(prompt, state.image ? [state.image.dataUrl] : [], $('model').value));
       // Giải phẫu: câu nào cũng kèm ảnh.
       if (isAnatomyTopic(state.topic)) state.items = state.items.map(item => ({ ...item, withImage: true }));
@@ -203,8 +282,11 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
     else setError(`Máy chỉ dán được tên file "${found.name}". Anh kéo thả file vào khung Câu hỏi hoặc bấm Chọn file…`);
   });
   $('model').addEventListener('change', event => writeModel(event.target.value));
+  $('prompt').value = readPrompt();
+  $('prompt').addEventListener('input', event => writePrompt(event.target.value));
+  $('prompt-reset').addEventListener('click', () => { $('prompt').value = DEFAULT_PROMPT; writePrompt(DEFAULT_PROMPT); });
   $('file').addEventListener('change', event => { takeFile(event.target.files?.[0]); event.target.value = ''; });
-  $('topic').addEventListener('change', event => { state.topic = event.target.value; paintSaved(); });
+  $('topic').addEventListener('change', event => { state.topic = event.target.value; state.editing = null; paintSaved(); });
   root.querySelectorAll('[data-practice-admin-close]').forEach(button => button.addEventListener('click', close));
   root.addEventListener('click', event => { if (event.target === root) close(); });
   paintSaved();
