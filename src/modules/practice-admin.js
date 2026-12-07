@@ -75,6 +75,35 @@ function bindEdit(box, cardAt) {
     });
   }));
 }
+// Xem ảnh to (anh dặn 2026-12-07): bấm ảnh nhỏ thì phủ cả màn hình; bấm bất kỳ đâu hoặc Esc để đóng (Esc không đóng hộp cài đặt).
+function openImageView(src) {
+  document.body.insertAdjacentHTML('beforeend', `<div class="practice-image-view" data-practice-image-view role="dialog" aria-modal="true" aria-label="Ảnh câu hỏi"><img src="${src}" alt="Ảnh câu hỏi"></div>`);
+  const view = document.body.lastElementChild;
+  const close = () => { view.remove(); document.removeEventListener('keydown', onKey, true); };
+  const onKey = event => { if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); close(); } };
+  document.addEventListener('keydown', onKey, true);
+  view.addEventListener('click', close);
+}
+// Ảnh nhỏ của câu đã lưu: chỉ tải khi cuộn tới (57 câu thì không tải cùng lúc).
+function loadThumbs(list) {
+  const thumbs = [...list.querySelectorAll('[data-practice-admin-thumb]')];
+  if (!thumbs.length) return;
+  const fill = async thumb => {
+    const { loadImage } = await import('./anki-store.js');
+    const data = await loadImage(thumb.dataset.practiceAdminThumb).catch(() => '');
+    if (data && thumb.isConnected) { thumb.innerHTML = `<img src="${data}" alt="">`; thumb.disabled = false; }
+    else if (thumb.isConnected) thumb.textContent = 'Lỗi ảnh';
+  };
+  const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+    if (!entry.isIntersecting) return;
+    observer.unobserve(entry.target);
+    fill(entry.target);
+  }), { rootMargin: '300px' });
+  thumbs.forEach(thumb => {
+    observer.observe(thumb);
+    thumb.addEventListener('click', () => { const img = thumb.querySelector('img'); if (img) openImageView(img.src); });
+  });
+}
 const topicOptions = current => Object.entries(PRACTICE_TOPICS).map(([key, label]) => `<option value="${key}"${key === current ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('');
 const kindLabel = card => (card.type === 'mcq' ? 'Trắc nghiệm' : 'Thẻ lật');
 
@@ -119,7 +148,7 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
   // Esc = nút × (anh dặn 2026-12-07). Hộp hỏi xác nhận (Xoá…) đang mở thì Esc chỉ đóng hộp đó.
   const onKey = event => {
     if (!root.isConnected) { document.removeEventListener('keydown', onKey); return; }
-    if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[data-ask-confirm]')) { event.preventDefault(); close(); }
+    if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[data-ask-confirm], [data-practice-image-view]')) { event.preventDefault(); close(); }
   };
   const close = () => { document.removeEventListener('keydown', onKey); root.remove(); };
   document.addEventListener('keydown', onKey);
@@ -212,7 +241,7 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
       if (reload) state.saved = await loadPracticeQuestions(state.topic, { fresh: true });
       $('saved').querySelector('summary').textContent = `Câu đã lưu ở mục này (${state.saved.length})`;
       if (state.editing && !state.saved.some(item => item.id === state.editing.id)) state.editing = null;
-      list.innerHTML = state.saved.length ? `<ol class="practice-admin-items">${state.saved.map(item => (state.editing?.id === item.id ? savedEditView() : `<li class="practice-admin-item"><div class="practice-admin-item-head"><span class="lesson-qa-kind is-${item.card.type}">${kindLabel(item.card)}</span>${cardImage(item.card) ? '<span class="practice-admin-muted">kèm ảnh</span>' : ''}${item.topic !== state.topic ? `<span class="practice-admin-muted">${escapeHtml(PRACTICE_TOPICS[item.topic] || '')}</span>` : ''}<span class="practice-admin-item-btns"><button type="button" class="icon-btn" data-practice-admin-edit-saved="${item.id}" aria-label="Sửa câu này" title="Sửa: nội dung, đáp án đúng, ảnh, mục">${icon('pencil', 16)}</button><button type="button" class="outline-btn" data-practice-admin-delete="${item.id}">Xoá</button></span></div>${cardView(item.card)}</li>`)).join('')}</ol>` : '<p class="practice-admin-muted">Chưa có câu nào.</p>';
+      list.innerHTML = state.saved.length ? `<ol class="practice-admin-items">${state.saved.map(item => (state.editing?.id === item.id ? savedEditView() : `<li class="practice-admin-item${cardImage(item.card) ? ' has-thumb' : ''}">${cardImage(item.card) ? `<button type="button" class="practice-admin-thumb" data-practice-admin-thumb="${escapeHtml(cardImage(item.card))}" aria-label="Xem ảnh to" title="Bấm để xem ảnh to" disabled>…</button>` : ''}<div class="practice-admin-item-body"><div class="practice-admin-item-head"><span class="lesson-qa-kind is-${item.card.type}">${kindLabel(item.card)}</span>${item.topic !== state.topic ? `<span class="practice-admin-muted">${escapeHtml(PRACTICE_TOPICS[item.topic] || '')}</span>` : ''}<span class="practice-admin-item-btns"><button type="button" class="icon-btn" data-practice-admin-edit-saved="${item.id}" aria-label="Sửa câu này" title="Sửa: nội dung, đáp án đúng, ảnh, mục">${icon('pencil', 16)}</button><button type="button" class="outline-btn" data-practice-admin-delete="${item.id}">Xoá</button></span></div>${cardView(item.card)}</div></li>`)).join('')}</ol>` : '<p class="practice-admin-muted">Chưa có câu nào.</p>';
       list.querySelectorAll('[data-practice-admin-edit-saved]').forEach(button => button.addEventListener('click', () => {
         const item = state.saved.find(entry => entry.id === button.dataset.practiceAdminEditSaved);
         const card = normalizeCard(item.card);
@@ -220,6 +249,7 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
         paintSaved({ reload: false });
       }));
       bindSavedEdit(list);
+      loadThumbs(list);
       list.querySelectorAll('[data-practice-admin-delete]').forEach(button => button.addEventListener('click', async () => {
         if (!await askConfirm('Xoá câu này khỏi Phòng tập?', { ok: 'Xoá' })) return;
         button.disabled = true;

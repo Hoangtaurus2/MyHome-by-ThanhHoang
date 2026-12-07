@@ -5,10 +5,13 @@ export const CHANGELOG = [
   {
     version: '0.6.48',
     date: '2026-12-07',
-    title: 'Phòng tập: Esc đóng hộp cài đặt',
+    title: 'Phòng tập: ảnh nhỏ ở câu đã lưu, Esc đóng hộp cài đặt',
     status: 'local',
     changes: {
-      improved: ['Cài đặt Phòng tập: bấm Esc là đóng hộp, như nút ×. Đang mở hộp hỏi xác nhận (Xoá…) thì Esc chỉ đóng hộp hỏi đó.']
+      improved: [
+        'Cài đặt Phòng tập: câu đã lưu có ảnh nhỏ bên trái, bấm vào xem ảnh to (bấm bất kỳ đâu hoặc Esc để đóng).',
+        'Cài đặt Phòng tập: bấm Esc là đóng hộp, như nút ×. Đang mở hộp hỏi xác nhận (Xoá…) hoặc ảnh to thì Esc chỉ đóng cái đó.'
+      ]
     }
   },
   {
