@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.48',
     date: '2026-12-07',
     title: 'Phòng tập: ảnh nhỏ ở câu đã lưu, Esc đóng hộp cài đặt',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Cài đặt Phòng tập: câu đã lưu có ảnh nhỏ bên trái, bấm vào xem ảnh to (bấm bất kỳ đâu hoặc Esc để đóng).',
