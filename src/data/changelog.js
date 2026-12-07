@@ -3,6 +3,15 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.48',
+    date: '2026-12-07',
+    title: 'Phòng tập: Esc đóng hộp cài đặt',
+    status: 'local',
+    changes: {
+      improved: ['Cài đặt Phòng tập: bấm Esc là đóng hộp, như nút ×. Đang mở hộp hỏi xác nhận (Xoá…) thì Esc chỉ đóng hộp hỏi đó.']
+    }
+  },
+  {
     version: '0.6.47',
     date: '2026-12-06',
     title: 'Phòng tập: sửa câu đã lưu, sửa prompt tạo câu hỏi',

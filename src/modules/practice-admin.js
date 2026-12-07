@@ -116,7 +116,13 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
   </div>`);
   const root = document.body.lastElementChild;
   const $ = name => root.querySelector(`[data-practice-admin-${name}]`);
-  const close = () => root.remove();
+  // Esc = nút × (anh dặn 2026-12-07). Hộp hỏi xác nhận (Xoá…) đang mở thì Esc chỉ đóng hộp đó.
+  const onKey = event => {
+    if (!root.isConnected) { document.removeEventListener('keydown', onKey); return; }
+    if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[data-ask-confirm]')) { event.preventDefault(); close(); }
+  };
+  const close = () => { document.removeEventListener('keydown', onKey); root.remove(); };
+  document.addEventListener('keydown', onKey);
   const setError = text => { $('error').textContent = text || ''; };
 
   const paintImage = () => {
