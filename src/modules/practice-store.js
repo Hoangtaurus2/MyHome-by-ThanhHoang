@@ -1,4 +1,5 @@
-// Câu hỏi Phòng tập trên Firestore: practiceQuestions/{id} = { topic, card, createdBy, createdAt }.
+// Câu hỏi Phòng tập trên Firestore: practiceQuestions/{id} = { topic, card, createdBy, createdAt, title? }.
+// title (tuỳ chọn): tên thẻ nguồn, vd "Các lỗ ở nền sọ: Nhìn từ trên xuống" (câu Netter), hiện cạnh nhãn Trắc nghiệm.
 // Ảnh nằm ở ankiImages như ảnh thẻ Anki (nén ~200 KB), câu chỉ giữ mã ảnh.
 import { collection, deleteDoc, doc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from './firestore-metered.js';
 import { db } from '../firebase.js';
@@ -12,7 +13,7 @@ export async function loadPracticeQuestions(topic, { fresh = false } = {}) {
   if (!keys.length) return [];
   if (!fresh && cache.has(topic)) return cache.get(topic);
   const snapshot = await getDocs(query(collection(db, 'practiceQuestions'), where('topic', 'in', keys)));
-  const list = snapshot.docs.map(item => ({ id: item.id, topic: item.data().topic, card: normalizeCard(item.data().card) }));
+  const list = snapshot.docs.map(item => ({ id: item.id, topic: item.data().topic, title: String(item.data().title || ''), card: normalizeCard(item.data().card) }));
   cache.set(topic, list);
   return list;
 }

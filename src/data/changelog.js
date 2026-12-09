@@ -9,7 +9,8 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       improved: [
-        'Phòng tập: lựa chọn dạng "Tiếng Việt (English)" hiện thành 2 cột thẳng hàng, chữ tiếng Anh màu nhạt hơn.'
+        'Phòng tập: lựa chọn dạng "Tiếng Việt (English)" hiện thành 2 cột thẳng hàng, chữ tiếng Anh màu nhạt hơn.',
+        'Cài đặt Phòng tập: câu đã lưu có thêm nhãn tên thẻ cạnh nhãn Trắc nghiệm (vd "Các lỗ ở nền sọ: Nhìn từ trên xuống").'
       ],
       fixed: [
         'Cài đặt Phòng tập: ảnh nhỏ ở câu đã lưu hiện đủ cả hình, không còn bị cắt mất phần dưới.',

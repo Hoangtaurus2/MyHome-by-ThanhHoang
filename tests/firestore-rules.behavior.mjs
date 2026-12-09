@@ -226,6 +226,8 @@ try {
   const practice = { topic: 'bone', card: { id: 'c1', type: 'flip', front: 'a', back: 'b' }, createdBy: 'admin', createdAt: serverTimestamp() };
   await assertSucceeds(setDoc(doc(adminDb, 'practiceQuestions/pq_1'), practice));
   await assertFails(setDoc(doc(adminDb, 'practiceQuestions/pq_extra'), { ...practice, owner: 'x' }));
+  await assertSucceeds(setDoc(doc(adminDb, 'practiceQuestions/pq_titled'), { ...practice, title: 'Các lỗ ở nền sọ: Nhìn từ trên xuống' }));
+  await assertFails(setDoc(doc(adminDb, 'practiceQuestions/pq_long_title'), { ...practice, title: 'x'.repeat(121) }));
   await assertFails(setDoc(doc(auth('mod-1'), 'practiceQuestions/pq_mod'), practice));
   await assertFails(setDoc(doc(auth('member-1'), 'practiceQuestions/pq_member'), practice));
   await assertSucceeds(getDoc(doc(guest(), 'practiceQuestions/pq_1')));

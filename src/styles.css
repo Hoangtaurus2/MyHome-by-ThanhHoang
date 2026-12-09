@@ -1931,6 +1931,9 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-admin-item { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--white); font-size: 14px; line-height: 1.5; }
 .practice-admin-item p { margin: 6px 0 0; }
 .practice-admin-item-head { display: flex; align-items: center; gap: 8px; }
+/* Tên thẻ nguồn (câu Netter) cạnh nhãn Trắc nghiệm, cùng dáng nhãn nhưng chữ thường. */
+.practice-admin-item-head .lesson-qa-kind { flex: none; white-space: nowrap; }
+.practice-admin-title { min-width: 0; padding: 2px 9px; border-radius: 10px; background: var(--paper-2); color: var(--ink); font-size: 12px; font-weight: 600; line-height: 1.4; }
 .practice-admin-item-btns { margin-left: auto; display: flex; gap: 6px; }
 .practice-admin-item-btns button, .practice-admin-items-head button { min-height: 32px; padding: 0 12px; font-size: 13px; }
 .practice-admin-choices { margin: 6px 0 0; padding-left: 0; list-style: none; }
