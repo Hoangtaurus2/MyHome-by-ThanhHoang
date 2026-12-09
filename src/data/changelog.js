@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.49',
     date: '2026-12-09',
     title: 'Phòng tập: ảnh câu hỏi hiện đủ, ảnh to nằm giữa màn hình',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Phòng tập: lựa chọn dạng "Tiếng Việt (English)" hiện thành 2 cột thẳng hàng, chữ tiếng Anh màu nhạt hơn.',
