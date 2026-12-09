@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.50',
     date: '2026-12-09',
     title: 'Phòng tập: chọn bộ thẻ và chương để học',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Phòng tập Giải phẫu: trước khi bấm Sẵn sàng, chọn bộ thẻ (Netter, sau này Grays) rồi tick chương muốn học: Tất cả, một chương, hay vài chương (vd chương 2 và 4). Mỗi chương hiện số câu; máy nhớ lựa chọn cho lần sau.',
