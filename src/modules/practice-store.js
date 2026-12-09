@@ -1,48 +1,200 @@
 // Câu hỏi Phòng tập trên Firestore: practiceQuestions/{id} = { topic, card, createdBy, createdAt, title? }.
 // hidden (tuỳ chọn, true): Admin ẩn cả bộ câu cùng tên thẻ, không ra khi làm bài (anh dặn 2026-12-09).
 // title (tuỳ chọn): tên thẻ nguồn, vd "Các lỗ ở nền sọ: Nhìn từ trên xuống" (câu Netter), hiện cạnh nhãn Trắc nghiệm.
-// Ảnh nằm ở ankiImages như ảnh thẻ Anki (nén ~200 KB), câu chỉ giữ mã ảnh.
-import { collection, deleteDoc, doc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from './firestore-metered.js';
-import { db } from '../firebase.js';
+// Từ 0.6.51 (anh chốt 2026-12-09) học và trang Admin đọc câu qua GÓI THEO CHƯƠNG (practice-packs.js) thay vì từng câu:
+//   mở Phòng tập đọc mục lục 1 lượt, gói đã nhớ trên máy và chưa đổi thì không đọc lại.
+// Ảnh: ảnh mới và ảnh đã chuyển nằm ở Firebase Storage practice/<mã ảnh> (webp ≤ 1600px), xem bằng địa chỉ thẳng,
+//   không tốn lượt đọc; ảnh chưa chuyển vẫn đọc ở ankiImages như cũ.
+import { collection, deleteDoc, doc, getDoc, getDocs, runTransaction, serverTimestamp, setDoc, updateDoc, writeBatch } from './firestore-metered.js';
+import { currentStorage, db, firebaseProjectId, storageObjectUrl } from '../firebase.js';
 import { newId, normalizeCard } from './anki-cards.js';
-import { topicKeys } from './practice-questions.js';
+import { cacheGet, cacheSet } from './anki-cache.js';
+import { cardImage, topicKeys } from './practice-questions.js';
+import { buildPacks, packEntry, packIdOf, packItems, packSummary, topicPacks } from './practice-packs.js';
 
-const cache = new Map(); // mục → [{ id, topic, card }], đọc một lần mỗi lần mở trang
+const indexRef = () => doc(db, 'shared', 'practiceIndex');
+const packRef = packId => doc(db, 'practicePacks', packId);
+const packKey = packId => `practice-pack:${firebaseProjectId || 'local'}:${packId}`;
+let index = null; // mục lục, đọc một lần mỗi phiên (Admin sửa thì đọc lại)
 
-export async function loadPracticeQuestions(topic, { fresh = false } = {}) {
-  const keys = topicKeys(topic);
-  if (!keys.length) return [];
-  if (!fresh && cache.has(topic)) return cache.get(topic);
-  const snapshot = await getDocs(query(collection(db, 'practiceQuestions'), where('topic', 'in', keys)));
-  const list = snapshot.docs.map(item => ({ id: item.id, topic: item.data().topic, title: String(item.data().title || ''), hidden: item.data().hidden === true, card: normalizeCard(item.data().card) }));
-  cache.set(topic, list);
-  return list;
+export async function loadPracticeIndex({ fresh = false } = {}) {
+  if (index && !fresh) return index;
+  const snapshot = await getDoc(indexRef());
+  const data = snapshot.exists() ? snapshot.data() : {};
+  index = { packs: data.packs || {}, images: data.images || {} };
+  return index;
 }
+
+// Gói máy đã nhớ (IndexedDB) mà cùng phiên bản với mục lục thì dùng luôn, không đọc Firebase.
+async function loadPack(packId, version) {
+  const key = packKey(packId);
+  const cached = await cacheGet(key);
+  if (cached && version && cached.version === version) return cached;
+  const snapshot = await getDoc(packRef(packId));
+  const value = { version: snapshot.data()?.version || version || 0, questions: snapshot.data()?.questions || {} };
+  await cacheSet(key, value);
+  return value;
+}
+
+// Câu của các gói đã chọn (bộ + chương), chỉ các mục thuộc topic.
+export async function loadPracticePacks(topic, packIds) {
+  const current = await loadPracticeIndex();
+  const keys = topicKeys(topic);
+  const packs = await Promise.all(packIds.map(packId => loadPack(packId, current.packs[packId]?.version)));
+  return packs.flatMap(packItems).filter(item => keys.includes(item.topic));
+}
+
+// Trang Admin: mọi câu của mục (kể cả câu ẩn), đọc qua gói.
+export async function loadPracticeQuestions(topic, { fresh = false } = {}) {
+  const current = await loadPracticeIndex({ fresh });
+  return loadPracticePacks(topic, topicPacks(current, topic, '', [], { all: true }));
+}
+
+// Sửa một gói trong một lần ghi: đọc gói + mục lục, sửa danh sách câu, ghi lại gói và dòng mục lục của gói.
+async function changePack(packId, mutate) {
+  const version = Date.now();
+  await runTransaction(db, async transaction => {
+    const packSnapshot = await transaction.get(packRef(packId));
+    const indexSnapshot = await transaction.get(indexRef());
+    const questions = { ...(packSnapshot.data()?.questions || {}) };
+    mutate(questions);
+    const packs = { ...(indexSnapshot.data()?.packs || {}) };
+    if (Object.keys(questions).length) { transaction.set(packRef(packId), { version, questions }); packs[packId] = packSummary(questions, version); }
+    else { transaction.delete(packRef(packId)); delete packs[packId]; }
+    if (indexSnapshot.exists()) transaction.update(indexRef(), { packs, updatedAt: serverTimestamp() });
+    else transaction.set(indexRef(), { packs, images: {}, updatedAt: serverTimestamp() });
+  });
+  index = null;
+}
+const keepMarks = (entry, old) => ({ ...entry, ...(old?.title ? { title: old.title } : {}), ...(old?.hidden ? { hidden: true } : {}) });
 
 export async function savePracticeQuestion(topic, card, uid = '') {
   const id = `pq_${newId(14)}`;
   await setDoc(doc(db, 'practiceQuestions', id), { topic, card: normalizeCard(card), createdBy: uid, createdAt: serverTimestamp() });
-  cache.clear();
+  await changePack(packIdOf(id, topic), questions => { questions[id] = packEntry({ topic, card }); });
   return id;
 }
 
-// Sửa câu đã lưu (anh dặn 2026-12-06): nội dung, đáp án đúng, ảnh, mục.
-export async function updatePracticeQuestion(id, topic, card) {
+// Sửa câu đã lưu (anh dặn 2026-12-06): nội dung, đáp án đúng, ảnh, mục. fromTopic: mục cũ (đổi mục thì câu có thể sang gói khác).
+export async function updatePracticeQuestion(id, topic, card, fromTopic = topic) {
   await updateDoc(doc(db, 'practiceQuestions', id), { topic, card: normalizeCard(card) });
-  cache.clear();
+  const from = packIdOf(id, fromTopic), to = packIdOf(id, topic);
+  let old = null;
+  if (from !== to) await changePack(from, questions => { old = questions[id]; delete questions[id]; });
+  await changePack(to, questions => { questions[id] = keepMarks(packEntry({ topic, card }), old || questions[id]); });
 }
 
-export async function deletePracticeQuestion(id) {
+export async function deletePracticeQuestion(id, topic) {
   await deleteDoc(doc(db, 'practiceQuestions', id));
-  cache.clear();
+  await changePack(packIdOf(id, topic), questions => { delete questions[id]; });
 }
 
-// Ẩn / hiện lại cả bộ câu (cùng tên thẻ): ghi một lần cho mọi câu trong bộ.
-export async function setPracticeHidden(ids, hidden) {
-  for (let at = 0; at < ids.length; at += 400) {
+// Ẩn / hiện lại cả bộ câu (cùng tên thẻ): items = [{ id, topic }].
+export async function setPracticeHidden(items, hidden) {
+  for (let at = 0; at < items.length; at += 400) {
     const batch = writeBatch(db);
-    ids.slice(at, at + 400).forEach(id => batch.update(doc(db, 'practiceQuestions', id), { hidden }));
+    items.slice(at, at + 400).forEach(item => batch.update(doc(db, 'practiceQuestions', item.id), { hidden }));
     await batch.commit();
   }
-  cache.clear();
+  const byPack = new Map();
+  for (const item of items) { const packId = packIdOf(item.id, item.topic); byPack.set(packId, [...(byPack.get(packId) || []), item.id]); }
+  for (const [packId, ids] of byPack) await changePack(packId, questions => {
+    for (const id of ids) {
+      if (!questions[id]) continue;
+      const { hidden: _old, ...rest } = questions[id];
+      questions[id] = hidden ? { ...rest, hidden: true } : rest;
+    }
+  });
+}
+
+// Khôi phục từ file sao lưu: gắn các câu vừa thêm vào gói (mỗi gói đọc 1 lượt, không đọc lại từng câu).
+export async function addToPracticePacks(items) {
+  const packs = buildPacks(items);
+  for (const [packId, pack] of Object.entries(packs)) await changePack(packId, questions => { Object.assign(questions, pack.questions); });
+}
+
+// ---------- Ảnh (Storage) ----------
+// Ảnh thường (JPEG 1334×2000 ≈ 250 KB) → webp cạnh dài ≤ 1600px (≈ 100 KB). Trình duyệt không nén được webp thì dùng JPEG.
+async function uploadBlob(dataUrl, maxSide = 1600) {
+  const image = await new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = () => reject(new Error('Không đọc được ảnh.')); img.src = dataUrl; });
+  const scale = Math.min(1, maxSide / Math.max(image.naturalWidth || 1, image.naturalHeight || 1));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(image.naturalWidth * scale); canvas.height = Math.round(image.naturalHeight * scale);
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  const encode = (type, quality) => new Promise(resolve => canvas.toBlob(resolve, type, quality));
+  const webp = await encode('image/webp', 0.8);
+  if (webp?.type === 'image/webp') return webp;
+  return encode('image/jpeg', 0.82);
+}
+async function putPracticeImage(id, dataUrl) {
+  const { ref, uploadBytes } = await import('firebase/storage');
+  const blob = await uploadBlob(dataUrl);
+  await uploadBytes(ref(await currentStorage(), `practice/${id}`), blob, { contentType: blob.type, cacheControl: 'public, max-age=31536000, immutable' });
+  await setDoc(indexRef(), { images: { [id]: 1 } }, { merge: true });
+  if (index) index.images[id] = 1;
+}
+// Ảnh Admin thả vào ({ dataUrl }) → Storage, trả về mã ảnh gắn vào câu.
+export async function uploadPracticeImage(image) {
+  const id = `img_${newId(14)}`;
+  await putPracticeImage(id, image.dataUrl);
+  return id;
+}
+// Ảnh trong file sao lưu ([mã ảnh, dataURL]) → Storage, bỏ qua ảnh đã có.
+export async function storePracticeImages(images) {
+  const current = await loadPracticeIndex({ fresh: true });
+  for (const [id, dataUrl] of images) if (!current.images[id]) await putPracticeImage(id, dataUrl);
+}
+
+const storageUrl = id => (id && index?.images?.[id] ? storageObjectUrl(`practice/${id}`) : '');
+// Địa chỉ hiện ảnh: ảnh ở Storage thì là địa chỉ thẳng (không tốn lượt đọc), ảnh cũ thì đọc ankiImages (máy nhớ sau lần đầu).
+export async function practiceImageSrc(id) {
+  if (!id) return '';
+  await loadPracticeIndex();
+  const url = storageUrl(id);
+  if (url) return url;
+  const { loadImage } = await import('./anki-store.js');
+  return loadImage(id);
+}
+// Tải sẵn ảnh của 2 câu kế tiếp (ý anh 2026-12-09); trình duyệt nhớ ảnh nên tới câu đó hiện ngay.
+const warm = new Map();
+export function prefetchPracticeImages(ids) {
+  for (const id of ids) {
+    if (!id || warm.has(id)) continue;
+    const url = storageUrl(id);
+    if (url) { const img = new Image(); img.decoding = 'async'; img.src = url; warm.set(id, img); }
+    else { warm.set(id, null); import('./anki-store.js').then(module => module.loadImage(id)).catch(() => warm.delete(id)); }
+    if (warm.size > 40) warm.delete(warm.keys().next().value);
+  }
+}
+
+// ---------- Đóng gói lại (Admin) ----------
+// Đọc mọi câu một lần, chuyển ảnh chưa có sang Storage, ghi lại toàn bộ gói + mục lục.
+// Dùng khi chuyển sang cách mới và khi gói bị lệch. Chạy lại được: ảnh đã chuyển thì bỏ qua.
+export async function rebuildPracticePacks(onProgress = () => {}) {
+  onProgress('Đang đọc câu hỏi…');
+  const snapshot = await getDocs(collection(db, 'practiceQuestions'));
+  const list = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+  const old = await loadPracticeIndex({ fresh: true });
+  const oldPacks = Object.keys(old.packs);
+  const needed = [...new Set(list.map(item => cardImage(normalizeCard(item.card))).filter(Boolean))].filter(id => !old.images[id]);
+  const { loadImage } = await import('./anki-store.js');
+  let moved = 0, missing = 0;
+  for (const id of needed) {
+    onProgress(`Đang chuyển ảnh sang Storage ${moved + missing + 1}/${needed.length}…`);
+    const data = await loadImage(id).catch(() => '');
+    if (data) { await putPracticeImage(id, data); moved += 1; } else missing += 1;
+  }
+  onProgress('Đang ghi gói câu hỏi…');
+  const packs = buildPacks(list);
+  const version = Date.now();
+  const summary = {};
+  for (const [packId, pack] of Object.entries(packs)) {
+    await setDoc(packRef(packId), { version, questions: pack.questions });
+    summary[packId] = packSummary(pack.questions, version);
+  }
+  for (const packId of oldPacks) if (!packs[packId]) await deleteDoc(packRef(packId));
+  const images = (await loadPracticeIndex({ fresh: true })).images;
+  await setDoc(indexRef(), { packs: summary, images, updatedAt: serverTimestamp() });
+  index = null;
+  return { questions: list.length, packs: Object.keys(packs).length, moved, missing };
 }

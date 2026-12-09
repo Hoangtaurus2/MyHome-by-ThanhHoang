@@ -91,7 +91,7 @@ assert.match(prodEnv, /VITE_FIREBASE_PROJECT_ID=my-home-by-thanh-hoang\n/);
 assert.ok(!prodEnv.includes('MEASUREMENT'));
 const packageJson = readFileSync(new URL('../package.json', import.meta.url), 'utf8');
 assert.ok(!packageJson.includes('my-home-by-thanh-hoang-dev'));
-assert.match(packageJson, /"deploy:production": "npm run build && firebase deploy --only hosting:production,firestore:rules --project my-home-by-thanh-hoang"/);
+assert.match(packageJson, /"deploy:production": "npm run build && firebase deploy --only hosting:production,firestore:rules,storage --project my-home-by-thanh-hoang"/);
 const firebaseRc = readFileSync(new URL('../.firebaserc', import.meta.url), 'utf8');
 assert.ok(!firebaseRc.includes('my-home-by-thanh-hoang-dev'));
 assert.match(firebaseRc, /"production": \[\s*"thanhhoang"/);

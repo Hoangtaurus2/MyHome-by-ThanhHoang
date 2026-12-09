@@ -8,7 +8,7 @@ import { SHARP_IMAGE, compressImage } from './anki-image.js';
 import { CHOICE_LETTERS, normalizeCard, validateCard } from './anki-cards.js';
 import { ACCEPT_FILES, DEFAULT_PROMPT, PRACTICE_TOPICS, PROMPT_PLACEHOLDERS, cardImage, fileExtension, fileKind, isAnatomyTopic, parsePracticeQuestions, pastedFile, practicePrompt, withImage } from './practice-questions.js';
 import { DEFAULT_MODEL, MODELS } from './lesson-builder.js';
-import { deletePracticeQuestion, loadPracticeQuestions, savePracticeQuestion, setPracticeHidden, updatePracticeQuestion } from './practice-store.js';
+import { deletePracticeQuestion, loadPracticeQuestions, practiceImageSrc, rebuildPracticePacks, savePracticeQuestion, setPracticeHidden, updatePracticeQuestion, uploadPracticeImage } from './practice-store.js';
 import { isTauriApp, practiceClaude, practiceImage } from './tauri-app.js';
 
 // Model Claude: anh chọn ở cạnh nút Tạo câu hỏi, máy nhớ lần chọn gần nhất.
@@ -101,8 +101,7 @@ function loadThumbs(list) {
   const thumbs = [...list.querySelectorAll('[data-practice-admin-thumb]')];
   if (!thumbs.length) return;
   const fill = async thumb => {
-    const { loadImage } = await import('./anki-store.js');
-    const data = await loadImage(thumb.dataset.practiceAdminThumb).catch(() => '');
+    const data = await practiceImageSrc(thumb.dataset.practiceAdminThumb).catch(() => '');
     if (data && thumb.isConnected) { thumb.innerHTML = `<img src="${data}" alt="">`; thumb.disabled = false; }
     else if (thumb.isConnected) thumb.textContent = 'Lỗi ảnh';
   };
@@ -152,6 +151,8 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
           <p class="admin-dialog-error" data-practice-admin-error role="status"></p>
           <div data-practice-admin-items></div>
           <details class="practice-admin-saved" data-practice-admin-saved><summary>Câu đã lưu</summary><div data-practice-admin-saved-list></div></details>
+          <!-- Gói câu hỏi theo chương + ảnh ở Storage (0.6.51): chạy một lần khi chuyển sang cách mới, hoặc khi số câu lúc học bị lệch. -->
+          <p class="practice-admin-muted practice-admin-repack"><button type="button" class="outline-btn" data-practice-admin-repack>Đóng gói lại câu hỏi</button><span data-practice-admin-repack-status>Gom câu theo chương và chuyển ảnh sang Storage để học tốn ít lượt đọc.</span></p>
         </div>
       </div>
     </section>
@@ -209,7 +210,7 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
     if (!row) return;
     const edit = state.editing;
     bindEdit(row, () => edit.card);
-    if (edit.imageId && !edit.newImage) import('./anki-store.js').then(({ loadImage }) => loadImage(edit.imageId)).then(data => {
+    if (edit.imageId && !edit.newImage) practiceImageSrc(edit.imageId).then(data => {
       const holder = row.querySelector('[data-practice-admin-edit-img]');
       if (data && holder && state.editing === edit) holder.outerHTML = `<img src="${data}" alt="Ảnh câu hỏi">`;
     }).catch(() => {});
@@ -236,11 +237,8 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
       button.disabled = true; setError('Đang lưu…');
       try {
         let imageId = edit.imageId;
-        if (edit.newImage) {
-          const { uploadImage } = await import('./anki-store.js');
-          imageId = await uploadImage(edit.newImage, `practice:${edit.topic}`, uid);
-        }
-        await updatePracticeQuestion(edit.id, edit.topic, withImage(card, imageId || ''));
+        if (edit.newImage) imageId = await uploadPracticeImage(edit.newImage);
+        await updatePracticeQuestion(edit.id, edit.topic, withImage(card, imageId || ''), edit.fromTopic);
         state.editing = null; setError('');
         await paintSaved();
         onSaved();
@@ -284,7 +282,7 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
       const setHidden = async (button, title, value) => {
         button.disabled = true;
         try {
-          await setPracticeHidden(state.saved.filter(item => item.title === title).map(item => item.id), value);
+          await setPracticeHidden(state.saved.filter(item => item.title === title), value);
           if (value) state.filterTitle = '';
           await paintSaved(); onSaved();
         } catch (error) { setError(`Chưa ${value ? 'ẩn' : 'hiện lại'} được: ${error?.message || 'lỗi không rõ'}`); button.disabled = false; }
@@ -294,7 +292,7 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
       list.querySelectorAll('[data-practice-admin-edit-saved]').forEach(button => button.addEventListener('click', () => {
         const item = state.saved.find(entry => entry.id === button.dataset.practiceAdminEditSaved);
         const card = normalizeCard(item.card);
-        state.editing = { id: item.id, topic: item.topic, card: { ...card, choices: [...card.choices] }, imageId: cardImage(card), newImage: null };
+        state.editing = { id: item.id, topic: item.topic, fromTopic: item.topic, card: { ...card, choices: [...card.choices] }, imageId: cardImage(card), newImage: null };
         paintSaved({ reload: false });
       }));
       bindSavedEdit(list);
@@ -302,7 +300,8 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
       list.querySelectorAll('[data-practice-admin-delete]').forEach(button => button.addEventListener('click', async () => {
         if (!await askConfirm('Xoá câu này khỏi Phòng tập?', { ok: 'Xoá' })) return;
         button.disabled = true;
-        try { await deletePracticeQuestion(button.dataset.practiceAdminDelete); await paintSaved(); onSaved(); } catch (error) { setError(`Chưa xoá được: ${error?.message || 'lỗi không rõ'}`); button.disabled = false; }
+        const item = state.saved.find(entry => entry.id === button.dataset.practiceAdminDelete);
+        try { await deletePracticeQuestion(item.id, item.topic); await paintSaved(); onSaved(); } catch (error) { setError(`Chưa xoá được: ${error?.message || 'lỗi không rõ'}`); button.disabled = false; }
       }));
     } catch (error) { list.innerHTML = `<p class="practice-admin-muted">Chưa đọc được: ${escapeHtml(error?.message || 'lỗi không rõ')}</p>`; }
   };
@@ -317,10 +316,7 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
     state.busy = true; setError('Đang lưu…');
     try {
       const needImage = indexes.some(index => state.items[index]?.withImage) && state.image;
-      if (needImage && !state.imageId) {
-        const { uploadImage } = await import('./anki-store.js');
-        state.imageId = await uploadImage(state.image, `practice:${state.topic}`, uid);
-      }
+      if (needImage && !state.imageId) state.imageId = await uploadPracticeImage(state.image);
       for (const index of [...indexes].sort((a, b) => b - a)) {
         const item = state.items[index];
         if (!item) continue;
@@ -372,6 +368,18 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
   $('prompt-reset').addEventListener('click', () => { $('prompt').value = DEFAULT_PROMPT; writePrompt(DEFAULT_PROMPT); });
   $('file').addEventListener('change', event => { takeFile(event.target.files?.[0]); event.target.value = ''; });
   $('topic').addEventListener('change', event => { state.topic = event.target.value; state.editing = null; paintSaved(); });
+  $('repack').addEventListener('click', async event => {
+    const button = event.currentTarget;
+    if (!await askConfirm('Đóng gói lại toàn bộ câu hỏi Phòng tập? Lần đầu đọc mọi câu và chuyển ảnh sang Storage (vài phút), lần sau chỉ ghi lại gói.', { ok: 'Đóng gói' })) return;
+    button.disabled = true;
+    const status = $('repack-status');
+    try {
+      const result = await rebuildPracticePacks(text => { status.textContent = text; });
+      status.textContent = `Xong: ${result.questions} câu, ${result.packs} gói, chuyển ${result.moved} ảnh${result.missing ? `, ${result.missing} ảnh không tìm thấy` : ''}.`;
+      await paintSaved(); onSaved();
+    } catch (error) { status.textContent = `Chưa xong: ${error?.message || 'lỗi không rõ'} (bấm lại để làm tiếp, ảnh đã chuyển không chuyển lại).`; }
+    button.disabled = false;
+  });
   root.querySelectorAll('[data-practice-admin-close]').forEach(button => button.addEventListener('click', close));
   root.addEventListener('click', event => { if (event.target === root) close(); });
   paintSaved();

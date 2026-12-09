@@ -3,8 +3,9 @@
 import { escapeHtml } from './access-policy.js';
 import { icon } from '../components/icons.js';
 import { CHOICE_LETTERS } from './anki-cards.js';
-import { PRACTICE_DECKS, cardImage, chapterName, choiceOrder, deckChapters, pickQuestions, quizItems, shuffled, splitBilingual } from './practice-questions.js';
-import { loadPracticeQuestions } from './practice-store.js';
+import { PRACTICE_DECKS, cardImage, chapterName, choiceOrder, quizItems, shuffled, splitBilingual } from './practice-questions.js';
+import { aheadImages, topicChapters, topicPacks } from './practice-packs.js';
+import { loadPracticeIndex, loadPracticePacks, practiceImageSrc, prefetchPracticeImages } from './practice-store.js';
 
 // Mỗi câu 10 giây (anh dặn 2026-12-06, trước là 8). Chọn đúng: hiện xanh 1,5 giây; chọn sai hoặc hết giờ: hiện đỏ + đáp án đúng 2 giây; rồi tự qua câu.
 export const QUIZ_SECONDS = 10;
@@ -16,7 +17,7 @@ const lines = value => escapeHtml(value).replace(/\n/g, '<br>');
 export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
   let topic = '';
   let ticket = 0;
-  let questions = [];
+  let index = null; // mục lục gói câu hỏi (0.6.51): biết bộ, chương, số câu mà chưa phải tải câu
   let run = null; // { list, at, right, wrong, answered, flipped, order }
 
   const score = () => `<span class="practice-fraction" aria-label="Đúng ${run.right}, sai ${run.wrong}"><b>${run.at + 1}/${run.list.length}</b><span><i class="is-right">${icon('check', 14)}${run.right}</i><i class="is-wrong">${icon('times', 14)}${run.wrong}</i></span></span>`;
@@ -47,16 +48,16 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
   let groups = {};
   const currentDeck = () => (groups[pick.deck] ? pick.deck : Object.keys(groups)[0] || '');
   const chosenChapters = deck => (Array.isArray(pick.chapters?.[deck]) ? pick.chapters[deck].map(Number).filter(chapter => chapter in groups[deck]) : Object.keys(groups[deck] || {}).map(Number));
-  const pool = () => { const deck = currentDeck(); return deck ? pickQuestions(questions, deck, chosenChapters(deck)) : questions; };
+  const pickedCount = () => { const deck = currentDeck(); return deck ? chosenChapters(deck).reduce((sum, chapter) => sum + (groups[deck][chapter] || 0), 0) : 0; };
   const deckLabel = deck => PRACTICE_DECKS[deck]?.name || 'Khác';
   const idle = () => {
     setScore(''); clearClock();
-    if (!questions.length) { box.innerHTML = '<p class="practice-level-title">Chưa có câu hỏi.</p>'; return; }
-    groups = deckChapters(questions);
+    groups = topicChapters(index, topic);
+    if (!Object.keys(groups).length) { box.innerHTML = '<p class="practice-level-title">Chưa có câu hỏi.</p>'; return; }
     const deck = currentDeck();
     const chapters = Object.keys(groups[deck]).map(Number).sort((a, b) => a - b);
     const chosen = new Set(chosenChapters(deck));
-    const picked = pool().length;
+    const picked = pickedCount();
     const deckTabs = `<div class="practice-decks" role="group" aria-label="Bộ thẻ">${Object.keys(groups).map(name => `<button type="button" class="practice-deck${name === deck ? ' is-current' : ''}" data-quiz-deck="${name}" aria-pressed="${name === deck}">${escapeHtml(deckLabel(name))}</button>`).join('')}</div>`;
     const chapterList = deck === 'other' ? '' : `<div class="practice-chapters"><label class="practice-chapter is-all"><input type="checkbox" data-quiz-all${chosen.size === chapters.length ? ' checked' : ''}><span>Tất cả</span></label>${chapters.map(chapter => `<label class="practice-chapter"><input type="checkbox" data-quiz-chapter="${chapter}"${chosen.has(chapter) ? ' checked' : ''}><span>${chapter}. ${escapeHtml(chapterName(deck, chapter))}</span><small>${groups[deck][chapter]}</small></label>`).join('')}</div>`;
     box.innerHTML = `<div class="practice-pick">${deckTabs}${chapterList}</div><p class="practice-level-title">${picked} câu hỏi</p><button type="button" class="practice-ready" data-quiz-start${picked ? '' : ' disabled'}>Sẵn sàng</button>`;
@@ -74,8 +75,7 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
   };
   const loadImage = async (id, mine) => {
     if (!id) return;
-    const { loadImage: load } = await import('./anki-store.js');
-    const data = await load(id).catch(() => '');
+    const data = await practiceImageSrc(id).catch(() => '');
     const holder = box.querySelector('[data-quiz-image]');
     if (data && holder && mine === ticket) holder.innerHTML = `<img src="${data}" alt="Ảnh câu hỏi">`;
   };
@@ -110,6 +110,8 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
       ? `<div class="practice-quiz-layout"><div class="practice-quiz-image" data-quiz-image></div><div class="practice-quiz-main">${body}</div></div>`
       : `<div class="practice-quiz-main">${body}</div>`;
     loadImage(image, ticket);
+    // Tải sẵn ảnh 2 câu kế tiếp (anh dặn 2026-12-09), không tải cả chương.
+    prefetchPracticeImages(aheadImages(run.list, run.at + 1, 1));
     box.querySelectorAll('[data-quiz-choice]').forEach(button => button.addEventListener('click', () => {
       stopClock();
       run.answered = Number(button.dataset.quizChoice);
@@ -138,12 +140,21 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
     advance();
   }
   function advance() { if (run.at + 1 < run.list.length) setQuestion(run.at + 1); else finishView(); }
-  // Bấm Sẵn sàng: đếm ngược 5 giây như Tính nhẩm rồi mới ra câu đầu.
-  function start() {
+  // Bấm Sẵn sàng: tải gói các chương đã tick (máy nhớ rồi thì không tải lại), đếm ngược 5 giây như Tính nhẩm rồi mới ra câu đầu.
+  async function start() {
     clearClock();
-    const list = pool();
-    if (!list.length) return;
+    const deck = currentDeck();
+    if (!deck || !pickedCount()) return;
+    const mine = ++ticket;
+    box.innerHTML = '<p class="practice-level-title">Đang tải câu hỏi…</p>';
+    let list = [];
+    try { list = quizItems(await loadPracticePacks(topic, topicPacks(index, topic, deck, chosenChapters(deck))), topic); }
+    catch (error) { if (mine === ticket) box.innerHTML = `<p class="practice-level-title">Chưa tải được câu hỏi: ${escapeHtml(error?.message || 'lỗi không rõ')}</p>`; return; }
+    if (mine !== ticket) return;
+    if (!list.length) { idle(); return; }
     run = { list: shuffled(list), at: 0, right: 0, wrong: 0 };
+    // Trong lúc đếm ngược tải sẵn ảnh 3 câu đầu.
+    prefetchPracticeImages(aheadImages(run.list, 0));
     let left = 5;
     box.innerHTML = `<p class="practice-question">${left}</p>`;
     countdown = setInterval(() => {
@@ -163,9 +174,8 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
       if (!topic) { box.innerHTML = ''; return; }
       box.innerHTML = '<p class="practice-level-title">Đang tải câu hỏi…</p>';
       try {
-        const list = await loadPracticeQuestions(topic, { fresh });
+        index = await loadPracticeIndex({ fresh });
         if (mine !== ticket) return;
-        questions = quizItems(list, topic);
         idle();
       } catch (error) {
         if (mine === ticket) box.innerHTML = `<p class="practice-level-title">Chưa tải được câu hỏi: ${escapeHtml(error?.message || 'lỗi không rõ')}</p>`;

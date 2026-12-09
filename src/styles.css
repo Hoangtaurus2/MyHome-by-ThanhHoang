@@ -2085,3 +2085,6 @@ body.practice-zoomed .app-header { display: none; }
 /* 0.6.49: bấm vào ảnh thì xem cỡ gốc cho nét, cuộn được cả dọc lẫn ngang. */
 .practice-image-view.is-full { display: block; overflow: auto; padding: 16px; }
 .practice-image-view.is-full img { max-width: none; max-height: none; margin: 0 auto; cursor: zoom-out; }
+
+/* Cài đặt Phòng tập: nút Đóng gói lại câu hỏi (0.6.51) */
+.practice-admin-repack { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }

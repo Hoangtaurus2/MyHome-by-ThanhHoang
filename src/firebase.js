@@ -174,5 +174,26 @@ export async function clearManagedFirebaseSessions() {
 }
 
 export const managedSessionDepth = () => sessionStack.length - 1;
+
+// Kho ảnh Firebase Storage (ảnh Phòng tập, 0.6.51): ai cũng xem được (luật storage.rules), chỉ Admin tải lên.
+// Xem ảnh bằng địa chỉ thẳng, không tốn lượt đọc Firestore; trình duyệt tự nhớ ảnh (Cache-Control lúc tải lên).
+const storageBucket = firebaseConfig.storageBucket || '';
+export function storageObjectUrl(path) {
+  const object = encodeURIComponent(path);
+  const base = useEmulators ? `${emulatorOrigin.protocol}//${emulatorOrigin.host}` : 'https://firebasestorage.googleapis.com';
+  return `${base}/v0/b/${storageBucket}/o/${object}?alt=media`;
+}
+const storageReady = new WeakMap();
+// Chỉ nạp thư viện Storage khi cần tải ảnh lên (trang Admin), không làm nặng lúc mở web.
+export async function currentStorage() {
+  const { connectStorageEmulator, getStorage } = await import('firebase/storage');
+  const app = sessionStack.at(-1).app;
+  if (!storageReady.has(app)) {
+    const storage = getStorage(app);
+    if (useEmulators) connectStorageEmulator(storage, emulatorOrigin.hostname, Number(emulatorOrigin.port) || 80);
+    storageReady.set(app, storage);
+  }
+  return storageReady.get(app);
+}
 export const isLocalEmulator = useEmulators;
 export const firebaseProjectId = firebaseConfig.projectId;

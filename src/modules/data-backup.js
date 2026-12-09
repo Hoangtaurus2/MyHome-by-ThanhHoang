@@ -97,11 +97,22 @@ export async function importBackup(rawBackup, rootAccount) {
   if (images.length) steps.push('Ảnh Anki');
   // Câu hỏi Phòng tập: chỉ thêm câu chưa có (ảnh của câu đã nhập ở bước Ảnh Anki bên trên).
   const practice = Object.entries(data.practiceQuestions || {}).filter(([id, item]) => /^pq_[A-Za-z0-9]+$/.test(id) && typeof item?.topic === 'string' && item?.card);
+  const added = [];
   for (const [id, item] of practice) {
     if (await read('practiceQuestions', id)) continue;
-    await setDoc(ref('practiceQuestions', id), { topic: item.topic.slice(0, 40), card: normalizeCard(item.card), ...(typeof item.title === 'string' && item.title ? { title: item.title.slice(0, 120) } : {}), ...(item.hidden === true ? { hidden: true } : {}), createdBy: rootAccount?.uid || '', createdAt: serverTimestamp() });
+    const value = { topic: item.topic.slice(0, 40), card: normalizeCard(item.card), ...(typeof item.title === 'string' && item.title ? { title: item.title.slice(0, 120) } : {}), ...(item.hidden === true ? { hidden: true } : {}) };
+    await setDoc(ref('practiceQuestions', id), { ...value, createdBy: rootAccount?.uid || '', createdAt: serverTimestamp() });
+    added.push({ id, ...value });
   }
   if (practice.length) steps.push('Câu hỏi Phòng tập');
+  // 0.6.51: câu mới vào gói theo chương, ảnh của câu Phòng tập lên Storage (học không tốn lượt đọc ảnh).
+  if (added.length) {
+    const { addToPracticePacks, storePracticeImages } = await import('./practice-store.js');
+    const used = new Set(added.map(item => (item.card.type === 'mcq' ? item.card.image : item.card.frontImage)).filter(Boolean));
+    await storePracticeImages(images.filter(([id]) => used.has(id)).map(([id, image]) => [id, image.data]));
+    await addToPracticePacks(added);
+    steps.push('Gói câu hỏi Phòng tập');
+  }
   const incomingDecks = Object.entries(data.ankiDecks || {});
   if (incomingDecks.length) {
     const currentDecks = Object.fromEntries((await getDocs(collection(db, 'ankiDecks'))).docs.map(item => [item.id, item.data()]));

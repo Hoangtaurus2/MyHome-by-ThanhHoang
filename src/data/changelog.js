@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.51',
+    date: '2026-12-09',
+    title: 'Phòng tập: tải nhanh, tốn ít lượt đọc Firebase',
+    status: 'local',
+    changes: {
+      improved: [
+        'Phòng tập: câu hỏi gom theo chương, mở Phòng tập chỉ đọc 1 lượt mục lục; chương đã học máy nhớ, chưa đổi thì không tải lại.',
+        'Hình câu hỏi chuyển sang Firebase Storage, nén nhẹ (~60 KB/hình) và không tính vào lượt đọc. Học tới câu nào thì tải sẵn hình 2 câu kế tiếp, không tải cả chương.',
+        'Cài đặt Phòng tập: thêm nút "Đóng gói lại câu hỏi" (gom câu theo chương, chuyển hình sang Storage). Thêm, sửa, ẩn, xoá câu thì gói tự cập nhật.'
+      ]
+    }
+  },
+  {
     version: '0.6.50',
     date: '2026-12-09',
     title: 'Phòng tập: chọn bộ thẻ và chương để học',

@@ -5,6 +5,7 @@ import { defineConfig } from 'vite';
 const AUTH = 'http://127.0.0.1:9099';
 const FIRESTORE = 'http://127.0.0.1:8080';
 const FUNCTIONS = 'http://127.0.0.1:5001';
+const STORAGE = 'http://127.0.0.1:9199';
 const LOCAL_PROJECT = 'demo-my-home-local';
 
 export default defineConfig(({ mode }) => ({
@@ -16,6 +17,7 @@ export default defineConfig(({ mode }) => ({
           '/emulator': { target: AUTH, changeOrigin: true },
           '/google.firestore.v1.Firestore': { target: FIRESTORE, changeOrigin: true },
           '/v1/projects': { target: FIRESTORE, changeOrigin: true },
+          '/v0/b': { target: STORAGE, changeOrigin: true },
           [`/${LOCAL_PROJECT}/`]: { target: FUNCTIONS, changeOrigin: true }
         }
       }

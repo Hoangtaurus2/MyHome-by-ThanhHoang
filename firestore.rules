@@ -525,6 +525,16 @@ service cloud.firestore {
       allow read: if isAdmin();
     }
 
+    // Gói câu hỏi Phòng tập theo chương + mục lục (0.6.51, src/modules/practice-packs.js): ai cũng đọc, chỉ Admin ghi.
+    match /practicePacks/{packId} {
+      allow read: if true;
+      allow write: if isAdmin() && packId.matches('[a-z]+[0-9]+|t-[a-z-]+');
+    }
+    match /shared/practiceIndex {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // Câu hỏi Phòng tập (Giải phẫu, Sinh lý…): ai cũng đọc và học được; chỉ Admin tạo, sửa, xoá. Ảnh ở ankiImages.
     match /practiceQuestions/{questionId} {
       allow read: if true;

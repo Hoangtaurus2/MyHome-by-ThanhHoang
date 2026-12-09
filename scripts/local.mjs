@@ -1,5 +1,5 @@
 // npm run local — chạy My Home hoàn toàn trên máy:
-//   Firebase Emulator (Auth + Firestore + Functions, project demo-my-home-local)
+//   Firebase Emulator (Auth + Firestore + Functions + Storage, project demo-my-home-local)
 //   + Vite ở chế độ "emulator" tại http://127.0.0.1:5173
 // Không kết nối Firebase Dev hay Production. Dữ liệu thử lưu ở .emulator-data/ khi tắt (Ctrl+C).
 import { spawn } from 'node:child_process';
@@ -8,7 +8,7 @@ import net from 'node:net';
 
 const PROJECT = 'demo-my-home-local';
 const DATA_DIR = '.emulator-data';
-const PORTS = { auth: 9099, firestore: 8080, functions: 5001 };
+const PORTS = { auth: 9099, firestore: 8080, functions: 5001, storage: 9199 };
 
 const env = { ...process.env };
 const homebrewJava = '/opt/homebrew/opt/openjdk@21';
@@ -20,7 +20,7 @@ if (!env.JAVA_HOME && existsSync(`${homebrewJava}/bin/java`)) {
 // Firestore Emulator (Java) mặc định ít bộ nhớ, chạy nhiều ngày có thể tràn (OutOfMemoryError) → cho 2 GB.
 if (!/-Xmx/.test(env.JAVA_TOOL_OPTIONS || '')) env.JAVA_TOOL_OPTIONS = `${env.JAVA_TOOL_OPTIONS || ''} -Xmx2g`.trim();
 
-const emulatorArgs = ['emulators:start', '--project', PROJECT, '--only', 'auth,firestore,functions', '--export-on-exit', DATA_DIR];
+const emulatorArgs = ['emulators:start', '--project', PROJECT, '--only', 'auth,firestore,functions,storage', '--export-on-exit', DATA_DIR];
 if (existsSync(`${DATA_DIR}/firebase-export-metadata.json`)) emulatorArgs.push('--import', DATA_DIR);
 
 const portOpen = port => new Promise(resolve => {
@@ -33,12 +33,12 @@ for (const [name, port] of Object.entries(PORTS)) {
   if (await portOpen(port)) {
     console.error(`Cổng ${port} (${name}) đang bị chiếm — thường do lần chạy trước tắt đột ngột còn sót tiến trình.`);
     console.error('Dọn rồi chạy lại bằng lệnh:');
-    console.error('  lsof -ti :8080 -ti :9099 -ti :5001 -ti :4000 -ti :4400 -ti :4500 -ti :9150 | xargs kill 2>/dev/null; sleep 2; cd ~/Projects-by-Hoang/MyHome-by-Hoang && npm run local');
+    console.error('  lsof -ti :8080 -ti :9099 -ti :5001 -ti :9199 -ti :4000 -ti :4400 -ti :4500 -ti :9150 | xargs kill 2>/dev/null; sleep 2; cd ~/Projects-by-Hoang/MyHome-by-Hoang && npm run local');
     process.exit(1);
   }
 }
 
-console.log('▶ Khởi động Firebase Emulator (Auth, Firestore, Functions)…');
+console.log('▶ Khởi động Firebase Emulator (Auth, Firestore, Functions, Storage)…');
 // Emulator chạy ở nhóm tiến trình riêng và KHÔNG ghi thẳng ra cửa sổ Terminal:
 // nếu Terminal bị đóng, Emulator không bị lỗi ghi (EIO) và vẫn kịp lưu dữ liệu.
 const emulators = spawn('firebase', emulatorArgs, { env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
