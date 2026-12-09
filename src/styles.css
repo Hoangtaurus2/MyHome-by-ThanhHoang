@@ -2038,8 +2038,10 @@ body.practice-zoomed .app-header { display: none; }
 
 /* 0.6.48: câu đã lưu có ảnh nhỏ bên trái, bấm vào xem ảnh to. */
 .practice-admin-item.has-thumb { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: start; }
-.practice-admin-thumb { display: grid; place-items: center; width: 112px; height: 112px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--paper-2); color: var(--muted); font-size: 12px; overflow: hidden; cursor: zoom-in; }
+.practice-admin-thumb { position: relative; display: grid; place-items: center; width: 112px; height: 112px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--paper-2); color: var(--muted); font-size: 12px; overflow: hidden; cursor: zoom-in; }
 .practice-admin-thumb:disabled { cursor: default; }
-.practice-admin-thumb img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
-.practice-image-view { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; padding: 24px; background: rgba(20, 18, 15, .82); cursor: zoom-out; }
-.practice-image-view img { max-width: 100%; max-height: 100%; border-radius: 8px; background: #fff; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+/* 0.6.49: ảnh nhỏ phủ đúng ô 112×112 và hiện đủ (trước đây height:100% không bám được nên ảnh dọc bị cắt đáy). */
+.practice-admin-thumb img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; background: #fff; }
+/* 0.6.49: ảnh to luôn nằm giữa màn hình, vừa khung nhìn (trước đây ảnh lớn tràn xuống dưới). */
+.practice-image-view { position: fixed; inset: 0; z-index: 1100; display: flex; align-items: center; justify-content: center; padding: 0; overflow: hidden; overscroll-behavior: contain; background: rgba(20, 18, 15, .82); cursor: zoom-out; }
+.practice-image-view img { display: block; width: auto; height: auto; max-width: 92vw; max-height: 92vh; max-height: 92dvh; object-fit: contain; flex: 0 0 auto; border-radius: 8px; background: #fff; box-shadow: 0 10px 40px rgba(0,0,0,.35); }

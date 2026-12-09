@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.49',
+    date: '2026-12-09',
+    title: 'Phòng tập: ảnh câu hỏi hiện đủ, ảnh to nằm giữa màn hình',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Cài đặt Phòng tập: ảnh nhỏ ở câu đã lưu hiện đủ cả hình, không còn bị cắt mất phần dưới.',
+        'Bấm ảnh nhỏ để xem to: ảnh nằm giữa màn hình và vừa khung nhìn, không còn bị đẩy xuống dưới chỉ thấy phần trên.'
+      ]
+    }
+  },
+  {
     version: '0.6.48',
     date: '2026-12-07',
     title: 'Phòng tập: ảnh nhỏ ở câu đã lưu, Esc đóng hộp cài đặt',
