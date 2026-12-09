@@ -82,3 +82,13 @@ assert.ok(custom.startsWith('Môn Giải phẫu – Xương. Phần "Câu hỏi"
 assert.equal(practicePrompt({ topic: 'bone', answer: 'x', template: '  ' }), practicePrompt({ topic: 'bone', answer: 'x' }));
 assert.equal(parsePracticeQuestions('{"cards":[{"type":"mcq","question":"Q?","choices":["a","b","c","d"],"correct":1,"explanation":"bỏ"}]}')[0].card.explanation, '');
 console.log('PASS practice custom prompt');
+
+// Lựa chọn song ngữ (câu Netter 2026-12-09): tách nhóm ngoặc cuối.
+{
+  const { splitBilingual } = await import('../src/modules/practice-questions.js');
+  assert.deepEqual(splitBilingual('Xương mũi (Nasal bone)'), { vi: 'Xương mũi', en: 'Nasal bone' });
+  assert.deepEqual(splitBilingual('Thần kinh ròng rọc (IV) (Trochlear nerve (IV))'), { vi: 'Thần kinh ròng rọc (IV)', en: 'Trochlear nerve (IV)' });
+  assert.equal(splitBilingual('Xương mũi'), null);
+  assert.equal(splitBilingual('(Nasal bone)'), null);
+  assert.equal(splitBilingual(''), null);
+}

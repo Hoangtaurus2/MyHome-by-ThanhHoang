@@ -115,6 +115,24 @@ export function parsePracticeQuestions(text) {
 
 // Gắn mã ảnh (ankiImages) vào câu: trắc nghiệm ở câu hỏi, thẻ lật ở mặt trước.
 export const withImage = (card, imageId) => (card.type === 'mcq' ? { ...card, image: imageId } : { ...card, frontImage: imageId });
+// Lựa chọn song ngữ "Xương mũi (Nasal bone)" (câu Netter, anh chốt 2026-12-09): tách nhóm ngoặc cuối cùng
+// thành { vi, en } để hiện 2 cột thẳng hàng. Không có ngoặc ở cuối thì trả về null.
+export function splitBilingual(text) {
+  const value = String(text || '').trim();
+  if (!value.endsWith(')')) return null;
+  let depth = 0;
+  for (let at = value.length - 1; at >= 0; at -= 1) {
+    if (value[at] === ')') depth += 1;
+    else if (value[at] === '(') depth -= 1;
+    if (depth === 0) {
+      const vi = value.slice(0, at).trim();
+      const en = value.slice(at + 1, -1).trim();
+      return vi && en ? { vi, en } : null;
+    }
+  }
+  return null;
+}
+
 export const cardImage = card => (card?.type === 'mcq' ? card.image : card?.frontImage) || '';
 
 // Câu đưa vào làm bài: chỉ trắc nghiệm; Giải phẫu thì thêm điều kiện phải có ảnh.

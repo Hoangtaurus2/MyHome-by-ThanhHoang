@@ -1903,6 +1903,10 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-choice:disabled { cursor: default; }
 .practice-choice.is-right { border-color: #3f7a3a; background: #e9f0e4; }
 .practice-choice.is-wrong { border-color: #a2453d; background: #f6e3dc; }
+/* 0.6.49 Lựa chọn song ngữ: cột chữ cái | tiếng Việt | (English), các nút dùng chung cột (subgrid) nên thẳng hàng. */
+.practice-choices.is-bilingual { grid-template-columns: auto fit-content(55%) minmax(0, 1fr); }
+.practice-choices.is-bilingual .practice-choice { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 14px; }
+.practice-choice-en { color: var(--muted); }
 .practice-quiz-grade { display: flex; justify-content: flex-end; gap: 9px; }
 .practice-quiz > .primary-btn { justify-self: end; }
 .practice-admin { width: min(1240px, 100%); display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
@@ -1998,6 +2002,11 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
   .practice-quiz-question { font-size: 16px; line-height: 1.4; }
   .practice-choices { gap: 6px; }
   .practice-choice { padding: 8px 12px; font-size: 15px; line-height: 1.35; }
+  /* Điện thoại: tiếng Anh xuống dòng dưới tiếng Việt, chữ nhỏ, để 4 lựa chọn vẫn vừa màn hình. */
+  .practice-choices.is-bilingual { grid-template-columns: auto minmax(0, 1fr); }
+  .practice-choices.is-bilingual .practice-choice { row-gap: 0; }
+  .practice-choices.is-bilingual .practice-choice-en { grid-column: 2; font-size: 12.5px; line-height: 1.3; }
+  .practice-quiz-layout:has(.is-bilingual) .practice-quiz-image { height: max(150px, calc(100dvh - 540px)); }
   .practice-question { margin-top: 24px; }
 }
 /* Phóng to: bài tập phủ cả màn hình, ẩn thanh đầu trang, trang không cuộn. */

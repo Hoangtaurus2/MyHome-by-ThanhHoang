@@ -3,7 +3,7 @@
 import { escapeHtml } from './access-policy.js';
 import { icon } from '../components/icons.js';
 import { CHOICE_LETTERS } from './anki-cards.js';
-import { cardImage, choiceOrder, quizItems, shuffled } from './practice-questions.js';
+import { cardImage, choiceOrder, quizItems, shuffled, splitBilingual } from './practice-questions.js';
 import { loadPracticeQuestions } from './practice-store.js';
 
 // Mỗi câu 10 giây (anh dặn 2026-12-06, trước là 8). Chọn đúng: hiện xanh 1,5 giây; chọn sai hoặc hết giờ: hiện đỏ + đáp án đúng 2 giây; rồi tự qua câu.
@@ -64,12 +64,18 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
     const image = cardImage(card);
     let body = '';
     if (card.type === 'mcq') {
+      // Mọi lựa chọn dạng "Tiếng Việt (English)" thì hiện 2 cột: tiếng Việt | (English), thẳng hàng giữa các nút.
+      const parts = run.order.map(index => splitBilingual(card.choices[index]));
+      const bilingual = parts.every(Boolean);
       const choices = run.order.map((index, at) => {
         const state = run.answered === null ? '' : index === card.correct ? ' is-right' : index === run.answered ? ' is-wrong' : '';
-        return `<button type="button" class="practice-choice${state}" data-quiz-choice="${index}"${run.answered === null ? '' : ' disabled'}><b>${CHOICE_LETTERS[at]}</b>${escapeHtml(card.choices[index])}</button>`;
+        const text = bilingual
+          ? `<span class="practice-choice-vi">${escapeHtml(parts[at].vi)}</span><span class="practice-choice-en">(${escapeHtml(parts[at].en)})</span>`
+          : escapeHtml(card.choices[index]);
+        return `<button type="button" class="practice-choice${state}" data-quiz-choice="${index}"${run.answered === null ? '' : ' disabled'}><b>${CHOICE_LETTERS[at]}</b>${text}</button>`;
       }).join('');
       // Không hiện giải thích khi chọn sai (anh dặn 2026-12-06): màn hình không bị nhảy.
-      body = `<p class="practice-quiz-question">${lines(card.question)}</p><div class="practice-choices">${choices}</div>`;
+      body = `<p class="practice-quiz-question">${lines(card.question)}</p><div class="practice-choices${bilingual ? ' is-bilingual' : ''}">${choices}</div>`;
     } else {
       const after = run.flipped
         ? `<p class="practice-quiz-back">${lines(card.back)}</p><div class="practice-quiz-grade"><button type="button" class="outline-btn" data-quiz-grade="0">Chưa nhớ</button><button type="button" class="primary-btn" data-quiz-grade="1">Nhớ rồi</button></div>`

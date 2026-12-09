@@ -8,6 +8,9 @@ export const CHANGELOG = [
     title: 'Phòng tập: ảnh câu hỏi hiện đủ, ảnh to nằm giữa màn hình',
     status: 'local',
     changes: {
+      improved: [
+        'Phòng tập: lựa chọn dạng "Tiếng Việt (English)" hiện thành 2 cột thẳng hàng, chữ tiếng Anh màu nhạt hơn.'
+      ],
       fixed: [
         'Cài đặt Phòng tập: ảnh nhỏ ở câu đã lưu hiện đủ cả hình, không còn bị cắt mất phần dưới.',
         'Bấm ảnh nhỏ để xem to: ảnh nằm giữa màn hình và vừa khung nhìn, không còn bị đẩy xuống dưới chỉ thấy phần trên.',
