@@ -103,9 +103,11 @@ import { deckChapters, pickQuestions, questionSource, chapterName } from '../src
   assert.equal(questionSource('pq_3J7WMUq5ZPh9PT'), null);
   assert.equal(questionSource('pq_abc1x2'), null);
   assert.equal(chapterName('netter', 4), 'Bụng');
-  assert.equal(chapterName('grays', 2), 'Chương 2');
+  assert.equal(chapterName('grays', 2), 'Lưng');
+  assert.equal(chapterName('grays', 12), 'Chương 12');
   const list = ['pq_netter1x1n1', 'pq_netter1x1n2', 'pq_netter2x1n1', 'pq_netter4x3n1', 'pq_grays1x1n1', 'pq_XyZ12345'].map(id => ({ id }));
   assert.deepEqual(deckChapters(list), { netter: { 1: 2, 2: 1, 4: 1 }, grays: { 1: 1 }, other: { 0: 1 } });
+  assert.deepEqual(Object.keys(deckChapters([{ id: 'pq_x1' }, { id: 'pq_grays1x1n1' }, { id: 'pq_netter1x1n1' }])), ['netter', 'grays', 'other']);
   assert.deepEqual(pickQuestions(list, 'netter', [2, 4]).map(item => item.id), ['pq_netter2x1n1', 'pq_netter4x3n1']);
   assert.deepEqual(pickQuestions(list, 'netter', []), []);
   assert.deepEqual(pickQuestions(list, 'other', [0]).map(item => item.id), ['pq_XyZ12345']);

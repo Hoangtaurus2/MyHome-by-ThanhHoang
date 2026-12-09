@@ -10,7 +10,8 @@ export const CHANGELOG = [
     changes: {
       added: [
         'Phòng tập Giải phẫu: trước khi bấm Sẵn sàng, chọn bộ thẻ (Netter, sau này Grays) rồi tick chương muốn học: Tất cả, một chương, hay vài chương (vd chương 2 và 4). Mỗi chương hiện số câu; máy nhớ lựa chọn cho lần sau.',
-        'Làm xong một lượt có thêm nút "Chọn chương khác".'
+        'Làm xong một lượt có thêm nút "Chọn chương khác".',
+        'Phòng tập Giải phẫu: thêm bộ thẻ Gray\'s (11 chương, 3.692 câu trắc nghiệm kèm hình), chọn bộ Gray\'s rồi tick chương như bộ Netter.'
       ]
     }
   },

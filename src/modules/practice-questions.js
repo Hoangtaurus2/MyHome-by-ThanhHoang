@@ -134,10 +134,10 @@ export function splitBilingual(text) {
 }
 
 // Bộ thẻ → Chương (anh dặn 2026-12-09): câu soạn từ sách flash card có mã pq_<bộ><chương>x<thẻ>n<số>,
-// vd pq_netter2x5n3 = Netter, chương 2. Chưa có bộ Grays, thêm tên chương khi soạn bộ đó.
+// vd pq_netter2x5n3 = Netter, chương 2; pq_grays3x40n1 = Gray's, chương 3.
 export const PRACTICE_DECKS = {
   netter: { name: 'Netter', chapters: { 1: 'Đầu và cổ', 2: 'Lưng và cột sống', 3: 'Ngực', 4: 'Bụng', 5: 'Chậu hông và đáy chậu', 6: 'Chi trên', 7: 'Chi dưới' } },
-  grays: { name: 'Grays', chapters: {} }
+  grays: { name: "Gray's", chapters: { 1: 'Tổng quan', 2: 'Lưng', 3: 'Ngực', 4: 'Bụng', 5: 'Chậu hông và đáy chậu', 6: 'Chi dưới', 7: 'Chi trên', 8: 'Đầu và cổ', 9: 'Giải phẫu bề mặt', 10: 'Hệ thần kinh', 11: 'Chẩn đoán hình ảnh' } }
 };
 export function questionSource(id) {
   const match = String(id || '').match(/^pq_([a-z]+?)(\d+)x/);
@@ -152,7 +152,10 @@ export function deckChapters(list) {
     const deck = (out[source.deck] ||= {});
     deck[source.chapter] = (deck[source.chapter] || 0) + 1;
   }
-  return out;
+  // Thứ tự bộ theo PRACTICE_DECKS (Netter trước Gray's), bộ Khác sau cùng.
+  const order = Object.keys(PRACTICE_DECKS);
+  const rank = deck => (order.includes(deck) ? order.indexOf(deck) : order.length);
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => rank(a) - rank(b)));
 }
 // Câu của bộ đã chọn, chỉ các chương đã tick.
 export const pickQuestions = (list, deck, chapters) => {
