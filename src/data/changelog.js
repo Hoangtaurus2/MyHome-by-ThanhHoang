@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.51',
     date: '2026-12-09',
     title: 'Phòng tập: tải nhanh, tốn ít lượt đọc Firebase',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Phòng tập: câu hỏi gom theo chương, mở Phòng tập chỉ đọc 1 lượt mục lục; chương đã học máy nhớ, chưa đổi thì không tải lại.',
