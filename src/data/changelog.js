@@ -11,7 +11,8 @@ export const CHANGELOG = [
       fixed: [
         'Cài đặt Phòng tập: ảnh nhỏ ở câu đã lưu hiện đủ cả hình, không còn bị cắt mất phần dưới.',
         'Bấm ảnh nhỏ để xem to: ảnh nằm giữa màn hình và vừa khung nhìn, không còn bị đẩy xuống dưới chỉ thấy phần trên.',
-        'Ảnh nhỏ theo đúng dáng ảnh (ảnh dọc thì ô dọc), to hơn, không còn hai bên trắng.'
+        'Ảnh nhỏ theo đúng dáng ảnh (ảnh dọc thì ô dọc), to hơn, không còn hai bên trắng.',
+        'Ảnh to chiếm gần hết màn hình; bấm vào ảnh để xem cỡ gốc cho nét (cuộn được), bấm ra ngoài hoặc Esc để đóng.'
       ]
     }
   },

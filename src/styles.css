@@ -2045,4 +2045,7 @@ body.practice-zoomed .app-header { display: none; }
 .practice-admin-thumb img { display: block; position: static; width: 100%; height: auto; max-height: 180px; object-fit: contain; background: #fff; }
 /* 0.6.49: ảnh to luôn nằm giữa màn hình, vừa khung nhìn (trước đây ảnh lớn tràn xuống dưới). */
 .practice-image-view { position: fixed; inset: 0; z-index: 1100; display: flex; align-items: center; justify-content: center; padding: 0; overflow: hidden; overscroll-behavior: contain; background: rgba(20, 18, 15, .82); cursor: zoom-out; }
-.practice-image-view img { display: block; width: auto; height: auto; max-width: 92vw; max-height: 92vh; max-height: 92dvh; object-fit: contain; flex: 0 0 auto; border-radius: 8px; background: #fff; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+.practice-image-view img { display: block; width: auto; height: auto; max-width: 96vw; max-height: 96vh; max-height: 96dvh; object-fit: contain; flex: 0 0 auto; border-radius: 8px; background: #fff; box-shadow: 0 10px 40px rgba(0,0,0,.35); image-rendering: auto; cursor: zoom-in; }
+/* 0.6.49: bấm vào ảnh thì xem cỡ gốc cho nét, cuộn được cả dọc lẫn ngang. */
+.practice-image-view.is-full { display: block; overflow: auto; padding: 16px; }
+.practice-image-view.is-full img { max-width: none; max-height: none; margin: 0 auto; cursor: zoom-out; }

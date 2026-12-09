@@ -75,14 +75,26 @@ function bindEdit(box, cardAt) {
     });
   }));
 }
-// Xem ảnh to (anh dặn 2026-12-07): bấm ảnh nhỏ thì phủ cả màn hình; bấm bất kỳ đâu hoặc Esc để đóng (Esc không đóng hộp cài đặt).
+// Xem ảnh to (anh dặn 2026-12-07, 2026-12-09): bấm ảnh nhỏ thì ảnh hiện gần hết màn hình; bấm vào ảnh để xem cỡ gốc cho nét
+// (cuộn được, chỗ bấm nằm giữa màn hình), bấm lần nữa thì thu lại; bấm vùng tối ngoài ảnh hoặc Esc để đóng (Esc không đóng hộp cài đặt).
 function openImageView(src) {
   document.body.insertAdjacentHTML('beforeend', `<div class="practice-image-view" data-practice-image-view role="dialog" aria-modal="true" aria-label="Ảnh câu hỏi"><img src="${src}" alt="Ảnh câu hỏi"></div>`);
   const view = document.body.lastElementChild;
+  const img = view.querySelector('img');
   const close = () => { view.remove(); document.removeEventListener('keydown', onKey, true); };
   const onKey = event => { if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); close(); } };
   document.addEventListener('keydown', onKey, true);
-  view.addEventListener('click', close);
+  view.addEventListener('click', event => { if (event.target === view) close(); });
+  img.addEventListener('click', event => {
+    event.stopPropagation();
+    const box = img.getBoundingClientRect();
+    const ratioX = (event.clientX - box.left) / (box.width || 1);
+    const ratioY = (event.clientY - box.top) / (box.height || 1);
+    const full = view.classList.toggle('is-full');
+    if (!full) { view.scrollTo(0, 0); return; }
+    view.scrollLeft = img.offsetLeft + ratioX * img.offsetWidth - innerWidth / 2;
+    view.scrollTop = img.offsetTop + ratioY * img.offsetHeight - innerHeight / 2;
+  });
 }
 // Ảnh nhỏ của câu đã lưu: chỉ tải khi cuộn tới (57 câu thì không tải cùng lúc).
 function loadThumbs(list) {
