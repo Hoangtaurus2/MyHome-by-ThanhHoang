@@ -11,7 +11,8 @@ export const CHANGELOG = [
       improved: [
         'Phòng tập: lựa chọn dạng "Tiếng Việt (English)" hiện thành 2 cột thẳng hàng, chữ tiếng Anh màu nhạt hơn.',
         'Cài đặt Phòng tập: câu đã lưu có thêm nhãn tên thẻ cạnh nhãn Trắc nghiệm (vd "Các lỗ ở nền sọ: Nhìn từ trên xuống").',
-        'Làm bài Phòng tập: tên thẻ tiếng Việt hiện ngay trên câu hỏi.'
+        'Làm bài Phòng tập: tên thẻ tiếng Việt hiện ngay trên câu hỏi.',
+        'Cài đặt Phòng tập: bấm tên thẻ để xem cả bộ câu của thẻ đó; nút "Ẩn bộ này" để bộ câu không ra khi làm bài; nút "Bộ đã ẩn" xem các bộ đã ẩn (ảnh + tên + số câu) và Hiện lại.'
       ],
       fixed: [
         'Cài đặt Phòng tập: ảnh nhỏ ở câu đã lưu hiện đủ cả hình, không còn bị cắt mất phần dưới.',

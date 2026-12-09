@@ -228,6 +228,9 @@ try {
   await assertFails(setDoc(doc(adminDb, 'practiceQuestions/pq_extra'), { ...practice, owner: 'x' }));
   await assertSucceeds(setDoc(doc(adminDb, 'practiceQuestions/pq_titled'), { ...practice, title: 'Các lỗ ở nền sọ: Nhìn từ trên xuống' }));
   await assertFails(setDoc(doc(adminDb, 'practiceQuestions/pq_long_title'), { ...practice, title: 'x'.repeat(121) }));
+  await assertSucceeds(updateDoc(doc(adminDb, 'practiceQuestions/pq_titled'), { hidden: true }));
+  await assertFails(updateDoc(doc(adminDb, 'practiceQuestions/pq_titled'), { hidden: 'yes' }));
+  await assertFails(updateDoc(doc(auth('mod-1'), 'practiceQuestions/pq_titled'), { hidden: false }));
   await assertFails(setDoc(doc(auth('mod-1'), 'practiceQuestions/pq_mod'), practice));
   await assertFails(setDoc(doc(auth('member-1'), 'practiceQuestions/pq_member'), practice));
   await assertSucceeds(getDoc(doc(guest(), 'practiceQuestions/pq_1')));

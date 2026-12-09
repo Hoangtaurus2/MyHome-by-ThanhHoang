@@ -65,6 +65,7 @@ const mcqImg = { card: { type: 'mcq', image: 'img_abcdef1' } }, mcqText = { card
 assert.deepEqual(quizItems([mcqImg, mcqText, flip], 'bone'), [mcqImg]);
 assert.deepEqual(quizItems([mcqImg, mcqText, flip], 'anatomy'), [mcqImg]);
 assert.deepEqual(quizItems([mcqImg, mcqText, flip], 'phys-blood'), [mcqImg, mcqText]);
+assert.deepEqual(quizItems([{ ...mcqImg, hidden: true }, mcqText], 'phys-blood'), [mcqText]); // bộ đã ẩn không ra khi làm bài
 console.log('PASS practice quiz filter');
 
 // Ảnh Phòng tập nét hơn (0.6.46): cạnh dài 2000px, nhưng chuỗi ảnh vẫn dưới giới hạn 1.000.000 ký tự của luật ankiImages.

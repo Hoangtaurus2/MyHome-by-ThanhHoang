@@ -135,8 +135,8 @@ export function splitBilingual(text) {
 
 export const cardImage = card => (card?.type === 'mcq' ? card.image : card?.frontImage) || '';
 
-// Câu đưa vào làm bài: chỉ trắc nghiệm; Giải phẫu thì thêm điều kiện phải có ảnh.
-export const quizItems = (list, topic) => list.filter(item => item.card?.type === 'mcq' && (!isAnatomyTopic(topic) || cardImage(item.card)));
+// Câu đưa vào làm bài: bỏ bộ Admin đã ẩn; chỉ trắc nghiệm; Giải phẫu thì thêm điều kiện phải có ảnh.
+export const quizItems = (list, topic) => list.filter(item => !item.hidden && item.card?.type === 'mcq' && (!isAnatomyTopic(topic) || cardImage(item.card)));
 
 export function shuffled(list, random = Math.random) {
   const out = [...list];

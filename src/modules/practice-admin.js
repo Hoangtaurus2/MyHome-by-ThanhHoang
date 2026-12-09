@@ -8,7 +8,7 @@ import { SHARP_IMAGE, compressImage } from './anki-image.js';
 import { CHOICE_LETTERS, normalizeCard, validateCard } from './anki-cards.js';
 import { ACCEPT_FILES, DEFAULT_PROMPT, PRACTICE_TOPICS, PROMPT_PLACEHOLDERS, cardImage, fileExtension, fileKind, isAnatomyTopic, parsePracticeQuestions, pastedFile, practicePrompt, withImage } from './practice-questions.js';
 import { DEFAULT_MODEL, MODELS } from './lesson-builder.js';
-import { deletePracticeQuestion, loadPracticeQuestions, savePracticeQuestion, updatePracticeQuestion } from './practice-store.js';
+import { deletePracticeQuestion, loadPracticeQuestions, savePracticeQuestion, setPracticeHidden, updatePracticeQuestion } from './practice-store.js';
 import { isTauriApp, practiceClaude, practiceImage } from './tauri-app.js';
 
 // Model Claude: anh chọn ở cạnh nút Tạo câu hỏi, máy nhớ lần chọn gần nhất.
@@ -123,7 +123,8 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
   document.querySelector('[data-practice-admin-dialog]')?.remove();
   const inApp = isTauriApp();
   // editing: câu đã lưu đang sửa { id, topic, card, imageId, newImage (ảnh mới chưa tải lên) }.
-  const state = { topic, image: null, imageId: '', items: [], busy: false, saved: [], error: '', editing: null };
+  // filterTitle: đang xem một bộ (bấm tên thẻ); showHidden: đang xem các bộ đã ẩn (anh dặn 2026-12-09).
+  const state = { topic, image: null, imageId: '', items: [], busy: false, saved: [], error: '', editing: null, filterTitle: '', showHidden: false };
   const options = topicOptions(topic);
   document.body.insertAdjacentHTML('beforeend', `<div class="admin-dialog-backdrop" data-practice-admin-dialog>
     <section class="admin-dialog practice-admin" role="dialog" aria-modal="true" aria-labelledby="practice-admin-title">
@@ -251,9 +252,45 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
     const list = $('saved-list');
     try {
       if (reload) state.saved = await loadPracticeQuestions(state.topic, { fresh: true });
-      $('saved').querySelector('summary').textContent = `Câu đã lưu ở mục này (${state.saved.length})`;
+      const shown = state.saved.filter(item => !item.hidden);
+      const hidden = state.saved.filter(item => item.hidden);
+      $('saved').querySelector('summary').textContent = `Câu đã lưu ở mục này (${shown.length}${hidden.length ? ` · ẩn ${hidden.length}` : ''})`;
       if (state.editing && !state.saved.some(item => item.id === state.editing.id)) state.editing = null;
-      list.innerHTML = state.saved.length ? `<ol class="practice-admin-items">${state.saved.map(item => (state.editing?.id === item.id ? savedEditView() : `<li class="practice-admin-item${cardImage(item.card) ? ' has-thumb' : ''}">${cardImage(item.card) ? `<button type="button" class="practice-admin-thumb" data-practice-admin-thumb="${escapeHtml(cardImage(item.card))}" aria-label="Xem ảnh to" title="Bấm để xem ảnh to" disabled>…</button>` : ''}<div class="practice-admin-item-body"><div class="practice-admin-item-head"><span class="lesson-qa-kind is-${item.card.type}">${kindLabel(item.card)}</span>${item.title ? `<span class="practice-admin-title">${escapeHtml(item.title)}</span>` : ''}${item.topic !== state.topic ? `<span class="practice-admin-muted">${escapeHtml(PRACTICE_TOPICS[item.topic] || '')}</span>` : ''}<span class="practice-admin-item-btns"><button type="button" class="icon-btn" data-practice-admin-edit-saved="${item.id}" aria-label="Sửa câu này" title="Sửa: nội dung, đáp án đúng, ảnh, mục">${icon('pencil', 16)}</button><button type="button" class="outline-btn" data-practice-admin-delete="${item.id}">Xoá</button></span></div>${cardView(item.card)}</div></li>`)).join('')}</ol>` : '<p class="practice-admin-muted">Chưa có câu nào.</p>';
+      if (state.filterTitle && !shown.some(item => item.title === state.filterTitle)) state.filterTitle = '';
+      if (!hidden.length) state.showHidden = false;
+      const itemView = item => `<li class="practice-admin-item${cardImage(item.card) ? ' has-thumb' : ''}">${cardImage(item.card) ? `<button type="button" class="practice-admin-thumb" data-practice-admin-thumb="${escapeHtml(cardImage(item.card))}" aria-label="Xem ảnh to" title="Bấm để xem ảnh to" disabled>…</button>` : ''}<div class="practice-admin-item-body"><div class="practice-admin-item-head"><span class="lesson-qa-kind is-${item.card.type}">${kindLabel(item.card)}</span>${item.title ? `<button type="button" class="practice-admin-title${state.filterTitle === item.title ? ' is-active' : ''}" data-practice-admin-filter="${escapeHtml(item.title)}" title="Xem cả bộ câu của thẻ này">${escapeHtml(item.title)}</button>` : ''}${item.topic !== state.topic ? `<span class="practice-admin-muted">${escapeHtml(PRACTICE_TOPICS[item.topic] || '')}</span>` : ''}<span class="practice-admin-item-btns"><button type="button" class="icon-btn" data-practice-admin-edit-saved="${item.id}" aria-label="Sửa câu này" title="Sửa: nội dung, đáp án đúng, ảnh, mục">${icon('pencil', 16)}</button><button type="button" class="outline-btn" data-practice-admin-delete="${item.id}">Xoá</button></span></div>${cardView(item.card)}</div></li>`;
+      // Thanh trên danh sách: đang lọc một bộ thì có nút Ẩn bộ này / Xem tất cả; có bộ đã ẩn thì có nút xem bộ đã ẩn.
+      const filtered = state.filterTitle ? shown.filter(item => item.title === state.filterTitle) : shown;
+      const bar = state.showHidden
+        ? `<div class="practice-admin-filter"><b>Bộ đã ẩn</b><span class="practice-admin-muted">không ra khi làm bài</span><button type="button" class="outline-btn" data-practice-admin-show-all>‹ Quay lại</button></div>`
+        : (state.filterTitle || hidden.length)
+          ? `<div class="practice-admin-filter">${state.filterTitle ? `<b>${escapeHtml(state.filterTitle)}</b><span class="practice-admin-muted">${filtered.length} câu</span><button type="button" class="outline-btn" data-practice-admin-hide-set>Ẩn bộ này</button><button type="button" class="outline-btn" data-practice-admin-show-all>Xem tất cả</button>` : ''}${hidden.length ? `<button type="button" class="practice-admin-link" data-practice-admin-show-hidden>Bộ đã ẩn (${new Set(hidden.map(item => item.title)).size})</button>` : ''}</div>`
+          : '';
+      // Bộ đã ẩn: mỗi bộ một ô ảnh + tên + số câu + Hiện lại, không liệt kê câu hỏi.
+      const sets = [...hidden.reduce((map, item) => map.set(item.title, [...(map.get(item.title) || []), item]), new Map())];
+      const hiddenView = `<ul class="practice-admin-sets">${sets.map(([title, items]) => {
+        const image = items.map(item => cardImage(item.card)).find(Boolean);
+        return `<li class="practice-admin-set">${image ? `<button type="button" class="practice-admin-thumb" data-practice-admin-thumb="${escapeHtml(image)}" aria-label="Xem ảnh to" disabled>…</button>` : ''}<b>${escapeHtml(title || 'Không có tên thẻ')}</b><span class="practice-admin-muted">${items.length} câu</span><button type="button" class="outline-btn" data-practice-admin-unhide="${escapeHtml(title)}">Hiện lại</button></li>`;
+      }).join('')}</ul>`;
+      list.innerHTML = bar + (state.showHidden ? hiddenView
+        : filtered.length ? `<ol class="practice-admin-items">${filtered.map(item => (state.editing?.id === item.id ? savedEditView() : itemView(item))).join('')}</ol>` : '<p class="practice-admin-muted">Chưa có câu nào.</p>');
+      list.querySelectorAll('[data-practice-admin-filter]').forEach(button => button.addEventListener('click', () => {
+        state.filterTitle = state.filterTitle === button.dataset.practiceAdminFilter ? '' : button.dataset.practiceAdminFilter;
+        paintSaved({ reload: false });
+        list.scrollIntoView({ block: 'start' });
+      }));
+      list.querySelector('[data-practice-admin-show-all]')?.addEventListener('click', () => { state.filterTitle = ''; state.showHidden = false; paintSaved({ reload: false }); });
+      list.querySelector('[data-practice-admin-show-hidden]')?.addEventListener('click', () => { state.filterTitle = ''; state.showHidden = true; paintSaved({ reload: false }); });
+      const setHidden = async (button, title, value) => {
+        button.disabled = true;
+        try {
+          await setPracticeHidden(state.saved.filter(item => item.title === title).map(item => item.id), value);
+          if (value) state.filterTitle = '';
+          await paintSaved(); onSaved();
+        } catch (error) { setError(`Chưa ${value ? 'ẩn' : 'hiện lại'} được: ${error?.message || 'lỗi không rõ'}`); button.disabled = false; }
+      };
+      list.querySelector('[data-practice-admin-hide-set]')?.addEventListener('click', event => setHidden(event.currentTarget, state.filterTitle, true));
+      list.querySelectorAll('[data-practice-admin-unhide]').forEach(button => button.addEventListener('click', () => setHidden(button, button.dataset.practiceAdminUnhide, false)));
       list.querySelectorAll('[data-practice-admin-edit-saved]').forEach(button => button.addEventListener('click', () => {
         const item = state.saved.find(entry => entry.id === button.dataset.practiceAdminEditSaved);
         const card = normalizeCard(item.card);

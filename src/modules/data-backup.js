@@ -55,7 +55,7 @@ export async function exportBackup(rootAccount) {
       },
       ankiDecks,
       ankiImages,
-      practiceQuestions: Object.fromEntries(practiceDocs.docs.map(item => [item.id, { topic: item.data().topic, card: item.data().card, ...(item.data().title ? { title: item.data().title } : {}) }]))
+      practiceQuestions: Object.fromEntries(practiceDocs.docs.map(item => [item.id, { topic: item.data().topic, card: item.data().card, ...(item.data().title ? { title: item.data().title } : {}), ...(item.data().hidden === true ? { hidden: true } : {}) }]))
     }
   };
 }
@@ -99,7 +99,7 @@ export async function importBackup(rawBackup, rootAccount) {
   const practice = Object.entries(data.practiceQuestions || {}).filter(([id, item]) => /^pq_[A-Za-z0-9]+$/.test(id) && typeof item?.topic === 'string' && item?.card);
   for (const [id, item] of practice) {
     if (await read('practiceQuestions', id)) continue;
-    await setDoc(ref('practiceQuestions', id), { topic: item.topic.slice(0, 40), card: normalizeCard(item.card), ...(typeof item.title === 'string' && item.title ? { title: item.title.slice(0, 120) } : {}), createdBy: rootAccount?.uid || '', createdAt: serverTimestamp() });
+    await setDoc(ref('practiceQuestions', id), { topic: item.topic.slice(0, 40), card: normalizeCard(item.card), ...(typeof item.title === 'string' && item.title ? { title: item.title.slice(0, 120) } : {}), ...(item.hidden === true ? { hidden: true } : {}), createdBy: rootAccount?.uid || '', createdAt: serverTimestamp() });
   }
   if (practice.length) steps.push('Câu hỏi Phòng tập');
   const incomingDecks = Object.entries(data.ankiDecks || {});

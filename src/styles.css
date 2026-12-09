@@ -1934,7 +1934,15 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-admin-item-head { display: flex; align-items: center; gap: 8px; }
 /* Tên thẻ nguồn (câu Netter) cạnh nhãn Trắc nghiệm, cùng dáng nhãn nhưng chữ thường. */
 .practice-admin-item-head .lesson-qa-kind { flex: none; white-space: nowrap; }
-.practice-admin-title { min-width: 0; padding: 2px 9px; border-radius: 10px; background: var(--paper-2); color: var(--ink); font-size: 12px; font-weight: 600; line-height: 1.4; }
+.practice-admin-title { min-width: 0; padding: 2px 9px; border: 1px solid transparent; border-radius: 10px; background: var(--paper-2); color: var(--ink); font: inherit; font-size: 12px; font-weight: 600; line-height: 1.4; text-align: left; cursor: pointer; transition: border-color .16s; }
+.practice-admin-title:hover, .practice-admin-title.is-active { border-color: var(--terracotta); }
+/* Lọc một bộ / xem bộ đã ẩn (anh dặn 2026-12-09). */
+.practice-admin-filter { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; padding: 8px 0; background: var(--paper); }
+.practice-admin-link { margin-left: auto; padding: 0; border: 0; background: none; color: var(--terracotta); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.practice-admin-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.practice-admin-set { display: grid; justify-items: start; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); }
+.practice-admin-set .practice-admin-thumb { width: 100%; }
+.practice-admin-set b { font-size: 13px; line-height: 1.35; }
 .practice-admin-item-btns { margin-left: auto; display: flex; gap: 6px; }
 .practice-admin-item-btns button, .practice-admin-items-head button { min-height: 32px; padding: 0 12px; font-size: 13px; }
 .practice-admin-choices { margin: 6px 0 0; padding-left: 0; list-style: none; }

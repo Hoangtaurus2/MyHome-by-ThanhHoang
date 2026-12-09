@@ -1,7 +1,8 @@
 // Câu hỏi Phòng tập trên Firestore: practiceQuestions/{id} = { topic, card, createdBy, createdAt, title? }.
+// hidden (tuỳ chọn, true): Admin ẩn cả bộ câu cùng tên thẻ, không ra khi làm bài (anh dặn 2026-12-09).
 // title (tuỳ chọn): tên thẻ nguồn, vd "Các lỗ ở nền sọ: Nhìn từ trên xuống" (câu Netter), hiện cạnh nhãn Trắc nghiệm.
 // Ảnh nằm ở ankiImages như ảnh thẻ Anki (nén ~200 KB), câu chỉ giữ mã ảnh.
-import { collection, deleteDoc, doc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from './firestore-metered.js';
+import { collection, deleteDoc, doc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from './firestore-metered.js';
 import { db } from '../firebase.js';
 import { newId, normalizeCard } from './anki-cards.js';
 import { topicKeys } from './practice-questions.js';
@@ -13,7 +14,7 @@ export async function loadPracticeQuestions(topic, { fresh = false } = {}) {
   if (!keys.length) return [];
   if (!fresh && cache.has(topic)) return cache.get(topic);
   const snapshot = await getDocs(query(collection(db, 'practiceQuestions'), where('topic', 'in', keys)));
-  const list = snapshot.docs.map(item => ({ id: item.id, topic: item.data().topic, title: String(item.data().title || ''), card: normalizeCard(item.data().card) }));
+  const list = snapshot.docs.map(item => ({ id: item.id, topic: item.data().topic, title: String(item.data().title || ''), hidden: item.data().hidden === true, card: normalizeCard(item.data().card) }));
   cache.set(topic, list);
   return list;
 }
@@ -33,5 +34,15 @@ export async function updatePracticeQuestion(id, topic, card) {
 
 export async function deletePracticeQuestion(id) {
   await deleteDoc(doc(db, 'practiceQuestions', id));
+  cache.clear();
+}
+
+// Ẩn / hiện lại cả bộ câu (cùng tên thẻ): ghi một lần cho mọi câu trong bộ.
+export async function setPracticeHidden(ids, hidden) {
+  for (let at = 0; at < ids.length; at += 400) {
+    const batch = writeBatch(db);
+    ids.slice(at, at + 400).forEach(id => batch.update(doc(db, 'practiceQuestions', id), { hidden }));
+    await batch.commit();
+  }
   cache.clear();
 }
