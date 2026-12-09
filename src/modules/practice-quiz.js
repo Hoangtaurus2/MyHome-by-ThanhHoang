@@ -3,7 +3,7 @@
 import { escapeHtml } from './access-policy.js';
 import { icon } from '../components/icons.js';
 import { CHOICE_LETTERS } from './anki-cards.js';
-import { cardImage, choiceOrder, quizItems, shuffled, splitBilingual } from './practice-questions.js';
+import { PRACTICE_DECKS, cardImage, chapterName, choiceOrder, deckChapters, pickQuestions, quizItems, shuffled, splitBilingual } from './practice-questions.js';
 import { loadPracticeQuestions } from './practice-store.js';
 
 // Mỗi câu 10 giây (anh dặn 2026-12-06, trước là 8). Chọn đúng: hiện xanh 1,5 giây; chọn sai hoặc hết giờ: hiện đỏ + đáp án đúng 2 giây; rồi tự qua câu.
@@ -39,17 +39,38 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
     clockTimer = setInterval(paintClock, 200);
     timeout = setTimeout(timeUp, QUIZ_SECONDS * 1000);
   };
+  // Chọn Bộ thẻ → tick chương (anh dặn 2026-12-09): nhớ lựa chọn trên máy này; lần đầu chọn tất cả.
+  const PICK_KEY = 'myhome.practicePick';
+  const readPick = () => { try { return JSON.parse(localStorage.getItem(PICK_KEY)) || {}; } catch { return {}; } };
+  let pick = readPick(); // { deck, chapters: { netter: [1, 2] } }
+  const savePick = () => { try { localStorage.setItem(PICK_KEY, JSON.stringify(pick)); } catch { /* chế độ riêng tư */ } };
+  let groups = {};
+  const currentDeck = () => (groups[pick.deck] ? pick.deck : Object.keys(groups)[0] || '');
+  const chosenChapters = deck => (Array.isArray(pick.chapters?.[deck]) ? pick.chapters[deck].map(Number).filter(chapter => chapter in groups[deck]) : Object.keys(groups[deck] || {}).map(Number));
+  const pool = () => { const deck = currentDeck(); return deck ? pickQuestions(questions, deck, chosenChapters(deck)) : questions; };
+  const deckLabel = deck => PRACTICE_DECKS[deck]?.name || 'Khác';
   const idle = () => {
     setScore(''); clearClock();
-    box.innerHTML = questions.length
-      ? `<p class="practice-level-title">${questions.length} câu hỏi</p><button type="button" class="practice-ready" data-quiz-start>Sẵn sàng</button>`
-      : '<p class="practice-level-title">Chưa có câu hỏi.</p>';
+    if (!questions.length) { box.innerHTML = '<p class="practice-level-title">Chưa có câu hỏi.</p>'; return; }
+    groups = deckChapters(questions);
+    const deck = currentDeck();
+    const chapters = Object.keys(groups[deck]).map(Number).sort((a, b) => a - b);
+    const chosen = new Set(chosenChapters(deck));
+    const picked = pool().length;
+    const deckTabs = `<div class="practice-decks" role="group" aria-label="Bộ thẻ">${Object.keys(groups).map(name => `<button type="button" class="practice-deck${name === deck ? ' is-current' : ''}" data-quiz-deck="${name}" aria-pressed="${name === deck}">${escapeHtml(deckLabel(name))}</button>`).join('')}</div>`;
+    const chapterList = deck === 'other' ? '' : `<div class="practice-chapters"><label class="practice-chapter is-all"><input type="checkbox" data-quiz-all${chosen.size === chapters.length ? ' checked' : ''}><span>Tất cả</span></label>${chapters.map(chapter => `<label class="practice-chapter"><input type="checkbox" data-quiz-chapter="${chapter}"${chosen.has(chapter) ? ' checked' : ''}><span>${chapter}. ${escapeHtml(chapterName(deck, chapter))}</span><small>${groups[deck][chapter]}</small></label>`).join('')}</div>`;
+    box.innerHTML = `<div class="practice-pick">${deckTabs}${chapterList}</div><p class="practice-level-title">${picked} câu hỏi</p><button type="button" class="practice-ready" data-quiz-start${picked ? '' : ' disabled'}>Sẵn sàng</button>`;
+    const setChapters = list => { pick = { ...pick, deck, chapters: { ...(pick.chapters || {}), [deck]: list } }; savePick(); idle(); };
+    box.querySelectorAll('[data-quiz-deck]').forEach(button => button.addEventListener('click', () => { pick = { ...pick, deck: button.dataset.quizDeck }; savePick(); idle(); }));
+    box.querySelector('[data-quiz-all]')?.addEventListener('change', event => setChapters(event.target.checked ? chapters : []));
+    box.querySelectorAll('[data-quiz-chapter]').forEach(input => input.addEventListener('change', () => setChapters([...box.querySelectorAll('[data-quiz-chapter]:checked')].map(item => Number(item.dataset.quizChapter)))));
     box.querySelector('[data-quiz-start]')?.addEventListener('click', start);
   };
   const finishView = () => {
     clearClock();
-    box.innerHTML = `<p class="practice-quiz-done">Xong ${run.list.length} câu · đúng ${run.right}, sai ${run.wrong}</p><button type="button" class="practice-ready" data-quiz-start>Làm lại</button>`;
+    box.innerHTML = `<p class="practice-quiz-done">Xong ${run.list.length} câu · đúng ${run.right}, sai ${run.wrong}</p><button type="button" class="practice-ready" data-quiz-start>Làm lại</button><button type="button" class="outline-btn practice-repick" data-quiz-repick>Chọn chương khác</button>`;
     box.querySelector('[data-quiz-start]').addEventListener('click', start);
+    box.querySelector('[data-quiz-repick]').addEventListener('click', idle);
   };
   const loadImage = async (id, mine) => {
     if (!id) return;
@@ -120,7 +141,9 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
   // Bấm Sẵn sàng: đếm ngược 5 giây như Tính nhẩm rồi mới ra câu đầu.
   function start() {
     clearClock();
-    run = { list: shuffled(questions), at: 0, right: 0, wrong: 0 };
+    const list = pool();
+    if (!list.length) return;
+    run = { list: shuffled(list), at: 0, right: 0, wrong: 0 };
     let left = 5;
     box.innerHTML = `<p class="practice-question">${left}</p>`;
     countdown = setInterval(() => {

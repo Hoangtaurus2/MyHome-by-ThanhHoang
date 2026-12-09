@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.50',
+    date: '2026-12-09',
+    title: 'Phòng tập: chọn bộ thẻ và chương để học',
+    status: 'local',
+    changes: {
+      added: [
+        'Phòng tập Giải phẫu: trước khi bấm Sẵn sàng, chọn bộ thẻ (Netter, sau này Grays) rồi tick chương muốn học: Tất cả, một chương, hay vài chương (vd chương 2 và 4). Mỗi chương hiện số câu; máy nhớ lựa chọn cho lần sau.',
+        'Làm xong một lượt có thêm nút "Chọn chương khác".'
+      ]
+    }
+  },
+  {
     version: '0.6.49',
     date: '2026-12-09',
     title: 'Phòng tập: ảnh câu hỏi hiện đủ, ảnh to nằm giữa màn hình',

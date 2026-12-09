@@ -1863,6 +1863,19 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-ready { justify-self: center; margin: 18px 0 4px; padding: 0 18px; border: 0; border-radius: 18px; background: transparent; color: var(--ink); font-family: var(--serif); font-size: clamp(40px, 8vw, 64px); font-weight: 700; cursor: pointer; transition: color .16s, transform .16s; }
 .practice-ready:hover { color: var(--terracotta); transform: scale(1.04); }
 .practice-ready[hidden], .practice-question[hidden] { display: none; }
+.practice-ready:disabled { color: var(--muted); cursor: default; transform: none; }
+/* Chọn Bộ thẻ → tick chương trước khi Sẵn sàng (anh dặn 2026-12-09). */
+.practice-pick { display: grid; gap: 12px; justify-items: center; width: min(640px, 100%); margin: 4px auto 0; }
+.practice-decks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.practice-deck { padding: 6px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.practice-deck.is-current { border-color: var(--terracotta); background: var(--paper-2); color: var(--terracotta); }
+.practice-chapters { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px 10px; width: 100%; }
+.practice-chapter { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); font-size: 14px; cursor: pointer; }
+.practice-chapter input { flex: none; margin: 0; accent-color: var(--terracotta); }
+.practice-chapter span { flex: 1; min-width: 0; }
+.practice-chapter small { color: var(--muted); font-size: 12px; }
+.practice-chapter.is-all { grid-column: 1 / -1; justify-self: center; font-weight: 600; }
+.practice-repick { justify-self: center; }
 .practice-input { -moz-appearance: textfield; appearance: textfield; }
 .practice-input::-webkit-outer-spin-button, .practice-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .practice-ready { transition: none; } .practice-ready:hover { transform: none; } }

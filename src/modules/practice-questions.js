@@ -133,6 +133,33 @@ export function splitBilingual(text) {
   return null;
 }
 
+// Bộ thẻ → Chương (anh dặn 2026-12-09): câu soạn từ sách flash card có mã pq_<bộ><chương>x<thẻ>n<số>,
+// vd pq_netter2x5n3 = Netter, chương 2. Chưa có bộ Grays, thêm tên chương khi soạn bộ đó.
+export const PRACTICE_DECKS = {
+  netter: { name: 'Netter', chapters: { 1: 'Đầu và cổ', 2: 'Lưng và cột sống', 3: 'Ngực', 4: 'Bụng', 5: 'Chậu hông và đáy chậu', 6: 'Chi trên', 7: 'Chi dưới' } },
+  grays: { name: 'Grays', chapters: {} }
+};
+export function questionSource(id) {
+  const match = String(id || '').match(/^pq_([a-z]+?)(\d+)x/);
+  return match && PRACTICE_DECKS[match[1]] ? { deck: match[1], chapter: Number(match[2]) } : null;
+}
+export const chapterName = (deck, chapter) => PRACTICE_DECKS[deck]?.chapters[chapter] || `Chương ${chapter}`;
+// Các bộ đang có câu, mỗi bộ kèm số câu từng chương; câu không thuộc bộ nào gom vào bộ "other" (Khác).
+export function deckChapters(list) {
+  const out = {};
+  for (const item of list) {
+    const source = questionSource(item.id) || { deck: 'other', chapter: 0 };
+    const deck = (out[source.deck] ||= {});
+    deck[source.chapter] = (deck[source.chapter] || 0) + 1;
+  }
+  return out;
+}
+// Câu của bộ đã chọn, chỉ các chương đã tick.
+export const pickQuestions = (list, deck, chapters) => {
+  const wanted = new Set(chapters.map(Number));
+  return list.filter(item => { const source = questionSource(item.id) || { deck: 'other', chapter: 0 }; return source.deck === deck && wanted.has(source.chapter); });
+};
+
 export const cardImage = card => (card?.type === 'mcq' ? card.image : card?.frontImage) || '';
 
 // Câu đưa vào làm bài: bỏ bộ Admin đã ẩn; chỉ trắc nghiệm; Giải phẫu thì thêm điều kiện phải có ảnh.
