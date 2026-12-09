@@ -60,7 +60,7 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
   };
 
   const paint = () => {
-    const { card } = run.list[run.at];
+    const { card, title } = run.list[run.at];
     const image = cardImage(card);
     let body = '';
     if (card.type === 'mcq') {
@@ -75,7 +75,8 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
         return `<button type="button" class="practice-choice${state}" data-quiz-choice="${index}"${run.answered === null ? '' : ' disabled'}><b>${CHOICE_LETTERS[at]}</b>${text}</button>`;
       }).join('');
       // Không hiện giải thích khi chọn sai (anh dặn 2026-12-06): màn hình không bị nhảy.
-      body = `<p class="practice-quiz-question">${lines(card.question)}</p><div class="practice-choices${bilingual ? ' is-bilingual' : ''}">${choices}</div>`;
+      // Tên thẻ nguồn (câu Netter) ở trên câu hỏi, anh dặn 2026-12-09.
+      body = `${title ? `<p class="practice-quiz-title">${escapeHtml(title)}</p>` : ''}<p class="practice-quiz-question">${lines(card.question)}</p><div class="practice-choices${bilingual ? ' is-bilingual' : ''}">${choices}</div>`;
     } else {
       const after = run.flipped
         ? `<p class="practice-quiz-back">${lines(card.back)}</p><div class="practice-quiz-grade"><button type="button" class="outline-btn" data-quiz-grade="0">Chưa nhớ</button><button type="button" class="primary-btn" data-quiz-grade="1">Nhớ rồi</button></div>`

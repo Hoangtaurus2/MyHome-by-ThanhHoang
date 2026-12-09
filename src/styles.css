@@ -1894,6 +1894,7 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-quiz:empty { display: none; }
 .practice-quiz-image img { display: block; max-width: 100%; max-height: 360px; margin: 0 auto; border-radius: 14px; }
 .practice-quiz-question { margin: 0; font-size: 18px; font-weight: 650; line-height: 1.5; }
+.practice-quiz-title { margin: 0 0 -6px; color: var(--muted); font-size: 14px; font-weight: 600; line-height: 1.4; }
 .practice-quiz-back { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--paper-2); line-height: 1.55; }
 .practice-quiz-done { margin: 0; text-align: center; font-size: 16px; font-weight: 650; }
 .practice-choices { display: grid; gap: 8px; }
@@ -2010,6 +2011,8 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
   .practice-choices.is-bilingual .practice-choice { row-gap: 0; }
   .practice-choices.is-bilingual .practice-choice-en { grid-column: 2; font-size: 12.5px; line-height: 1.3; }
   .practice-quiz-layout:has(.is-bilingual) .practice-quiz-image { height: max(150px, calc(100dvh - 540px)); }
+  .practice-quiz-layout:has(.practice-quiz-title) .practice-quiz-image { height: max(150px, calc(100dvh - 565px)); }
+  .practice-quiz-title { font-size: 13px; margin-bottom: -4px; }
   .practice-question { margin-top: 24px; }
 }
 /* Phóng to: bài tập phủ cả màn hình, ẩn thanh đầu trang, trang không cuộn. */
