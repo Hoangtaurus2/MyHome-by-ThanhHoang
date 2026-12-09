@@ -178,11 +178,18 @@ export async function rebuildPracticePacks(onProgress = () => {}) {
   const oldPacks = Object.keys(old.packs);
   const needed = [...new Set(list.map(item => cardImage(normalizeCard(item.card))).filter(Boolean))].filter(id => !old.images[id]);
   const { loadImage } = await import('./anki-store.js');
-  let moved = 0, missing = 0;
+  let moved = 0, missing = 0, failed = 0;
   for (const id of needed) {
-    onProgress(`Đang chuyển ảnh sang Storage ${moved + missing + 1}/${needed.length}…`);
+    onProgress(`Đang chuyển ảnh sang Storage ${moved + missing + failed + 1}/${needed.length}…`);
     const data = await loadImage(id).catch(() => '');
-    if (data) { await putPracticeImage(id, data); moved += 1; } else missing += 1;
+    if (!data) { missing += 1; continue; }
+    // Storage đôi khi từ chối vài phút sau khi mới cấp quyền: thử lại, vẫn lỗi thì bỏ qua (ảnh đó vẫn xem được từ ankiImages).
+    let done = false;
+    for (const wait of [0, 3000, 8000, 15000]) {
+      if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+      try { await putPracticeImage(id, data); done = true; break; } catch (error) { if (!/unauthorized|retry|network/i.test(String(error?.code || error?.message))) throw error; }
+    }
+    if (done) moved += 1; else failed += 1;
   }
   onProgress('Đang ghi gói câu hỏi…');
   const packs = buildPacks(list);
@@ -196,5 +203,5 @@ export async function rebuildPracticePacks(onProgress = () => {}) {
   const images = (await loadPracticeIndex({ fresh: true })).images;
   await setDoc(indexRef(), { packs: summary, images, updatedAt: serverTimestamp() });
   index = null;
-  return { questions: list.length, packs: Object.keys(packs).length, moved, missing };
+  return { questions: list.length, packs: Object.keys(packs).length, moved, missing, failed };
 }

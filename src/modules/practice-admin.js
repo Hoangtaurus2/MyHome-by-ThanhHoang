@@ -375,7 +375,7 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
     const status = $('repack-status');
     try {
       const result = await rebuildPracticePacks(text => { status.textContent = text; });
-      status.textContent = `Xong: ${result.questions} câu, ${result.packs} gói, chuyển ${result.moved} ảnh${result.missing ? `, ${result.missing} ảnh không tìm thấy` : ''}.`;
+      status.textContent = `Xong: ${result.questions} câu, ${result.packs} gói, chuyển ${result.moved} ảnh${result.missing ? `, ${result.missing} ảnh không tìm thấy` : ''}${result.failed ? `, ${result.failed} ảnh chưa chuyển được (bấm lại sau)` : ''}.`;
       await paintSaved(); onSaved();
     } catch (error) { status.textContent = `Chưa xong: ${error?.message || 'lỗi không rõ'} (bấm lại để làm tiếp, ảnh đã chuyển không chuyển lại).`; }
     button.disabled = false;
