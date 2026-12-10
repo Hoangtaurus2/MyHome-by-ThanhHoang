@@ -4,7 +4,7 @@ import { escapeHtml } from './access-policy.js';
 import { icon } from '../components/icons.js';
 import { CHOICE_LETTERS } from './anki-cards.js';
 import { PRACTICE_DECKS, cardImage, chapterName, choiceOrder, quizItems, shuffled, splitBilingual } from './practice-questions.js';
-import { aheadImages, topicChapters, topicPacks } from './practice-packs.js';
+import { aheadImages, topicChapters, topicImages, topicPacks } from './practice-packs.js';
 import { BATTLE_SIZE } from './battle-rules.js';
 import { loadPracticeIndex, loadPracticePacks, practiceImageSrc, prefetchPracticeImages } from './practice-store.js';
 import { auth } from '../firebase.js';
@@ -53,6 +53,9 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
   let pick = readPick(); // { deck, chapters: { netter: [1, 2] } }
   const savePick = () => { try { localStorage.setItem(PICK_KEY, JSON.stringify(pick)); } catch { /* chế độ riêng tư */ } };
   let groups = {};
+  let images = {}; // { bộ: { chương: số hình } }
+  // "54 hình, 216 câu hỏi"; mục lục cũ chưa có số hình thì chỉ ghi số câu.
+  const countText = (pics, questions) => `${pics ? `${pics} hình, ` : ''}${questions} câu hỏi`;
   const currentDeck = () => (groups[pick.deck] ? pick.deck : Object.keys(groups)[0] || '');
   const chosenChapters = deck => (Array.isArray(pick.chapters?.[deck]) ? pick.chapters[deck].map(Number).filter(chapter => chapter in groups[deck]) : Object.keys(groups[deck] || {}).map(Number));
   const pickedCount = () => { const deck = currentDeck(); return deck ? chosenChapters(deck).reduce((sum, chapter) => sum + (groups[deck][chapter] || 0), 0) : 0; };
@@ -61,6 +64,7 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
   const idle = () => {
     setScore(''); clearClock();
     groups = topicChapters(index, topic);
+    images = topicImages(index, topic);
     if (!Object.keys(groups).length) { box.innerHTML = '<p class="practice-level-title">Chưa có câu hỏi.</p>'; return; }
     const deck = currentDeck();
     const chapters = Object.keys(groups[deck]).map(Number).sort((a, b) => a - b);
@@ -69,10 +73,12 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
     const mode = currentMode();
     const modeTabs = `<div class="practice-pick-row"><p class="practice-pick-label">Chế độ</p><div class="practice-decks" role="group" aria-label="Chế độ">${QUIZ_MODES.map(item => `<button type="button" class="practice-deck${item.id === mode ? ' is-current' : ''}" data-quiz-mode="${item.id}" aria-pressed="${item.id === mode}">${item.label}</button>`).join('')}</div></div>`;
     const deckTabs = `<div class="practice-pick-row"><p class="practice-pick-label">Tác giả</p><div class="practice-decks" role="group" aria-label="Tác giả">${Object.keys(groups).map(name => `<button type="button" class="practice-deck${name === deck ? ' is-current' : ''}" data-quiz-deck="${name}" aria-pressed="${name === deck}">${escapeHtml(deckLabel(name))}</button>`).join('')}</div></div>`;
-    const chapterList = deck === 'other' ? '' : `<p class="practice-pick-label">Bộ thẻ</p><div class="practice-chapters">${chapters.map(chapter => `<label class="practice-chapter"><input type="checkbox" data-quiz-chapter="${chapter}"${chosen.has(chapter) ? ' checked' : ''}><span>${chapter}. ${escapeHtml(chapterName(deck, chapter))}</span><small>${groups[deck][chapter]}</small></label>`).join('')}<label class="practice-chapter is-all"><input type="checkbox" data-quiz-all${chosen.size === chapters.length ? ' checked' : ''}><span>Tất cả</span></label></div>`;
+    const chapterList = deck === 'other' ? '' : `<div class="practice-pick-row"><p class="practice-pick-label">Bộ thẻ</p></div><div class="practice-chapters">${chapters.map(chapter => `<label class="practice-chapter"><input type="checkbox" data-quiz-chapter="${chapter}"${chosen.has(chapter) ? ' checked' : ''}><span>${chapter}. ${escapeHtml(chapterName(deck, chapter))}</span><small>${countText(images[deck]?.[chapter], groups[deck][chapter])}</small></label>`).join('')}<label class="practice-chapter is-all"><input type="checkbox" data-quiz-all${chosen.size === chapters.length ? ' checked' : ''}><span>Tất cả</span></label></div>`;
     // Thi đấu: người mở phòng phải đăng nhập (ghi phòng lên database); người chơi quét QR thì không cần.
     const needLogin = mode === 'battle' && !auth.currentUser;
-    const note = needLogin ? 'Đăng nhập để mở phòng thi đấu.' : mode === 'battle' ? `${picked} câu hỏi · mỗi trận lấy ngẫu nhiên ${Math.min(BATTLE_SIZE, picked)} câu` : `${picked} câu hỏi`;
+    const pickedImages = chosenChapters(deck).reduce((sum, chapter) => sum + (images[deck]?.[chapter] || 0), 0);
+    const total = countText(pickedImages, picked);
+    const note = needLogin ? 'Đăng nhập để mở phòng thi đấu.' : mode === 'battle' ? `${total} · mỗi trận lấy ngẫu nhiên ${Math.min(BATTLE_SIZE, picked)} câu` : total;
     box.innerHTML = `<div class="practice-pick">${modeTabs}${deckTabs}${chapterList}</div><p class="practice-level-title">${note}</p><button type="button" class="practice-ready" data-quiz-start${picked && !needLogin ? '' : ' disabled'}>Bắt đầu</button>`;
     const setChapters = list => { pick = { ...pick, deck, chapters: { ...(pick.chapters || {}), [deck]: list } }; savePick(); idle(); };
     box.querySelectorAll('[data-quiz-mode]').forEach(button => button.addEventListener('click', () => { pick = { ...pick, mode: button.dataset.quizMode }; savePick(); idle(); }));

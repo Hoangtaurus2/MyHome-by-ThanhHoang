@@ -14,7 +14,8 @@ export const CHANGELOG = [
         'Chế độ Thi đấu: người mở phòng (đăng nhập) hiện mã QR, ai quét cũng vào chơi được chỉ cần khai tên. Mỗi trận 20 câu, mỗi câu 10 giây; chọn đúng được số giây còn lại, chọn sai 0 điểm; mọi người chọn xong thì qua câu mới. Máy người mở phòng chỉ hiện câu hỏi và bảng điểm.'
       ],
       improved: [
-        'Chế độ Luyện tập: mỗi câu đếm ngược 15 giây (trước là 10 giây).'
+        'Chế độ Luyện tập: mỗi câu đếm ngược 15 giây (trước là 10 giây).',
+        'Màn chọn: nhãn sát lề trái, chương xếp một cột, mỗi chương ghi số hình và số câu (ví dụ 72 hình, 254 câu hỏi); ô Tất cả nằm cuối danh sách.'
       ]
     }
   },

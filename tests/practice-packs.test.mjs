@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { aheadImages, buildPacks, compactCard, packEntry, packIdOf, packItems, packSource, packSummary, topicChapters, topicPacks } from '../src/modules/practice-packs.js';
+import { aheadImages, buildPacks, compactCard, packEntry, packIdOf, packItems, packSource, packSummary, topicChapters, topicImages, topicPacks } from '../src/modules/practice-packs.js';
 
 const mcq = (image = 'img_axxxx', extra = {}) => ({ type: 'mcq', question: 'Số 1 là?', choices: ['A (a)', 'B (b)', 'C (c)', 'D (d)'], correct: 0, image, ...extra });
 
@@ -32,12 +32,17 @@ const packs = buildPacks([
   { id: 'pq_Xy12345678ab', topic: 'physiology', card: mcq('') }
 ]);
 assert.deepEqual(Object.keys(packs).sort(), ['grays1', 'grays2', 'netter3', 't-physiology']);
-assert.deepEqual(packSummary(packs.grays1.questions, 7), { version: 7, topics: { anatomy: 1 }, total: { anatomy: 3 } });
+assert.deepEqual(packSummary(packs.grays1.questions, 7), { version: 7, topics: { anatomy: 1 }, total: { anatomy: 3 }, images: { anatomy: 1 } });
+// Số hình: nhiều câu chung một hình thì tính 1 hình.
+const shared = buildPacks([1, 2, 3].map(n => ({ id: `pq_netter5x1n${n}`, topic: 'anatomy', card: mcq('img_sxxxx') })).concat([{ id: 'pq_netter5x2n1', topic: 'anatomy', card: mcq('img_txxxx') }]));
+assert.deepEqual(packSummary(shared.netter5.questions).images, { anatomy: 2 });
 const index = { packs: Object.fromEntries(Object.entries(packs).map(([id, pack]) => [id, packSummary(pack.questions, 1)])) };
 assert.deepEqual(topicChapters(index, 'anatomy'), { netter: { 3: 1 }, grays: { 1: 1, 2: 1 } });
 assert.deepEqual(Object.keys(topicChapters(index, 'anatomy')), ['netter', 'grays']);
 assert.deepEqual(topicChapters(index, 'physiology'), { other: { 0: 1 } });
 assert.deepEqual(topicChapters(index, 'bone'), {});
+assert.deepEqual(topicImages(index, 'anatomy'), { netter: { 3: 1 }, grays: { 1: 1, 2: 1 } });
+assert.deepEqual(topicImages({ packs: { grays1: { version: 1, topics: { anatomy: 3 } } } }, 'anatomy'), {});
 // Gói cần tải: chỉ chương đã tick; Admin lấy mọi gói có câu của mục.
 assert.deepEqual(topicPacks(index, 'anatomy', 'grays', [2]), ['grays2']);
 assert.deepEqual(topicPacks(index, 'anatomy', 'grays', [1, 2]).sort(), ['grays1', 'grays2']);

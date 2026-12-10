@@ -44,13 +44,18 @@ export const packItems = pack => Object.entries(pack?.questions || {}).map(([id,
 const playable = entry => entry && entry.hidden !== true && entry.card?.type === 'mcq' && (!isAnatomyTopic(entry.topic) || Boolean(cardImage(entry.card)));
 // Dòng mục lục của một gói: topics = số câu làm bài được theo từng mục (hiện danh sách chương mà không phải tải gói),
 // total = số câu kể cả câu ẩn (trang Admin biết gói nào có câu của mục).
+// images = số hình khác nhau của các câu làm bài được, theo mục (màn chọn chương ghi "54 hình · 216 câu hỏi", anh dặn 2026-12-10).
 export function packSummary(questions = {}, version = 0) {
-  const topics = {}, total = {};
+  const topics = {}, total = {}, seen = {};
   for (const entry of Object.values(questions)) {
     total[entry.topic] = (total[entry.topic] || 0) + 1;
-    if (playable(entry)) topics[entry.topic] = (topics[entry.topic] || 0) + 1;
+    if (!playable(entry)) continue;
+    topics[entry.topic] = (topics[entry.topic] || 0) + 1;
+    const image = cardImage(entry.card);
+    if (image) (seen[entry.topic] ||= new Set()).add(image);
   }
-  return { version, topics, total };
+  const images = Object.fromEntries(Object.entries(seen).map(([topic, set]) => [topic, set.size]));
+  return { version, topics, total, images };
 }
 
 // Danh sách câu (đọc từ practiceQuestions) → { packId: { questions } }.
@@ -78,6 +83,19 @@ export function topicChapters(index, topic) {
   const order = Object.keys(PRACTICE_DECKS);
   const rank = deck => (order.includes(deck) ? order.indexOf(deck) : order.length);
   return Object.fromEntries(Object.entries(out).sort(([a], [b]) => rank(a) - rank(b)));
+}
+// Mục lục → { bộ: { chương: số hình } }. Mục lục cũ chưa có số hình thì trả {} (bấm "Đóng gói lại câu hỏi" là có).
+export function topicImages(index, topic) {
+  const keys = topicKeys(topic);
+  const out = {};
+  for (const [packId, pack] of Object.entries(index?.packs || {})) {
+    if (!pack?.images) continue;
+    const count = keys.reduce((sum, key) => sum + (Number(pack.images[key]) || 0), 0);
+    if (!count) continue;
+    const { deck, chapter } = packSource(packId);
+    (out[deck] ||= {})[chapter] = ((out[deck] ||= {})[chapter] || 0) + count;
+  }
+  return out;
 }
 // Các gói cần tải cho bộ + chương đã tick (bộ Khác: các gói theo mục). all = true: mọi gói của mục (trang Admin).
 export function topicPacks(index, topic, deck = '', chapters = [], { all = false } = {}) {
