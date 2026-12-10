@@ -2130,3 +2130,11 @@ body.practice-zoomed .app-header { display: none; }
   .practice-pick-row .practice-deck { padding: 5px 11px; font-size: 13px; white-space: nowrap; }
   .practice-pick-row .practice-pick-label { min-width: 60px; font-size: 13px; }
 }
+
+/* Mục Giải phẫu…: tên bài ở giữa, bộ đếm câu sang trái; bánh răng to hơn, ẩn tới khi rê chuột (chỉ Admin/Mod có nút) — anh dặn 2026-12-10 */
+.practice-topic-head .practice-level { grid-column: 2; grid-row: 1; justify-self: center; text-align: center; }
+.practice-topic-head .practice-score { grid-column: 1; grid-row: 1; justify-self: start; }
+.practice-topic-head .practice-side { grid-column: 3; grid-row: 1; }
+.practice-settings-btn { width: 46px; height: 46px; opacity: 0; transition: opacity .16s; }
+.practice-settings-btn:hover, .practice-settings-btn:focus-visible { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .practice-settings-btn { transition: none; } }

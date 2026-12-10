@@ -47,9 +47,10 @@ export function renderPracticeRoom() {
       </div>
       <div class="practice-anatomy" data-practice-anatomy hidden>
         <div class="practice-topic-head">
+          <!-- Tên bài ở giữa; bánh răng chỉ Admin/Mod thấy, ẩn tới khi rê chuột vào (anh dặn 2026-12-10). -->
           <h2 class="practice-level practice-zoom" data-practice-anatomy-title data-practice-zoom role="button" tabindex="0" title="Bấm để phóng to / thu nhỏ">Giải phẫu</h2>
           <div class="practice-score" data-practice-topic-score></div>
-          <div class="practice-side">${currentEffectiveRole() === 'admin' ? `<button type="button" class="icon-btn" data-practice-settings aria-label="Cài đặt Phòng tập" title="Cài đặt: tạo câu hỏi">${icon('settings', 18)}</button>` : ''}<span class="practice-clock" data-practice-topic-clock aria-label="Số giây còn lại"></span></div>
+          <div class="practice-side">${['admin', 'mod'].includes(currentEffectiveRole()) ? `<button type="button" class="icon-btn practice-settings-btn" data-practice-settings aria-label="Cài đặt Phòng tập" title="Cài đặt: tạo câu hỏi">${icon('settings', 24)}</button>` : ''}<span class="practice-clock" data-practice-topic-clock aria-label="Số giây còn lại"></span></div>
         </div>
         <div class="practice-quiz" data-practice-quiz></div>
       </div>

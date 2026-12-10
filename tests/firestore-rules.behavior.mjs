@@ -230,12 +230,18 @@ try {
   await assertFails(setDoc(doc(adminDb, 'practiceQuestions/pq_long_title'), { ...practice, title: 'x'.repeat(121) }));
   await assertSucceeds(updateDoc(doc(adminDb, 'practiceQuestions/pq_titled'), { hidden: true }));
   await assertFails(updateDoc(doc(adminDb, 'practiceQuestions/pq_titled'), { hidden: 'yes' }));
-  await assertFails(updateDoc(doc(auth('mod-1'), 'practiceQuestions/pq_titled'), { hidden: false }));
-  await assertFails(setDoc(doc(auth('mod-1'), 'practiceQuestions/pq_mod'), practice));
+  // Mod soạn câu Phòng tập được từ 0.6.52 (anh dặn 2026-12-10).
+  await assertSucceeds(updateDoc(doc(auth('mod-1'), 'practiceQuestions/pq_titled'), { hidden: false }));
+  await assertSucceeds(setDoc(doc(auth('mod-1'), 'practiceQuestions/pq_mod'), practice));
+  await assertSucceeds(setDoc(doc(auth('mod-1'), 'practicePacks/netter1'), { version: 1, questions: {} }));
+  await assertSucceeds(setDoc(doc(auth('mod-1'), 'shared/practiceIndex'), { packs: {} }));
+  await assertFails(setDoc(doc(auth('member-1'), 'practicePacks/netter1'), { version: 2, questions: {} }));
+  await assertFails(setDoc(doc(auth('member-1'), 'shared/practiceIndex'), { packs: {} }));
   await assertFails(setDoc(doc(auth('member-1'), 'practiceQuestions/pq_member'), practice));
   await assertSucceeds(getDoc(doc(guest(), 'practiceQuestions/pq_1')));
   await assertSucceeds(getDocs(query(collection(auth('user-active'), 'practiceQuestions'), where('topic', 'in', ['anatomy', 'bone']))));
-  await assertFails(deleteDoc(doc(auth('mod-1'), 'practiceQuestions/pq_1')));
+  await assertFails(deleteDoc(doc(auth('member-1'), 'practiceQuestions/pq_1')));
+  await assertSucceeds(deleteDoc(doc(auth('mod-1'), 'practiceQuestions/pq_mod')));
   await assertSucceeds(deleteDoc(doc(adminDb, 'practiceQuestions/pq_1')));
   await assertFails(setDoc(doc(auth('member-1'), 'ankiDecks/member-write'), deck()));
   await assertSucceeds(setDoc(doc(auth('mod-1'), 'ankiDecks/mod-write'), deck('draft')));
