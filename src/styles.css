@@ -2121,7 +2121,7 @@ body.practice-zoomed .app-header { display: none; }
 /* Chế độ / Tác giả: nhãn và các nút cùng một hàng ngang (anh dặn 2026-12-10) */
 .practice-pick-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px 12px; width: 100%; }
 /* Nhãn sát lề trái, chữ cỡ ngang nút (anh dặn 2026-12-10); nhãn cùng bề rộng để các nút thẳng hàng. */
-.practice-pick-row .practice-pick-label { flex: none; min-width: 74px; margin: 0; font-size: 14px; letter-spacing: .02em; }
+.practice-pick-row .practice-pick-label { flex: none; min-width: 74px; margin: 0; color: var(--ink); font-size: 14px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
 .practice-pick { justify-items: stretch; }
 .practice-chapters { grid-template-columns: 1fr; }
 @media (max-width: 480px) {
