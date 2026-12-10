@@ -2138,3 +2138,9 @@ body.practice-zoomed .app-header { display: none; }
 .practice-settings-btn { width: 46px; height: 46px; opacity: 0; transition: opacity .16s; }
 .practice-settings-btn:hover, .practice-settings-btn:focus-visible { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .practice-settings-btn { transition: none; } }
+
+/* Phòng tập: thông tin cạnh mỗi khối bài (anh dặn 2026-12-10) */
+.practice-mode-row { display: flex; align-items: center; gap: 18px; width: 100%; }
+.practice-mode-info { display: grid; gap: 4px; color: var(--muted); font-size: 14px; }
+.practice-mode-info b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.practice-mode-infinity { display: inline-flex; color: var(--ink); }

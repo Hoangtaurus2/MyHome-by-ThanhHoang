@@ -3,6 +3,8 @@
 import { icon } from '../components/icons.js';
 import { MAX_LEVEL, secondsFor, STREAK_TO_MOVE, isCorrect, levelTitle, makeQuestion, nextProgress, questionText } from './practice-math.js';
 import { mountTopicQuiz } from './practice-quiz.js';
+import { topicChapters, topicImages } from './practice-packs.js';
+import { loadPracticeIndex } from './practice-store.js';
 import { currentEffectiveRole } from './role-preview.js';
 
 // 5 mục (anh dặn 2026-12-04): Tổng hợp (ra lẫn 4 phép, luôn mở mục này trước) và từng phép riêng.
@@ -30,8 +32,10 @@ const TOPIC_GROUPS = [
 const LABELS = { ...MODES, ...TOPICS };
 const isTopic = mode => mode in TOPICS;
 const modeButton = (mode, current, content) => `<button type="button" data-practice-mode="${mode}" class="${mode === current ? 'is-current' : ''}" aria-pressed="${mode === current}" aria-label="${LABELS[mode]}" title="${LABELS[mode]}">${content}</button>`;
-const modeTabs = current => `<div class="practice-modes" role="group" aria-label="Tính nhẩm">${modeButton('all', current, MODES.all)}<div class="practice-mode-ops">${Object.entries(OP_ICONS).map(([mode, name]) => modeButton(mode, current, icon(name, 18))).join('')}</div></div>
-        ${TOPIC_GROUPS.map(([top, subs]) => `<div class="practice-modes" role="group" aria-label="${TOPICS[top]}">${modeButton(top, current, TOPICS[top])}<div class="practice-mode-ops">${Object.entries(subs).map(([mode, name]) => modeButton(mode, current, icon(name, 19))).join('')}</div></div>`).join('')}`;
+// Cạnh mỗi khối là thông tin (anh dặn 2026-12-10): Tính nhẩm = vô cực (đề sinh không hết); các mục câu hỏi = số hình, số câu (đọc ở mục lục gói).
+const modeInfo = top => `<div class="practice-mode-info" data-practice-info="${top}">${top === 'all' ? `<span class="practice-mode-infinity" title="Đề không giới hạn">${icon('infinity', 30)}</span>` : ''}</div>`;
+const modeTabs = current => `<div class="practice-mode-row"><div class="practice-modes" role="group" aria-label="Tính nhẩm">${modeButton('all', current, MODES.all)}<div class="practice-mode-ops">${Object.entries(OP_ICONS).map(([mode, name]) => modeButton(mode, current, icon(name, 18))).join('')}</div></div>${modeInfo('all')}</div>
+        ${TOPIC_GROUPS.map(([top, subs]) => `<div class="practice-mode-row"><div class="practice-modes" role="group" aria-label="${TOPICS[top]}">${modeButton(top, current, TOPICS[top])}<div class="practice-mode-ops">${Object.entries(subs).map(([mode, name]) => modeButton(mode, current, icon(name, 19))).join('')}</div></div>${modeInfo(top)}</div>`).join('')}`;
 
 export function renderPracticeRoom() {
   const mode = DEFAULT_MODE;
@@ -224,6 +228,14 @@ export function mountPracticeRoom(root, account) {
 
   // Giải phẫu, Sinh lý…: câu hỏi Admin tạo (practice-quiz.js); Admin bấm bánh răng để tạo thêm.
   const quiz = mountTopicQuiz($('quiz'), $('topic-score'), $('topic-clock'));
+  // Số hình, số câu cạnh khối Giải phẫu, Giải phẫu chức năng, Sinh lý (mục lục đã nhớ trên máy thì không đọc thêm).
+  const sum = groups => Object.values(groups).reduce((total, chapters) => total + Object.values(chapters).reduce((a, b) => a + b, 0), 0);
+  loadPracticeIndex().then(index => {
+    for (const [top] of TOPIC_GROUPS) {
+      const box = root.querySelector(`[data-practice-info="${top}"]`);
+      if (box) box.innerHTML = `<span>Hình: <b>${sum(topicImages(index, top)).toLocaleString('vi-VN')}</b></span><span>Câu hỏi: <b>${sum(topicChapters(index, top)).toLocaleString('vi-VN')}</b></span>`;
+    }
+  }).catch(() => {});
   $('settings')?.addEventListener('click', async () => {
     const { openPracticeAdmin } = await import('./practice-admin.js');
     openPracticeAdmin({ topic: mode, uid: account?.uid || '', onSaved: () => quiz.show(mode, { fresh: true }) });
