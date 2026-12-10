@@ -5,15 +5,23 @@ import { FIRE_START, GIFTS, activeGifts, giftBonus, giftUntil, dayKept, fireBadg
 // Ai thấy lửa: User, Member. Mod, Admin, Guest thì không.
 assert.deepEqual(['user', 'member', 'mod', 'admin', 'guest'].map(showsFire), [true, true, false, false, false]);
 
-// Giữ lửa = ≥ 20 thẻ VÀ ≥ 5 phút ngồi học (cộng các máy).
+// Trước 10/12/2026: giữ lửa = ≥ 20 thẻ VÀ ≥ 5 phút ngồi học (cộng các máy).
+const old = '2026-11-30';
 const kept = { cards: 20, room: { a: 200, b: 100 } };
-assert.equal(dayKept(kept), true);
-assert.equal(dayKept({ cards: 19, room: { a: 900 } }), false);
-assert.equal(dayKept({ cards: 500, room: { a: 299 } }), false);
+assert.equal(dayKept(kept, old), true);
+assert.equal(dayKept({ cards: 19, room: { a: 900 } }, old), false);
+assert.equal(dayKept({ cards: 500, room: { a: 299 } }, old), false);
+assert.equal(dayKept(undefined, old), false);
+// Từ 10/12/2026 (0.6.53): đạt 1 trong 3 — 50 thẻ, hoặc 20 phút học, hoặc 20 phút luyện tập (cộng các máy).
+assert.equal(dayKept({ cards: 50 }, '2026-12-10'), true);
+assert.equal(dayKept({ cards: 49, room: { a: 1199 }, practice: { p: 1199 } }, '2026-12-10'), false);
+assert.equal(dayKept({ room: { a: 600, b: 600 } }, '2026-12-11'), true);
+assert.equal(dayKept({ practice: { p: 700, q: 500 } }, '2026-12-11'), true);
+assert.equal(dayKept(kept, '2026-12-11'), false, 'luật cũ 20 thẻ + 5 phút không còn đủ');
 assert.equal(dayKept(undefined), false);
 
-// Giới hạn: lửa 0/1 = 100, mỗi lửa thêm 20, không có trần.
-assert.deepEqual([0, 1, 2, 3, 10, 30, 100].map(fireCardLimit), [100, 100, 120, 140, 280, 680, 2080]);
+// Giới hạn (0.6.53): 200 + 20 × lửa, không có trần.
+assert.deepEqual([0, 1, 2, 3, 10, 30, 100].map(fireCardLimit), [200, 220, 240, 260, 400, 800, 2200]);
 
 assert.equal(nextDay('2026-11-30'), '2026-12-01');
 assert.equal(nextDay('2026-12-31'), '2027-01-01');
@@ -32,12 +40,12 @@ assert.deepEqual(rollFire({ fire: 'x', day: 'hôm qua' }, {}, FIRE_START), { fir
 
 // Hôm nay: giới hạn theo lửa đầu ngày; đạt thì số hiện cộng thêm 1 ngay.
 const info = fireInfo({ fire: 4, day: '2026-12-01' }, { '2026-12-01': { cards: 3 } }, '2026-12-01');
-assert.deepEqual(info, { start: 4, keptToday: false, fire: 4, limit: 160, gifts: [] });
-assert.deepEqual(fireInfo({ fire: 4, day: '2026-12-01' }, { '2026-12-01': kept }, '2026-12-01'), { start: 4, keptToday: true, fire: 5, limit: 160, gifts: [] });
+assert.deepEqual(info, { start: 4, keptToday: false, fire: 4, limit: 280, gifts: [] });
+assert.deepEqual(fireInfo({ fire: 4, day: '2026-12-01' }, { '2026-12-01': kept }, '2026-12-01'), { start: 4, keptToday: true, fire: 5, limit: 280, gifts: [] });
 
 // Huy hiệu: 🔥 + số; lửa 0 là xám; User có dòng số thẻ, Member thì không.
 assert.match(fireBadgeMarkup(info, 'user'), /🔥<\/span><b>4<\/b>/);
-assert.match(fireBadgeMarkup(info, 'user'), /hôm nay học được 160 thẻ/);
+assert.match(fireBadgeMarkup(info, 'user'), /hôm nay học được 280 thẻ/);
 assert.doesNotMatch(fireBadgeMarkup(info, 'member'), /học được/);
 assert.match(fireBadgeMarkup({ ...info, fire: 0 }, 'user'), /study-fire is-off/);
 assert.doesNotMatch(fireBadgeMarkup({ ...info, fire: 0 }, 'user'), /<b>/);
@@ -59,7 +67,12 @@ assert.deepEqual(activeGifts(gifts, '2026-11-25').map(gift => gift.key), ['bee']
 assert.equal(giftBonus(gifts, '2026-11-26'), 0);
 assert.equal(giftBonus({ bee: '2026-11-30', owl: '2026-11-30' }, '2026-11-26'), 300);
 const gifted = fireInfo({ fire: 4, day: '2026-12-01' }, {}, '2026-12-01', { bee: '2026-12-02' });
-assert.equal(gifted.limit, 260);
+assert.equal(gifted.limit, 380);
+// Vi phạm lần 3: bản lưu { fire: 0, day: hôm nay, penaltyDay: hôm nay } — hôm nay không tính, mai đi tiếp từ 0.
+const big = { cards: 300 };
+assert.deepEqual(fireInfo({ fire: 0, day: '2026-12-12', penaltyDay: '2026-12-12' }, { '2026-12-12': big }, '2026-12-12').fire, 0);
+assert.equal(rollFire({ fire: 0, day: '2026-12-12', penaltyDay: '2026-12-12' }, { '2026-12-12': big, '2026-12-13': big }, '2026-12-14').fire, 1);
+assert.equal(rollFire({ fire: 0, day: '2026-12-12', penaltyDay: '2026-12-12' }, {}, '2026-12-12').penaltyDay, '2026-12-12');
 const { crittersFor, giftValueText } = await import('../src/modules/critters.js');
 assert.equal(giftValueText({ key: 'bee', until: '2026-11-25' }), '🐝 Chăm chỉ: +100 thẻ/ngày · đến hết 25/11');
 assert.equal(giftValueText({ key: 'owl' }), '🦉 Cú đêm: +200 thẻ/ngày');
@@ -72,7 +85,7 @@ assert.match(critterSource, /bee: \{ route: 'living-room' \}, owl: \{ route: 'li
 assert.match(fireBadgeMarkup(gifted, 'user'), /🐝 Chăm chỉ \+100 thẻ đến 02\/12/);
 // Chỉ Admin ghi được quà; chủ tài khoản vẫn ghi các mục khác của mình.
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
-assert.match(rules, /allow write: if isAdmin\(\) \|\| \(ownsActiveProfile\(uid\) && subcollection != 'gifts'\);/);
+assert.match(rules, /allow write: if isAdmin\(\) \|\| \(ownsActiveProfile\(uid\) && !\(subcollection in \['gifts', 'guard'\]\)/);
 const { giftDaysLeft, giftCells } = await import('../src/modules/study-fire.js');
 assert.equal(giftDaysLeft('2026-11-24', '2026-11-24'), 1);
 assert.equal(giftDaysLeft('2026-11-25', '2026-11-24'), 2);

@@ -16,7 +16,8 @@ import { aiButtons, askAi } from './ai-ask.js';
 import { aidDocId, aidFits, aidView, fetchAid, guideBox, guideErrorMessage, translatedParts } from './card-guide.js';
 import { canUseGeminiKey } from './gemini-key.js';
 import { canSpeak, cardCopyText, cardLanguage, cardSpeechText, cardToolButtons, copyToClipboard, speak, stopSpeaking, translateCard } from './card-tools.js';
-import { BASE_CARDS, KEEP_CARDS, KEEP_SECONDS, currentFire, ensureFire, fireCardLimit, noteFireToday, showsFire } from './study-fire.js';
+import { BASE_CARDS, KEEP_RULE_TEXT, currentFire, ensureFire, fireCardLimit, noteFireToday, resetFire, showsFire } from './study-fire.js';
+import { createFastCounter, guardsRole, recordStrike, showStrikeNotice } from './study-guard.js';
 import { isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialDay, trialLimit, trialLimitMessage, trialRemaining, trialStartMessage, useTrial } from './trial-usage.js';
 
 const ACTIVITY_KEY = 'myhome-study-activity';
@@ -251,7 +252,7 @@ const rememberLevels = deck => {
   for (const card of deck.cards || []) { const level = cardLevel(card); if (level) for (const item of cardItems(card)) levelOf[item.itemId] = level; }
   anki.levelOf[deck.id] = Object.keys(levelOf).length ? levelOf : null;
 };
-// Guest vẫn thấy đủ số câu nhưng chỉ làm được 10 câu đầu mỗi bài (PREVIEW_ITEMS); quá số đó thì báo.
+// Guest vẫn thấy đủ số câu nhưng chỉ làm được 20 câu đầu mỗi bài (PREVIEW_ITEMS); quá số đó thì báo.
 const GUEST_LIMIT_MESSAGE = 'Vui lòng đăng kí làm thành viên để mở rộng giới hạn sử dụng tài nguyên hệ thống.';
 const GUEST_START_MESSAGE = `Khách học thử ${PREVIEW_ITEMS} câu đầu mỗi bài. Đăng nhập để học nhiều hơn.`;
 const GUEST_AI_MESSAGE = 'Khách chưa dùng được nút hỏi AI. Đăng nhập tài khoản User để dùng 10 lần mỗi ngày.';
@@ -380,7 +381,7 @@ function trialNote(role) {
   if (!isTrialRole(role) || !anki.trialCards) return '';
   const limit = trialLimit(role, 'cards');
   const left = trialRemaining(anki.trialCards, limit);
-  return `<p class="study-locked-note">${left ? `Hôm nay còn ${limitText(left, limit)} thẻ.<br><span class="keep-fire-tip" tabindex="0" data-tip="${KEEP_CARDS} thẻ và ${KEEP_SECONDS / 60} phút">Giữ lửa</span> mỗi ngày để học được nhiều hơn hoặc lên Member để mở khóa toàn bộ tính năng (đang phát triển)` : trialLimitMessage(role, 'cards')}</p>`;
+  return `<p class="study-locked-note">${left ? `Hôm nay còn ${limitText(left, limit)} thẻ.<br><span class="keep-fire-tip" tabindex="0" data-tip="${KEEP_RULE_TEXT}">Giữ lửa</span> mỗi ngày để học được nhiều hơn hoặc lên Member để mở khóa toàn bộ tính năng (đang phát triển)` : trialLimitMessage(role, 'cards')}</p>`;
 }
 
 // Admin, Mod: đề xuất sửa thẻ của Member chờ duyệt.
@@ -657,8 +658,10 @@ function answer(rating) {
   const next = session.cram ? null : answerItem(prev, rating, now);
   if (next) rememberChange(current.deckId, current.itemId, next);
   else if (rating === 1) session.queue.main.push({ deckId: current.deckId, itemId: current.itemId });
+  // Thẻ bấm quá nhanh (dưới 0,5 giây, study-guard.js) không được tính vào số thẻ trong ngày.
   const entry = anki.pendingActivity[today] || { cards: 0, seconds: 0 };
-  anki.pendingActivity[today] = { cards: entry.cards + 1, seconds: entry.seconds + spent, decks: unionDecks(entry.decks, [current.deckId]) };
+  if (!current.fast) anki.pendingActivity[today] = { cards: entry.cards + 1, seconds: entry.seconds + spent, decks: unionDecks(entry.decks, [current.deckId]) };
+  session.undo[session.undo.length - 1].counted = !current.fast;
   session.answered += 1;
   anki.sinceFlush += 1;
   const trialKey = trialCardKey(current);
@@ -686,7 +689,7 @@ function undoAnswer() {
   session.answered = last.answered;
   if (anki.sinceFlush > 0) anki.sinceFlush -= 1;
   const entry = anki.pendingActivity[last.today];
-  if (entry?.cards > 0) anki.pendingActivity[last.today] = { ...entry, cards: entry.cards - 1, seconds: Math.max(0, entry.seconds - last.spent) };
+  if (last.counted !== false && entry?.cards > 0) anki.pendingActivity[last.today] = { ...entry, cards: entry.cards - 1, seconds: Math.max(0, entry.seconds - last.spent) };
   stopSpeaking();
   anki.speaking = false;
   anki.showTranslate = false;
@@ -982,9 +985,25 @@ export function mountStudyRoom(root, account) {
       anki.message = 'Không tải được thẻ. Kiểm tra mạng rồi thử lại.'; rerender();
     }
   };
+  // Chống gian lận (User, Member): đo từ lúc thẻ hiện đến lúc lật/chọn; 10 thẻ nhanh liên tiếp là 1 lần vi phạm.
+  const checkSpeed = current => {
+    const session = anki.session;
+    if (!session || !anki.uid || !guardsRole(session.role)) return;
+    session.fastCounter ||= createFastCounter();
+    const { fast, strike } = session.fastCounter.check(Date.now() - current.shownAt);
+    current.fast = fast;
+    if (!strike) return;
+    const uid = anki.uid;
+    recordStrike(uid).then(async count => {
+      if (count === 3) await resetFire(uid).catch(() => {});
+      await showStrikeNotice(count);
+      if (count >= 4) { await flush(); location.reload(); }
+    }, () => {});
+  };
   const choose = choice => {
     const current = anki.session?.current;
     if (!current || current.revealed || current.resolved.card.type !== 'mcq') return;
+    checkSpeed(current);
     current.chosen = choice; current.revealed = true; rerender();
   };
 
@@ -1065,7 +1084,7 @@ export function mountStudyRoom(root, account) {
     if (anki.view !== 'study' || !current || session.editing || current.resolved.card.type === 'occlusion') return;
     if (anki.showTranslate || (anki.showGuide && canUseGeminiKey(session.role))) ensureAid(session, current);
   };
-  const reveal = () => { const current = anki.session?.current; if (current && !current.revealed) { current.revealed = true; rerender(); } };
+  const reveal = () => { const current = anki.session?.current; if (current && !current.revealed) { checkSpeed(current); current.revealed = true; rerender(); } };
 
   // Sửa thẻ đang học: Admin/Mod lưu thẳng vào bộ thẻ; Member lưu bản riêng và gửi đề xuất.
   const saveCardEdit = async () => {

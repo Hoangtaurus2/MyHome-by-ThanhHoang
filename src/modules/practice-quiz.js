@@ -8,6 +8,7 @@ import { aheadImages, topicChapters, topicImages, topicPacks } from './practice-
 import { BATTLE_SIZE } from './battle-rules.js';
 import { loadPracticeIndex, loadPracticePacks, practiceImageSrc, prefetchPracticeImages } from './practice-store.js';
 import { auth } from '../firebase.js';
+import { minutesText } from './practice-time.js';
 
 // Chế độ (anh dặn 2026-12-10): Bắt đầu = không đếm giờ, chọn sai thì bấm lại đến khi đúng; Luyện tập = 15 giây mỗi câu
 // (trước là 10); Thi đấu = nhiều người chung một bộ đề qua mã QR.
@@ -19,7 +20,8 @@ export const WRONG_PAUSE = 2000;
 const lines = value => escapeHtml(value).replace(/\n/g, '<br>');
 
 // scoreBox: chỗ bộ đếm câu trên hàng tiêu đề (giữa tên mục và bánh răng), giống hàng Lv của Tính nhẩm; clockBox: đồng hồ đếm ngược bên phải.
-export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
+// clock: đồng hồ luyện tập (practice-time.js) — đếm giờ khi đang làm bài, hết giờ trong ngày thì dừng. Thi đấu không tính.
+export function mountTopicQuiz(box, scoreBox = null, clockBox = null, { clock = null } = {}) {
   let topic = '';
   let ticket = 0;
   let index = null; // mục lục gói câu hỏi (0.6.51): biết bộ, chương, số câu mà chưa phải tải câu
@@ -38,7 +40,7 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
   const stopClock = () => { clearInterval(clockTimer); clearTimeout(timeout); };
   // Hiện kết quả một lúc rồi tự qua câu sau.
   const nextAfter = ok => { clearTimeout(moveOn); moveOn = setTimeout(advance, ok ? RIGHT_PAUSE : WRONG_PAUSE); };
-  const clearClock = () => { stopBattle?.(); stopBattle = null; stopClock(); clearTimeout(moveOn); clearInterval(countdown); if (clockBox) clockBox.textContent = ''; };
+  const clearClock = () => { clock?.stop(); stopBattle?.(); stopBattle = null; stopClock(); clearTimeout(moveOn); clearInterval(countdown); if (clockBox) clockBox.textContent = ''; };
   const startClock = () => {
     stopClock();
     if (run?.mode === 'learn') { if (clockBox) clockBox.textContent = ''; return; }
@@ -79,7 +81,9 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
     // Thi đấu: người mở phòng phải đăng nhập (ghi phòng lên database); người chơi quét QR thì không cần.
     const needLogin = mode === 'battle' && !auth.currentUser;
     // Số hình, số câu ghi ở từng chương và ô Tất cả, không ghi dòng tổng ở dưới (anh dặn 2026-12-10).
-    const note = needLogin ? 'Đăng nhập để mở phòng thi đấu.' : mode === 'battle' && picked ? `Mỗi trận lấy ngẫu nhiên ${Math.min(BATTLE_SIZE, picked)} câu` : '';
+    // Guest, User: còn bao nhiêu phút luyện tập hôm nay (Thi đấu không tính giờ).
+    const timeNote = clock?.limited && mode !== 'battle' ? (clock.left() > 0 ? `Hôm nay còn ${minutesText(clock.left())} luyện tập` : clock.message()) : '';
+    const note = needLogin ? 'Đăng nhập để mở phòng thi đấu.' : mode === 'battle' && picked ? `Mỗi trận lấy ngẫu nhiên ${Math.min(BATTLE_SIZE, picked)} câu` : timeNote;
     box.innerHTML = `<div class="practice-pick">${modeTabs}${deckTabs}${chapterList}</div>${note ? `<p class="practice-level-title">${note}</p>` : ""}<button type="button" class="practice-ready" data-quiz-start${picked && !needLogin ? '' : ' disabled'}>Bắt đầu</button>`;
     const setChapters = list => { pick = { ...pick, deck, chapters: { ...(pick.chapters || {}), [deck]: list } }; savePick(); idle(); };
     box.querySelectorAll('[data-quiz-mode]').forEach(button => button.addEventListener('click', () => { pick = { ...pick, mode: button.dataset.quizMode }; savePick(); idle(); }));
@@ -92,6 +96,12 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
     clearClock();
     box.innerHTML = `<p class="practice-quiz-done">Xong ${run.list.length} câu · đúng ${run.right}, sai ${run.wrong}</p><button type="button" class="practice-ready" data-quiz-start>Làm lại</button><button type="button" class="outline-btn practice-repick" data-quiz-repick>Chọn chương khác</button>`;
     box.querySelector('[data-quiz-start]').addEventListener('click', start);
+    box.querySelector('[data-quiz-repick]').addEventListener('click', idle);
+  };
+  // Hết giờ luyện tập trong ngày: dừng bài đang làm.
+  const limitHit = message => {
+    ticket += 1; clearClock(); run = null; setScore('');
+    box.innerHTML = `<p class="practice-level-title">${escapeHtml(message)}</p><button type="button" class="outline-btn practice-repick" data-quiz-repick>Chọn chương khác</button>`;
     box.querySelector('[data-quiz-repick]').addEventListener('click', idle);
   };
   const loadImage = async (id, mine) => {
@@ -193,6 +203,7 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null) {
       } catch (error) { if (mine === ticket) box.innerHTML = `<p class="practice-level-title">Chưa mở được phòng: ${escapeHtml(error?.message || 'lỗi không rõ')}</p>`; }
       return;
     }
+    if (clock && !clock.start(limitHit)) { limitHit(clock.message()); return; }
     run = { list: shuffled(list), at: 0, right: 0, wrong: 0, mode: currentMode() };
     // Trong lúc đếm ngược tải sẵn ảnh 3 câu đầu.
     prefetchPracticeImages(aheadImages(run.list, 0));

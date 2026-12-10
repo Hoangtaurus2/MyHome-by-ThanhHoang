@@ -2147,3 +2147,30 @@ body.practice-zoomed .app-header { display: none; }
 .practice-mode-info { display: grid; gap: 2px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .practice-mode-info b { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
 .practice-mode-infinity { display: inline-flex; color: var(--muted); opacity: .8; }
+
+/* Bảng xếp hạng ở Phòng khách → Sự kiện (0.6.53) */
+.leaderboard-panel { margin-top: 18px; }
+.leaderboard-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.leaderboard-column { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); }
+.leaderboard-column h4 { margin: 0 0 10px; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--ink); }
+.leaderboard-column ol { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.leaderboard-column li { display: grid; grid-template-columns: 22px 26px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 34px; padding: 3px 8px; border-radius: 10px; font-size: 13px; }
+.leaderboard-column li.is-top { background: var(--paper); }
+.leaderboard-rank { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
+.leaderboard-column li.is-top-1 .leaderboard-rank { color: var(--gold); }
+.leaderboard-column li.is-top-2 .leaderboard-rank { color: var(--indigo); }
+.leaderboard-column li.is-top-3 .leaderboard-rank { color: var(--terracotta); }
+.leaderboard-avatar { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--sage); color: var(--white); font-family: var(--serif); font-size: 12px; font-weight: 700; }
+.leaderboard-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.leaderboard-column li b { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.leaderboard-column li b small { color: var(--muted); font-size: 11px; font-weight: 500; }
+.leaderboard-empty { margin: 0; color: var(--muted); font-size: 13px; }
+@media (max-width: 760px) { .leaderboard-grid { grid-template-columns: 1fr; } }
+
+/* Khoá tài khoản 24 giờ do vi phạm học thẻ (study-guard.js) */
+.guard-locked { display: grid; place-items: center; min-height: 60vh; }
+.guard-locked-card { max-width: 520px; padding: 32px; text-align: center; }
+.guard-locked-card h1 { margin: 8px 0 12px; font-family: var(--serif); font-size: clamp(28px, 3vw, 40px); }
+.guard-locked-card p { margin: 0; color: var(--muted); line-height: 1.6; }
+.guard-notice.is-severe h2 { color: #a2453d; }
+.guard-notice p { line-height: 1.6; }

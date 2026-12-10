@@ -1,7 +1,8 @@
-// Giữ lửa (0.5.86). Luật anh Hoàng chốt ngày 2026-11-24:
-//   - Một ngày giữ lửa = trong ngày học/ôn ít nhất 20 thẻ VÀ ngồi học (tương tác) ít nhất 5 phút (giờ ngồi học của study-time.js).
+// Giữ lửa (0.5.86, luật mới 0.6.53). Luật nằm ở functions/src/fire-rules.js (dùng chung với bảng xếp hạng hằng đêm):
+//   - Từ 10/12/2026: đạt 1 trong 3 mục tiêu trong ngày là giữ lửa: học/ôn 50 thẻ, hoặc 20 phút học, hoặc 20 phút luyện tập (Phòng tập).
+//     (24/11 → 9/12: phải đủ 20 thẻ VÀ 5 phút học.)
 //   - Ngày giữ lửa thì lửa +1, ngày không đạt thì lửa −1; về 0 là tắt, học lại thì lên 1. Mọi người bắt đầu từ 0 (từ ngày 24/11/2026).
-//   - User học được 100 + 20 × (lửa − 1) thẻ mỗi ngày (lửa 0 hoặc 1 đều 100), không có trần. Tính theo lửa đầu ngày nên trong ngày không đổi.
+//   - User học được 200 + 20 × lửa thẻ mỗi ngày, không có trần. Tính theo lửa đầu ngày nên trong ngày không đổi.
 //   - Hiện 🔥 kèm số ngày ở chỗ số token cạnh nút Tài khoản cho User và Member; Mod, Admin không có lửa (vẫn thấy token).
 //   - Lửa chỉ để tăng giới hạn thẻ, không liên quan việc lên Member.
 //   - Quà Admin tặng theo ngày: 🐝 Chăm chỉ +100 thẻ/ngày (ong bay ở Phòng học), 🦉 Cú đêm +200 thẻ/ngày (cú ở Thư viện), xem critters.js.
@@ -9,13 +10,13 @@
 // Lưu: users/{uid}/ankiStats/fire { fire, day } = lửa đầu ngày `day`. Mỗi ngày ghi tối đa 1 lần (khi sang ngày mới),
 // các ngày ở giữa tính lại từ lịch học users/{uid}/ankiActivity/{năm} (số thẻ days.{ngày}.cards, giờ ngồi học days.{ngày}.room).
 import { dayOf, studySeconds, withLocalTime } from './study-time.js';
+import { withLocalPractice } from './practice-time.js';
+import { BASE_CARDS, FIRE_START, KEEP_CARDS, KEEP_PRACTICE_SECONDS, KEEP_STUDY_SECONDS, STEP_CARDS, cleanSnapshot, dayKept, fireCardLimit, keptOn, nextDay, practiceSeconds, rollFire } from '../../functions/src/fire-rules.js';
 
-export const FIRE_START = '2026-11-24';
+export { BASE_CARDS, FIRE_START, KEEP_CARDS, KEEP_PRACTICE_SECONDS, KEEP_STUDY_SECONDS, STEP_CARDS, dayKept, fireCardLimit, nextDay, rollFire };
 export const FIRE_EVENT = 'myhome-fire';
-export const KEEP_CARDS = 20;
-export const KEEP_SECONDS = 5 * 60;
-export const BASE_CARDS = 100;
-export const STEP_CARDS = 20;
+// Câu ngắn về luật giữ lửa (hiện ở nhiều chỗ).
+export const KEEP_RULE_TEXT = `${KEEP_CARDS} thẻ, hoặc ${KEEP_STUDY_SECONDS / 60} phút học, hoặc ${KEEP_PRACTICE_SECONDS / 60} phút luyện tập`;
 
 export const GIFTS = {
   bee: { emoji: '🐝', name: 'Chăm chỉ', bonus: 100 },
@@ -42,31 +43,12 @@ export function giftUntil(current, today, days) {
 }
 
 export const showsFire = role => role === 'user' || role === 'member';
-export const dayKept = entry => (Number(entry?.cards) || 0) >= KEEP_CARDS && studySeconds(entry) >= KEEP_SECONDS;
-export const fireCardLimit = fire => BASE_CARDS + STEP_CARDS * Math.max(0, (Number(fire) || 0) - 1);
-
 const pad = value => String(value).padStart(2, '0');
-export const nextDay = day => { const [y, m, d] = day.split('-').map(Number); const date = new Date(y, m - 1, d + 1); return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`; };
-
-const cleanSnapshot = value => {
-  const day = typeof value?.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.day) && value.day >= FIRE_START ? value.day : FIRE_START;
-  return { fire: Math.max(0, Math.floor(Number(value?.fire) || 0)), day };
-};
-
-// Lửa đầu ngày `today`, đi tiếp từ bản lưu { fire, day } qua từng ngày đã qua.
-export function rollFire(snapshot, days = {}, today) {
-  let { fire, day } = cleanSnapshot(snapshot);
-  while (day < today) {
-    fire = dayKept(days[day]) ? fire + 1 : Math.max(0, fire - 1);
-    day = nextDay(day);
-  }
-  return { fire, day: day > today ? day : today };
-}
 
 // start: lửa đầu ngày; keptToday: hôm nay đã đạt; fire: số hiện (cộng hôm nay nếu đã đạt); limit: số thẻ User học được hôm nay.
 export function fireInfo(snapshot, days = {}, today, gifts = {}) {
   const start = rollFire(snapshot, days, today).fire;
-  const keptToday = dayKept(days[today]);
+  const keptToday = keptOn(cleanSnapshot(snapshot), days, today);
   return { start, keptToday, fire: start + (keptToday ? 1 : 0), limit: fireCardLimit(start) + giftBonus(gifts, today), gifts: activeGifts(gifts, today) };
 }
 
@@ -78,10 +60,21 @@ export const fireReady = uid => Boolean(uid) && state.uid === uid && Boolean(sta
 export function currentFire(now = new Date()) {
   if (!state.snapshot) return null;
   const today = dayOf(now.getTime());
-  const days = withLocalTime(state.uid, state.today ? { ...state.days, [today]: mergeEntry(state.days[today], state.today) } : state.days, now.getTime());
+  const days = withLocalPractice(state.uid, withLocalTime(state.uid, state.today ? { ...state.days, [today]: mergeEntry(state.days[today], state.today) } : state.days, now.getTime()), now.getTime());
   return fireInfo(state.snapshot, days, today, state.gifts);
 }
-// Giới hạn thẻ hôm nay của User (chưa tải xong thì tạm 100).
+// Số liệu đã lưu trên tài khoản của một ngày (Phòng tập cộng giờ luyện tập của các máy khác).
+export const fireDayEntry = (day, uid) => (uid && state.uid === uid && state.snapshot ? state.days[day] : null);
+// Vi phạm lần 3 (study-guard.js): lửa về 0 từ hôm nay.
+export async function resetFire(uid, now = new Date()) {
+  if (!uid) return;
+  const today = dayOf(now.getTime());
+  const [{ doc, setDoc, serverTimestamp }, { db }] = await store();
+  // penaltyDay: hôm nay không được tính giữ lửa (fire-rules.js keptOn).
+  await setDoc(doc(db, 'users', uid, 'ankiStats', 'fire'), { fire: 0, day: today, penaltyDay: today, updatedAt: serverTimestamp() });
+  if (state.uid === uid && state.snapshot) { state.snapshot = { fire: 0, day: today, penaltyDay: today }; paintFire(); }
+}
+// Giới hạn thẻ hôm nay của User (chưa tải xong thì tạm 200).
 export const currentCardLimit = () => currentFire()?.limit ?? BASE_CARDS;
 
 const mergeEntry = (a = {}, b = {}) => ({
@@ -109,7 +102,7 @@ export function ensureFire(uid, role = state.role) {
     const docs = await Promise.all(years.map(year => getDoc(doc(db, 'users', uid, 'ankiActivity', String(year)))));
     const days = Object.assign({}, ...docs.map(snapshot => snapshot.data()?.days || {}));
     if (state.uid !== uid) return null;
-    const rolled = rollFire(saved, withLocalTime(uid, days, now.getTime()), today);
+    const rolled = rollFire(saved, withLocalPractice(uid, withLocalTime(uid, days, now.getTime()), now.getTime()), today);
     if (rolled.day !== saved.day) setDoc(fireRef, { fire: rolled.fire, day: rolled.day, updatedAt: serverTimestamp() }).catch(() => {});
     Object.assign(state, { snapshot: rolled, days, years: new Set(years), gifts: giftDoc?.data() || {} });
     paintFire();
@@ -132,7 +125,7 @@ export function fireRows(days = {}, today, start = FIRE_START) {
   const rows = [];
   for (let day = start, no = 1; day <= today; day = nextDay(day), no += 1) {
     const entry = days[day];
-    rows.push({ no, day, cards: Number(entry?.cards) || 0, seconds: studySeconds(entry), kept: dayKept(entry) });
+    rows.push({ no, day, cards: Number(entry?.cards) || 0, seconds: studySeconds(entry), practice: practiceSeconds(entry), kept: dayKept(entry, day) });
   }
   return rows.reverse();
 }
@@ -141,8 +134,8 @@ export const hoursText = seconds => { const minutes = Math.floor(Math.max(0, Num
 const escapeText = value => String(value).replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[char]));
 
 export function fireTableMarkup(info, rows) {
-  const body = rows.map(row => `<tr class="${row.kept ? 'is-kept' : ''}"><td>${row.no}</td><td>${row.day.slice(8, 10)}/${row.day.slice(5, 7)}</td><td>${fmt(row.cards)}</td><td>${hoursText(row.seconds)}</td><td aria-label="${row.kept ? 'Giữ lửa' : 'Chưa giữ lửa'}">${row.kept ? '🔥' : ''}</td></tr>`).join('');
-  return `<div class="admin-dialog-backdrop fire-table-backdrop" data-fire-table><section class="admin-dialog fire-table-dialog" role="dialog" aria-modal="true" aria-label="Chuỗi giữ lửa"><header><div><span class="eyebrow">Giữ lửa</span><h2>🔥 ${info ? info.fire : 0} ngày</h2></div><button type="button" data-fire-close aria-label="Đóng">×</button></header><p class="fire-table-note">${escapeText(`Mỗi ngày học ít nhất ${KEEP_CARDS} thẻ và ${KEEP_SECONDS / 60} phút để giữ lửa (dòng có 🔥).`)}</p><div class="fire-table-wrap"><table class="fire-table"><thead><tr><th>STT</th><th>Ngày</th><th>Số thẻ</th><th>Giờ học</th><th></th></tr></thead><tbody>${body}</tbody></table></div></section></div>`;
+  const body = rows.map(row => `<tr class="${row.kept ? 'is-kept' : ''}"><td>${row.no}</td><td>${row.day.slice(8, 10)}/${row.day.slice(5, 7)}</td><td>${fmt(row.cards)}</td><td>${hoursText(row.seconds)}</td><td>${hoursText(row.practice)}</td><td aria-label="${row.kept ? 'Giữ lửa' : 'Chưa giữ lửa'}">${row.kept ? '🔥' : ''}</td></tr>`).join('');
+  return `<div class="admin-dialog-backdrop fire-table-backdrop" data-fire-table><section class="admin-dialog fire-table-dialog" role="dialog" aria-modal="true" aria-label="Chuỗi giữ lửa"><header><div><span class="eyebrow">Giữ lửa</span><h2>🔥 ${info ? info.fire : 0} ngày</h2></div><button type="button" data-fire-close aria-label="Đóng">×</button></header><p class="fire-table-note">${escapeText(`Mỗi ngày đạt 1 trong 3: ${KEEP_RULE_TEXT} là giữ lửa (dòng có 🔥).`)}</p><div class="fire-table-wrap"><table class="fire-table"><thead><tr><th>STT</th><th>Ngày</th><th>Số thẻ</th><th>Giờ học</th><th>Luyện tập</th><th></th></tr></thead><tbody>${body}</tbody></table></div></section></div>`;
 }
 
 // Lịch học các năm từ FIRE_START (bản lưu chỉ tải từ năm của nó); tải thiếu năm nào thì đọc thêm năm đó.
@@ -166,7 +159,7 @@ export async function openFireTable() {
   if (typeof document === 'undefined' || !state.snapshot || document.querySelector('[data-fire-table]')) return;
   await loadAllDays().catch(() => {});
   const now = Date.now(); const today = dayOf(now);
-  const days = withLocalTime(state.uid, state.today ? { ...state.days, [today]: mergeEntry(state.days[today], state.today) } : state.days, now);
+  const days = withLocalPractice(state.uid, withLocalTime(state.uid, state.today ? { ...state.days, [today]: mergeEntry(state.days[today], state.today) } : state.days, now), now);
   document.body.insertAdjacentHTML('beforeend', fireTableMarkup(currentFire(), fireRows(days, today)));
   document.body.classList.add('modal-open');
   document.querySelector('[data-fire-close]')?.focus();
@@ -191,7 +184,7 @@ export function fireBadgeMarkup(info, role) {
   if (!info) return '';
   const tip = [`Giữ lửa ${info.fire} ngày`];
   if (role === 'user') tip.push(`hôm nay học được ${fmt(info.limit)} thẻ`);
-  tip.push(info.keptToday ? 'hôm nay đã giữ lửa' : `học ${KEEP_CARDS} thẻ và ${KEEP_SECONDS / 60} phút để giữ lửa hôm nay`);
+  tip.push(info.keptToday ? 'hôm nay đã giữ lửa' : `${KEEP_RULE_TEXT} để giữ lửa hôm nay`);
   const gifts = info.gifts || [];
   for (const gift of gifts) tip.push(`${gift.emoji} ${gift.name}${role === 'user' ? ` +${gift.bonus} thẻ` : ''} đến ${gift.until.slice(8, 10)}/${gift.until.slice(5, 7)}`);
   tip.push('bấm để xem chuỗi ngày');

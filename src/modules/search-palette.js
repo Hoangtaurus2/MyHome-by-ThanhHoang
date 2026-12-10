@@ -8,7 +8,7 @@ import { formatSessionDate } from './library-link.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { isTauriApp, vaultContext, vaultOpen, vaultPath, vaultSearch } from './tauri-app.js';
 import { libraryData } from './curriculum-store.js';
-import { isTrialRole, loadTrialUsage, trialLimit, trialRemaining, useTrial } from './trial-usage.js';
+import { TRIAL_LIMITS, isTrialRole, loadTrialUsage, trialLimit, trialRemaining, useTrial } from './trial-usage.js';
 
 const DEBOUNCE_MS = 200;
 const MIN_QUERY = 2;
@@ -53,8 +53,8 @@ export function cardPreviewHtml(deck, card, number, note = '') {
     + `<div class="anki-peek-body">${cardDetail(card)}${note ? `<p class="anki-hint">${escapeHtml(note)}</p>` : ''}</div>`;
 }
 
-// Tra cứu: Guest thấy danh sách kết quả nhưng không mở được; User mở 10 kết quả mỗi ngày; Member trở lên không giới hạn.
-export const GUEST_SEARCH_MESSAGE = 'Khách chỉ xem được danh sách kết quả. Đăng nhập tài khoản User để mở 10 kết quả mỗi ngày.';
+// Tra cứu: Guest thấy danh sách kết quả nhưng không mở được; User mở 50 kết quả mỗi ngày (10 trước 0.6.53); Member trở lên không giới hạn.
+export const GUEST_SEARCH_MESSAGE = `Khách chỉ xem được danh sách kết quả. Đăng nhập tài khoản User để mở ${TRIAL_LIMITS.user.search} kết quả mỗi ngày.`;
 export function lockedPreviewHtml(label, number, message) {
   return previewHead(label, `Thẻ ${number}`, '') + `<p class="vault-search-status">${escapeHtml(message)}</p>`;
 }

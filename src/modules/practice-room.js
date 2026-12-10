@@ -1,11 +1,14 @@
 // Phòng tập: giao diện game tính nhẩm. Luật sinh đề / chấm / lên xuống cấp ở practice-math.js.
-// Không đọc ghi database, không lưu gì: mỗi lần bấm Sẵn sàng là bắt đầu lại từ Lv 0 (anh dặn 2026-12-04).
+// Không lưu điểm: mỗi lần bấm Sẵn sàng là bắt đầu lại từ Lv 0 (anh dặn 2026-12-04).
+// Giờ luyện tập (0.6.53) đếm và giới hạn ở practice-time.js: Guest 10 phút, User 30 phút mỗi ngày.
 import { icon } from '../components/icons.js';
 import { MAX_LEVEL, secondsFor, STREAK_TO_MOVE, isCorrect, levelTitle, makeQuestion, nextProgress, questionText } from './practice-math.js';
 import { mountTopicQuiz } from './practice-quiz.js';
 import { topicChapters, topicImages } from './practice-packs.js';
 import { loadPracticeIndex } from './practice-store.js';
 import { currentEffectiveRole } from './role-preview.js';
+import { createPracticeClock, savePracticeTime } from './practice-time.js';
+import { fireDayEntry, paintFire } from './study-fire.js';
 
 // 5 mục (anh dặn 2026-12-04): Tổng hợp (ra lẫn 4 phép, luôn mở mục này trước) và từng phép riêng.
 const MODES = { all: 'Tính nhẩm', add: 'Cộng', sub: 'Trừ', mul: 'Nhân', div: 'Chia' };
@@ -107,6 +110,13 @@ export function mountPracticeRoom(root, account) {
   let timer = 0;
   let pause = 0;
   let tally = { right: 0, wrong: 0 };
+  // Đồng hồ luyện tập (giới hạn mỗi ngày + giữ lửa). Guest không lưu lên tài khoản.
+  const role = currentEffectiveRole();
+  const uid = role !== 'guest' ? account?.uid || '' : '';
+  let ticks = 0;
+  const clock = createPracticeClock({ uid, role, save: uid ? (dev, days) => savePracticeTime(uid, dev, days) : null, savedEntry: day => fireDayEntry(day, uid), onTick: () => { if (++ticks % 30 === 0) paintFire(); } });
+  const showLimit = message => { els.feedback.textContent = message; els.feedback.className = 'practice-feedback is-wrong'; };
+  const onLimit = message => { stop(); showLimit(message); };
 
   const paintLevel = () => {
     els.level.textContent = `Lv ${progress.level}`;
@@ -173,6 +183,7 @@ export function mountPracticeRoom(root, account) {
   const pauseGame = () => {
     if (!running || paused) return;
     paused = true;
+    clock.stop();
     clearTimeout(timer); clearTimeout(pause); clearInterval(countdown);
     remaining = Math.max(0, deadline - Date.now());
     stopClock();
@@ -181,6 +192,7 @@ export function mountPracticeRoom(root, account) {
   };
   const resumeGame = () => {
     if (!running || !paused) return;
+    if (!clock.start(onLimit)) { onLimit(clock.message()); return; }
     paused = false;
     setPauseButton();
     els.input.focus();
@@ -194,6 +206,7 @@ export function mountPracticeRoom(root, account) {
   };
 
   const stop = () => {
+    clock.stop();
     running = false; answering = false; paused = false; phase = '';
     setPauseButton();
     clearTimeout(timer); clearTimeout(pause); clearInterval(countdown);
@@ -210,6 +223,7 @@ export function mountPracticeRoom(root, account) {
   };
   // Bấm Sẵn sàng: hiện ô nhập ngay (để điện thoại mở bàn phím trong lúc bấm), đếm ngược rồi ra câu đầu.
   const start = () => {
+    if (!clock.start(onLimit)) { showLimit(clock.message()); return; }
     running = true; tally = { right: 0, wrong: 0 }; question = null;
     progress = { level: 0, right: 0, wrong: 0 };
     paintLevel();
@@ -227,7 +241,7 @@ export function mountPracticeRoom(root, account) {
   };
 
   // Giải phẫu, Sinh lý…: câu hỏi Admin tạo (practice-quiz.js); Admin bấm bánh răng để tạo thêm.
-  const quiz = mountTopicQuiz($('quiz'), $('topic-score'), $('topic-clock'));
+  const quiz = mountTopicQuiz($('quiz'), $('topic-score'), $('topic-clock'), { clock });
   // Số hình, số câu cạnh khối Giải phẫu, Giải phẫu chức năng, Sinh lý (mục lục đã nhớ trên máy thì không đọc thêm).
   const sum = groups => Object.values(groups).reduce((total, chapters) => total + Object.values(chapters).reduce((a, b) => a + b, 0), 0);
   loadPracticeIndex().then(index => {
@@ -278,7 +292,7 @@ export function mountPracticeRoom(root, account) {
     finish(isCorrect(question, els.input.value));
   });
   // Rời tab / ẩn cửa sổ thì tạm dừng, không tính hết giờ oan.
-  const onHidden = () => { if (document.hidden) pauseGame(); };
+  const onHidden = () => { if (document.hidden) { pauseGame(); clock.flush(); } };
   document.addEventListener('visibilitychange', onHidden);
   // Esc: tạm dừng / chơi tiếp.
   const onKey = event => { if (event.key === 'Escape' && running) (paused ? resumeGame() : pauseGame()); };

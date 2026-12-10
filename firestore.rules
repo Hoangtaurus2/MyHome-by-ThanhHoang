@@ -28,6 +28,23 @@ service cloud.firestore {
     function ownsActiveProfile(uid) {
       return signedIn() && request.auth.uid == uid && profile(uid).data.status == 'active';
     }
+    // Khoá 24 giờ do vi phạm học thẻ (users/{uid}/guard/strikes.lockedUntil).
+    function studyLocked(uid) {
+      let path = /databases/$(database)/documents/users/$(uid)/guard/strikes;
+      return exists(path) && get(path).data.get('lockedUntil', null) is timestamp && get(path).data.lockedUntil > request.time;
+    }
+    function validStrikes(data) {
+      return data.keys().hasOnly(['week', 'count', 'lockedUntil', 'penaltyDay', 'updatedAt'])
+        && data.week is string && data.week.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && data.count is int && data.count >= 1 && data.count <= 1000
+        && (data.get('lockedUntil', null) == null || data.lockedUntil is timestamp)
+        && (data.get('penaltyDay', null) == null || data.penaltyDay is string);
+    }
+    // Đang khoá thì không được bỏ hay rút ngắn hạn khoá.
+    function keepsLock(before, after) {
+      return !(before.get('lockedUntil', null) is timestamp && before.lockedUntil > request.time)
+        || (after.get('lockedUntil', null) is timestamp && after.lockedUntil >= before.lockedUntil);
+    }
     function validRoleStatus(data) {
       return data.role in ['admin', 'mod', 'member', 'user']
         && data.status in ['pending', 'active', 'suspended', 'disabled'];
@@ -202,7 +219,20 @@ service cloud.firestore {
       match /{subcollection}/{document=**} {
         allow read: if ownsActiveProfile(uid) || isAdmin();
         // Quà (gifts) chỉ Admin tặng: chủ tài khoản đọc được, không tự ghi.
-        allow write: if isAdmin() || (ownsActiveProfile(uid) && subcollection != 'gifts');
+        // guard (chống gian lận học thẻ, 0.6.53) có luật riêng bên dưới.
+        // Đang bị khoá 24 giờ thì không ghi được tiến độ học và lịch học.
+        allow write: if isAdmin() || (ownsActiveProfile(uid) && !(subcollection in ['gifts', 'guard'])
+          && !(subcollection in ['ankiProgress', 'ankiActivity'] && studyLocked(uid)));
+      }
+      // Chống gian lận học thẻ (src/modules/study-guard.js): users/{uid}/guard/strikes.
+      //   Chủ tài khoản ghi được nhưng không giảm số lần vi phạm trong tuần, không đổi về tuần cũ, không rút ngắn thời gian khoá.
+      match /guard/{docId} {
+        allow create: if ownsActiveProfile(uid) && docId == 'strikes' && validStrikes(request.resource.data);
+        allow update: if ownsActiveProfile(uid) && docId == 'strikes' && validStrikes(request.resource.data)
+          && (request.resource.data.week == resource.data.week
+            ? request.resource.data.count >= resource.data.count
+            : request.resource.data.week > resource.data.week)
+          && keepsLock(resource.data, request.resource.data);
       }
       // Mod từ chối đề xuất sửa thẻ: chỉ được bỏ bớt bản sửa riêng của Member, không thêm hay đổi bản nào.
       match /ankiCardEdits/{deckId} {
@@ -380,7 +410,7 @@ service cloud.firestore {
     }
 
     // Anki trên web: Admin/Mod soạn thẻ; tài khoản active đọc bộ thẻ đã đăng (User chỉ học thử một số thẻ, giới hạn ở web).
-    // Guest đọc mục lục, ảnh thẻ và bản xem trước (ankiPreviews: học 10 câu đầu), không đọc được cả bộ thẻ.
+    // Guest đọc mục lục, ảnh thẻ và bản xem trước (ankiPreviews: học 20 câu đầu), không đọc được cả bộ thẻ.
     // Chỉ Member/Mod/Admin gửi đề xuất sửa thẻ.
     // Mod thêm, sửa, ẩn thẻ và duyệt đề xuất nhưng không xoá. Mỗi lần Mod sửa bộ thẻ phải cất bản cũ vào ankiDeckHistory.
     //   shared/ankiIndex — mục lục bộ thẻ · ankiDecks — cả bộ thẻ của một buổi · ankiImages — ảnh đã nén.
@@ -404,6 +434,11 @@ service cloud.firestore {
       allow write: if isAdmin() && request.resource.data.items is map && request.resource.data.items.size() <= 2000;
     }
     // Giờ Admin cập nhật sự kiện ĐRL xong: ai cũng đọc (để biết khi nào tải lại sheet); chỉ Admin ghi.
+    // Bảng xếp hạng (0.6.53): Cloud Function nightlyLeaderboard ghi mỗi đêm (quyền máy chủ); tài khoản đang hoạt động đọc, không ai ghi từ web.
+    match /shared/leaderboard {
+      allow read: if isActive();
+      allow write: if false;
+    }
     match /shared/drlScan {
       allow read: if true;
       allow write: if isAdmin() && request.resource.data.keys().hasOnly(['scannedAt', 'updatedAt']) && request.resource.data.scannedAt is string;

@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TRIAL_LIMITS, isTrialRole, loadTrialUsage, recordTrialUsage, trialAllows, trialLimit, trialLimitMessage, trialRemaining, trialStartMessage, useTrial } from '../src/modules/trial-usage.js';
 
-// User: thẻ theo lửa (gốc 100, xem study-fire), 10 lượt tra cứu, 10 lần hỏi AI mỗi ngày; Member/Mod/Admin không giới hạn; Guest bị chặn riêng.
-assert.deepEqual(TRIAL_LIMITS, { user: { cards: 100, search: 10, ai: 10 } });
-// Chưa tải lửa thì User học tạm 100 thẻ.
-assert.equal(trialLimit('user', 'cards'), 100);
+// User: thẻ theo lửa (gốc 200, xem study-fire), 50 lượt tra cứu (0.6.53), 10 lần hỏi AI mỗi ngày; Member/Mod/Admin không giới hạn; Guest bị chặn riêng.
+assert.deepEqual(TRIAL_LIMITS, { user: { cards: 200, search: 50, ai: 10 } });
+// Chưa tải lửa thì User học tạm 200 thẻ.
+assert.equal(trialLimit('user', 'cards'), 200);
 for (const role of ['member', 'mod', 'admin']) {
   assert.equal(isTrialRole(role), false, role);
   for (const kind of ['cards', 'search', 'ai']) assert.equal(trialLimit(role, kind), Infinity);
@@ -20,10 +20,10 @@ assert.equal(trialAllows(['a', 'b'], 'c', 2), false);
 assert.equal(trialAllows(['a', 'b'], 'a', 2), true);
 assert.equal(trialRemaining(['a'], 2), 1);
 assert.equal(trialRemaining(['a', 'b', 'c'], 2), 0);
-assert.match(trialLimitMessage('user', 'cards'), /Hôm nay User học được 100 thẻ, đã hết\. Giữ lửa/);
-assert.match(trialLimitMessage('user', 'search'), /10 kết quả tra cứu mỗi ngày/);
+assert.match(trialLimitMessage('user', 'cards'), /Hôm nay User học được 200 thẻ, đã hết\. Giữ lửa/);
+assert.match(trialLimitMessage('user', 'search'), /50 kết quả tra cứu mỗi ngày/);
 assert.match(trialLimitMessage('user', 'ai'), /hỏi AI được 10 lần mỗi ngày/);
-assert.equal(trialStartMessage('user', 'cards', ['x']), 'Hôm nay User học được 100 thẻ (giữ lửa để tăng). Còn 99/100.');
+assert.equal(trialStartMessage('user', 'cards', ['x']), 'Hôm nay User học được 200 thẻ (giữ lửa để tăng). Còn 199/200.');
 
 // Không có tài khoản: lưu trong trình duyệt, không trùng, sang ngày mới về 0.
 const memory = new Map();
@@ -35,9 +35,9 @@ assert.deepEqual(await loadTrialUsage(''), { cards: ['d:1', 'd:2'], search: ['d:
 const tomorrow = new Date(Date.now() + 24 * 3600 * 1000);
 assert.deepEqual(await loadTrialUsage('', tomorrow), { cards: [], search: [], ai: [] });
 
-// useTrial: 10 lượt tra cứu, xem lại kết quả cũ không tính.
-for (let index = 2; index <= 10; index += 1) assert.equal(await useTrial('', 'user', 'search', `d:c${index}`), '');
-assert.match(await useTrial('', 'user', 'search', 'd:c11'), /hôm nay đã hết/);
+// useTrial: 50 lượt tra cứu, xem lại kết quả cũ không tính.
+for (let index = 2; index <= 50; index += 1) assert.equal(await useTrial('', 'user', 'search', `d:c${index}`), '');
+assert.match(await useTrial('', 'user', 'search', 'd:c51'), /hôm nay đã hết/);
 assert.equal(await useTrial('', 'user', 'search', 'd:c1'), '');
 assert.equal(await useTrial('', 'member', 'search', 'd:c99'), '');
 

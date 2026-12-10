@@ -648,6 +648,23 @@ export function mountLibrary(root, account) {
   let pickerRoot = null;
   let activePicker = null;
   let driveEditorRoot = null;
+  // Guest bấm bất kỳ link nào trong Thư viện (thư mục Tài liệu, học phần, tài nguyên buổi học) đều báo "Chỉ dành cho Member" (anh chốt 2026-12-10).
+  const guestToast = document.createElement('p');
+  guestToast.className = 'lecturer-copy-toast is-wrap';
+  guestToast.setAttribute('role', 'status');
+  const guardGuest = event => {
+    if (previewRole() !== 'guest') return;
+    const link = event.target.closest?.('a[data-trial-link], a[target="_blank"]');
+    if (!link || !(link.closest('#library-content') || link.closest('.admin-dialog-backdrop'))) return;
+    event.preventDefault(); event.stopPropagation();
+    if (!guestToast.isConnected) document.body.append(guestToast);
+    guestToast.style.left = `${event.clientX}px`; guestToast.style.top = `${event.clientY + 14}px`;
+    guestToast.textContent = resourceDeniedMessage('guest');
+    guestToast.classList.add('is-visible');
+    clearTimeout(guardGuest.timer);
+    guardGuest.timer = setTimeout(() => guestToast.classList.remove('is-visible'), 2600);
+  };
+  document.addEventListener('click', guardGuest, true);
   const handleEscape = event => { if (event.key === 'Escape') closePicker(); };
   const closePicker = () => { pickerRoot?.remove(); pickerRoot = null; activePicker = null; document.body.classList.remove('modal-open'); document.removeEventListener('keydown', handleEscape); };
   const openPicker = (kind, filter = '') => {
@@ -1278,5 +1295,5 @@ export function mountLibrary(root, account) {
   contentRoot.addEventListener('input', event => { if (event.target.id !== 'library-search') return; state.rawQuery = event.target.value; state.query = event.target.value.trim(); draw(); });
   bindContent();
   initializeCloud();
-  return () => { active = false; unsubscribeCloud?.(); stops.forEach(stop => stop?.()); sessionView = emptySessions(); ankiIndex = {}; closePicker(); closeDriveModal(); document.removeEventListener('keydown', onEscape); document.querySelector('[data-anki-editor]')?.remove(); };
+  return () => { active = false; unsubscribeCloud?.(); stops.forEach(stop => stop?.()); sessionView = emptySessions(); ankiIndex = {}; closePicker(); closeDriveModal(); document.removeEventListener('keydown', onEscape); document.removeEventListener('click', guardGuest, true); guestToast.remove(); document.querySelector('[data-anki-editor]')?.remove(); };
 }

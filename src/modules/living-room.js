@@ -43,6 +43,7 @@ import { debugMark } from './debug-timing.js';
 import { DRL_MARKS, hiddenByMark, currentSemesterLabel, drlNeedsReload, drlScore, drlEventDays, drlEventsForDay, drlEventsOn, drlTracking, loadDrlEvents, markSnapshot, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
 import { markDrlScan, readDrlScan, saveDrlExtra, saveDrlMark, subscribeDrlMarks } from './drl-marks-store.js';
 import { drlUpdateRow, isTauriApp } from './tauri-app.js';
+import { leaderboardHtml, loadLeaderboard } from './leaderboard.js';
 
 const previewRole = () => currentEffectiveRole();
 // Lịch riêng (lịch học/thi HIU) dành cho tài khoản Member và Mod (Admin dùng lịch chung).
@@ -100,6 +101,9 @@ export function renderLivingRoom(account = null, now = new Date()) {
           <div class="note-list" data-note-list></div>
         </article>
       </div>
+
+      <!-- Bảng xếp hạng (0.6.53): chỉ ở tab Sự kiện, leaderboard.js -->
+      <article class="panel leaderboard-panel" data-leaderboard hidden></article>
     </section>`;
 }
 
@@ -500,6 +504,19 @@ export function mountLivingRoom(root, account = null) {
     if (member) try { localStorage.setItem(MODE_KEY, view.mode); } catch { /* chỉ là ghi nhớ lựa chọn */ }
     draw();
   }));
+  // Bảng xếp hạng: lần đầu mở tab Sự kiện mới đọc (1 lượt), Guest chỉ thấy lời nhắc đăng nhập.
+  const boardBox = root.querySelector('[data-leaderboard]');
+  let boardAsked = false;
+  const showLeaderboard = on => {
+    if (!boardBox) return;
+    boardBox.hidden = !on;
+    if (!on || boardAsked) return;
+    boardAsked = true;
+    const signedIn = Boolean(account?.uid) && currentEffectiveRole() !== 'guest';
+    if (!signedIn) { boardBox.innerHTML = leaderboardHtml(null, { signedIn }); return; }
+    boardBox.innerHTML = leaderboardHtml(null).replace(/<p class="leaderboard-empty">.*<\/p>/, '<p class="leaderboard-empty">Đang tải…</p>');
+    loadLeaderboard().then(board => { if (boardBox.isConnected) boardBox.innerHTML = leaderboardHtml(board); }, () => { if (boardBox.isConnected) boardBox.innerHTML = leaderboardHtml(null, { error: true }); });
+  };
   const draw = () => {
     const showPersonal = personal();
     if (!member) { if (showPersonal) showStatus(NO_TIMETABLE, false); else if (status.textContent === NO_TIMETABLE) showStatus(''); }
@@ -530,6 +547,7 @@ export function mountLivingRoom(root, account = null) {
     }
     const drlSection = root.querySelector('[data-drl-section]');
     drlSection.hidden = showPersonal;
+    showLeaderboard(!showPersonal);
     if (!showPersonal) root.querySelector('[data-drl-list]').innerHTML = drlListHtml({ ...view.drl, items: drlItems }, todayIso, { iso: view.selectedIso, hasDayEvents: events.some(item => item.date === view.selectedIso), marks: drlMarks, canMark: true, showHidden: view.drlShowHidden, admin, leaving: drlLeaving });
     root.querySelector('[data-agenda-date]').innerHTML = dateRow(fromIsoDate(view.selectedIso), view.selectedIso);
     root.querySelector('[data-agenda]').innerHTML = agendaHtml({ iso: view.selectedIso, todayIso, now, lessons: shownLessons, extras: showPersonal ? view.custom : [], hiddenLessons: showPersonal ? allMine.filter(item => item.hidden) : [], events, member: hasLessons, admin, titles: lessonTitles(), starred: view.starred, stars: showPersonal, eventsMode: !showPersonal });

@@ -3,6 +3,25 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.53',
+    date: '2026-12-10',
+    title: 'Bảng xếp hạng, hạn mức mới và chống gian lận học thẻ',
+    status: 'local',
+    changes: {
+      added: [
+        'Phòng khách → Sự kiện: Bảng xếp hạng 3 hạng mục Tập trung (số thẻ học), Kỉ luật (số phút luyện tập), Bền bỉ (số lửa). Tính mỗi đêm cho ngày hôm trước, mỗi hạng mục 10 người (User và Member chung một bảng), hiện tên lót và tên.',
+        'Phòng tập có giới hạn thời gian mỗi ngày: Khách 10 phút, User 30 phút, Member trở lên không giới hạn. Chỉ tính lúc đang làm bài; Thi đấu không tính.',
+        'Chống gian lận khi học thẻ (User, Member): lật hoặc chọn đáp án dưới 0,5 giây thì thẻ đó không được tính. 10 thẻ nhanh liên tiếp là 1 lần vi phạm: lần 1 nhắc nhở, lần 2 cảnh cáo, lần 3 đưa Tập trung, Kỉ luật, Bền bỉ về 0, lần 4 khoá tài khoản 24 giờ. Thứ Hai tính lại từ đầu.'
+      ],
+      improved: [
+        'Giữ lửa: đạt 1 trong 3 mục tiêu trong ngày là giữ lửa: học/ôn 50 thẻ, hoặc 20 phút học, hoặc 20 phút luyện tập ở Phòng tập. Bảng chuỗi ngày có thêm cột Luyện tập.',
+        'User học được 200 + 20 × lửa thẻ mỗi ngày (trước là 100 + 20 × (lửa − 1)), cộng quà nếu có.',
+        'Khách học thử 20 câu đầu mỗi bài (trước là 10). User xem được 50 kết quả Tra cứu mỗi ngày (trước là 10).',
+        'Thư viện: Khách bấm vào bất kỳ tài nguyên, thư mục nào cũng báo "Chỉ dành cho Member".'
+      ]
+    }
+  },
+  {
     version: '0.6.52',
     date: '2026-12-10',
     title: 'Phòng tập: chọn chế độ Bắt đầu, Luyện tập, Thi đấu',

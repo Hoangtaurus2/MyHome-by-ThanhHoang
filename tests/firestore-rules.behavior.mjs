@@ -11,6 +11,7 @@ import {
   getDocs,
   query,
   serverTimestamp,
+  Timestamp,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -364,6 +365,30 @@ try {
   await assertFails(updateDoc(player(guest()), { name: 'Đổi', 'answers.0': { choice: 1, at: serverTimestamp() } }));
   await assertSucceeds(updateDoc(player(guest()), { 'answers.0': { choice: 1, at: serverTimestamp() } }));
   await assertFails(updateDoc(player(guest()), { 'answers.0': { choice: 0, at: serverTimestamp() } })); // không đổi được lựa chọn
+  // Chống gian lận học thẻ (0.6.53): không giảm số lần, không rút ngắn khoá; đang khoá thì không ghi tiến độ, lịch học.
+  const strikes = db => doc(db, 'users/user-active/guard/strikes');
+  await assertSucceeds(setDoc(strikes(auth('user-active')), { week: '2026-12-07', count: 1, lockedUntil: null, penaltyDay: null, updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(strikes(auth('user-active')), { week: '2026-12-07', count: 0, lockedUntil: null, penaltyDay: null }));
+  await assertFails(setDoc(strikes(auth('user-active')), { week: '2026-11-30', count: 5, lockedUntil: null, penaltyDay: null }));
+  await assertFails(setDoc(strikes(auth('member-1')), { week: '2026-12-07', count: 9, lockedUntil: null, penaltyDay: null }));
+  await assertSucceeds(setDoc(doc(auth('user-active'), 'users/user-active/ankiActivity/2026'), { days: { '2026-12-10': { cards: 1 } } }, { merge: true }));
+  const until = Timestamp.fromMillis(Date.now() + 86_400_000);
+  await assertSucceeds(setDoc(strikes(auth('user-active')), { week: '2026-12-07', count: 4, lockedUntil: until, penaltyDay: '2026-12-10', updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(strikes(auth('user-active')), { week: '2026-12-07', count: 4, lockedUntil: null, penaltyDay: '2026-12-10' }));
+  await assertFails(setDoc(strikes(auth('user-active')), { week: '2026-12-14', count: 1, lockedUntil: Timestamp.fromMillis(Date.now()), penaltyDay: null }));
+  await assertFails(deleteDoc(strikes(auth('user-active'))));
+  await assertFails(setDoc(doc(auth('user-active'), 'users/user-active/ankiActivity/2026'), { days: { '2026-12-10': { cards: 2 } } }, { merge: true }));
+  await assertFails(setDoc(doc(auth('user-active'), 'users/user-active/ankiProgress/g'), { decks: {} }, { merge: true }));
+  await assertSucceeds(setDoc(doc(auth('user-active'), 'users/user-active/ankiStats/fire'), { fire: 0, day: '2026-12-10', penaltyDay: '2026-12-10' }));
+  await assertSucceeds(getDoc(strikes(auth('user-active'))));
+  await assertSucceeds(deleteDoc(strikes(auth('admin-1'))));
+  await assertSucceeds(setDoc(doc(auth('user-active'), 'users/user-active/ankiActivity/2026'), { days: { '2026-12-10': { cards: 2 } } }, { merge: true }));
+  // Bảng xếp hạng: tài khoản đang hoạt động đọc, Guest không đọc, không ai ghi từ web.
+  await seed('shared/leaderboard', { day: '2026-12-09', focus: [], discipline: [], endurance: [] });
+  await assertSucceeds(getDoc(doc(auth('user-active'), 'shared/leaderboard')));
+  await assertFails(getDoc(doc(guest(), 'shared/leaderboard')));
+  await assertFails(getDoc(doc(auth('user-suspended'), 'shared/leaderboard')));
+  await assertFails(setDoc(doc(auth('admin-1'), 'shared/leaderboard'), { day: 'x' }));
   console.log('PASS Firestore Rules behavior matrix');
 } finally {
   await env.cleanup();

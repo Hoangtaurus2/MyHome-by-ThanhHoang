@@ -2,6 +2,8 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { buildLeaderboard } from './src/leaderboard-job.js';
 import { PREP_SCHEMA, aidDocId, canUseGemini, guideInstruction, guideLimitFor, normalizeGeminiKey, normalizeGuideRequest, parsePrep } from './src/card-guide-prompt.js';
 import {
   canCreateManagedChild,
@@ -311,3 +313,9 @@ async function savePrep(uid, input, text, model) {
   await db.doc(`cardAids/${aidDocId(input.deckId, input.cardId, input.reverse)}`).set({ ...aid, updatedAt: FieldValue.serverTimestamp() });
   return { aid, model };
 }
+
+// Bảng xếp hạng (Phòng khách → Sự kiện): mỗi ngày 0:05 giờ Việt Nam tính cho ngày hôm qua, ghi vào shared/leaderboard.
+export const nightlyLeaderboard = onSchedule({ schedule: '5 0 * * *', timeZone: 'Asia/Ho_Chi_Minh', region: 'asia-southeast1', memory: '256MiB', timeoutSeconds: 300, maxInstances: 1, retryCount: 1 }, async () => {
+  const board = await buildLeaderboard(db);
+  await db.doc('shared/leaderboard').set({ ...board, updatedAt: FieldValue.serverTimestamp() });
+});

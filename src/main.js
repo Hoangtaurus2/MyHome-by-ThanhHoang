@@ -10,6 +10,7 @@ import { loadPresenceCounts, startPresence } from './modules/presence.js';
 import { studyActivityFor } from './modules/study-today.js';
 import { withLocalTime } from './modules/study-time.js';
 import { ensureFire, showsFire } from './modules/study-fire.js';
+import { guardLocked, guardLockedUntil, loadGuard, lockedPageHtml } from './modules/study-guard.js';
 import { syncCritters } from './modules/critters.js';
 import {
   endSession,
@@ -203,6 +204,8 @@ function renderApp() {
     const ticket = ++navigationTicket;
     document.querySelectorAll('[data-route]').forEach(button => { const active = button.dataset.route === key; button.classList.toggle('active', active); button.setAttribute('aria-current', active ? 'page' : 'false'); });
     activeRouteCleanup?.(); activeRouteCleanup = null;
+    // Vi phạm học thẻ lần 4 trong tuần (study-guard.js): khoá 24 giờ, chỉ còn menu tài khoản để đăng xuất.
+    if (account && !guestSession && guardLocked(account.uid)) { pageRoot.innerHTML = lockedPageHtml(guardLockedUntil()); return; }
     if (!route.render) {
       pageRoot.innerHTML = '<p class="page route-loading" role="status">Đang mở…</p>';
       try { Object.assign(route, await route.load()); } catch {
@@ -313,6 +316,7 @@ function renderApp() {
   document.querySelector('[data-guest-login]')?.addEventListener('click', () => { sessionStorage.removeItem(GUEST_VISIT_STORAGE_KEY); history.replaceState(null, '', location.pathname); renderApp(); });
   document.querySelector('[data-logout]')?.addEventListener('click', async () => { try { setAccountMenu(false); resetManagedWatch(); await endSession(); history.replaceState(null, '', location.pathname); } catch { popover.hidden = true; } });
   navigate(location.hash.slice(1), false);
+  if (account && !guestSession && showsFire(role)) loadGuard(account.uid).then(() => { if (guardLocked(account.uid)) navigate(location.hash.slice(1), false); });
 }
 
 // ---------- Menu Tài khoản › Lịch sử và Thông tin ----------

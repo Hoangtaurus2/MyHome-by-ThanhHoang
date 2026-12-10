@@ -1,7 +1,7 @@
 // Quyền dùng tài nguyên trong Thư viện.
 //   Giảng viên: Drive (sources) — thư mục chung của giảng viên.
 //   Từng buổi học: Slide, Photo, Audio, Doc, Anki.
-//   Guest           : thấy đủ biểu tượng, không dùng được loại nào (bấm thì báo).
+//   Guest           : thấy đủ biểu tượng, không dùng được loại nào (bấm thì báo "Chỉ dành cho Member").
 //   User            : chỉ mở Slide, và học Anki (200 thẻ/ngày ở Phòng học); Photo, Drive giảng viên, Audio, Doc báo "chỉ dành cho Member".
 //   Member/Mod/Admin: dùng tất cả, không giới hạn.
 //   Xem docs/PHAN-QUYEN.md.
@@ -64,7 +64,6 @@ export function canOpenLibraryLink(role, resource) {
 }
 
 export function resourceDeniedMessage(role = 'guest') {
-  return role === 'guest'
-    ? 'Khách chỉ xem được. Đăng nhập tài khoản User để mở Slide; tài nguyên khác chỉ dành cho Member.'
-    : 'Tài nguyên này chỉ dành cho tài khoản Member.';
+  // Guest bấm bất kỳ tài nguyên nào cũng báo "Chỉ dành cho Member" (anh chốt 2026-12-10).
+  return role === 'guest' ? 'Chỉ dành cho Member.' : 'Tài nguyên này chỉ dành cho tài khoản Member.';
 }

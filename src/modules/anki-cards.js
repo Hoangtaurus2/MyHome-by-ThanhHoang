@@ -3,14 +3,14 @@
 // Không phụ thuộc Firebase để kiểm thử được.
 
 // Admin/Mod soạn thẻ; Member/Mod/Admin học, User học thử một số thẻ mỗi ngày (trial-usage.js),
-// Guest chỉ học thử 10 câu đầu mỗi bài (bản xem trước ankiPreviews, không đọc được cả bộ thẻ).
+// Guest chỉ học thử 20 câu đầu mỗi bài (10 trước 0.6.53) (bản xem trước ankiPreviews, không đọc được cả bộ thẻ).
 // Bản xem trước còn có thêm câu hỏi (không đáp án) của tối đa 300 thẻ để Guest thấy kết quả Tra cứu.
 // Member tự sửa thẻ cho riêng mình và gửi đề xuất.
 import { stripFormat } from './anki-format.js';
 
 export const ANKI_EDITOR_ROLES = ['admin', 'mod'];
 export const ANKI_STUDY_ROLES = ['admin', 'mod', 'member', 'user', 'guest'];
-export const PREVIEW_ITEMS = 10;
+export const PREVIEW_ITEMS = 20;
 export const PREVIEW_SEARCH_CARDS = 300;
 export const isPreviewRole = role => role === 'guest';
 export const canEditAnki = role => ANKI_EDITOR_ROLES.includes(role);

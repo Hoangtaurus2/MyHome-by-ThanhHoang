@@ -28,7 +28,7 @@ assert.match(livingRoom, /PERSONAL_TIMETABLE_ROLES = \['member', 'mod'\]/);
 // Luật: Mod không đưa bộ đã đăng về Nháp.
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 assert.match(rules, /!\(resource\.data\.status == 'published' && request\.resource\.data\.status == 'draft'\)/);
-assert.match(rules, /ankiPreviews: học 10 câu đầu/);
+assert.match(rules, /ankiPreviews: học 20 câu đầu/);
 
 // Đề xuất tag: Mod thêm/sửa của mình, chỉ Admin xoá.
 assert.match(rules, /match \/lessonTagProposals\/\{proposalId\} \{[^}]*allow delete: if isAdmin\(\);/s);

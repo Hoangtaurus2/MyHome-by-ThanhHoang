@@ -1,6 +1,6 @@
 # Phân quyền My Home
 
-Tài liệu này dùng để tra nhanh và sửa quyền của 5 vai. Tài liệu được cập nhật lần cuối ngày 2026-11-11, khi app ở bản 0.5.61.
+Tài liệu này dùng để tra nhanh và sửa quyền của 5 vai. Tài liệu được cập nhật lần cuối ngày 2026-12-10, khi app ở bản 0.6.53.
 
 Có 2 tầng chặn quyền. Khi sửa quyền, phải sửa **cả hai tầng**:
 - **Tầng cơ sở dữ liệu (`firestore.rules`):** đây mới là chỗ chặn thật. Người rành kỹ thuật cũng không vượt qua được.
@@ -13,8 +13,8 @@ Có 2 tầng chặn quyền. Khi sửa quyền, phải sửa **cả hai tầng**
 | Admin | Email gốc `your-admin@gmail.com`, hoặc Admin khác cấp | Không tự hạ quyền được tài khoản gốc |
 | Mod | Admin nâng vai | Thêm, sửa, ẩn thẻ và duyệt đề xuất. **Không xoá.** |
 | Member | Admin nâng vai | Dùng không giới hạn, có lịch cá nhân |
-| User | Đăng kí Google là có ngay (trạng thái active, không cần duyệt) | 10 link tổng, 100 + 20 × (lửa − 1) thẻ mỗi ngày (giữ lửa) |
-| Guest | Bấm "Khách" ở màn đăng nhập (không có tài khoản) | Chỉ xem, học thử 300 câu đầu mỗi bài |
+| User | Đăng kí Google là có ngay (trạng thái active, không cần duyệt) | Chỉ mở Slide; 200 + 20 × lửa thẻ mỗi ngày (+ quà); 50 tra cứu, 10 lần hỏi AI, 30 phút Phòng tập mỗi ngày |
+| Guest | Bấm "Khách" ở màn đăng nhập (không có tài khoản) | Chỉ xem; học thử 20 câu đầu mỗi bài; 10 phút Phòng tập mỗi ngày |
 
 Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. Chỉ tài khoản `active` mới được đọc dữ liệu cần đăng nhập. Chỉ Admin được sửa hồ sơ (vai, trạng thái), nên không ai tự nâng vai được.
 
@@ -25,10 +25,12 @@ Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. C
 | Việc | Admin | Mod | Member | User | Guest |
 |---|---|---|---|---|---|
 | Thấy Thư viện, danh sách buổi, icon tài nguyên | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Mở link Slide | ✓ | ✓ | ✓ | ✓ không giới hạn | ✗ (báo hạn chế) |
-| Mở Photo, Drive giảng viên, Audio, Doc, link Anki cũ | ✓ | ✓ | ✓ | ✗ (báo "chỉ dành cho Member") | ✗ |
+| Mở link Slide | ✓ | ✓ | ✓ | ✓ không giới hạn | ✗ (báo "Chỉ dành cho Member") |
+| Mở Photo, Drive giảng viên, Audio, Doc, link Anki cũ | ✓ | ✓ | ✓ | ✗ (báo "chỉ dành cho Member") | ✗ (báo "Chỉ dành cho Member") |
+| Mở thư mục Tài liệu, thư mục học phần | ✓ | ✓ | ✓ | ✓ | ✗ (báo "Chỉ dành cho Member", từ 0.6.53) |
 | Sửa link Thư viện | ✓ | ✗ | ✗ | ✗ | ✗ |
-| Học thẻ Anki | ✓ | ✓ | ✓ | 100 + 20 × (lửa − 1) thẻ/ngày, mọi bài (báo khi bắt đầu) | 10 câu đầu mỗi bài (báo khi bắt đầu) |
+| Học thẻ Anki | ✓ | ✓ | ✓ | 200 + 20 × lửa thẻ/ngày + quà, mọi bài (báo khi bắt đầu) | 20 câu đầu mỗi bài (báo khi bắt đầu) |
+| Chống gian lận học thẻ (dưới 0,5 giây/thẻ không tính; 10 thẻ nhanh liên tiếp = 1 lần vi phạm) | không áp dụng | không áp dụng | ✓ | ✓ | không áp dụng |
 | Thấy bộ thẻ nháp | ✓ | ✓ | ✗ | ✗ | ✗ |
 | Thêm, sửa, ẩn thẻ | ✓ | ✓ (mỗi lần sửa tự lưu lịch sử) | ✗ | ✗ | ✗ |
 | Đăng bộ thẻ nháp | ✓ | ✓ | ✗ | ✗ | ✗ |
@@ -39,9 +41,14 @@ Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. C
 | Duyệt đề xuất sửa thẻ | ✓ | ✓ | ✗ | ✗ | ✗ |
 | Mẫu soạn thẻ | ✓ | ✓ (xoá được, anh đã chấp nhận) | ✗ | ✗ | ✗ |
 | Tra cứu (⌘K): danh sách kết quả | mọi bộ | bộ đã đăng | bộ đã đăng | bộ đã đăng | thấy (tìm trong câu hỏi, tối đa 300 thẻ mỗi bài) |
-| Tra cứu: bấm vào xem thẻ | ✓ | ✓ | ✓ | 10 kết quả/ngày (xem lại không tính) | ✗ (báo hạn chế) |
+| Tra cứu: bấm vào xem thẻ | ✓ | ✓ | ✓ | 50 kết quả/ngày (xem lại không tính) | ✗ (báo hạn chế) |
 | Nút hỏi AI trong Phòng học | ✓ | ✓ | ✓ | 10 lần/ngày (cùng thẻ + cùng AI không tính lại) | thấy nút, bấm thì báo hạn chế |
 | Lịch chung (Sự kiện) | xem, thêm, xoá | xem | xem | xem | xem |
+| Bảng xếp hạng (Phòng khách → Sự kiện) | xem | xem | xem, có tên trên bảng | xem, có tên trên bảng | ✗ (nhắc đăng nhập) |
+| Phòng tập (Tính nhẩm, Giải phẫu…) | không giới hạn | không giới hạn | không giới hạn | 30 phút/ngày | 10 phút/ngày |
+| Phòng tập: soạn, sửa, ẩn câu hỏi | ✓ (xoá được) | ✓ (không xoá) | ✗ | ✗ | ✗ |
+| Thi đấu: mở phòng (hiện QR) | ✓ | ✓ | ✓ | ✓ | ✗ (phải đăng nhập) |
+| Thi đấu: vào chơi bằng QR (chỉ khai tên) | ✓ | ✓ | ✓ | ✓ | ✓ (không tính giờ Phòng tập) |
 | Lịch học cá nhân (TKB HIU) ở Phòng khách | lịch Admin | ✓ | ✓ | ✗ | ✗ |
 | Đặt tên bài, tag buổi học | ✓ | đề xuất tag | ✗ | ✗ | ✗ |
 | Gửi tài nguyên (Đóng góp) | ✓ | ✓ | ✓ | chỉ khi được cấp quyền riêng | ✗ |
@@ -50,7 +57,13 @@ Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. C
 | Tạo tài khoản con và đăng nhập thay | ✓ (Mod, Member, User) | ✗ | ✗ | ✗ | ✗ |
 | Nút Obsidian, Soạn bài (app Mac) | ✓ | ✗ | ✗ | ✗ | ✗ |
 
-Hạn mức của User tính theo ngày (sang ngày mới tính lại) và chỉ chặn ở web. Thư mục "Tài liệu" chung và thư mục học phần vẫn mở được cho mọi người như trước.
+Hạn mức của User và Guest tính theo ngày (sang ngày mới tính lại) và chỉ chặn ở web.
+
+**Giữ lửa (User, Member)**, từ 10/12/2026: trong ngày đạt 1 trong 3 mục tiêu là giữ lửa: học/ôn 50 thẻ, hoặc 20 phút học ở Phòng học, hoặc 20 phút luyện tập ở Phòng tập. Giữ lửa thì +1, bỏ ngày thì −1. Quà Admin tặng thêm thẻ cho User: 🐝 +100, 🦉 +200, 📚 +300, 🎓 +400, 🥇 +500 thẻ/ngày.
+
+**Bảng xếp hạng**: Cloud Function `nightlyLeaderboard` tính lúc 0:05 mỗi đêm (giờ Việt Nam) cho ngày hôm trước, ghi `shared/leaderboard`. User và Member chung một bảng, mỗi hạng mục 10 người: Tập trung (số thẻ học), Kỉ luật (số phút luyện tập), Bền bỉ (số lửa). Tên hiện tên lót + tên.
+
+**Chống gian lận học thẻ (User, Member)**: lật hoặc chọn đáp án dưới 0,5 giây thì thẻ không được tính. 10 thẻ nhanh liên tiếp = 1 lần vi phạm. Lần 1 nhắc nhở, lần 2 cảnh cáo, lần 3 Tập trung/Kỉ luật/Bền bỉ về 0 (lửa về 0, hôm nay không tính), lần 4 khoá tài khoản 24 giờ. Số lần vi phạm xoá vào thứ Hai. Lúc bị khoá, tầng cơ sở dữ liệu chặn ghi tiến độ học và lịch học; chủ tài khoản không tự gỡ khoá hay giảm số lần được. Admin gỡ khoá bằng cách xoá `users/{uid}/guard/strikes`.
 
 ## 3. Sửa quyền ở đâu
 
@@ -58,12 +71,15 @@ Hạn mức của User tính theo ngày (sang ngày mới tính lại) và chỉ
 |---|---|---|
 | Ai là Admin/Mod/Member (hàm chung) | `src/modules/access-policy.js` | `isAdmin()`, `isMod()`, `isMember()` (đầu file) |
 | Vai mặc định khi đăng kí | `createProfileFromGoogleUser` trong `access-policy.js` | `match /users/{uid}` → `allow create` |
-| Hạn mức User (thẻ theo lửa, 10 tra cứu, 10 AI mỗi ngày) | `TRIAL_LIMITS` trong `src/modules/trial-usage.js`, lửa trong `src/modules/study-fire.js` | không có (chỉ chặn trên web) |
+| Hạn mức User (thẻ theo lửa, 50 tra cứu, 10 AI mỗi ngày) | `TRIAL_LIMITS` trong `src/modules/trial-usage.js`; luật lửa và số thẻ trong `functions/src/fire-rules.js` (dùng chung với bảng xếp hạng) | không có (chỉ chặn trên web) |
+| Giới hạn Phòng tập (Guest 10 phút, User 30 phút) | `PRACTICE_LIMITS` trong `src/modules/practice-time.js` | không có (chỉ chặn trên web) |
+| Chống gian lận học thẻ | `src/modules/study-guard.js` (`MIN_ANSWER_MS`, `FAST_STREAK`), gắn ở `checkSpeed` trong `study-room.js` | `match /guard/{docId}`, `studyLocked()` |
+| Bảng xếp hạng | `src/modules/leaderboard.js` (giao diện), `functions/src/leaderboard-job.js` + `nightlyLeaderboard` trong `functions/index.js` | `match /shared/leaderboard` |
 | User chỉ mở Slide | `canOpenLibraryLink`, `USER_RESOURCES` trong `src/modules/library-resource-access.js` | không có |
 | Đếm thẻ User, báo khi bắt đầu, nút AI | `src/modules/study-room.js` (`startSession`, `startNotice`, `useTrial(…'ai'…)`, `GUEST_*_MESSAGE`) | không có |
-| Loại tài nguyên bị chặn, câu báo | `src/modules/library-resource-access.js` (`FULL_ACCESS_ROLES`, `canUseLibraryResource`, `resourceDeniedMessage`) | `shared/libraryPrivate`, `shared/libraryMember` (cần `isActive()`) |
+| Loại tài nguyên bị chặn, câu báo | `src/modules/library-resource-access.js` (`FULL_ACCESS_ROLES`, `canUseLibraryResource`, `resourceDeniedMessage`); Guest bị chặn mọi link: `guardGuest` trong `mountLibrary` (`library.js`) | `shared/libraryPrivate`, `shared/libraryMember` (cần `isActive()`) |
 | Ai soạn, học, đề xuất thẻ | `ANKI_EDITOR_ROLES`, `ANKI_STUDY_ROLES`, `canProposeAnki` trong `src/modules/anki-cards.js` | `canEditAnki()`, `canStudyAnki()`, `match /ankiCardProposals` |
-| Số câu Guest học thử, số thẻ Guest tra cứu | `PREVIEW_ITEMS` (10), `PREVIEW_SEARCH_CARDS` (300), `deckPreview` trong `anki-cards.js` | `match /ankiPreviews` (`size() <= 300`) |
+| Số câu Guest học thử, số thẻ Guest tra cứu | `PREVIEW_ITEMS` (20), `PREVIEW_SEARCH_CARDS` (300), `deckPreview` trong `anki-cards.js` | `match /ankiPreviews` (`size() <= 300`) |
 | Mod không xoá thẻ | (giao diện ẩn nút xoá) | `modDeckUpdate()`, `match /ankiDeckHistory`, `match /shared/ankiIndex` |
 | Tra cứu | `searchableEntries`, `loadSearchDecks` trong `src/modules/anki-store.js`; khoá Guest và trừ lượt User: `showPreview` trong `src/modules/search-palette.js` | đọc `ankiDecks` / `ankiPreviews` |
 | Lịch học cá nhân | `PERSONAL_TIMETABLE_ROLES` trong `src/modules/living-room.js` | `match /users/{uid}/{subcollection}` (chủ tài khoản) |
@@ -73,7 +89,7 @@ Hạn mức của User tính theo ngày (sang ngày mới tính lại) và chỉ
 | Vai đang xem (Guest hay thật) | `renderApp` trong `src/main.js` (`dataset.effectiveRole`) | không có |
 
 Lưu ý khi sửa:
-- Sửa Cloud Functions (tài khoản con) thì phải deploy thêm functions: `npm run deploy:production` KHÔNG deploy functions.
+- Sửa Cloud Functions (tài khoản con, bảng xếp hạng) thì phải deploy thêm functions: `npm run deploy:production` KHÔNG deploy functions.
 - Sửa luật thì chạy `tests/firestore-rules.behavior.mjs` trên trình giả lập trước khi deploy.
 - Sửa số giới hạn thì sửa luôn câu thông báo và chú thích trong luật để hai tầng khớp nhau.
 - Thao tác mới nào của Mod trên dữ liệu chung cũng nên theo cách "ẩn thay vì xoá, có lưu lịch sử".
