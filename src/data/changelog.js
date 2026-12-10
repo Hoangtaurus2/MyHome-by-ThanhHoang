@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.53',
     date: '2026-12-10',
     title: 'Bảng xếp hạng, hạn mức mới và chống gian lận học thẻ',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Phòng khách → Sự kiện: Bảng xếp hạng 3 hạng mục Tập trung (số thẻ học), Kỉ luật (số phút luyện tập), Bền bỉ (số lửa). Tính mỗi đêm cho ngày hôm trước, mỗi hạng mục 10 người (User và Member chung một bảng), hiện tên lót và tên. Công khai, Khách cũng xem được.',
@@ -19,7 +19,7 @@ export const CHANGELOG = [
         'Khách học thử 20 câu đầu mỗi bài (trước là 10). User xem được 50 kết quả Tra cứu mỗi ngày (trước là 10).',
         'Thư viện: Khách bấm vào bất kỳ tài nguyên, thư mục nào cũng báo "Chỉ dành cho Member".',
         'Phòng tập có đồng hồ giờ luyện tập hôm nay ở góc dưới trái, giống Phòng học (Khách, User ghi kèm giới hạn).',
-        'Toàn web: rê chuột vào nút, link, tab, ô chọn thì phóng nhẹ kiểu macOS.'
+        'Toàn web: rê chuột vào nút, link, tab, ô chọn thì phóng 8% kiểu macOS; thẻ có nội dung (thẻ học phần, bộ thẻ) đứng yên, chỉ chữ bên trong phóng to.'
       ]
     }
   },
