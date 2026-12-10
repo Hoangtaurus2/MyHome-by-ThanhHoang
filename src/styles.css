@@ -2017,7 +2017,7 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 @media (max-width: 760px) {
   .practice-room .practice-card { gap: 10px; padding: 16px; }
   .practice-anatomy { gap: 4px; padding-top: 4px; }
-  .practice-topic-head { grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; }
+  .practice-topic-head { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; } /* tên bài giữa thật (2 cột hai bên bằng nhau) */
   .practice-topic-head .practice-level { font-size: 26px; line-height: 1.1; }
   .practice-anatomy .practice-quiz { margin-top: 8px; }
   .practice-quiz-layout { gap: 10px; }
