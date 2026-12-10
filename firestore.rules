@@ -434,9 +434,9 @@ service cloud.firestore {
       allow write: if isAdmin() && request.resource.data.items is map && request.resource.data.items.size() <= 2000;
     }
     // Giờ Admin cập nhật sự kiện ĐRL xong: ai cũng đọc (để biết khi nào tải lại sheet); chỉ Admin ghi.
-    // Bảng xếp hạng (0.6.53): Cloud Function nightlyLeaderboard ghi mỗi đêm (quyền máy chủ); tài khoản đang hoạt động đọc, không ai ghi từ web.
+    // Bảng xếp hạng (0.6.53): Cloud Function nightlyLeaderboard ghi mỗi đêm (quyền máy chủ); công khai, Khách cũng xem (anh dặn 2026-12-10); không ai ghi từ web.
     match /shared/leaderboard {
-      allow read: if isActive();
+      allow read: if true;
       allow write: if false;
     }
     match /shared/drlScan {

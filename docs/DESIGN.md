@@ -65,6 +65,7 @@ Thêm loại mới thì thêm một dòng `--tone`/`--soft` theo đúng mẫu n�
 
 ## 6. Chuyển động
 - Hover: đổi màu và phóng nhẹ (`scale(1.06)`) hoặc nhích lên 1px, trong `.16s`.
+- **Zoom nhẹ kiểu macOS cho toàn web** (anh dặn 2026-12-10): mọi thứ bấm được (nút, link, tab, ô chọn, `role="button"`) khi rê chuột phóng `scale(1.03)` trong `.16s`. Quy tắc chung nằm trong `src/styles.css` (khối `:where(button, a[href], …)`), không cần viết lại cho thành phần mới. Thành phần có hiệu ứng riêng (1.06, nhích lên) vẫn giữ hiệu ứng riêng. Chỉ bật khi dùng chuột, tắt khi máy bật giảm chuyển động.
 - Trang mới hiện ra bằng hiệu ứng `page-in` (mờ → rõ, trượt 7px).
 - Luôn tắt chuyển động trong `@media (prefers-reduced-motion: reduce)`.
 - Viền focus bàn phím: `3px solid rgba(93,110,87,.28)`.

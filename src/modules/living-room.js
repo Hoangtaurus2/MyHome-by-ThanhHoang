@@ -504,7 +504,7 @@ export function mountLivingRoom(root, account = null) {
     if (member) try { localStorage.setItem(MODE_KEY, view.mode); } catch { /* chỉ là ghi nhớ lựa chọn */ }
     draw();
   }));
-  // Bảng xếp hạng: lần đầu mở tab Sự kiện mới đọc (1 lượt), Guest chỉ thấy lời nhắc đăng nhập.
+  // Bảng xếp hạng: lần đầu mở tab Sự kiện mới đọc (1 lượt). Công khai, Khách cũng xem (anh dặn 2026-12-10).
   const boardBox = root.querySelector('[data-leaderboard]');
   let boardAsked = false;
   const showLeaderboard = on => {
@@ -512,8 +512,6 @@ export function mountLivingRoom(root, account = null) {
     boardBox.hidden = !on;
     if (!on || boardAsked) return;
     boardAsked = true;
-    const signedIn = Boolean(account?.uid) && currentEffectiveRole() !== 'guest';
-    if (!signedIn) { boardBox.innerHTML = leaderboardHtml(null, { signedIn }); return; }
     boardBox.innerHTML = leaderboardHtml(null).replace(/<p class="leaderboard-empty">.*<\/p>/, '<p class="leaderboard-empty">Đang tải…</p>');
     loadLeaderboard().then(board => { if (boardBox.isConnected) boardBox.innerHTML = leaderboardHtml(board); }, () => { if (boardBox.isConnected) boardBox.innerHTML = leaderboardHtml(null, { error: true }); });
   };

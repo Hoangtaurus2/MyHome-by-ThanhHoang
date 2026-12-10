@@ -29,15 +29,15 @@ assert.deepEqual(board.focus[0], { name: 'N11', value: 11 });
 assert.equal(board.discipline.length, 0);
 assert.deepEqual(board.endurance[0], { name: 'N00', value: 12 });
 
-// Giao diện: 3 cột, ngày dd/mm, Guest thấy lời nhắc đăng nhập.
+// Giao diện: 3 cột, ngày dd/mm; công khai (Khách cũng xem).
 const html = leaderboardHtml(board);
 assert.match(html, /Ngày 10\/12/);
 assert.match(html, /Tập trung[\s\S]*Kỉ luật[\s\S]*Bền bỉ/);
-assert.match(leaderboardHtml(null, { signedIn: false }), /Đăng nhập để xem bảng xếp hạng/);
+assert.doesNotMatch(leaderboardHtml(board), /Đăng nhập/);
 const living = readFileSync(new URL('../src/modules/living-room.js', import.meta.url), 'utf8');
 assert.match(living, /showLeaderboard\(!showPersonal\)/);
 const functions = readFileSync(new URL('../functions/index.js', import.meta.url), 'utf8');
 assert.match(functions, /schedule: '5 0 \* \* \*', timeZone: 'Asia\/Ho_Chi_Minh'/);
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
-assert.match(rules, /match \/shared\/leaderboard \{\s*allow read: if isActive\(\);\s*allow write: if false;/);
+assert.match(rules, /match \/shared\/leaderboard \{\s*allow read: if true;\s*allow write: if false;/);
 console.log('PASS leaderboard');

@@ -383,11 +383,10 @@ try {
   await assertSucceeds(getDoc(strikes(auth('user-active'))));
   await assertSucceeds(deleteDoc(strikes(auth('admin-1'))));
   await assertSucceeds(setDoc(doc(auth('user-active'), 'users/user-active/ankiActivity/2026'), { days: { '2026-12-10': { cards: 2 } } }, { merge: true }));
-  // Bảng xếp hạng: tài khoản đang hoạt động đọc, Guest không đọc, không ai ghi từ web.
+  // Bảng xếp hạng: công khai, không ai ghi từ web.
   await seed('shared/leaderboard', { day: '2026-12-09', focus: [], discipline: [], endurance: [] });
   await assertSucceeds(getDoc(doc(auth('user-active'), 'shared/leaderboard')));
-  await assertFails(getDoc(doc(guest(), 'shared/leaderboard')));
-  await assertFails(getDoc(doc(auth('user-suspended'), 'shared/leaderboard')));
+  await assertSucceeds(getDoc(doc(guest(), 'shared/leaderboard')));
   await assertFails(setDoc(doc(auth('admin-1'), 'shared/leaderboard'), { day: 'x' }));
   console.log('PASS Firestore Rules behavior matrix');
 } finally {

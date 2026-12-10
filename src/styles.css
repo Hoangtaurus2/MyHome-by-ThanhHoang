@@ -113,6 +113,13 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .primary-btn:not(:disabled):hover, .primary-btn:not(:disabled):focus-visible { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(40, 38, 30, .18); }
 .preview-role:not(.is-current):hover { background: #fbf1ec; border-color: #e6bfae; }
 @media (prefers-reduced-motion: reduce) { .text-btn, .icon-btn, .primary-btn, .outline-btn, .anki-link-btn, .agenda-remove, .study-tree-toggle { transition: none; transform: none !important; } }
+/* Zoom nhẹ kiểu macOS cho mọi thứ bấm được trên toàn web (anh dặn 2026-12-10, DESIGN.md mục 6).
+   :where() không có độ ưu tiên: thành phần nào đã có hiệu ứng riêng (scale 1.06, nhích lên 1px, transform định vị) thì giữ nguyên.
+   Chỉ bật khi dùng chuột (máy cảm ứng không có hover). */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :where(button, a[href], [role="button"], [role="tab"], summary, select, label:has(> input[type="checkbox"]), label:has(> input[type="radio"])) { transition: transform .16s ease, color .16s ease, background-color .16s ease, border-color .16s ease, box-shadow .16s ease, opacity .16s ease; }
+  :where(button, a[href], [role="button"], [role="tab"], summary, select, label:has(> input[type="checkbox"]), label:has(> input[type="radio"])):not(:disabled, [aria-disabled="true"]):hover { transform: scale(1.03); }
+}
 
 .hero { min-height: clamp(430px, 57vw, 590px); border-radius: 28px; overflow: hidden; position: relative; display: flex; align-items: flex-end; background-image: var(--hero-image); background-size: cover; background-position: center 45%; box-shadow: var(--shadow); }
 .hero-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(15,16,13,.69) 0%, rgba(15,16,13,.32) 52%, rgba(15,16,13,.08) 100%), linear-gradient(0deg, rgba(10,10,8,.35), transparent 55%); }
@@ -2174,3 +2181,5 @@ body.practice-zoomed .app-header { display: none; }
 .guard-locked-card p { margin: 0; color: var(--muted); line-height: 1.6; }
 .guard-notice.is-severe h2 { color: #a2453d; }
 .guard-notice p { line-height: 1.6; }
+/* Đồng hồ giờ luyện tập ở góc dưới trái khung Phòng tập (giống .study-clock của Phòng học) */
+.practice-time-clock { justify-self: start; }

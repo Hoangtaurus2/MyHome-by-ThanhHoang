@@ -13,9 +13,8 @@ export const BOARD_CATEGORIES = [
 const dayText = day => (typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) ? `${day.slice(8, 10)}/${day.slice(5, 7)}` : '');
 const initial = name => escapeHtml(String(name || '?').trim().split(/\s+/).pop()?.[0]?.toUpperCase() || '?');
 
-export function leaderboardHtml(board, { signedIn = true, error = false } = {}) {
+export function leaderboardHtml(board, { error = false } = {}) {
   const head = `<header class="panel-header"><div><span class="panel-kicker">Bảng xếp hạng</span><h3>${board?.day ? `Ngày ${dayText(board.day)}` : 'Hôm qua'}</h3></div></header>`;
-  if (!signedIn) return `${head}<p class="leaderboard-empty">Đăng nhập để xem bảng xếp hạng.</p>`;
   if (error) return `${head}<p class="leaderboard-empty">Chưa tải được bảng xếp hạng.</p>`;
   if (!board) return `${head}<p class="leaderboard-empty">Bảng xếp hạng có từ ngày mai, tính mỗi đêm cho ngày hôm trước.</p>`;
   const column = ({ key, title, unit, hint }) => {

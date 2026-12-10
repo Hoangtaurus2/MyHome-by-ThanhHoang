@@ -7,7 +7,8 @@ import { mountTopicQuiz } from './practice-quiz.js';
 import { topicChapters, topicImages } from './practice-packs.js';
 import { loadPracticeIndex } from './practice-store.js';
 import { currentEffectiveRole } from './role-preview.js';
-import { createPracticeClock, savePracticeTime } from './practice-time.js';
+import { createPracticeClock, practiceLimit, savePracticeTime } from './practice-time.js';
+import { clockText } from './study-time.js';
 import { fireDayEntry, paintFire } from './study-fire.js';
 
 // 5 mục (anh dặn 2026-12-04): Tổng hợp (ra lẫn 4 phép, luôn mở mục này trước) và từng phép riêng.
@@ -87,6 +88,8 @@ export function renderPracticeRoom() {
         <button type="button" class="icon-btn practice-stop" data-practice-stop aria-label="Tạm dừng" title="Tạm dừng (Esc)" hidden>${icon('pauseLine', 18)}</button>
       </div>
       </div>
+      <!-- Đồng hồ giờ luyện tập hôm nay ở góc dưới trái, giống Phòng học (anh dặn 2026-12-10). -->
+      <span class="study-clock practice-time-clock" data-practice-time role="timer" aria-live="off" title="Thời gian luyện tập hôm nay" hidden></span>
     </div>
   </section>`;
 }
@@ -114,7 +117,19 @@ export function mountPracticeRoom(root, account) {
   const role = currentEffectiveRole();
   const uid = role !== 'guest' ? account?.uid || '' : '';
   let ticks = 0;
+  const timeBox = root.querySelector('[data-practice-time]');
+  // Đồng hồ: tổng giờ luyện tập hôm nay (mọi máy); đang không đếm thì mờ kèm dấu ‖. Có giới hạn thì ghi kèm "/ 30:00".
+  const paintTime = () => {
+    if (!timeBox) return;
+    const used = clock.used();
+    const limit = clock.limited ? ` / ${clockText(practiceLimit(role) * 1000)}` : '';
+    timeBox.hidden = false;
+    timeBox.classList.toggle('is-paused', !clock.running());
+    timeBox.textContent = `${clock.running() ? '' : '‖ '}${clockText(used * 1000)}${limit}`;
+  };
   const clock = createPracticeClock({ uid, role, save: uid ? (dev, days) => savePracticeTime(uid, dev, days) : null, savedEntry: day => fireDayEntry(day, uid), onTick: () => { if (++ticks % 30 === 0) paintFire(); } });
+  const timePainter = setInterval(paintTime, 1000);
+  paintTime();
   const showLimit = message => { els.feedback.textContent = message; els.feedback.className = 'practice-feedback is-wrong'; };
   const onLimit = message => { stop(); showLimit(message); };
 
@@ -297,5 +312,5 @@ export function mountPracticeRoom(root, account) {
   // Esc: tạm dừng / chơi tiếp.
   const onKey = event => { if (event.key === 'Escape' && running) (paused ? resumeGame() : pauseGame()); };
   document.addEventListener('keydown', onKey);
-  return () => { stop(); quiz.show(''); setZoom(false); document.removeEventListener('visibilitychange', onHidden); document.removeEventListener('keydown', onKey); };
+  return () => { clearInterval(timePainter); stop(); quiz.show(''); setZoom(false); document.removeEventListener('visibilitychange', onHidden); document.removeEventListener('keydown', onKey); };
 }

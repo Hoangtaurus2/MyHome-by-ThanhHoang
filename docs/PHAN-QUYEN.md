@@ -44,7 +44,7 @@ Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. C
 | Tra cứu: bấm vào xem thẻ | ✓ | ✓ | ✓ | 50 kết quả/ngày (xem lại không tính) | ✗ (báo hạn chế) |
 | Nút hỏi AI trong Phòng học | ✓ | ✓ | ✓ | 10 lần/ngày (cùng thẻ + cùng AI không tính lại) | thấy nút, bấm thì báo hạn chế |
 | Lịch chung (Sự kiện) | xem, thêm, xoá | xem | xem | xem | xem |
-| Bảng xếp hạng (Phòng khách → Sự kiện) | xem | xem | xem, có tên trên bảng | xem, có tên trên bảng | ✗ (nhắc đăng nhập) |
+| Bảng xếp hạng (Phòng khách → Sự kiện) | xem | xem | xem, có tên trên bảng | xem, có tên trên bảng | xem (công khai) |
 | Phòng tập (Tính nhẩm, Giải phẫu…) | không giới hạn | không giới hạn | không giới hạn | 30 phút/ngày | 10 phút/ngày |
 | Phòng tập: soạn, sửa, ẩn câu hỏi | ✓ (xoá được) | ✓ (không xoá) | ✗ | ✗ | ✗ |
 | Thi đấu: mở phòng (hiện QR) | ✓ | ✓ | ✓ | ✓ | ✗ (phải đăng nhập) |
