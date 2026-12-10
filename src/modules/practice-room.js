@@ -33,7 +33,7 @@ const LABELS = { ...MODES, ...TOPICS };
 const isTopic = mode => mode in TOPICS;
 const modeButton = (mode, current, content) => `<button type="button" data-practice-mode="${mode}" class="${mode === current ? 'is-current' : ''}" aria-pressed="${mode === current}" aria-label="${LABELS[mode]}" title="${LABELS[mode]}">${content}</button>`;
 // Cạnh mỗi khối là thông tin (anh dặn 2026-12-10): Tính nhẩm = vô cực (đề sinh không hết); các mục câu hỏi = số hình, số câu (đọc ở mục lục gói).
-const modeInfo = top => `<div class="practice-mode-info" data-practice-info="${top}">${top === 'all' ? `<span class="practice-mode-infinity" title="Đề không giới hạn">${icon('infinity', 30)}</span>` : ''}</div>`;
+const modeInfo = top => `<div class="practice-mode-info" data-practice-info="${top}">${top === 'all' ? `<span class="practice-mode-infinity" title="Đề không giới hạn">${icon('infinity', 24)}</span>` : ''}</div>`;
 const modeTabs = current => `<div class="practice-mode-row"><div class="practice-modes" role="group" aria-label="Tính nhẩm">${modeButton('all', current, MODES.all)}<div class="practice-mode-ops">${Object.entries(OP_ICONS).map(([mode, name]) => modeButton(mode, current, icon(name, 18))).join('')}</div></div>${modeInfo('all')}</div>
         ${TOPIC_GROUPS.map(([top, subs]) => `<div class="practice-mode-row"><div class="practice-modes" role="group" aria-label="${TOPICS[top]}">${modeButton(top, current, TOPICS[top])}<div class="practice-mode-ops">${Object.entries(subs).map(([mode, name]) => modeButton(mode, current, icon(name, 19))).join('')}</div></div>${modeInfo(top)}</div>`).join('')}`;
 
