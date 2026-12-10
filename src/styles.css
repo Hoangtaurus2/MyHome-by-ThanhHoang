@@ -1874,7 +1874,7 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-chapter input { flex: none; margin: 0; accent-color: var(--terracotta); }
 .practice-chapter span { flex: 1; min-width: 0; }
 .practice-chapter small { color: var(--muted); font-size: 12px; }
-.practice-chapter.is-all { grid-column: 1 / -1; justify-self: center; font-weight: 600; }
+.practice-chapter.is-all { font-weight: 600; }
 .practice-repick { justify-self: center; }
 .practice-input { -moz-appearance: textfield; appearance: textfield; }
 .practice-input::-webkit-outer-spin-button, .practice-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -2116,4 +2116,13 @@ body.practice-zoomed .app-header { display: none; }
 @media (max-width: 640px) {
   .battle-lobby { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .battle-qr svg { width: 200px; height: 200px; }
+}
+
+/* Chế độ / Tác giả: nhãn và các nút cùng một hàng ngang (anh dặn 2026-12-10) */
+.practice-pick-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; }
+.practice-pick-row .practice-pick-label { margin: 0; }
+@media (max-width: 480px) {
+  .practice-pick-row { flex-wrap: nowrap; gap: 8px; }
+  .practice-pick-row .practice-decks { flex-wrap: nowrap; gap: 6px; }
+  .practice-pick-row .practice-deck { padding: 5px 11px; font-size: 13px; white-space: nowrap; }
 }
