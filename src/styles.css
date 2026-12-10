@@ -118,7 +118,7 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
    Chỉ bật khi dùng chuột (máy cảm ứng không có hover). */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   :where(button, a[href], [role="button"], [role="tab"], summary, select, label:has(> input[type="checkbox"]), label:has(> input[type="radio"])) { transition: transform .16s ease, color .16s ease, background-color .16s ease, border-color .16s ease, box-shadow .16s ease, opacity .16s ease; }
-  :where(button, a[href], [role="button"], [role="tab"], summary, select, label:has(> input[type="checkbox"]), label:has(> input[type="radio"])):not(:disabled, [aria-disabled="true"]):hover { transform: scale(1.03); }
+  :where(button, a[href], [role="button"], [role="tab"], summary, select, label:has(> input[type="checkbox"]), label:has(> input[type="radio"])):not(:disabled, [aria-disabled="true"]):hover { transform: scale(1.06); }
 }
 
 .hero { min-height: clamp(430px, 57vw, 590px); border-radius: 28px; overflow: hidden; position: relative; display: flex; align-items: flex-end; background-image: var(--hero-image); background-size: cover; background-position: center 45%; box-shadow: var(--shadow); }

@@ -36,7 +36,7 @@ console.log('PASS typography scale');
 {
   const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
   assert.match(styles, /@media \(hover: hover\) and \(pointer: fine\) and \(prefers-reduced-motion: no-preference\) \{\s*:where\(button, a\[href\]/);
-  assert.match(styles, /:not\(:disabled, \[aria-disabled="true"\]\):hover \{ transform: scale\(1\.03\); \}/);
+  assert.match(styles, /:not\(:disabled, \[aria-disabled="true"\]\):hover \{ transform: scale\(1\.06\); \}/);
   const design = readFileSync(new URL('../docs/DESIGN.md', import.meta.url), 'utf8');
   assert.match(design, /Zoom nhẹ kiểu macOS cho toàn web/);
   console.log('PASS global hover zoom');
