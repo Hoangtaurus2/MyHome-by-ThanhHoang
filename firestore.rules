@@ -535,7 +535,7 @@ service cloud.firestore {
       allow write: if isAdmin() || isMod();
     }
 
-    // Câu hỏi Phòng tập (Giải phẫu, Sinh lý…): ai cũng đọc và học được; Admin và Mod tạo, sửa, xoá (Mod từ 0.6.52). Ảnh ở ankiImages.
+    // Câu hỏi Phòng tập (Giải phẫu, Sinh lý…): ai cũng đọc và học được; Admin và Mod thêm, sửa, ẩn (Mod từ 0.6.52); chỉ Admin xoá. Ảnh ở ankiImages.
     match /practiceQuestions/{questionId} {
       allow read: if true;
       allow create, update: if (isAdmin() || isMod())
@@ -544,7 +544,7 @@ service cloud.firestore {
         && (!('title' in request.resource.data) || (request.resource.data.title is string && request.resource.data.title.size() <= 120))
         && request.resource.data.topic is string && request.resource.data.topic.size() <= 40
         && request.resource.data.card is map;
-      allow delete: if isAdmin() || isMod();
+      allow delete: if isAdmin();
     }
 
     // Thi đấu Phòng tập (0.6.52, src/modules/battle-rules.js): phòng ai có mã cũng đọc được (người chơi quét QR, không cần đăng nhập);

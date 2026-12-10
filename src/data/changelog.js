@@ -16,7 +16,7 @@ export const CHANGELOG = [
       improved: [
         'Chế độ Luyện tập: mỗi câu đếm ngược 15 giây (trước là 10 giây).',
         'Màn chọn: nhãn sát lề trái, chương xếp một cột, mỗi chương và ô Tất cả (nằm cuối danh sách) ghi số hình và số câu, ví dụ 72 hình, 254 câu hỏi.',
-        'Tên bài (Giải phẫu…) nằm giữa; nút cài đặt to hơn, ẩn tới khi rê chuột. Mod cũng soạn, sửa, ẩn, xoá câu Phòng tập được như Admin; tài khoản khác không có nút.'
+        'Tên bài (Giải phẫu…) nằm giữa; nút cài đặt to hơn, ẩn tới khi rê chuột. Mod cũng thêm, sửa, ẩn câu Phòng tập được (chỉ Admin xoá); tài khoản khác không có nút.'
       ]
     }
   },

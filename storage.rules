@@ -2,9 +2,14 @@ rules_version = '2';
 
 // Kho ảnh Firebase Storage (0.6.51). Hiện chỉ có ảnh Phòng tập: practice/<mã ảnh>.
 // Ai cũng xem được, giống câu hỏi và ảnh Phòng tập trên Firestore trước đây (practiceQuestions, ankiImages đều đọc công khai).
-// Chỉ Admin và Mod (hồ sơ users/{uid} đang hoạt động; Mod từ 0.6.52) được tải lên / xoá; ảnh ≤ 1 MB.
+// Admin và Mod (hồ sơ users/{uid} đang hoạt động; Mod từ 0.6.52) được tải lên, chỉ Admin xoá; ảnh ≤ 1 MB.
 service firebase.storage {
   match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.status == 'active'
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
     function isEditor() {
       return request.auth != null
         && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.status == 'active'
@@ -17,7 +22,7 @@ service firebase.storage {
         && imageId.matches('img_[A-Za-z0-9]+')
         && request.resource.size < 1024 * 1024
         && request.resource.contentType.matches('image/(webp|jpeg|png)');
-      allow delete: if isEditor();
+      allow delete: if isAdmin();
     }
 
     match /{path=**} {

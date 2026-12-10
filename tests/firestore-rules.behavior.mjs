@@ -241,7 +241,7 @@ try {
   await assertSucceeds(getDoc(doc(guest(), 'practiceQuestions/pq_1')));
   await assertSucceeds(getDocs(query(collection(auth('user-active'), 'practiceQuestions'), where('topic', 'in', ['anatomy', 'bone']))));
   await assertFails(deleteDoc(doc(auth('member-1'), 'practiceQuestions/pq_1')));
-  await assertSucceeds(deleteDoc(doc(auth('mod-1'), 'practiceQuestions/pq_mod')));
+  await assertFails(deleteDoc(doc(auth('mod-1'), 'practiceQuestions/pq_mod'))); // Mod không xoá
   await assertSucceeds(deleteDoc(doc(adminDb, 'practiceQuestions/pq_1')));
   await assertFails(setDoc(doc(auth('member-1'), 'ankiDecks/member-write'), deck()));
   await assertSucceeds(setDoc(doc(auth('mod-1'), 'ankiDecks/mod-write'), deck('draft')));
