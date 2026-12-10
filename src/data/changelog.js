@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.52',
     date: '2026-12-10',
     title: 'Phòng tập: chọn chế độ Bắt đầu, Luyện tập, Thi đấu',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Phòng tập Giải phẫu: chọn lần lượt Chế độ → Tác giả (Netter, Gray\'s) → Bộ thẻ (chương) → Bắt đầu.',
