@@ -41,3 +41,13 @@ console.log('PASS typography scale');
   assert.match(design, /Hover = zoom 8% kiểu macOS cho toàn web/);
   console.log('PASS global hover zoom');
 }
+
+// Thẻ có nội dung: thẻ đứng yên, nội dung phóng tại chỗ (anh dặn 2026-12-10).
+{
+  const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  assert.match(styles, /\.semester-course-link:hover \{[^}]*transform: none;/);
+  assert.match(styles, /\.semester-course-link:hover > strong,[^{]*\{ transform: scale\(1\.08\); \}/);
+  assert.doesNotMatch(styles, /\.study-deck-row:hover \{ transform: scale/);
+  assert.match(styles, /\.study-deck-row:hover \.study-deck-name \{ transform: scale\(1\.08\); \}/);
+  console.log('PASS cards stay still, content zooms');
+}
