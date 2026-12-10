@@ -26,7 +26,7 @@ console.log('PASS typography scale');
 // Nút bấm có hiệu ứng khi rê chuột (đổi màu + phóng to nhẹ).
 {
   const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
-  assert.match(styles, /\.text-btn:not\(:disabled\):hover[^{]*\{[^}]*background: #f6e3da; transform: scale\(1\.06\);/);
+  assert.match(styles, /\.text-btn:not\(:disabled\):hover[^{]*\{[^}]*background: #f6e3da; transform: scale\(1\.08\);/);
   assert.match(styles, /\.icon-btn:not\(:disabled\):hover/);
   assert.match(styles, /\.outline-btn:not\(:disabled\):hover/);
   console.log('PASS buttons have hover feedback');
@@ -36,8 +36,8 @@ console.log('PASS typography scale');
 {
   const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
   assert.match(styles, /@media \(hover: hover\) and \(pointer: fine\) and \(prefers-reduced-motion: no-preference\) \{\s*:where\(button, a\[href\]/);
-  assert.match(styles, /:not\(:disabled, \[aria-disabled="true"\]\):hover \{ transform: scale\(1\.06\); \}/);
+  assert.match(styles, /:not\(:disabled, \[aria-disabled="true"\]\):hover \{ transform: scale\(1\.08\); \}/);
   const design = readFileSync(new URL('../docs/DESIGN.md', import.meta.url), 'utf8');
-  assert.match(design, /Zoom nhẹ kiểu macOS cho toàn web/);
+  assert.match(design, /Hover = zoom 8% kiểu macOS cho toàn web/);
   console.log('PASS global hover zoom');
 }

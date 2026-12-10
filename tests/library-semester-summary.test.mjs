@@ -64,7 +64,7 @@ assert.match(css, /@media \(max-width: 600px\)[\s\S]*?\.lecturer-drive-row \{[^}
 assert.match(librarySource, /navigator\.clipboard\.writeText/);
 assert.match(librarySource, /Đã copy/);
 assert.match(css, /\.lecturer-copy-field\s*\{[^}]*cursor:\s*default;/s);
-assert.match(css, /\.lecturer-copy-field:hover[^}]*transform:\s*scale\(1\.04\)/s);
+assert.match(css, /\.lecturer-copy-field:hover[^}]*transform:\s*scale\(1\.08\)/s);
 assert.doesNotMatch(css, /\.lecturer-drive-actions\s*\{[^}]*border-left:\s*1px/s);
 assert.match(css, /\.lecturer-copy-toast\s*\{[^}]*position:\s*fixed;/s);
 assert.match(librarySource, /toast\.style\.left\s*=\s*`\$\{event\.clientX\}px`/);
