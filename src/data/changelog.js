@@ -3,6 +3,21 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.52',
+    date: '2026-12-10',
+    title: 'Phòng tập: chọn chế độ Bắt đầu, Luyện tập, Thi đấu',
+    status: 'local',
+    changes: {
+      added: [
+        'Phòng tập Giải phẫu: chọn lần lượt Chế độ → Tác giả (Netter, Gray\'s) → Bộ thẻ (chương) → Bắt đầu.',
+        'Chế độ Bắt đầu: không đếm giờ; chọn đúng thì qua câu mới, chọn sai thì hiện đỏ và bấm lại đến khi đúng.'
+      ],
+      improved: [
+        'Chế độ Luyện tập: mỗi câu đếm ngược 15 giây (trước là 10 giây).'
+      ]
+    }
+  },
+  {
     version: '0.6.51',
     date: '2026-12-09',
     title: 'Phòng tập: tải nhanh, tốn ít lượt đọc Firebase',
