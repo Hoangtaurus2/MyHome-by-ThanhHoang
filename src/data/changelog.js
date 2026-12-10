@@ -10,7 +10,8 @@ export const CHANGELOG = [
     changes: {
       added: [
         'Phòng tập Giải phẫu: chọn lần lượt Chế độ → Tác giả (Netter, Gray\'s) → Bộ thẻ (chương) → Bắt đầu.',
-        'Chế độ Bắt đầu: không đếm giờ; chọn đúng thì qua câu mới, chọn sai thì hiện đỏ và bấm lại đến khi đúng.'
+        'Chế độ Bắt đầu: không đếm giờ; chọn đúng thì qua câu mới, chọn sai thì hiện đỏ và bấm lại đến khi đúng.',
+        'Chế độ Thi đấu: người mở phòng (đăng nhập) hiện mã QR, ai quét cũng vào chơi được chỉ cần khai tên. Mỗi trận 20 câu, mỗi câu 10 giây; chọn đúng được số giây còn lại, chọn sai 0 điểm; mọi người chọn xong thì qua câu mới. Máy người mở phòng chỉ hiện câu hỏi và bảng điểm.'
       ],
       improved: [
         'Chế độ Luyện tập: mỗi câu đếm ngược 15 giây (trước là 10 giây).'

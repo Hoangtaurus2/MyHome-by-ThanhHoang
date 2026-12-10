@@ -2091,3 +2091,29 @@ body.practice-zoomed .app-header { display: none; }
 
 /* Phòng tập: nhãn nhỏ trên các hàng Chế độ / Tác giả / Bộ thẻ (0.6.52) */
 .practice-pick-label { margin: 4px 0 -4px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+
+/* Phòng tập · Thi đấu (0.6.52): phòng chờ có QR, bảng điểm, trang người chơi */
+.battle-lobby { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: center; }
+.battle-qr svg { display: block; width: 240px; height: 240px; border-radius: 12px; background: var(--white); }
+.battle-lobby-info { display: grid; gap: 8px; }
+.battle-code { margin: 0; font-family: var(--serif); font-size: 44px; font-weight: 700; letter-spacing: .12em; }
+.battle-link { margin: 0; color: var(--muted); font-size: 13px; word-break: break-all; }
+.battle-names { display: flex; flex-wrap: wrap; gap: 6px; }
+.battle-names span { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); font-size: 14px; }
+.battle-answered { text-align: center; }
+.battle-board { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; counter-reset: rank; }
+.battle-board li { display: flex; gap: 10px; align-items: center; padding: 9px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); counter-increment: rank; }
+.battle-board li::before { content: counter(rank); min-width: 1.5ch; color: var(--muted); font-weight: 700; }
+.battle-board li span { flex: 1; }
+.battle-board li.is-me { border-color: var(--terracotta); background: var(--paper-2); }
+.practice-choice.is-picked { border-color: var(--terracotta); background: var(--paper-2); }
+.battle-join { max-width: 760px; margin: 0 auto; padding: 18px 14px; }
+.battle-join-head { display: flex; align-items: center; justify-content: space-between; }
+.battle-join-head h1 { margin: 0; font-family: var(--serif); font-size: 30px; }
+.battle-name { display: grid; gap: 12px; }
+.battle-name label { display: grid; gap: 6px; font-weight: 600; }
+.battle-name input { padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; font: inherit; }
+@media (max-width: 640px) {
+  .battle-lobby { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .battle-qr svg { width: 200px; height: 200px; }
+}

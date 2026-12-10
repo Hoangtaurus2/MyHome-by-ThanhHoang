@@ -547,6 +547,43 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Thi đấu Phòng tập (0.6.52, src/modules/battle-rules.js): phòng ai có mã cũng đọc được (người chơi quét QR, không cần đăng nhập);
+    // chỉ tài khoản đăng nhập mở phòng, chỉ chủ phòng điều khiển. Người chơi khai tên lúc phòng đang chờ,
+    // mỗi câu chỉ thêm đúng một lựa chọn cho câu đang hỏi, giờ bấm do máy chủ ghi, trễ quá 12 giây thì không nhận.
+    match /battles/{code} {
+      function validRoom(data) {
+        return data.keys().hasOnly(['hostUid', 'status', 'topic', 'label', 'questions', 'current', 'startedAt', 'board', 'createdAt'])
+          && data.hostUid == request.auth.uid
+          && data.status in ['lobby', 'question', 'reveal', 'done']
+          && data.questions is list && data.questions.size() <= 30
+          && data.current is int
+          && data.board is list && data.board.size() <= 200;
+      }
+      allow read: if true;
+      allow create: if signedIn() && code.matches('[A-Z0-9]{6}') && validRoom(request.resource.data) && request.resource.data.status == 'lobby';
+      allow update: if signedIn() && resource.data.hostUid == request.auth.uid && validRoom(request.resource.data)
+        && request.resource.data.questions == resource.data.questions;
+      allow delete: if signedIn() && resource.data.hostUid == request.auth.uid;
+
+      match /players/{pid} {
+        function room() { return get(/databases/$(database)/documents/battles/$(code)).data; }
+        allow read: if signedIn() && room().hostUid == request.auth.uid;
+        allow create: if pid.matches('[A-Za-z0-9]{20}') && room().status == 'lobby'
+          && request.resource.data.keys().hasOnly(['name', 'joinedAt', 'answers'])
+          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 30
+          && request.resource.data.joinedAt == request.time
+          && request.resource.data.answers == {};
+        allow update: if room().status == 'question'
+          && request.time < room().startedAt + duration.value(12, 's')
+          && request.resource.data.diff(resource.data).affectedKeys() == ['answers'].toSet()
+          && request.resource.data.answers.diff(resource.data.answers).affectedKeys() == [string(room().current)].toSet()
+          && request.resource.data.answers.diff(resource.data.answers).addedKeys() == [string(room().current)].toSet()
+          && request.resource.data.answers[string(room().current)].keys().hasOnly(['choice', 'at'])
+          && request.resource.data.answers[string(room().current)].choice is int
+          && request.resource.data.answers[string(room().current)].at == request.time;
+      }
+    }
+
     match /{document=**} { allow read, write: if false; }
   }
 }

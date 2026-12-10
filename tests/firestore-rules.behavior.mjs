@@ -333,6 +333,31 @@ try {
   await assertFails(setDoc(doc(auth('admin-1'), 'cardAids/c__l__s__card9'), { ...aid(), guide: '' }));
   await assertFails(setDoc(doc(auth('admin-1'), 'cardAids/c__l__s__card9'), { ...aid(), extra: 1 }));
   await assertFails(deleteDoc(doc(auth('admin-1'), 'cardAids/c__l__s__card9')));
+  // Thi đấu Phòng tập (0.6.52): ai cũng đọc phòng; người chơi không đăng nhập khai tên lúc chờ, chỉ thêm lựa chọn cho câu đang hỏi.
+  const room = (uid, extra = {}) => ({ hostUid: uid, status: 'lobby', topic: 'anatomy', label: 'Netter', questions: [{ question: 'Q', choices: ['a', 'b'], correct: 1, image: '', title: '' }], current: -1, startedAt: null, board: [], createdAt: serverTimestamp(), ...extra });
+  await assertSucceeds(setDoc(doc(auth('user-active'), 'battles/ABC234'), room('user-active')));
+  await assertFails(setDoc(doc(guest(), 'battles/ABC235'), room('x')));
+  await assertFails(setDoc(doc(auth('member-1'), 'battles/ABC236'), room('someone-else')));
+  await assertFails(setDoc(doc(auth('member-1'), 'battles/abc'), room('member-1')));
+  await assertSucceeds(getDoc(doc(guest(), 'battles/ABC234')));
+  const pid = 'Pq7x2AbCdEfGhIjKlMnO';
+  const player = db => doc(db, `battles/ABC234/players/${pid}`);
+  await assertSucceeds(setDoc(player(guest()), { name: 'An', joinedAt: serverTimestamp(), answers: {} }));
+  await assertFails(setDoc(doc(guest(), 'battles/ABC234/players/short'), { name: 'An', joinedAt: serverTimestamp(), answers: {} }));
+  await assertFails(setDoc(doc(guest(), 'battles/ABC234/players/Zq7x2AbCdEfGhIjKlMnO'), { name: '', joinedAt: serverTimestamp(), answers: {} }));
+  await assertFails(getDoc(player(guest())));
+  await assertSucceeds(getDoc(player(auth('user-active'))));
+  await assertFails(getDoc(player(auth('member-1'))));
+  await assertFails(updateDoc(player(guest()), { 'answers.0': { choice: 1, at: serverTimestamp() } })); // chưa bắt đầu
+  await assertFails(updateDoc(doc(auth('member-1'), 'battles/ABC234'), { status: 'question' }));
+  await assertSucceeds(updateDoc(doc(auth('user-active'), 'battles/ABC234'), { status: 'question', current: 0, startedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(auth('user-active'), 'battles/ABC234'), { questions: [] }));
+  await assertFails(setDoc(doc(guest(), 'battles/ABC234/players/Zq7x2AbCdEfGhIjKlMnO'), { name: 'Muộn', joinedAt: serverTimestamp(), answers: {} }));
+  await assertFails(updateDoc(player(guest()), { 'answers.1': { choice: 1, at: serverTimestamp() } }));
+  await assertFails(updateDoc(player(guest()), { 'answers.0': { choice: 1, at: new Date() } }));
+  await assertFails(updateDoc(player(guest()), { name: 'Đổi', 'answers.0': { choice: 1, at: serverTimestamp() } }));
+  await assertSucceeds(updateDoc(player(guest()), { 'answers.0': { choice: 1, at: serverTimestamp() } }));
+  await assertFails(updateDoc(player(guest()), { 'answers.0': { choice: 0, at: serverTimestamp() } })); // không đổi được lựa chọn
   console.log('PASS Firestore Rules behavior matrix');
 } finally {
   await env.cleanup();

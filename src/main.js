@@ -115,6 +115,14 @@ const whenIdle = callback => (self.requestIdleCallback ? requestIdleCallback(cal
 
 function renderApp() {
   activeRouteCleanup?.(); activeRouteCleanup = null;
+  // Thi đấu Phòng tập: người quét QR vào thẳng trang chơi, không cần đăng nhập (practice-battle.js).
+  const battleRoom = location.hash.match(/^#battle\/([A-Z0-9]{6})$/)?.[1];
+  if (battleRoom) {
+    document.body.classList.remove('auth-view');
+    window.onhashchange = renderApp;
+    import('./modules/practice-battle.js').then(({ mountBattleJoin }) => mountBattleJoin(app, battleRoom));
+    return;
+  }
   const guestVisit = !account && sessionStorage.getItem(GUEST_VISIT_STORAGE_KEY) === 'true';
   document.body.classList.toggle('auth-view', !account && !guestVisit);
   if (!account && !guestVisit) {
