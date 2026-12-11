@@ -12,6 +12,8 @@ const esc = value => String(value ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;'
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 let settings = { ...DEFAULTS };
 let clubs = [];
+let skip = new Set(); // STT các CLB anh bỏ tick (không quét)
+const picked = () => clubs.filter(club => !skip.has(club.stt));
 let running = false; let stopAsked = false; let lastScan = null;
 
 $('[data-sheet]').href = SHEET_URL;
@@ -37,8 +39,9 @@ function paint() {
   const speed = speedOf(settings);
   for (const chip of document.querySelectorAll('[data-speed-key]')) chip.classList.toggle('on', chip.dataset.speedKey === speed);
   $('[data-speed-custom]').hidden = Boolean(speed);
-  const total = estimateSeconds(settings, clubs.length || 37);
-  $('[data-estimate]').textContent = `Thời gian ước tính: khoảng ${clock(total)} cho ${clubs.length || 37} CLB (${settings.count} bài mỗi CLB).`;
+  const count = clubs.length ? picked().length : 37;
+  const total = estimateSeconds(settings, count);
+  $('[data-estimate]').textContent = `Thời gian ước tính: khoảng ${clock(total)} cho ${count} CLB (${settings.count} bài mỗi CLB).`;
 }
 $('[data-count]').addEventListener('click', event => {
   const chip = event.target.closest('[data-n]'); if (!chip) return;
@@ -71,16 +74,18 @@ async function loadClubs() {
   try {
     const response = await fetch(CLUB_CSV, { cache: 'no-store' });
     clubs = clubsFrom(parseCsv(await response.text()));
+    const { drlSkip } = await chrome.storage.local.get('drlSkip');
+    skip = new Set((drlSkip || []).filter(stt => clubs.some(club => club.stt === stt)));
   } catch { clubs = []; }
   $('[data-club-count]').textContent = clubs.length ? `· ${clubs.length} trang` : '';
   $('[data-clubs]').innerHTML = clubs.length
-    ? clubs.map((club, index) => `<tr data-club="${index}"><td>${esc(club.stt)}</td><td><a href="${esc(club.url)}" target="_blank" rel="noopener">${esc(club.name)}</a></td><td class="muted">Chờ</td></tr>`).join('')
-    : '<tr><td colspan="3" class="st-bad">Chưa đọc được trang "Danh sách CLB" của sheet ĐRL.</td></tr>';
+    ? clubs.map((club, index) => `<tr data-club="${index}"${skip.has(club.stt) ? ' class="skip"' : ''}><td>${esc(club.stt)}</td><td><a href="${esc(club.url)}" target="_blank" rel="noopener">${esc(club.name)}</a></td><td class="pick"><input type="checkbox" data-pick="${esc(club.stt)}"${skip.has(club.stt) ? '' : ' checked'} aria-label="Quét ${esc(club.name)}"></td><td class="muted">Chờ</td></tr>`).join('')
+    : '<tr><td colspan="4" class="st-bad">Chưa đọc được trang "Danh sách CLB" của sheet ĐRL.</td></tr>';
   paint();
   // Kết quả lần quét trước (nếu có): hiện lại trạng thái từng CLB.
   const { drlScan } = await chrome.storage.local.get('drlScan');
   if (drlScan?.clubs?.length) { lastScan = drlScan; drlScan.clubs.forEach(item => { const index = clubs.findIndex(club => club.stt === item.stt); if (index >= 0) setStatus(index, clubStatus(item)); }); report(drlScan); }
-  buttons();
+  pickChanged();
 }
 
 // ---- Quét ----
@@ -119,8 +124,9 @@ async function scanOne(url) {
 function progress(text, warn = false) { const box = $('[data-progress]'); box.textContent = text; box.classList.toggle('warn', warn); }
 const clubStatus = item => item.status === 'error' ? `<span class="st-bad">Lỗi: ${esc(item.error).slice(0, 60)}</span>` : `<span class="st-ok">${item.posts.length} bài${item.posts.some(post => post.hasKey) ? ` · ${item.posts.filter(post => post.hasKey).length} có key ĐRL` : ''}</span>`;
 function buttons() {
-  $('[data-start]').disabled = running || !clubs.length;
-  $('[data-retry]').disabled = running || !lastScan || !retryClubs(lastScan, clubs).length;
+  $('[data-start]').disabled = running || !picked().length;
+  $('[data-retry]').disabled = running || !lastScan || !retryClubs(lastScan, picked()).length;
+  document.querySelectorAll('[data-pick], [data-pick-all]').forEach(box => { box.disabled = running; });
   $('[data-export]').disabled = running || !lastScan?.clubs.length;
   $('[data-stop]').hidden = !running;
 }
@@ -129,7 +135,7 @@ function report(scan) {
   const posts = scan.clubs.reduce((sum, club) => sum + club.posts.length, 0);
   const keyed = scan.clubs.reduce((sum, club) => sum + club.posts.filter(post => post.hasKey).length, 0);
   const errors = scan.clubs.filter(club => club.status === 'error').length;
-  progress(`Đã quét: ${scan.clubs.length}/${clubs.length} CLB\nThời gian: ${clock(s.seconds || 0)}\nBài mới: ${posts}\nBài có key ĐRL: ${keyed}${errors ? `\nLỗi: ${errors} CLB (bấm Quét lại)` : ''}${s.note ? `\n${s.note}` : ''}`, Boolean(s.note || errors));
+  progress(`Đã quét: ${scan.clubs.length}/${scan.target || clubs.length} CLB\nThời gian: ${clock(s.seconds || 0)}\nBài mới: ${posts}\nBài có key ĐRL: ${keyed}${errors ? `\nLỗi: ${errors} CLB (bấm Quét lại)` : ''}${s.note ? `\n${s.note}` : ''}`, Boolean(s.note || errors));
 }
 
 // list: các CLB cần quét. retry = true: gộp vào lần quét trước.
@@ -137,7 +143,7 @@ async function runScan(list, retry = false) {
   if (running || !list.length) return;
   running = true; stopAsked = false; buttons();
   list.forEach(club => setStatus(clubs.indexOf(club), '<span class="muted">Chờ</span>'));
-  const startedAt = Date.now(); const scan = { scannedAt: new Date().toISOString(), options: { ...settings }, clubs: [] };
+  const startedAt = Date.now(); const scan = { scannedAt: new Date().toISOString(), options: { ...settings }, target: list.length, clubs: [] };
   let current = 0; let fresh = 0; let weak = 0; let stopNote = '';
   const tick = () => progress(`Đang ${retry ? 'quét lại' : 'quét'}: ${current}/${list.length} CLB\nThời gian: ${clock((Date.now() - startedAt) / 1000)}\nBài mới: ${fresh}`);
   const timer = setInterval(tick, 1000);
@@ -166,7 +172,7 @@ async function runScan(list, retry = false) {
     running = false;
   }
   const seconds = Math.round((Date.now() - startedAt) / 1000);
-  lastScan = retry ? mergeScan(lastScan, scan, clubs) : scan;
+  lastScan = retry ? { ...mergeScan(lastScan, scan, clubs), target: lastScan.target } : scan;
   lastScan.summary = { seconds: retry ? (lastScan.summary?.seconds || 0) + seconds : seconds, note: stopNote };
   await chrome.storage.local.set({ drlScan: lastScan });
   report(lastScan);
@@ -181,8 +187,25 @@ function exportScan(scan) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-$('[data-start]').addEventListener('click', () => runScan(clubs));
-$('[data-retry]').addEventListener('click', () => runScan(retryClubs(lastScan, clubs), true));
+$('[data-start]').addEventListener('click', () => runScan(picked()));
+$('[data-retry]').addEventListener('click', () => runScan(retryClubs(lastScan, picked()), true));
+// Ô tick cột Quét: chỉ quét các CLB được tick (bỏ tick lưu lại trong tiện ích).
+function pickChanged() {
+  chrome.storage.local.set({ drlSkip: [...skip] });
+  clubs.forEach((club, index) => document.querySelector(`[data-club="${index}"]`)?.classList.toggle('skip', skip.has(club.stt)));
+  const all = $('[data-pick-all]'); all.checked = !skip.size; all.indeterminate = skip.size > 0 && skip.size < clubs.length;
+  paint(); buttons();
+}
+$('[data-clubs]').addEventListener('change', event => {
+  const box = event.target.closest('[data-pick]'); if (!box) return;
+  if (box.checked) skip.delete(box.dataset.pick); else skip.add(box.dataset.pick);
+  pickChanged();
+});
+$('[data-pick-all]').addEventListener('change', event => {
+  skip = event.target.checked ? new Set() : new Set(clubs.map(club => club.stt));
+  document.querySelectorAll('[data-pick]').forEach(box => { box.checked = event.target.checked; });
+  pickChanged();
+});
 $('[data-export]').addEventListener('click', () => lastScan && exportScan(lastScan));
 $('[data-stop]').addEventListener('click', () => { stopAsked = true; progress(`${$('[data-progress]').textContent}\nĐang dừng sau trang hiện tại…`); });
 window.addEventListener('beforeunload', event => { if (running) { event.preventDefault(); event.returnValue = ''; } });
