@@ -13,7 +13,7 @@ export const CHANGELOG = [
       ],
       improved: [
         'Phòng khách: khi Admin bấm Cập nhật sự kiện ĐRL, dòng tiến trình chỉ ghi "Đang quét: 11/37 CLB" (bỏ tên CLB) và thêm dòng "Thời gian: 03:25" chạy từng giây và dòng "Bài mới: 2" (số bài mới nhắc ĐRL tìm được). Giữa hai trang CLB nghỉ ngẫu nhiên 0–5 giây cho giống người dùng.',
-        'Quét sự kiện ĐRL kiểu mới: mỗi CLB một trang tính riêng (tên theo STT). Lần đầu lấy 20 bài đầu (cả bài ghim), các lần sau gặp 2 bài cũ liên tiếp thì dừng (tối đa 20 bài). Nhận bài cũ bằng link bài hoặc giờ đăng tới từng giây. Bài có key ĐRL (không phân biệt hoa thường, dấu) do Haiku điền số điểm, tiêu chí, ngày; thiếu thông tin thì gắn cờ "Cần xem lại". Xong báo: Đã quét, Thời gian, Bài mới, Sự kiện có điểm rèn luyện, Cần xem lại.'
+        'Quét sự kiện ĐRL kiểu mới: mỗi CLB một trang tính riêng (tên theo STT). Lần đầu lấy 20 bài đầu (cả bài ghim), các lần sau gặp 2 bài cũ liên tiếp thì dừng (tối đa 20 bài). Nhận bài cũ bằng link bài hoặc giờ đăng tới từng giây. Bài có key ĐRL (không phân biệt hoa thường, dấu) tạm thời chỉ gắn cờ "Có key ĐRL" để Admin kiểm tra (phần Haiku điền số điểm, tiêu chí, ngày đã viết sẵn, chưa bật). Xong báo: Đã quét, Thời gian, Bài mới, Sự kiện có điểm rèn luyện, Cần xem lại.'
       ]
     }
   },

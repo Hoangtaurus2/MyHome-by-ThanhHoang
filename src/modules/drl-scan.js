@@ -75,7 +75,7 @@ export function clubRow(post, scanIso, filled = null) {
   return [
     `${scanIso.slice(8, 10)}/${scanIso.slice(5, 7)}/${scanIso.slice(0, 4)}`, posted, start, end,
     filled?.points || '', filled?.criterion || '', semester, post.pinned ? 'Ghim' : '',
-    filled && !filled.ok ? `Cần xem lại${filled.note ? `: ${filled.note}` : ''}` : '', post.u, post.m || ''
+    filled?.flag || (filled && !filled.ok ? `Cần xem lại${filled.note ? `: ${filled.note}` : ''}` : ''), post.u, post.m || ''
   ];
 }
 

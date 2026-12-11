@@ -54,6 +54,11 @@ console.log('PASS drl scan order: pinned, 20 first time, stop at 2 old in a row'
   const flagged = clubRow(post('c', T), '2026-12-11', { drl: true, points: '2', criterion: '', start: '', ok: false, note: 'thiếu tiêu chí, ngày diễn ra' });
   assert.equal(flagged[8], 'Cần xem lại: thiếu tiêu chí, ngày diễn ra');
 }
+// Chỉ dùng script: bài có key gắn cờ "Có key ĐRL", phần ĐRL để trống.
+{
+  const keyed = clubRow(post('d', T), '2026-12-11', { drl: false, ok: true, flag: 'Có key ĐRL' });
+  assert.deepEqual(keyed.slice(2, 9), ['', '', '', '', '', '', 'Có key ĐRL']);
+}
 console.log('PASS drl scan club rows and known posts');
 
 // Haiku: prompt có từng bài; kết quả thiếu → gắn cờ; bài không phải ĐRL → để trống.

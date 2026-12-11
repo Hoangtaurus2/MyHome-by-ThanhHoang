@@ -11,6 +11,9 @@ import { drlScanPage, drlWriteTab, lessonClaude } from './tauri-app.js';
 
 export const DRL_EVENT_TAB = 'Sự kiện ĐRL';
 const HAIKU = 'claude-haiku-5-5';
+// Anh chốt 2026-12-11: trước mắt chỉ dùng script, bài có key gắn cờ "Có key ĐRL" để anh xem; chưa gọi Haiku.
+const USE_HAIKU = false;
+const KEY_FLAG = { drl: false, ok: true, flag: 'Có key ĐRL' };
 const HAIKU_BATCH = 20;
 
 async function sheetRows(name) {
@@ -65,7 +68,8 @@ export async function runDrlScan({ onProgress = () => {}, today = new Date() } =
 
   let drl = 0; let review = 0;
   const eventRows = [];
-  for (let start = 0; start < pending.length; start += HAIKU_BATCH) {
+  if (!USE_HAIKU) pending.forEach(item => { item.filled = KEY_FLAG; });
+  for (let start = 0; USE_HAIKU && start < pending.length; start += HAIKU_BATCH) {
     const batch = pending.slice(start, start + HAIKU_BATCH);
     onProgress(`Haiku đang đọc bài có điểm rèn luyện: ${Math.min(start + HAIKU_BATCH, pending.length)}/${pending.length}`);
     let text = '';
@@ -78,6 +82,7 @@ export async function runDrlScan({ onProgress = () => {}, today = new Date() } =
     const row = clubRow(item.post, todayIso, item.filled);
     if (!byClub.has(item.club.tab)) byClub.set(item.club.tab, []);
     byClub.get(item.club.tab).push(row);
+    if (!USE_HAIKU) { drl += 1; review += 1; continue; }
     if (!item.filled.ok) review += 1;
     else if (item.filled.drl) {
       drl += 1;
