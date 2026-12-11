@@ -1,5 +1,5 @@
 // TỰ TẠO từ src/modules/drl-scan.js bằng scripts/build-extension.mjs — đừng sửa tay.
-// OPTIONS: { max: số bài mỗi CLB, scrollMs: nghỉ giữa 2 lần cuộn (ms) }.
+// OPTIONS: { max: số bài mỗi CLB, scrollMin, scrollMax: nghỉ ngẫu nhiên giữa 2 lần cuộn (ms) }.
 export async function scanClubPage(KNOWN, OPTIONS) {
 try {
 const scanOrder = function scanOrder(posts, known, max = 20, oldInARow = 2) {
@@ -23,7 +23,9 @@ const scanOrder = function scanOrder(posts, known, max = 20, oldInARow = 2) {
   return { posts: ordered, fresh, done };
 };
 const MAX = Math.max(1, Math.min(100, Number(OPTIONS && OPTIONS.max) || 20));
-const SCROLL_MS = Math.max(300, Math.min(10000, Number(OPTIONS && OPTIONS.scrollMs) || 1300));
+const SCROLL_MIN = Math.max(300, Math.min(10000, Number(OPTIONS && OPTIONS.scrollMin) || 1300));
+const SCROLL_MAX = Math.max(SCROLL_MIN, Math.min(10000, Number(OPTIONS && OPTIONS.scrollMax) || SCROLL_MIN));
+const scrollWait = () => SCROLL_MIN + Math.random() * (SCROLL_MAX - SCROLL_MIN);
 const SCROLLS = Math.min(60, Math.ceil(MAX / 2) + 10);
 if (/checkpoint/.test(location.pathname) || /tạm thời bị chặn|temporarily blocked/i.test(document.body.innerText.slice(0, 4000))) return { blocked: true };
 window.__cap = []; window.__xs = new Set();
@@ -47,7 +49,7 @@ const parse = () => { const chunks = [];
   chunks.forEach(c => walk(c, [])); return Object.values(posts); };
 await new Promise(r => setTimeout(r, 1500));
 let result = scanOrder(parse(), KNOWN, MAX);
-for (let i = 0; i < SCROLLS && !result.done; i++) { window.scrollTo(0, document.body.scrollHeight); await new Promise(r => setTimeout(r, SCROLL_MS)); result = scanOrder(parse(), KNOWN, MAX); }
+for (let i = 0; i < SCROLLS && !result.done; i++) { window.scrollTo(0, document.body.scrollHeight); await new Promise(r => setTimeout(r, scrollWait())); result = scanOrder(parse(), KNOWN, MAX); }
 const login = !result.posts.length && Boolean(document.querySelector('input[name="email"], input[name="pass"]'));
 return ({ login, seen: result.posts.length, posts: result.fresh.map(p => ({ u: p.u, t: p.t, m: String(p.m || '').slice(0, 4000), pinned: p.pinned })) });
 } catch (error) { return { error: String(error && error.message || error) }; }

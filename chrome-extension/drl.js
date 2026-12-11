@@ -1,10 +1,14 @@
-// Trang "Lấy bài viết mới" (menu MyHome › Lấy bài viết mới › Danh sách CLB): trung tâm điều khiển quét.
-// Bấm Quét: mở lần lượt link từng CLB trong MỘT cửa sổ Facebook riêng (đăng nhập Facebook thật của trình duyệt),
-// chạy scanClubPage trong trang (world MAIN), lấy N bài đầu (cả bài ghim). Xong tự xuất JSON / Excel vào thư mục Tải về.
-// Phần xử lý file (ghi sheet, Haiku) do app MyHome làm.
+// Trang "Lấy bài viết mới" (menu MyHome › Lấy bài viết mới): trung tâm điều khiển quét.
+//   Quét      : mở lần lượt link từng CLB trong MỘT cửa sổ Facebook riêng (đăng nhập Facebook thật của trình duyệt),
+//               chạy scanClubPage trong trang (world MAIN), lấy N bài đầu (cả bài ghim) theo cài đặt.
+//   Quét lại  : chỉ quét các CLB báo lỗi / chưa quét tới, gộp vào lần quét trước.
+//   Xuất      : lưu file JSON vào thư mục Tải về để app MyHome xử lý.
+//   Nhập sheet: mở web MyHome (?drl-import), web lấy kết quả từ tiện ích, bỏ bài đã có rồi ghi bài mới vào trang của từng CLB.
+// Kết quả quét lần gần nhất lưu trong tiện ích (drlScan), mở lại trang vẫn còn.
 import { parseCsv, scanClubPage } from './drl-page.js';
-import { CLUB_CSV, DEFAULTS, SHEET_URL, clock, clubsFrom, estimateSeconds, exportJson, exportRows, fileStamp, postsFrom, weakPage } from './drl-core.js';
-import { xlsx } from './xlsx.js';
+import { CLUB_CSV, DEFAULTS, SHEET_URL, clock, clubsFrom, estimateSeconds, exportJson, fileStamp, mergeScan, postsFrom, retryClubs, weakPage } from './drl-core.js';
+
+const HOME = 'https://thanhhoang.web.app';
 
 const $ = selector => document.querySelector(selector);
 const esc = value => String(value ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -19,7 +23,8 @@ $('[data-sheet]').href = SHEET_URL;
 async function loadSettings() {
   const { drlSettings } = await chrome.storage.local.get('drlSettings');
   settings = { ...DEFAULTS, ...(drlSettings || {}) };
-  $('[data-scroll]').value = settings.scrollSec;
+  $('[data-scroll-min]').value = settings.scrollMin;
+  $('[data-scroll-max]').value = settings.scrollMax;
   $('[data-gap-min]').value = settings.gapMin;
   $('[data-gap-max]').value = settings.gapMax;
   if (![2, 5, 10].includes(settings.count)) $('[data-n-custom]').value = settings.count;
@@ -29,7 +34,6 @@ const save = () => chrome.storage.local.set({ drlSettings: settings });
 function paint() {
   for (const chip of document.querySelectorAll('[data-n]')) chip.classList.toggle('on', Number(chip.dataset.n) === settings.count);
   $('.custom').classList.toggle('on', ![2, 5, 10].includes(settings.count));
-  for (const chip of document.querySelectorAll('[data-format]')) chip.classList.toggle('on', chip.dataset.format === settings.format);
   const total = estimateSeconds(settings, clubs.length || 37);
   $('[data-estimate]').textContent = `Thời gian ước tính: khoảng ${clock(total)} cho ${clubs.length || 37} CLB (${settings.count} bài mỗi CLB).`;
 }
@@ -41,15 +45,12 @@ $('[data-n-custom]').addEventListener('input', event => {
   const n = Math.round(Number(event.target.value));
   if (n >= 1 && n <= 100) { settings.count = n; save(); paint(); }
 });
-$('[data-export]').addEventListener('click', event => {
-  const chip = event.target.closest('[data-format]'); if (!chip) return;
-  settings.format = chip.dataset.format; save(); paint();
-});
 const numberInput = (selector, key, min, max) => $(selector).addEventListener('input', event => {
   const value = Number(event.target.value);
   if (Number.isFinite(value) && value >= min && value <= max) { settings[key] = value; save(); paint(); }
 });
-numberInput('[data-scroll]', 'scrollSec', 0.3, 10);
+numberInput('[data-scroll-min]', 'scrollMin', 0.3, 10);
+numberInput('[data-scroll-max]', 'scrollMax', 0.3, 10);
 numberInput('[data-gap-min]', 'gapMin', 0, 120);
 numberInput('[data-gap-max]', 'gapMax', 0, 120);
 
@@ -69,6 +70,10 @@ async function loadClubs() {
     ? clubs.map((club, index) => `<tr data-club="${index}"><td>${esc(club.stt)}</td><td><a href="${esc(club.url)}" target="_blank" rel="noopener">${esc(club.name)}</a></td><td class="muted">Chờ</td></tr>`).join('')
     : '<tr><td colspan="3" class="st-bad">Chưa đọc được trang "Danh sách CLB" của sheet ĐRL.</td></tr>';
   paint();
+  // Kết quả lần quét trước (nếu có): hiện lại trạng thái từng CLB.
+  const { drlScan } = await chrome.storage.local.get('drlScan');
+  if (drlScan?.clubs?.length) { lastScan = drlScan; drlScan.clubs.forEach(item => { const index = clubs.findIndex(club => club.stt === item.stt); if (index >= 0) setStatus(index, clubStatus(item)); }); report(drlScan); }
+  buttons();
 }
 
 // ---- Quét ----
@@ -98,71 +103,90 @@ async function scanOne(url) {
   await wait;
   await sleep(2500);
   // Quá 90 giây coi như trang không trả lời.
-  const run = chrome.scripting.executeScript({ target: { tabId: scanTabId }, world: 'MAIN', func: scanClubPage, args: [{ links: [], times: [] }, { max: settings.count, scrollMs: settings.scrollSec * 1000 }] });
+  const options = { max: settings.count, scrollMin: settings.scrollMin * 1000, scrollMax: settings.scrollMax * 1000 };
+  const run = chrome.scripting.executeScript({ target: { tabId: scanTabId }, world: 'MAIN', func: scanClubPage, args: [{ links: [], times: [] }, options] });
   const [result] = await Promise.race([run, sleep(90000).then(() => [{ result: { error: 'Trang không trả lời.' } }])]);
   return result?.result || { error: 'Trang không trả kết quả.' };
 }
 
 function progress(text, warn = false) { const box = $('[data-progress]'); box.textContent = text; box.classList.toggle('warn', warn); }
+const clubStatus = item => item.status === 'error' ? `<span class="st-bad">Lỗi: ${esc(item.error).slice(0, 60)}</span>` : `<span class="st-ok">${item.posts.length} bài${item.posts.some(post => post.hasKey) ? ` · ${item.posts.filter(post => post.hasKey).length} có key ĐRL` : ''}</span>`;
+function buttons() {
+  $('[data-start]').disabled = running || !clubs.length;
+  $('[data-retry]').disabled = running || !lastScan || !retryClubs(lastScan, clubs).length;
+  $('[data-export]').disabled = running || !lastScan?.clubs.length;
+  $('[data-import]').disabled = running || !lastScan?.clubs.some(club => club.posts.length);
+  $('[data-stop]').hidden = !running;
+}
+function report(scan) {
+  const s = scan.summary || {};
+  const posts = scan.clubs.reduce((sum, club) => sum + club.posts.length, 0);
+  const keyed = scan.clubs.reduce((sum, club) => sum + club.posts.filter(post => post.hasKey).length, 0);
+  const errors = scan.clubs.filter(club => club.status === 'error').length;
+  progress(`Đã quét: ${scan.clubs.length}/${clubs.length} CLB\nThời gian: ${clock(s.seconds || 0)}\nBài mới: ${posts}\nBài có key ĐRL: ${keyed}${errors ? `\nLỗi: ${errors} CLB (bấm Quét lại)` : ''}${s.note ? `\n${s.note}` : ''}`, Boolean(s.note || errors));
+}
 
-async function startScan() {
-  if (running || !clubs.length) return;
-  running = true; stopAsked = false;
-  $('[data-start]').disabled = true; $('[data-stop]').hidden = false; $('[data-export-now]').disabled = true;
-  clubs.forEach((_, index) => setStatus(index, '<span class="muted">Chờ</span>'));
+// list: các CLB cần quét. retry = true: gộp vào lần quét trước.
+async function runScan(list, retry = false) {
+  if (running || !list.length) return;
+  running = true; stopAsked = false; buttons();
+  list.forEach(club => setStatus(clubs.indexOf(club), '<span class="muted">Chờ</span>'));
   const startedAt = Date.now(); const scan = { scannedAt: new Date().toISOString(), options: { ...settings }, clubs: [] };
   let current = 0; let fresh = 0; let weak = 0; let stopNote = '';
-  const tick = () => progress(`Đang quét: ${current}/${clubs.length} CLB\nThời gian: ${clock((Date.now() - startedAt) / 1000)}\nBài mới: ${fresh}`);
+  const tick = () => progress(`Đang ${retry ? 'quét lại' : 'quét'}: ${current}/${list.length} CLB\nThời gian: ${clock((Date.now() - startedAt) / 1000)}\nBài mới: ${fresh}`);
   const timer = setInterval(tick, 1000);
   try {
-    for (const [index, club] of clubs.entries()) {
+    for (const [order, club] of list.entries()) {
+      const index = clubs.indexOf(club);
       if (stopAsked) { stopNote = 'Anh đã bấm Dừng.'; break; }
-      if (index) { const gap = settings.gapMin + Math.random() * Math.max(0, settings.gapMax - settings.gapMin); await sleep(gap * 1000); }
+      if (order) { const gap = settings.gapMin + Math.random() * Math.max(0, settings.gapMax - settings.gapMin); await sleep(gap * 1000); }
       if (stopAsked) { stopNote = 'Anh đã bấm Dừng.'; break; }
-      current = index + 1; tick();
+      current = order + 1; tick();
       setStatus(index, 'Đang quét…', true);
       let result = null;
       try { result = await scanOne(club.url); } catch (error) { result = { error: String(error?.message || error) }; }
       if (result?.login) { setStatus(index, '<span class="st-bad">Cần đăng nhập Facebook</span>'); stopNote = 'Facebook đòi đăng nhập: anh đăng nhập Facebook trong Cốc Cốc rồi bấm Quét lại.'; break; }
-      if (result?.blocked) { setStatus(index, '<span class="st-bad">Facebook tạm chặn</span>'); stopNote = `Facebook báo tạm chặn ở CLB ${club.stt}. Dừng quét.`; break; }
-      const posts = postsFrom(result);
-      scan.clubs.push({ ...club, status: result?.error ? 'error' : 'ok', error: result?.error || '', posts });
-      fresh += posts.length;
-      const keyed = posts.filter(post => post.hasKey).length;
-      setStatus(index, result?.error ? `<span class="st-bad">Lỗi: ${esc(result.error).slice(0, 60)}</span>` : `<span class="st-ok">${posts.length} bài${keyed ? ` · ${keyed} có key ĐRL` : ''}</span>`);
+      if (result?.blocked) { setStatus(index, '<span class="st-bad">Facebook tạm chặn</span>'); stopNote = `Facebook báo tạm chặn ở CLB ${club.stt}. Dừng quét, lát nữa bấm Quét lại.`; break; }
+      const item = { ...club, status: result?.error ? 'error' : 'ok', error: result?.error || '', posts: postsFrom(result) };
+      scan.clubs.push(item);
+      fresh += item.posts.length;
+      setStatus(index, clubStatus(item));
       // Facebook hạn chế: 2 trang liên tiếp không đọc được / ra quá ít bài → dừng ngay, báo anh.
-      if (weakPage(result, settings.count)) { weak += 1; if (weak >= 2) { stopNote = `Facebook đang hạn chế: dừng ở CLB ${club.stt}, quét lại sau.`; break; } } else weak = 0;
+      if (weakPage(result, settings.count)) { weak += 1; if (weak >= 2) { stopNote = `Facebook đang hạn chế: dừng ở CLB ${club.stt}, lát nữa bấm Quét lại.`; break; } } else weak = 0;
     }
   } finally {
     clearInterval(timer);
     await closeScanWindow();
     running = false;
-    $('[data-start]').disabled = false; $('[data-stop]').hidden = true;
   }
-  const keyed = scan.clubs.reduce((sum, club) => sum + club.posts.filter(post => post.hasKey).length, 0);
-  const errors = scan.clubs.filter(club => club.status === 'error').length;
-  scan.summary = { clubs: scan.clubs.length, total: clubs.length, posts: fresh, keyed, errors, seconds: Math.round((Date.now() - startedAt) / 1000), note: stopNote };
-  lastScan = scan;
-  progress(`Đã quét: ${scan.clubs.length}/${clubs.length} CLB\nThời gian: ${clock(scan.summary.seconds)}\nBài mới: ${fresh}\nBài có key ĐRL: ${keyed}${errors ? `\nKhông đọc được: ${errors} CLB` : ''}${stopNote ? `\n${stopNote}` : ''}`, Boolean(stopNote));
-  if (scan.clubs.length) { exportScan(scan); $('[data-export-now]').disabled = false; }
+  const seconds = Math.round((Date.now() - startedAt) / 1000);
+  lastScan = retry ? mergeScan(lastScan, scan, clubs) : scan;
+  lastScan.summary = { seconds: retry ? (lastScan.summary?.seconds || 0) + seconds : seconds, note: stopNote };
+  await chrome.storage.local.set({ drlScan: lastScan });
+  report(lastScan);
+  buttons();
 }
 
-// ---- Xuất file vào thư mục Tải về ----
-function download(name, blob) {
-  const url = URL.createObjectURL(blob);
-  const link = Object.assign(document.createElement('a'), { href: url, download: name });
+// ---- Xuất: file JSON vào thư mục Tải về (app MyHome xử lý) ----
+function exportScan(scan) {
+  const url = URL.createObjectURL(new Blob([exportJson(scan)], { type: 'application/json' }));
+  const link = Object.assign(document.createElement('a'), { href: url, download: `myhome-drl-${fileStamp(new Date(scan.scannedAt))}.json` });
   document.body.append(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
-function exportScan(scan) {
-  const name = `myhome-drl-${fileStamp(new Date(scan.scannedAt))}`;
-  if (settings.format === 'json' || settings.format === 'both') download(`${name}.json`, new Blob([exportJson(scan)], { type: 'application/json' }));
-  if (settings.format === 'xlsx' || settings.format === 'both') download(`${name}.xlsx`, new Blob([xlsx(exportRows(scan))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+
+// ---- Nhập sheet: web MyHome (tài khoản Admin) lấy kết quả từ tiện ích ('drl-get-scan') rồi ghi vào sheet ----
+async function importSheet() {
+  await chrome.storage.local.set({ drlScan: lastScan });
+  await chrome.tabs.create({ url: `${HOME}/?drl-import=1#living-room` });
+  progress(`${$('[data-progress]').textContent}\nĐã mở web MyHome để nhập vào sheet, xem kết quả ở trang đó.`);
 }
 
-$('[data-start]').addEventListener('click', () => startScan());
+$('[data-start]').addEventListener('click', () => runScan(clubs));
+$('[data-retry]').addEventListener('click', () => runScan(retryClubs(lastScan, clubs), true));
+$('[data-export]').addEventListener('click', () => lastScan && exportScan(lastScan));
+$('[data-import]').addEventListener('click', () => lastScan && importSheet());
 $('[data-stop]').addEventListener('click', () => { stopAsked = true; progress(`${$('[data-progress]').textContent}\nĐang dừng sau trang hiện tại…`); });
-$('[data-export-now]').addEventListener('click', () => lastScan && exportScan(lastScan));
 window.addEventListener('beforeunload', event => { if (running) { event.preventDefault(); event.returnValue = ''; } });
 
 loadSettings().then(loadClubs);

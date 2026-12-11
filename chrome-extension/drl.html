@@ -25,29 +25,23 @@
         </div>
       </div>
       <div class="field">
-        <span class="label">Nghỉ giữa 2 lần cuộn trang</span>
-        <label class="inline"><input type="number" min="0.3" max="10" step="0.1" data-scroll> giây</label>
+        <span class="label">Nghỉ giữa 2 lần cuộn trang (ngẫu nhiên)</span>
+        <label class="inline">từ <input type="number" min="0.3" max="10" step="0.1" data-scroll-min> đến <input type="number" min="0.3" max="10" step="0.1" data-scroll-max> giây</label>
       </div>
       <div class="field">
         <span class="label">Nghỉ giữa 2 trang CLB (ngẫu nhiên)</span>
         <label class="inline">từ <input type="number" min="0" max="120" step="1" data-gap-min> đến <input type="number" min="0" max="120" step="1" data-gap-max> giây</label>
-      </div>
-      <div class="field">
-        <span class="label">Xuất khi quét xong</span>
-        <div class="chips" data-export>
-          <button type="button" data-format="json">JSON</button>
-          <button type="button" data-format="xlsx">Excel</button>
-          <button type="button" data-format="both">Cả hai</button>
-        </div>
       </div>
       <p class="estimate" data-estimate></p>
     </section>
 
     <section class="card run">
       <div class="actions">
-        <button type="button" class="primary" data-start>Quét</button>
+        <button type="button" class="primary" data-start title="Quét tất cả CLB theo cài đặt ở trên">Quét</button>
+        <button type="button" class="secondary" data-retry disabled title="Quét lại các CLB báo lỗi hoặc chưa quét tới">Quét lại</button>
+        <button type="button" class="secondary" data-export disabled title="Lưu file JSON vào thư mục Tải về để app MyHome xử lý">Xuất</button>
+        <button type="button" class="secondary" data-import disabled title="Ghi bài mới quét vào sheet ĐRL (qua web MyHome, tài khoản Admin)">Nhập sheet</button>
         <button type="button" class="secondary" data-stop hidden>Dừng</button>
-        <button type="button" class="secondary" data-export-now disabled>Xuất lại</button>
       </div>
       <pre class="progress" data-progress></pre>
       <p class="muted note">Để trang này mở trong lúc quét. Tiện ích mở Facebook ở một cửa sổ riêng và tự đóng khi xong.</p>

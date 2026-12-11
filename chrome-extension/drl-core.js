@@ -4,14 +4,15 @@ import { hasDrlKey, postTime } from './drl-page.js';
 export const SHEET_ID = '1jpHWTIi8f7V2LgUwqBVpzywAAzr3jLhv1JBEONyFeS8';
 export const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`;
 export const CLUB_CSV = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent('Danh sách CLB')}`;
-export const DEFAULTS = { count: 10, scrollSec: 1.3, gapMin: 0, gapMax: 5, format: 'json' };
+export const DEFAULTS = { count: 10, scrollMin: 1, scrollMax: 2, gapMin: 0, gapMax: 5 };
 
-// Thời gian ước tính cho một trang CLB (giây): tải trang ~4 + chờ 2,5 + chờ đọc 1,5 + số lần cuộn × nghỉ cuộn + nghỉ giữa 2 trang (trung bình).
+// Thời gian ước tính cho một trang CLB (giây): tải trang ~4 + chờ 2,5 + chờ đọc 1,5 + số lần cuộn × nghỉ cuộn (trung bình) + nghỉ giữa 2 trang (trung bình).
 // Facebook hiện sẵn ~3 bài, mỗi lần cuộn thêm ~3 bài.
 export const scrollsFor = count => Math.max(0, Math.ceil((count - 3) / 3));
-export function estimateSeconds({ count, scrollSec, gapMin, gapMax }, clubs) {
-  const perClub = 4 + 2.5 + 1.5 + scrollsFor(count) * scrollSec;
-  const gap = (Math.max(0, gapMin) + Math.max(gapMin, gapMax)) / 2;
+const middle = (low, high) => (Math.max(0, low) + Math.max(low, high)) / 2;
+export function estimateSeconds({ count, scrollMin, scrollMax, gapMin, gapMax }, clubs) {
+  const perClub = 4 + 2.5 + 1.5 + scrollsFor(count) * middle(scrollMin, scrollMax);
+  const gap = middle(gapMin, gapMax);
   return Math.round(clubs * perClub + Math.max(0, clubs - 1) * gap);
 }
 export const clock = seconds => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
@@ -38,7 +39,10 @@ export const fileStamp = date => { const d = new Date(date.getTime() + 7 * 3600e
 export function exportJson(scan) {
   return JSON.stringify({ source: 'MyHome extension', ...scan }, null, 2);
 }
-export const EXCEL_HEADER = ['STT', 'CLB', 'Ngày đăng', 'Ghim', 'Có key ĐRL', 'Đường link', 'Nội dung'];
-export function exportRows(scan) {
-  return [EXCEL_HEADER, ...scan.clubs.flatMap(club => club.posts.map(post => [club.stt, club.name, post.postedAt, post.pinned ? 'Ghim' : '', post.hasKey ? 'Có' : '', post.link, post.text]))];
+// Quét lại: gộp kết quả mới của các CLB quét lại vào lần quét trước (theo STT), giữ thứ tự danh sách CLB.
+export function mergeScan(previous, again, clubs) {
+  const byStt = new Map([...(previous?.clubs || []), ...again.clubs].map(club => [club.stt, club]));
+  return { ...previous, ...again, scannedAt: previous?.scannedAt || again.scannedAt, clubs: clubs.map(club => byStt.get(club.stt)).filter(Boolean) };
 }
+// CLB cần quét lại: báo lỗi, hoặc chưa quét tới (dừng giữa chừng).
+export const retryClubs = (scan, clubs) => clubs.filter(club => { const done = scan?.clubs.find(item => item.stt === club.stt); return !done || done.status === 'error'; });

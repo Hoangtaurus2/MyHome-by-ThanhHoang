@@ -5,7 +5,7 @@
 //   3. Haiku điền điểm/tiêu chí/ngày cho bài có key (gộp 20 bài mỗi lần gọi). Thiếu thông tin → cột Cờ "Cần xem lại".
 //   4. Ghi bài có key vào trang của CLB; sự kiện ĐRL đủ thông tin ghi thêm vào trang tổng cho lịch trên web.
 import { DRL_CLUB_SHEET, parseCsv, rowsToEvents, sheetCsvUrl } from './drl-events.js';
-import { CLUB_COLUMNS, clubPageScript, clubRow, doneReport, hasDrlKey, haikuPrompt, knownPosts, parseHaiku, postTime, scanningReport, WEAK_IN_A_ROW, weakPage } from './drl-scan.js';
+import { CLUB_COLUMNS, clubPageScript, clubRow, doneReport, hasDrlKey, haikuPrompt, knownPosts, newClubRows, parseHaiku, postTime, scanningReport, WEAK_IN_A_ROW, weakPage } from './drl-scan.js';
 import { dropReposts, postScript, ROW_HEADER } from './drl-update.js';
 import { drlScanPage, drlWriteTab, isTauriApp, lessonClaude } from './tauri-app.js';
 import { askExtension } from './ai-ask.js';
@@ -137,4 +137,25 @@ export async function runDrlScan({ onProgress = () => {}, today = new Date(), ru
     added: drl, skipped, failed,
     message: doneReport({ clubs: scanned, total: clubs.length, elapsedMs: Date.now() - startedAt, fresh, drl, review, keyed: USE_HAIKU ? null : pending.length, stoppedAt })
   };
+}
+
+// Nút "Nhập sheet" ở trang Lấy bài viết mới của tiện ích: tiện ích mở web với ?drl-import, web (Admin) lấy kết quả quét
+// từ tiện ích rồi ghi bài mới vào trang của từng CLB (bỏ bài đã có). Ghi qua Cloud Function drlWriteTab.
+export async function importExtensionScan({ onProgress = () => {}, today = new Date(), runner = extensionRunner(), fetchScan = () => askExtension({ type: 'drl-get-scan' }, 5000) } = {}) {
+  const reply = await fetchScan();
+  const scan = reply?.scan;
+  if (!scan?.clubs?.length) throw new Error('Tiện ích chưa có kết quả quét. Anh bấm Quét ở trang Lấy bài viết mới trước.');
+  const todayIso = new Date(today.getTime() + 7 * 3600e3).toISOString().slice(0, 10);
+  let added = 0; let skipped = 0; let keyed = 0; let clubsWritten = 0;
+  const list = scan.clubs.filter(club => club.posts?.length && String(club.stt || '').trim());
+  for (const [index, club] of list.entries()) {
+    onProgress(`Đang nhập vào sheet: ${index + 1}/${list.length} CLB\nBài mới: ${added}`);
+    const result = newClubRows(club.posts, knownPosts(await clubRows(String(club.stt).trim())), todayIso);
+    skipped += result.skipped;
+    if (!result.rows.length) continue;
+    await runner.write(String(club.stt).trim(), CLUB_COLUMNS, result.rows);
+    added += result.rows.length; clubsWritten += 1;
+    keyed += result.rows.filter(row => row[8] === 'Có key ĐRL').length;
+  }
+  return { added, skipped, keyed, message: `Đã nhập vào sheet: ${added} bài mới (${clubsWritten} CLB)\nBài có key ĐRL: ${keyed}\nBỏ qua bài đã có: ${skipped}` };
 }

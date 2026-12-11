@@ -9,6 +9,7 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       improved: [
+        'Sự kiện ĐRL: nút Nhập sheet của tiện ích MyHome 1.3.0 mở web, web lấy bài tiện ích vừa quét và ghi bài mới vào trang của từng CLB (bỏ bài đã có).',
         'Quét sự kiện ĐRL: 2 trang CLB liên tiếp không đọc được hoặc chỉ ra 1 bài thì dừng ngay và báo "Facebook đang hạn chế: dừng ở CLB N, quét lại sau", không chờ 2 phút mỗi trang nữa (trang không trả lời chỉ chờ tối đa 1 phút).',
         'Báo cáo quét khi chưa bật Haiku ghi "Bài có key ĐRL: N" thay cho "Sự kiện có điểm rèn luyện" và "Cần xem lại".'
       ],

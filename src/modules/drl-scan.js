@@ -79,6 +79,21 @@ export function clubRow(post, scanIso, filled = null) {
   ];
 }
 
+// Nhập kết quả quét của tiện ích (nút Nhập sheet): bài { link, time, text, pinned, hasKey } → dòng mới cho trang của CLB,
+// bỏ bài đã có (cùng mã link hoặc cùng giờ đăng) và bài trùng trong chính lần quét. Bài có key gắn cờ "Có key ĐRL".
+export function newClubRows(posts, known, scanIso) {
+  const links = new Set(known.links); const times = new Set(known.times);
+  const rows = []; let skipped = 0;
+  for (const item of posts) {
+    const post = { u: item.link, t: Number(item.time), m: item.text || '', pinned: Boolean(item.pinned) };
+    const key = postKey(post.u); const stamp = postTime(post.t);
+    if ((key && links.has(key)) || (stamp && times.has(stamp))) { skipped += 1; continue; }
+    if (key) links.add(key); if (stamp) times.add(stamp);
+    rows.push(clubRow(post, scanIso, hasDrlKey(post.m) ? { drl: false, ok: true, flag: 'Có key ĐRL' } : null));
+  }
+  return { rows, skipped };
+}
+
 export function haikuPrompt(posts, todayIso) {
   const today = `${todayIso.slice(8, 10)}/${todayIso.slice(5, 7)}/${todayIso.slice(0, 4)}`;
   return `Em đọc các bài Facebook của CLB sinh viên HIU (hôm nay ${today}) để lấy thông tin điểm rèn luyện (ĐRL).
@@ -129,7 +144,7 @@ const RESULT_URL = 'https://myhome-drl.invalid/r?d=';
 // Script chạy trong trang CLB: đọc dữ liệu gốc của bài (không đọc chữ trên màn hình), cuộn tới khi scanOrder báo đủ.
 // Trả { posts: [{ u, t, m, pinned }] bài mới, login, blocked } hoặc { error }.
 // Phần đọc bài chạy trong trang CLB (dùng chung cho app Mac và tiện ích MyHome).
-// Biến KNOWN, scanOrder, MAX (số bài tối đa), SCROLLS (số lần cuộn tối đa), SCROLL_MS (nghỉ giữa 2 lần cuộn) do phần bọc ngoài cấp.
+// Biến KNOWN, scanOrder, MAX (số bài tối đa), SCROLLS (số lần cuộn tối đa), scrollWait() (số ms nghỉ trước lần cuộn kế) do phần bọc ngoài cấp.
 // Trả { posts: [{ u, t, m, pinned }] bài mới, seen, login } hoặc { blocked }.
 const PAGE_BODY = `if (/checkpoint/.test(location.pathname) || /tạm thời bị chặn|temporarily blocked/i.test(document.body.innerText.slice(0, 4000))) return { blocked: true };
 window.__cap = []; window.__xs = new Set();
@@ -153,7 +168,7 @@ const parse = () => { const chunks = [];
   chunks.forEach(c => walk(c, [])); return Object.values(posts); };
 await new Promise(r => setTimeout(r, 1500));
 let result = scanOrder(parse(), KNOWN, MAX);
-for (let i = 0; i < SCROLLS && !result.done; i++) { window.scrollTo(0, document.body.scrollHeight); await new Promise(r => setTimeout(r, SCROLL_MS)); result = scanOrder(parse(), KNOWN, MAX); }
+for (let i = 0; i < SCROLLS && !result.done; i++) { window.scrollTo(0, document.body.scrollHeight); await new Promise(r => setTimeout(r, scrollWait())); result = scanOrder(parse(), KNOWN, MAX); }
 const login = !result.posts.length && Boolean(document.querySelector('input[name="email"], input[name="pass"]'));
 return ({ login, seen: result.posts.length, posts: result.fresh.map(p => ({ u: p.u, t: p.t, m: String(p.m || '').slice(0, 4000), pinned: p.pinned })) });`;
 
@@ -164,7 +179,7 @@ const done = out => { location.href = ${JSON.stringify(RESULT_URL)} + encodeURIC
 try {
 const KNOWN = ${JSON.stringify(known)};
 const scanOrder = ${scanOrder.toString()};
-const MAX = ${MAX_POSTS}; const SCROLLS = 20; const SCROLL_MS = 1300;
+const MAX = ${MAX_POSTS}; const SCROLLS = 20; const scrollWait = () => 1300;
 done(await (async () => {
 ${PAGE_BODY}
 })());
@@ -176,12 +191,14 @@ ${PAGE_BODY}
 // scripts/build-extension.mjs ghi ra chrome-extension/drl-page.js.
 export function extensionPageSource() {
   return `// TỰ TẠO từ src/modules/drl-scan.js bằng scripts/build-extension.mjs — đừng sửa tay.
-// OPTIONS: { max: số bài mỗi CLB, scrollMs: nghỉ giữa 2 lần cuộn (ms) }.
+// OPTIONS: { max: số bài mỗi CLB, scrollMin, scrollMax: nghỉ ngẫu nhiên giữa 2 lần cuộn (ms) }.
 export async function scanClubPage(KNOWN, OPTIONS) {
 try {
 const scanOrder = ${scanOrder.toString()};
 const MAX = Math.max(1, Math.min(100, Number(OPTIONS && OPTIONS.max) || ${MAX_POSTS}));
-const SCROLL_MS = Math.max(300, Math.min(10000, Number(OPTIONS && OPTIONS.scrollMs) || 1300));
+const SCROLL_MIN = Math.max(300, Math.min(10000, Number(OPTIONS && OPTIONS.scrollMin) || 1300));
+const SCROLL_MAX = Math.max(SCROLL_MIN, Math.min(10000, Number(OPTIONS && OPTIONS.scrollMax) || SCROLL_MIN));
+const scrollWait = () => SCROLL_MIN + Math.random() * (SCROLL_MAX - SCROLL_MIN);
 const SCROLLS = Math.min(60, Math.ceil(MAX / 2) + 10);
 ${PAGE_BODY}
 } catch (error) { return { error: String(error && error.message || error) }; }
