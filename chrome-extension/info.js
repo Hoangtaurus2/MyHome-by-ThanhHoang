@@ -2,6 +2,11 @@
 export const AUTHOR = { name: 'Trần Thanh Hoàng', note: 'Hồng Bàng · K25-KP2', web: 'https://thanhhoang.web.app' };
 export const EXT_CHANGELOG = [
   {
+    version: '1.2.0',
+    date: '2026-12-11',
+    changes: ['Thêm thẻ "Lấy bài viết mới" › "Danh sách CLB": mở trung tâm điều khiển quét bài Facebook của các CLB. Chọn số bài mỗi CLB (2, 5, 10 hoặc tự nhập), thời gian nghỉ giữa 2 lần cuộn và giữa 2 trang (có thời gian ước tính), bấm Quét. Xong tự xuất file JSON hoặc Excel vào thư mục Tải về để app MyHome xử lý.']
+  },
+  {
     version: '1.1.0',
     date: '2026-12-11',
     changes: ['Quét sự kiện ĐRL: bấm Cập nhật ở Phòng khách (thanhhoang.web.app, tài khoản Admin) thì tiện ích mở Facebook trong một cửa sổ riêng, đọc bài của từng CLB bằng đăng nhập Facebook thật của trình duyệt.']

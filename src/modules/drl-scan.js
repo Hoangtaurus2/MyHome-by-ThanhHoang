@@ -4,7 +4,7 @@
 //   - Bài có key ĐRL (không phân biệt hoa thường, dấu) → Haiku điền điểm/tiêu chí/ngày; thiếu thì gắn cờ cần xem lại.
 //     Bài không có key ghi thẳng vào data của CLB, không tốn token.
 // Hàm thuần để test (tests/drl-scan.test.mjs).
-import { currentSemesterLabel } from './drl-events.js';
+import { currentSemesterLabel, parseCsv } from './drl-events.js';
 
 export const CLUB_COLUMNS = ['Ngày quét', 'Ngày đăng', 'Bắt đầu', 'Kết thúc', 'Số điểm', 'Tiêu chí', 'Học kì', 'Ghim', 'Cờ', 'Đường link', 'Nội dung'];
 export const MAX_POSTS = 20;
@@ -128,7 +128,8 @@ export const weakPage = result => !result || Boolean(result.error) || !(Number(r
 const RESULT_URL = 'https://myhome-drl.invalid/r?d=';
 // Script chạy trong trang CLB: đọc dữ liệu gốc của bài (không đọc chữ trên màn hình), cuộn tới khi scanOrder báo đủ.
 // Trả { posts: [{ u, t, m, pinned }] bài mới, login, blocked } hoặc { error }.
-// Phần đọc bài chạy trong trang CLB (dùng chung cho app Mac và tiện ích MyHome). Biến KNOWN, scanOrder do phần bọc ngoài cấp.
+// Phần đọc bài chạy trong trang CLB (dùng chung cho app Mac và tiện ích MyHome).
+// Biến KNOWN, scanOrder, MAX (số bài tối đa), SCROLLS (số lần cuộn tối đa), SCROLL_MS (nghỉ giữa 2 lần cuộn) do phần bọc ngoài cấp.
 // Trả { posts: [{ u, t, m, pinned }] bài mới, seen, login } hoặc { blocked }.
 const PAGE_BODY = `if (/checkpoint/.test(location.pathname) || /tạm thời bị chặn|temporarily blocked/i.test(document.body.innerText.slice(0, 4000))) return { blocked: true };
 window.__cap = []; window.__xs = new Set();
@@ -151,8 +152,8 @@ const parse = () => { const chunks = [];
     if (isS) st.push(o); for (const k in o) walk(o[k], st, d + 1); if (isS) st.pop(); }
   chunks.forEach(c => walk(c, [])); return Object.values(posts); };
 await new Promise(r => setTimeout(r, 1500));
-let result = scanOrder(parse(), KNOWN);
-for (let i = 0; i < 20 && !result.done; i++) { window.scrollTo(0, document.body.scrollHeight); await new Promise(r => setTimeout(r, 1300)); result = scanOrder(parse(), KNOWN); }
+let result = scanOrder(parse(), KNOWN, MAX);
+for (let i = 0; i < SCROLLS && !result.done; i++) { window.scrollTo(0, document.body.scrollHeight); await new Promise(r => setTimeout(r, SCROLL_MS)); result = scanOrder(parse(), KNOWN, MAX); }
 const login = !result.posts.length && Boolean(document.querySelector('input[name="email"], input[name="pass"]'));
 return ({ login, seen: result.posts.length, posts: result.fresh.map(p => ({ u: p.u, t: p.t, m: String(p.m || '').slice(0, 4000), pinned: p.pinned })) });`;
 
@@ -163,6 +164,7 @@ const done = out => { location.href = ${JSON.stringify(RESULT_URL)} + encodeURIC
 try {
 const KNOWN = ${JSON.stringify(known)};
 const scanOrder = ${scanOrder.toString()};
+const MAX = ${MAX_POSTS}; const SCROLLS = 20; const SCROLL_MS = 1300;
 done(await (async () => {
 ${PAGE_BODY}
 })());
@@ -174,11 +176,22 @@ ${PAGE_BODY}
 // scripts/build-extension.mjs ghi ra chrome-extension/drl-page.js.
 export function extensionPageSource() {
   return `// TỰ TẠO từ src/modules/drl-scan.js bằng scripts/build-extension.mjs — đừng sửa tay.
-export async function scanClubPage(KNOWN) {
+// OPTIONS: { max: số bài mỗi CLB, scrollMs: nghỉ giữa 2 lần cuộn (ms) }.
+export async function scanClubPage(KNOWN, OPTIONS) {
 try {
 const scanOrder = ${scanOrder.toString()};
+const MAX = Math.max(1, Math.min(100, Number(OPTIONS && OPTIONS.max) || ${MAX_POSTS}));
+const SCROLL_MS = Math.max(300, Math.min(10000, Number(OPTIONS && OPTIONS.scrollMs) || 1300));
+const SCROLLS = Math.min(60, Math.ceil(MAX / 2) + 10);
 ${PAGE_BODY}
 } catch (error) { return { error: String(error && error.message || error) }; }
 }
+
+// Dùng ở trang điều khiển của tiện ích: đọc CSV sheet, nhận key ĐRL, ghi giờ đăng.
+export ${parseCsv.toString()}
+export const foldText = ${foldText.toString()};
+const DRL_KEYS = [${DRL_KEYS.map(String).join(', ')}];
+export const hasDrlKey = ${hasDrlKey.toString()};
+export ${postTime.toString()}
 `;
 }

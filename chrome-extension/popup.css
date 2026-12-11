@@ -7,7 +7,7 @@ header img { border-radius: 5px; }
 header .back { margin-left: auto; }
 button { font: inherit; cursor: pointer; }
 .view { display: none; }
-main[data-view="menu"] .view-menu, main[data-view="hiu"] .view-hiu, main[data-view="prompt"] .view-prompt, main[data-view="info"] .view-info { display: grid; gap: 8px; }
+main[data-view="menu"] .view-menu, main[data-view="hiu"] .view-hiu, main[data-view="prompt"] .view-prompt, main[data-view="info"] .view-info, main[data-view="posts"] .view-posts { display: grid; gap: 8px; }
 .item { display: grid; gap: 1px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); text-align: left; }
 .item span { font-weight: 600; }
 .item small { color: var(--muted); }

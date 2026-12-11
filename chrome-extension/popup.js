@@ -24,6 +24,12 @@ document.querySelector('[data-run-hiu]').addEventListener('click', async event =
   document.querySelector('[data-hiu-status]').textContent = 'Đang mở lịch HIU và My Home…';
 });
 
+// Lấy bài viết mới › Danh sách CLB: mở trang trung tâm điều khiển quét (tab riêng, menu nhỏ tự đóng khi bấm ra ngoài).
+document.querySelector('[data-open-drl]').addEventListener('click', () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL('drl.html') });
+  window.close();
+});
+
 // Sửa prompt
 async function loadPromptForm() {
   const { prompts } = await chrome.storage.local.get('prompts');

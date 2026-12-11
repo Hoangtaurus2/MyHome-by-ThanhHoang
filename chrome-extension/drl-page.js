@@ -1,5 +1,6 @@
 // TỰ TẠO từ src/modules/drl-scan.js bằng scripts/build-extension.mjs — đừng sửa tay.
-export async function scanClubPage(KNOWN) {
+// OPTIONS: { max: số bài mỗi CLB, scrollMs: nghỉ giữa 2 lần cuộn (ms) }.
+export async function scanClubPage(KNOWN, OPTIONS) {
 try {
 const scanOrder = function scanOrder(posts, known, max = 20, oldInARow = 2) {
   const stamp = t => { const iso = new Date(t * 1000 + 7 * 3600e3).toISOString(); return iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) + ' ' + iso.slice(11, 19); };
@@ -21,6 +22,9 @@ const scanOrder = function scanOrder(posts, known, max = 20, oldInARow = 2) {
   }
   return { posts: ordered, fresh, done };
 };
+const MAX = Math.max(1, Math.min(100, Number(OPTIONS && OPTIONS.max) || 20));
+const SCROLL_MS = Math.max(300, Math.min(10000, Number(OPTIONS && OPTIONS.scrollMs) || 1300));
+const SCROLLS = Math.min(60, Math.ceil(MAX / 2) + 10);
 if (/checkpoint/.test(location.pathname) || /tạm thời bị chặn|temporarily blocked/i.test(document.body.innerText.slice(0, 4000))) return { blocked: true };
 window.__cap = []; window.__xs = new Set();
 { const o = XMLHttpRequest.prototype.open, sd = XMLHttpRequest.prototype.send;
@@ -42,9 +46,38 @@ const parse = () => { const chunks = [];
     if (isS) st.push(o); for (const k in o) walk(o[k], st, d + 1); if (isS) st.pop(); }
   chunks.forEach(c => walk(c, [])); return Object.values(posts); };
 await new Promise(r => setTimeout(r, 1500));
-let result = scanOrder(parse(), KNOWN);
-for (let i = 0; i < 20 && !result.done; i++) { window.scrollTo(0, document.body.scrollHeight); await new Promise(r => setTimeout(r, 1300)); result = scanOrder(parse(), KNOWN); }
+let result = scanOrder(parse(), KNOWN, MAX);
+for (let i = 0; i < SCROLLS && !result.done; i++) { window.scrollTo(0, document.body.scrollHeight); await new Promise(r => setTimeout(r, SCROLL_MS)); result = scanOrder(parse(), KNOWN, MAX); }
 const login = !result.posts.length && Boolean(document.querySelector('input[name="email"], input[name="pass"]'));
 return ({ login, seen: result.posts.length, posts: result.fresh.map(p => ({ u: p.u, t: p.t, m: String(p.m || '').slice(0, 4000), pinned: p.pinned })) });
 } catch (error) { return { error: String(error && error.message || error) }; }
+}
+
+// Dùng ở trang điều khiển của tiện ích: đọc CSV sheet, nhận key ĐRL, ghi giờ đăng.
+export function parseCsv(text) {
+  const rows = []; let row = []; let cell = ''; let quoted = false;
+  const source = String(text || '').replace(/^﻿/, '');
+  for (let i = 0; i < source.length; i += 1) {
+    const char = source[i];
+    if (quoted) {
+      if (char === '"' && source[i + 1] === '"') { cell += '"'; i += 1; }
+      else if (char === '"') quoted = false;
+      else cell += char;
+    } else if (char === '"') quoted = true;
+    else if (char === ',') { row.push(cell); cell = ''; }
+    else if (char === '\n' || char === '\r') {
+      if (char === '\r' && source[i + 1] === '\n') i += 1;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += char;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(cells => cells.some(value => value.trim()));
+}
+export const foldText = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+const DRL_KEYS = [/\bdrl\b/, /\bd\.?\s?rl\b/, /diem\s*ren\s*luyen/, /diem\s*rl\b/, /ren\s*luyen/, /\btc\s?0?[1-5]\b/, /tieu\s*chi\s*0?[1-5]\b/, /cong\s*diem/, /\+\s?\d+(?:[.,]\d+)?\s*diem/];
+export const hasDrlKey = text => { const folded = foldText(text); return DRL_KEYS.some(key => key.test(folded)); };
+export function postTime(seconds) {
+  if (!Number.isFinite(seconds)) return '';
+  const iso = new Date(seconds * 1000 + 7 * 3600e3).toISOString();
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} ${iso.slice(11, 19)}`;
 }
