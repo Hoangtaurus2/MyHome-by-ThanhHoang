@@ -30,6 +30,13 @@ export async function saveAdminPlanTitle(key, sessionKey, title) {
   return value;
 }
 
+// Số mục của thẻ "Tài liệu:" (mục 1., 2., … do Admin tự thêm).
+export async function saveAdminPlanSections(key, count) {
+  const value = Math.max(1, Math.min(200, Number(count) || 1));
+  await setDoc(adminPlansRef(), { plans: { [key]: { sections: value } }, updatedAt: serverTimestamp() }, { merge: true });
+  return value;
+}
+
 // Tag Admin sửa cho một buổi (null = trả về tag tự động theo lịch HIU).
 export async function saveAdminPlanTag(key, sessionKey, tag) {
   const value = isSessionTag(tag) ? tag : '';
@@ -67,7 +74,7 @@ export async function resolveTagProposal(key, sessionKey, approve, tag = '') {
 
 // Đăng: chép danh sách hiện tại (ngày + tag + tên bài giảng) sang bản công khai.
 export async function publishPlan(key, { courseId, lecturerId, lecturerName, sessions }) {
-  const published = (sessions || []).map(item => ({ key: item.key, number: item.number ?? null, date: item.date, start: item.start || '', tag: isSessionTag(item.tag) ? item.tag : 'theory', title: cleanTitle(item.title) }));
+  const published = (sessions || []).map(item => ({ key: item.key, number: item.number ?? null, date: item.date, start: item.start || '', tag: item.doc ? '' : isSessionTag(item.tag) ? item.tag : 'theory', title: cleanTitle(item.title), ...(item.doc ? { slug: item.slug, label: item.label, doc: true } : {}) }));
   const batch = writeBatch(db);
   batch.set(publicPlansRef(), { plans: { [key]: deleteField() } }, { merge: true });
   batch.set(publicPlansRef(), { plans: { [key]: { courseId, lecturerId, lecturerName, sessions: published, publishedAt: new Date().toISOString() } }, updatedAt: serverTimestamp() }, { merge: true });

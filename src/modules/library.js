@@ -7,8 +7,8 @@ import { currentEffectiveRole } from './role-preview.js';
 import { isTauriApp } from './tauri-app.js';
 import { migrateLocalLibraryIfEmpty, subscribeSharedLibrary, updateDriveLinks, updateLecturerProfiles } from './cloud-store.js';
 import { SESSION_RESOURCES, SESSION_RESOURCE_LABELS, canOpenLibraryLink, canUseLibraryResource, lessonSlug, resourceDeniedMessage, sessionResourceKey } from './library-resource-access.js';
-import { MAX_LESSON_TITLE, PLAN_STATUS_LABELS, SESSION_TAGS, SESSION_TAG_ORDER, findLibraryCourse, formatSessionDate, isSameLecturer, isSessionTag, lecturerSessions, lessonLines, planStatus, sessionLabel, takeLibraryCourseRequest, withTags, withTitles } from './library-link.js';
-import { findAdminMemberUid, hidePlan, planKey, proposeSessionTag, publishPlan, resolveTagProposal, saveAdminPlanTag, saveAdminPlanTitle, subscribeAdminPlans, subscribePublicPlans, subscribeTagProposals } from './lesson-plans.js';
+import { MAX_LESSON_TITLE, PLAN_STATUS_LABELS, SESSION_TAGS, SESSION_TAG_ORDER, docSectionCount, docSections, findLibraryCourse, formatSessionDate, isDocumentLecturer, isSameLecturer, isSessionTag, lecturerSessions, lessonLines, planStatus, sessionLabel, takeLibraryCourseRequest, withTags, withTitles } from './library-link.js';
+import { findAdminMemberUid, hidePlan, planKey, proposeSessionTag, publishPlan, resolveTagProposal, saveAdminPlanSections, saveAdminPlanTag, saveAdminPlanTitle, subscribeAdminPlans, subscribePublicPlans, subscribeTagProposals } from './lesson-plans.js';
 import { testAccountName } from './account-display.js';
 import { saveLessonTitle, subscribeLessonTitles, subscribePersonalTimetable } from './calendar-store.js';
 import { toIsoDate } from './calendar-data.js';
@@ -354,10 +354,11 @@ function sessionRows(sessions, { editable = false, planKeyValue = '', placeholde
     const strip = (index, line) => res ? sessionResourceStrip(item, res, index, line, allLines.length) : '';
     const lessons = allLines.map((line, index) => {
       const field = editingThis
-        ? `<input type="text" class="lecturer-session-title lesson-input${fallback && !title ? ' has-fallback' : ''}" data-lesson-input data-lesson-index="${index}" data-session-title="${escapeAttribute(item.key)}"${planKeyValue ? ` data-plan-key="${escapeAttribute(planKeyValue)}"` : ''} value="${escapeAttribute(title ? line : '')}" placeholder="${escapeAttribute((!title && fallbackLines[index]) || (index ? `Bài ${index + 1}` : 'Tên bài giảng'))}" maxlength="200" aria-label="Tên bài ${index + 1} – ${sessionLabel(item)}">`
-        : `<span class="lecturer-session-text${line ? '' : ' is-empty'}"${controls?.mode === 'admin' ? ` data-title-edit="${escapeAttribute(`${controls.plan}::${item.key}`)}" data-lesson-index="${index}" title="Bấm đôi để sửa tên bài"` : ''}>${escapeAttribute(line || 'Chưa có tên bài giảng')}</span>`;
+        ? `<input type="text" class="lecturer-session-title lesson-input${fallback && !title ? ' has-fallback' : ''}" data-lesson-input data-lesson-index="${index}" data-session-title="${escapeAttribute(item.key)}"${planKeyValue ? ` data-plan-key="${escapeAttribute(planKeyValue)}"` : ''} value="${escapeAttribute(title ? line : '')}" placeholder="${escapeAttribute((!title && fallbackLines[index]) || (index ? `Bài ${index + 1}` : item.doc ? 'Tên chương/bài' : 'Tên bài giảng'))}" maxlength="200" aria-label="Tên bài ${index + 1} – ${sessionLabel(item)}">`
+        : `<span class="lecturer-session-text${line ? '' : ' is-empty'}"${controls?.mode === 'admin' ? ` data-title-edit="${escapeAttribute(`${controls.plan}::${item.key}`)}" data-lesson-index="${index}" title="Bấm đôi để sửa tên bài"` : ''}>${escapeAttribute(line || (item.doc ? 'Chưa có tên chương/bài' : 'Chưa có tên bài giảng'))}</span>`;
       return `<div class="session-lesson${editingThis ? ' is-editing' : ''}">${field}${strip(index, line)}</div>`;
     }).join('');
+    if (item.doc) return `<li class="lecturer-session is-doc-section"><div class="lecturer-session-meta"><span class="lecturer-session-number">${item.number}.</span>${controls?.removable === item.key ? `<button type="button" class="session-plan-btn is-small" data-plan-action="remove-section" data-plan="${escapeAttribute(controls.plan)}" title="Bỏ mục trống này">Bỏ mục</button>` : ''}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
     const number = item.number ? `Buổi ${item.number}.` : '';
     return `<li class="lecturer-session is-tag-${escapeAttribute(item.tag || 'theory')}${item.date > today ? ' is-upcoming' : ''}"><div class="lecturer-session-meta"><span class="lecturer-session-number">${number}</span><span class="lecturer-session-date">${formatSessionDate(item.date)}</span>${sessionTimeLabel(item.start, item.end, item.periods) ? `<span class="lecturer-session-time">${sessionTimeLabel(item.start, item.end, item.periods)}</span>` : ''}${sessionControls(item, controls)}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
   }).join('')}</ol>`;
@@ -377,6 +378,7 @@ function lecturerSessionList(courseId, lecturer, courseLabel = '') {
   const publishedTitles = Object.fromEntries((published?.sessions || []).map(item => [item.key, item.title]));
   const resources = { courseId, lecturer, label: `${courseLabel} · ${lecturer.name}`, editing: false, publishedTitles };
   const proposals = view.tagProposals[key] || {};
+  if (isDocumentLecturer(lecturer.name)) return documentSectionList(key, published, resources);
   if (view.mode === 'public') {
     if (!published?.sessions?.length) return '';
     const controls = previewRole() === 'mod' ? { mode: 'mod', plan: key, proposals } : null;
@@ -398,6 +400,23 @@ function lecturerSessionList(courseId, lecturer, courseLabel = '') {
   const header = `<div class="lecturer-sessions-head"><span class="session-plan-status is-${status}">${PLAN_STATUS_LABELS[status]}</span><div class="session-plan-tools">${actions}</div></div>`;
   const body = sessions.length ? sessionRows(sessions, { planKeyValue: key, resources, controls: { mode: 'admin', plan: key, proposals, editing: editingIn(key, view) } }) : '<p class="lecturer-sessions-empty">Chưa có buổi học trong lịch HIU của tài khoản Member.</p>';
   return header + body;
+}
+
+// Thẻ "Tài liệu:": tài liệu chung của học phần, các mục 1., 2., … thay cho buổi học theo lịch HIU.
+//   Admin thêm mục, bấm đôi tên để đặt tên chương/bài; lưu là đăng luôn như tên bài của giảng viên.
+const adminDocSections = (published, adminPlan) => docSections(docSectionCount(adminPlan, published), adminPlan?.titles || {});
+function documentSectionList(key, published, resources) {
+  const view = sessionView;
+  if (view.mode !== 'admin') return published?.sessions?.length ? sessionRows(published.sessions.map(item => ({ ...item, doc: true, slug: item.slug || item.key, label: item.label || `Mục ${item.number}` })), { resources }) : '';
+  if (!view.loaded) return '<p class="lecturer-sessions-empty">Đang tải…</p>';
+  const adminPlan = view.adminPlans[key];
+  const sessions = adminDocSections(published, adminPlan);
+  const status = planStatus(adminPlan, published, sessions);
+  const last = sessions.at(-1);
+  const actions = `<button type="button" class="session-plan-btn" data-plan-action="add-section" data-plan="${escapeAttribute(key)}">+ Thêm mục</button>${status !== 'published' ? `<button type="button" class="session-plan-btn is-primary" data-plan-action="publish" data-plan="${escapeAttribute(key)}">${published ? 'Đăng lại bản mới' : 'Đăng công khai'}</button>` : ''}${published ? `<button type="button" class="session-plan-btn" data-plan-action="hide" data-plan="${escapeAttribute(key)}">Ẩn khỏi công khai</button>` : ''}`;
+  const header = `<div class="lecturer-sessions-head"><span class="session-plan-status is-${status}">${PLAN_STATUS_LABELS[status]}</span><div class="session-plan-tools">${actions}</div></div>`;
+  const removable = sessions.length > 1 && !last.title ? last.key : '';
+  return header + sessionRows(sessions, { planKeyValue: key, resources, controls: { mode: 'admin', plan: key, proposals: {}, editing: editingIn(key, view), removable } });
 }
 
 // Thông báo nhỏ cạnh con trỏ sau khi chép SĐT/email ở thẻ học phần.
@@ -816,8 +835,10 @@ export function mountLibrary(root, account) {
   const publishNow = async key => {
     const lecturer = effectiveLecturers(currentCourse).find(item => planKey(currentCourse.id, item.id) === key);
     if (!lecturer) return;
-    const derived = lecturerSessions(sessionView.lessons, libraryData, currentCourse.id, lecturer.name);
-    const sessions = adminSessions(derived, sessionView.publicPlans[key], sessionView.adminPlans[key]);
+    const derived = isDocumentLecturer(lecturer.name) ? [] : lecturerSessions(sessionView.lessons, libraryData, currentCourse.id, lecturer.name);
+    const sessions = isDocumentLecturer(lecturer.name)
+      ? adminDocSections(sessionView.publicPlans[key], sessionView.adminPlans[key])
+      : adminSessions(derived, sessionView.publicPlans[key], sessionView.adminPlans[key]);
     await publishPlan(key, { courseId: currentCourse.id, lecturerId: lecturer.id, lecturerName: lecturer.name, sessions });
   };
   const runPlanAction = async (button, action, key) => {
@@ -839,6 +860,19 @@ export function mountLibrary(root, account) {
       } else if (action === 'hide') {
         await hidePlan(key);
         sessionToast(anchor, 'Đã ẩn khỏi công khai.');
+      } else if (action === 'add-section' || action === 'remove-section') {
+        // Thẻ "Tài liệu:": thêm mục mới (mở sẵn ô đặt tên) hoặc bỏ mục cuối còn trống; lưu xong đăng luôn.
+        const current = sessionView.adminPlans[key] || {};
+        const count = docSectionCount(current, sessionView.publicPlans[key]) + (action === 'add-section' ? 1 : -1);
+        const saved = await saveAdminPlanSections(key, count);
+        sessionView.adminPlans = { ...sessionView.adminPlans, [key]: { ...current, sections: saved } };
+        await publishNow(key);
+        if (action === 'add-section') {
+          sessionView.editing.add(`${key}::muc-${saved}`);
+          refreshSessions(true);
+          focusLessonInput(`muc-${saved}`, 0);
+          return;
+        }
       }
     } catch {
       sessionToast(anchor, 'Không thực hiện được. Vui lòng thử lại.');

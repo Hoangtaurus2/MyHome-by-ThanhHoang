@@ -16,7 +16,8 @@ export const LIBRARY_RESOURCES = ['sources', 'audio', 'docs', 'anki'];
 export const SESSION_RESOURCES = ['slide', 'photo', 'audio', 'docs', 'anki'];
 export const SESSION_RESOURCE_LABELS = { slide: 'Slide', photo: 'Photo', audio: 'Audio', docs: 'Doc', anki: 'Anki' };
 // Link tài nguyên của một buổi: khoá theo ngày + giờ bắt đầu của buổi (ví dụ 20260922-0730).
-export const sessionSlug = item => `${String(item?.date || '').replace(/-/g, '')}-${String(item?.start || '').replace(/\D/g, '')}`;
+// Mục của thẻ "Tài liệu:" không có ngày giờ: dùng khoá riêng của mục (muc-1, muc-2, …).
+export const sessionSlug = item => item?.slug || `${String(item?.date || '').replace(/-/g, '')}-${String(item?.start || '').replace(/\D/g, '')}`;
 // Một buổi có thể có nhiều bài giảng (mỗi dòng tên bài là một bài), mỗi bài một bộ tài nguyên riêng.
 //   Bài đầu tiên (lessonIndex = 0) dùng đúng khoá cũ → link và bộ thẻ đã có vẫn giữ nguyên.
 //   Bài thứ 2 trở đi thêm ":lesson:N" (N = 2, 3, …) trước ":resource:" nên phân quyền Audio/Docs/Anki không đổi.

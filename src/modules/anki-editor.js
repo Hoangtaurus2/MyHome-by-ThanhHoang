@@ -167,7 +167,7 @@ export async function openAnkiEditor({ deckId, meta, legacyUrl = '', uid = '', n
     const items = deckItemIds(state.cards).length;
     const published = state.status === 'published';
     panel.innerHTML = `<header class="anki-editor-head">
-        <div class="anki-editor-title"><span class="eyebrow ink">Bộ thẻ</span><span class="anki-status-chip is-${state.status}">${published ? 'Đã đăng' : 'Nháp'}</span><h2 id="anki-editor-title">Buổi ${escapeText(meta.number)}. ${escapeText(meta.title || 'Chưa có tên bài giảng')}</h2><p>${escapeText(String(meta.label || '').replaceAll(' · ', ' • '))}</p></div>
+        <div class="anki-editor-title"><span class="eyebrow ink">Bộ thẻ</span><span class="anki-status-chip is-${state.status}">${published ? 'Đã đăng' : 'Nháp'}</span><h2 id="anki-editor-title">${/^muc-/.test(meta.slug || '') ? 'Mục' : 'Buổi'} ${escapeText(meta.number)}. ${escapeText(meta.title || 'Chưa có tên bài giảng')}</h2><p>${escapeText(String(meta.label || '').replaceAll(' · ', ' • '))}</p></div>
         <button type="button" class="anki-close" data-anki-close aria-label="Đóng">×</button>
       </header>
       <div class="anki-editor-body">

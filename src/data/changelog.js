@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.54',
+    date: '2026-12-11',
+    title: 'Thư viện: thẻ Tài liệu có mục tự thêm',
+    status: 'local',
+    changes: {
+      added: [
+        'Thư viện: thẻ có tên bắt đầu bằng "Tài liệu:" là tài liệu chung của học phần, không theo lịch HIU. Có sẵn mục 1., Admin bấm "+ Thêm mục" để thêm chương/bài, bấm đôi để đặt tên. Mỗi mục có đủ dãy nút như buổi học của giảng viên (Soạn, Slide, Photo, Ghi âm, Obsidian, Doc, Anki).'
+      ]
+    }
+  },
+  {
     version: '0.6.53',
     date: '2026-12-10',
     title: 'Bảng xếp hạng, hạn mức mới và chống gian lận học thẻ',
