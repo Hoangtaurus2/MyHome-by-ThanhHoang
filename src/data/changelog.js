@@ -9,6 +9,9 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       improved: [
+        'Sự kiện ĐRL lưu trong cơ sở dữ liệu của web (thay trang "Sự kiện ĐRL" của sheet), chỉ giữ bài có điểm rèn luyện. Admin chỉnh sự kiện được cả trên web lẫn app.',
+        'Nút Cập nhật sự kiện (app Mac): lấy file drl-….json mới nhất tiện ích MyHome xuất trong Tải về; chưa có file mới thì mở Cốc Cốc cho tiện ích tự quét (5 bài · An toàn · tất cả CLB) rồi chờ file. Chỉ lấy bài có key ĐRL, bỏ bài đã có, Haiku điền số điểm, tiêu chí, ngày.',
+        'Phòng khách › Sự kiện: danh sách chia Sắp diễn ra · Đang diễn ra · Đã kết thúc. Admin bấm tên sự kiện để chỉnh, và có danh sách "Cần điền" cho bài Haiku chưa điền đủ.',
         'Quét sự kiện ĐRL: 2 trang CLB liên tiếp không đọc được hoặc chỉ ra 1 bài thì dừng ngay và báo "Facebook đang hạn chế: dừng ở CLB N, quét lại sau", không chờ 2 phút mỗi trang nữa (trang không trả lời chỉ chờ tối đa 1 phút).',
         'Báo cáo quét khi chưa bật Haiku ghi "Bài có key ĐRL: N" thay cho "Sự kiện có điểm rèn luyện" và "Cần xem lại".'
       ],
