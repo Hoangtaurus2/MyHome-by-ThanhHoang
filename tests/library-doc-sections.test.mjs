@@ -15,7 +15,7 @@ assert.equal(docSectionCount({}, { sessions: [{}, {}] }), 2);
 
 const items = docSections(2, { 'muc-2': 'Chương 2. X quang ngực' });
 assert.deepEqual(items.map(item => [item.key, item.number, item.title]), [['muc-1', 1, ''], ['muc-2', 2, 'Chương 2. X quang ngực']]);
-assert.equal(sessionLabel(items[0]), 'Mục 1');
+assert.equal(sessionLabel(items[0]), 'Buổi 1');
 assert.equal(sessionLabel({ number: 3 }), 'Buổi 3');
 
 // Khoá link tài nguyên và bộ thẻ riêng cho từng mục (không trùng nhau dù không có ngày giờ).

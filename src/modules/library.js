@@ -358,7 +358,7 @@ function sessionRows(sessions, { editable = false, planKeyValue = '', placeholde
         : `<span class="lecturer-session-text${line ? '' : ' is-empty'}"${controls?.mode === 'admin' ? ` data-title-edit="${escapeAttribute(`${controls.plan}::${item.key}`)}" data-lesson-index="${index}" title="Bấm đôi để sửa tên bài"` : ''}>${escapeAttribute(line || (item.doc ? 'Chưa có tên chương/bài' : 'Chưa có tên bài giảng'))}</span>`;
       return `<div class="session-lesson${editingThis ? ' is-editing' : ''}">${field}${strip(index, line)}</div>`;
     }).join('');
-    if (item.doc) return `<li class="lecturer-session is-doc-section"><div class="lecturer-session-meta"><span class="lecturer-session-number">${item.number}.</span>${controls?.removable === item.key ? `<button type="button" class="session-plan-btn is-small" data-plan-action="remove-section" data-plan="${escapeAttribute(controls.plan)}" title="Bỏ mục trống này">Bỏ mục</button>` : ''}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
+    if (item.doc) return `<li class="lecturer-session is-doc-section"><div class="lecturer-session-meta"><span class="lecturer-session-number">Buổi ${item.number}.</span>${controls?.removable === item.key ? `<button type="button" class="session-plan-btn is-small" data-plan-action="remove-section" data-plan="${escapeAttribute(controls.plan)}" title="Bỏ buổi trống này">Bỏ buổi</button>` : ''}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
     const number = item.number ? `Buổi ${item.number}.` : '';
     return `<li class="lecturer-session is-tag-${escapeAttribute(item.tag || 'theory')}${item.date > today ? ' is-upcoming' : ''}"><div class="lecturer-session-meta"><span class="lecturer-session-number">${number}</span><span class="lecturer-session-date">${formatSessionDate(item.date)}</span>${sessionTimeLabel(item.start, item.end, item.periods) ? `<span class="lecturer-session-time">${sessionTimeLabel(item.start, item.end, item.periods)}</span>` : ''}${sessionControls(item, controls)}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
   }).join('')}</ol>`;
@@ -407,13 +407,13 @@ function lecturerSessionList(courseId, lecturer, courseLabel = '') {
 const adminDocSections = (published, adminPlan) => docSections(docSectionCount(adminPlan, published), adminPlan?.titles || {});
 function documentSectionList(key, published, resources) {
   const view = sessionView;
-  if (view.mode !== 'admin') return published?.sessions?.length ? sessionRows(published.sessions.map(item => ({ ...item, doc: true, slug: item.slug || item.key, label: item.label || `Mục ${item.number}` })), { resources }) : '';
+  if (view.mode !== 'admin') return published?.sessions?.length ? sessionRows(published.sessions.map(item => ({ ...item, doc: true, slug: item.slug || item.key, label: item.label || `Buổi ${item.number}` })), { resources }) : '';
   if (!view.loaded) return '<p class="lecturer-sessions-empty">Đang tải…</p>';
   const adminPlan = view.adminPlans[key];
   const sessions = adminDocSections(published, adminPlan);
   const status = planStatus(adminPlan, published, sessions);
   const last = sessions.at(-1);
-  const actions = `<button type="button" class="session-plan-btn" data-plan-action="add-section" data-plan="${escapeAttribute(key)}">+ Thêm mục</button>${status !== 'published' ? `<button type="button" class="session-plan-btn is-primary" data-plan-action="publish" data-plan="${escapeAttribute(key)}">${published ? 'Đăng lại bản mới' : 'Đăng công khai'}</button>` : ''}${published ? `<button type="button" class="session-plan-btn" data-plan-action="hide" data-plan="${escapeAttribute(key)}">Ẩn khỏi công khai</button>` : ''}`;
+  const actions = `<button type="button" class="session-plan-btn" data-plan-action="add-section" data-plan="${escapeAttribute(key)}">+ Thêm buổi</button>${status !== 'published' ? `<button type="button" class="session-plan-btn is-primary" data-plan-action="publish" data-plan="${escapeAttribute(key)}">${published ? 'Đăng lại bản mới' : 'Đăng công khai'}</button>` : ''}${published ? `<button type="button" class="session-plan-btn" data-plan-action="hide" data-plan="${escapeAttribute(key)}">Ẩn khỏi công khai</button>` : ''}`;
   const header = `<div class="lecturer-sessions-head"><span class="session-plan-status is-${status}">${PLAN_STATUS_LABELS[status]}</span><div class="session-plan-tools">${actions}</div></div>`;
   const removable = sessions.length > 1 && !last.title ? last.key : '';
   return header + sessionRows(sessions, { planKeyValue: key, resources, controls: { mode: 'admin', plan: key, proposals: {}, editing: editingIn(key, view), removable } });
@@ -870,6 +870,9 @@ export function mountLibrary(root, account) {
         if (action === 'add-section') {
           sessionView.editing.add(`${key}::muc-${saved}`);
           refreshSessions(true);
+          // Ô tên buổi mới điền sẵn số thứ tự ("2. "), anh gõ tiếp tên chương/bài.
+          const field = driveEditorRoot?.querySelector(`[data-lesson-input][data-plan-key="${CSS.escape(key)}"][data-session-title="muc-${saved}"]`);
+          if (field && !field.value) field.value = `${saved}. `;
           focusLessonInput(`muc-${saved}`, 0);
           return;
         }

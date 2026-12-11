@@ -53,13 +53,13 @@ export const periodCount = (start, end, periods = 0) => {
 export const sessionLabel = item => item?.label || (item?.number ? `Buổi ${item.number}` : 'Buổi tạm ngưng');
 
 // Thẻ "Tài liệu: …" trong Thư viện là tài liệu chung của học phần, không theo lịch HIU:
-//   thay cho các buổi là các mục 1., 2., … do Admin tự thêm và đặt tên chương/bài (anh chốt 2026-12-11).
+//   thay cho các buổi theo lịch là Buổi 1, Buổi 2, … do Admin tự thêm và đặt tên chương/bài (anh chốt 2026-12-11).
 //   Mỗi mục có khoá cố định "muc-N" (dùng làm khoá link tài nguyên và bộ thẻ), nên đổi tên không mất link.
 export const isDocumentLecturer = name => /^\s*tài liệu\s*:/iu.test(String(name || '').normalize('NFC'));
 export const docSectionCount = (adminPlan, publicPlan) => Math.max(1, Number(adminPlan?.sections) || publicPlan?.sessions?.length || 1);
 export const docSections = (count, titles = {}) => Array.from({ length: Math.max(1, Number(count) || 1) }, (_, index) => {
   const key = `muc-${index + 1}`;
-  return { key, slug: key, label: `Mục ${index + 1}`, doc: true, number: index + 1, date: '', start: '', tag: '', title: titles?.[key] || '' };
+  return { key, slug: key, label: `Buổi ${index + 1}`, doc: true, number: index + 1, date: '', start: '', tag: '', title: titles?.[key] || '' };
 });
 
 // Danh sách buổi học của một giảng viên trong một học phần (lấy từ lịch HIU riêng), theo thứ tự thời gian.

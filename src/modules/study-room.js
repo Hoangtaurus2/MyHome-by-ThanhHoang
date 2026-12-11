@@ -54,8 +54,7 @@ const anki = {
 };
 
 const deckNodeId = deckId => `deck-${deckId}`;
-// Bộ thẻ của mục thẻ "Tài liệu:" (slug muc-N) ghi "Mục N" thay cho "Buổi N".
-const deckLabel = meta => `${/^muc-/.test(meta.slug || '') ? 'Mục' : 'Buổi'} ${meta.number || '?'}${meta.title ? `. ${meta.title.split('\n')[0]}` : ''}`;
+const deckLabel = meta => `Buổi ${meta.number || '?'}${meta.title ? `. ${meta.title.split('\n')[0]}` : ''}`;
 // Giảng viên chỉ có một buổi mà buổi đó chia nhiều bài (ví dụ thầy Phương: Practice Test 1–4) thì chỉ ghi tên bài, bỏ "Buổi N.".
 const treeDeckLabel = (meta, singleSession) => singleSession && meta.title ? meta.title.split('\n')[0] : deckLabel(meta);
 // Thứ tự bộ thẻ: ngày, số buổi, rồi giờ + thứ tự bài trong buổi theo slug ("20261115-0800" < "-b2" < "-b3" … "-b10").
