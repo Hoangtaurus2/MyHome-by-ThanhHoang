@@ -20,13 +20,8 @@ export const vaultWrite = (vault, file, content) => call('vault_write', { vault,
 export const vaultRename = (vault, from, to) => call('vault_rename', { vault, from, to });
 export const vaultOpen = (vault, file, page = null) => call('vault_open', { vault, file, page });
 export const vaultSearch = (vault, query) => call('vault_search', { vault, query });
-export const lessonFetchSlide = url => call('lesson_fetch_slide', { url });
-export const lessonDatalab = file => call('lesson_datalab', { file });
-export const datalabKeySaved = () => call('lesson_datalab_key_saved');
-export const saveDatalabKey = key => call('lesson_save_datalab_key', { key });
-export const datalabKeys = () => call('lesson_datalab_keys');
-export const removeDatalabKey = index => call('lesson_remove_datalab_key', { index });
-export const moveDatalabKey = (index, up) => call('lesson_move_datalab_key', { index, up });
+export const lessonImportFile = () => call('lesson_import_file');
+export const lessonPasteText = () => call('lesson_paste_text');
 export const lessonClaude = (prompt, model) => call('lesson_claude', { prompt, model });
 // Phòng tập: Claude soạn câu hỏi từ chữ + ảnh (data URL); đổi HEIC/RAW/PDF sang JPEG (base64) bằng sips.
 export const practiceClaude = (prompt, images, model) => call('practice_claude', { prompt, images, model });

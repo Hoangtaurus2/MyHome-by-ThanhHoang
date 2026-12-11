@@ -21,7 +21,7 @@ const FLASHCARD_OLD = '3. Md → Anki.md';
 // Nút Soạn bài chỉ chạy tới Dàn ý; Bộ câu hỏi anh tự làm từng đoạn.
 export const AUTO_STAGES = STAGES.filter(stage => stage.id !== 'cards');
 export const stageIndex = id => STAGES.findIndex(stage => stage.id === id);
-// Model Claude cho bước 2, 3, 4 (bước 1 chạy DataLab). App chỉ nhận đúng các id này.
+// Model Claude cho bước 2, 3, 4 (bước 1 anh tự Nhập/Dán md). App chỉ nhận đúng các id này.
 export const MODELS = [
   { id: 'claude-opus-5-5', label: 'Opus 5.5', power: 'Mạnh nhất', speed: 'Chậm nhất, tốn hạn mức nhất', hint: 'Chuẩn hoá: bài khó, nhiều thuật ngữ, cần sắp xếp lại kỹ.' },
   { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', power: 'Mạnh', speed: 'Nhanh vừa, tốn vừa', hint: 'Dàn ý và Flashcard.' },
@@ -166,21 +166,6 @@ export function flipCardsForVault(cards) {
 // Mã file Google Docs trong link (để biết icon Doc đã trỏ đúng Docs này chưa).
 export const googleDocId = value => String(value || '').match(/\/document\/d\/([\w-]+)/)?.[1] || '';
 
-// Link Slide đã gán → link tải file. Google Slides xuất PDF; file Drive tải thẳng; thư mục thì không dùng được.
-export function slideDownloadUrl(value) {
-  let url;
-  try { url = new URL(String(value || '').trim()); } catch { return null; }
-  if (url.protocol !== 'https:') return null;
-  const path = url.pathname;
-  if (url.hostname === 'docs.google.com') {
-    const [, kind, id] = path.match(/^\/(presentation|document)\/d\/([\w-]+)/) || [];
-    return id ? `https://docs.google.com/${kind}/d/${id}/export/pdf` : null;
-  }
-  if (url.hostname !== 'drive.google.com' || path.includes('/folders/')) return null;
-  const id = path.match(/^\/file\/d\/([\w-]+)/)?.[1] || url.searchParams.get('id');
-  return id && /^[\w-]+$/.test(id) ? `https://drive.google.com/uc?export=download&id=${id}` : null;
-}
-
 const TAG_SHORT = { theory: 'LT', practical: 'TH', online: 'TT', test: 'KT', exam: 'Thi' };
 export { periodCount };
 // Giờ học + số tiết cạnh ngày buổi học: "7:30-12:00 (5t)". Thiếu giờ kết thúc thì chỉ ghi giờ bắt đầu.
@@ -204,8 +189,8 @@ export function lessonHeading({ courseName, lecturerName, number, tag, tagNumber
 }
 const headingLines = heading => [heading.course, heading.lecturer, heading.lesson].filter(Boolean);
 
-// Chặng 1: lấy nguyên văn bản md DataLab, chỉ chèn các dòng tiêu đề lên đầu (không qua Claude, không tốn token).
-// DataLab phân trang chèn dòng "{0}-----…" trước mỗi trang (đếm từ 0): đổi thành "[Slide N]" để chặng 2 ghi nguồn slide cạnh tiêu đề.
+// Chặng 1: lấy nguyên văn bản md anh Nhập/Dán, chỉ chèn các dòng tiêu đề lên đầu (không qua Claude, không tốn token).
+// Bản md kiểu DataLab/Marker có dòng "{0}-----…" trước mỗi trang (đếm từ 0): đổi thành "[Slide N]" để chặng 2 ghi nguồn slide cạnh tiêu đề.
 export const markSlides = text => String(text || '').replace(/^\{(\d+)\}-{10,}[ \t]*$/gm, (_, page) => `[Slide ${Number(page) + 1}]`);
 export const extractMarkdown = (source, heading) => `${headingLines(heading).join('\n')}\n\n${markSlides(stripImageCaptions(source))}\n`;
 

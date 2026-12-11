@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.60',
+    date: '2026-12-11',
+    title: 'Soạn bài: Nhập, Dán nội dung; bỏ DataLab',
+    status: 'production',
+    changes: {
+      added: [
+        'Soạn bài, bước Nội dung: nút "Nhập" mở thư mục Tải về để chọn file .md hoặc .txt, nút "Dán" lấy chữ anh đang copy. App tự chèn tiêu đề bài, ghi vào file "1. Nội dung" và hỏi trước khi ghi đè.'
+      ],
+      removed: [
+        'Bỏ DataLab: không còn mục "Key DataLab" trong menu Tài khoản, nút "Soạn bài" không tự đọc file Slide nữa. Chưa có nội dung thì app nhắc bấm Nhập hoặc Dán, có rồi thì chạy tiếp Chuẩn hoá và Dàn ý.'
+      ]
+    }
+  },
+  {
     version: '0.6.59',
     date: '2026-12-11',
     title: 'Thư viện: thẻ Tài liệu ghi Buổi 1, Buổi 2',

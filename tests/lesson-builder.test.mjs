@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { stampTime, NORMALIZE_SKILL, NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, slideDownloadUrl, stageFile } from '../src/modules/lesson-builder.js';
+import { stampTime, NORMALIZE_SKILL, NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, parseCards, stageFile } from '../src/modules/lesson-builder.js';
 
 // Bốn bước theo đúng thứ tự anh chốt (2026-11-25): Nội dung → Chuẩn hoá → Dàn ý → Flashcard.
 assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'outline', 'cards']);
@@ -18,15 +18,6 @@ assert.deepEqual(STAGES.map(stage => stage.label), ['Nội dung', 'Chuẩn hoá'
 const back = cardsFromMarkdown(cardsToMarkdown([{ front: 'Cơ thẳng bụng, NU-BT-TK-CN?', back: '- NU: Xương mu\n- BT: Sụn sườn 5-7' }, { front: 'Thành bụng gồm những cơ nào?', back: '- Thẳng bụng' }]));
 assert.deepEqual(back.map(card => [card.type, card.front, card.back]), [['flip', 'Cơ thẳng bụng, NU-BT-TK-CN?', '- NU: Xương mu\n- BT: Sụn sườn 5-7'], ['flip', 'Thành bụng gồm những cơ nào?', '- Thẳng bụng']]);
 assert.deepEqual(cardsFromMarkdown(''), []);
-
-// Link Slide → link tải file.
-assert.equal(slideDownloadUrl('https://drive.google.com/file/d/1AbC-x_9/view?usp=sharing'), 'https://drive.google.com/uc?export=download&id=1AbC-x_9');
-assert.equal(slideDownloadUrl('https://drive.google.com/open?id=1AbC'), 'https://drive.google.com/uc?export=download&id=1AbC');
-assert.equal(slideDownloadUrl('https://docs.google.com/presentation/d/1XyZ/edit#slide=id.p'), 'https://docs.google.com/presentation/d/1XyZ/export/pdf');
-assert.equal(slideDownloadUrl('https://drive.google.com/drive/folders/1Folder'), null);
-assert.equal(slideDownloadUrl('https://example.com/a.pdf'), null);
-assert.equal(slideDownloadUrl('http://drive.google.com/file/d/1A/view'), null);
-assert.equal(slideDownloadUrl(''), null);
 
 // Lời nhắc giữ đúng yêu cầu của anh.
 // Tiêu đề theo cách anh ghi bài, không có mã học phần.
@@ -71,13 +62,6 @@ assert.match(library, /if \(!isTauriApp\(\)\) \{ sessionToast\(button, 'Soạn b
 assert.match(library, /await import\('\.\/lesson-builder-dialog\.js'\)/);
 assert.doesNotMatch(library, /^import .*lesson-builder-dialog/m);
 
-// Ô nhập key DataLab chỉ có trong menu tài khoản của app (cạnh Kho Obsidian), key không quay lại web.
-const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-assert.match(main, /canSwitchTypes && isTauriApp\(\) \?[^\n]*data-datalab-key>Key DataLab/);
-const lesson = readFileSync(new URL('../src-tauri/src/lesson.rs', import.meta.url), 'utf8');
-assert.match(lesson, /fn lesson_datalab_key_saved\(\) -> bool/);
-assert.match(lesson, /mode\(0o600\)/);
-
 // Thứ tự trong cùng loại buổi (LT1, TH1, LT2…), buổi tạm ngưng không đếm.
 const { numberSessions } = await import('../src/modules/library-link.js');
 assert.deepEqual(numberSessions([{ tag: 'theory' }, { tag: 'practical' }, { tag: 'suspended' }, { tag: 'theory' }]).map(item => [item.number, item.tagNumber]), [[1, 1], [2, 1], [null, null], [3, 2]]);
@@ -112,11 +96,6 @@ assert.equal(stripFence('```md\n# Bài\n\n- Ý một\n```'), '# Bài\n\n- Ý m�
 assert.equal(stripFence('# Bài\n```js\nx\n```'), '# Bài\n```js\nx\n```');
 const rust = readFileSync(new URL('../src-tauri/src/lesson.rs', import.meta.url), 'utf8');
 assert.match(rust, /"--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--system-prompt"/);
-assert.match(rust, /\.text\("disable_image_captions", "true"\)/);
-
-// Cấu hình DataLab theo bảng anh chọn.
-for (const [field, value] of [['merge_cross_page', 'true'], ['disable_image_captions', 'true'], ['disable_image_extraction', 'true'], ['paginate', 'true'], ['skip_cache', 'true'], ['fence_synthetic_captions', 'true']]) assert.match(rust, new RegExp(`\\.text\\("${field}", "${value}"\\)`));
-assert.doesNotMatch(rust, /token_efficient_markdown/);
 
 assert.equal(NORMALIZE_SKILL, '_Skill/chuan-hoa-md/SKILL.md');
 assert.equal(stampTime('# Bài\n- Học phần: A\n- Giảng viên: B\n\n## I', new Date(2026, 10, 6, 15, 7)), '# Bài\n- Học phần: A\n- Giảng viên: B\n- Thời gian soạn: 15:07 06.11.2026\n\n## I');

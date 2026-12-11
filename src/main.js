@@ -175,7 +175,7 @@ function renderApp() {
   const adminAction = role === 'admin' ? '<button type="button" class="admin-entry" data-admin-area>Quản lý người dùng</button>' : '';
   const backupAction = role === 'admin' && canSwitchTypes ? '<button type="button" class="admin-entry" data-backup-area>Sao lưu dữ liệu</button>' : '';
   // Theo tài khoản Admin gốc, không theo loại tài khoản đang xem (đang ở Member vẫn thấy).
-  const obsidianAction = canSwitchTypes && isTauriApp() ? '<button type="button" class="admin-entry" data-obsidian-area>Kho Obsidian</button><button type="button" class="admin-entry" data-datalab-key>Key DataLab</button>' : '';
+  const obsidianAction = canSwitchTypes && isTauriApp() ? '<button type="button" class="admin-entry" data-obsidian-area>Kho Obsidian</button>' : '';
   // Thanh đầu trang chỉ còn 4 tab, luôn nằm trên cùng (cả máy tính lẫn điện thoại); tab Tài khoản mở cài đặt tài khoản.
   const accountTab = guestVisit
     ? `<button type="button" data-guest-login>${icon('user', 19)}<span>Đăng nhập</span></button>`
@@ -309,7 +309,6 @@ function renderApp() {
   });
   document.querySelector('[data-admin-area]')?.addEventListener('click', () => { setAccountMenu(false); navigate('admin'); });
   document.querySelector('[data-vault-search]')?.addEventListener('click', toggleSearch);
-  document.querySelector('[data-datalab-key]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/lesson-builder-dialog.js').then(({ openDatalabKeyDialog }) => openDatalabKeyDialog()); });
   document.querySelector('[data-obsidian-area]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/obsidian-dialog.js').then(({ openObsidianDialog }) => openObsidianDialog()); });
   document.querySelector('[data-backup-area]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/backup-dialog.js').then(({ openBackupDialog }) => openBackupDialog(getRootAccount())); });
   document.querySelector('[data-submission-area]')?.addEventListener('click', () => { setAccountMenu(false); navigate('submissions'); });

@@ -1,5 +1,4 @@
-// Soạn bài: tải file Slide đã gán về máy và nhờ Claude Code (đã đăng nhập trên Mac) xử lý từng chặng.
-use sha2::{Digest, Sha256};
+// Soạn bài: nhận nội dung anh nhập/dán và nhờ Claude Code (đã đăng nhập trên Mac) xử lý từng chặng.
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
@@ -15,193 +14,25 @@ fn cache_dir() -> Result<PathBuf, String> {
   Ok(dir)
 }
 
-// Chỉ tải từ Google Drive/Docs; trang HTML trả về nghĩa là file chưa chia sẻ hoặc Drive đòi xác nhận.
-fn allowed(url: &url::Url) -> bool {
-  url.scheme() == "https" && matches!(url.host_str(), Some("drive.google.com" | "docs.google.com"))
-}
-
-// Drive hay trả "application/octet-stream" nên xem thêm mấy byte đầu của file.
-fn extension(content_type: &str, head: &[u8]) -> Option<&'static str> {
-  match content_type.split(';').next().unwrap_or("").trim() {
-    "application/pdf" => Some("pdf"),
-    "application/vnd.openxmlformats-officedocument.presentationml.presentation" => Some("pptx"),
-    "application/vnd.ms-powerpoint" => Some("ppt"),
-    "text/html" => None,
-    _ if head.starts_with(b"%PDF") => Some("pdf"),
-    _ if head.starts_with(b"PK\x03\x04") => Some("pptx"),
-    _ if head.starts_with(&[0xD0, 0xCF, 0x11, 0xE0]) => Some("ppt"),
-    _ => None,
+// Nút Nhập ở bước Nội dung: hộp chọn file của macOS mở sẵn thư mục Tải về, chỉ nhận file chữ (md, txt).
+// Anh bấm Huỷ thì trả chuỗi rỗng.
+#[tauri::command]
+pub async fn lesson_import_file() -> Result<String, String> {
+  let script = r#"POSIX path of (choose file with prompt "Chọn file nội dung (md, txt)" of type {"md", "markdown", "txt", "public.plain-text"} default location (path to downloads folder))"#;
+  let output = Command::new("/usr/bin/osascript").args(["-e", script]).output().await.map_err(|error| error.to_string())?;
+  if !output.status.success() {
+    return Ok(String::new()); // -128: anh bấm Huỷ
   }
-}
-
-#[tauri::command]
-pub async fn lesson_fetch_slide(url: String) -> Result<String, String> {
-  let parsed = url::Url::parse(&url).map_err(|_| "Link tải slide không hợp lệ.".to_string())?;
-  if !allowed(&parsed) {
-    return Err("Chỉ tải được slide từ Google Drive.".into());
-  }
-  let response = reqwest::Client::new().get(parsed).send().await.map_err(|error| error.to_string())?;
-  if !response.status().is_success() {
-    return Err(format!("Drive trả lỗi {} khi tải slide.", response.status().as_u16()));
-  }
-  let kind = response.headers().get(reqwest::header::CONTENT_TYPE).and_then(|value| value.to_str().ok()).unwrap_or("").to_string();
-  let bytes = response.bytes().await.map_err(|error| error.to_string())?;
-  let ext = extension(&kind, &bytes).ok_or("Không tải được file slide: hãy chia sẻ file ở chế độ \"Bất kỳ ai có đường liên kết\".")?;
-  let name = format!("{:x}", Sha256::digest(url.as_bytes()));
-  let target = cache_dir()?.join(format!("{}.{ext}", &name[..16]));
-  tokio::fs::write(&target, &bytes).await.map_err(|error| error.to_string())?;
-  Ok(target.to_string_lossy().into_owned())
-}
-
-const DATALAB_URL: &str = "https://www.datalab.to/api/v1/convert";
-// Cloudflare của DataLab chặn yêu cầu không có User-Agent trình duyệt (lỗi 403 1010).
-const BROWSER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126.0 Safari/537.36";
-const DATALAB_TIMEOUT: Duration = Duration::from_secs(15 * 60);
-
-// Các key anh nhập trong menu tài khoản, mỗi dòng một key, cất ở ~/.config/myhome/datalab.key (quyền 600);
-// không trả nguyên key về web, không lưu vào code. Key 1 hết lượt/bị từ chối thì tự chuyển sang key 2, 3…
-fn datalab_key_path() -> Result<PathBuf, String> {
-  let home = std::env::var("HOME").map_err(|error| error.to_string())?;
-  Ok(PathBuf::from(home).join(".config/myhome/datalab.key"))
-}
-
-fn datalab_keys() -> Vec<String> {
-  let Ok(path) = datalab_key_path() else { return Vec::new() };
-  std::fs::read_to_string(path).unwrap_or_default().lines().map(str::trim).filter(|line| !line.is_empty()).map(str::to_string).collect()
-}
-
-fn write_datalab_keys(keys: &[String]) -> Result<(), String> {
-  use std::io::Write;
-  use std::os::unix::fs::OpenOptionsExt;
-  let path = datalab_key_path()?;
-  if let Some(dir) = path.parent() {
-    std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
-  }
-  let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&path).map_err(|error| error.to_string())?;
-  file.write_all(keys.join("\n").as_bytes()).map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-pub fn lesson_datalab_key_saved() -> bool {
-  !datalab_keys().is_empty()
-}
-
-// Chỉ trả 4 kí tự cuối của từng key để anh nhận ra key nào.
-#[tauri::command]
-pub fn lesson_datalab_keys() -> Vec<String> {
-  datalab_keys().iter().map(|key| { let tail: String = key.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect(); format!("…{tail}") }).collect()
-}
-
-// Thêm key vào cuối danh sách (trùng thì bỏ qua).
-#[tauri::command]
-pub fn lesson_save_datalab_key(key: String) -> Result<(), String> {
-  let key = key.trim().to_string();
-  if key.is_empty() || key.chars().any(char::is_whitespace) {
-    return Err("Key DataLab không hợp lệ.".into());
-  }
-  let mut keys = datalab_keys();
-  if !keys.contains(&key) { keys.push(key); }
-  write_datalab_keys(&keys)
-}
-
-#[tauri::command]
-pub fn lesson_remove_datalab_key(index: usize) -> Result<(), String> {
-  let mut keys = datalab_keys();
-  if index >= keys.len() { return Err("Không tìm thấy key này.".into()); }
-  keys.remove(index);
-  write_datalab_keys(&keys)
-}
-
-#[tauri::command]
-pub fn lesson_move_datalab_key(index: usize, up: bool) -> Result<(), String> {
-  let mut keys = datalab_keys();
-  let target = if up { index.checked_sub(1) } else { Some(index + 1) };
-  match target { Some(target) if index < keys.len() && target < keys.len() => keys.swap(index, target), _ => return Ok(()) }
-  write_datalab_keys(&keys)
-}
-
-// Mỗi lần thử key phải dựng lại form (form chỉ gửi được một lần).
-fn form_for(bytes: &[u8], name: &str, mime: &str) -> Result<reqwest::multipart::Form, String> {
-  Ok(reqwest::multipart::Form::new()
-    .text("output_format", "markdown")
-    // Theo cấu hình anh chọn trên DataLab (2026-11-04): hợp nhất nội dung giữa các trang, tắt chú thích hình,
-    // tắt trích xuất hình; không giữ đầu/chân trang, không trích liên kết.
-    // Có phân trang (2026-11-07): mỗi trang mở đầu bằng "{N}-----", app đổi thành "[Slide N]" để chặng 2 ghi nguồn slide.
-    .text("mode", "balanced")
-    .text("merge_cross_page", "true")
-    .text("disable_image_captions", "true")
-    // DataLab vẫn có lúc chèn mô tả hình (B1 Neuron 2026-11-07): bọc chú thích vào <!-- --> để app cắt bỏ (lesson-builder.js).
-    .text("fence_synthetic_captions", "true")
-    .text("disable_image_extraction", "true")
-    .text("paginate", "true")
-    // Không dùng bản cũ trong bộ nhớ đệm (có thể làm từ cấu hình còn chú thích hình); DataLab vẫn tính tiền mỗi lần gửi.
-    .text("skip_cache", "true")
-    .part("file", reqwest::multipart::Part::bytes(bytes.to_vec()).file_name(name.to_string()).mime_str(mime).map_err(|error| error.to_string())?))
-}
-
-// Đọc slide bằng DataLab (chỉ lấy chữ, không mô tả hình), chỉ nhận file đã tải vào thư mục Soạn bài.
-#[tauri::command]
-pub async fn lesson_datalab(file: String) -> Result<String, String> {
-  let path = PathBuf::from(&file);
-  let dir = cache_dir()?;
-  if path.parent() != Some(dir.as_path()) {
-    return Err("File slide không nằm trong thư mục Soạn bài.".into());
-  }
-  let name = path.file_name().and_then(|name| name.to_str()).unwrap_or("slide").to_string();
+  let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
   let bytes = tokio::fs::read(&path).await.map_err(|error| error.to_string())?;
-  // DataLab xét loại file theo MIME của phần đính kèm; để trống thì báo 400 "Invalid file type".
-  let mime = mime_for(path.extension().and_then(|ext| ext.to_str()).unwrap_or("")).ok_or("Chỉ đọc được file PDF hoặc PowerPoint.")?;
-  let keys = datalab_keys();
-  if keys.is_empty() {
-    return Err("Chưa có key DataLab. Anh thêm key ở menu Tài khoản › Key DataLab.".into());
-  }
-  let client = reqwest::Client::builder().user_agent(BROWSER_AGENT).build().map_err(|error| error.to_string())?;
-  // Thử lần lượt từng key: key hết lượt/hết tiền/không hợp lệ (401, 402, 403, 429) thì chuyển key kế tiếp.
-  let mut submit = serde_json::Value::Null;
-  let mut used = None;
-  let mut errors = Vec::new();
-  for (index, candidate) in keys.iter().enumerate() {
-    let form = form_for(&bytes, &name, mime)?;
-    let response = client.post(DATALAB_URL).header("X-Api-Key", candidate).multipart(form).send().await.map_err(|error| error.to_string())?;
-    let status = response.status();
-    let body: serde_json::Value = response.json().await.unwrap_or_default();
-    if status.is_success() { submit = body; used = Some(candidate.clone()); break; }
-    let detail = body["detail"].as_str().unwrap_or("").to_string();
-    errors.push(format!("key {} ({}): {detail}", index + 1, status.as_u16()));
-    if !matches!(status.as_u16(), 401 | 402 | 403 | 429) { break; }
-  }
-  let key = used.ok_or_else(|| format!("DataLab từ chối mọi key: {}", errors.join("; ")))?;
-  let check = submit["request_check_url"].as_str().ok_or("DataLab không trả link theo dõi.")?.to_string();
-  let started = std::time::Instant::now();
-  loop {
-    tokio::time::sleep(Duration::from_secs(3)).await;
-    if started.elapsed() > DATALAB_TIMEOUT {
-      return Err("DataLab chạy quá 15 phút nên em dừng lại.".into());
-    }
-    let data: serde_json::Value = client.get(&check).header("X-Api-Key", &key).send().await
-      .map_err(|error| error.to_string())?.json().await.map_err(|error| error.to_string())?;
-    if data["success"] == serde_json::Value::Bool(false) {
-      return Err(format!("DataLab báo lỗi: {}", data["error"].as_str().unwrap_or("không rõ")));
-    }
-    if data["status"] == "complete" {
-      if let Some(text) = data["markdown"].as_str().filter(|text| !text.trim().is_empty()) {
-        return Ok(text.to_string());
-      }
-      // Kết quả lớn có thể không trả kèm mà để ở result_url (tải không cần key).
-      let url = data["result_url"].as_str().ok_or("DataLab trả về bản trống.")?;
-      let result: serde_json::Value = client.get(url).send().await.map_err(|error| error.to_string())?.json().await.map_err(|error| error.to_string())?;
-      return result["markdown"].as_str().filter(|text| !text.trim().is_empty()).map(str::to_string).ok_or("DataLab trả về bản trống.".into());
-    }
-  }
+  String::from_utf8(bytes).map_err(|_| "File không phải văn bản UTF-8 (md, txt).".to_string())
 }
 
-fn mime_for(ext: &str) -> Option<&'static str> {
-  match ext {
-    "pdf" => Some("application/pdf"),
-    "pptx" => Some("application/vnd.openxmlformats-officedocument.presentationml.presentation"),
-    "ppt" => Some("application/vnd.ms-powerpoint"),
-    _ => None,
-  }
+// Nút Dán ở bước Nội dung: đọc chữ đang có trong clipboard của Mac.
+#[tauri::command]
+pub async fn lesson_paste_text() -> Result<String, String> {
+  let output = Command::new("/usr/bin/pbpaste").env("LANG", "en_US.UTF-8").output().await.map_err(|error| error.to_string())?;
+  Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 fn claude_binary() -> Result<PathBuf, String> {
@@ -371,29 +202,4 @@ mod tests {
   }
 
   use super::*;
-
-  #[test]
-  fn only_google_hosts() {
-    assert!(allowed(&url::Url::parse("https://drive.google.com/uc?id=1").unwrap()));
-    assert!(allowed(&url::Url::parse("https://docs.google.com/presentation/d/1/export/pdf").unwrap()));
-    assert!(!allowed(&url::Url::parse("http://drive.google.com/uc?id=1").unwrap()));
-    assert!(!allowed(&url::Url::parse("https://example.com/a.pdf").unwrap()));
-  }
-
-  #[test]
-  fn upload_types() {
-    assert_eq!(mime_for("pdf"), Some("application/pdf"));
-    assert_eq!(mime_for("pptx"), Some("application/vnd.openxmlformats-officedocument.presentationml.presentation"));
-    assert_eq!(mime_for("bin"), None);
-  }
-
-  #[test]
-  fn slide_types() {
-    assert_eq!(extension("application/pdf", b""), Some("pdf"));
-    assert_eq!(extension("application/vnd.openxmlformats-officedocument.presentationml.presentation", b""), Some("pptx"));
-    assert_eq!(extension("application/octet-stream", b"%PDF-1.7"), Some("pdf"));
-    assert_eq!(extension("application/octet-stream", b"PK\x03\x04rest"), Some("pptx"));
-    assert_eq!(extension("text/html; charset=utf-8", b"%PDF"), None);
-    assert_eq!(extension("application/octet-stream", b"<html>"), None);
-  }
 }

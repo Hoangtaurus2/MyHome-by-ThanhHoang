@@ -12,8 +12,8 @@ import { normalizeCard, validateCard, CARD_TYPE_LABELS } from './anki-cards.js';
 import { loadDeckForEdit, saveCardAids, saveDeck } from './anki-store.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, AUTO_STAGES, QUESTION_SOURCES, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, renameStageLinks, stageDocKey, stageDocName, stampTime, fixOutlineLinks, outlinePrompt, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, slideDownloadUrl, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, fillDefinition } from './lesson-builder.js';
-import { driveFindDoc, driveSaveDoc, datalabKeys, moveDatalabKey, removeDatalabKey, lessonClaude, lessonDatalab, saveDatalabKey, lessonFetchSlide, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, AUTO_STAGES, QUESTION_SOURCES, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, renameStageLinks, stageDocKey, stageDocName, stampTime, fixOutlineLinks, outlinePrompt, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, fillDefinition } from './lesson-builder.js';
+import { driveFindDoc, driveSaveDoc, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Dàn ý và Flashcard Sonnet (khoá v2 để bỏ lựa chọn cũ).
 const MODEL_KEY = stageId => `myhome-lesson-model-v2-${stageId}`;
@@ -134,7 +134,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const mdStage = id => {
     const notices = id === 'normalize' ? noticeItems(state.md.normalize) : [];
     const noticeBox = notices.length ? `<fieldset class="lesson-notices"><legend>Cần lưu tâm: tick mục anh muốn học thêm</legend>${notices.map((item, index) => `<label><input type="checkbox" data-lesson-notice="${index}"${state.picked.has(item) ? ' checked' : ''}> ${escapeHtml(item)}</label>`).join('')}<button type="button" class="outline-btn" data-lesson-extend${state.picked.size && !state.busy ? '' : ' disabled'}>Bổ sung mục đã chọn</button></fieldset>` : '';
-    const empty = { extract: 'Chưa có nội dung. Bấm "Soạn bài" để DataLab đọc file Slide đã gán rồi chạy tiếp các bước sau.', normalize: 'Chưa chuẩn hoá. Bấm "Soạn bài".', outline: 'Chưa có dàn ý. Bấm "Soạn bài" (dàn ý đọc bản đã chuẩn hoá).' }[id];
+    const empty = { extract: 'Chưa có nội dung. Bấm "Nhập" để chọn file md trong Tải về hoặc "Dán" để dán chữ đã copy, rồi bấm "Soạn bài" để chạy tiếp các bước sau.', normalize: 'Chưa chuẩn hoá. Bấm "Soạn bài".', outline: 'Chưa có dàn ý. Bấm "Soạn bài" (dàn ý đọc bản đã chuẩn hoá).' }[id];
     return `<textarea class="lesson-md" data-lesson-md readonly spellcheck="false" title="Chỉ xem. Sửa trong Obsidian rồi bấm Cập nhật từ Obsidian." placeholder="${escapeHtml(empty)}">${escapeHtml(state.md[id])}</textarea>${noticeBox}`;
   };
   // Nút Mode: chọn model Claude cho bước đang xem (Chuẩn hoá, Dàn ý, Bộ câu hỏi).
@@ -152,7 +152,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const stage = STAGES[state.stage];
     const busy = state.busy ? ' disabled' : '';
     // Cùng hàng với tiêu đề: tên model (bấm để đổi), icon Cập nhật từ Obsidian, nút Soạn bài.
-    return `<div class="lesson-toolbar">${stage.id === 'extract' ? '' : modePicker(stage.id)}<button type="button" class="lesson-ring-btn" data-lesson-sync${busy} title="Cập nhật từ Obsidian: đọc lại file đã sửa và cập nhật Google Docs của các bước" aria-label="Cập nhật từ Obsidian">${icon('refresh', 18)}</button><button type="button" class="primary-btn" data-lesson-all${busy} title="Chạy các bước còn thiếu: Nội dung → Chuẩn hoá → Dàn ý">Soạn bài</button></div>`;
+    // Bước Nội dung: Nhập (chọn file md/txt trong Tải về) hoặc Dán (chữ đang copy).
+    const sources = `<button type="button" class="outline-btn" data-lesson-import${busy} title="Chọn file md hoặc txt trong thư mục Tải về làm nội dung">Nhập</button><button type="button" class="outline-btn" data-lesson-paste${busy} title="Dán chữ anh đã copy làm nội dung">Dán</button>`;
+    return `<div class="lesson-toolbar">${stage.id === 'extract' ? sources : modePicker(stage.id)}<button type="button" class="lesson-ring-btn" data-lesson-sync${busy} title="Cập nhật từ Obsidian: đọc lại file đã sửa và cập nhật Google Docs của các bước" aria-label="Cập nhật từ Obsidian">${icon('refresh', 18)}</button><button type="button" class="primary-btn" data-lesson-all${busy} title="Chạy các bước còn thiếu: Chuẩn hoá → Dàn ý (cần có Nội dung trước)">Soạn bài</button></div>`;
   };
   // Bước Bộ câu hỏi: trái là nguồn, phải là các câu hỏi đang soạn.
   // Dòng nguồn: mờ = đã Lưu xong; zoom nhẹ = đoạn đang tạo hoặc vừa tạo còn câu chưa lưu (ưu tiên hơn mờ); bình thường = chưa tạo tới.
@@ -304,17 +306,17 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   };
   const ask = (auto, id, message, ok) => (auto || !has(id) ? true : askConfirm(message, { ok }));
 
-  // Bước 1 · Nội dung: DataLab đọc slide → md nguyên văn (không qua Claude).
-  const runExtract = async ({ auto = false } = {}) => {
-    const link = slideDownloadUrl(slideUrl);
-    if (!link) throw new Error(slideUrl ? 'Link Slide là thư mục hoặc không phải file Google Drive. Gán link tới đúng file slide.' : 'Bài này chưa gán link Slide.');
-    if (!(await ask(auto, 'extract', 'Chạy DataLab lại sẽ ghi đè file "1. Nội dung" trong Obsidian (DataLab tính tiền mỗi lần). Chạy tiếp?', 'Chạy lại'))) { addNotice('Đã huỷ, chưa chạy DataLab.'); return; }
-    say('Đang tải file Slide…');
-    const file = await lessonFetchSlide(link);
-    say('DataLab đang đọc slide…');
-    await write('extract', extractMarkdown(await lessonDatalab(file), heading));
+  // Bước 1 · Nội dung: anh tự Nhập hoặc Dán md; "Soạn bài" chỉ chạy từ Chuẩn hoá khi file 1 đã có nội dung.
+  const runExtract = async () => { throw new Error('Chưa có nội dung. Anh bấm "Nhập" hoặc "Dán" ở bước Nội dung trước.'); };
+  // Bước 1 bằng tay: nội dung lấy từ file anh chọn (Nhập) hoặc clipboard (Dán), chèn tiêu đề bài, đổi dấu trang thành [Slide N], bỏ chú thích hình.
+  const useText = async (read, from) => {
+    const text = await read();
+    if (!text?.trim()) { addNotice(from === 'paste' ? 'Clipboard đang trống, anh copy nội dung rồi bấm Dán lại.' : 'Chưa chọn file nào.'); return; }
+    if (!(await ask(false, 'extract', 'Thay nội dung sẽ ghi đè file "1. Nội dung" trong Obsidian. Thay tiếp?', 'Thay'))) { addNotice('Đã huỷ, giữ nguyên file 1.'); return; }
+    await write('extract', extractMarkdown(text, heading));
     await sync();
     await pushDoc('extract');
+    addNotice(from === 'paste' ? 'Đã dán vào "1. Nội dung".' : 'Đã nhập file vào "1. Nội dung".');
   };
   // Bước 2 · Chuẩn hoá: một lần gọi Claude, chỉ đọc file 1 (hoặc bổ sung mục Cần lưu tâm vào file 2).
   const runNormalize = async ({ auto = false, extras = [] } = {}) => {
@@ -625,6 +627,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     // Cập nhật từ Obsidian: đọc lại 4 file, lưu lại Google Docs của các bước đã có.
     if (target.matches('[data-lesson-sync]')) { work('Đang cập nhật từ Obsidian…', async () => { await sync(); for (const stage of STAGES) await pushDoc(stage.id); addNotice('Đã đọc lại từ Obsidian và cập nhật Google Docs.'); }); return; }
     if (target.matches('[data-lesson-slide]')) { openDriveFile(slideUrl).catch(() => {}); return; }
+    if (target.matches('[data-lesson-import]')) { work('Đang mở thư mục Tải về…', () => useText(lessonImportFile, 'import')); return; }
+    if (target.matches('[data-lesson-paste]')) { work('Đang dán nội dung…', () => useText(lessonPasteText, 'paste')); return; }
     if (target.matches('[data-lesson-all]')) { work('Đang soạn bài…', runAll, { timed: true }); return; }
     if (target.matches('[data-qa-source]')) { state.qa.source = target.dataset.qaSource; state.selection = null; state.float = null; keepQa(); draw(); return; }
     if (target.matches('[data-qa-make]')) { makeQuestions('mcq'); return; }
@@ -746,59 +750,5 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     await loadDeckCards();
     if (!state.qa.source) state.qa.source = has('outline') ? 'outline' : 'normalize';
     state.stage = Math.max(0, [...STAGES].map(stage => stage.id).findLastIndex(id => has(id) || (id === 'cards' && state.qa.passages.length)));
-  });
-}
-
-// Menu tài khoản → Key DataLab (Admin, app Mac). Nhiều key: key 1 hết lượt thì app tự dùng key 2, 3…
-// Key chỉ đi một chiều xuống máy; danh sách chỉ hiện 4 kí tự cuối.
-export async function openDatalabKeyDialog() {
-  document.querySelector('[data-datalab-dialog]')?.remove();
-  document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="datalab-title" data-datalab-dialog>
-    <section class="drive-editor-panel backup-panel">
-      <header><div><span class="eyebrow ink">Admin · App Mac</span><h2 id="datalab-title">Key DataLab</h2><p>Dùng cho chặng 1 của Soạn bài. App dùng key 1 trước, hết lượt thì tự chuyển sang key 2, 3… Key cất trên máy này, không lên database. Lấy key ở datalab.to/app/keys.</p></div><button type="button" data-close-datalab aria-label="Đóng">×</button></header>
-      <ol class="datalab-keys" data-datalab-list></ol>
-      <label for="datalab-key">Dán key mới để thêm vào cuối danh sách</label>
-      <input id="datalab-key" type="password" spellcheck="false" autocomplete="off">
-      <div class="backup-actions"><button type="button" class="primary-btn" data-datalab-save>Thêm key</button></div>
-      <div class="backup-result" data-datalab-result role="status" aria-live="polite"></div>
-    </section>
-  </div>`);
-  const root = document.body.lastElementChild;
-  const result = root.querySelector('[data-datalab-result]');
-  const list = root.querySelector('[data-datalab-list]');
-  const close = () => root.remove();
-  const render = async () => {
-    const keys = await datalabKeys();
-    list.innerHTML = keys.length ? keys.map((tail, index) => `<li><span>Key ${index + 1} <code>${escapeHtml(tail)}</code></span><span>${index ? `<button type="button" class="outline-btn" data-key-up="${index}" aria-label="Đưa lên">↑</button>` : ''}<button type="button" class="outline-btn" data-key-remove="${index}">Xoá</button></span></li>`).join('') : '<li class="admin-muted">Chưa có key nào.</li>';
-  };
-  await render();
-  root.querySelector('[data-close-datalab]').addEventListener('click', close);
-  root.addEventListener('click', event => { if (event.target === root) close(); });
-  list.addEventListener('click', async event => {
-    const up = event.target.closest('[data-key-up]');
-    const remove = event.target.closest('[data-key-remove]');
-    try {
-      if (up) await moveDatalabKey(Number(up.dataset.keyUp), true);
-      if (remove) {
-        if (!(await askConfirm(`Xoá key ${Number(remove.dataset.keyRemove) + 1}?`, { ok: 'Xoá' }))) return;
-        await removeDatalabKey(Number(remove.dataset.keyRemove));
-      }
-      if (up || remove) { result.textContent = ''; await render(); }
-    } catch (error) { result.innerHTML = `<p class="backup-error">${escapeHtml(error?.message || 'Không sửa được danh sách key.')}</p>`; }
-  });
-  root.querySelector('[data-datalab-save]').addEventListener('click', async event => {
-    const button = event.currentTarget;
-    const field = root.querySelector('#datalab-key');
-    if (!field.value.trim()) { result.innerHTML = '<p class="backup-error">Anh chưa dán key.</p>'; field.focus(); return; }
-    button.disabled = true; button.textContent = 'Đang lưu…'; result.textContent = '';
-    try {
-      await saveDatalabKey(field.value);
-      field.value = '';
-      result.innerHTML = '<p class="backup-done">Đã thêm key ✓</p>';
-      await render();
-    } catch (error) {
-      result.innerHTML = `<p class="backup-error">${escapeHtml(error?.message || 'Không lưu được key.')}</p>`;
-    }
-    button.disabled = false; button.textContent = 'Thêm key';
   });
 }
