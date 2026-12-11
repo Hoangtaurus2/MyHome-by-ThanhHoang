@@ -85,3 +85,11 @@ console.log('PASS drl scan reports');
   assert.match(script, /const scanOrder = function scanOrder|const scanOrder = scanOrder\(|scanOrder\(posts, known/);
 }
 console.log('PASS drl scan page script compiles');
+
+// Báo cáo khi chưa bật Haiku + khi Facebook hạn chế; nhận ra trang yếu.
+{
+  const { doneReport, weakPage } = await import('../src/modules/drl-scan.js');
+  assert.equal(doneReport({ clubs: 16, total: 37, elapsedMs: 605000, fresh: 320, keyed: 80, stoppedAt: 18 }), 'Đã quét: 16/37 CLB\nThời gian: 10:05\nBài mới: 320\nBài có key ĐRL: 80\nFacebook đang hạn chế: dừng ở CLB 18, quét lại sau.');
+  assert.ok(weakPage(null)); assert.ok(weakPage({ error: 'x' })); assert.ok(weakPage({ seen: 1, posts: [] })); assert.ok(!weakPage({ seen: 12, posts: [] }));
+}
+console.log('PASS drl scan stops when Facebook limits pages');

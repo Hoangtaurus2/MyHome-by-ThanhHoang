@@ -5,7 +5,7 @@
 //   3. Haiku điền điểm/tiêu chí/ngày cho bài có key (gộp 20 bài mỗi lần gọi). Thiếu thông tin → cột Cờ "Cần xem lại".
 //   4. Ghi bài có key vào trang của CLB; sự kiện ĐRL đủ thông tin ghi thêm vào trang tổng cho lịch trên web.
 import { DRL_CLUB_SHEET, parseCsv, rowsToEvents, sheetCsvUrl } from './drl-events.js';
-import { CLUB_COLUMNS, clubPageScript, clubRow, doneReport, hasDrlKey, haikuPrompt, knownPosts, parseHaiku, postTime, scanningReport } from './drl-scan.js';
+import { CLUB_COLUMNS, clubPageScript, clubRow, doneReport, hasDrlKey, haikuPrompt, knownPosts, parseHaiku, postTime, scanningReport, WEAK_IN_A_ROW, weakPage } from './drl-scan.js';
 import { dropReposts, postScript, ROW_HEADER } from './drl-update.js';
 import { drlScanPage, drlWriteTab, lessonClaude } from './tauri-app.js';
 
@@ -40,14 +40,17 @@ export async function runDrlScan({ onProgress = () => {}, today = new Date() } =
   const startedAt = Date.now(); let current = 0; let fresh = 0; let scanned = 0;
   const tick = () => onProgress(scanningReport(current, clubs.length, Date.now() - startedAt, fresh));
   const clock = setInterval(tick, 1000);
-  const pending = []; const failed = [];
+  const pending = []; const failed = []; let weak = 0; let stoppedAt = 0;
   try {
     for (const [index, club] of clubs.entries()) {
       // Nghỉ ngẫu nhiên 0–5 giây trước khi mở trang kế (trang đầu mở ngay).
       if (index) await wait(Math.random() * 5000);
       current = index + 1; tick();
       let result;
-      try { result = JSON.parse(await drlScanPage(club.url, clubPageScript(knownPosts(await clubRows(club.tab))))); } catch { failed.push(club.name); continue; }
+      try { result = JSON.parse(await drlScanPage(club.url, clubPageScript(knownPosts(await clubRows(club.tab))))); } catch { result = null; }
+      // Facebook hạn chế (2 trang liên tiếp không đọc được / chỉ ra ≤ 1 bài): dừng ngay, báo anh, không chờ tiếp.
+      if (weakPage(result)) { weak += 1; if (weak >= WEAK_IN_A_ROW) { stoppedAt = current; break; } } else weak = 0;
+      if (!result) { failed.push(club.name); continue; }
       if (result.blocked) throw new Error(`Facebook báo tạm chặn ở trang ${club.name}. Em dừng quét, các CLB đã quét xong vẫn được lưu.`);
       if (result.login) throw new Error('Cần đăng nhập Facebook trong cửa sổ vừa mở, rồi bấm Cập nhật lại.');
       if (result.error) { failed.push(club.name); continue; }
@@ -102,6 +105,6 @@ export async function runDrlScan({ onProgress = () => {}, today = new Date() } =
   }
   return {
     added: drl, skipped, failed,
-    message: doneReport({ clubs: scanned, elapsedMs: Date.now() - startedAt, fresh, drl, review })
+    message: doneReport({ clubs: scanned, total: clubs.length, elapsedMs: Date.now() - startedAt, fresh, drl, review, keyed: USE_HAIKU ? null : pending.length, stoppedAt })
   };
 }

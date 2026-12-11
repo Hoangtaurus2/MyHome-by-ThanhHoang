@@ -57,7 +57,8 @@ pub async fn drl_scan_page(app: AppHandle, url: String, script: String) -> Resul
   }
   tokio::time::sleep(Duration::from_millis(2500)).await;
   window.eval(&script).map_err(|error| error.to_string())?;
-  match tokio::time::timeout(Duration::from_secs(120), receiver).await {
+  // Script tự xong trong ~30 giây; quá 60 giây coi như trang không trả lời (đừng chờ lâu).
+  match tokio::time::timeout(Duration::from_secs(60), receiver).await {
     Ok(Ok(data)) => Ok(data),
     _ => Err("Trang Facebook không trả kết quả.".into()),
   }

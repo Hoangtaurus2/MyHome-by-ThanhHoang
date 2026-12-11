@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.55',
+    date: '2026-12-11',
+    title: 'Quét ĐRL: dừng ngay khi Facebook hạn chế',
+    status: 'local',
+    changes: {
+      improved: [
+        'Quét sự kiện ĐRL: 2 trang CLB liên tiếp không đọc được hoặc chỉ ra 1 bài thì dừng ngay và báo "Facebook đang hạn chế: dừng ở CLB N, quét lại sau", không chờ 2 phút mỗi trang nữa (trang không trả lời chỉ chờ tối đa 1 phút).',
+        'Báo cáo quét khi chưa bật Haiku ghi "Bài có key ĐRL: N" thay cho "Sự kiện có điểm rèn luyện" và "Cần xem lại".'
+      ]
+    }
+  },
+  {
     version: '0.6.54',
     date: '2026-12-11',
     title: 'Thư viện: thẻ Tài liệu có mục tự thêm; quét ĐRL kiểu mới',

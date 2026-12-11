@@ -113,7 +113,17 @@ export function parseHaiku(text, count) {
 
 const clock = ms => { const s = Math.floor(ms / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 export const scanningReport = (done, total, elapsedMs, fresh) => `Đang quét: ${done}/${total} CLB\nThời gian: ${clock(elapsedMs)}\nBài mới: ${fresh}`;
-export const doneReport = ({ clubs, elapsedMs, fresh, drl, review }) => `Đã quét: ${clubs} CLB\nThời gian: ${clock(elapsedMs)}\nBài mới: ${fresh}\nSự kiện có điểm rèn luyện: ${drl}\nCần xem lại: ${review}`;
+// keyed: chưa bật Haiku thì chỉ báo số bài có key. stoppedAt: Facebook hạn chế, dừng ở CLB thứ mấy.
+export function doneReport({ clubs, total = clubs, elapsedMs, fresh, drl, review, keyed = null, stoppedAt = 0 }) {
+  const lines = [`Đã quét: ${clubs}${total !== clubs ? `/${total}` : ''} CLB`, `Thời gian: ${clock(elapsedMs)}`, `Bài mới: ${fresh}`];
+  if (keyed !== null) lines.push(`Bài có key ĐRL: ${keyed}`);
+  else lines.push(`Sự kiện có điểm rèn luyện: ${drl}`, `Cần xem lại: ${review}`);
+  if (stoppedAt) lines.push(`Facebook đang hạn chế: dừng ở CLB ${stoppedAt}, quét lại sau.`);
+  return lines.join('\n');
+}
+// Trang "yếu": không đọc được, hoặc đọc ra tối đa 1 bài. 2 trang yếu liên tiếp = Facebook đang hạn chế.
+export const WEAK_IN_A_ROW = 2;
+export const weakPage = result => !result || Boolean(result.error) || !(Number(result.seen) > 1);
 
 const RESULT_URL = 'https://myhome-drl.invalid/r?d=';
 // Script chạy trong trang CLB: đọc dữ liệu gốc của bài (không đọc chữ trên màn hình), cuộn tới khi scanOrder báo đủ.
@@ -143,7 +153,7 @@ await new Promise(r => setTimeout(r, 1500));
 let result = scanOrder(parse(), KNOWN);
 for (let i = 0; i < 20 && !result.done; i++) { window.scrollTo(0, document.body.scrollHeight); await new Promise(r => setTimeout(r, 1300)); result = scanOrder(parse(), KNOWN); }
 const login = !result.posts.length && Boolean(document.querySelector('input[name="email"], input[name="pass"]'));
-done({ login, posts: result.fresh.map(p => ({ u: p.u, t: p.t, m: String(p.m || '').slice(0, 4000), pinned: p.pinned })) });
+done({ login, seen: result.posts.length, posts: result.fresh.map(p => ({ u: p.u, t: p.t, m: String(p.m || '').slice(0, 4000), pinned: p.pinned })) });
 } catch (error) { done({ error: String(error && error.message || error) }); }
 })();`;
 }
