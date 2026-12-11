@@ -98,8 +98,12 @@ let scanTabId = null;
 // Cửa sổ quét hiện rõ, sát lề trái, hẹp nhất có thể, cao hết màn hình: Facebook chỉ tải thêm bài khi trang đang hiện
 // (cửa sổ bị che / thu nhỏ thì máy coi là ẩn, cuộn bao nhiêu cũng chỉ ra 1 bài).
 async function openScanWindow() {
-  const win = await chrome.windows.create({ url: 'about:blank', focused: true, type: 'normal', left: screen.availLeft || 0, top: screen.availTop || 0, width: 400, height: screen.availHeight });
+  const bounds = { left: screen.availLeft || 0, top: screen.availTop || 0, width: 400, height: screen.availHeight };
+  const win = await chrome.windows.create({ url: 'about:blank', focused: true, type: 'normal', ...bounds });
   scanTabId = win.tabs[0].id;
+  // Cốc Cốc có lúc nới bề ngang khi tạo cửa sổ: đặt lại kích thước sau khi mở.
+  await sleep(300);
+  await chrome.windows.update(win.id, bounds).catch(() => {});
 }
 const showScanWindow = async () => { const tab = await chrome.tabs.get(scanTabId).catch(() => null); if (tab) await chrome.windows.update(tab.windowId, { focused: true, state: 'normal' }).catch(() => {}); };
 async function closeScanWindow() {
