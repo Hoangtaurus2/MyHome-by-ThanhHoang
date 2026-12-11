@@ -147,7 +147,7 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .hiu-file { margin: 14px 0 0; font-size: 13px; }
 .calendar-panel .panel-header h3 { margin-top: 0; }
 .timetable-upload { cursor: pointer; white-space: nowrap; }
-.calendar-status { margin: -4px 0 12px; color: var(--sage); font-size: 12px; font-weight: 600; }
+.calendar-status { margin: -4px 0 12px; color: var(--sage); font-size: 12px; font-weight: 600; white-space: pre-line; }
 .calendar-day-detail { display: grid; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .calendar-day-detail > strong { font-size: 13px; }
 .calendar-day-detail [data-agenda] { display: grid; gap: 12px; }

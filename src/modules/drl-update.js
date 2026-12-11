@@ -125,6 +125,12 @@ export function parseClaudeRows(text) {
     .map(row => Array.from({ length: 10 }, (_, index) => String(row[index] ?? '').trim()));
 }
 
+// Dòng tiến trình khi quét: số trang + số phút đã chạy (không ghi tên CLB).
+export function scanProgress(done, total, elapsedMs) {
+  const minutes = String(Math.floor(elapsedMs / 60000)).padStart(2, '0');
+  return `Đang quét: ${done}/${total}\nThời gian: ${minutes} (phút)`;
+}
+
 export async function runDrlUpdate({ onProgress = () => {} } = {}) {
   onProgress('Đang đọc danh sách CLB và dữ liệu đã có…');
   const [clubRows, dataRows] = await Promise.all([sheetRows(DRL_CLUB_SHEET), sheetRows(DRL_DATA_SHEET)]);
@@ -134,8 +140,9 @@ export async function runDrlUpdate({ onProgress = () => {} } = {}) {
     .map(row => ({ name: row[nameCol] || row[linkCol], url: row[linkCol] }));
   const plan = scanPlan(dataRows);
   const found = []; const failed = [];
+  const startedAt = Date.now();
   for (const [index, club] of clubs.entries()) {
-    onProgress(`Đang quét ${index + 1}/${clubs.length}: ${club.name}…`);
+    onProgress(scanProgress(index + 1, clubs.length, Date.now() - startedAt));
     let result;
     try { result = JSON.parse(await drlScanPage(club.url, pageScript(plan))); } catch { failed.push(club.name); continue; }
     if (result.blocked) throw new Error(`Facebook báo tạm chặn ở trang ${club.name}. Em dừng quét; ${found.length} bài mới chưa ghi.`);
