@@ -7,7 +7,8 @@
 import { DRL_CLUB_SHEET, parseCsv, rowsToEvents, sheetCsvUrl } from './drl-events.js';
 import { CLUB_COLUMNS, clubPageScript, clubRow, doneReport, hasDrlKey, haikuPrompt, knownPosts, parseHaiku, postTime, scanningReport, WEAK_IN_A_ROW, weakPage } from './drl-scan.js';
 import { dropReposts, postScript, ROW_HEADER } from './drl-update.js';
-import { drlScanPage, drlWriteTab, lessonClaude } from './tauri-app.js';
+import { drlScanPage, drlWriteTab, isTauriApp, lessonClaude } from './tauri-app.js';
+import { askExtension } from './ai-ask.js';
 
 export const DRL_EVENT_TAB = 'Sự kiện ĐRL';
 const HAIKU = 'claude-haiku-5-5';
@@ -28,7 +29,36 @@ async function clubRows(tab) {
 }
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-export async function runDrlScan({ onProgress = () => {}, today = new Date() } = {}) {
+// Hai nơi chạy: app Mac (cửa sổ Facebook của app, Rust ghi sheet) hoặc trình duyệt có tiện ích MyHome
+// (tiện ích quét bằng Facebook thật của trình duyệt, Cloud Function drlWriteTab ghi sheet, chỉ Admin).
+const appRunner = () => ({
+  scan: async (club, known) => JSON.parse(await drlScanPage(club.url, clubPageScript(known))),
+  write: (tab, header, rows) => drlWriteTab(tab, header, rows),
+  reread: async url => JSON.parse(await drlScanPage(url, postScript())),
+  end: async () => {}
+});
+const extensionRunner = () => ({
+  scan: async (club, known) => {
+    const reply = await askExtension({ type: 'drl-scan-page', url: club.url, known }, 75000);
+    if (!reply?.ok) throw new Error(reply?.error || 'Tiện ích không trả lời.');
+    return reply.result;
+  },
+  write: async (tab, header, rows) => {
+    if (!rows.length && tab !== DRL_EVENT_TAB) return 0;
+    const [{ httpsCallable }, { functions }] = await Promise.all([import('firebase/functions'), import('../firebase.js')]);
+    return (await httpsCallable(functions, 'drlWriteTab', { timeout: 60_000 })({ tab, header, rows })).data?.written || 0;
+  },
+  reread: null,
+  end: () => askExtension({ type: 'drl-scan-end' }, 5000)
+});
+// Trình duyệt có tiện ích MyHome bản có quét ĐRL (1.1.0 trở lên) không.
+export async function drlExtensionReady() {
+  const reply = await askExtension({ type: 'ping' });
+  const [major = 0, minor = 0] = String(reply?.version || '').split('.').map(Number);
+  return Boolean(reply?.ok) && (major > 1 || (major === 1 && minor >= 1));
+}
+
+export async function runDrlScan({ onProgress = () => {}, today = new Date(), runner = isTauriApp() ? appRunner() : extensionRunner() } = {}) {
   const todayIso = new Date(today.getTime() + 7 * 3600e3).toISOString().slice(0, 10);
   onProgress('Đang đọc danh sách CLB…');
   const [header = [], ...body] = await sheetRows(DRL_CLUB_SHEET);
@@ -47,7 +77,7 @@ export async function runDrlScan({ onProgress = () => {}, today = new Date() } =
       if (index) await wait(Math.random() * 5000);
       current = index + 1; tick();
       let result;
-      try { result = JSON.parse(await drlScanPage(club.url, clubPageScript(knownPosts(await clubRows(club.tab))))); } catch { result = null; }
+      try { result = await runner.scan(club, knownPosts(await clubRows(club.tab))); } catch { result = null; }
       // Facebook hạn chế (2 trang liên tiếp không đọc được / chỉ ra ≤ 1 bài): dừng ngay, báo anh, không chờ tiếp.
       if (weakPage(result)) { weak += 1; if (weak >= WEAK_IN_A_ROW) { stoppedAt = current; break; } } else weak = 0;
       if (!result) { failed.push(club.name); continue; }
@@ -58,15 +88,15 @@ export async function runDrlScan({ onProgress = () => {}, today = new Date() } =
       const plain = posts.filter(post => !hasDrlKey(post.m));
       posts.filter(post => hasDrlKey(post.m)).forEach(post => pending.push({ club, post }));
       // Xong CLB nào ghi ngay bài không có key của CLB đó (bài có key ghi sau khi Haiku điền).
-      await drlWriteTab(club.tab, CLUB_COLUMNS, plain.map(post => clubRow(post, todayIso)));
+      await runner.write(club.tab, CLUB_COLUMNS, plain.map(post => clubRow(post, todayIso)));
       fresh += posts.length; scanned += 1;
     }
-  } finally { clearInterval(clock); }
+  } finally { clearInterval(clock); await runner.end().catch(() => {}); }
 
   // Reel: chữ trong trang có thể lẫn giữa các reel, mở riêng từng reel có key để đọc đúng.
-  for (const item of pending.filter(entry => /\/reel\//.test(entry.post.u))) {
+  for (const item of runner.reread ? pending.filter(entry => /\/reel\//.test(entry.post.u)) : []) {
     onProgress('Đang đọc lại reel…');
-    try { const result = JSON.parse(await drlScanPage(item.post.u, postScript())); if (result.m) item.post.m = result.m; } catch { /* giữ chữ đọc từ trang */ }
+    try { const result = await runner.reread(item.post.u); if (result.m) item.post.m = result.m; } catch { /* giữ chữ đọc từ trang */ }
   }
 
   let drl = 0; let review = 0;
@@ -94,13 +124,13 @@ export async function runDrlScan({ onProgress = () => {}, today = new Date() } =
     }
   }
   onProgress('Đang ghi vào sheet…');
-  for (const [tab, rows] of byClub) await drlWriteTab(tab, CLUB_COLUMNS, rows);
+  for (const [tab, rows] of byClub) await runner.write(tab, CLUB_COLUMNS, rows);
   let skipped = 0;
   if (eventRows.length) {
     let existing = [];
     try { const rows = await sheetRows(DRL_EVENT_TAB); if (rows[0]?.join('|') === ROW_HEADER.join('|')) existing = rowsToEvents(rows); } catch { existing = []; }
     const kept = dropReposts(eventRows, existing); skipped = kept.skipped;
-    await drlWriteTab(DRL_EVENT_TAB, ROW_HEADER, kept.rows);
+    await runner.write(DRL_EVENT_TAB, ROW_HEADER, kept.rows);
     drl = kept.rows.length;
   }
   return {

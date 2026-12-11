@@ -2,6 +2,16 @@
 export const AUTHOR = { name: 'Trần Thanh Hoàng', note: 'Hồng Bàng · K25-KP2', web: 'https://thanhhoang.web.app' };
 export const EXT_CHANGELOG = [
   {
+    version: '1.1.0',
+    date: '2026-12-11',
+    changes: ['Quét sự kiện ĐRL: bấm Cập nhật ở Phòng khách (thanhhoang.web.app, tài khoản Admin) thì tiện ích mở Facebook trong một cửa sổ riêng, đọc bài của từng CLB bằng đăng nhập Facebook thật của trình duyệt.']
+  },
+  {
+    version: '1.0.1',
+    date: '2026-11-10',
+    changes: ['Sửa Gemini không tự gửi: gõ chữ kiểu Gemini nhận được, chỉ bấm nút Gửi nằm cạnh ô chat (không nhầm nút "Gửi ý kiến phản hồi").']
+  },
+  {
     version: '1.0.0',
     date: '2026-11-10',
     changes: [

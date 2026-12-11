@@ -4,6 +4,7 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { buildLeaderboard } from './src/leaderboard-job.js';
+import { normalizeWrite, writeTab } from './src/drl-sheet.js';
 import { PREP_SCHEMA, aidDocId, canUseGemini, guideInstruction, guideLimitFor, normalizeGeminiKey, normalizeGuideRequest, parsePrep } from './src/card-guide-prompt.js';
 import {
   canCreateManagedChild,
@@ -315,6 +316,17 @@ async function savePrep(uid, input, text, model) {
 }
 
 // Bảng xếp hạng (Phòng khách → Sự kiện): mỗi ngày 0:05 giờ Việt Nam tính cho ngày hôm qua, ghi vào shared/leaderboard.
+// Quét ĐRL trên trình duyệt (tiện ích MyHome): web gửi các dòng, máy chủ ghi vào sheet ĐRL. Chỉ Admin.
+export const drlWriteTab = onCall({ ...callableOptions, timeoutSeconds: 60 }, async request => {
+  const uid = requireAuth(request);
+  const actor = await profile(uid);
+  if (actor.status !== 'active' || actor.role !== 'admin') throw new HttpsError('permission-denied', 'Chỉ Admin ghi được sheet ĐRL.');
+  const input = normalizeWrite(request.data);
+  if (!input) throw new HttpsError('invalid-argument', 'Dữ liệu ghi sheet không hợp lệ.');
+  try { return { written: await writeTab(input) }; }
+  catch (error) { throw new HttpsError('failed-precondition', String(error?.message || error)); }
+});
+
 export const nightlyLeaderboard = onSchedule({ schedule: '5 0 * * *', timeZone: 'Asia/Ho_Chi_Minh', region: 'asia-southeast1', memory: '256MiB', timeoutSeconds: 300, maxInstances: 1, retryCount: 1 }, async () => {
   const board = await buildLeaderboard(db);
   await db.doc('shared/leaderboard').set({ ...board, updatedAt: FieldValue.serverTimestamp() });

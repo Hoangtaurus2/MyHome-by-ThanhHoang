@@ -93,3 +93,22 @@ console.log('PASS drl scan page script compiles');
   assert.ok(weakPage(null)); assert.ok(weakPage({ error: 'x' })); assert.ok(weakPage({ seen: 1, posts: [] })); assert.ok(!weakPage({ seen: 12, posts: [] }));
 }
 console.log('PASS drl scan stops when Facebook limits pages');
+
+// Tiện ích MyHome: drl-page.js phải đúng bản tạo từ drl-scan.js (chạy node scripts/build-extension.mjs khi sửa).
+{
+  const { readFileSync } = await import('node:fs');
+  const { extensionPageSource } = await import('../src/modules/drl-scan.js');
+  assert.equal(readFileSync(new URL('../chrome-extension/drl-page.js', import.meta.url), 'utf8'), extensionPageSource());
+  const manifest = JSON.parse(readFileSync(new URL('../chrome-extension/manifest.json', import.meta.url), 'utf8'));
+  assert.ok(manifest.host_permissions.includes('https://www.facebook.com/*'));
+  assert.match(readFileSync(new URL('../chrome-extension/background.js', import.meta.url), 'utf8'), /import '\.\/drl-bg\.js';/);
+}
+// Cloud Function ghi sheet: kiểm tra dữ liệu gửi lên.
+{
+  const { normalizeWrite, sheetRange } = await import('../functions/src/drl-sheet.js');
+  assert.deepEqual(normalizeWrite({ tab: '3', header: ['a', 'b'], rows: [['1', 2]] }), { tab: '3', header: ['a', 'b'], rows: [['1', '2']] });
+  assert.equal(normalizeWrite({ tab: '3', header: ['a', 'b'], rows: [['1']] }), null);
+  assert.equal(normalizeWrite({ tab: '', header: ['a'], rows: [] }), null);
+  assert.equal(sheetRange("CLB's", 'A1'), "'CLB''s'!A1");
+}
+console.log('PASS drl scan extension files and sheet writer');

@@ -128,13 +128,9 @@ export const weakPage = result => !result || Boolean(result.error) || !(Number(r
 const RESULT_URL = 'https://myhome-drl.invalid/r?d=';
 // Script chạy trong trang CLB: đọc dữ liệu gốc của bài (không đọc chữ trên màn hình), cuộn tới khi scanOrder báo đủ.
 // Trả { posts: [{ u, t, m, pinned }] bài mới, login, blocked } hoặc { error }.
-export function clubPageScript(known) {
-  return `(async () => {
-const done = out => { location.href = ${JSON.stringify(RESULT_URL)} + encodeURIComponent(JSON.stringify(out)); };
-try {
-const KNOWN = ${JSON.stringify(known)};
-const scanOrder = ${scanOrder.toString()};
-if (/checkpoint/.test(location.pathname) || /tạm thời bị chặn|temporarily blocked/i.test(document.body.innerText.slice(0, 4000))) return done({ blocked: true });
+// Phần đọc bài chạy trong trang CLB (dùng chung cho app Mac và tiện ích MyHome). Biến KNOWN, scanOrder do phần bọc ngoài cấp.
+// Trả { posts: [{ u, t, m, pinned }] bài mới, seen, login } hoặc { blocked }.
+const PAGE_BODY = `if (/checkpoint/.test(location.pathname) || /tạm thời bị chặn|temporarily blocked/i.test(document.body.innerText.slice(0, 4000))) return { blocked: true };
 window.__cap = []; window.__xs = new Set();
 { const o = XMLHttpRequest.prototype.open, sd = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function (m, u) { this.__u = u; return o.apply(this, arguments); };
@@ -158,7 +154,31 @@ await new Promise(r => setTimeout(r, 1500));
 let result = scanOrder(parse(), KNOWN);
 for (let i = 0; i < 20 && !result.done; i++) { window.scrollTo(0, document.body.scrollHeight); await new Promise(r => setTimeout(r, 1300)); result = scanOrder(parse(), KNOWN); }
 const login = !result.posts.length && Boolean(document.querySelector('input[name="email"], input[name="pass"]'));
-done({ login, seen: result.posts.length, posts: result.fresh.map(p => ({ u: p.u, t: p.t, m: String(p.m || '').slice(0, 4000), pinned: p.pinned })) });
+return ({ login, seen: result.posts.length, posts: result.fresh.map(p => ({ u: p.u, t: p.t, m: String(p.m || '').slice(0, 4000), pinned: p.pinned })) });`;
+
+// App Mac: script trả kết quả bằng cách chuyển tới RESULT_URL (Rust chặn lại).
+export function clubPageScript(known) {
+  return `(async () => {
+const done = out => { location.href = ${JSON.stringify(RESULT_URL)} + encodeURIComponent(JSON.stringify(out)); };
+try {
+const KNOWN = ${JSON.stringify(known)};
+const scanOrder = ${scanOrder.toString()};
+done(await (async () => {
+${PAGE_BODY}
+})());
 } catch (error) { done({ error: String(error && error.message || error) }); }
 })();`;
+}
+
+// Tiện ích MyHome (Cốc Cốc/Chrome): hàm chạy trong trang bằng chrome.scripting (world MAIN), trả kết quả trực tiếp.
+// scripts/build-extension.mjs ghi ra chrome-extension/drl-page.js.
+export function extensionPageSource() {
+  return `// TỰ TẠO từ src/modules/drl-scan.js bằng scripts/build-extension.mjs — đừng sửa tay.
+export async function scanClubPage(KNOWN) {
+try {
+const scanOrder = ${scanOrder.toString()};
+${PAGE_BODY}
+} catch (error) { return { error: String(error && error.message || error) }; }
+}
+`;
 }

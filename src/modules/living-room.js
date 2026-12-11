@@ -80,7 +80,7 @@ export function renderLivingRoom(account = null, now = new Date()) {
       <div class="overview-grid">
         <article class="panel calendar-panel">
           <header class="panel-header calendar-header"><h3 data-month-label></h3>
-            <div class="calendar-toolbar"><div class="calendar-nav"><button type="button" class="icon-btn" data-month-step="-1" aria-label="Tháng trước">‹</button><button type="button" class="text-btn" data-month-today>Hôm nay</button><button type="button" class="icon-btn" data-month-step="1" aria-label="Tháng sau">›</button></div><div class="calendar-scan-row">${member ? '<button type="button" class="text-btn timetable-upload" data-hiu-update>Cập nhật</button>' : ''}${admin ? `<button type="button" class="text-btn timetable-upload${isTauriApp() ? '' : ' is-unavailable'}" data-drl-update title="${isTauriApp() ? 'Quét fanpage CLB lấy sự kiện ĐRL mới' : 'Chỉ chạy trên app Mac'}">Cập nhật</button>` : ''}<span class="calendar-scan" data-last-scan title="Lần quét thời khoá biểu HIU gần nhất"></span></div></div>
+            <div class="calendar-toolbar"><div class="calendar-nav"><button type="button" class="icon-btn" data-month-step="-1" aria-label="Tháng trước">‹</button><button type="button" class="text-btn" data-month-today>Hôm nay</button><button type="button" class="icon-btn" data-month-step="1" aria-label="Tháng sau">›</button></div><div class="calendar-scan-row">${member ? '<button type="button" class="text-btn timetable-upload" data-hiu-update>Cập nhật</button>' : ''}${admin ? '<button type="button" class="text-btn timetable-upload" data-drl-update title="Quét fanpage CLB lấy sự kiện ĐRL mới (app Mac, hoặc trình duyệt có tiện ích MyHome)">Cập nhật</button>' : ''}<span class="calendar-scan" data-last-scan title="Lần quét thời khoá biểu HIU gần nhất"></span></div></div>
           </header>
           <p class="calendar-status" data-timetable-status role="status"></p>
           <div class="hiu-pending" data-hiu-pending hidden></div>
@@ -886,11 +886,12 @@ export function mountLivingRoom(root, account = null) {
   // Admin: nút Cập nhật sự kiện ĐRL (chỉ app Mac) quét fanpage CLB rồi ghi sheet.
   root.querySelector('[data-drl-update]')?.addEventListener('click', async event => {
     const button = event.currentTarget;
-    if (!isTauriApp()) { showStatus('Nút Cập nhật sự kiện chỉ chạy trên app Mac.'); return; }
     if (view.drlUpdating) return;
     view.drlUpdating = true; button.disabled = true;
     try {
-      const { runDrlScan } = await import('./drl-scan-run.js');
+      const { runDrlScan, drlExtensionReady } = await import('./drl-scan-run.js');
+      // Trình duyệt (Cốc Cốc/Chrome): cần tiện ích MyHome bản có quét ĐRL.
+      if (!isTauriApp() && !(await drlExtensionReady())) { showStatus('Cần cài tiện ích MyHome bản 1.1.0 (thư mục chrome-extension) vào Cốc Cốc/Chrome, hoặc bấm Cập nhật trong app Mac.', false); return; }
       // Quét fanpage xong → tải lại sheet → tải xong mới ghi giờ cập nhật và báo.
       const before = view.drl.items.length;
       const result = await runDrlScan({ onProgress: text => showStatus(text, false) });

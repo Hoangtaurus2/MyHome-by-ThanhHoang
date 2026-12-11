@@ -11,6 +11,10 @@ export const CHANGELOG = [
       improved: [
         'Quét sự kiện ĐRL: 2 trang CLB liên tiếp không đọc được hoặc chỉ ra 1 bài thì dừng ngay và báo "Facebook đang hạn chế: dừng ở CLB N, quét lại sau", không chờ 2 phút mỗi trang nữa (trang không trả lời chỉ chờ tối đa 1 phút).',
         'Báo cáo quét khi chưa bật Haiku ghi "Bài có key ĐRL: N" thay cho "Sự kiện có điểm rèn luyện" và "Cần xem lại".'
+      ],
+      added: [
+        'Quét sự kiện ĐRL chạy được trên trình duyệt (Cốc Cốc/Chrome) có tiện ích MyHome 1.1.0: Admin bấm Cập nhật ở Phòng khách, tiện ích mở Facebook trong một cửa sổ riêng bằng đăng nhập Facebook thật của trình duyệt; máy chủ (Cloud Function drlWriteTab, chỉ Admin) ghi kết quả vào sheet ĐRL.',
+        'Phần đọc bài bắt thêm dữ liệu Facebook tải về bằng fetch và lúc Facebook đọc kết quả, để không chỉ đọc được bài có sẵn lúc mở trang.'
       ]
     }
   },

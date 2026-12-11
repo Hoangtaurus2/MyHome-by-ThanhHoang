@@ -1,5 +1,6 @@
 import { DEFAULT_PROMPTS } from './prompts.js';
 import { SITES } from './sites.js';
+import './drl-bg.js';
 
 // Tiện ích "MyHome – Hỏi AI": trang MyHome gửi { type: 'ask', url, text, paste } tới đây.
 // Mở trang AI trong một cửa sổ Chrome riêng (lần sau mở tab mới trong chính cửa sổ đó);
@@ -27,7 +28,10 @@ async function openInAiWindow(url) {
   if (windowId) {
     try {
       await chrome.windows.get(windowId);
+      const old = await chrome.tabs.query({ windowId });
       const tab = await chrome.tabs.create({ windowId, url, active: true });
+      // Cửa sổ AI chỉ giữ 1 tab: mở tab mới rồi đóng các tab AI cũ (câu trả lời cũ vẫn ở lịch sử của trang AI).
+      await chrome.tabs.remove(old.map(item => item.id)).catch(() => {});
       await chrome.windows.update(windowId, { focused: true });
       return tab;
     } catch { /* cửa sổ đã đóng: mở cửa sổ mới */ }
@@ -73,15 +77,28 @@ async function askCard(card, askTabId) {
 async function fillAndSend(text) {
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const visible = el => el && el.getClientRects().length > 0 && !el.closest('[aria-hidden="true"]');
-  const findBox = () => [...document.querySelectorAll('textarea, [contenteditable="true"]')].filter(visible).pop();
+  // Ô chat quen biết trước (Gemini: Quill .ql-editor; Claude: ProseMirror), không có thì lấy ô gõ chữ hiện cuối cùng.
+  const KNOWN = 'rich-textarea .ql-editor, .ql-editor[contenteditable="true"], .ProseMirror[contenteditable="true"], #prompt-textarea, textarea#chat-input';
+  const findBox = () => [...document.querySelectorAll(KNOWN)].filter(visible)[0]
+    || [...document.querySelectorAll('textarea, [contenteditable="true"]')].filter(visible).pop();
   let box = null;
   for (let i = 0; i < 80 && !(box = findBox()); i++) await sleep(250);
   if (!box) return 'no-input';
-  await sleep(400);
+  await sleep(600);
+  box = findBox() || box;
   box.focus();
   const current = () => (box.tagName === 'TEXTAREA' ? box.value : box.innerText).trim();
   if (box.tagName === 'TEXTAREA') {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, text);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  } else if (box.classList.contains('ql-editor')) {
+    // Gemini (Quill): gõ bằng insertText để Quill và Angular đều thấy chữ mới (dán giả không bật nút Gửi).
+    const range = document.createRange();
+    range.selectNodeContents(box);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    document.execCommand('insertText', false, text);
     box.dispatchEvent(new Event('input', { bubbles: true }));
   } else {
     const data = new DataTransfer();
@@ -91,11 +108,24 @@ async function fillAndSend(text) {
     if (!current()) document.execCommand('insertText', false, text);
   }
   if (!current()) return 'not-filled';
-  const sendButton = () => [...document.querySelectorAll('button, [role="button"]')].find(el => visible(el) && !el.disabled && el.getAttribute('aria-disabled') !== 'true'
-    && /send|gửi|submit/i.test(`${el.getAttribute('aria-label') || ''} ${el.getAttribute('data-testid') || ''} ${el.className?.baseVal ?? el.className ?? ''}`));
+  const SEND = /send|gửi|submit/i;
+  const NOT_SEND = /feedback|phản hồi|ý kiến|share|chia sẻ/i;
+  const usable = el => visible(el) && !el.disabled && el.getAttribute('aria-disabled') !== 'true';
+  const label = el => `${el.getAttribute('aria-label') || ''} ${el.getAttribute('data-testid') || ''} ${el.className?.baseVal ?? el.className ?? ''} ${el.querySelector('mat-icon')?.getAttribute('fonticon') || ''}`;
+  const isSend = el => SEND.test(label(el)) && !NOT_SEND.test(label(el));
+  // Nút Gửi gần ô chat nhất: tìm trong khung bao ô chat từ trong ra ngoài, ưu tiên nút nằm SAU ô chat
+  // (tránh nhầm nút "Gửi ý kiến phản hồi" ở đầu trang).
+  const sendButton = () => {
+    for (let scope = box.parentElement, depth = 0; scope && depth < 10; scope = scope.parentElement, depth++) {
+      const hits = [...scope.querySelectorAll('button, [role="button"]')].filter(el => usable(el) && isSend(el));
+      const after = hits.find(el => box.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+      if (after || hits.length) return after || hits[hits.length - 1];
+    }
+    return null;
+  };
   const pressEnter = () => { box.focus(); for (const type of ['keydown', 'keypress', 'keyup']) box.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true })); };
   // Ưu tiên nút Gửi; trang không có nút nhận diện được thì bấm Enter; Enter chưa ăn thì tìm nút thêm một lúc.
-  for (let i = 0; i < 6; i++) { await sleep(250); const button = sendButton(); if (button) { button.click(); return 'sent'; } }
+  for (let i = 0; i < 8; i++) { await sleep(250); const button = sendButton(); if (button) { button.click(); return 'sent'; } }
   pressEnter();
   await sleep(1200);
   if (!current()) return 'sent-enter';

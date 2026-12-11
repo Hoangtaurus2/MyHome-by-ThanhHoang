@@ -80,7 +80,7 @@ export function webUrl(site, message) {
 export const EXTENSION_ID = 'bpibfbdknfeffjhbbacdplobebgpmfpo';
 
 // ping trả lời ngay; ask chỉ trả lời sau khi trang AI tải xong và đã dán + gửi (có khi vài chục giây) nên chờ lâu hơn.
-function askExtension(payload, timeout = 1500) {
+export function askExtension(payload, timeout = 1500) {
   const runtime = typeof window !== 'undefined' ? window.chrome?.runtime : null;
   if (!runtime?.sendMessage) return Promise.resolve(null);
   return new Promise(resolve => {

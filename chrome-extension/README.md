@@ -8,7 +8,7 @@
 
 ## Cài (một lần)
 1. Chrome → gõ `chrome://extensions` → bật **Chế độ dành cho nhà phát triển** (góc phải trên).
-2. Bấm **Tải tiện ích đã giải nén** → chọn thư mục `HoangNote/chrome-extension`.
+2. Bấm **Tải tiện ích đã giải nén** → chọn thư mục `MyHome-by-Hoang/chrome-extension`.
 3. Ghim biểu tượng MyHome lên thanh công cụ (biểu tượng mảnh ghép → ghim).
 
 Sửa `src/hiu/collector.js` thì chạy `node scripts/build-extension.mjs` rồi bấm ↻ ở chrome://extensions.
