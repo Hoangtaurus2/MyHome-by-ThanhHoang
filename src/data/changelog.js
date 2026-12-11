@@ -5,8 +5,8 @@ export const CHANGELOG = [
   {
     version: '0.6.55',
     date: '2026-12-11',
-    title: 'Quét ĐRL: dừng ngay khi Facebook hạn chế',
-    status: 'local',
+    title: 'Sự kiện ĐRL: quét bằng tiện ích, lưu cơ sở dữ liệu, danh sách 3 nhóm',
+    status: 'production',
     changes: {
       improved: [
         'Sự kiện ĐRL lưu trong cơ sở dữ liệu của web (thay trang "Sự kiện ĐRL" của sheet), chỉ giữ bài có điểm rèn luyện. Admin chỉnh sự kiện được cả trên web lẫn app.',
