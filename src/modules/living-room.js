@@ -890,10 +890,10 @@ export function mountLivingRoom(root, account = null) {
     if (view.drlUpdating) return;
     view.drlUpdating = true; button.disabled = true;
     try {
-      const { runDrlUpdate } = await import('./drl-update.js');
+      const { runDrlScan } = await import('./drl-scan-run.js');
       // Quét fanpage xong → tải lại sheet → tải xong mới ghi giờ cập nhật và báo.
       const before = view.drl.items.length;
-      const result = await runDrlUpdate({ onProgress: text => showStatus(text, false) });
+      const result = await runDrlScan({ onProgress: text => showStatus(text, false) });
       showStatus('Đang tải lại sự kiện từ sheet…', false);
       // Google cần vài giây mới đưa dòng mới vào bản CSV: thử lại tới khi đủ số dòng (tối đa ~30 giây).
       let data = await loadDrlEvents({ force: true });
@@ -904,8 +904,8 @@ export function mountLivingRoom(root, account = null) {
       }
       const scannedAt = await markDrlScan();
       if (!unmounted) { view.drl = { items: data.items, fetchedAt: data.fetchedAt, error: '' }; view.drlScanAt = scannedAt; draw(); }
-      // Tên sự kiện mới đã hiện ở lịch bên dưới: chỉ báo số lượng (+ trang không đọc được nếu có).
-      showStatus(`Sự kiện mới: +${result.added || 0}${result.skipped ? ` · bỏ qua ${result.skipped} bài đăng lại` : ''}${result.note ? ` · ${result.note}` : ''}`, false);
+      // Báo cáo ngắn theo mẫu anh chốt (Đã quét · Thời gian · Bài mới · Sự kiện có điểm rèn luyện · Cần xem lại).
+      showStatus(result.message, false);
     } catch (error) {
       showStatus(error?.message || 'Không cập nhật được sự kiện.', false);
     } finally { view.drlUpdating = false; button.disabled = false; }

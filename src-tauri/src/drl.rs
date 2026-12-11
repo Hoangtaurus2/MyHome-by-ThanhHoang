@@ -80,6 +80,41 @@ pub async fn drl_append_rows(app: AppHandle, rows: Vec<Vec<String>>) -> Result<u
   Ok(rows.len())
 }
 
+// Quét kiểu mới: ghi tiếp vào trang tính `tab` (vd trang của 1 CLB, tên = STT). Chưa có trang thì tạo, ghi hàng tiêu đề `header`.
+fn sheet_range(tab: &str, cells: &str) -> String { format!("'{}'!{cells}", tab.replace('\'', "''")) }
+
+#[tauri::command]
+pub async fn drl_write_tab(app: AppHandle, tab: String, header: Vec<String>, rows: Vec<Vec<String>>) -> Result<usize, String> {
+  let tab = tab.trim().to_string();
+  if tab.is_empty() || tab.chars().count() > 60 || header.is_empty() || header.len() > 20 || rows.len() > 500 || rows.iter().any(|row| row.len() != header.len()) {
+    return Err("Dữ liệu ghi sheet không hợp lệ.".into());
+  }
+  let token = crate::drive::access_token(&app).await?;
+  let client = reqwest::Client::new();
+  let base = format!("https://sheets.googleapis.com/v4/spreadsheets/{SHEET_ID}");
+  let check = |status: reqwest::StatusCode, body: &Value| if status.is_success() { Ok(()) } else { Err(format!("Google Sheets báo lỗi: {}", body["error"]["message"].as_str().unwrap_or(status.as_str()))) };
+  let response = client.get(&base).query(&[("fields", "sheets.properties.title")]).bearer_auth(&token).send().await.map_err(|error| error.to_string())?;
+  let status = response.status(); let body: Value = response.json().await.unwrap_or(Value::Null); check(status, &body)?;
+  let exists = body["sheets"].as_array().map(|sheets| sheets.iter().any(|sheet| sheet["properties"]["title"].as_str() == Some(tab.as_str()))).unwrap_or(false);
+  if !exists {
+    let response = client.post(format!("{base}:batchUpdate")).bearer_auth(&token).json(&json!({ "requests": [{ "addSheet": { "properties": { "title": tab, "gridProperties": { "frozenRowCount": 1 } } } }] })).send().await.map_err(|error| error.to_string())?;
+    let status = response.status(); let body: Value = response.json().await.unwrap_or(Value::Null); check(status, &body)?;
+    let mut url = url::Url::parse(&format!("{base}/values/")).map_err(|error| error.to_string())?;
+    url.path_segments_mut().map_err(|_| "Sai địa chỉ.".to_string())?.pop_if_empty().push(&sheet_range(&tab, "A1"));
+    url.query_pairs_mut().append_pair("valueInputOption", "RAW");
+    let response = client.put(url).bearer_auth(&token).json(&json!({ "values": [header] })).send().await.map_err(|error| error.to_string())?;
+    let status = response.status(); let body: Value = response.json().await.unwrap_or(Value::Null); check(status, &body)?;
+  }
+  if rows.is_empty() { return Ok(0); }
+  let mut url = url::Url::parse(&format!("{base}/values/")).map_err(|error| error.to_string())?;
+  url.path_segments_mut().map_err(|_| "Sai địa chỉ.".to_string())?.pop_if_empty().push(&format!("{}:append", sheet_range(&tab, "A:A")));
+  // RAW: giữ nguyên chữ (giờ đăng "10/12/2026 12:01:09", số điểm "-5") không để Google tự đổi kiểu.
+  url.query_pairs_mut().append_pair("valueInputOption", "RAW").append_pair("insertDataOption", "INSERT_ROWS");
+  let response = client.post(url).bearer_auth(&token).json(&json!({ "values": rows })).send().await.map_err(|error| error.to_string())?;
+  let status = response.status(); let body: Value = response.json().await.unwrap_or(Value::Null); check(status, &body)?;
+  Ok(rows.len())
+}
+
 // Chỉnh sự kiện (bánh răng Admin): ghi thẳng vào các dòng có "Link bài" trùng `links` (bài gốc + bài chia sẻ cùng nhóm).
 // fields: tên cột tiêu đề → giá trị; cột chưa có (vd "Cách tính") thì thêm ở cuối hàng tiêu đề.
 const DATA_SHEET: &str = "Dữ liệu script";
@@ -146,6 +181,12 @@ mod tests {
     assert!(facebook_url("https://facebook.com/reel/123").is_ok());
     assert!(facebook_url("http://www.facebook.com/x").is_err());
     assert!(facebook_url("https://evilfacebook.com/x").is_err());
+  }
+
+  #[test]
+  fn quoted_tab_range() {
+    assert_eq!(sheet_range("12", "A1"), "'12'!A1");
+    assert_eq!(sheet_range("CLB's", "A:A"), "'CLB''s'!A:A");
   }
 
   #[test]
