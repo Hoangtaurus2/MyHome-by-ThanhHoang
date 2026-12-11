@@ -14,11 +14,11 @@ assert.equal(vnToday(new Date('2026-12-10T17:05:00Z')), '2026-12-11');
 assert.equal(previousDay('2026-12-11'), '2026-12-10');
 assert.equal(previousDay('2027-01-01'), '2026-12-31');
 
-// Tập trung = thẻ hôm đó, Kỉ luật = phút luyện tập, Bền bỉ = lửa đầu ngày hôm nay (đã gồm hôm qua).
+// Chăm chỉ = thẻ hôm đó, Kỉ luật = phút luyện tập, Bền bỉ = lửa đầu ngày hôm nay (đã gồm hôm qua).
 const days = { '2026-12-09': { cards: 60, room: { a: 400 } }, '2026-12-10': { cards: 75, practice: { a: 700, b: 530 } } };
 const entry = boardEntry({ name: 'Nguyễn Văn An', days, snapshot: { fire: 3, day: '2026-12-09' } }, '2026-12-10');
 assert.deepEqual(entry, { name: 'Văn An', focus: 75, discipline: 20, endurance: 5 });
-// Bị phạt lần 3 trong ngày: Tập trung, Kỉ luật về 0.
+// Bị phạt lần 3 trong ngày: Chăm chỉ, Kỉ luật về 0.
 assert.deepEqual(boardEntry({ name: 'B', days, snapshot: { fire: 0, day: '2026-12-10', penaltyDay: '2026-12-10' }, penaltyDay: '2026-12-10' }, '2026-12-10'), { name: 'B', focus: 0, discipline: 0, endurance: 0 });
 
 // Mỗi hạng mục 10 người, cao xuống thấp, 0 điểm không lên bảng.
@@ -32,7 +32,7 @@ assert.deepEqual(board.endurance[0], { name: 'N00', value: 12 });
 // Giao diện: 3 cột, ngày dd/mm; công khai (Khách cũng xem).
 const html = leaderboardHtml(board);
 assert.match(html, /Ngày 10\/12/);
-assert.match(html, /Tập trung[\s\S]*Kỉ luật[\s\S]*Bền bỉ/);
+assert.match(html, /Chăm chỉ[\s\S]*Kỉ luật[\s\S]*Bền bỉ/);
 assert.doesNotMatch(leaderboardHtml(board), /Đăng nhập/);
 const living = readFileSync(new URL('../src/modules/living-room.js', import.meta.url), 'utf8');
 assert.match(living, /showLeaderboard\(!showPersonal\)/);

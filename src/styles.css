@@ -120,6 +120,17 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
   :where(button, a[href], [role="button"], [role="tab"], summary, select, label:has(> input[type="checkbox"]), label:has(> input[type="radio"])) { transition: transform .16s ease, color .16s ease, background-color .16s ease, border-color .16s ease, box-shadow .16s ease, opacity .16s ease; }
   :where(button, a[href], [role="button"], [role="tab"], summary, select, label:has(> input[type="checkbox"]), label:has(> input[type="radio"])):not(:disabled, [aria-disabled="true"]):hover { transform: scale(1.08); }
 }
+/* Phiếu Điểm rèn luyện (Theo dõi ĐRL): hàng tiêu chí / mục con là cả một hàng rộng, phóng cả hàng thì lố ra ngoài.
+   Theo DESIGN.md: hàng đứng yên, chỉ chữ phóng tại chỗ — tên neo trái, điểm neo phải. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .drl-crit > summary:hover, .drl-rubric > summary:hover { transform: none; }
+  .drl-part-check:hover, .drl-part-choice label:hover { transform: none; }
+  .drl-part-check > span, .drl-part-choice label > span { display: inline-block; transform-origin: left center; transition: transform .16s ease; }
+  .drl-part-check:hover > span, .drl-part-choice label:hover > span { transform: scale(1.08); }
+  .drl-crit > summary > span, .drl-rubric > summary > span { transform-origin: left center; transition: transform .16s ease; }
+  .drl-crit > summary > b, .drl-rubric > summary > b { transform-origin: right center; transition: transform .16s ease; }
+  .drl-crit > summary:hover > span, .drl-rubric > summary:hover > span, .drl-crit > summary:hover > b, .drl-rubric > summary:hover > b { transform: scale(1.08); }
+}
 
 .hero { min-height: clamp(430px, 57vw, 590px); border-radius: 28px; overflow: hidden; position: relative; display: flex; align-items: flex-end; background-image: var(--hero-image); background-size: cover; background-position: center 45%; box-shadow: var(--shadow); }
 .hero-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(15,16,13,.69) 0%, rgba(15,16,13,.32) 52%, rgba(15,16,13,.08) 100%), linear-gradient(0deg, rgba(10,10,8,.35), transparent 55%); }

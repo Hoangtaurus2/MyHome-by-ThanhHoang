@@ -1,7 +1,7 @@
 // Chống gian lận khi học thẻ ở Phòng học (0.6.53, anh chốt 2026-12-10). Áp dụng cho User và Member (người có lửa, lên Bảng xếp hạng).
 //   - Từ lúc thẻ hiện ra đến lúc bấm Space (lật) hoặc chọn đáp án phải ít nhất 0,5 giây; nhanh hơn thì thẻ đó không được tính
-//     (không cộng vào số thẻ trong ngày, giữ lửa, Tập trung).
-//   - 10 thẻ nhanh liên tiếp = 1 lần vi phạm. Lần 1 nhắc nhở · lần 2 cảnh cáo · lần 3 vi phạm: Tập trung, Kỉ luật, Bền bỉ về 0
+//     (không cộng vào số thẻ trong ngày, giữ lửa, Chăm chỉ).
+//   - 10 thẻ nhanh liên tiếp = 1 lần vi phạm. Lần 1 nhắc nhở · lần 2 cảnh cáo · lần 3 vi phạm: Chăm chỉ, Kỉ luật, Bền bỉ về 0
 //     (lửa về 0, hôm nay không tính) · lần 4 trở đi: khoá tài khoản 24 giờ.
 //   - Số lần vi phạm tính theo tuần: hết Chủ nhật thì xoá, thứ Hai tính lại từ đầu.
 // Lưu: users/{uid}/guard/strikes { week: 'YYYY-MM-DD' (thứ Hai), count, lockedUntil: Timestamp | null, penaltyDay, updatedAt }.
@@ -41,8 +41,8 @@ export function nextStrike(saved, now = new Date()) {
 
 export function strikeMessage(count) {
   if (count <= 1) return { title: 'Nhắc nhở', text: `Bạn đang bấm quá nhanh (dưới 0,5 giây mỗi thẻ). Những thẻ này không được tính. Hãy đọc kỹ từng thẻ nhé.` };
-  if (count === 2) return { title: 'Cảnh cáo', text: 'Lần thứ 2 trong tuần bạn bấm quá nhanh liên tục. Lần sau sẽ bị trừ toàn bộ Tập trung, Kỉ luật và Bền bỉ.' };
-  if (count === 3) return { title: 'Vi phạm', text: 'Lần thứ 3 trong tuần. Tập trung, Kỉ luật và Bền bỉ đã về 0 (lửa về 0, hôm nay không tính). Lần sau tài khoản sẽ bị khoá 24 giờ.' };
+  if (count === 2) return { title: 'Cảnh cáo', text: 'Lần thứ 2 trong tuần bạn bấm quá nhanh liên tục. Lần sau sẽ bị trừ toàn bộ Chăm chỉ, Kỉ luật và Bền bỉ.' };
+  if (count === 3) return { title: 'Vi phạm', text: 'Lần thứ 3 trong tuần. Chăm chỉ, Kỉ luật và Bền bỉ đã về 0 (lửa về 0, hôm nay không tính). Lần sau tài khoản sẽ bị khoá 24 giờ.' };
   return { title: 'Khoá tài khoản', text: 'Bạn vi phạm lần thứ 4 trong tuần. Tài khoản bị khoá 24 giờ.' };
 }
 

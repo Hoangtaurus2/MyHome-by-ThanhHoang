@@ -1,11 +1,11 @@
 // Bảng xếp hạng ở Phòng khách → tab Sự kiện (0.6.53, anh chốt 2026-12-10).
 // Cloud Function nightlyLeaderboard (functions/index.js) tính mỗi đêm cho ngày hôm qua và ghi 1 tài liệu shared/leaderboard;
 // web đọc 1 lượt mỗi phiên, không làm mới liên tục. User và Member chung một bảng, mỗi hạng mục 10 người.
-//   Tập trung = số thẻ học · Kỉ luật = số phút luyện tập (Phòng tập) · Bền bỉ = số lửa. Tên = tên lót + tên.
+//   Chăm chỉ = số thẻ học · Kỉ luật = số phút luyện tập (Phòng tập) · Bền bỉ = số lửa. Tên = tên lót + tên.
 import { escapeHtml } from './access-policy.js';
 
 export const BOARD_CATEGORIES = [
-  { key: 'focus', title: 'Tập trung', unit: 'thẻ', hint: 'Số thẻ học trong ngày' },
+  { key: 'focus', title: 'Chăm chỉ', unit: 'thẻ', hint: 'Số thẻ học trong ngày' },
   { key: 'discipline', title: 'Kỉ luật', unit: 'phút', hint: 'Số phút luyện tập trong ngày' },
   { key: 'endurance', title: 'Bền bỉ', unit: '🔥', hint: 'Số ngày giữ lửa' }
 ];

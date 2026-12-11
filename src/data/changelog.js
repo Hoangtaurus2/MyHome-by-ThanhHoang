@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.58',
+    date: '2026-12-11',
+    title: 'Bảng xếp hạng "Chăm chỉ"; phiếu ĐRL không phóng lố',
+    status: 'local',
+    changes: {
+      improved: [
+        'Bảng xếp hạng: hạng mục "Tập trung" đổi tên thành "Chăm chỉ" (số thẻ học trong ngày).'
+      ],
+      fixed: [
+        'Phiếu Điểm rèn luyện: rê chuột vào hàng tiêu chí / mục con / ô tick không còn phóng to cả hàng lố ra ngoài khung. Hàng đứng yên, chỉ chữ phóng nhẹ tại chỗ (tên neo trái, điểm neo phải) đúng quy tắc chung.'
+      ]
+    }
+  },
+  {
     version: '0.6.57',
     date: '2026-12-11',
     title: 'Sự kiện ĐRL: ô Bỏ qua, điểm theo khoa',
