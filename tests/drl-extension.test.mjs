@@ -19,7 +19,7 @@ const posts = postsFrom({ posts: [{ u: 'https://www.facebook.com/a/posts/pfbid0A
 assert.deepEqual(posts[0], { link: 'https://www.facebook.com/a/posts/pfbid0AbCdEfGh123', postedAt: '10/12/2026 12:01:09', time: T, pinned: true, hasKey: true, text: 'Tham gia được cộng ĐRL' });
 assert.equal(posts[1].hasKey, false);
 assert.ok(weakPage(null)); assert.ok(weakPage({ seen: 1 }, 10)); assert.ok(!weakPage({ seen: 1 }, 1)); assert.ok(!weakPage({ seen: 2 }, 2));
-assert.equal(fileName(new Date(Date.UTC(2026, 11, 11, 7, 30))), 'drl-thu5-14h30-11.12.2026.json');
+assert.equal(fileName(new Date(Date.UTC(2026, 11, 11, 7, 30))), 'drl-thu6-14h30-11.12.2026.json');
 assert.equal(fileName(new Date(Date.UTC(2026, 11, 12, 17, 5))), 'drl-cn-00h05-13.12.2026.json');
 assert.equal(fileName(new Date(Date.UTC(2026, 11, 13, 17, 0))), 'drl-thu2-00h00-14.12.2026.json');
 console.log('PASS extension posts');
