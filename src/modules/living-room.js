@@ -465,6 +465,7 @@ function drlEventDialogHtml(item) {
         <label>Kết thúc<input type="date" name="end" value="${value('end')}"></label>
       </div>
       <div class="drl-ev-link-row"><label for="drl-ev-link">Link</label>${safeLink(item.link) ? `<a class="drl-ev-open" href="${escapeHtml(safeLink(item.link))}" target="_blank" rel="noopener noreferrer">Mở bài gốc ↗</a>` : ''}</div><input id="drl-ev-link" name="link" type="url" value="${value('link')}">
+      <label class="drl-event-skip"><input type="checkbox" name="skipped"${item.skipped ? ' checked' : ''}> <span><b>Bỏ qua</b>: đã xem nhưng bài không ghi rõ, không bổ sung được. Vẫn hiện ở lịch để Member tự quyết ẩn hay tham gia.</span></label>
       <fieldset class="drl-event-rule"><legend>Cách tính</legend>
         <label><input type="radio" name="rule" value="join"${absent ? '' : ' checked'}> Cộng điểm khi tham gia</label>
         <label><input type="radio" name="rule" value="absent"${absent ? ' checked' : ''}> Trừ điểm nếu KHÔNG tham gia</label>
@@ -730,14 +731,15 @@ export function mountLivingRoom(root, account = null) {
       if (!keys.length) throw new Error('Không tìm thấy sự kiện để lưu.');
       const title = String(values.title || '').trim().slice(0, 200) || group.title;
       const shared = { points, criterion: values.criterion || '', semester: values.semester || '', start: values.start || '', end: values.end || values.start || '', rule: values.rule === 'absent' ? 'absent' : '' };
-      const needsReview = !(shared.points && shared.criterion && shared.start);
-      const status = { needsReview, note: needsReview ? 'thiếu thông tin' : '' };
+      const skipped = values.skipped === 'on';
+      const needsReview = !skipped && !(shared.points && shared.criterion && shared.start);
+      const status = { needsReview, skipped, note: needsReview ? 'thiếu thông tin' : '' };
       const own = { title, link: String(values.link || '').trim() || group.link };
       const { updateDrlEvent } = await import('./drl-events-store.js');
       try {
         await Promise.all(keys.map((key, index) => updateDrlEvent(key, index ? { ...shared, ...status } : { ...shared, ...status, ...own })));
       } catch (error) { throw new Error(error?.code === 'permission-denied' ? 'Chỉ Admin lưu được.' : 'Không lưu được, anh thử lại nhé.'); }
-      view.drl = { ...view.drl, items: view.drl.items.map(item => !keys.includes(item.key) ? item : { ...item, ...shared, ...status, ...(item.key === keys[0] ? own : {}) }) };
+      view.drl = { ...view.drl, items: view.drl.items.map(item => { if (!keys.includes(item.key)) return item; const next = { ...item, ...shared, ...status, ...(item.key === keys[0] ? own : {}) }; if (next.skipped && !next.start) { next.start = item.postedAt || ''; next.end = next.start; } return next; }) };
       draw();
       markDrlScan().then(at => { if (!unmounted) { view.drlScanAt = at; draw(); } }).catch(() => {});
     }

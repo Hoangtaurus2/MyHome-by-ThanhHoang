@@ -443,7 +443,7 @@ service cloud.firestore {
     match /drlEvents/{eventKey} {
       allow read: if true;
       allow create, update: if isAdmin() && eventKey.size() <= 40
-        && request.resource.data.keys().hasOnly(['key', 'club', 'stt', 'link', 'postedAt', 'postedTime', 'scannedAt', 'title', 'content', 'pinned', 'points', 'criterion', 'start', 'end', 'semester', 'rule', 'needsReview', 'note', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['key', 'club', 'stt', 'link', 'postedAt', 'postedTime', 'scannedAt', 'title', 'content', 'pinned', 'points', 'criterion', 'start', 'end', 'semester', 'rule', 'needsReview', 'note', 'skipped', 'updatedAt'])
         && request.resource.data.content is string && request.resource.data.content.size() <= 8000;
       allow delete: if isAdmin();
     }

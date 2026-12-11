@@ -84,7 +84,7 @@ export function haikuPrompt(posts, todayIso) {
   return `Em đọc các bài Facebook của CLB sinh viên HIU (hôm nay ${today}) để lấy thông tin điểm rèn luyện (ĐRL).
 Mỗi bài có số thứ tự i, ngày đăng và nội dung. Với MỖI bài trả về 1 object:
 {"i": số thứ tự, "drl": true nếu bài cho điểm rèn luyện khi tham gia một hoạt động (hoặc báo trừ điểm), false nếu chỉ nhắc chung chung / tổng kết / không có hoạt động,
- "points": chỉ con số (vd "3", trừ điểm ghi "-5", nhiều mức ghi mức cao nhất), "criterion": "TC1".."TC5",
+ "points": chỉ con số (vd "3", trừ điểm ghi "-5"; nhiều mức theo khoa/đối tượng thì lấy mức chung cho "các khoa còn lại", thường là mức thấp hơn), "criterion": "TC1".."TC5",
  "start": ngày diễn ra hoặc bắt đầu dd/mm/yyyy, "end": ngày kết thúc hoặc hạn tham gia dd/mm/yyyy (1 ngày thì bằng start),
  "missing": các thông tin bài KHÔNG ghi trong số points, criterion, start (mảng, đủ thì [])}
 Không đoán: bài không ghi rõ thì để "" và đưa vào missing. Bài drl=false thì các ô để "".

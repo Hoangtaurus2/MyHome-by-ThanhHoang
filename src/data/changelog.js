@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.57',
+    date: '2026-12-11',
+    title: 'Sự kiện ĐRL: ô Bỏ qua, điểm theo khoa',
+    status: 'local',
+    changes: {
+      improved: [
+        'Bảng Chỉnh sự kiện có ô "Bỏ qua": Admin đã xem nhưng bài không ghi rõ, không bổ sung được. Sự kiện rời danh sách Cần điền nhưng vẫn hiện ở lịch (không có ngày thì hiện ở ngày đăng) để Member tự quyết ẩn hay tham gia.',
+        'Haiku: sự kiện có nhiều mức điểm theo khoa thì lấy mức chung cho "các khoa còn lại" (thường thấp hơn).'
+      ]
+    }
+  },
+  {
     version: '0.6.56',
     date: '2026-12-11',
     title: 'Chỉnh sự kiện: bấm mở bài gốc',

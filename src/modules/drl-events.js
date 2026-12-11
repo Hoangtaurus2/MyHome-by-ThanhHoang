@@ -103,7 +103,8 @@ export function isRepost(event, existing) {
   return existing.some(other => other.start === event.start && other.end === event.end && samePoints(other.points, event.points) && other.criterion === event.criterion
     && sharedKeyWords(other, event) >= 2);
 }
-export const hasDrl = item => Boolean(item.points || item.criterion);
+// Bỏ qua (Admin đã xem, bài không ghi rõ): vẫn hiện ở lịch để Member tự quyết.
+export const hasDrl = item => Boolean(item.points || item.criterion || item.skipped);
 
 // Tên gần giống: so theo chữ (bỏ dấu), trùng ≥ 60% từ của tên ngắn hơn, hoặc tên này chứa tên kia.
 const words = title => fold(title).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(word => word.length > 1);
@@ -149,6 +150,15 @@ export function upcomingDrlEvents(items, todayIso, { onlyDrl = true, marks = nul
     .map(item => withStatus(item, todayIso))
     .sort((a, b) => (a.ongoing === b.ongoing ? 0 : a.ongoing ? -1 : 1) || (a.ongoing ? a.end.localeCompare(b.end) : a.start.localeCompare(b.start)) || a.title.localeCompare(b.title));
 }
+
+// Một sự kiện trong cơ sở dữ liệu drlEvents (drl-events-store.js).
+export const EVENT_FIELDS = ['key', 'club', 'stt', 'link', 'postedAt', 'postedTime', 'scannedAt', 'title', 'content', 'pinned', 'points', 'criterion', 'start', 'end', 'semester', 'rule', 'needsReview', 'note', 'skipped'];
+// Dạng dùng ở web (giống dòng sheet cũ): thiếu trường thì để chuỗi rỗng.
+// Bỏ qua mà không có ngày diễn ra: hiện ở ngày đăng bài.
+export const toItem = data => {
+  const start = data.start || (data.skipped ? data.postedAt || '' : '');
+  return { ...Object.fromEntries(EVENT_FIELDS.map(field => [field, data[field] ?? ''])), pinned: Boolean(data.pinned), needsReview: Boolean(data.needsReview), skipped: Boolean(data.skipped), start, end: data.end || start };
+};
 
 // Danh sách Sự kiện ở Phòng khách (chọn hôm nay): Sắp diễn ra (gần nhất trước) · Đang diễn ra (sắp hết hạn trước) · Đã kết thúc (mới nhất trước).
 export function drlEventSections(items, todayIso, { onlyDrl = true, marks = null, showHidden = false } = {}) {

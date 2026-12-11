@@ -4,13 +4,10 @@
 // shared/drlImports { files: [tên file JSON đã nhập] }: chỉ Admin, để nút Cập nhật không nhập lại file cũ.
 import { arrayUnion, collection, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch } from './firestore-metered.js';
 import { db } from '../firebase.js';
+import { EVENT_FIELDS, toItem } from './drl-events.js';
 
-export const EVENT_FIELDS = ['key', 'club', 'stt', 'link', 'postedAt', 'postedTime', 'scannedAt', 'title', 'content', 'pinned', 'points', 'criterion', 'start', 'end', 'semester', 'rule', 'needsReview', 'note'];
 const eventsRef = () => collection(db, 'drlEvents');
 const importsRef = () => doc(db, 'shared', 'drlImports');
-
-// Dạng dùng ở web (giống dòng sheet cũ): thiếu trường thì để chuỗi rỗng.
-export const toItem = data => ({ ...Object.fromEntries(EVENT_FIELDS.map(field => [field, data[field] ?? ''])), pinned: Boolean(data.pinned), needsReview: Boolean(data.needsReview), end: data.end || data.start || '' });
 
 export async function fetchDrlEvents() {
   return (await getDocs(eventsRef())).docs.map(snapshot => toItem({ ...snapshot.data(), key: snapshot.id }));

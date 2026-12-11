@@ -2203,3 +2203,6 @@ body.practice-zoomed .app-header { display: none; }
 .drl-ev-link-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .drl-ev-open { color: var(--terracotta); font-size: 13px; font-weight: 600; text-decoration: none; }
 .drl-ev-open:hover { text-decoration: underline; }
+.drl-event-skip { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.drl-event-skip b { color: var(--ink); }
+.drl-event-skip input { margin-top: 3px; accent-color: var(--terracotta); }
