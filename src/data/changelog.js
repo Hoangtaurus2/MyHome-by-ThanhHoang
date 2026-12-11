@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.59',
+    date: '2026-12-11',
+    title: 'Thư viện: thẻ Tài liệu ghi Buổi 1, Buổi 2',
+    status: 'production',
+    changes: {
+      improved: [
+        'Thư viện, thẻ "Tài liệu:": các mục ghi "Buổi 1.", "Buổi 2." (trước là "1.", "2."); nút đổi thành "+ Thêm buổi", bấm vào thì ô tên buổi mới điền sẵn số thứ tự (ví dụ "3. "); nút "Bỏ mục" thành "Bỏ buổi".'
+      ]
+    }
+  },
+  {
     version: '0.6.58',
     date: '2026-12-11',
     title: 'Bảng xếp hạng "Chăm chỉ"; phiếu ĐRL không phóng lố',
