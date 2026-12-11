@@ -130,7 +130,7 @@ const RESULT_URL = 'https://myhome-drl.invalid/r?d=';
 // Trả { posts: [{ u, t, m, pinned }] bài mới, login, blocked } hoặc { error }.
 // Phần đọc bài chạy trong trang CLB (dùng chung cho app Mac và tiện ích MyHome).
 // Biến KNOWN, scanOrder, MAX (số bài tối đa), SCROLLS (số lần cuộn tối đa), scrollWait() (số ms nghỉ trước lần cuộn kế) do phần bọc ngoài cấp.
-// Trả { posts: [{ u, t, m, pinned }] bài mới, seen, login } hoặc { blocked }.
+// Trả { posts: [{ u, t, m, pinned }] bài mới, seen, login, visible (trang có đang hiện trên màn hình) } hoặc { blocked }.
 const PAGE_BODY = `if (/checkpoint/.test(location.pathname) || /tạm thời bị chặn|temporarily blocked/i.test(document.body.innerText.slice(0, 4000))) return { blocked: true };
 window.__cap = []; window.__xs = new Set();
 { const o = XMLHttpRequest.prototype.open, sd = XMLHttpRequest.prototype.send;
@@ -155,7 +155,7 @@ await new Promise(r => setTimeout(r, 1500));
 let result = scanOrder(parse(), KNOWN, MAX);
 for (let i = 0; i < SCROLLS && !result.done; i++) { window.scrollTo(0, document.body.scrollHeight); await new Promise(r => setTimeout(r, scrollWait())); result = scanOrder(parse(), KNOWN, MAX); }
 const login = !result.posts.length && Boolean(document.querySelector('input[name="email"], input[name="pass"]'));
-return ({ login, seen: result.posts.length, posts: result.fresh.map(p => ({ u: p.u, t: p.t, m: String(p.m || '').slice(0, 4000), pinned: p.pinned })) });`;
+return ({ login, seen: result.posts.length, visible: document.visibilityState === 'visible', posts: result.fresh.map(p => ({ u: p.u, t: p.t, m: String(p.m || '').slice(0, 4000), pinned: p.pinned })) });`;
 
 // App Mac: script trả kết quả bằng cách chuyển tới RESULT_URL (Rust chặn lại).
 export function clubPageScript(known) {

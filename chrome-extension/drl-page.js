@@ -51,7 +51,7 @@ await new Promise(r => setTimeout(r, 1500));
 let result = scanOrder(parse(), KNOWN, MAX);
 for (let i = 0; i < SCROLLS && !result.done; i++) { window.scrollTo(0, document.body.scrollHeight); await new Promise(r => setTimeout(r, scrollWait())); result = scanOrder(parse(), KNOWN, MAX); }
 const login = !result.posts.length && Boolean(document.querySelector('input[name="email"], input[name="pass"]'));
-return ({ login, seen: result.posts.length, posts: result.fresh.map(p => ({ u: p.u, t: p.t, m: String(p.m || '').slice(0, 4000), pinned: p.pinned })) });
+return ({ login, seen: result.posts.length, visible: document.visibilityState === 'visible', posts: result.fresh.map(p => ({ u: p.u, t: p.t, m: String(p.m || '').slice(0, 4000), pinned: p.pinned })) });
 } catch (error) { return { error: String(error && error.message || error) }; }
 }
 

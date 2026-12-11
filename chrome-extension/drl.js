@@ -95,10 +95,13 @@ async function loadClubs() {
 
 // ---- Quét ----
 let scanTabId = null;
+// Cửa sổ quét hiện rõ, sát lề trái, hẹp nhất có thể, cao hết màn hình: Facebook chỉ tải thêm bài khi trang đang hiện
+// (cửa sổ bị che / thu nhỏ thì máy coi là ẩn, cuộn bao nhiêu cũng chỉ ra 1 bài).
 async function openScanWindow() {
-  const win = await chrome.windows.create({ url: 'about:blank', focused: false, width: 1000, height: 820 });
+  const win = await chrome.windows.create({ url: 'about:blank', focused: true, type: 'normal', left: screen.availLeft || 0, top: screen.availTop || 0, width: 400, height: screen.availHeight });
   scanTabId = win.tabs[0].id;
 }
+const showScanWindow = async () => { const tab = await chrome.tabs.get(scanTabId).catch(() => null); if (tab) await chrome.windows.update(tab.windowId, { focused: true, state: 'normal' }).catch(() => {}); };
 async function closeScanWindow() {
   if (!scanTabId) return;
   const tab = await chrome.tabs.get(scanTabId).catch(() => null);
@@ -162,6 +165,12 @@ async function runScan(list, retry = false) {
       setStatus(index, '<span class="st-run">Đang quét</span>', true);
       let result = null;
       try { result = await scanOne(club.url); } catch (error) { result = { error: String(error?.message || error) }; }
+      // Trang chỉ ra 1 bài: đưa cửa sổ quét lên trên (có thể đang bị che), chờ một chút rồi tải lại trang đó 1 lần.
+      if (!result?.login && !result?.blocked && weakPage(result, settings.count)) {
+        setStatus(index, '<span class="st-run">Thử lại</span>', true);
+        await showScanWindow(); await sleep(8000 + Math.random() * 7000);
+        try { result = await scanOne(club.url); } catch (error) { result = { error: String(error?.message || error) }; }
+      }
       if (result?.login) { setStatus(index, '<span class="st-bad">Cần đăng nhập Facebook</span>'); stopNote = 'Facebook đòi đăng nhập: anh đăng nhập Facebook trong Cốc Cốc rồi bấm Quét lại.'; break; }
       if (result?.blocked) { setStatus(index, '<span class="st-bad">Facebook tạm chặn</span>'); stopNote = `Facebook báo tạm chặn ở CLB ${club.stt}. Dừng quét, lát nữa bấm Quét lại.`; break; }
       const item = { ...club, status: result?.error ? 'error' : 'ok', error: result?.error || '', posts: postsFrom(result) };
@@ -169,7 +178,7 @@ async function runScan(list, retry = false) {
       fresh += item.posts.length;
       setStatus(index, clubStatus(item), false, item);
       // Facebook hạn chế: 2 trang liên tiếp không đọc được / ra quá ít bài → dừng ngay, báo anh.
-      if (weakPage(result, settings.count)) { weak += 1; if (weak >= 2) { stopNote = `Facebook đang hạn chế: dừng ở CLB ${club.stt}, lát nữa bấm Quét lại.`; break; } } else weak = 0;
+      if (weakPage(result, settings.count)) { weak += 1; if (weak >= 2) { stopNote = result?.visible === false ? `Cửa sổ quét bị che hoặc thu nhỏ nên Facebook không tải bài: dừng ở CLB ${club.stt}. Để cửa sổ quét hiện rồi bấm Quét lại.` : `Facebook đang hạn chế: dừng ở CLB ${club.stt}, lát nữa bấm Quét lại.`; break; } } else weak = 0;
     }
   } finally {
     clearInterval(timer);
