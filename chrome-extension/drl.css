@@ -34,7 +34,11 @@ table { width: 100%; border-collapse: collapse; }
 th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 th { color: var(--muted); font-weight: 600; font-size: 12px; }
 td:first-child { width: 44px; color: var(--muted); }
-td:last-child { width: 200px; }
+td.st { width: 130px; }
+th.num, td.num { width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
+td.num-drl { color: var(--muted); }
+td.num-drl.has { color: var(--brand); font-weight: 600; }
+.st-run { color: var(--brand); font-weight: 600; }
 tr.running td { background: color-mix(in srgb, var(--brand) 8%, transparent); }
 .st-ok { color: var(--ok); }
 .st-bad { color: var(--bad); }

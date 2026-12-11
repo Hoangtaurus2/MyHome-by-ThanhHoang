@@ -65,10 +65,14 @@ numberInput('[data-gap-min]', 'gapMin', 0, 120);
 numberInput('[data-gap-max]', 'gapMax', 0, 120);
 
 // ---- Danh sách CLB ----
-function setStatus(index, html, active = false) {
+// Trạng thái: Sẵn sàng · Đang quét · Đã xong (lỗi thì "Lỗi", rê chuột xem lý do). item: kết quả CLB → cột Số bài, ĐRL.
+function setStatus(index, html, active = false, item = null) {
   const row = document.querySelector(`[data-club="${index}"]`); if (!row) return;
   row.classList.toggle('running', active);
-  row.lastElementChild.innerHTML = html;
+  row.querySelector('.st').innerHTML = html;
+  row.querySelector('.num-posts').textContent = item && item.status !== 'error' ? item.posts.length : '';
+  row.querySelector('.num-drl').textContent = item && item.status !== 'error' ? item.posts.filter(post => post.hasKey).length : '';
+  row.querySelector('.num-drl').classList.toggle('has', Boolean(item?.posts?.some(post => post.hasKey)));
 }
 async function loadClubs() {
   try {
@@ -79,12 +83,12 @@ async function loadClubs() {
   } catch { clubs = []; }
   $('[data-club-count]').textContent = clubs.length ? `· ${clubs.length} trang` : '';
   $('[data-clubs]').innerHTML = clubs.length
-    ? clubs.map((club, index) => `<tr data-club="${index}"${skip.has(club.stt) ? ' class="skip"' : ''}><td>${esc(club.stt)}</td><td><a href="${esc(club.url)}" target="_blank" rel="noopener">${esc(club.name)}</a></td><td class="pick"><input type="checkbox" data-pick="${esc(club.stt)}"${skip.has(club.stt) ? '' : ' checked'} aria-label="Quét ${esc(club.name)}"></td><td class="muted">Chờ</td></tr>`).join('')
-    : '<tr><td colspan="4" class="st-bad">Chưa đọc được trang "Danh sách CLB" của sheet ĐRL.</td></tr>';
+    ? clubs.map((club, index) => `<tr data-club="${index}"${skip.has(club.stt) ? ' class="skip"' : ''}><td>${esc(club.stt)}</td><td><a href="${esc(club.url)}" target="_blank" rel="noopener">${esc(club.name)}</a></td><td class="pick"><input type="checkbox" data-pick="${esc(club.stt)}"${skip.has(club.stt) ? '' : ' checked'} aria-label="Quét ${esc(club.name)}"></td><td class="st"><span class="muted">Sẵn sàng</span></td><td class="num num-posts"></td><td class="num num-drl"></td></tr>`).join('')
+    : '<tr><td colspan="6" class="st-bad">Chưa đọc được trang "Danh sách CLB" của sheet ĐRL.</td></tr>';
   paint();
   // Kết quả lần quét trước (nếu có): hiện lại trạng thái từng CLB.
   const { drlScan } = await chrome.storage.local.get('drlScan');
-  if (drlScan?.clubs?.length) { lastScan = drlScan; drlScan.clubs.forEach(item => { const index = clubs.findIndex(club => club.stt === item.stt); if (index >= 0) setStatus(index, clubStatus(item)); }); report(drlScan); }
+  if (drlScan?.clubs?.length) { lastScan = drlScan; drlScan.clubs.forEach(item => { const index = clubs.findIndex(club => club.stt === item.stt); if (index >= 0) setStatus(index, clubStatus(item), false, item); }); report(drlScan); }
   pickChanged();
 }
 
@@ -122,7 +126,7 @@ async function scanOne(url) {
 }
 
 function progress(text, warn = false) { const box = $('[data-progress]'); box.textContent = text; box.classList.toggle('warn', warn); }
-const clubStatus = item => item.status === 'error' ? `<span class="st-bad">Lỗi: ${esc(item.error).slice(0, 60)}</span>` : `<span class="st-ok">${item.posts.length} bài${item.posts.some(post => post.hasKey) ? ` · ${item.posts.filter(post => post.hasKey).length} có key ĐRL` : ''}</span>`;
+const clubStatus = item => item.status === 'error' ? `<span class="st-bad" title="${esc(item.error)}">Lỗi</span>` : '<span class="st-ok">Đã xong</span>';
 function buttons() {
   $('[data-start]').disabled = running || !picked().length;
   $('[data-retry]').disabled = running || !lastScan || !retryClubs(lastScan, picked()).length;
@@ -142,7 +146,7 @@ function report(scan) {
 async function runScan(list, retry = false) {
   if (running || !list.length) return;
   running = true; stopAsked = false; buttons();
-  list.forEach(club => setStatus(clubs.indexOf(club), '<span class="muted">Chờ</span>'));
+  list.forEach(club => setStatus(clubs.indexOf(club), '<span class="muted">Sẵn sàng</span>'));
   const startedAt = Date.now(); const scan = { scannedAt: new Date().toISOString(), options: { ...settings }, target: list.length, clubs: [] };
   let current = 0; let fresh = 0; let weak = 0; let stopNote = '';
   const tick = () => progress(`Đang ${retry ? 'quét lại' : 'quét'}: ${current}/${list.length} CLB\nThời gian: ${clock((Date.now() - startedAt) / 1000)}\nBài mới: ${fresh}`);
@@ -154,7 +158,7 @@ async function runScan(list, retry = false) {
       if (order) { const gap = settings.gapMin + Math.random() * Math.max(0, settings.gapMax - settings.gapMin); await sleep(gap * 1000); }
       if (stopAsked) { stopNote = 'Anh đã bấm Dừng.'; break; }
       current = order + 1; tick();
-      setStatus(index, 'Đang quét…', true);
+      setStatus(index, '<span class="st-run">Đang quét</span>', true);
       let result = null;
       try { result = await scanOne(club.url); } catch (error) { result = { error: String(error?.message || error) }; }
       if (result?.login) { setStatus(index, '<span class="st-bad">Cần đăng nhập Facebook</span>'); stopNote = 'Facebook đòi đăng nhập: anh đăng nhập Facebook trong Cốc Cốc rồi bấm Quét lại.'; break; }
@@ -162,7 +166,7 @@ async function runScan(list, retry = false) {
       const item = { ...club, status: result?.error ? 'error' : 'ok', error: result?.error || '', posts: postsFrom(result) };
       scan.clubs.push(item);
       fresh += item.posts.length;
-      setStatus(index, clubStatus(item));
+      setStatus(index, clubStatus(item), false, item);
       // Facebook hạn chế: 2 trang liên tiếp không đọc được / ra quá ít bài → dừng ngay, báo anh.
       if (weakPage(result, settings.count)) { weak += 1; if (weak >= 2) { stopNote = `Facebook đang hạn chế: dừng ở CLB ${club.stt}, lát nữa bấm Quét lại.`; break; } } else weak = 0;
     }
