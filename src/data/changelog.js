@@ -12,7 +12,7 @@ export const CHANGELOG = [
         'Thư viện: thẻ có tên bắt đầu bằng "Tài liệu:" là tài liệu chung của học phần, không theo lịch HIU. Có sẵn mục 1., Admin bấm "+ Thêm mục" để thêm chương/bài, bấm đôi để đặt tên. Mỗi mục có đủ dãy nút như buổi học của giảng viên (Soạn, Slide, Photo, Ghi âm, Obsidian, Doc, Anki).'
       ],
       improved: [
-        'Phòng khách: khi Admin bấm Cập nhật sự kiện ĐRL, dòng tiến trình chỉ ghi "Đang quét: 11/37" (bỏ tên CLB) và thêm dòng "Thời gian: 03 (phút)" là số phút đã quét.'
+        'Phòng khách: khi Admin bấm Cập nhật sự kiện ĐRL, dòng tiến trình chỉ ghi "Đang quét: 11/37 CLB" (bỏ tên CLB) và thêm dòng "Thời gian: 03:25" chạy từng giây.'
       ]
     }
   },

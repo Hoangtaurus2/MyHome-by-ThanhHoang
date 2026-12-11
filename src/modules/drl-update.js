@@ -125,10 +125,11 @@ export function parseClaudeRows(text) {
     .map(row => Array.from({ length: 10 }, (_, index) => String(row[index] ?? '').trim()));
 }
 
-// Dòng tiến trình khi quét: số trang + số phút đã chạy (không ghi tên CLB).
+// Dòng tiến trình khi quét: số trang + thời gian đã chạy mm:ss (không ghi tên CLB).
 export function scanProgress(done, total, elapsedMs) {
-  const minutes = String(Math.floor(elapsedMs / 60000)).padStart(2, '0');
-  return `Đang quét: ${done}/${total}\nThời gian: ${minutes} (phút)`;
+  const seconds = Math.floor(elapsedMs / 1000);
+  const mm = String(Math.floor(seconds / 60)).padStart(2, '0'); const ss = String(seconds % 60).padStart(2, '0');
+  return `Đang quét: ${done}/${total} CLB\nThời gian: ${mm}:${ss}`;
 }
 
 export async function runDrlUpdate({ onProgress = () => {} } = {}) {
@@ -140,19 +141,24 @@ export async function runDrlUpdate({ onProgress = () => {} } = {}) {
     .map(row => ({ name: row[nameCol] || row[linkCol], url: row[linkCol] }));
   const plan = scanPlan(dataRows);
   const found = []; const failed = [];
-  const startedAt = Date.now();
-  for (const [index, club] of clubs.entries()) {
-    onProgress(scanProgress(index + 1, clubs.length, Date.now() - startedAt));
-    let result;
-    try { result = JSON.parse(await drlScanPage(club.url, pageScript(plan))); } catch { failed.push(club.name); continue; }
-    if (result.blocked) throw new Error(`Facebook báo tạm chặn ở trang ${club.name}. Em dừng quét; ${found.length} bài mới chưa ghi.`);
-    if (result.login) throw new Error('Cần đăng nhập Facebook trong cửa sổ vừa mở, rồi bấm Cập nhật lại.');
-    if (result.error) { failed.push(club.name); continue; }
-    for (const post of result.drl || []) {
-      found.push({ club: club.name, link: post.u, posted: vnDate(post.d), text: post.m });
-      const key = knownKey(post.u); if (key) plan.known.push(key);
+  // Đồng hồ chạy từng giây trong lúc quét các trang.
+  const startedAt = Date.now(); let current = 0;
+  const tick = () => onProgress(scanProgress(current, clubs.length, Date.now() - startedAt));
+  const clock = setInterval(tick, 1000);
+  try {
+    for (const [index, club] of clubs.entries()) {
+      current = index + 1; tick();
+      let result;
+      try { result = JSON.parse(await drlScanPage(club.url, pageScript(plan))); } catch { failed.push(club.name); continue; }
+      if (result.blocked) throw new Error(`Facebook báo tạm chặn ở trang ${club.name}. Em dừng quét; ${found.length} bài mới chưa ghi.`);
+      if (result.login) throw new Error('Cần đăng nhập Facebook trong cửa sổ vừa mở, rồi bấm Cập nhật lại.');
+      if (result.error) { failed.push(club.name); continue; }
+      for (const post of result.drl || []) {
+        found.push({ club: club.name, link: post.u, posted: vnDate(post.d), text: post.m });
+        const key = knownKey(post.u); if (key) plan.known.push(key);
+      }
     }
-  }
+  } finally { clearInterval(clock); }
   // Reel: chữ trong trang có thể lẫn giữa các reel, mở riêng từng reel để đọc đúng.
   for (const post of found.filter(item => /\/reel\//.test(item.link))) {
     onProgress('Đang đọc lại reel…');
