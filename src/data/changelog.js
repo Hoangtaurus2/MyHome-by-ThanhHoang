@@ -5,14 +5,15 @@ export const CHANGELOG = [
   {
     version: '0.6.54',
     date: '2026-12-11',
-    title: 'Thư viện: thẻ Tài liệu có mục tự thêm',
-    status: 'local',
+    title: 'Thư viện: thẻ Tài liệu có mục tự thêm; quét ĐRL kiểu mới',
+    status: 'production',
     changes: {
       added: [
         'Thư viện: thẻ có tên bắt đầu bằng "Tài liệu:" là tài liệu chung của học phần, không theo lịch HIU. Có sẵn mục 1., Admin bấm "+ Thêm mục" để thêm chương/bài, bấm đôi để đặt tên. Mỗi mục có đủ dãy nút như buổi học của giảng viên (Soạn, Slide, Photo, Ghi âm, Obsidian, Doc, Anki).'
       ],
       improved: [
         'Phòng khách: khi Admin bấm Cập nhật sự kiện ĐRL, dòng tiến trình chỉ ghi "Đang quét: 11/37 CLB" (bỏ tên CLB) và thêm dòng "Thời gian: 03:25" chạy từng giây và dòng "Bài mới: 2" (số bài mới nhắc ĐRL tìm được). Giữa hai trang CLB nghỉ ngẫu nhiên 0–5 giây cho giống người dùng.',
+        'Sheet ĐRL gọn lại: chỉ còn Danh sách CLB và trang của từng CLB (bỏ Hôm nay, Nhật kí, Dữ liệu, Dữ liệu script; đã sao lưu cả file). Lịch đọc trang tổng "Sự kiện ĐRL"; trong lúc chưa bật phần Haiku điền bảng thì lịch chưa có sự kiện ĐRL (các tích "đã tham gia" vẫn giữ).',
         'Quét sự kiện ĐRL kiểu mới: mỗi CLB một trang tính riêng (tên theo STT). Lần đầu lấy 20 bài đầu (cả bài ghim), các lần sau gặp 2 bài cũ liên tiếp thì dừng (tối đa 20 bài). Nhận bài cũ bằng link bài hoặc giờ đăng tới từng giây. Bài có key ĐRL (không phân biệt hoa thường, dấu) tạm thời chỉ gắn cờ "Có key ĐRL" để Admin kiểm tra (phần Haiku điền số điểm, tiêu chí, ngày đã viết sẵn, chưa bật). Xong báo: Đã quét, Thời gian, Bài mới, Sự kiện có điểm rèn luyện, Cần xem lại.'
       ]
     }

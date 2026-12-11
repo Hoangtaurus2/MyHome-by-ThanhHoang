@@ -1,5 +1,6 @@
-// Sự kiện điểm rèn luyện (ĐRL) đọc từ Google Sheet, tab "Dữ liệu script" (CSV công khai), không dùng Firestore.
-// Tab này do nút Cập nhật (app Mac) và skill quét ĐRL ghi; tab "Dữ liệu" cũ là của Muse.
+// Sự kiện điểm rèn luyện (ĐRL) đọc từ Google Sheet, trang tổng "Sự kiện ĐRL" (CSV công khai), không dùng Firestore.
+// Trang này do nút Cập nhật (app Mac) ghi khi bật phần Haiku điền bảng; chưa có trang thì lịch không có sự kiện ĐRL.
+// (Trang "Dữ liệu script" cũ đã xoá 2026-12-11 khi chuyển sang mỗi CLB một trang tính.)
 // headers=1: bắt Google lấy đúng 1 dòng tiêu đề (không có thì Google tự gộp hơn chục dòng đầu vào tiêu đề, mất dữ liệu).
 // Cột: Ngày quét · CLB · Link bài · Ngày đăng · Nội dung · Số điểm · Tiêu chí · Bắt đầu · Kết thúc · Học kì (ngày dd/mm/yyyy).
 // Phần parse / gom / lọc là hàm thuần để test (tests/drl-events.test.mjs).
@@ -7,11 +8,11 @@ import { SEMESTER_DATES } from '../data/semester-calendar.js';
 import { DRL_FORM } from '../data/drl-criteria.js';
 
 export const DRL_SHEET_ID = '1jpHWTIi8f7V2LgUwqBVpzywAAzr3jLhv1JBEONyFeS8';
-export const DRL_DATA_SHEET = 'Dữ liệu script';
+export const DRL_DATA_SHEET = 'Sự kiện ĐRL';
 export const DRL_CLUB_SHEET = 'Danh sách CLB';
 export const sheetCsvUrl = name => `https://docs.google.com/spreadsheets/d/${DRL_SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(name)}`;
 export const DRL_CSV_URL = sheetCsvUrl(DRL_DATA_SHEET);
-const CACHE_KEY = 'myhome-drl-events-v2';
+const CACHE_KEY = 'myhome-drl-events-v3';
 
 // CSV đúng chuẩn: ô trong ngoặc kép có thể chứa dấu phẩy, xuống dòng, "" = một dấu ngoặc kép.
 export function parseCsv(text) {
@@ -341,8 +342,10 @@ export async function loadDrlEvents({ force = false, fetcher = globalThis.fetch 
   if (!force && cache) return cache;
   const response = await fetcher(DRL_CSV_URL, { cache: 'no-store' });
   const text = response.ok ? await response.text() : '';
-  if (!response.ok || /^\s*</.test(text) || !fold(text.split('\n')[0]).includes('noi dung')) throw new Error('Chưa tải được sự kiện');
-  const data = { items: parseDrlCsv(text), fetchedAt: new Date().toISOString() };
+  if (!response.ok || /^\s*</.test(text)) throw new Error('Chưa tải được sự kiện');
+  // Chưa có trang tổng thì Google trả trang đầu tiên của file (Danh sách CLB): coi như chưa có sự kiện.
+  const ready = fold(text.split('\n')[0]).includes('noi dung');
+  const data = { items: ready ? parseDrlCsv(text) : [], fetchedAt: new Date().toISOString() };
   writeCache(data);
   return data;
 }

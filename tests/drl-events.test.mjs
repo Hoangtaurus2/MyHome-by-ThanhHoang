@@ -57,6 +57,8 @@ assert.equal(groupEvents(items).length, 5);
 // Sheet chưa chia sẻ: Google trả trang HTML → báo lỗi, không vỡ.
 await assert.rejects(loadDrlEvents({ force: true, fetcher: async () => ({ ok: true, text: async () => '<!DOCTYPE html><html>' }) }), /Chưa tải được/);
 await assert.rejects(loadDrlEvents({ force: true, fetcher: async () => ({ ok: false, text: async () => '' }) }), /Chưa tải được/);
+// Chưa có trang tổng: Google trả trang đầu (Danh sách CLB) → không có sự kiện, không báo lỗi.
+assert.deepEqual((await loadDrlEvents({ force: true, fetcher: async () => ({ ok: true, text: async () => '"STT","Tên trang","Link"\n"1","HIU","https://www.facebook.com/hiu.vn"' }) })).items, []);
 const loaded = await loadDrlEvents({ force: true, fetcher: async () => ({ ok: true, text: async () => csv }) });
 assert.equal(loaded.items.length, 7);
 assert.ok(loaded.fetchedAt);

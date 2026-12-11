@@ -117,7 +117,7 @@ pub async fn drl_write_tab(app: AppHandle, tab: String, header: Vec<String>, row
 
 // Chỉnh sự kiện (bánh răng Admin): ghi thẳng vào các dòng có "Link bài" trùng `links` (bài gốc + bài chia sẻ cùng nhóm).
 // fields: tên cột tiêu đề → giá trị; cột chưa có (vd "Cách tính") thì thêm ở cuối hàng tiêu đề.
-const DATA_SHEET: &str = "Dữ liệu script";
+const DATA_SHEET: &str = "Sự kiện ĐRL";
 
 fn column_letter(index: usize) -> String {
   let mut n = index + 1;
@@ -134,7 +134,7 @@ fn plan_updates(rows: &[Vec<String>], links: &[String], fields: &[(String, Strin
   let mut next = header.len();
   let mut columns = Vec::new();
   for (name, value) in fields {
-    let col = match find(name) { Some(col) => col, None => { updates.push((format!("{DATA_SHEET}!{}1", column_letter(next)), name.clone())); next += 1; next - 1 } };
+    let col = match find(name) { Some(col) => col, None => { updates.push((sheet_range(DATA_SHEET, &format!("{}1", column_letter(next))), name.clone())); next += 1; next - 1 } };
     columns.push((col, value.clone()));
   }
   let wanted: Vec<&str> = links.iter().map(|link| link.trim()).filter(|link| !link.is_empty()).collect();
@@ -143,7 +143,7 @@ fn plan_updates(rows: &[Vec<String>], links: &[String], fields: &[(String, Strin
     let link = row.get(link_col).map(|cell| cell.trim()).unwrap_or_default();
     if link.is_empty() || !wanted.contains(&link) { continue; }
     matched += 1;
-    for (col, value) in &columns { updates.push((format!("{DATA_SHEET}!{}{}", column_letter(*col), index + 1), value.clone())); }
+    for (col, value) in &columns { updates.push((sheet_range(DATA_SHEET, &format!("{}{}", column_letter(*col), index + 1)), value.clone())); }
   }
   if matched == 0 { return Err("Không tìm thấy dòng của sự kiện này trong sheet (theo Link bài).".into()); }
   Ok((updates, matched))
@@ -155,7 +155,7 @@ pub async fn drl_update_row(app: AppHandle, links: Vec<String>, fields: Vec<(Str
   let token = crate::drive::access_token(&app).await?;
   let client = reqwest::Client::new();
   let mut url = url::Url::parse("https://sheets.googleapis.com/v4/spreadsheets/").map_err(|error| error.to_string())?;
-  url.path_segments_mut().map_err(|_| "Sai địa chỉ.".to_string())?.pop_if_empty().push(SHEET_ID).push("values").push(&format!("{DATA_SHEET}!A1:Z"));
+  url.path_segments_mut().map_err(|_| "Sai địa chỉ.".to_string())?.pop_if_empty().push(SHEET_ID).push("values").push(&sheet_range(DATA_SHEET, "A1:Z"));
   let response = client.get(url).bearer_auth(&token).send().await.map_err(|error| error.to_string())?;
   let status = response.status();
   let body: Value = response.json().await.unwrap_or(Value::Null);
@@ -199,9 +199,9 @@ mod tests {
     ];
     let (updates, matched) = plan_updates(&rows, &["https://x/1".into()], &[("Số điểm".into(), "-3".into()), ("Cách tính".into(), "Trừ nếu không tham gia".into())]).unwrap();
     assert_eq!(matched, 2);
-    assert!(updates.contains(&("Dữ liệu script!E1".into(), "Cách tính".into())));
-    assert!(updates.contains(&("Dữ liệu script!D2".into(), "-3".into())));
-    assert!(updates.contains(&("Dữ liệu script!E4".into(), "Trừ nếu không tham gia".into())));
+    assert!(updates.contains(&("'Sự kiện ĐRL'!E1".into(), "Cách tính".into())));
+    assert!(updates.contains(&("'Sự kiện ĐRL'!D2".into(), "-3".into())));
+    assert!(updates.contains(&("'Sự kiện ĐRL'!E4".into(), "Trừ nếu không tham gia".into())));
     assert!(!updates.iter().any(|(range, _)| range.ends_with("D3")));
     assert!(plan_updates(&rows, &["https://x/9".into()], &[("Số điểm".into(), "1".into())]).is_err());
     assert_eq!(column_letter(0), "A"); assert_eq!(column_letter(10), "K"); assert_eq!(column_letter(26), "AA");

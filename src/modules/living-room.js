@@ -697,7 +697,7 @@ export function mountLivingRoom(root, account = null) {
     editor.querySelector('[data-reset-item]')?.addEventListener('click', () => run(onReset));
     form.querySelector('input[name="subject"], input[name="title"], textarea[name="text"]')?.focus();
   };
-  // Admin chỉnh sự kiện ĐRL: ghi thẳng vào dòng có cùng "Link bài" trong tab "Dữ liệu script" (sheet là bảng chính, chỉ app Mac).
+  // Admin chỉnh sự kiện ĐRL: ghi thẳng vào dòng có cùng "Link bài" trong trang tổng "Sự kiện ĐRL" (sheet là bảng chính, chỉ app Mac).
   const vnDate = iso => iso ? iso.split('-').reverse().join('/') : '';
   const openDrlEventDialog = group => openEditor(
     drlEventDialogHtml(group),
