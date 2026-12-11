@@ -40,9 +40,9 @@ import { removeNote, saveNote, subscribeNotes } from './notes-store.js';
 import { requestLibraryCourse } from './library-link.js';
 import hiuCollectorSource from '../hiu/collector.js?raw';
 import { debugMark } from './debug-timing.js';
-import { DRL_MARKS, hiddenByMark, currentSemesterLabel, drlNeedsReload, drlScore, drlEventDays, drlEventsForDay, drlEventsOn, drlTracking, loadDrlEvents, markSnapshot, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
+import { DRL_MARKS, hiddenByMark, currentSemesterLabel, drlNeedsReload, drlScore, drlEventDays, drlEventSections, drlEventsForDay, drlEventsOn, drlNeedsFilling, drlTracking, loadDrlEvents, markSnapshot, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
 import { markDrlScan, readDrlScan, saveDrlExtra, saveDrlMark, subscribeDrlMarks } from './drl-marks-store.js';
-import { drlUpdateRow, isTauriApp } from './tauri-app.js';
+import { drlLatestExport, drlOpenScanner, isTauriApp, lessonClaude } from './tauri-app.js';
 import { leaderboardHtml, loadLeaderboard } from './leaderboard.js';
 
 const previewRole = () => currentEffectiveRole();
@@ -203,17 +203,33 @@ function drlItemHtml(item, { canMark = false, admin = false, leaving = null } = 
     : item.soon ? `<div class="drl-status"><span class="drl-live is-soon">Sắp bắt đầu · ${soonText}</span></div>` : '';
   const classes = ['drl-item', item.ongoing ? 'is-ongoing' : '', item.mark?.registered ? 'is-registered' : '', item.muted && !leaving ? 'is-muted' : '', leaving ? 'is-leaving' : ''].filter(Boolean).join(' ');
   const leaveStyle = leaving ? ` style="animation-delay:${2000 - (now - leaving.start)}ms"` : '';
-  return `<div class="${classes}"${leaveStyle}>${tile}<div class="drl-body"><h4>${escapeHtml(item.title)}</h4>${status}<div class="drl-chips">${chips}</div>${checks}</div></div>`;
+  const name = admin && item.key ? `<button type="button" class="drl-title-edit" data-drl-edit="${escapeHtml(item.key)}" title="Bấm để chỉnh sự kiện">${escapeHtml(item.title)}</button>` : escapeHtml(item.title);
+  return `<div class="${classes}"${leaveStyle}>${tile}<div class="drl-body"><h4>${name}</h4>${status}<div class="drl-chips">${chips}</div>${checks}</div></div>`;
 }
 // leaving: khoá → { start, fields: Map(ô → lúc tick) } — thẻ vừa tick ô làm ẩn, còn đang chạy hiệu ứng 4 giây.
 function drlListHtml(drl, todayIso, { iso = todayIso, hasDayEvents = false, marks = null, canMark = false, showHidden = false, admin = false, leaving = new Map() } = {}) {
   if (!drl.fetchedAt) return `<p class="agenda-empty">${drl.error ? 'Chưa tải được sự kiện.' : 'Đang tải sự kiện…'}</p>`;
-  const all = drlEventsForDay(drl.items, iso, todayIso, { marks, showHidden: true });
-  const hiddenCount = all.filter(item => item.muted).length;
-  const items = showHidden ? all : all.filter(item => !item.muted || leaving.has(item.key));
+  const shown = list => (showHidden ? list : list.filter(item => !item.muted || leaving.has(item.key)));
+  const card = item => drlItemHtml(item, { canMark, admin, leaving: showHidden ? null : leaving.get(item.key) });
+  if (iso !== todayIso) {
+    const all = drlEventsForDay(drl.items, iso, todayIso, { marks, showHidden: true });
+    const hiddenCount = all.filter(item => item.muted).length;
+    const toggle = hiddenCount ? `<button type="button" class="text-btn drl-show-hidden" data-drl-show-hidden>${showHidden ? 'Ẩn lại' : `Hiện ${hiddenCount} sự kiện đã ẩn`}</button>` : '';
+    const items = shown(all);
+    return (items.length ? items.map(card).join('') : hasDayEvents ? '' : '<p class="agenda-empty">Không có sự kiện trong ngày này.</p>') + toggle;
+  }
+  // Hôm nay: danh sách Sự kiện chia 3 nhóm; Admin thấy thêm danh sách "Cần điền" (Haiku chưa điền đủ) ở trên cùng.
+  const sections = drlEventSections(drl.items, todayIso, { marks, showHidden: true });
+  const hiddenCount = [...sections.upcoming, ...sections.ongoing, ...sections.ended].filter(item => item.muted).length;
   const toggle = hiddenCount ? `<button type="button" class="text-btn drl-show-hidden" data-drl-show-hidden>${showHidden ? 'Ẩn lại' : `Hiện ${hiddenCount} sự kiện đã ẩn`}</button>` : '';
-  const empty = iso !== todayIso ? (hasDayEvents ? '' : '<p class="agenda-empty">Không có sự kiện trong ngày này.</p>') : '<p class="agenda-empty">Chưa có sự kiện điểm rèn luyện sắp tới.</p>';
-  return (items.length ? items.map(item => drlItemHtml(item, { canMark, admin, leaving: showHidden ? null : leaving.get(item.key) })).join('') : empty) + toggle;
+  const review = admin ? drlNeedsFilling(drl.items) : [];
+  const reviewHtml = review.length ? `<details class="drl-review" open><summary>Cần điền <small>${review.length}</small></summary><ul>${review.map(item => `<li><button type="button" class="drl-review-item" data-drl-fill="${escapeHtml(item.key)}"><b>${escapeHtml(item.title || 'Bài chưa có tên')}</b><span>${escapeHtml([item.club, item.postedAt ? dayMonth(item.postedAt) : '', item.note || 'thiếu thông tin'].filter(Boolean).join(', '))}</span></button></li>`).join('')}</ul></details>` : '';
+  const group = (title, list, open = true) => {
+    const items = shown(list);
+    const body = items.length ? items.map(card).join('') : '<p class="agenda-empty">Không có sự kiện.</p>';
+    return `<details class="drl-group"${open ? ' open' : ''}><summary>${title} <small>${items.length}</small></summary><div class="drl-list">${body}</div></details>`;
+  };
+  return reviewHtml + group('Sắp diễn ra', sections.upcoming) + group('Đang diễn ra', sections.ongoing) + group('Đã kết thúc', sections.ended, false) + toggle;
 }
 const signed = value => (value > 0 ? `+${value}` : String(value));
 // Theo dõi điểm rèn luyện theo phiếu ĐRL (src/data/drl-criteria.js): mỗi học kì = các hàng tiêu chí "Tiêu chí 1 (Ý thức học tập) 13/40".
@@ -439,7 +455,7 @@ function drlEventDialogHtml(item) {
   const absent = item.rule === 'absent';
   return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="drl-event-dialog-title" data-drl-event-dialog>
     <form class="drive-editor-panel drl-event-form" data-drl-event-form>
-      <header><div><h2 id="drl-event-dialog-title">Chỉnh sự kiện</h2><p>Lưu thẳng vào Google Sheet (chỉ app Mac)</p></div><button type="button" data-close-dialog aria-label="Đóng">×</button></header>
+      <header><div><h2 id="drl-event-dialog-title">Chỉnh sự kiện</h2><p>${item.needsReview ? `Cần điền: ${escapeHtml(item.note || 'thiếu thông tin')}` : 'Lưu vào cơ sở dữ liệu sự kiện'}</p></div><button type="button" data-close-dialog aria-label="Đóng">×</button></header>
       <label for="drl-ev-title">Tên</label><input id="drl-ev-title" name="title" maxlength="200" value="${value('title')}">
       <div class="drl-event-grid">
         <label>Số điểm<input name="points" inputmode="decimal" value="${value('points')}" placeholder="3 hoặc -5"></label>
@@ -564,7 +580,8 @@ export function mountLivingRoom(root, account = null) {
     if (addForm && !addForm.elements.date.value) addForm.elements.date.value = view.selectedIso;
     root.querySelector('[data-drl-show-hidden]')?.addEventListener('click', () => { view.drlShowHidden = !view.drlShowHidden; draw(); });
     // Tick ô check: Member lưu ngay (kèm ảnh chụp thông tin sự kiện để Theo dõi ĐRL vẫn đủ khi sheet đổi).
-    const drlGroups = new Map([...upcomingDrlEvents(drlItems, todayIso, { marks: drlMarks, showHidden: true }), ...drlEventsOn(drlItems, view.selectedIso, { marks: drlMarks, showHidden: true })].map(item => [item.key, item]));
+    const drlSections = drlEventSections(drlItems, todayIso, { marks: drlMarks, showHidden: true });
+    const drlGroups = new Map([...drlSections.upcoming, ...drlSections.ongoing, ...drlSections.ended, ...drlEventsOn(drlItems, view.selectedIso, { marks: drlMarks, showHidden: true })].map(item => [item.key, item]));
     root.querySelectorAll('[data-drl-key] input[data-drl-mark]').forEach(input => input.addEventListener('change', () => {
       const key = input.closest('[data-drl-key]').dataset.drlKey;
       const group = drlGroups.get(key);
@@ -612,6 +629,11 @@ export function mountLivingRoom(root, account = null) {
     root.querySelectorAll('[data-drl-edit]').forEach(button => button.addEventListener('click', () => {
       const group = drlGroups.get(button.dataset.drlEdit);
       if (group) openDrlEventDialog(group);
+    }));
+    // Danh sách Cần điền: bấm bài → bảng Chỉnh sự kiện để điền tay.
+    root.querySelectorAll('[data-drl-fill]').forEach(button => button.addEventListener('click', () => {
+      const item = drlItems.find(entry => entry.key === button.dataset.drlFill);
+      if (item) openDrlEventDialog({ ...item, others: [] });
     }));
     root.querySelectorAll('[data-drl-unjoin]').forEach(button => button.addEventListener('click', () => {
       const key = button.dataset.drlUnjoin;
@@ -697,31 +719,27 @@ export function mountLivingRoom(root, account = null) {
     editor.querySelector('[data-reset-item]')?.addEventListener('click', () => run(onReset));
     form.querySelector('input[name="subject"], input[name="title"], textarea[name="text"]')?.focus();
   };
-  // Admin chỉnh sự kiện ĐRL: ghi thẳng vào dòng có cùng "Link bài" trong trang tổng "Sự kiện ĐRL" (sheet là bảng chính, chỉ app Mac).
-  const vnDate = iso => iso ? iso.split('-').reverse().join('/') : '';
+  // Admin chỉnh sự kiện ĐRL (web hoặc app): ghi vào cơ sở dữ liệu drlEvents, cả các bài trùng gộp chung. Đủ điểm, tiêu chí, ngày thì bỏ cờ "cần điền".
   const openDrlEventDialog = group => openEditor(
     drlEventDialogHtml(group),
     async values => {
       const points = String(values.points || '').trim().replace(',', '.');
       if (points && !Number.isFinite(Number(points))) throw new Error('Số điểm phải là số, ví dụ 3 hoặc -5.');
       if (values.start && values.end && values.end < values.start) throw new Error('Ngày kết thúc phải sau ngày bắt đầu.');
-      if (!isTauriApp()) throw new Error('Chỉ lưu được trên app Mac.');
-      const links = [group, ...(group.others || [])].map(item => item.link).filter(Boolean);
-      if (!links.length) throw new Error('Sự kiện này không có Link bài nên không tìm được dòng trong sheet.');
-      const next = { points, criterion: values.criterion || '', semester: values.semester || '', start: values.start || '', end: values.end || values.start || '', link: String(values.link || '').trim() || group.link, rule: values.rule === 'absent' ? 'absent' : '' };
-      const title = String(values.title || '').trim().slice(0, 200);
-      const fields = [['Số điểm', next.points], ['Tiêu chí', next.criterion], ['Học kì', next.semester], ['Bắt đầu', vnDate(next.start)], ['Kết thúc', vnDate(next.end)], ['Link bài', next.link], ['Cách tính', next.rule === 'absent' ? 'Trừ nếu không tham gia' : '']];
-      // Tên trên web là tên rút gọn từ "Nội dung": chỉ ghi đè Nội dung khi anh đổi tên.
-      if (title && title !== group.title) fields.push(['Nội dung', title]);
-      await drlUpdateRow(links, fields);
-      // Hiện ngay giá trị mới, rồi tải lại CSV từ sheet (Google cần vài giây để cập nhật bản CSV).
-      view.drl = { ...view.drl, items: view.drl.items.map(item => links.includes(item.link) ? { ...item, ...next, ...(title && title !== group.title ? { title, content: title } : {}) } : item) };
+      const keys = [group, ...(group.others || [])].map(item => item.key).filter(Boolean);
+      if (!keys.length) throw new Error('Không tìm thấy sự kiện để lưu.');
+      const title = String(values.title || '').trim().slice(0, 200) || group.title;
+      const shared = { points, criterion: values.criterion || '', semester: values.semester || '', start: values.start || '', end: values.end || values.start || '', rule: values.rule === 'absent' ? 'absent' : '' };
+      const needsReview = !(shared.points && shared.criterion && shared.start);
+      const status = { needsReview, note: needsReview ? 'thiếu thông tin' : '' };
+      const own = { title, link: String(values.link || '').trim() || group.link };
+      const { updateDrlEvent } = await import('./drl-events-store.js');
+      try {
+        await Promise.all(keys.map((key, index) => updateDrlEvent(key, index ? { ...shared, ...status } : { ...shared, ...status, ...own })));
+      } catch (error) { throw new Error(error?.code === 'permission-denied' ? 'Chỉ Admin lưu được.' : 'Không lưu được, anh thử lại nhé.'); }
+      view.drl = { ...view.drl, items: view.drl.items.map(item => !keys.includes(item.key) ? item : { ...item, ...shared, ...status, ...(item.key === keys[0] ? own : {}) }) };
       draw();
-      const fresh = data => data.items.some(item => item.link === next.link && item.points === next.points && item.rule === next.rule && item.start === next.start);
-      const reload = delays => delays.length && setTimeout(() => loadDrlEvents({ force: true })
-        .then(data => { if (unmounted) return; if (fresh(data)) { view.drl = { items: data.items, fetchedAt: data.fetchedAt, error: '' }; draw(); markDrlScan().then(at => { if (!unmounted) { view.drlScanAt = at; draw(); } }).catch(() => {}); } else reload(delays.slice(1)); })
-        .catch(() => reload(delays.slice(1))), delays[0]);
-      reload([5000, 15000, 30000]);
+      markDrlScan().then(at => { if (!unmounted) { view.drlScanAt = at; draw(); } }).catch(() => {});
     }
   );
   const openCustomDialog = item => openEditor(
@@ -883,29 +901,24 @@ export function mountLivingRoom(root, account = null) {
   });
 
   const stopDrlMarks = drlMember ? subscribeDrlMarks(account.uid, (marks, extra) => { view.drlMarks = marks; view.drlExtra = extra; draw(); }, () => {}) : () => {};
-  // Admin: nút Cập nhật sự kiện ĐRL (chỉ app Mac) quét fanpage CLB rồi ghi sheet.
+  // Admin: nút Cập nhật sự kiện ĐRL (app Mac): lấy file JSON mới nhất tiện ích MyHome xuất trong Tải về
+  // (chưa có file mới thì mở Cốc Cốc cho tiện ích tự quét), lấy bài có key ĐRL, Haiku điền thông tin, lưu vào drlEvents.
   root.querySelector('[data-drl-update]')?.addEventListener('click', async event => {
     const button = event.currentTarget;
     if (view.drlUpdating) return;
+    if (!isTauriApp()) { showStatus('Cập nhật sự kiện chạy trong app Mac MyHome (app đọc file quét trong Tải về và gọi Haiku).', false); return; }
     view.drlUpdating = true; button.disabled = true;
     try {
-      const { runDrlScan, drlExtensionReady } = await import('./drl-scan-run.js');
-      // Trình duyệt (Cốc Cốc/Chrome): cần tiện ích MyHome bản có quét ĐRL.
-      if (!isTauriApp() && !(await drlExtensionReady())) { showStatus('Cần cài tiện ích MyHome bản 1.1.0 (thư mục chrome-extension) vào Cốc Cốc/Chrome, hoặc bấm Cập nhật trong app Mac.', false); return; }
-      // Quét fanpage xong → tải lại sheet → tải xong mới ghi giờ cập nhật và báo.
-      const before = view.drl.items.length;
-      const result = await runDrlScan({ onProgress: text => showStatus(text, false) });
-      showStatus('Đang tải lại sự kiện từ sheet…', false);
-      // Google cần vài giây mới đưa dòng mới vào bản CSV: thử lại tới khi đủ số dòng (tối đa ~30 giây).
-      let data = await loadDrlEvents({ force: true });
-      for (const wait of [5000, 10000, 15000]) {
-        if (data.items.length >= before + (result.added || 0)) break;
-        await new Promise(resolve => setTimeout(resolve, wait));
-        data = await loadDrlEvents({ force: true });
-      }
+      const [{ updateFromExtension, HAIKU }, { drlEventStore }] = await Promise.all([import('./drl-import.js'), import('./drl-events-store.js')]);
+      const result = await updateFromExtension({
+        app: { latest: drlLatestExport, openScanner: drlOpenScanner },
+        store: drlEventStore(),
+        ask: prompt => lessonClaude(prompt, HAIKU),
+        onProgress: text => showStatus(text, false)
+      });
+      const data = await loadDrlEvents({ force: true });
       const scannedAt = await markDrlScan();
       if (!unmounted) { view.drl = { items: data.items, fetchedAt: data.fetchedAt, error: '' }; view.drlScanAt = scannedAt; draw(); }
-      // Báo cáo ngắn theo mẫu anh chốt (Đã quét · Thời gian · Bài mới · Sự kiện có điểm rèn luyện · Cần xem lại).
       showStatus(result.message, false);
     } catch (error) {
       showStatus(error?.message || 'Không cập nhật được sự kiện.', false);

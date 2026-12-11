@@ -241,6 +241,17 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .drl-checks input { width: 14px; height: 14px; margin: 0; accent-color: #3f7d3a; cursor: pointer; }
 .drl-checks input:checked + span { color: var(--ink); }
 .drl-show-hidden { justify-self: start; font-size: 12px; }
+/* Danh sách Sự kiện: Sắp diễn ra · Đang diễn ra · Đã kết thúc; Admin có thêm Cần điền */
+.drl-group > summary, .drl-review > summary { cursor: pointer; font-weight: 700; font-size: 14px; padding: 4px 0; list-style-position: inside; }
+.drl-group > summary small, .drl-review > summary small { margin-left: 4px; color: var(--muted); font-weight: 600; }
+.drl-group > .drl-list { margin-top: 8px; }
+.drl-review { padding: 10px 12px; border: 1px dashed var(--terracotta); border-radius: 12px; }
+.drl-review ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.drl-review-item { display: grid; gap: 1px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.drl-review-item:hover { background: color-mix(in srgb, currentColor 6%, transparent); }
+.drl-review-item span { color: var(--muted); font-size: 12px; }
+.drl-title-edit { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.drl-title-edit:hover { text-decoration: underline; }
 .drl-tracking { display: grid; gap: 14px; }
 .drl-track-semester { display: grid; gap: 2px; padding: 12px 14px; border-radius: 10px; background: var(--paper); }
 .drl-track-semester > header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }

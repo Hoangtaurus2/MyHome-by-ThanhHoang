@@ -12,7 +12,7 @@ export const DRL_DATA_SHEET = 'Sự kiện ĐRL';
 export const DRL_CLUB_SHEET = 'Danh sách CLB';
 export const sheetCsvUrl = name => `https://docs.google.com/spreadsheets/d/${DRL_SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(name)}`;
 export const DRL_CSV_URL = sheetCsvUrl(DRL_DATA_SHEET);
-const CACHE_KEY = 'myhome-drl-events-v3';
+const CACHE_KEY = 'myhome-drl-events-v4';
 
 // CSV đúng chuẩn: ô trong ngoặc kép có thể chứa dấu phẩy, xuống dòng, "" = một dấu ngoặc kép.
 export function parseCsv(text) {
@@ -149,6 +149,18 @@ export function upcomingDrlEvents(items, todayIso, { onlyDrl = true, marks = nul
     .map(item => withStatus(item, todayIso))
     .sort((a, b) => (a.ongoing === b.ongoing ? 0 : a.ongoing ? -1 : 1) || (a.ongoing ? a.end.localeCompare(b.end) : a.start.localeCompare(b.start)) || a.title.localeCompare(b.title));
 }
+
+// Danh sách Sự kiện ở Phòng khách (chọn hôm nay): Sắp diễn ra (gần nhất trước) · Đang diễn ra (sắp hết hạn trước) · Đã kết thúc (mới nhất trước).
+export function drlEventSections(items, todayIso, { onlyDrl = true, marks = null, showHidden = false } = {}) {
+  const groups = withMarks(groupEvents(items.filter(item => item.start && (!onlyDrl || hasDrl(item)))), marks, showHidden).map(item => withStatus(item, todayIso));
+  return {
+    upcoming: groups.filter(item => item.start > todayIso).sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title)),
+    ongoing: groups.filter(item => item.ongoing).sort((a, b) => a.end.localeCompare(b.end) || a.title.localeCompare(b.title)),
+    ended: groups.filter(item => item.end < todayIso).sort((a, b) => b.end.localeCompare(a.end) || a.title.localeCompare(b.title))
+  };
+}
+// Bài Haiku chưa điền đủ (cờ "cần điền"), mới đăng trước: Admin bấm vào để điền tay.
+export const drlNeedsFilling = items => items.filter(item => item.needsReview).sort((a, b) => (b.postedAt || '').localeCompare(a.postedAt || ''));
 
 // Sự kiện của một ngày (ngày nằm trong Bắt đầu–Kết thúc).
 export function drlEventsOn(items, iso, { onlyDrl = true, marks = null, showHidden = false } = {}) {
@@ -336,10 +348,17 @@ const writeCache = data => { try { localStorage.setItem(CACHE_KEY, JSON.stringif
 // Cần tải lại CSV khi: chưa có cache, hoặc lần cập nhật gần nhất (shared/drlScan.scannedAt) mới hơn lúc tải cache.
 export const drlNeedsReload = (cache, scannedAt = '') => !cache?.fetchedAt || Boolean(scannedAt && scannedAt > cache.fetchedAt);
 
-// Trả về { items, fetchedAt }; sheet chưa chia sẻ công khai thì Google trả trang đăng nhập (HTML) → báo lỗi.
-export async function loadDrlEvents({ force = false, fetcher = globalThis.fetch } = {}) {
+// Trả về { items, fetchedAt }. Mặc định đọc cơ sở dữ liệu drlEvents (drl-events-store.js).
+// fetcher (CSV sheet cũ, chỉ còn dùng trong test): sheet chưa chia sẻ công khai thì Google trả trang đăng nhập (HTML) → báo lỗi.
+export async function loadDrlEvents({ force = false, fetcher = null, source = null } = {}) {
   const cache = readDrlCache();
   if (!force && cache) return cache;
+  if (!fetcher) {
+    const items = await (source || (await import('./drl-events-store.js')).fetchDrlEvents)();
+    const data = { items, fetchedAt: new Date().toISOString() };
+    writeCache(data);
+    return data;
+  }
   const response = await fetcher(DRL_CSV_URL, { cache: 'no-store' });
   const text = response.ok ? await response.text() : '';
   if (!response.ok || /^\s*</.test(text)) throw new Error('Chưa tải được sự kiện');

@@ -439,6 +439,18 @@ service cloud.firestore {
       allow read: if true;
       allow write: if false;
     }
+    // Sự kiện ĐRL (0.6.55, thay trang "Sự kiện ĐRL" của sheet): ai cũng đọc (lịch Sự kiện cho cả Khách); chỉ Admin ghi.
+    match /drlEvents/{eventKey} {
+      allow read: if true;
+      allow create, update: if isAdmin() && eventKey.size() <= 40
+        && request.resource.data.keys().hasOnly(['key', 'club', 'stt', 'link', 'postedAt', 'postedTime', 'scannedAt', 'title', 'content', 'pinned', 'points', 'criterion', 'start', 'end', 'semester', 'rule', 'needsReview', 'note', 'updatedAt'])
+        && request.resource.data.content is string && request.resource.data.content.size() <= 8000;
+      allow delete: if isAdmin();
+    }
+    // File JSON tiện ích đã nhập (nút Cập nhật không nhập lại): chỉ Admin.
+    match /shared/drlImports {
+      allow read, write: if isAdmin();
+    }
     match /shared/drlScan {
       allow read: if true;
       allow write: if isAdmin() && request.resource.data.keys().hasOnly(['scannedAt', 'updatedAt']) && request.resource.data.scannedAt is string;
