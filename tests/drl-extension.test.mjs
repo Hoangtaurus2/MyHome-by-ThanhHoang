@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DEFAULTS, SPEEDS, speedOf, clock, clubsFrom, estimateSeconds, fileStamp, mergeScan, postsFrom, retryClubs, scrollsFor, weakPage } from '../chrome-extension/drl-core.js';
+import { DEFAULTS, SPEEDS, speedOf, clock, clubsFrom, estimateSeconds, fileName, mergeScan, postsFrom, retryClubs, scrollsFor, weakPage } from '../chrome-extension/drl-core.js';
 
 // Thời gian ước tính: 37 CLB × (8 giây + số lần cuộn × nghỉ cuộn trung bình) + 36 lần nghỉ giữa 2 trang (trung bình).
 assert.equal(scrollsFor(2), 0); assert.equal(scrollsFor(5), 1); assert.equal(scrollsFor(10), 3);
@@ -19,7 +19,9 @@ const posts = postsFrom({ posts: [{ u: 'https://www.facebook.com/a/posts/pfbid0A
 assert.deepEqual(posts[0], { link: 'https://www.facebook.com/a/posts/pfbid0AbCdEfGh123', postedAt: '10/12/2026 12:01:09', time: T, pinned: true, hasKey: true, text: 'Tham gia được cộng ĐRL' });
 assert.equal(posts[1].hasKey, false);
 assert.ok(weakPage(null)); assert.ok(weakPage({ seen: 1 }, 10)); assert.ok(!weakPage({ seen: 1 }, 1)); assert.ok(!weakPage({ seen: 2 }, 2));
-assert.equal(fileStamp(new Date(Date.UTC(2026, 11, 11, 7, 30))), '2026-12-11-1430');
+assert.equal(fileName(new Date(Date.UTC(2026, 11, 11, 7, 30))), 'drl-thu5-14h30-11.12.2026.json');
+assert.equal(fileName(new Date(Date.UTC(2026, 11, 12, 17, 5))), 'drl-cn-00h05-13.12.2026.json');
+assert.equal(fileName(new Date(Date.UTC(2026, 11, 13, 17, 0))), 'drl-thu2-00h00-14.12.2026.json');
 console.log('PASS extension posts');
 
 // Quét lại: chỉ CLB lỗi / chưa quét tới; gộp kết quả theo STT, giữ thứ tự danh sách.

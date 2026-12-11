@@ -42,7 +42,11 @@ export const postsFrom = result => (result?.posts || []).map(post => ({
 // Trang "yếu": không đọc được, hoặc đọc ra ít hơn 2 bài (trừ khi chỉ cần 1 bài). 2 trang yếu liên tiếp = Facebook đang hạn chế.
 export const weakPage = (result, max = 20) => !result || Boolean(result.error) || !(Number(result.seen) >= Math.min(2, max));
 
-export const fileStamp = date => { const d = new Date(date.getTime() + 7 * 3600e3).toISOString(); return `${d.slice(0, 10)}-${d.slice(11, 13)}${d.slice(14, 16)}`; };
+// Tên file xuất (giờ Việt Nam): drl-thu5-14h30-11.12.2026.json. Tên file không được có dấu ":" nên giờ ghi "14h30", ngày ghi bằng dấu chấm.
+export const fileName = date => {
+  const vn = new Date(date.getTime() + 7 * 3600e3); const d = vn.toISOString(); const day = vn.getUTCDay();
+  return `drl-${day ? `thu${day + 1}` : 'cn'}-${d.slice(11, 13)}h${d.slice(14, 16)}-${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}.json`;
+};
 
 export function exportJson(scan) {
   return JSON.stringify({ source: 'MyHome extension', ...scan }, null, 2);

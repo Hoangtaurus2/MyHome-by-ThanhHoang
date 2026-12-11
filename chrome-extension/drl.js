@@ -5,7 +5,7 @@
 //   Xuất      : lưu file JSON vào thư mục Tải về để app MyHome xử lý.
 // Kết quả quét lần gần nhất lưu trong tiện ích (drlScan), mở lại trang vẫn còn.
 import { parseCsv, scanClubPage } from './drl-page.js';
-import { CLUB_CSV, DEFAULTS, SHEET_URL, SPEEDS, speedOf, clock, clubsFrom, estimateSeconds, exportJson, fileStamp, mergeScan, postsFrom, retryClubs, weakPage } from './drl-core.js';
+import { CLUB_CSV, DEFAULTS, SHEET_URL, SPEEDS, speedOf, clock, clubsFrom, estimateSeconds, exportJson, fileName, mergeScan, postsFrom, retryClubs, weakPage } from './drl-core.js';
 
 const $ = selector => document.querySelector(selector);
 const esc = value => String(value ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -186,7 +186,7 @@ async function runScan(list, retry = false) {
 // ---- Xuất: file JSON vào thư mục Tải về (app MyHome xử lý) ----
 function exportScan(scan) {
   const url = URL.createObjectURL(new Blob([exportJson(scan)], { type: 'application/json' }));
-  const link = Object.assign(document.createElement('a'), { href: url, download: `myhome-drl-${fileStamp(new Date(scan.scannedAt))}.json` });
+  const link = Object.assign(document.createElement('a'), { href: url, download: fileName(new Date(scan.scannedAt)) });
   document.body.append(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
