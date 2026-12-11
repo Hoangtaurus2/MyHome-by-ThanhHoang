@@ -147,6 +147,8 @@ export async function runDrlUpdate({ onProgress = () => {} } = {}) {
   const clock = setInterval(tick, 1000);
   try {
     for (const [index, club] of clubs.entries()) {
+      // Nghỉ ngẫu nhiên 0–5 giây trước khi mở trang kế (trang đầu mở ngay).
+      if (index) await new Promise(resolve => setTimeout(resolve, Math.random() * 5000));
       current = index + 1; tick();
       let result;
       try { result = JSON.parse(await drlScanPage(club.url, pageScript(plan))); } catch { failed.push(club.name); continue; }
