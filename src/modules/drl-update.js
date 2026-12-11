@@ -125,11 +125,11 @@ export function parseClaudeRows(text) {
     .map(row => Array.from({ length: 10 }, (_, index) => String(row[index] ?? '').trim()));
 }
 
-// Dòng tiến trình khi quét: số trang + thời gian đã chạy mm:ss (không ghi tên CLB).
-export function scanProgress(done, total, elapsedMs) {
+// Dòng tiến trình khi quét: số trang + thời gian đã chạy mm:ss + số bài mới nhắc ĐRL (không ghi tên CLB).
+export function scanProgress(done, total, elapsedMs, found = 0) {
   const seconds = Math.floor(elapsedMs / 1000);
   const mm = String(Math.floor(seconds / 60)).padStart(2, '0'); const ss = String(seconds % 60).padStart(2, '0');
-  return `Đang quét: ${done}/${total} CLB\nThời gian: ${mm}:${ss}`;
+  return `Đang quét: ${done}/${total} CLB\nThời gian: ${mm}:${ss}\nBài mới: ${found}`;
 }
 
 export async function runDrlUpdate({ onProgress = () => {} } = {}) {
@@ -143,7 +143,7 @@ export async function runDrlUpdate({ onProgress = () => {} } = {}) {
   const found = []; const failed = [];
   // Đồng hồ chạy từng giây trong lúc quét các trang.
   const startedAt = Date.now(); let current = 0;
-  const tick = () => onProgress(scanProgress(current, clubs.length, Date.now() - startedAt));
+  const tick = () => onProgress(scanProgress(current, clubs.length, Date.now() - startedAt, found.length));
   const clock = setInterval(tick, 1000);
   try {
     for (const [index, club] of clubs.entries()) {
