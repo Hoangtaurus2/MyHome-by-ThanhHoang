@@ -883,12 +883,6 @@ export function mountLivingRoom(root, account = null) {
   });
 
   const stopDrlMarks = drlMember ? subscribeDrlMarks(account.uid, (marks, extra) => { view.drlMarks = marks; view.drlExtra = extra; draw(); }, () => {}) : () => {};
-  // Admin: tiện ích MyHome bấm "Nhập sheet" → mở web với ?drl-import → lấy kết quả quét từ tiện ích, ghi bài mới vào sheet.
-  if (admin && !isTauriApp() && new URLSearchParams(location.search).has('drl-import')) {
-    history.replaceState(null, '', `${location.pathname}${location.hash}`);
-    import('./drl-scan-run.js').then(({ importExtensionScan }) => importExtensionScan({ onProgress: text => showStatus(text, false) }))
-      .then(result => showStatus(result.message, false), error => showStatus(/not-found|internal|permission/i.test(String(error?.code || '')) ? 'Chưa ghi được vào sheet: máy chủ ghi sheet chưa sẵn sàng (cần bật Google Sheets API, chia sẻ sheet cho máy chủ và phát hành chính thức).' : error?.message || 'Không nhập được vào sheet.', false));
-  }
   // Admin: nút Cập nhật sự kiện ĐRL (chỉ app Mac) quét fanpage CLB rồi ghi sheet.
   root.querySelector('[data-drl-update]')?.addEventListener('click', async event => {
     const button = event.currentTarget;

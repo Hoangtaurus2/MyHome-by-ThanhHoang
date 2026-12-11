@@ -3,12 +3,9 @@
 //               chạy scanClubPage trong trang (world MAIN), lấy N bài đầu (cả bài ghim) theo cài đặt.
 //   Quét lại  : chỉ quét các CLB báo lỗi / chưa quét tới, gộp vào lần quét trước.
 //   Xuất      : lưu file JSON vào thư mục Tải về để app MyHome xử lý.
-//   Nhập sheet: mở web MyHome (?drl-import), web lấy kết quả từ tiện ích, bỏ bài đã có rồi ghi bài mới vào trang của từng CLB.
 // Kết quả quét lần gần nhất lưu trong tiện ích (drlScan), mở lại trang vẫn còn.
 import { parseCsv, scanClubPage } from './drl-page.js';
 import { CLUB_CSV, DEFAULTS, SHEET_URL, clock, clubsFrom, estimateSeconds, exportJson, fileStamp, mergeScan, postsFrom, retryClubs, weakPage } from './drl-core.js';
-
-const HOME = 'https://thanhhoang.web.app';
 
 const $ = selector => document.querySelector(selector);
 const esc = value => String(value ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -115,7 +112,6 @@ function buttons() {
   $('[data-start]').disabled = running || !clubs.length;
   $('[data-retry]').disabled = running || !lastScan || !retryClubs(lastScan, clubs).length;
   $('[data-export]').disabled = running || !lastScan?.clubs.length;
-  $('[data-import]').disabled = running || !lastScan?.clubs.some(club => club.posts.length);
   $('[data-stop]').hidden = !running;
 }
 function report(scan) {
@@ -175,17 +171,9 @@ function exportScan(scan) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-// ---- Nhập sheet: web MyHome (tài khoản Admin) lấy kết quả từ tiện ích ('drl-get-scan') rồi ghi vào sheet ----
-async function importSheet() {
-  await chrome.storage.local.set({ drlScan: lastScan });
-  await chrome.tabs.create({ url: `${HOME}/?drl-import=1#living-room` });
-  progress(`${$('[data-progress]').textContent}\nĐã mở web MyHome để nhập vào sheet, xem kết quả ở trang đó.`);
-}
-
 $('[data-start]').addEventListener('click', () => runScan(clubs));
 $('[data-retry]').addEventListener('click', () => runScan(retryClubs(lastScan, clubs), true));
 $('[data-export]').addEventListener('click', () => lastScan && exportScan(lastScan));
-$('[data-import]').addEventListener('click', () => lastScan && importSheet());
 $('[data-stop]').addEventListener('click', () => { stopAsked = true; progress(`${$('[data-progress]').textContent}\nĐang dừng sau trang hiện tại…`); });
 window.addEventListener('beforeunload', event => { if (running) { event.preventDefault(); event.returnValue = ''; } });
 

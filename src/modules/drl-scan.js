@@ -79,21 +79,6 @@ export function clubRow(post, scanIso, filled = null) {
   ];
 }
 
-// Nhập kết quả quét của tiện ích (nút Nhập sheet): bài { link, time, text, pinned, hasKey } → dòng mới cho trang của CLB,
-// bỏ bài đã có (cùng mã link hoặc cùng giờ đăng) và bài trùng trong chính lần quét. Bài có key gắn cờ "Có key ĐRL".
-export function newClubRows(posts, known, scanIso) {
-  const links = new Set(known.links); const times = new Set(known.times);
-  const rows = []; let skipped = 0;
-  for (const item of posts) {
-    const post = { u: item.link, t: Number(item.time), m: item.text || '', pinned: Boolean(item.pinned) };
-    const key = postKey(post.u); const stamp = postTime(post.t);
-    if ((key && links.has(key)) || (stamp && times.has(stamp))) { skipped += 1; continue; }
-    if (key) links.add(key); if (stamp) times.add(stamp);
-    rows.push(clubRow(post, scanIso, hasDrlKey(post.m) ? { drl: false, ok: true, flag: 'Có key ĐRL' } : null));
-  }
-  return { rows, skipped };
-}
-
 export function haikuPrompt(posts, todayIso) {
   const today = `${todayIso.slice(8, 10)}/${todayIso.slice(5, 7)}/${todayIso.slice(0, 4)}`;
   return `Em đọc các bài Facebook của CLB sinh viên HIU (hôm nay ${today}) để lấy thông tin điểm rèn luyện (ĐRL).

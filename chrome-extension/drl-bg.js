@@ -47,6 +47,4 @@ chrome.runtime.onMessageExternal.addListener((message, _sender, sendResponse) =>
     return true;
   }
   if (message?.type === 'drl-scan-end') { endScan().then(() => sendResponse({ ok: true })); return true; }
-  // Nút Nhập sheet ở trang Lấy bài viết mới: web MyHome lấy kết quả quét gần nhất để ghi vào sheet.
-  if (message?.type === 'drl-get-scan') { chrome.storage.local.get('drlScan').then(({ drlScan }) => sendResponse({ ok: true, scan: drlScan || null })); return true; }
 });

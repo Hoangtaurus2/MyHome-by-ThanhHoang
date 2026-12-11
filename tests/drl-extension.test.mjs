@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import { clock, clubsFrom, estimateSeconds, fileStamp, mergeScan, postsFrom, retryClubs, scrollsFor, weakPage } from '../chrome-extension/drl-core.js';
-import { CLUB_COLUMNS, newClubRows } from '../src/modules/drl-scan.js';
-import { importExtensionScan } from '../src/modules/drl-scan-run.js';
 
 // Thời gian ước tính: 37 CLB × (8 giây + số lần cuộn × nghỉ cuộn trung bình) + 36 lần nghỉ giữa 2 trang (trung bình).
 assert.equal(scrollsFor(2), 0); assert.equal(scrollsFor(5), 1); assert.equal(scrollsFor(10), 3);
@@ -33,19 +31,3 @@ assert.equal(merged.scannedAt, 'x');
 assert.deepEqual(retryClubs(merged, clubs), []);
 console.log('PASS extension retry merge');
 
-// Nhập sheet: bỏ bài đã có (mã link hoặc giờ đăng) và bài trùng, bài có key gắn cờ.
-const fresh = newClubRows([...posts, posts[1]], { links: [], times: ['10/12/2026 12:00:09'] }, '2026-12-11');
-assert.equal(fresh.rows.length, 1); assert.equal(fresh.skipped, 2);
-assert.deepEqual([fresh.rows[0][0], fresh.rows[0][1], fresh.rows[0][7], fresh.rows[0][8]], ['11/12/2026', '10/12/2026 12:01:09', 'Ghim', 'Có key ĐRL']);
-assert.equal(newClubRows(posts, { links: ['0AbCdEfG'], times: [] }, '2026-12-11').rows.length, 1);
-console.log('PASS extension import rows');
-
-// Nhập sheet trên web: ghi từng CLB có bài mới, báo lại số bài.
-const writes = [];
-globalThis.fetch = async () => ({ ok: true, text: async () => `${CLUB_COLUMNS.join(',')}\n` });
-const done = await importExtensionScan({ today: new Date(Date.UTC(2026, 11, 11, 3)), fetchScan: async () => ({ ok: true, scan: merged }), runner: { write: async (tab, header, rows) => { writes.push([tab, rows.length]); return rows.length; } } });
-assert.deepEqual(writes, [['4', 2]]);
-assert.equal(done.added, 2); assert.equal(done.keyed, 1);
-assert.match(done.message, /Đã nhập vào sheet: 2 bài mới \(1 CLB\)/);
-await assert.rejects(importExtensionScan({ fetchScan: async () => ({ ok: true, scan: null }), runner: { write: async () => 0 } }), /chưa có kết quả quét/);
-console.log('PASS extension import to sheet');
