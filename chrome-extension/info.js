@@ -4,7 +4,7 @@ export const EXT_CHANGELOG = [
   {
     version: '1.3.0',
     date: '2026-12-11',
-    changes: ['Bấm "Lấy bài viết mới" là vào thẳng trung tâm điều khiển.', 'Nghỉ giữa 2 lần cuộn trang cũng ngẫu nhiên trong khoảng từ… đến… giây.', 'Ba nút: Quét (theo cài đặt), Quét lại (chỉ các CLB báo lỗi), Xuất (file JSON cho app MyHome xử lý). Bỏ xuất Excel.', 'Kết quả quét gần nhất được giữ lại, mở lại trang vẫn còn.']
+    changes: ['Bấm "Lấy bài viết mới" là vào thẳng trung tâm điều khiển.', 'Nghỉ giữa 2 lần cuộn trang cũng ngẫu nhiên trong khoảng từ… đến… giây.', 'Ba nút: Quét (theo cài đặt), Quét lại (chỉ các CLB báo lỗi), Xuất (file JSON cho app MyHome xử lý). Bỏ xuất Excel.', 'Kết quả quét gần nhất được giữ lại, mở lại trang vẫn còn.', 'Thêm dòng Tốc độ delay: Cẩn thận (cuộn 2–4 giây, đổi trang 8–15 giây) · An toàn (1–2,5 / 3–8 giây, mặc định) · Tốc độ (0,5–1 / 0–2 giây). Mặc định quét 5 bài mỗi CLB.']
   },
   {
     version: '1.2.0',

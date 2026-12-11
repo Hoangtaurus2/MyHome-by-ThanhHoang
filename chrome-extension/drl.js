@@ -5,7 +5,7 @@
 //   Xuất      : lưu file JSON vào thư mục Tải về để app MyHome xử lý.
 // Kết quả quét lần gần nhất lưu trong tiện ích (drlScan), mở lại trang vẫn còn.
 import { parseCsv, scanClubPage } from './drl-page.js';
-import { CLUB_CSV, DEFAULTS, SHEET_URL, clock, clubsFrom, estimateSeconds, exportJson, fileStamp, mergeScan, postsFrom, retryClubs, weakPage } from './drl-core.js';
+import { CLUB_CSV, DEFAULTS, SHEET_URL, SPEEDS, speedOf, clock, clubsFrom, estimateSeconds, exportJson, fileStamp, mergeScan, postsFrom, retryClubs, weakPage } from './drl-core.js';
 
 const $ = selector => document.querySelector(selector);
 const esc = value => String(value ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -18,25 +18,35 @@ $('[data-sheet]').href = SHEET_URL;
 
 // ---- Tuỳ chọn (lưu trong tiện ích) ----
 async function loadSettings() {
-  const { drlSettings } = await chrome.storage.local.get('drlSettings');
-  settings = { ...DEFAULTS, ...(drlSettings || {}) };
+  const { drlSettings2 } = await chrome.storage.local.get('drlSettings2');
+  settings = { ...DEFAULTS, ...(drlSettings2 || {}) };
+  fillDelays();
+  if (![2, 5, 10].includes(settings.count)) $('[data-n-custom]').value = settings.count;
+  paint();
+}
+const save = () => chrome.storage.local.set({ drlSettings2: settings });
+function fillDelays() {
   $('[data-scroll-min]').value = settings.scrollMin;
   $('[data-scroll-max]').value = settings.scrollMax;
   $('[data-gap-min]').value = settings.gapMin;
   $('[data-gap-max]').value = settings.gapMax;
-  if (![2, 5, 10].includes(settings.count)) $('[data-n-custom]').value = settings.count;
-  paint();
 }
-const save = () => chrome.storage.local.set({ drlSettings: settings });
 function paint() {
   for (const chip of document.querySelectorAll('[data-n]')) chip.classList.toggle('on', Number(chip.dataset.n) === settings.count);
   $('.custom').classList.toggle('on', ![2, 5, 10].includes(settings.count));
+  const speed = speedOf(settings);
+  for (const chip of document.querySelectorAll('[data-speed-key]')) chip.classList.toggle('on', chip.dataset.speedKey === speed);
+  $('[data-speed-custom]').hidden = Boolean(speed);
   const total = estimateSeconds(settings, clubs.length || 37);
   $('[data-estimate]').textContent = `Thời gian ước tính: khoảng ${clock(total)} cho ${clubs.length || 37} CLB (${settings.count} bài mỗi CLB).`;
 }
 $('[data-count]').addEventListener('click', event => {
   const chip = event.target.closest('[data-n]'); if (!chip) return;
   settings.count = Number(chip.dataset.n); $('[data-n-custom]').value = ''; save(); paint();
+});
+$('[data-speed]').addEventListener('click', event => {
+  const chip = event.target.closest('[data-speed-key]'); if (!chip) return;
+  Object.assign(settings, SPEEDS[chip.dataset.speedKey]); fillDelays(); save(); paint();
 });
 $('[data-n-custom]').addEventListener('input', event => {
   const n = Math.round(Number(event.target.value));

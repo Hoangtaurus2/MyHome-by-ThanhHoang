@@ -4,7 +4,15 @@ import { hasDrlKey, postTime } from './drl-page.js';
 export const SHEET_ID = '1jpHWTIi8f7V2LgUwqBVpzywAAzr3jLhv1JBEONyFeS8';
 export const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`;
 export const CLUB_CSV = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent('Danh sách CLB')}`;
-export const DEFAULTS = { count: 10, scrollMin: 1, scrollMax: 2, gapMin: 0, gapMax: 5 };
+// Tốc độ delay (giây), từ chậm đến nhanh. Mặc định An toàn.
+export const SPEEDS = {
+  careful: { scrollMin: 2, scrollMax: 4, gapMin: 8, gapMax: 15 },
+  safe: { scrollMin: 1, scrollMax: 2.5, gapMin: 3, gapMax: 8 },
+  fast: { scrollMin: 0.5, scrollMax: 1, gapMin: 0, gapMax: 2 }
+};
+export const DEFAULTS = { count: 5, ...SPEEDS.safe };
+// Cài đặt đang khớp mức tốc độ nào ('' = tuỳ chỉnh).
+export const speedOf = settings => Object.keys(SPEEDS).find(key => Object.entries(SPEEDS[key]).every(([field, value]) => Number(settings[field]) === value)) || '';
 
 // Thời gian ước tính cho một trang CLB (giây): tải trang ~4 + chờ 2,5 + chờ đọc 1,5 + số lần cuộn × nghỉ cuộn (trung bình) + nghỉ giữa 2 trang (trung bình).
 // Facebook hiện sẵn ~3 bài, mỗi lần cuộn thêm ~3 bài.

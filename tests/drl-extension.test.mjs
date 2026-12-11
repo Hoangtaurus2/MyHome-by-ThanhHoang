@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { clock, clubsFrom, estimateSeconds, fileStamp, mergeScan, postsFrom, retryClubs, scrollsFor, weakPage } from '../chrome-extension/drl-core.js';
+import { DEFAULTS, SPEEDS, speedOf, clock, clubsFrom, estimateSeconds, fileStamp, mergeScan, postsFrom, retryClubs, scrollsFor, weakPage } from '../chrome-extension/drl-core.js';
 
 // Thời gian ước tính: 37 CLB × (8 giây + số lần cuộn × nghỉ cuộn trung bình) + 36 lần nghỉ giữa 2 trang (trung bình).
 assert.equal(scrollsFor(2), 0); assert.equal(scrollsFor(5), 1); assert.equal(scrollsFor(10), 3);
@@ -31,3 +31,10 @@ assert.equal(merged.scannedAt, 'x');
 assert.deepEqual(retryClubs(merged, clubs), []);
 console.log('PASS extension retry merge');
 
+
+// Tốc độ delay: mặc định An toàn, 5 bài; sửa tay lệch mức nào thì là tuỳ chỉnh.
+assert.deepEqual(DEFAULTS, { count: 5, scrollMin: 1, scrollMax: 2.5, gapMin: 3, gapMax: 8 });
+assert.equal(speedOf(DEFAULTS), 'safe'); assert.equal(speedOf({ ...SPEEDS.careful, count: 2 }), 'careful');
+assert.equal(speedOf({ ...DEFAULTS, gapMax: 9 }), '');
+assert.ok(estimateSeconds({ count: 5, ...SPEEDS.careful }, 37) > estimateSeconds({ count: 5, ...SPEEDS.safe }, 37));
+console.log('PASS extension speed presets');
