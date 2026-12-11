@@ -32,6 +32,8 @@ pub fn run() {
       drl::drl_append_rows,
       drl::drl_write_tab,
       drl::drl_update_row,
+      drl::drl_latest_export,
+      drl::drl_open_scanner,
       lesson::lesson_fetch_slide,
       lesson::lesson_claude,
       lesson::practice_claude,

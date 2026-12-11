@@ -2,7 +2,8 @@
 //   Quét      : mở lần lượt link từng CLB trong MỘT cửa sổ Facebook riêng (đăng nhập Facebook thật của trình duyệt),
 //               chạy scanClubPage trong trang (world MAIN), lấy N bài đầu (cả bài ghim) theo cài đặt.
 //   Quét lại  : chỉ quét các CLB báo lỗi / chưa quét tới, gộp vào lần quét trước.
-//   Xuất      : lưu file JSON vào thư mục Tải về để app MyHome xử lý.
+//   Xuất      : lưu file JSON vào thư mục Tải về để app MyHome xử lý (quét xong cũng tự xuất).
+//   drl.html?auto=1 (app mở): tự quét tất cả CLB, 5 bài · An toàn.
 // Kết quả quét lần gần nhất lưu trong tiện ích (drlScan), mở lại trang vẫn còn.
 import { parseCsv, scanClubPage } from './drl-page.js';
 import { CLUB_CSV, DEFAULTS, SHEET_URL, SPEEDS, speedOf, clock, clubsFrom, estimateSeconds, exportJson, fileName, mergeScan, postsFrom, retryClubs, weakPage } from './drl-core.js';
@@ -181,6 +182,8 @@ async function runScan(list, retry = false) {
   await chrome.storage.local.set({ drlScan: lastScan });
   report(lastScan);
   buttons();
+  // Quét xong tự xuất JSON vào Tải về (app MyHome tìm file mới nhất ở đó).
+  if (lastScan.clubs.length) exportScan(lastScan);
 }
 
 // ---- Xuất: file JSON vào thư mục Tải về (app MyHome xử lý) ----
@@ -214,4 +217,13 @@ $('[data-export]').addEventListener('click', () => lastScan && exportScan(lastSc
 $('[data-stop]').addEventListener('click', () => { stopAsked = true; progress(`${$('[data-progress]').textContent}\nĐang dừng sau trang hiện tại…`); });
 window.addEventListener('beforeunload', event => { if (running) { event.preventDefault(); event.returnValue = ''; } });
 
-loadSettings().then(loadClubs);
+// App MyHome mở trang với ?auto=1 (nút Cập nhật, chưa có file mới): tự quét tất cả CLB với 5 bài · An toàn.
+const auto = new URLSearchParams(location.search).has('auto');
+loadSettings().then(loadClubs).then(() => {
+  if (!auto || !clubs.length) return;
+  history.replaceState(null, '', location.pathname);
+  settings = { ...settings, ...DEFAULTS }; fillDelays();
+  skip = new Set(); document.querySelectorAll('[data-pick]').forEach(box => { box.checked = true; });
+  pickChanged(); save();
+  runScan(clubs);
+});
