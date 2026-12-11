@@ -2199,3 +2199,7 @@ body.practice-zoomed .app-header { display: none; }
 .guard-notice p { line-height: 1.6; }
 /* Đồng hồ giờ luyện tập ở góc dưới trái khung Phòng tập (giống .study-clock của Phòng học) */
 .practice-time-clock { justify-self: start; }
+
+.drl-ev-link-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.drl-ev-open { color: var(--terracotta); font-size: 13px; font-weight: 600; text-decoration: none; }
+.drl-ev-open:hover { text-decoration: underline; }

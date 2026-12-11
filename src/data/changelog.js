@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.56',
+    date: '2026-12-11',
+    title: 'Chỉnh sự kiện: bấm mở bài gốc',
+    status: 'local',
+    changes: {
+      improved: [
+        'Bảng Chỉnh sự kiện ĐRL có nút "Mở bài gốc ↗" cạnh ô Link: bấm là mở bài Facebook trên trình duyệt (ô Link vẫn sửa được).'
+      ]
+    }
+  },
+  {
     version: '0.6.55',
     date: '2026-12-11',
     title: 'Sự kiện ĐRL: quét bằng tiện ích, lưu cơ sở dữ liệu, danh sách 3 nhóm',

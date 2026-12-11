@@ -464,7 +464,7 @@ function drlEventDialogHtml(item) {
         <label>Bắt đầu<input type="date" name="start" value="${value('start')}"></label>
         <label>Kết thúc<input type="date" name="end" value="${value('end')}"></label>
       </div>
-      <label for="drl-ev-link">Link</label><input id="drl-ev-link" name="link" type="url" value="${value('link')}">
+      <div class="drl-ev-link-row"><label for="drl-ev-link">Link</label>${safeLink(item.link) ? `<a class="drl-ev-open" href="${escapeHtml(safeLink(item.link))}" target="_blank" rel="noopener noreferrer">Mở bài gốc ↗</a>` : ''}</div><input id="drl-ev-link" name="link" type="url" value="${value('link')}">
       <fieldset class="drl-event-rule"><legend>Cách tính</legend>
         <label><input type="radio" name="rule" value="join"${absent ? '' : ' checked'}> Cộng điểm khi tham gia</label>
         <label><input type="radio" name="rule" value="absent"${absent ? ' checked' : ''}> Trừ điểm nếu KHÔNG tham gia</label>
