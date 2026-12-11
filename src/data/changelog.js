@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.58',
     date: '2026-12-11',
     title: 'Bảng xếp hạng "Chăm chỉ"; phiếu ĐRL không phóng lố',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Bảng xếp hạng: hạng mục "Tập trung" đổi tên thành "Chăm chỉ" (số thẻ học trong ngày).'
