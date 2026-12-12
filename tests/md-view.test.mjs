@@ -38,4 +38,6 @@ assert.match(html, /<li>Tần số\n<\/li><\/ul>\n<\/li>\n<li>Ý hai\n<\/li><\/u
 assert.match(html, /<th>A<\/th>/);
 assert.match(html, /<td>nhãn<\/td>/);
 assert.match(html, /md-block[\s\S]*katex-display/);
+// Dòng thông tin đầu bài: chữ nhỏ xám, không thành gạch đầu dòng.
+assert.equal(markdownHtml('- Giảng viên: TS. A\nHọc phần: B'), '<p class="md-meta">Giảng viên: TS. A</p>\n<p class="md-meta">Học phần: B</p>');
 console.log('md-view ok');

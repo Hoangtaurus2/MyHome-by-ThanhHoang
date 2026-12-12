@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.62',
+    date: '2026-12-12',
+    title: 'Soạn bài: tiêu đề theo cấp rõ ràng',
+    status: 'local',
+    changes: {
+      improved: [
+        'Khung xem Nội dung, Chuẩn hoá, Dàn ý: cấp càng cao chữ càng to và đậm. Tên bài 20px đậm có gạch dưới, mục I, II 17px đậm màu nâu đất, mục A, B / 1, 2 15px nửa đậm, mục a, b 14px xám đậm; cả khung dùng font Inter.',
+        'Dòng Học phần, Giảng viên, Thời gian soạn ở đầu bài hiện chữ nhỏ màu xám, không thành gạch đầu dòng.'
+      ]
+    }
+  },
+  {
     version: '0.6.61',
     date: '2026-12-12',
     title: 'Soạn bài: hiện công thức và định dạng md đầy đủ',

@@ -1464,10 +1464,13 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-md { width: 100%; flex: 1; min-height: 50vh; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line, #ddd); overflow: auto; box-sizing: border-box; }
 /* Xem md đã vẽ (0.6.61): tiêu đề, danh sách lồng, bảng, công thức KaTeX. */
 .md-view { font-size: 14px; line-height: 1.6; color: var(--ink, #222); }
-.md-view h1 { font-size: 20px; margin: 4px 0 8px; }
-.md-view h2 { font-size: 17px; margin: 18px 0 6px; }
-.md-view h3 { font-size: 15px; margin: 12px 0 4px; }
-.md-view h4, .md-view h5, .md-view h6 { font-size: 14px; margin: 10px 0 2px; }
+/* Cấp càng cao càng to, càng đậm (anh duyệt 0.6.62); cả khung một font Inter, không dùng Playfair nét mỏng của tiêu đề web. */
+.md-view h1, .md-view h2, .md-view h3, .md-view h4, .md-view h5, .md-view h6 { font-family: var(--sans); line-height: 1.35; }
+.md-view h1 { font-size: 20px; font-weight: 750; margin: 4px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.md-view h2 { font-size: 17px; font-weight: 700; color: var(--terracotta); margin: 22px 0 6px; }
+.md-view h3 { font-size: 15px; font-weight: 600; color: var(--ink); margin: 12px 0 4px; }
+.md-view h4, .md-view h5, .md-view h6 { font-size: 14px; font-weight: 600; color: #4a4b45; margin: 10px 0 2px; }
+.md-view .md-meta { font-size: 12px; color: var(--muted); margin: 0; }
 .md-view p { margin: 2px 0; }
 .md-view ul, .md-view ol { margin: 2px 0; padding-left: 22px; }
 .md-view li { margin: 1px 0; }

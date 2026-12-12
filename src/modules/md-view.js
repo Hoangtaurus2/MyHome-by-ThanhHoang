@@ -84,6 +84,9 @@ export function markdownHtml(markdown) {
       out.push(`<div class="md-table"><table>${body.map((row, at) => `<tr>${cells(row).map(cell => { const tag = head && at === 0 ? 'th' : 'td'; return `<${tag}>${inlineHtml(cell)}</${tag}>`; }).join('')}</tr>`).join('')}</table></div>`);
       continue;
     }
+    // Dòng thông tin đầu bài (không phải kiến thức): chữ nhỏ, xám, kể cả khi viết dạng gạch đầu dòng.
+    const meta = line.match(/^\s*(?:[-*+]\s+)?((?:\*\*)?(?:Học phần|Giảng viên|Thời gian soạn|Tài liệu)(?:\*\*)?\s*:.*)$/);
+    if (meta) { closeTo(0); out.push(`<p class="md-meta">${inlineHtml(meta[1])}</p>`); continue; }
     const item = line.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
     if (item) {
       const indent = item[1].replace(/\t/g, '  ').length;
