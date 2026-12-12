@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.66',
     date: '2026-12-12',
     title: 'Sách dịch trong Thư viện',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Thư viện có thêm ô "Sách dịch" cạnh "Tài liệu": Kệ sách (vd Giải phẫu, Sinh lý) → Sách → Chương. Mỗi chương là một file sách dịch HTML, giữ nguyên chất lượng hình.',
