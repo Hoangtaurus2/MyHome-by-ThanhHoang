@@ -13,8 +13,8 @@ import { normalizeCard, validateCard, CARD_TYPE_LABELS } from './anki-cards.js';
 import { loadDeckForEdit, saveCardAids, saveDeck } from './anki-store.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, AUTO_STAGES, QUESTION_SOURCES, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, renameStageLinks, stageDocKey, stageDocName, stampTime, fixOutlineLinks, outlinePrompt, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, fillDefinition, tidyOutline, oldLessonFolder, lessonDocTitle, lessonFiles } from './lesson-builder.js';
-import { driveFindDoc, driveSaveDoc, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, AUTO_STAGES, QUESTION_SOURCES, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stageDocKey, stampTime, outlinePrompt, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, fillDefinition, tidyOutline, oldLessonFolder, midLessonFolder, plainLinks, lessonDocTitle, lessonFiles } from './lesson-builder.js';
+import { driveFindDoc, driveSaveDoc, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultPrune, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Dàn ý và Flashcard Sonnet (khoá v2 để bỏ lựa chọn cũ).
 const MODEL_KEY = stageId => `myhome-lesson-model-v2-${stageId}`;
@@ -146,8 +146,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   };
   // Obsidian và Docs của bước đang xem (nút nhỏ đầu thanh công cụ).
   const RING = [
-    { kind: 'obsidian', name: 'Obsidian', icon: () => icons.obsidian || '◆', tip: 'Mở file của bước này trong Obsidian' },
-    { kind: 'docs', name: 'Docs', icon: () => icons.docs || '▤', tip: 'Mở Google Docs của bước này (xem online)' }
+    { kind: 'obsidian', name: 'Obsidian', icon: () => icons.obsidian || '◆', tip: 'Mở Dàn ý trong Obsidian (Obsidian chỉ lưu Dàn ý)' },
+    { kind: 'docs', name: 'Docs', icon: () => icons.docs || '▤', tip: 'Mở Google Docs Dàn ý (xem trên điện thoại)' }
   ];
   // Thanh bước gọn: Nội dung → Chuẩn hoá → Dàn ý → Bộ câu hỏi, bấm tên để chuyển bước.
   const flow = () => `<ol class="lesson-steps">${STAGES.map((stage, index) => {
@@ -171,7 +171,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const stageLinks = () => {
     const stage = STAGES[state.stage];
     const slide = `<button type="button" class="lesson-ring-btn is-slide" data-lesson-slide${slideUrl ? ' title="Mở Slide của bài"' : ' disabled title="Bài này chưa gán link Slide"'} aria-label="Slide">${icons.slide || '▭'}</button>`;
-    return `<span class="lesson-stage-links">${RING.map(item => `<button type="button" class="lesson-ring-btn is-${item.kind}" data-ring="${item.kind}" data-ring-stage="${stage.id}" title="${escapeHtml(item.tip)}" aria-label="${item.name} · ${stage.label}"${has(stage.id) ? '' : ' disabled'}>${item.icon()}</button>`).join('')}${slide}</span>`;
+    return `<span class="lesson-stage-links">${RING.map(item => `<button type="button" class="lesson-ring-btn is-${item.kind}" data-ring="${item.kind}" data-ring-stage="${stage.id}" title="${escapeHtml(item.tip)}" aria-label="${item.name} · ${stage.label}"${has(stage.id) && stage.id === 'outline' ? '' : ' disabled'}>${item.icon()}</button>`).join('')}${slide}</span>`;
   };
   const toolbar = () => {
     const stage = STAGES[state.stage];
@@ -302,25 +302,28 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   };
   // Bài soạn trước 0.5.96: đổi tên file theo thứ tự mới, sửa link trong file dàn ý trỏ sang tên mới của file Chuẩn hoá.
   const migrate = async () => {
-    // 0.6.62: chuyển các file của bài từ "…/Docs/Buổi N/<bài>" lên "…/<giảng viên>/<bài>", sửa link trong file trỏ theo chỗ mới.
-    if (key !== folder) {
-      let moved = 0;
-      for (const name of lessonFiles()) if (await vaultRename(state.vault, `${key}/${name}`, `${folder}/${name}`)) moved += 1;
-      for (const name of [...STAGES.map(stage => stage.file), 'Soạn bài.md']) {
-        const text = await vaultRead(state.vault, `${folder}/${name}`);
-        if (text?.includes(`${key}/`)) await vaultWrite(state.vault, `${folder}/${name}`, text.split(`${key}/`).join(`${folder}/`));
+    // 0.6.64: bài ở chỗ cũ ("…/Docs/Buổi N/<bài>/" trước 0.6.62, "…/<giảng viên>/<bài>/" của 0.6.62) → Dàn ý thành file "<bài>.md"
+    // thấy được trong Obsidian, các file khác vào thư mục ẩn .soan-bai. Thư mục cũ trống thì xoá (cả Docs/Buổi N nếu trống).
+    const from = [midLessonFolder(session, heading.lesson), key].filter(dir => dir && dir !== folder);
+    let moved = 0;
+    for (const dir of from) {
+      for (const name of lessonFiles()) {
+        const to = name === STAGES.find(stage => stage.id === 'outline').file ? stageFile(folder, 'outline') : `${folder}/${name}`;
+        if (await vaultRename(state.vault, `${dir}/${name}`, to)) moved += 1;
       }
-      if (moved) addNotice(`Đã chuyển ${moved} file của bài sang thư mục mới: ${folder.split('/').slice(-3).join(' / ')}.`);
+      await vaultPrune(state.vault, dir).catch(() => 0);
     }
+    if (moved) addNotice(`Đã chuyển bài sang cách lưu mới: Obsidian chỉ còn file Dàn ý "${stageFile(folder, 'outline').split('/').pop()}".`);
     let renamed = 0;
     for (const stage of STAGES) if (oldStageFile(folder, stage.id) && await vaultRename(state.vault, oldStageFile(folder, stage.id), stageFile(folder, stage.id))) renamed += 1;
     if (await vaultRename(state.vault, oldFlashcardFile(folder), flashcardFile(folder))) renamed += 1;
     const outline = await vaultRead(state.vault, stageFile(folder, 'outline'));
-    if (outline && renameStageLinks(outline) !== outline) await vaultWrite(state.vault, stageFile(folder, 'outline'), renameStageLinks(outline));
+    if (outline && plainLinks(outline) !== outline) await vaultWrite(state.vault, stageFile(folder, 'outline'), plainLinks(outline));
     if (renamed) addNotice(`Đã đổi tên ${renamed} file của bài sang tên mới (1. Nội dung, 2. Chuẩn hoá, 3. Dàn ý).`);
   };
   // Mỗi bước lưu thành một Google Docs trong thư mục Docs của giảng viên trên Drive. Lỗi Drive không làm hỏng việc chính.
   const pushDoc = async id => {
+    if (id !== 'outline') return; // 0.6.64: chỉ Dàn ý có Google Docs (để xem trên điện thoại)
     const text = state.md[id];
     if (!text?.trim()) return;
     const parent = driveFolderId(driveUrl);
@@ -328,7 +331,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const before = state.busy;
     say(`Đang lưu Google Docs (${label(id)})…`);
     try {
-      const url = await driveSaveDoc(parent, stageDocName(lessonDocTitle(session, lessonName), id), stageDocKey(key, id), docHtml(text));
+      const url = await driveSaveDoc(parent, lessonDocTitle(session, lessonName), stageDocKey(key, id), docHtml(text));
       state.docs[id] = url;
       saveDocs(key, state.docs);
       if (id === 'outline') addNotice(await linkDoc(url));
@@ -381,10 +384,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (!skill?.trim()) throw new Error(`Không thấy skill chuẩn hoá trong kho Obsidian: ${NORMALIZE_SKILL}`);
     say(`Claude (${modelFor(readModel('outline')).label}) đang viết file "3. Dàn ý"…`);
     const raw = stripFence(await lessonClaude(outlinePrompt(skill, state.md.normalize), readModel('outline')));
-    const result = fixOutlineLinks(tidyOutline(raw), state.md.normalize, stageFile(folder, 'normalize').replace(/\.md$/, ''));
-    await write('outline', `${stampTime(result.text.trim())}\n`);
+    // Chuẩn hoá nằm trong thư mục ẩn nên Dàn ý không link sang (0.6.64): bỏ link, giữ chữ.
+    await write('outline', `${stampTime(plainLinks(tidyOutline(raw)).trim())}\n`);
     await sync();
-    addNotice(`Dàn ý: ${result.kept + result.fixed} link ý lớn tới file Chuẩn hoá${result.fixed ? ` (app sửa lại ${result.fixed} link cho khớp tiêu đề)` : ''}${result.dropped ? `, ${result.dropped} chỗ không khớp tiêu đề nào nên để chữ thường` : ''}.`);
     await pushDoc('outline');
   };
   const RUNNERS = { extract: runExtract, normalize: runNormalize, outline: runOutline };

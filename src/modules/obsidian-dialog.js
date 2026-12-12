@@ -2,8 +2,8 @@
 import { escapeHtml } from './access-policy.js';
 import { canEditAnki, loadAnkiIndex, loadDeck } from './anki-store.js';
 import { libraryData } from './curriculum-store.js';
-import { STAGES, lessonFolder, oldLessonFolder, oldStageFile, stageFile } from './lesson-builder.js';
-import { NOTE_TEMPLATE, deckFilePaths, deckToMarkdown, fillLessonNote, sessionNotePath, visibleCards } from './obsidian-vault.js';
+import { STAGES, lessonFolder, midLessonFolder, oldLessonFolder, oldStageFile, stageFile } from './lesson-builder.js';
+import { deckFilePaths, deckToMarkdown, visibleCards } from './obsidian-vault.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { saveVaultPath, vaultCheck, vaultCreate, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
 
@@ -13,27 +13,15 @@ async function readyVault() {
   return vault;
 }
 
-export async function openSessionInObsidian(session) {
-  const vault = await readyVault();
-  const file = sessionNotePath(session);
-  if (!(await vaultRead(vault, file))) await vaultCreate(vault, file, fillLessonNote(await vaultRead(vault, NOTE_TEMPLATE), session));
-  await vaultOpen(vault, file);
-}
-
-// Icon Obsidian của một bài: mở file Soạn bài xa nhất đã có (4 → 3 → 2 → 1); chưa soạn gì thì mở ghi chú buổi.
+// Icon Obsidian của một bài: mở file Dàn ý (0.6.64: Obsidian chỉ lưu Dàn ý; không còn ghi chú buổi trong thư mục Docs).
+// Bài chưa mở lại Soạn bài từ 0.6.64 còn ở chỗ cũ: thử cả thư mục của 0.6.62 và thư mục buổi.
 export async function openLessonInObsidian(session, lessonIndex = 0, lessonName = '') {
   const vault = await readyVault();
-  // Bài chưa mở lại Soạn bài từ 0.6.62 còn nằm ở thư mục cũ (trong thư mục buổi): thử cả hai.
-  const folders = [lessonFolder(session, lessonIndex, lessonName), oldLessonFolder(session, lessonIndex, lessonName)];
-  // Icon Obsidian của bài mở file Chuẩn hoá (Docs của bài là file Dàn ý). Chưa có thì mở bước mới nhất đã có.
-  // Bài chưa mở lại Soạn bài từ 0.5.96 còn tên file cũ: thử cả tên cũ.
-  const normalize = STAGES.find(stage => stage.id === 'normalize');
-  for (const stage of [normalize, ...[...STAGES].reverse()]) {
-    for (const file of folders.flatMap(folder => [stageFile(folder, stage.id), oldStageFile(folder, stage.id)])) {
-      if ((await vaultRead(vault, file))?.trim()) { await vaultOpen(vault, file); return; }
-    }
+  const folders = [lessonFolder(session, lessonIndex, lessonName), midLessonFolder(session, lessonName), oldLessonFolder(session, lessonIndex, lessonName)].filter(Boolean);
+  for (const file of folders.flatMap(folder => [stageFile(folder, 'outline'), oldStageFile(folder, 'outline')]).filter(Boolean)) {
+    if ((await vaultRead(vault, file))?.trim()) { await vaultOpen(vault, file); return; }
   }
-  await openSessionInObsidian(session);
+  throw new Error('Bài này chưa có Dàn ý. Mở Soạn bài để tạo.');
 }
 
 // Nút Soạn: tạo "Soạn bài.md" trong thư mục Soạn bài của buổi (đã có thì chỉ mở, không ghi đè) rồi mở trong Obsidian.

@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.64',
+    date: '2026-12-12',
+    title: 'Obsidian và Docs chỉ còn Dàn ý',
+    status: 'local',
+    changes: {
+      improved: [
+        'Obsidian chỉ để đọc Dàn ý: mỗi bài là một file mang tên bài ngay trong thư mục tài liệu, vd …/Tài liệu chuẩn đoán hình ảnh 2026/B1 1. Đại cương.md. Nội dung, Chuẩn hoá, Bộ câu hỏi nằm trong thư mục ẩn .soan-bai (Soạn bài vẫn dùng đủ 4 bước).',
+        'Google Docs chỉ tạo cho Dàn ý, tên có đủ đường đi, vd "Học kì V - Chẩn đoán hình ảnh - Tài liệu chuẩn đoán hình ảnh 2026 - B1 1. Đại cương". Không tạo Docs cho Nội dung, Chuẩn hoá, Bộ câu hỏi nữa.',
+        'Dàn ý không còn link sang Chuẩn hoá. Icon Obsidian ở Thư viện mở thẳng Dàn ý; không tạo ghi chú buổi trong thư mục Docs nữa.',
+        'Bài cũ tự chuyển sang cách lưu mới khi mở lại Soạn bài; thư mục cũ trống tự xoá.'
+      ]
+    }
+  },
+  {
     version: '0.6.63',
     date: '2026-12-12',
     title: 'Tên bản theo ngày.tháng.năm',

@@ -110,12 +110,17 @@ export const NOTICE_HEADING = 'Cần lưu tâm';
 
 // Bản md của từng chặng nằm cạnh ghi chú buổi. Tên thư mục không theo tên bài, để đổi tên bài vẫn mở lại được.
 // Thư mục mang tên bài lấy theo MyHome (vd "B1 – LT1 (5 tiết) Cảm giác"); chưa có tên thì "Soạn bài".
-// Thư mục bài (0.6.62, anh chốt): ngay dưới thư mục giảng viên/tài liệu, không qua "Docs/Buổi N" (Obsidian không có Audio, Photo…).
-// vd …/Học kì V/Chẩn đoán hình ảnh/Tài liệu chuẩn đoán hình ảnh 2026/B1 1. Đại cương. Bài chưa có tên vẫn nằm trong thư mục buổi.
+// Obsidian chỉ để đọc Dàn ý (0.6.64, anh chốt): mỗi bài là MỘT file Dàn ý mang tên bài, nằm ngay trong thư mục giảng viên/tài liệu,
+// vd …/Học kì V/Chẩn đoán hình ảnh/Tài liệu chuẩn đoán hình ảnh 2026/B1 1. Đại cương.md.
+// Nội dung, Chuẩn hoá, Bộ câu hỏi (Soạn bài vẫn cần) nằm trong thư mục ẩn ".soan-bai/<cùng đường đi>/<bài>/": Obsidian không hiện, Drive vẫn đồng bộ.
+export const WORK_ROOT = '.soan-bai';
+const lecturerDir = session => sessionNotePath(session).replace(/\/Docs\/[^/]+\/[^/]+$/, '');
 export function lessonFolder(session, lessonIndex = 0, lessonName = '') {
   if (!String(lessonName).trim()) return oldLessonFolder(session, lessonIndex);
-  return `${sessionNotePath(session).replace(/\/Docs\/[^/]+\/[^/]+$/, '')}/${safeName(lessonName)}`;
+  return `${WORK_ROOT}/${lecturerDir(session)}/${safeName(lessonName)}`;
 }
+// Chỗ của 0.6.62–0.6.63: thư mục bài thấy được trong Obsidian (chứa cả 4 file). Để chuyển bài sang chỗ mới.
+export const midLessonFolder = (session, lessonName = '') => (String(lessonName).trim() ? `${lecturerDir(session)}/${safeName(lessonName)}` : '');
 // Chỗ cũ (trước 0.6.62): trong thư mục buổi. Vẫn dùng làm mã của bài (Docs, thời gian, câu hỏi nhớ trên máy) để không tạo Docs trùng.
 export function oldLessonFolder(session, lessonIndex = 0, lessonName = '') {
   const base = sessionNotePath(session).replace(/\/[^/]+$/, '');
@@ -131,7 +136,12 @@ export function cardsFromMarkdown(markdown) {
     .filter(card => card.front && card.back)
     .map(card => normalizeCard({ id: newId(), type: 'flip', ...card }));
 }
-export const stageFile = (folder, stageId) => `${folder}/${STAGES.find(stage => stage.id === stageId).file}`;
+// Dàn ý của bài trong thư mục ẩn là file thấy được "<thư mục giảng viên>/<bài>.md"; các bước khác nằm trong thư mục ẩn.
+export const stageFile = (folder, stageId) => (stageId === 'outline' && String(folder).startsWith(`${WORK_ROOT}/`)
+  ? `${folder.slice(WORK_ROOT.length + 1)}.md`
+  : `${folder}/${STAGES.find(stage => stage.id === stageId).file}`);
+// Dàn ý không còn link sang Chuẩn hoá (file đó đã ẩn, link sẽ hỏng): [[đích|nhãn]] → nhãn.
+export const plainLinks = text => String(text || '').replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, target, label) => label || target.split('/').pop().split('#').pop());
 export const oldStageFile = (folder, stageId) => { const old = STAGES.find(stage => stage.id === stageId).old; return old ? `${folder}/${old}` : ''; };
 export const flashcardFile = folder => `${folder}/${FLASHCARD_FILE}`;
 export const oldFlashcardFile = folder => `${folder}/${FLASHCARD_OLD}`;
@@ -150,8 +160,8 @@ export function renameStageLinks(text) {
 // Mỗi bước một Google Docs riêng, nhận diện bằng mã cố định theo thư mục bài (Chuẩn hoá giữ mã cũ để cập nhật đúng Docs đã có).
 export const stageDocKey = (folder, stageId) => lessonDocKey(stageId === 'normalize' ? folder : `${folder}#${stageId}`);
 export const stageDocName = (lesson, stageId) => `${lesson} - ${stageIndex(stageId) + 1}. ${STAGES[stageIndex(stageId)].label}`;
-// Docs không có cây thư mục nên tên file mang cả đường đi (0.6.62, anh chốt):
-// "Học kì V - Chẩn đoán hình ảnh - Tài liệu chuẩn đoán hình ảnh 2026 - B1 1. Đại cương" (+ " - 3. Dàn ý").
+// Docs không có cây thư mục nên tên file mang cả đường đi (0.6.62, anh chốt). Từ 0.6.64 chỉ còn Docs Dàn ý, tên đúng bằng chuỗi này:
+// "Học kì V - Chẩn đoán hình ảnh - Tài liệu chuẩn đoán hình ảnh 2026 - B1 1. Đại cương".
 export const lessonDocTitle = (session, lessonName) => [semesterFolder(session.semester), safeName(session.course?.name), safeName(session.lecturerName), safeName(lessonName)].join(' - ');
 // Các file của một bài, để chuyển từ thư mục cũ sang thư mục mới.
 export const lessonFiles = () => [...STAGES.flatMap(stage => [stage.file, stage.old]).filter(Boolean), FLASHCARD_FILE, FLASHCARD_OLD, 'Soạn bài.md', 'Lỗi Bộ câu hỏi.md'];
@@ -248,7 +258,7 @@ export function normalizePrompt(skill, source, extras = []) {
 }
 // Bước Dàn ý: từ bản chuẩn hoá viết file "3. Dàn ý" theo phần "File dàn ý" của skill.
 export function outlinePrompt(skill, normalized) {
-  return `Làm theo đúng skill dưới đây. Lần này chỉ viết file "3. Dàn ý" (theo phần "File dàn ý" của skill) từ bài đã chuẩn hoá bên dưới. Link phải ghi đúng tên tiêu đề có trong bài đã chuẩn hoá.\n\n<skill name="chuan-hoa-md">\n${skillBody(skill)}\n</skill>\n\nBài đã chuẩn hoá (file "2. Chuẩn hoá"):\n\n---\n${normalized}`;
+  return `Làm theo đúng skill dưới đây. Lần này chỉ viết file "3. Dàn ý" (theo phần "File dàn ý" của skill) từ bài đã chuẩn hoá bên dưới. Không chèn link.\n\n<skill name="chuan-hoa-md">\n${skillBody(skill)}\n</skill>\n\nBài đã chuẩn hoá (file "2. Chuẩn hoá"):\n\n---\n${normalized}`;
 }
 
 // Link trong file dàn ý trỏ tới mục chính bên file chuẩn hoá: [[đường dẫn file 2#I. Mục|Nhãn]] (ý con không link).

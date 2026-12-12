@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { stampTime, NORMALIZE_SKILL, NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractMarkdown, lessonFolder, oldLessonFolder, lessonDocTitle, stageDocName, noticeItems, normalizePrompt, parseCards, stageFile } from '../src/modules/lesson-builder.js';
+import { stampTime, NORMALIZE_SKILL, NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractMarkdown, lessonFolder, oldLessonFolder, midLessonFolder, plainLinks, lessonDocTitle, stageDocName, noticeItems, normalizePrompt, parseCards, stageFile } from '../src/modules/lesson-builder.js';
 
 // Bốn bước theo đúng thứ tự anh chốt (2026-11-25): Nội dung → Chuẩn hoá → Dàn ý → Flashcard.
 assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'outline', 'cards']);
@@ -11,7 +11,13 @@ const folder = lessonFolder(session, 0);
 assert.equal(folder, 'Trần Thanh Hoàng. Hồng Bàng. K25-KP2/Học kì IV/Giải phẫu chức năng/ThS. Giảng Viên Nhật/Docs/Buổi 3 - 22.09.2026/Soạn bài');
 assert.equal(lessonFolder(session, 1), `${folder} - Bài 2`);
 // 0.6.62: bài có tên nằm ngay dưới thư mục giảng viên (không qua Docs/Buổi N); chỗ cũ vẫn tính được để chuyển file.
-assert.equal(lessonFolder(session, 0, 'B1 – LT1 (5 tiết): Cảm giác'), 'Trần Thanh Hoàng. Hồng Bàng. K25-KP2/Học kì IV/Giải phẫu chức năng/ThS. Giảng Viên Nhật/B1 – LT1 (5 tiết) Cảm giác');
+// 0.6.64: các bước nằm trong thư mục ẩn .soan-bai; Dàn ý là file mang tên bài, thấy được ngay dưới thư mục giảng viên.
+const named = lessonFolder(session, 0, 'B1 – LT1 (5 tiết): Cảm giác');
+assert.equal(named, '.soan-bai/Trần Thanh Hoàng. Hồng Bàng. K25-KP2/Học kì IV/Giải phẫu chức năng/ThS. Giảng Viên Nhật/B1 – LT1 (5 tiết) Cảm giác');
+assert.equal(stageFile(named, 'outline'), 'Trần Thanh Hoàng. Hồng Bàng. K25-KP2/Học kì IV/Giải phẫu chức năng/ThS. Giảng Viên Nhật/B1 – LT1 (5 tiết) Cảm giác.md');
+assert.equal(stageFile(named, 'normalize'), `${named}/2. Chuẩn hoá.md`);
+assert.equal(midLessonFolder(session, 'B1 – LT1 (5 tiết): Cảm giác'), named.replace('.soan-bai/', ''));
+assert.equal(plainLinks('- [[a/b/2. Chuẩn hoá#I. Mục|Mục lớn]] và [[x/y#z]]'), '- Mục lớn và z');
 assert.equal(oldLessonFolder(session, 0, 'B1 – LT1 (5 tiết): Cảm giác'), folder.replace(/Soạn bài$/, 'B1 – LT1 (5 tiết) Cảm giác'));
 assert.equal(stageDocName(lessonDocTitle(session, 'B1 – LT1 (5 tiết): Cảm giác'), 'outline'), 'Học kì IV - Giải phẫu chức năng - ThS. Giảng Viên Nhật - B1 – LT1 (5 tiết) Cảm giác - 3. Dàn ý');
 assert.deepEqual(STAGES.map(stage => stageFile(folder, stage.id).split('/').pop()), ['1. Nội dung.md', '2. Chuẩn hoá.md', '3. Dàn ý.md', '4. Bộ câu hỏi.md']);

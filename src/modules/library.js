@@ -790,14 +790,14 @@ export function mountLibrary(root, account) {
     const semester = libraryData.find(item => courseById(item, courseId));
     button.disabled = true;
     try {
-      const { openLessonInObsidian, openSessionInObsidian } = await import('./obsidian-dialog.js');
+      const { openLessonInObsidian } = await import('./obsidian-dialog.js');
       const session = { semester, course: courseById(semester, courseId), lecturerName: lecturer, label, date, title };
-      // Icon Obsidian nằm trên hàng của từng bài: mở file Soạn bài của đúng bài đó (chưa soạn thì mở ghi chú buổi).
+      // Icon Obsidian nằm trên hàng của từng bài: mở file Dàn ý của đúng bài đó (0.6.64: không còn ghi chú buổi).
       const build = button.closest('.session-resource-strip')?.querySelector('[data-lesson-build]')?.dataset;
       if (build) {
         const heading = lessonHeading({ courseName: session.course?.name, lecturerName: lecturer, number: Number(build.number) || 0, tag: build.tag, tagNumber: Number(build.tagNumber) || 0, start: build.start, end: build.end, periods: Number(build.periods) || 0, title: build.lessonTitle });
         await openLessonInObsidian(session, Number(build.lessonIndex) || 0, heading.lesson);
-      } else await openSessionInObsidian(session);
+      } else throw new Error('Buổi này chưa có bài soạn.');
     } catch (error) {
       sessionToast(button, error?.message || 'Không mở được Obsidian.');
     } finally { button.disabled = false; }

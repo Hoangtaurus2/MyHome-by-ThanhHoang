@@ -109,6 +109,31 @@ pub fn vault_write(vault: String, file: String, content: String) -> Result<bool,
   fs::write(&target, content).map(|_| true).map_err(|error| error.to_string())
 }
 
+// Xoá thư mục trống (chỉ chứa .DS_Store cũng tính là trống) rồi lần lên thư mục cha, dừng ở thư mục còn file hoặc gốc kho.
+// Không bao giờ xoá file có nội dung: remove_dir chỉ chạy được khi thư mục đã trống. Trả về số thư mục đã xoá.
+#[tauri::command(async)]
+pub fn vault_prune(vault: String, dir: String) -> Result<u32, String> {
+  let root = Path::new(&vault).to_path_buf();
+  let mut current = vault_file(&vault, &dir)?;
+  let mut removed = 0;
+  while current != root && current.starts_with(&root) && current.is_dir() {
+    let names: Vec<_> = fs::read_dir(&current).map_err(|error| error.to_string())?.filter_map(Result::ok).map(|entry| entry.file_name()).collect();
+    if names.iter().any(|name| name != ".DS_Store") {
+      break;
+    }
+    let _ = fs::remove_file(current.join(".DS_Store"));
+    if fs::remove_dir(&current).is_err() {
+      break;
+    }
+    removed += 1;
+    match current.parent() {
+      Some(parent) => current = parent.to_path_buf(),
+      None => break,
+    }
+  }
+  Ok(removed)
+}
+
 // Đổi tên ghi chú trong kho (Soạn bài đổi tên file các bước). Chỉ đổi khi file cũ có và tên mới chưa có; trả về true nếu có đổi.
 #[tauri::command(async)]
 pub fn vault_rename(vault: String, from: String, to: String) -> Result<bool, String> {

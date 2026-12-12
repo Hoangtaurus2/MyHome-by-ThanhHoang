@@ -45,6 +45,7 @@ pub fn run() {
       vault::vault_create,
       vault::vault_write,
       vault::vault_rename,
+      vault::vault_prune,
       vault::vault_open,
       vault::open_link,
       local_drive::open_drive_file,
