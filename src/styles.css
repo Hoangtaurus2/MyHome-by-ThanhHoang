@@ -1462,6 +1462,8 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-mode-list button.is-current { background: #eef1e6; }
 .lesson-mode-list span { color: var(--muted, #666); font-size: 12px; line-height: 1.4; }
 .lesson-md { width: 100%; flex: 1; min-height: 50vh; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line, #ddd); overflow: auto; box-sizing: border-box; }
+.lesson-md-edit { font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; resize: none; background: var(--white); }
+.lesson-edit-status { color: var(--muted); font-size: 12px; }
 /* Xem md đã vẽ (0.6.61): tiêu đề, danh sách lồng, bảng, công thức KaTeX. */
 .md-view { font-size: 14px; line-height: 1.6; color: var(--ink, #222); }
 /* Cấp càng cao càng to, càng đậm (anh duyệt 0.6.62); cả khung một font Inter, không dùng Playfair nét mỏng của tiêu đề web. */

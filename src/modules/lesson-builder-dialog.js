@@ -59,7 +59,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   // Mã của bài giữ theo thư mục cũ: Docs đã tạo, thời gian soạn, câu hỏi đang làm vẫn nhận ra sau khi chuyển thư mục.
   const key = oldLessonFolder(session, lessonIndex, heading.lesson);
   const lessonName = heading.lesson || deck.label;
-  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(key), times: readTimes(key), stepStartedAt: 0, docsUrl, qa: readQa(key), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, drafts: {}, deckCards: null };
+  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(key), times: readTimes(key), stepStartedAt: 0, docsUrl, qa: readQa(key), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, drafts: {}, deckCards: null, editing: '', editSaved: '' };
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor lesson-builder" role="dialog" aria-modal="true" aria-labelledby="lesson-builder-title" data-lesson-builder><section class="drive-editor-panel lesson-builder-panel"></section></div>`);
   const root = document.body.lastElementChild;
   const panel = root.querySelector('section');
@@ -102,7 +102,27 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   document.addEventListener('selectionchange', onSelection);
   document.addEventListener('mousedown', onDown);
   document.addEventListener('mouseup', onUp);
+  let editTimer = 0;
+  const saveEdit = async () => {
+    clearTimeout(editTimer); editTimer = 0;
+    const id = state.editing;
+    if (!id) return;
+    await vaultWrite(state.vault, stageFile(folder, id), state.md[id]);
+    stageDirty.add(id);
+    state.editSaved = 'Đã lưu Obsidian';
+    const line = panel.querySelector('[data-lesson-edit-status]'); if (line) line.textContent = state.editSaved;
+  };
+  // Xong (hoặc chuyển bước / đóng): ghi Obsidian lần cuối, cập nhật Google Docs của bước đó.
+  const finishEdit = async () => {
+    const id = state.editing;
+    if (!id) return;
+    try { await saveEdit(); } catch (error) { warn(`Chưa lưu được Obsidian: ${error?.message || error}`); }
+    state.editing = ''; state.editSaved = '';
+    if (stageDirty.delete(id)) await pushDoc(id);
+    draw();
+  };
   const close = async () => {
+    if (state.editing) await finishEdit();
     if (state.busy && !(await askConfirm('Đang chạy. Đóng luôn?', { ok: 'Đóng' }))) return;
     // Câu đang lưu dở vẫn chạy tiếp; xong thì cập nhật Google Docs của bước Bộ câu hỏi một lần.
     saveQueue.then(() => (docsDirty ? pushDoc('cards') : null)).catch(() => {});
@@ -138,7 +158,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const notices = id === 'normalize' ? noticeItems(state.md.normalize) : [];
     const noticeBox = notices.length ? `<fieldset class="lesson-notices"><legend>Cần lưu tâm: tick mục anh muốn học thêm</legend>${notices.map((item, index) => `<label><input type="checkbox" data-lesson-notice="${index}"${state.picked.has(item) ? ' checked' : ''}> ${escapeHtml(item)}</label>`).join('')}<button type="button" class="outline-btn" data-lesson-extend${state.picked.size && !state.busy ? '' : ' disabled'}>Bổ sung mục đã chọn</button></fieldset>` : '';
     const empty = { extract: 'Chưa có nội dung. Bấm "Nhập" để chọn file md trong Tải về hoặc "Dán" để dán chữ đã copy, rồi bấm "Soạn bài" để chạy tiếp các bước sau.', normalize: 'Chưa chuẩn hoá. Bấm "Soạn bài".', outline: 'Chưa có dàn ý. Bấm "Soạn bài" (dàn ý đọc bản đã chuẩn hoá).' }[id];
-    return `<div class="lesson-md md-view" data-lesson-md title="Chỉ xem. Sửa trong Obsidian rồi bấm Cập nhật từ Obsidian.">${has(id) ? markdownHtml(state.md[id]) : `<p class="lesson-empty">${escapeHtml(empty)}</p>`}</div>${noticeBox}`;
+    // Dàn ý sửa thẳng trong app (0.6.62): bấm Sửa → khung chữ md, ngừng gõ 1 giây là tự lưu Obsidian; bấm Xong thì cập nhật Docs.
+    if (state.editing === id) return `<textarea class="lesson-md lesson-md-edit" data-lesson-edit="${id}" spellcheck="false" aria-label="Sửa ${escapeHtml(label(id))}">${escapeHtml(state.md[id])}</textarea>`;
+    return `<div class="lesson-md md-view" data-lesson-md title="${id === 'outline' ? 'Bấm Sửa để thêm/sửa dàn ý' : 'Chỉ xem. Sửa trong Obsidian rồi bấm Cập nhật từ Obsidian.'}">${has(id) ? markdownHtml(state.md[id]) : `<p class="lesson-empty">${escapeHtml(empty)}</p>`}</div>${noticeBox}`;
   };
   // Nút Mode: chọn model Claude cho bước đang xem (Chuẩn hoá, Dàn ý, Bộ câu hỏi).
   const modePicker = target => {
@@ -153,11 +175,14 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   };
   const toolbar = () => {
     const stage = STAGES[state.stage];
-    const busy = state.busy ? ' disabled' : '';
+    const busy = state.busy || state.editing ? ' disabled' : ''; // đang sửa Dàn ý thì chưa cho chạy lại / đọc lại (tránh ghi đè chữ đang gõ)
     // Cùng hàng với tiêu đề: tên model (bấm để đổi), icon Cập nhật từ Obsidian, nút Soạn bài.
     // Bước Nội dung: Nhập (chọn file md/txt trong Tải về) hoặc Dán (chữ đang copy).
     const sources = `<button type="button" class="outline-btn" data-lesson-import${busy} title="Chọn file md hoặc txt trong thư mục Tải về làm nội dung">Nhập</button><button type="button" class="outline-btn" data-lesson-paste${busy} title="Dán chữ anh đã copy làm nội dung">Dán</button>`;
-    return `<div class="lesson-toolbar">${stage.id === 'extract' ? sources : modePicker(stage.id)}<button type="button" class="lesson-ring-btn" data-lesson-sync${busy} title="Cập nhật từ Obsidian: đọc lại file đã sửa và cập nhật Google Docs của các bước" aria-label="Cập nhật từ Obsidian">${icon('refresh', 18)}</button><button type="button" class="primary-btn" data-lesson-all${busy} title="Chạy các bước còn thiếu: Chuẩn hoá → Dàn ý (cần có Nội dung trước)">Soạn bài</button></div>`;
+    const edit = stage.id === 'outline' && has('outline') ? (state.editing === 'outline'
+      ? `<span class="lesson-edit-status" data-lesson-edit-status>${escapeHtml(state.editSaved)}</span><button type="button" class="primary-btn" data-lesson-edit-done title="Xong: lưu Obsidian và cập nhật Google Docs">Xong</button>`
+      : `<button type="button" class="outline-btn" data-lesson-edit-start${busy} title="Thêm/sửa dàn ý ngay trong app, tự lưu Obsidian và Google Docs">Sửa</button>`) : '';
+    return `<div class="lesson-toolbar">${edit}${stage.id === 'extract' ? sources : modePicker(stage.id)}<button type="button" class="lesson-ring-btn" data-lesson-sync${busy} title="Cập nhật từ Obsidian: đọc lại file đã sửa và cập nhật Google Docs của các bước" aria-label="Cập nhật từ Obsidian">${icon('refresh', 18)}</button><button type="button" class="primary-btn" data-lesson-all${busy} title="Chạy các bước còn thiếu: Chuẩn hoá → Dàn ý (cần có Nội dung trước)">Soạn bài</button></div>`;
   };
   // Bước Bộ câu hỏi: trái là nguồn, phải là các câu hỏi đang soạn.
   // Dòng nguồn: mờ = đã Lưu xong; zoom nhẹ = đoạn đang tạo hoặc vừa tạo còn câu chưa lưu (ưu tiên hơn mờ); bình thường = chưa tạo tới.
@@ -227,6 +252,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const scroll = { work: panel.querySelector('.lesson-qa-work')?.scrollTop || 0, source: panel.querySelector('.lesson-qa-text')?.scrollTop || 0 };
     // Đang gõ trong một thẻ mà chương sau tạo xong (vẽ lại): giữ con trỏ ở đúng ô, đúng vị trí.
     const typing = document.activeElement?.closest?.('.lesson-qa-card') && document.activeElement.matches('textarea[data-qa-field]') ? document.activeElement : null;
+    const editBox = panel.querySelector('[data-lesson-edit]');
+    const editCaret = editBox ? { start: editBox.selectionStart, end: editBox.selectionEnd, top: editBox.scrollTop, focused: document.activeElement === editBox } : null;
     const caret = typing ? { p: typing.dataset.qaP, i: typing.dataset.qaI, field: typing.dataset.qaField, k: typing.dataset.qaK, start: typing.selectionStart, end: typing.selectionEnd } : null;
     // Ba cụm: "Soạn bài: tên bài" · các bước · nút. Cửa sổ hẹp thì cả cụm xuống hàng, không tách lẻ.
     panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml([heading.course, heading.lecturer, lessonName].filter(Boolean).join(' / '))}"><span class="lesson-headline-kind">Soạn bài:</span> <strong class="lesson-zoom">${escapeHtml(shortName)}</strong></h2>${flow()}<div class="lesson-tools">${stageLinks()}${toolbar()}<button type="button" data-lesson-close aria-label="Đóng">×</button></div></header>
@@ -238,6 +265,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     // Vẽ lại không làm nhảy vị trí đang cuộn của hai bên.
     const work = panel.querySelector('.lesson-qa-work'); if (work) work.scrollTop = scroll.work;
     const source = panel.querySelector('.lesson-qa-text'); if (source) source.scrollTop = scroll.source;
+    const newEdit = panel.querySelector('[data-lesson-edit]');
+    if (newEdit && editCaret) { newEdit.scrollTop = editCaret.top; if (editCaret.focused) { newEdit.focus({ preventScroll: true }); newEdit.setSelectionRange(editCaret.start, editCaret.end); } }
     if (caret) {
       const box = [...panel.querySelectorAll('textarea[data-qa-field]')].find(item => item.dataset.qaP === caret.p && item.dataset.qaI === caret.i && item.dataset.qaField === caret.field && item.dataset.qaK === caret.k);
       if (box) { box.focus({ preventScroll: true }); box.setSelectionRange(caret.start, caret.end); }
@@ -624,7 +653,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (target.matches('[data-lesson-mode-toggle]')) { state.modeOpen = !state.modeOpen; state.modeTarget = target.dataset.lessonModeToggle; draw(); return; }
     if (target.matches('[data-lesson-mode]')) { writeModel(state.modeTarget, target.dataset.lessonMode); state.modeOpen = false; draw(); return; }
     if (target.matches('[data-lesson-close]')) { close(); return; }
+    if (target.matches('[data-lesson-edit-start]')) { state.editing = 'outline'; state.editSaved = ''; draw(); panel.querySelector('[data-lesson-edit]')?.focus(); return; }
+    if (target.matches('[data-lesson-edit-done]')) { finishEdit(); return; }
     if (target.matches('[data-lesson-step]')) {
+      if (state.editing) finishEdit();
       state.stage = Number(target.dataset.lessonStep); state.error = ''; state.modeOpen = false; draw();
       // Mở Bộ câu hỏi: đọc lại bộ thẻ (anh có thể vừa xoá/sửa thẻ ở Anki) để số và dòng mờ đúng.
       if (STAGES[state.stage].id === 'cards') loadDeckCards().then(() => { if (STAGES[state.stage].id === 'cards') draw(); });
@@ -736,7 +768,16 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     selection.removeAllRanges(); selection.addRange(caret);
     noteEdit(box);
   });
-  panel.addEventListener('input', event => { if (event.target.matches?.('[data-qa-lines]')) { noteEdit(event.target); return; } if (event.target.matches('[data-qa-prompt-text]')) { state.prompt = event.target.value; return; } if (event.target.matches('[data-qa-field]')) { editField(event.target); if (event.target.matches('textarea')) fit(event.target); } });
+  panel.addEventListener('input', event => {
+    if (event.target.matches?.('[data-lesson-edit]')) {
+      state.md[event.target.dataset.lessonEdit] = event.target.value;
+      state.editSaved = 'Đang sửa…';
+      const line = panel.querySelector('[data-lesson-edit-status]'); if (line) line.textContent = state.editSaved;
+      clearTimeout(editTimer);
+      editTimer = setTimeout(() => saveEdit().catch(error => { state.editSaved = `Chưa lưu được: ${error?.message || error}`; const box = panel.querySelector('[data-lesson-edit-status]'); if (box) box.textContent = state.editSaved; }), 1000);
+      return;
+    }
+    if (event.target.matches?.('[data-qa-lines]')) { noteEdit(event.target); return; } if (event.target.matches('[data-qa-prompt-text]')) { state.prompt = event.target.value; return; } if (event.target.matches('[data-qa-field]')) { editField(event.target); if (event.target.matches('textarea')) fit(event.target); } });
   panel.addEventListener('change', event => {
     if (event.target.matches('[data-qa-field]')) {
       editField(event.target);

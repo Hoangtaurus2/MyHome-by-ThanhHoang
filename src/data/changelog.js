@@ -15,6 +15,9 @@ export const CHANGELOG = [
         'Dàn ý mới: mục trong chủ đề chỉ ghi chữ (Định nghĩa, Phân loại…), gạch đầu dòng tối đa 2 tầng; skill đã sửa và app tự chỉnh nếu Claude viết sai.',
         'Obsidian: bài soạn lưu ngay dưới thư mục tài liệu/giảng viên, vd …/Chẩn đoán hình ảnh/Tài liệu chuẩn đoán hình ảnh 2026/B1 1. Đại cương (không qua Docs/Buổi N). Bài cũ tự chuyển sang khi mở lại Soạn bài, link trong file sửa theo.',
         'Google Docs: tên file có đủ đường đi, vd "Học kì V - Chẩn đoán hình ảnh - Tài liệu chuẩn đoán hình ảnh 2026 - B1 1. Đại cương - 3. Dàn ý". Docs cũ tự đổi tên khi mở lại Soạn bài, không tạo bản trùng.'
+      ],
+      added: [
+        'Soạn bài, bước Dàn ý: nút "Sửa" để thêm/sửa dàn ý ngay trong app. Ngừng gõ 1 giây là tự lưu vào Obsidian; bấm "Xong" (hoặc chuyển bước, đóng hộp) thì cập nhật luôn Google Docs.'
       ]
     }
   },
