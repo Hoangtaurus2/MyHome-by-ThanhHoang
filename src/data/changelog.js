@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.64',
     date: '2026-12-12',
     title: 'Obsidian và Docs chỉ còn Dàn ý',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Obsidian chỉ để đọc Dàn ý: mỗi bài là một file mang tên bài ngay trong thư mục tài liệu, vd …/Tài liệu chuẩn đoán hình ảnh 2026/B1 1. Đại cương.md. Nội dung, Chuẩn hoá, Bộ câu hỏi nằm trong thư mục ẩn .soan-bai (Soạn bài vẫn dùng đủ 4 bước).',
