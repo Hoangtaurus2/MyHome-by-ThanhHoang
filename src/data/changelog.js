@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.67',
     date: '2026-12-12',
     title: 'Sách dịch: phím tắt',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Sách dịch – phím Esc: đang đọc thì về trang đầu chương; bấm tiếp thì lùi ra danh sách chương, rồi kệ sách, tủ sách, cuối cùng đóng.',
