@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.63',
     date: '2026-12-12',
     title: 'Tên bản theo ngày.tháng.năm',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Tài khoản – Thông tin: tên bản đổi sang dạng ngày.tháng.năm.lượt phát hành trong ngày (ví dụ 12.12.26.v03). Mỗi lần phát hành, GitHub cũng gắn nhãn đúng tên này để dễ tìm lại bản cũ.'
