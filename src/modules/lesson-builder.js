@@ -285,6 +285,17 @@ export function fixOutlineLinks(outline, normalized, target) {
   return { text, kept, fixed, dropped, plain };
 }
 
+// Dàn ý gọn (0.6.62, anh chốt): mục trong chủ đề chỉ ghi chữ ("### Định nghĩa", không "### A. Định nghĩa");
+// gạch đầu dòng tối đa 2 tầng: ý con sâu hơn kéo về tầng 2 (thụt 4 dấu cách). Claude có quên thì app tự sửa.
+export function tidyOutline(text) {
+  return String(text || '').split('\n').map(line => {
+    const heading = line.match(/^(#{3,6})\s+(?:[A-Za-zĐđ]|\d+(?:\.\d+)*)[.)]\s+(.*)$/);
+    if (heading) return `${heading[1]} ${heading[2]}`;
+    const bullet = line.match(/^([ \t]+)([-*+]\s+.*)$/);
+    return bullet ? `    ${bullet[2]}` : line;
+  }).join('\n');
+}
+
 export const CARDS_SKILL = '_Skill/soan-the-anki/SKILL.md';
 // Quy tắc soạn thẻ dự phòng khi kho chưa có skill soan-the-anki (bình thường app đọc skill trong kho, anh sửa ở Obsidian).
 const CARDS_RULES = `Thứ tự: đi từ lý thuyết cơ bản rồi tăng dần.

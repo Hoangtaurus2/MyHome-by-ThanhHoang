@@ -10,7 +10,9 @@ export const CHANGELOG = [
     changes: {
       improved: [
         'Khung xem Nội dung, Chuẩn hoá, Dàn ý: cấp càng cao chữ càng to và đậm. Tên bài 20px đậm có gạch dưới, mục I, II 17px đậm màu nâu đất, mục A, B / 1, 2 15px nửa đậm, mục a, b 14px xám đậm; cả khung dùng font Inter.',
-        'Dòng Học phần, Giảng viên, Thời gian soạn ở đầu bài hiện chữ nhỏ màu xám, không thành gạch đầu dòng.'
+        'Dòng Học phần, Giảng viên, Thời gian soạn ở đầu bài hiện chữ nhỏ màu xám, không thành gạch đầu dòng.',
+        'Khung xem bỏ chữ/số đầu mục con (A. Định nghĩa → Định nghĩa, 1. Khái niệm → Khái niệm); mục lớn I, II giữ nguyên. File Obsidian không đổi.',
+        'Dàn ý mới: mục trong chủ đề chỉ ghi chữ (Định nghĩa, Phân loại…), gạch đầu dòng tối đa 2 tầng; skill đã sửa và app tự chỉnh nếu Claude viết sai.'
       ]
     }
   },

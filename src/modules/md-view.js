@@ -72,7 +72,14 @@ export function markdownHtml(markdown) {
       continue;
     }
     const heading = line.match(/^(#{1,6})\s+(.*)$/);
-    if (heading) { closeTo(0); out.push(`<h${heading[1].length}>${inlineHtml(heading[2])}</h${heading[1].length}>`); continue; }
+    if (heading) {
+      closeTo(0);
+      const level = heading[1].length;
+      // Mục trong chủ đề (### trở xuống) chỉ hiện chữ: "A. Định nghĩa", "1. Khái niệm", "1.1. Nguyên lý" → bỏ số/chữ đầu (file giữ nguyên).
+      const title = level >= 3 ? heading[2].replace(/^(?:[A-Za-zĐđ]|\d+(?:\.\d+)*)[.)]\s+/, '') : heading[2];
+      out.push(`<h${level}>${inlineHtml(title)}</h${level}>`);
+      continue;
+    }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { closeTo(0); out.push('<hr>'); continue; }
     if (/^\s*\|/.test(line)) {
       closeTo(0);

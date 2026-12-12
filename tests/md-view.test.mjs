@@ -41,3 +41,15 @@ assert.match(html, /md-block[\s\S]*katex-display/);
 // Dòng thông tin đầu bài: chữ nhỏ xám, không thành gạch đầu dòng.
 assert.equal(markdownHtml('- Giảng viên: TS. A\nHọc phần: B'), '<p class="md-meta">Giảng viên: TS. A</p>\n<p class="md-meta">Học phần: B</p>');
 console.log('md-view ok');
+
+// Mục con chỉ hiện chữ; mục lớn I, II giữ số.
+const heads = markdownHtml('## I. Tia X\n### A. Định nghĩa\n### 1.1. Nguyên lý\n#### a. Cực âm');
+assert.match(heads, /<h2>I\. Tia X<\/h2>/);
+assert.match(heads, /<h3>Định nghĩa<\/h3>/);
+assert.match(heads, /<h3>Nguyên lý<\/h3>/);
+assert.match(heads, /<h4>Cực âm<\/h4>/);
+
+// Dàn ý do Claude viết: bỏ A, B, C ở mục; gạch đầu dòng tối đa 2 tầng.
+const { tidyOutline } = await import('../src/modules/lesson-builder.js');
+assert.equal(tidyOutline('## I. Tia X\n### B. Phân loại\n- Nhóm\n  - Loại 1\n        - Chi tiết'), '## I. Tia X\n### Phân loại\n- Nhóm\n    - Loại 1\n    - Chi tiết');
+console.log('tidyOutline ok');
