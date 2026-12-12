@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.65',
+    date: '2026-12-12',
+    title: 'Ô trắc nghiệm không phóng tràn khung',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Phòng học, Phòng tập (học và Đấu trường): rê chuột lên ô lựa chọn trắc nghiệm, khung ô đứng yên, chỉ chữ phóng nhẹ tại chỗ, không còn tràn ra ngoài lề thẻ.',
+        'Sửa thẻ và Soạn bài – Bộ câu hỏi: hàng nhập lựa chọn không phóng cả hàng khi rê chuột nữa.'
+      ]
+    }
+  },
+  {
     version: '0.6.64',
     date: '2026-12-12',
     title: 'Obsidian và Docs chỉ còn Dàn ý',

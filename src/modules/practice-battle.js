@@ -21,7 +21,7 @@ function questionHtml(item, { marks = {}, clickable = false } = {}) {
   const bilingual = parts.every(Boolean);
   const choices = item.choices.map((choice, at) => {
     const state = at === marks.right ? ' is-right' : at === marks.wrong ? ' is-wrong' : at === marks.picked ? ' is-picked' : '';
-    const text = bilingual ? `<span class="practice-choice-vi">${escapeHtml(parts[at].vi)}</span><span class="practice-choice-en">(${escapeHtml(parts[at].en)})</span>` : escapeHtml(choice);
+    const text = bilingual ? `<span class="practice-choice-vi">${escapeHtml(parts[at].vi)}</span><span class="practice-choice-en">(${escapeHtml(parts[at].en)})</span>` : `<span>${escapeHtml(choice)}</span>`;
     return `<button type="button" class="practice-choice${state}" data-battle-choice="${at}"${clickable ? '' : ' disabled'}><b>${CHOICE_LETTERS[at]}</b>${text}</button>`;
   }).join('');
   const body = `${item.title ? `<p class="practice-quiz-title">${escapeHtml(item.title)}</p>` : ''}<p class="practice-quiz-question">${lines(item.question)}</p><div class="practice-choices${bilingual ? ' is-bilingual' : ''}">${choices}</div>`;

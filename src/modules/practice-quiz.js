@@ -126,7 +126,7 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null, { clock = 
         const locked = run.answered !== null || tried;
         const text = bilingual
           ? `<span class="practice-choice-vi">${escapeHtml(parts[at].vi)}</span><span class="practice-choice-en">(${escapeHtml(parts[at].en)})</span>`
-          : escapeHtml(card.choices[index]);
+          : `<span>${escapeHtml(card.choices[index])}</span>`;
         return `<button type="button" class="practice-choice${state}" data-quiz-choice="${index}"${locked ? ' disabled' : ''}><b>${CHOICE_LETTERS[at]}</b>${text}</button>`;
       }).join('');
       // Không hiện giải thích khi chọn sai (anh dặn 2026-12-06): màn hình không bị nhảy.

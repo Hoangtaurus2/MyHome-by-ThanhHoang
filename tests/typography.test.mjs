@@ -51,3 +51,13 @@ console.log('PASS typography scale');
   assert.match(styles, /\.study-deck-row:hover \.study-deck-name \{ transform: scale\(1\.08\); \}/);
   console.log('PASS cards stay still, content zooms');
 }
+
+// Ô lựa chọn trắc nghiệm rộng cả thẻ: khung đứng yên, chỉ chữ phóng (anh báo 2026-12-12, 0.6.65).
+{
+  const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  assert.match(styles, /\.study-choice:hover, \.practice-choice:hover, \.anki-choice-row:hover, [^{]*\{ transform: none; \}/);
+  assert.match(styles, /\.study-choice:not\(:disabled\):hover > span,[^{]*\{ transform: scale\(1\.08\); \}/);
+  const quiz = readFileSync(new URL('../src/modules/practice-quiz.js', import.meta.url), 'utf8');
+  assert.match(quiz, /`<span>\$\{escapeHtml\(card\.choices\[index\]\)\}<\/span>`/);
+  console.log('PASS choice frames stay still, text zooms');
+}
