@@ -43,6 +43,8 @@ export function openTranslatedBooks() {
   root.querySelector('[data-books-crumbs]').addEventListener('click', event => {
     const button = event.target.closest('[data-crumb]');
     if (!button) return;
+    // Bấm tên chương trên đường dẫn: về trang đầu của chương.
+    if (button.dataset.crumb === 'chapter') return goToPage(0);
     closeReader();
     if (button.dataset.crumb === 'root') Object.assign(view, { shelfId: null, bookId: null });
     if (button.dataset.crumb === 'shelf') view.bookId = null;
@@ -110,7 +112,7 @@ function crumbs() {
     part('Sách dịch', 'root', !shelf),
     shelf && part(shelf.name, 'shelf', !book),
     book && part(book.title, 'book', !chapter),
-    chapter && `<span>${escapeHtml(chapter.title)}</span>`
+    chapter && `<button type="button" data-crumb="chapter" title="Về trang đầu">${escapeHtml(chapter.title)}</button>`
   ].filter(Boolean).join(icon('chevron', 14));
 }
 
@@ -376,6 +378,9 @@ const FRAME_STYLE = `
 html.bk-flip body { display: flex; flex-direction: column; align-items: center; gap: 22px; }
 html.bk-flip.bk-spread body { flex-direction: row; justify-content: center; align-items: flex-start; }
 html.bk-flip .bk-show { width: 100%; }
+html.bk-flip.bk-spread .bk-show { aspect-ratio: 1 / 1.4142; overflow: hidden; }
+html.bk-flip.bk-spread .bk-inner { display: flex; flex-direction: column; transform-origin: top center; }
+html.bk-flip.bk-spread .bk-inner > .page-footer { margin-top: auto; }
 html.bk-flip .pdf-page, html.bk-flip body > .bk-page { display: none !important; }
 html.bk-flip .pdf-page.bk-show, html.bk-flip body > .bk-page.bk-show { display: block !important; margin: 0 !important; }
 html.bk-flip.bk-spread { overflow: hidden; }
@@ -402,6 +407,13 @@ function prepareFrame(frame, reader) {
     pages = [...doc.body.children].filter(element => !['SCRIPT', 'STYLE'].includes(element.tagName));
     pages.forEach(page => page.classList.add('bk-page'));
   }
+  // Bọc nội dung mỗi trang để Lật trang thu nhỏ phần chữ dài vào khung trang khổ A4 (trang nào cũng bằng nhau).
+  pages.forEach(page => {
+    const inner = doc.createElement('div');
+    inner.className = 'bk-inner';
+    inner.append(...page.childNodes);
+    page.append(inner);
+  });
   Object.assign(reader, { doc, frame, pages });
   // Mục lục: bấm "1-1 Hộp sọ…" thì tới thẻ đó (mặt hình có chân trang ghi mã 1-1).
   const cardPage = new Map();
@@ -449,11 +461,26 @@ function goToPage(index) {
   else page.scrollIntoView();
 }
 
+// Khổ trang A4 (màn hình rộng): nội dung dài hơn khung thì thu nhỏ (giữ nguyên cách xuống dòng), chân trang nằm sát đáy.
+function fitPageContent(page) {
+  const inner = page.querySelector(':scope > .bk-inner');
+  if (!inner) return;
+  inner.style.transform = ''; inner.style.minHeight = '';
+  const style = page.ownerDocument.defaultView.getComputedStyle(page);
+  const room = page.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  const scale = Math.min(1, room / Math.max(inner.offsetHeight, 1));
+  inner.style.minHeight = `${room / scale}px`;
+  if (scale < 0.999) inner.style.transform = `scale(${scale})`;
+}
+
 function fitPages(reader, wide) {
   const html = reader.doc.documentElement;
   html.style.zoom = '';
   const shown = reader.pages.filter(page => page.classList.contains('bk-show'));
   if (!shown.length) return;
+  reader.doc.querySelectorAll('.bk-inner[style]').forEach(inner => { inner.style.transform = ''; inner.style.minHeight = ''; });
+  // Màn hình rộng: khổ A4 như PDF. Điện thoại: giữ trang dài tự nhiên cho chữ đủ to, cuộn trong lượt.
+  if (wide) shown.forEach(fitPageContent);
   const rects = shown.map(page => page.getBoundingClientRect());
   const style = reader.doc.defaultView.getComputedStyle(reader.doc.body);
   const padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 8;
@@ -524,6 +551,7 @@ function setReaderMode(mode) {
     html.classList.remove('bk-flip', 'bk-spread');
     html.style.zoom = '';
     reader.pages.forEach(page => page.classList.remove('bk-show'));
+    reader.doc.querySelectorAll('.bk-inner').forEach(inner => { inner.style.transform = ''; inner.style.minHeight = ''; });
     reader.doc.querySelectorAll('.bk-open').forEach(band => band.classList.remove('bk-open'));
     if (wasFlip && current) current.scrollIntoView();
     const counter = view.root.querySelector('[data-page-count]');

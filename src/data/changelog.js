@@ -10,9 +10,10 @@ export const CHANGELOG = [
     changes: {
       added: [
         'Thư viện có thêm ô "Sách dịch" cạnh "Tài liệu": Kệ sách (vd Giải phẫu, Sinh lý) → Sách → Chương. Mỗi chương là một file sách dịch HTML, giữ nguyên chất lượng hình.',
-        'Hai chế độ đọc: Cuộn dọc (mặc định) và Lật trang. Lật trang mỗi lượt hiện 2 trang: mặt hình và mặt chú thích, máy tính xếp cạnh nhau và tự thu nhỏ cho thấy trọn cả 2 trang, điện thoại xếp trên dưới; lật bằng nút mũi tên, phím ← →, hoặc vuốt trên điện thoại.',
+        'Hai chế độ đọc: Cuộn dọc (mặc định) và Lật trang. Lật trang mỗi lượt hiện 2 trang: mặt hình và mặt chú thích, máy tính xếp cạnh nhau, trang nào cũng cùng khổ A4 như PDF (trang nhiều chữ thì chữ nhỏ lại cho vừa khung) và thu cho thấy trọn cả 2 trang, điện thoại xếp trên dưới; lật bằng nút mũi tên, phím ← →, hoặc vuốt trên điện thoại.',
         'Lật trang che tên các chú thích bằng băng màu: rê chuột (máy tính) hoặc chạm (điện thoại) để hiện, vừa đọc vừa học.',
         'Quyền đọc: Khách đọc chương 1, User đọc 2 chương đầu, Member đọc cả cuốn. Chương bị khoá hiện ổ khoá, Firebase chặn thật cả file.',
+        'Bấm tên chương trên đường dẫn (vd Đầu và Cổ) là về trang đầu của chương.',
         'Trang Mục lục của chương: bấm vào tên thẻ (vd 1-1 Hộp sọ: Nhìn từ trước) là tới ngay thẻ đó, ở cả Cuộn dọc và Lật trang.',
         'Admin thêm/đổi tên/xoá kệ, sách, chương; thêm nhiều file chương một lúc, thay file, đổi thứ tự chương ngay trong trang Sách dịch.'
       ]
