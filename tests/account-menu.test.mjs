@@ -45,8 +45,8 @@ assert.equal(presenceLine({ online: 3, total: 120, visits: 1450 }), 'Online 3\nL
 // Thông tin: bản mới nhất mở sẵn, các bản cũ trong "Xem tất cả"
 const many = [1, 2, 3].map(n => ({ version: `0.0.${4 - n}`, date: '2026-10-20', title: `Bản ${n}`, status: 'released', changes: { added: ['x'] } }));
 // Tên bản: yy.dd.mm.vxx, xx = lượt phát hành trong ngày.
-assert.equal(buildLabel([{ date: '2026-11-22' }, { date: '2026-11-22' }, { date: '2026-11-21' }]), '26.22.11.v02');
-assert.equal(buildLabel([{ date: '2026-11-23' }, { date: '2026-11-22' }]), '26.23.11.v01');
+assert.equal(buildLabel([{ date: '2026-11-22' }, { date: '2026-11-22' }, { date: '2026-11-21' }]), '22.11.26.v02');
+assert.equal(buildLabel([{ date: '2026-11-23' }, { date: '2026-11-22' }]), '23.11.26.v01');
 assert.equal(buildLabel([]), '');
 const info = renderLatestInfo(many);
 assert.match(info.split('version-more')[0], /class="version-item" data-latest open/);

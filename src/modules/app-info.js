@@ -12,13 +12,14 @@ export const STATUS_LABELS = { local: 'Đang thử', dev: 'Bản Dev', released:
 
 export const formatVersionDate = iso => { const [y, m, d] = String(iso || '').split('-'); return d ? `${d}.${m}.${y}` : ''; };
 
-// Tên bản ở mục Thông tin: yy.dd.mm.vxx, xx = lượt phát hành trong ngày (số bản cùng ngày trong nhật ký). Ví dụ 26.22.11.v02.
+// Tên bản ở mục Thông tin (cũng là nhãn GitHub mỗi lần phát hành): dd.mm.yy.vxx, xx = lượt phát hành trong ngày (số bản cùng ngày trong nhật ký).
+// Ví dụ 22.11.26.v02. Đổi từ yy.dd.mm sang ngày.tháng.năm ở 0.6.63 (anh chốt 2026-12-12).
 export function buildLabel(entries = []) {
   const date = entries[0]?.date;
   const [y, m, d] = String(date || '').split('-');
   if (!d) return '';
   const count = entries.filter(entry => entry.date === date).length;
-  return `${y.slice(2)}.${d}.${m}.v${String(count).padStart(2, '0')}`;
+  return `${d}.${m}.${y.slice(2)}.v${String(count).padStart(2, '0')}`;
 }
 
 function versionItem(entry, index, open = false) {

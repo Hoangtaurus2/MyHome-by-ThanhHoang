@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.63',
+    date: '2026-12-12',
+    title: 'Tên bản theo ngày.tháng.năm',
+    status: 'local',
+    changes: {
+      improved: [
+        'Tài khoản – Thông tin: tên bản đổi sang dạng ngày.tháng.năm.lượt phát hành trong ngày (ví dụ 12.12.26.v03). Mỗi lần phát hành, GitHub cũng gắn nhãn đúng tên này để dễ tìm lại bản cũ.'
+      ]
+    }
+  },
+  {
     version: '0.6.62',
     date: '2026-12-12',
     title: 'Soạn bài: tiêu đề rõ ràng, sửa Dàn ý trong app, chỗ lưu mới',
