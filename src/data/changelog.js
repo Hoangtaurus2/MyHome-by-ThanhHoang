@@ -5,8 +5,8 @@ export const CHANGELOG = [
   {
     version: '0.6.62',
     date: '2026-12-12',
-    title: 'Soạn bài: tiêu đề theo cấp rõ ràng',
-    status: 'local',
+    title: 'Soạn bài: tiêu đề rõ ràng, sửa Dàn ý trong app, chỗ lưu mới',
+    status: 'production',
     changes: {
       improved: [
         'Khung xem Nội dung, Chuẩn hoá, Dàn ý: cấp càng cao chữ càng to và đậm. Tên bài 20px đậm có gạch dưới, mục I, II 17px đậm màu nâu đất, mục A, B / 1, 2 15px nửa đậm, mục a, b 14px xám đậm; cả khung dùng font Inter.',
