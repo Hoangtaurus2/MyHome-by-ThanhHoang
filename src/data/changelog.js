@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.61',
     date: '2026-12-12',
     title: 'Soạn bài: hiện công thức và định dạng md đầy đủ',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Soạn bài: công thức viết dạng $…$ hoặc $$…$$ (vd $3 \\times 10^{16}$ Hz) hiện thành công thức đẹp thay vì chữ thô. Bên nguồn của Bộ câu hỏi còn hiện chữ đậm; sửa chữ quanh công thức vẫn ghi đúng vào file Obsidian.',
