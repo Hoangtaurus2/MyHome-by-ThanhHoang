@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.68',
     date: '2026-12-12',
     title: 'Phòng học: sửa cây Bộ thẻ và công thức',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Bộ thẻ – dải màu Quan trọng chỉ ôm tên bài và ngôi sao, đậm ở giữa, nhạt dần về cả hai bên.'
