@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.65',
     date: '2026-12-12',
     title: 'Rê chuột: khung phóng 2%, chữ phóng 6%',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Toàn web: rê chuột lên nút, tab, thẻ, ô chọn thì khung chỉ phóng nhẹ 2%, chữ và icon bên trong phóng 6%, không còn cả khung to vọt ra. Hàng tiêu chí Điểm rèn luyện và hàng bộ thẻ Phòng học: hàng đứng yên, chữ phóng 6%. Icon lửa, quà, sao, bánh răng… cũng phóng 6% cho đồng bộ.'
