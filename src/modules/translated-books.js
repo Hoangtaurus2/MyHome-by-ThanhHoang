@@ -84,9 +84,19 @@ function goBack() {
   draw();
 }
 
+// Esc: đang đọc mà chưa ở trang đầu thì về trang đầu chương; ở trang đầu rồi thì lùi ra từng tầng (sách → kệ → tủ → đóng).
+function escapeBack() {
+  const reader = view?.reader;
+  if (reader?.doc) {
+    const atStart = reader.mode === 'flip' ? reader.page === 0 : reader.frame.contentWindow.scrollY < 40;
+    if (!atStart) return goToPage(0);
+  }
+  goBack();
+}
+
 function onKey(event) {
   if (!view || document.querySelector('[data-ask-confirm], [data-books-ask]')) return;
-  if (event.key === 'Escape') { event.preventDefault(); goBack(); return; }
+  if (event.key === 'Escape') { event.preventDefault(); escapeBack(); return; }
   if (view.reader?.mode === 'flip') flipKey(event);
 }
 
@@ -431,7 +441,7 @@ function prepareFrame(frame, reader) {
     const band = event.target.closest?.('ol.legend-list li > span:last-child');
     if (band && reader.mode === 'flip' && !band.classList.contains('leg-num')) band.classList.toggle('bk-open');
   });
-  doc.addEventListener('keydown', event => { if (event.key === 'Escape') goBack(); else if (reader.mode === 'flip') flipKey(event); });
+  doc.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); escapeBack(); } else if (reader.mode === 'flip') flipKey(event); });
   let touch = null;
   doc.addEventListener('touchstart', event => { touch = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null; }, { passive: true });
   doc.addEventListener('touchend', event => {
@@ -517,11 +527,29 @@ function turnPage(step) {
   if (next < 0 || next >= reader.pages.length) return;
   reader.page = next;
   showPages();
+  // Lật sang lượt mới thì che lại hết để học tiếp.
+  reader.doc.querySelectorAll('.bk-open').forEach(band => band.classList.remove('bk-open'));
 }
+
+// Băng che trên lượt đang xem, theo thứ tự 1, 2, 3…
+const shownBands = reader => reader.pages.filter(page => page.classList.contains('bk-show'))
+  .flatMap(page => [...page.querySelectorAll('ol.legend-list li > span:last-child:not(.leg-num)')]);
 
 function flipKey(event) {
   if (['ArrowRight', 'PageDown'].includes(event.key)) { event.preventDefault(); turnPage(1); }
   if (['ArrowLeft', 'PageUp'].includes(event.key)) { event.preventDefault(); turnPage(-1); }
+  const bands = view?.reader?.doc ? shownBands(view.reader) : [];
+  // ↑: mở hết băng che, bấm lần nữa che lại hết.
+  if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    const openAll = bands.some(band => !band.classList.contains('bk-open'));
+    bands.forEach(band => band.classList.toggle('bk-open', openAll));
+  }
+  // ↓: mở lần lượt từng băng 1 → 2 → 3…
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    bands.find(band => !band.classList.contains('bk-open'))?.classList.add('bk-open');
+  }
 }
 
 function setReaderMode(mode) {

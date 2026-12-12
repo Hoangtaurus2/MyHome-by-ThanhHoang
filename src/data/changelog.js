@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.67',
+    date: '2026-12-12',
+    title: 'Sách dịch: phím tắt',
+    status: 'local',
+    changes: {
+      added: [
+        'Sách dịch – phím Esc: đang đọc thì về trang đầu chương; bấm tiếp thì lùi ra danh sách chương, rồi kệ sách, tủ sách, cuối cùng đóng.',
+        'Sách dịch – Lật trang: phím ↑ mở hết băng che chú thích, bấm lần nữa che lại hết; phím ↓ mở lần lượt từng chú thích 1 → 2 → 3… Lật sang trang mới thì băng che tự che lại để học tiếp.'
+      ]
+    }
+  },
+  {
     version: '0.6.66',
     date: '2026-12-12',
     title: 'Sách dịch trong Thư viện',
