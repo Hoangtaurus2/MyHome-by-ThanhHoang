@@ -26,7 +26,7 @@ export function openTranslatedBooks() {
   if (view) return;
   document.body.insertAdjacentHTML('beforeend', `<div class="books-view" data-books role="dialog" aria-modal="true" aria-label="Sách dịch">
     <header class="books-bar">
-      <button type="button" class="icon-btn books-back" data-books-back aria-label="Quay lại">${icon('chevron', 18)}</button>
+      <button type="button" class="icon-btn books-back" data-books-back aria-label="Quay lại">${icon('chevronLeft', 18)}</button>
       <nav class="library-breadcrumb books-crumbs" data-books-crumbs aria-label="Đường dẫn sách dịch"></nav>
       <div class="books-tools" data-books-tools></div>
       <button type="button" class="icon-btn" data-books-close aria-label="Đóng">${icon('times', 18)}</button>
@@ -130,7 +130,7 @@ function draw() {
 
 const adminButton = (action, label, iconName = 'plus') => `<button type="button" class="outline-btn books-add" data-act="${action}">${icon(iconName, 16)}${label}</button>`;
 const rowTools = (kind, id, { move = false } = {}) => isAdmin() ? `<span class="books-row-tools">
-    ${move ? `<button type="button" class="icon-btn" data-act="up-${kind}" data-id="${id}" aria-label="Lên trên" title="Lên trên">${icon('chevron', 15)}</button><button type="button" class="icon-btn" data-act="down-${kind}" data-id="${id}" aria-label="Xuống dưới" title="Xuống dưới">${icon('chevron', 15)}</button>` : ''}
+    ${move ? `<button type="button" class="icon-btn" data-act="up-${kind}" data-id="${id}" aria-label="Lên trên" title="Lên trên">${icon('chevronUp', 15)}</button><button type="button" class="icon-btn" data-act="down-${kind}" data-id="${id}" aria-label="Xuống dưới" title="Xuống dưới">${icon('chevronDown', 15)}</button>` : ''}
     ${kind === 'chapter' ? `<button type="button" class="icon-btn" data-act="replace-chapter" data-id="${id}" aria-label="Thay file" title="Thay file HTML">${icon('refresh', 15)}</button>` : ''}
     <button type="button" class="icon-btn" data-act="rename-${kind}" data-id="${id}" aria-label="Đổi tên" title="Đổi tên">${icon('pencil', 15)}</button>
     <button type="button" class="icon-btn" data-act="delete-${kind}" data-id="${id}" aria-label="Xoá" title="Xoá">${icon('trash', 15)}</button>
@@ -354,7 +354,7 @@ async function openChapter(chapterId, event) {
   view.root.querySelector('[data-books-tools]').innerHTML = `<span class="books-page-count" data-page-count></span>${modeSwitch(mode)}`;
   const body = view.root.querySelector('[data-books-body]');
   body.innerHTML = `<div class="books-reader is-${mode}"><p class="books-empty" data-reader-status>Đang tải chương ${escapeHtml(chapter.title)}${chapter.size ? ` (${formatBookSize(chapter.size)})` : ''}…</p>
-    <button type="button" class="icon-btn books-flip-btn is-prev" data-flip="-1" aria-label="Trang trước">${icon('chevron', 22)}</button>
+    <button type="button" class="icon-btn books-flip-btn is-prev" data-flip="-1" aria-label="Trang trước">${icon('chevronLeft', 22)}</button>
     <iframe class="books-frame" title="${escapeHtml(chapter.title)}" hidden></iframe>
     <button type="button" class="icon-btn books-flip-btn is-next" data-flip="1" aria-label="Trang sau">${icon('chevron', 22)}</button></div>`;
   const reader = view.reader;
@@ -373,18 +373,21 @@ async function openChapter(chapterId, event) {
 }
 
 const FRAME_STYLE = `
-html.bk-flip body { display: flex; flex-direction: column; align-items: center; gap: 22px; min-height: 100vh; }
+html.bk-flip body { display: flex; flex-direction: column; align-items: center; gap: 22px; }
 html.bk-flip.bk-spread body { flex-direction: row; justify-content: center; align-items: flex-start; }
 html.bk-flip .bk-show { width: 100%; }
 html.bk-flip .pdf-page, html.bk-flip body > .bk-page { display: none !important; }
 html.bk-flip .pdf-page.bk-show, html.bk-flip body > .bk-page.bk-show { display: block !important; margin: 0 !important; }
-html.bk-flip.bk-spread .bk-show { flex: 1 1 0; min-width: 0; }
+html.bk-flip.bk-spread { overflow: hidden; }
+html.bk-flip.bk-spread .bk-show { flex: 0 0 var(--page-width, 760px); width: var(--page-width, 760px); max-width: none; }
 html.bk-flip ol.legend-list li > span:last-child:not(.leg-num) {
   background: #dccfbd; color: transparent !important; border-radius: 4px; cursor: pointer; user-select: none;
   -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background .18s ease, color .18s ease;
 }
 html.bk-flip ol.legend-list li > span.bk-open:last-child:not(.leg-num) { background: transparent; color: inherit !important; }
 @media (hover: hover) { html.bk-flip ol.legend-list li > span:last-child:not(.leg-num):hover { background: transparent; color: inherit !important; } }
+[data-bk-card] { cursor: pointer; transition: color .16s ease; }
+[data-bk-card]:hover { color: var(--doc-primary, #559876); }
 `;
 
 function prepareFrame(frame, reader) {
@@ -400,7 +403,19 @@ function prepareFrame(frame, reader) {
     pages.forEach(page => page.classList.add('bk-page'));
   }
   Object.assign(reader, { doc, frame, pages });
+  // Mục lục: bấm "1-1 Hộp sọ…" thì tới thẻ đó (mặt hình có chân trang ghi mã 1-1).
+  const cardPage = new Map();
+  pages.forEach((page, index) => {
+    const code = page.querySelector('.page-footer > :last-child')?.textContent.trim();
+    if (page.classList.contains('card-front') && code && !cardPage.has(code)) cardPage.set(code, index);
+  });
+  doc.querySelectorAll('ul.toc-list li').forEach(item => {
+    const code = item.querySelector('strong')?.textContent.trim();
+    if (cardPage.has(code)) item.dataset.bkCard = cardPage.get(code);
+  });
   doc.addEventListener('click', event => {
+    const tocItem = event.target.closest?.('[data-bk-card]');
+    if (tocItem) return goToPage(Number(tocItem.dataset.bkCard));
     const band = event.target.closest?.('ol.legend-list li > span:last-child');
     if (band && reader.mode === 'flip' && !band.classList.contains('leg-num')) band.classList.toggle('bk-open');
   });
@@ -421,17 +436,44 @@ function prepareFrame(frame, reader) {
   setReaderMode(reader.mode);
 }
 
-// Mỗi lượt 2 trang (mặt hình + mặt chú thích): màn hình rộng xếp cạnh nhau, hẹp (điện thoại) xếp trên dưới.
+// Mỗi lượt 2 trang (mặt hình + mặt chú thích): màn hình rộng xếp cạnh nhau và thu nhỏ cho vừa trọn 2 trang,
+// hẹp (điện thoại) xếp trên dưới, chỉ thu cho vừa bề ngang rồi cuộn.
 const PER_VIEW = 2;
-const isWide = reader => (reader.frame?.clientWidth || 0) >= 1180;
+const isWide = reader => (reader.frame?.clientWidth || 0) >= 900;
+
+function goToPage(index) {
+  const reader = view?.reader;
+  const page = reader?.pages[index];
+  if (!page) return;
+  if (reader.mode === 'flip') { reader.page = index; showPages(); }
+  else page.scrollIntoView();
+}
+
+function fitPages(reader, wide) {
+  const html = reader.doc.documentElement;
+  html.style.zoom = '';
+  const shown = reader.pages.filter(page => page.classList.contains('bk-show'));
+  if (!shown.length) return;
+  const rects = shown.map(page => page.getBoundingClientRect());
+  const style = reader.doc.defaultView.getComputedStyle(reader.doc.body);
+  const padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 8;
+  const padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + 8;
+  const gap = 22 * (shown.length - 1);
+  const width = wide ? rects.reduce((sum, rect) => sum + rect.width, 0) + gap + padX : Math.max(...rects.map(rect => rect.width)) + padX;
+  const height = wide ? Math.max(...rects.map(rect => rect.height)) + padY : 0;
+  const scale = Math.min(1, reader.frame.clientWidth / width, wide ? reader.frame.clientHeight / height : 1);
+  if (scale < 0.999) html.style.zoom = String(scale);
+}
 
 function showPages() {
   const reader = view?.reader;
   if (!reader?.doc) return;
   const count = PER_VIEW;
   reader.page = spreadStart(Math.min(Math.max(reader.page, 0), reader.pages.length - 1), count);
-  reader.doc.documentElement.classList.toggle('bk-spread', isWide(reader));
+  const wide = isWide(reader);
+  reader.doc.documentElement.classList.toggle('bk-spread', wide);
   reader.pages.forEach((page, index) => page.classList.toggle('bk-show', index >= reader.page && index < reader.page + count));
+  fitPages(reader, wide);
   reader.frame.contentWindow.scrollTo(0, 0);
   const last = Math.min(reader.page + count, reader.pages.length);
   const counter = view.root.querySelector('[data-page-count]');
@@ -480,6 +522,7 @@ function setReaderMode(mode) {
     const current = reader.pages[reader.page];
     const wasFlip = html.classList.contains('bk-flip');
     html.classList.remove('bk-flip', 'bk-spread');
+    html.style.zoom = '';
     reader.pages.forEach(page => page.classList.remove('bk-show'));
     reader.doc.querySelectorAll('.bk-open').forEach(band => band.classList.remove('bk-open'));
     if (wasFlip && current) current.scrollIntoView();
