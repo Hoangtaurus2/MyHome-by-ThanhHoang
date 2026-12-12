@@ -30,7 +30,9 @@ import { escapeHtml } from './modules/access-policy.js';
 import { debugMark } from './modules/debug-timing.js';
 import { buildLabel, renderLatestInfo } from './modules/app-info.js';
 import { isTauriApp, routeExternalLinks } from './modules/tauri-app.js';
+import { startHoverText } from './modules/hover-text.js';
 if (isTauriApp()) routeExternalLinks();
+startHoverText();
 
 // ⌘K / Ctrl+K mở ô Tra cứu khi đã có thanh tab (không chạy ở màn hình đăng nhập).
 const toggleSearch = () => import('./modules/search-palette.js').then(({ toggleSearchPalette }) => toggleSearchPalette());

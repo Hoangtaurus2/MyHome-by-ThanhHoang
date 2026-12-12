@@ -5,9 +5,12 @@ export const CHANGELOG = [
   {
     version: '0.6.65',
     date: '2026-12-12',
-    title: 'Ô trắc nghiệm không phóng tràn khung',
+    title: 'Rê chuột: khung phóng 3%, chữ phóng 8%',
     status: 'local',
     changes: {
+      improved: [
+        'Toàn web: rê chuột lên nút, tab, thẻ, ô chọn thì khung chỉ phóng nhẹ 3%, chữ và icon bên trong phóng 8%, không còn cả khung to vọt ra. Hàng tiêu chí Điểm rèn luyện và hàng bộ thẻ Phòng học vẫn như cũ: hàng đứng yên, chữ phóng 8%.'
+      ],
       fixed: [
         'Phòng học, Phòng tập (học và Đấu trường): rê chuột lên ô lựa chọn trắc nghiệm, khung ô chỉ phóng nhẹ 3%, chữ bên trong phóng 8%, không còn tràn ra ngoài lề thẻ.',
         'Sửa thẻ và Soạn bài – Bộ câu hỏi: hàng nhập lựa chọn chỉ phóng nhẹ 3% khi rê chuột.'

@@ -1,4 +1,7 @@
 :root {
+  /* Hover toàn web (anh chốt 2026-12-12): khung phóng 3%, chữ bên trong phóng thêm cho đủ 8% (1.03 × 1.0485 ≈ 1.08). */
+  --hover-frame: 1.03;
+  --hover-text: 1.0485;
   --paper: #f5f1e9;
   --paper-2: #eee8dc;
   --ink: #252722;
@@ -103,14 +106,14 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .outline-btn { color: var(--ink); background: var(--white); border: 1px solid var(--line); }
 .text-btn { border: 0; background: none; padding: 5px; color: var(--terracotta); font-weight: 650; cursor: pointer; border-radius: 8px; transition: color .16s ease, background .16s ease, transform .16s ease; }
 /* Hiệu ứng khi rê chuột / chọn bằng bàn phím: đổi màu nhẹ và phóng to một chút để biết là nút bấm được. */
-.text-btn:not(:disabled):hover, .text-btn:not(:disabled):focus-visible { color: #8d4835; background: #f6e3da; transform: scale(1.08); }
+.text-btn:not(:disabled):hover, .text-btn:not(:disabled):focus-visible { color: #8d4835; background: #f6e3da; transform: scale(var(--hover-frame)); }
 .anki-link-btn, .agenda-remove, .study-tree-toggle, .study-deck-open, .preview-role { transition: color .16s ease, background .16s ease, transform .16s ease, border-color .16s ease; }
-.anki-link-btn:not(:disabled):hover, .agenda-remove:not(:disabled):hover, .study-tree-toggle:hover { color: var(--terracotta); transform: scale(1.08); }
+.anki-link-btn:not(:disabled):hover, .agenda-remove:not(:disabled):hover, .study-tree-toggle:hover { color: var(--terracotta); transform: scale(var(--hover-frame)); }
 .study-deck-open:hover, .study-deck-open:focus-visible { color: var(--terracotta); }
 .icon-btn, .primary-btn, .outline-btn { transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease, box-shadow .16s ease; }
-.icon-btn:not(:disabled):hover { border-color: #e6bfae; background: #f6e3da; color: var(--terracotta); transform: scale(1.08); }
-.outline-btn:not(:disabled):hover, .outline-btn:not(:disabled):focus-visible { border-color: #e6bfae; background: #fbf1ec; color: #8d4835; transform: scale(1.08); box-shadow: 0 4px 12px rgba(174, 98, 72, .12); }
-.primary-btn:not(:disabled):hover, .primary-btn:not(:disabled):focus-visible { transform: scale(1.08); box-shadow: 0 4px 12px rgba(40, 38, 30, .18); }
+.icon-btn:not(:disabled):hover { border-color: #e6bfae; background: #f6e3da; color: var(--terracotta); transform: scale(var(--hover-frame)); }
+.outline-btn:not(:disabled):hover, .outline-btn:not(:disabled):focus-visible { border-color: #e6bfae; background: #fbf1ec; color: #8d4835; transform: scale(var(--hover-frame)); box-shadow: 0 4px 12px rgba(174, 98, 72, .12); }
+.primary-btn:not(:disabled):hover, .primary-btn:not(:disabled):focus-visible { transform: scale(var(--hover-frame)); box-shadow: 0 4px 12px rgba(40, 38, 30, .18); }
 .preview-role:not(.is-current):hover { background: #fbf1ec; border-color: #e6bfae; }
 @media (prefers-reduced-motion: reduce) { .text-btn, .icon-btn, .primary-btn, .outline-btn, .anki-link-btn, .agenda-remove, .study-tree-toggle { transition: none; transform: none !important; } }
 /* Zoom nhẹ kiểu macOS cho mọi thứ bấm được trên toàn web (anh dặn 2026-12-10, DESIGN.md mục 6).
@@ -118,8 +121,12 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
    Chỉ bật khi dùng chuột (máy cảm ứng không có hover). */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   :where(button, a[href], [role="button"], [role="tab"], summary, select, label:has(> input[type="checkbox"]), label:has(> input[type="radio"])) { transition: transform .16s ease, color .16s ease, background-color .16s ease, border-color .16s ease, box-shadow .16s ease, opacity .16s ease; }
-  :where(button, a[href], [role="button"], [role="tab"], summary, select, label:has(> input[type="checkbox"]), label:has(> input[type="radio"])):not(:disabled, [aria-disabled="true"]):hover { transform: scale(1.08); }
+  :where(button, a[href], [role="button"], [role="tab"], summary, select, label:has(> input[type="checkbox"]), label:has(> input[type="radio"])):not(:disabled, [aria-disabled="true"]):hover { transform: scale(var(--hover-frame)); }
+  /* Chữ, icon bên trong phóng thêm cho đủ 8%. Chữ trần đã được bọc vào .hz-t (src/modules/hover-text.js). */
+  :where(button, a[href], [role="button"], [role="tab"], summary, label) > :where(span, b, strong, small, em, i, svg, img) { display: inline-block; transform-origin: left center; transition: transform .16s ease; }
+  :where(button, a[href], [role="button"], [role="tab"], summary, label):not(:disabled, [aria-disabled="true"]):hover > :where(span, b, strong, small, em, i, svg, img) { transform: scale(var(--hover-text)); }
 }
+.hz-t { pointer-events: none; }
 /* Phiếu Điểm rèn luyện (Theo dõi ĐRL): hàng tiêu chí / mục con là cả một hàng rộng, phóng cả hàng thì lố ra ngoài.
    Theo DESIGN.md: hàng đứng yên, chỉ chữ phóng tại chỗ — tên neo trái, điểm neo phải. */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
@@ -135,10 +142,10 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 /* Ô lựa chọn trắc nghiệm (Phòng học, Phòng tập) và hàng soạn lựa chọn (Sửa thẻ, Soạn bài – Bộ câu hỏi) rộng cả thẻ:
    phóng cả khung 8% thì tràn ra ngoài lề (anh báo 2026-12-12). Khung chỉ phóng 3%, chữ phóng tổng cộng 8% (1.03 × 1.0485), neo trái. */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .study-choice:hover, .practice-choice:hover, .anki-choice-row:hover, .lesson-qa-card label.lesson-qa-choice:hover { transform: scale(1.03); }
+  .study-choice:hover, .practice-choice:hover, .anki-choice-row:hover, .lesson-qa-card label.lesson-qa-choice:hover { transform: scale(var(--hover-frame)); }
   .study-choice > span, .practice-choice > span, .practice-choice > b { display: inline-block; transform-origin: left center; transition: transform .16s ease; }
   .study-choice > span, .practice-choice > span { margin-right: 8%; } /* chừa chỗ bên phải để chữ dài phóng 8% vẫn nằm trong khung */
-  .study-choice:not(:disabled):hover > span, .practice-choice:not(:disabled):hover > span, .practice-choice:not(:disabled):hover > b { transform: scale(1.0485); }
+  .study-choice:not(:disabled):hover > span, .practice-choice:not(:disabled):hover > span, .practice-choice:not(:disabled):hover > b { transform: scale(var(--hover-text)); }
 }
 .hero { min-height: clamp(430px, 57vw, 590px); border-radius: 28px; overflow: hidden; position: relative; display: flex; align-items: flex-end; background-image: var(--hero-image); background-size: cover; background-position: center 45%; box-shadow: var(--shadow); }
 .hero-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(15,16,13,.69) 0%, rgba(15,16,13,.32) 52%, rgba(15,16,13,.08) 100%), linear-gradient(0deg, rgba(10,10,8,.35), transparent 55%); }
@@ -182,7 +189,7 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .day-lesson-meta { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 0; color: var(--muted); font-size: 13px; }
 .lesson-count { color: var(--sage); font-weight: 700; }
 .lesson-link { padding: 0; border: 0; color: inherit; background: none; font: inherit; text-align: left; cursor: pointer; transform-origin: left center; transition: transform .16s ease, color .16s ease; }
-.lesson-link:hover, .lesson-link:focus-visible { color: var(--ink); transform: scale(1.08); }
+.lesson-link:hover, .lesson-link:focus-visible { color: var(--ink); transform: scale(var(--hover-frame)); }
 .lecturer-drive-row.is-highlighted { border-color: #b9cdb0; background: #e9f0e4; box-shadow: 0 0 0 3px rgba(111,128,105,.18); }
 .day-lesson.is-cancelled h4 { text-decoration: line-through; color: var(--muted); }
 .calendar-status:empty { display: none; }
@@ -242,7 +249,7 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 /* Hover kiểu macOS: phóng nhẹ chip, ô check, bánh răng. */
 .drl-chip, .drl-checks label { transition: transform .15s ease; transform-origin: center; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .drl-chip:hover, .drl-checks label:hover, .drl-gear:hover { transform: scale(1.08); }
+  .drl-chip:hover, .drl-checks label:hover, .drl-gear:hover { transform: scale(var(--hover-frame)); }
 }
 .drl-body h4 { margin: 0 0 6px; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
 .drl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -439,10 +446,10 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .curriculum-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 28px; }
 .curriculum-summary > span, .curriculum-summary > button, .curriculum-summary > a { min-height: 44px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,254,250,.55); color: var(--muted); font-size: 11px; text-align: left; }
 .curriculum-summary > button { display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: .2s ease; }
-.curriculum-summary > button:hover, .curriculum-summary > a:hover { color: var(--ink); border-color: rgba(45,45,39,.24); background: var(--white); transform: none; box-shadow: 0 8px 24px rgba(48,40,28,.06); }
-/* Thẻ có nội dung: thẻ đứng yên, chỉ nội dung phóng 8% tại chỗ (DESIGN.md mục 6). */
+.curriculum-summary > button:hover, .curriculum-summary > a:hover { color: var(--ink); border-color: rgba(45,45,39,.24); background: var(--white); transform: scale(var(--hover-frame)); box-shadow: 0 8px 24px rgba(48,40,28,.06); }
+/* Thẻ có khung: khung phóng 3%, nội dung phóng đủ 8% tại chỗ (DESIGN.md mục 6). */
 .curriculum-summary > button > span, .curriculum-summary > a > span { transform-origin: left center; transition: transform .16s ease; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) { .curriculum-summary > button:hover > span, .curriculum-summary > a:hover > span { transform: scale(1.08); } }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .curriculum-summary > button:hover > span, .curriculum-summary > a:hover > span { transform: scale(var(--hover-text)); } }
 .curriculum-summary strong { margin-right: 4px; color: var(--ink); font-family: var(--serif); font-size: 20px; font-weight: 400; }
 .curriculum-summary .root-drive-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; }
 .root-drive-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: var(--paper-2); }
@@ -505,10 +512,10 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
 .semester-course-list { margin: 22px 0 17px; display: grid; gap: 10px; }
 .semester-course-item { min-height: 0; }
 .semester-course-link { width: 100%; min-width: 0; min-height: 0; padding: 12px 16px; display: grid; align-content: start; gap: 4px; border: 1px solid var(--line); border-radius: 13px; color: var(--ink); background: var(--white); text-align: left; text-decoration: none; cursor: pointer; }
-.semester-course-link:hover { border-color: rgba(45,45,39,.25); background: #fff; transform: none; }
-/* Thẻ học phần: thẻ đứng yên, từng chữ bên trong (tên học phần, giảng viên, SĐT, email, TC) phóng 8% tại chỗ. */
+.semester-course-link:hover { border-color: rgba(45,45,39,.25); background: #fff; transform: scale(var(--hover-frame)); }
+/* Thẻ học phần: khung phóng 3%, từng chữ bên trong (tên học phần, giảng viên, SĐT, email, TC) phóng 8% tại chỗ. */
 .semester-course-link > strong, .semester-course-lecturer-row > small { transform-origin: left center; transition: transform .16s ease, color .16s ease, background-color .16s ease; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) { .semester-course-link:hover > strong, .semester-course-link:hover .course-credit, .semester-course-link:hover .semester-course-lecturer-row > small { transform: scale(1.08); } }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .semester-course-link:hover > strong, .semester-course-link:hover .course-credit, .semester-course-link:hover .semester-course-lecturer-row > small { transform: scale(var(--hover-text)); } .semester-course-link:hover > :is(.semester-course-lecturers) { transform: none; } /* tránh phóng chồng 2 lần với chữ bên trong */ }
 .semester-course-item strong { min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
 .semester-course-lecturers { min-width: 0; display: grid; gap: 2px; color: var(--muted); font-size: 12px; line-height: 1.45; }
 /* Mỗi giảng viên 1 hàng 3 cột Tên | SĐT | Email, cột cố định để thẳng hàng giữa các thẻ; điện thoại thì xếp dọc. */
@@ -520,7 +527,7 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
 .semester-course-lecturer-row > .course-credit { transform-origin: right center; transition: transform .16s ease; }
 /* Tên, SĐT, email ở thẻ học phần: rê chuột phóng nhẹ, bấm tên xem ảnh, bấm SĐT/email để chép */
 .lecturer-chip { justify-self: start; margin-inline: -4px; padding-inline: 4px; border-radius: 6px; cursor: pointer; transform-origin: left center; transition: transform .16s ease, color .16s ease, background-color .16s ease; }
-.lecturer-chip:hover { transform: scale(1.08); color: #8d4835; background: #fbf1ec; }
+.lecturer-chip:hover { transform: scale(var(--hover-frame)); color: #8d4835; background: #fbf1ec; }
 @media (prefers-reduced-motion: reduce) { .lecturer-chip { transition: none; } .lecturer-chip:hover { transform: none; } }
 .lecturer-photo-view { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 5vh 5vw; background: rgba(20, 20, 18, .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); cursor: zoom-out; animation: lecturer-photo-fade .2s ease-out; }
 .lecturer-photo { display: block; max-width: 45vw; max-height: min(40vh, 300px); width: auto; height: auto; object-fit: contain; border-radius: 12px; box-shadow: 0 24px 60px rgba(0, 0, 0, .45); animation: lecturer-photo-pop .24s cubic-bezier(.2, .8, .3, 1); }
@@ -569,12 +576,12 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
 .lecturer-copy-field { max-width: 100%; padding: 2px 4px; border: 0; border-radius: 7px; color: var(--ink); background: transparent; cursor: default; overflow-wrap: anywhere; text-align: left; transition: transform .16s ease, background .16s ease; }
 .lecturer-copy-field[data-copy-kind="name"] { font-size: 14px; font-weight: 700; line-height: 1.4; }
 .lecturer-copy-field[data-copy-kind="phone"], .lecturer-copy-field[data-copy-kind="email"] { color: var(--muted); font-size: 12px; }
-.lecturer-copy-field:hover, .lecturer-copy-field:focus-visible { transform: scale(1.08); background: var(--paper); outline: none; }
+.lecturer-copy-field:hover, .lecturer-copy-field:focus-visible { transform: scale(var(--hover-frame)); background: var(--paper); outline: none; }
 .lecturer-drive-actions { display: flex; align-items: center; gap: 7px; padding-left: 16px; }
 .lecturer-resource-strip { display: grid; grid-template-columns: minmax(58px, auto); align-items: center; gap: 7px; }
 .lecturer-resource-item { min-width: 58px; min-height: 66px; padding: 7px 6px; display: grid; place-items: center; align-content: center; gap: 5px; border: 0; border-radius: 12px; color: var(--ink); background: transparent; font-size: 11px; font-weight: 600; line-height: 1; text-decoration: none; transition: transform .16s ease, background .16s ease, opacity .16s ease; }
 .lecturer-resource-item.is-active, .lecturer-resource-item.is-empty { cursor: pointer; }
-.lecturer-resource-item.is-active:hover, .lecturer-resource-item.is-empty:hover { background: var(--paper); transform: scale(1.08); }
+.lecturer-resource-item.is-active:hover, .lecturer-resource-item.is-empty:hover { background: var(--paper); transform: scale(var(--hover-frame)); }
 .lecturer-resource-item.is-disabled { opacity: .3; cursor: default; filter: grayscale(1); }
 .lecturer-resource-item.is-locked { opacity: .55; cursor: not-allowed; }
 .lecturer-resource-item.is-locked:hover { background: var(--paper); opacity: .75; }
@@ -1922,7 +1929,7 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-answer { display: flex; justify-content: center; gap: 10px; }
 .practice-answer[hidden] { display: none; }
 .practice-ready { justify-self: center; margin: 18px 0 4px; padding: 0 18px; border: 0; border-radius: 18px; background: transparent; color: var(--ink); font-family: var(--serif); font-size: clamp(40px, 8vw, 64px); font-weight: 700; cursor: pointer; transition: color .16s, transform .16s; }
-.practice-ready:hover { color: var(--terracotta); transform: scale(1.08); }
+.practice-ready:hover { color: var(--terracotta); transform: scale(var(--hover-frame)); }
 .practice-ready[hidden], .practice-question[hidden] { display: none; }
 .practice-ready:disabled { color: var(--muted); cursor: default; transform: none; }
 /* Chọn Bộ thẻ → tick chương trước khi Sẵn sàng (anh dặn 2026-12-09). */
@@ -2038,7 +2045,7 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .practice-admin-edit-choice .practice-admin-edit { margin: 0; }
 .practice-admin-edit-choice.is-correct { border-color: #6aa86a; background: #e9f3e5; }
 .practice-admin-letter { display: grid; place-items: center; width: 26px; height: 26px; margin-top: 2px; padding: 0; border: 0; border-radius: 8px; background: var(--paper-2); color: var(--ink); font: 600 13px var(--sans); cursor: pointer; }
-.practice-admin-letter:hover { transform: scale(1.08); }
+.practice-admin-letter:hover { transform: scale(var(--hover-frame)); }
 .practice-admin-edit-choice.is-correct .practice-admin-letter { background: #4f8f4f; color: #fff; }
 @media (prefers-reduced-motion: reduce) { .admin-dialog .practice-admin-edit, .practice-admin-letter { transition: none; transform: none; } }
 .practice-admin-actions .primary-btn { white-space: nowrap; }

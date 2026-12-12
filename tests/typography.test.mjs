@@ -26,7 +26,7 @@ console.log('PASS typography scale');
 // Nút bấm có hiệu ứng khi rê chuột (đổi màu + phóng to nhẹ).
 {
   const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
-  assert.match(styles, /\.text-btn:not\(:disabled\):hover[^{]*\{[^}]*background: #f6e3da; transform: scale\(1\.08\);/);
+  assert.match(styles, /\.text-btn:not\(:disabled\):hover[^{]*\{[^}]*background: #f6e3da; transform: scale\(var\(--hover-frame\)\);/);
   assert.match(styles, /\.icon-btn:not\(:disabled\):hover/);
   assert.match(styles, /\.outline-btn:not\(:disabled\):hover/);
   console.log('PASS buttons have hover feedback');
@@ -36,17 +36,21 @@ console.log('PASS typography scale');
 {
   const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
   assert.match(styles, /@media \(hover: hover\) and \(pointer: fine\) and \(prefers-reduced-motion: no-preference\) \{\s*:where\(button, a\[href\]/);
-  assert.match(styles, /:not\(:disabled, \[aria-disabled="true"\]\):hover \{ transform: scale\(1\.08\); \}/);
+  assert.match(styles, /:not\(:disabled, \[aria-disabled="true"\]\):hover \{ transform: scale\(var\(--hover-frame\)\); \}/);
+  assert.match(styles, /--hover-frame: 1\.03;/);
+  assert.match(styles, /--hover-text: 1\.0485;/);
+  assert.match(styles, /\):hover > :where\(span, b, strong, small, em, i, svg, img\) \{ transform: scale\(var\(--hover-text\)\); \}/);
+  assert.match(styles, /\.hz-t \{ pointer-events: none; \}/);
   const design = readFileSync(new URL('../docs/DESIGN.md', import.meta.url), 'utf8');
-  assert.match(design, /Hover = zoom 8% kiểu macOS cho toàn web/);
+  assert.match(design, /Hover toàn web: khung phóng 3%, chữ phóng 8%/);
   console.log('PASS global hover zoom');
 }
 
-// Thẻ có nội dung: thẻ đứng yên, nội dung phóng tại chỗ (anh dặn 2026-12-10).
+// Thẻ có khung: khung phóng 3%, nội dung phóng đủ 8% tại chỗ (anh chốt 2026-12-12). Hàng không khung (bộ thẻ): hàng đứng yên.
 {
   const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
-  assert.match(styles, /\.semester-course-link:hover \{[^}]*transform: none;/);
-  assert.match(styles, /\.semester-course-link:hover > strong,[^{]*\{ transform: scale\(1\.08\); \}/);
+  assert.match(styles, /\.semester-course-link:hover \{[^}]*transform: scale\(var\(--hover-frame\)\);/);
+  assert.match(styles, /\.semester-course-link:hover > strong,[^{]*\{ transform: scale\(var\(--hover-text\)\); \}/);
   assert.doesNotMatch(styles, /\.study-deck-row:hover \{ transform: scale/);
   assert.match(styles, /\.study-deck-row:hover \.study-deck-name \{ transform: scale\(1\.08\); \}/);
   console.log('PASS cards stay still, content zooms');
@@ -55,9 +59,18 @@ console.log('PASS typography scale');
 // Ô lựa chọn trắc nghiệm rộng cả thẻ: khung phóng 3%, chữ phóng tổng 8% (anh báo 2026-12-12, 0.6.65).
 {
   const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
-  assert.match(styles, /\.study-choice:hover, \.practice-choice:hover, \.anki-choice-row:hover, [^{]*\{ transform: scale\(1\.03\); \}/);
-  assert.match(styles, /\.study-choice:not\(:disabled\):hover > span,[^{]*\{ transform: scale\(1\.0485\); \}/);
+  assert.match(styles, /\.study-choice:hover, \.practice-choice:hover, \.anki-choice-row:hover, [^{]*\{ transform: scale\(var\(--hover-frame\)\); \}/);
+  assert.match(styles, /\.study-choice:not\(:disabled\):hover > span,[^{]*\{ transform: scale\(var\(--hover-text\)\); \}/);
   const quiz = readFileSync(new URL('../src/modules/practice-quiz.js', import.meta.url), 'utf8');
   assert.match(quiz, /`<span>\$\{escapeHtml\(card\.choices\[index\]\)\}<\/span>`/);
   console.log('PASS choice frames zoom 3%, text 8%');
+}
+
+// Chữ trần trong nút được bọc để phóng được (0.6.65).
+{
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /^startHoverText\(\);$/m);
+  const helper = readFileSync(new URL('../src/modules/hover-text.js', import.meta.url), 'utf8');
+  assert.match(helper, /span\.className = 'hz-t'/);
+  console.log('PASS bare button text is wrapped for hover zoom');
 }

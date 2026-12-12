@@ -64,7 +64,7 @@ assert.match(css, /@media \(max-width: 600px\)[\s\S]*?\.lecturer-drive-row \{[^}
 assert.match(librarySource, /navigator\.clipboard\.writeText/);
 assert.match(librarySource, /Đã copy/);
 assert.match(css, /\.lecturer-copy-field\s*\{[^}]*cursor:\s*default;/s);
-assert.match(css, /\.lecturer-copy-field:hover[^}]*transform:\s*scale\(1\.08\)/s);
+assert.match(css, /\.lecturer-copy-field:hover[^}]*transform:\s*scale\(var\(--hover-frame\)\)/s);
 assert.doesNotMatch(css, /\.lecturer-drive-actions\s*\{[^}]*border-left:\s*1px/s);
 assert.match(css, /\.lecturer-copy-toast\s*\{[^}]*position:\s*fixed;/s);
 assert.match(librarySource, /toast\.style\.left\s*=\s*`\$\{event\.clientX\}px`/);
@@ -89,7 +89,7 @@ console.log('PASS library semester summary');
 assert.match(librarySource, /<small\$\{lecturer\.id \? ` class="lecturer-chip" data-lecturer-photo=[\s\S]*?>\$\{lecturer\.name\}<\/small><small class="lecturer-phone\$\{copyChip\([\s\S]*?<small class="lecturer-mail\$\{copyChip\(lecturer\.email/);
 // Bấm SĐT/email/tên không mở thẻ và không bắt đầu kéo đổi thứ tự.
 assert.match(librarySource, /\[data-copy-chip\], \[data-lecturer-photo\][\s\S]*?pointerdown', event => event\.stopPropagation\(\)[\s\S]*?event\.stopPropagation\(\);/);
-assert.match(css, /\.lecturer-chip:hover \{ transform: scale\(1\.08\)/);
+assert.match(css, /\.lecturer-chip:hover \{ transform: scale\(var\(--hover-frame\)\)/);
 assert.match(css, /\.semester-course-lecturer-row \{[^}]*grid-template-columns: minmax\(0, 230px\) 112px minmax\(0, 1fr\) auto/);
 assert.match(css, /@media \(max-width: 640px\) \{\s*\.semester-course-lecturer-row \{ grid-template-columns: minmax\(0, 1fr\) auto;[\s\S]*?small:empty \{ display: none; \}/);
 
