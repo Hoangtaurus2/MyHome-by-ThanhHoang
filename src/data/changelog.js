@@ -9,8 +9,8 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       fixed: [
-        'Phòng học, Phòng tập (học và Đấu trường): rê chuột lên ô lựa chọn trắc nghiệm, khung ô đứng yên, chỉ chữ phóng nhẹ tại chỗ, không còn tràn ra ngoài lề thẻ.',
-        'Sửa thẻ và Soạn bài – Bộ câu hỏi: hàng nhập lựa chọn không phóng cả hàng khi rê chuột nữa.'
+        'Phòng học, Phòng tập (học và Đấu trường): rê chuột lên ô lựa chọn trắc nghiệm, khung ô chỉ phóng nhẹ 3%, chữ bên trong phóng 8%, không còn tràn ra ngoài lề thẻ.',
+        'Sửa thẻ và Soạn bài – Bộ câu hỏi: hàng nhập lựa chọn chỉ phóng nhẹ 3% khi rê chuột.'
       ]
     }
   },

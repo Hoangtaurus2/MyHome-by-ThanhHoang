@@ -133,12 +133,12 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 }
 
 /* Ô lựa chọn trắc nghiệm (Phòng học, Phòng tập) và hàng soạn lựa chọn (Sửa thẻ, Soạn bài – Bộ câu hỏi) rộng cả thẻ:
-   phóng cả khung thì tràn ra ngoài lề (anh báo 2026-12-12). Khung đứng yên, chỉ chữ phóng tại chỗ, neo trái. */
+   phóng cả khung 8% thì tràn ra ngoài lề (anh báo 2026-12-12). Khung chỉ phóng 3%, chữ phóng tổng cộng 8% (1.03 × 1.0485), neo trái. */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .study-choice:hover, .practice-choice:hover, .anki-choice-row:hover, .lesson-qa-card label.lesson-qa-choice:hover { transform: none; }
+  .study-choice:hover, .practice-choice:hover, .anki-choice-row:hover, .lesson-qa-card label.lesson-qa-choice:hover { transform: scale(1.03); }
   .study-choice > span, .practice-choice > span, .practice-choice > b { display: inline-block; transform-origin: left center; transition: transform .16s ease; }
   .study-choice > span, .practice-choice > span { margin-right: 8%; } /* chừa chỗ bên phải để chữ dài phóng 8% vẫn nằm trong khung */
-  .study-choice:not(:disabled):hover > span, .practice-choice:not(:disabled):hover > span, .practice-choice:not(:disabled):hover > b { transform: scale(1.08); }
+  .study-choice:not(:disabled):hover > span, .practice-choice:not(:disabled):hover > span, .practice-choice:not(:disabled):hover > b { transform: scale(1.0485); }
 }
 .hero { min-height: clamp(430px, 57vw, 590px); border-radius: 28px; overflow: hidden; position: relative; display: flex; align-items: flex-end; background-image: var(--hero-image); background-size: cover; background-position: center 45%; box-shadow: var(--shadow); }
 .hero-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(15,16,13,.69) 0%, rgba(15,16,13,.32) 52%, rgba(15,16,13,.08) 100%), linear-gradient(0deg, rgba(10,10,8,.35), transparent 55%); }

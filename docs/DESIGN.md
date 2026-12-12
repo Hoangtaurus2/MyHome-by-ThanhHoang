@@ -65,7 +65,8 @@ Thêm loại mới thì thêm một dòng `--tone`/`--soft` theo đúng mẫu n�
 
 ## 6. Chuyển động
 - **Hover = zoom 8% kiểu macOS cho toàn web** (anh chốt 2026-12-10): mọi thứ bấm được (nút, link, tab, ô chọn, `role="button"`, kể cả `.primary-btn`, `.outline-btn`) khi rê chuột phóng `scale(1.08)` trong `.16s`, kèm đổi màu nhẹ như cũ. Quy tắc chung nằm trong `src/styles.css` (khối `:where(button, a[href], …)`), thành phần mới tự có, không cần viết lại. Thành phần nào tự đặt hiệu ứng riêng cũng dùng đúng `scale(1.08)`. Chỉ bật khi dùng chuột, tắt khi máy bật giảm chuyển động.
-- **Thẻ có nội dung thì chỉ phóng nội dung, thẻ đứng yên** (anh dặn 2026-12-10): thẻ học phần, ô tóm tắt Thư viện, hàng bộ thẻ Phòng học, ô lựa chọn trắc nghiệm (Phòng học, Phòng tập, Sửa thẻ, Soạn bài)… khi rê chuột thì khung thẻ/hàng không phóng, không nhích; chữ bên trong phóng `scale(1.08)` **tại chỗ** (`transform-origin` neo bên trái, chữ căn phải neo bên phải) để không chữ nào bị dịch đi. Hàng bộ thẻ: chỉ tên phóng, cột số đứng yên.
+- **Thẻ có nội dung thì chỉ phóng nội dung, thẻ đứng yên** (anh dặn 2026-12-10): thẻ học phần, ô tóm tắt Thư viện, hàng bộ thẻ Phòng học… khi rê chuột thì khung thẻ/hàng không phóng, không nhích; chữ bên trong phóng `scale(1.08)` **tại chỗ** (`transform-origin` neo bên trái, chữ căn phải neo bên phải) để không chữ nào bị dịch đi. Hàng bộ thẻ: chỉ tên phóng, cột số đứng yên.
+- **Ô lựa chọn trắc nghiệm** (Phòng học, Phòng tập, Sửa thẻ, Soạn bài) khi rê chuột: khung phóng `scale(1.03)`, chữ bên trong phóng thêm để tổng cộng 8% (anh chốt 2026-12-12).
 - Trang mới hiện ra bằng hiệu ứng `page-in` (mờ → rõ, trượt 7px).
 - Luôn tắt chuyển động trong `@media (prefers-reduced-motion: reduce)`.
 - Viền focus bàn phím: `3px solid rgba(93,110,87,.28)`.
