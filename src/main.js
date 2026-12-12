@@ -1,3 +1,4 @@
+import 'katex/dist/katex.min.css';
 import './styles.css';
 import { icon } from './components/icons.js';
 import { db as rootDb, isLocalEmulator, onAppCheckFailure } from './firebase.js';

@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.61',
+    date: '2026-12-12',
+    title: 'Soạn bài: hiện công thức và định dạng md đầy đủ',
+    status: 'local',
+    changes: {
+      improved: [
+        'Soạn bài: công thức viết dạng $…$ hoặc $$…$$ (vd $3 \\times 10^{16}$ Hz) hiện thành công thức đẹp thay vì chữ thô. Bên nguồn của Bộ câu hỏi còn hiện chữ đậm; sửa chữ quanh công thức vẫn ghi đúng vào file Obsidian.',
+        'Bước Nội dung, Chuẩn hoá, Dàn ý: khung xem hiện tiêu đề, chữ đậm/nghiêng, danh sách lồng thụt lề, bảng có khung, (Slide N) chữ nhỏ, thay cho chữ md thô.',
+        'Skill chuẩn hoá thêm quy tắc giữ công thức, số mũ, ký hiệu khoa học ở dạng $…$ cho đúng như bản gốc.'
+      ]
+    }
+  },
+  {
     version: '0.6.60',
     date: '2026-12-11',
     title: 'Soạn bài: Nhập, Dán nội dung; bỏ DataLab',

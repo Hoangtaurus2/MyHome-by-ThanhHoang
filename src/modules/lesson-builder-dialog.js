@@ -5,6 +5,7 @@
 // bấm là Claude soạn câu trắc nghiệm (không tạo thẻ lật), đủ phủ hết các ý, kèm hướng dẫn; đoạn đó mờ đi.
 // Phải chỉ có câu hỏi: trên cùng là nút "+ Thẻ lật", "+ Thẻ trắc nghiệm" để anh tự thêm thẻ trống và tự soạn; anh sửa rồi Lưu từng câu vào Phòng học.
 import { escapeHtml } from './access-policy.js';
+import { inlineHtml, rawText, markdownHtml } from './md-view.js';
 import { icon } from '../components/icons.js';
 import { askConfirm } from './ask-confirm.js';
 import { LEVELS, cardLabel, setLabelLevel, explainParts, composeExplain } from './anki-view.js';
@@ -87,7 +88,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const lines = node?.closest('[data-qa-lines]');
     if (!range || selection.isCollapsed || !lines || !selection.toString().trim()) { if (state.float) { state.float = null; state.selection = null; placeFloat(); } return; }
     const touched = [...lines.querySelectorAll('[data-qa-line]')].filter(line => range.intersectsNode(line));
-    state.selection = { source: state.qa.source, lines: touched.map(line => Number(line.dataset.qaLine)), text: selection.toString().trim() };
+    state.selection = { source: state.qa.source, lines: touched.map(line => Number(line.dataset.qaLine)), text: rawText(range.cloneContents()).trim() };
     // Nút nằm ngay dưới dòng cuối của đoạn được chọn (không đè lên chữ của đoạn).
     const box = lines.getBoundingClientRect(), rect = range.getBoundingClientRect();
     const bottom = touched.length ? touched[touched.length - 1].getBoundingClientRect().bottom : rect.bottom;
@@ -135,7 +136,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const notices = id === 'normalize' ? noticeItems(state.md.normalize) : [];
     const noticeBox = notices.length ? `<fieldset class="lesson-notices"><legend>Cần lưu tâm: tick mục anh muốn học thêm</legend>${notices.map((item, index) => `<label><input type="checkbox" data-lesson-notice="${index}"${state.picked.has(item) ? ' checked' : ''}> ${escapeHtml(item)}</label>`).join('')}<button type="button" class="outline-btn" data-lesson-extend${state.picked.size && !state.busy ? '' : ' disabled'}>Bổ sung mục đã chọn</button></fieldset>` : '';
     const empty = { extract: 'Chưa có nội dung. Bấm "Nhập" để chọn file md trong Tải về hoặc "Dán" để dán chữ đã copy, rồi bấm "Soạn bài" để chạy tiếp các bước sau.', normalize: 'Chưa chuẩn hoá. Bấm "Soạn bài".', outline: 'Chưa có dàn ý. Bấm "Soạn bài" (dàn ý đọc bản đã chuẩn hoá).' }[id];
-    return `<textarea class="lesson-md" data-lesson-md readonly spellcheck="false" title="Chỉ xem. Sửa trong Obsidian rồi bấm Cập nhật từ Obsidian." placeholder="${escapeHtml(empty)}">${escapeHtml(state.md[id])}</textarea>${noticeBox}`;
+    return `<div class="lesson-md md-view" data-lesson-md title="Chỉ xem. Sửa trong Obsidian rồi bấm Cập nhật từ Obsidian.">${has(id) ? markdownHtml(state.md[id]) : `<p class="lesson-empty">${escapeHtml(empty)}</p>`}</div>${noticeBox}`;
   };
   // Nút Mode: chọn model Claude cho bước đang xem (Chuẩn hoá, Dàn ý, Bộ câu hỏi).
   const modePicker = target => {
@@ -196,8 +197,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const text = draft ? draft.map(entry => {
       const line = Number.isInteger(entry.line) ? lines[entry.line] : null;
       if (line) indent = line.indent;
-      return line ? `<p class="lesson-qa-line${line.level ? ` is-h${Math.min(line.level, 4)}` : ''}${lineState(line.key)}" style="--indent:${line.indent}" data-qa-line="${entry.line}">${escapeHtml(entry.text)}</p>` : `<p class="lesson-qa-line" style="--indent:${indent}">${escapeHtml(entry.text)}</p>`;
-    }).join('') : lines.length ? lines.map((line, index) => `<p class="lesson-qa-line${line.level ? ` is-h${Math.min(line.level, 4)}` : ''}${lineState(line.key)}" style="--indent:${line.indent}" data-qa-line="${index}">${escapeHtml(shownLine(line))}</p>`).join('')
+      return line ? `<p class="lesson-qa-line${line.level ? ` is-h${Math.min(line.level, 4)}` : ''}${lineState(line.key)}" style="--indent:${line.indent}" data-qa-line="${entry.line}">${inlineHtml(entry.text, { editable: true })}</p>` : `<p class="lesson-qa-line" style="--indent:${indent}">${inlineHtml(entry.text, { editable: true })}</p>`;
+    }).join('') : lines.length ? lines.map((line, index) => `<p class="lesson-qa-line${line.level ? ` is-h${Math.min(line.level, 4)}` : ''}${lineState(line.key)}" style="--indent:${line.indent}" data-qa-line="${index}">${inlineHtml(line.text.replace(/^#{1,6}\s+/, ''), { editable: true })}</p>`).join('')
       : `<p class="lesson-empty">Chưa có ${escapeHtml(QUESTION_SOURCES.find(item => item.id === source).label)}. Bấm "Soạn bài" để chạy các bước trước.</p>`;
     // Bên phải chỉ có câu hỏi: thẻ anh tự thêm ở trên cùng (mới nhất trước), rồi thẻ lật, rồi trắc nghiệm; mỗi câu một khung.
     const entries = state.qa.passages.flatMap(passage => (passage.items || []).map((item, index) => ({ pid: passage.id, index, item })));
@@ -377,7 +378,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const out = [], seen = new Set();
     for (const node of box.childNodes) {
       if (node.nodeType === 1 && node.matches('[data-qa-float]')) continue;
-      const value = node.nodeType === 1 ? node.innerText : node.textContent;
+      const value = rawText(node);
       if (node.nodeType !== 1 && !String(value).trim()) continue;
       let line = node.nodeType === 1 && node.dataset.qaLine !== undefined ? Number(node.dataset.qaLine) : null;
       if (line !== null && seen.has(line)) line = null;
@@ -710,11 +711,11 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const rest = document.createRange();
     rest.setStart(range.startContainer, range.startOffset);
     rest.setEnd(line, line.childNodes.length);
-    const tail = rest.extractContents().textContent;
+    const tail = rawText(rest.extractContents());
     const next = document.createElement('p');
     next.className = 'lesson-qa-line';
     next.style.setProperty('--indent', line.style.getPropertyValue('--indent') || '0');
-    const bullet = /^- /.test(line.textContent) && !/^- /.test(tail) ? '- ' : '';
+    const bullet = /^- /.test(rawText(line)) && !/^- /.test(tail) ? '- ' : '';
     next.textContent = `${bullet}${tail}`;
     line.after(next);
     const caret = document.createRange();

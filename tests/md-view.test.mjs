@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { inlineHtml, markdownHtml, hasMath } from '../src/modules/md-view.js';
+
+// Công thức $…$ vẽ bằng KaTeX, không còn chữ thô "\times".
+const line = inlineHtml('Tần số từ $3 \\times 10^{16}$ Hz đến $3 \\times 10^{19}$ Hz');
+assert.match(line, /class="katex"/);
+assert.doesNotMatch(line, /\\times/);
+assert.match(line, /Hz đến/);
+
+// Bên nguồn sửa được: công thức là khối không sửa, giữ chữ gốc trong data-raw; chữ đậm thành <strong>.
+const edit = inlineHtml('**Tia X** có $10^{-12}$ s', { editable: true });
+assert.match(edit, /<strong>Tia X<\/strong>/);
+assert.match(edit, /contenteditable="false" data-raw="\$10\^\{-12\}\$"/);
+
+// Không nhận nhầm tiền tệ / dấu $ lẻ; chữ có < > được thoát.
+assert.equal(hasMath('giá $5 và $ 6'), false);
+assert.equal(inlineHtml('a < b'), 'a &lt; b');
+
+// Cả file: tiêu đề, danh sách lồng, bảng, (Slide N) nhỏ, link Obsidian chỉ giữ nhãn.
+const html = markdownHtml(`# Bài
+## I. X quang <span style="font-size:0.6em">(Slide 3)</span>
+* **Lịch sử:** Röntgen
+  * Bước sóng: $0,01 \\text{ nm}$
+  * Tần số
+* Ý hai
+
+| A | B |
+|---|---|
+| [[x/y#z|nhãn]] | $\\alpha$ |
+
+$$
+E = mc^2
+$$`);
+assert.match(html, /<h1>Bài<\/h1>/);
+assert.match(html, /<span class="md-note">\(Slide 3\)<\/span>/);
+assert.match(html, /<ul>\n<li><strong>Lịch sử:<\/strong> Röntgen\n<ul>\n<li>Bước sóng: <span class="md-math">/);
+assert.match(html, /<li>Tần số\n<\/li><\/ul>\n<\/li>\n<li>Ý hai\n<\/li><\/ul>/);
+assert.match(html, /<th>A<\/th>/);
+assert.match(html, /<td>nhãn<\/td>/);
+assert.match(html, /md-block[\s\S]*katex-display/);
+console.log('md-view ok');

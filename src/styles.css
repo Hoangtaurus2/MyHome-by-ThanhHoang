@@ -1461,7 +1461,25 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-mode-list button:hover, .lesson-mode-list button:focus-visible { background: #f3f1ea; }
 .lesson-mode-list button.is-current { background: #eef1e6; }
 .lesson-mode-list span { color: var(--muted, #666); font-size: 12px; line-height: 1.4; }
-.lesson-md { width: 100%; flex: 1; min-height: 50vh; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px; border-radius: 10px; border: 1px solid var(--line, #ddd); resize: vertical; }
+.lesson-md { width: 100%; flex: 1; min-height: 50vh; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line, #ddd); overflow: auto; box-sizing: border-box; }
+/* Xem md đã vẽ (0.6.61): tiêu đề, danh sách lồng, bảng, công thức KaTeX. */
+.md-view { font-size: 14px; line-height: 1.6; color: var(--ink, #222); }
+.md-view h1 { font-size: 20px; margin: 4px 0 8px; }
+.md-view h2 { font-size: 17px; margin: 18px 0 6px; }
+.md-view h3 { font-size: 15px; margin: 12px 0 4px; }
+.md-view h4, .md-view h5, .md-view h6 { font-size: 14px; margin: 10px 0 2px; }
+.md-view p { margin: 2px 0; }
+.md-view ul, .md-view ol { margin: 2px 0; padding-left: 22px; }
+.md-view li { margin: 1px 0; }
+.md-view hr { border: 0; border-top: 1px solid var(--line, #ddd); margin: 12px 0; }
+.md-view .md-table { overflow-x: auto; margin: 6px 0; }
+.md-view table { border-collapse: collapse; font-size: 13px; }
+.md-view th, .md-view td { border: 1px solid var(--line, #ccc); padding: 4px 8px; vertical-align: top; text-align: left; }
+.md-view th { background: #f3f1ea; }
+.md-view .md-note { font-size: .72em; font-style: italic; color: var(--muted, #999); }
+.md-view .md-block { margin: 6px 0; overflow-x: auto; }
+.md-math .katex { font-size: 1.05em; }
+.lesson-qa-line .md-math { white-space: nowrap; }
 .lesson-notices { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line, #ddd); border-radius: 10px; padding: 10px 12px; }
 .lesson-notices button { align-self: flex-start; }
 .lesson-cards { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; }
