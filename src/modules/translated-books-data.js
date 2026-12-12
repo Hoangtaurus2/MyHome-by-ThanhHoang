@@ -1,0 +1,98 @@
+// Sách dịch (0.6.66): Kệ sách → Sách → Chương. Mỗi chương là một file HTML trên Storage: books/<mã chương>.html.
+// Mục lục nằm ở Firestore translatedBooks/catalog: { shelves: [{ id, name, books: [{ id, title, chapters: [{ id, title, size, version }] }] }] }.
+// Quyền đọc theo thứ tự chương (anh chốt 2026-12-12): Guest đọc chương 1, User đọc 2 chương đầu, Member/Mod/Admin đọc hết.
+// Quyền này ghi vào metadata minRole của file để Storage Rules chặn thật, không chỉ ẩn ở giao diện.
+
+export const READER_ROLES = ['guest', 'user', 'member'];
+
+// Chương thứ index (đếm từ 0) cần tối thiểu vai trò nào.
+export function chapterMinRole(index) {
+  if (index < 1) return 'guest';
+  if (index < 2) return 'user';
+  return 'member';
+}
+
+export function canReadChapter(role, index) {
+  if (['admin', 'mod', 'member'].includes(role)) return true;
+  if (role === 'user') return index < 2;
+  return index < 1;
+}
+
+export function lockedMessage(role) {
+  return role === 'guest'
+    ? 'Khách đọc thử được chương đầu. Đăng nhập để đọc thêm, Member đọc được cả cuốn.'
+    : 'Tài khoản User đọc được 2 chương đầu. Chương này chỉ dành cho Member.';
+}
+
+export const chapterPath = chapterId => `books/${chapterId}.html`;
+
+export function newBookId(prefix) {
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  return `${prefix}_${[...bytes].map(byte => alphabet[byte % alphabet.length]).join('')}`;
+}
+
+export function emptyCatalog() {
+  return { shelves: [] };
+}
+
+export function normalizeCatalog(data) {
+  const shelves = Array.isArray(data?.shelves) ? data.shelves : [];
+  return {
+    shelves: shelves.map(shelf => ({
+      id: String(shelf.id || ''),
+      name: String(shelf.name || ''),
+      books: (Array.isArray(shelf.books) ? shelf.books : []).map(book => ({
+        id: String(book.id || ''),
+        title: String(book.title || ''),
+        chapters: (Array.isArray(book.chapters) ? book.chapters : []).map(chapter => ({
+          id: String(chapter.id || ''),
+          title: String(chapter.title || ''),
+          size: Number(chapter.size) || 0,
+          version: Number(chapter.version) || 0
+        })).filter(chapter => chapter.id)
+      })).filter(book => book.id)
+    })).filter(shelf => shelf.id)
+  };
+}
+
+// Các chương đổi bậc quyền sau khi thêm/xoá/đổi thứ tự: so mục lục cũ với mới, trả [{ id, minRole }] cần cập nhật metadata.
+export function changedMinRoles(beforeBook, afterBook) {
+  const before = new Map((beforeBook?.chapters || []).map((chapter, index) => [chapter.id, chapterMinRole(index)]));
+  return (afterBook?.chapters || []).flatMap((chapter, index) => {
+    const minRole = chapterMinRole(index);
+    return before.has(chapter.id) && before.get(chapter.id) !== minRole ? [{ id: chapter.id, minRole }] : [];
+  });
+}
+
+// Tên chương gợi ý từ file: ưu tiên tiêu đề lớn trong trang (vd "Đầu và Cổ"), rồi <title>, rồi tên file.
+export function suggestChapterTitle(html, fileName = '') {
+  const pick = pattern => (String(html).match(pattern)?.[1] || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  const banner = pick(/class="banner-main-title"[^>]*>([\s\S]*?)<\/div>/i);
+  if (banner) return banner.slice(0, 120);
+  const heading = pick(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+  if (heading) return heading.slice(0, 120);
+  const title = pick(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  if (title) return title.slice(0, 120);
+  return fileName.replace(/\.html?$/i, '').replace(/[_-]+/g, ' ').trim().slice(0, 120) || 'Chương mới';
+}
+
+export function formatBookSize(bytes) {
+  if (!bytes) return '';
+  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+// Lật trang: số trang mỗi lượt (2 trang cạnh nhau khi màn hình rộng) và trang đầu của lượt chứa trang index.
+export function spreadStart(index, perView) {
+  return perView > 1 ? index - (index % perView) : index;
+}
+
+// Khung đọc phải cho trang web gắn sự kiện (chạm để mở băng che, vuốt lật trang) nên không dùng sandbox được;
+// thay vào đó chèn luật cấm mọi script ngay đầu <head> để file sách không chạy được mã nào.
+export const NO_SCRIPT_POLICY = '<meta http-equiv="Content-Security-Policy" content="script-src \'none\'; object-src \'none\'; frame-src \'none\'; connect-src \'none\'; form-action \'none\'; base-uri \'none\'">';
+export function withNoScriptPolicy(html) {
+  const text = String(html);
+  const head = text.match(/<head\b[^>]*>/i);
+  if (head) return text.slice(0, head.index + head[0].length) + NO_SCRIPT_POLICY + text.slice(head.index + head[0].length);
+  return `<!DOCTYPE html><head>${NO_SCRIPT_POLICY}</head>${text.replace(/^\s*<!DOCTYPE[^>]*>/i, '')}`;
+}

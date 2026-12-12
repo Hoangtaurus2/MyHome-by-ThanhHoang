@@ -81,7 +81,7 @@ console.log('PASS library semester summary');
 {
   const library = (await import('node:fs')).readFileSync(new URL('../src/modules/library.js', import.meta.url), 'utf8');
   assert.match(library, /<h1 id="library-title" class="sr-only">Thư viện<\/h1>/);
-  assert.match(library, /\$\{libraryDriveCard\(\)\}\s*<\/div>\s*\$\{searchBox\(\)\}/, 'ô tìm kiếm ngay dưới hàng tóm tắt');
+  assert.match(library, /\$\{libraryDriveCard\(\)\}\s*\$\{translatedBooksCard\(\)\}\s*<\/div>\s*\$\{searchBox\(\)\}/, 'ô tìm kiếm ngay dưới hàng tóm tắt (Tài liệu, Sách dịch)');
   console.log('PASS library header and search position');
 }
 

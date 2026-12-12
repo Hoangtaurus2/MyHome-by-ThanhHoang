@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, formatBookSize, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, NO_SCRIPT_POLICY } from '../src/modules/translated-books-data.js';
+
+// Quyền đọc theo chương (anh chốt 2026-12-12): Guest chương 1, User 2 chương đầu, Member/Mod/Admin hết.
+assert.deepEqual([0, 1, 2, 9].map(chapterMinRole), ['guest', 'user', 'member', 'member']);
+assert.deepEqual([0, 1, 2].map(index => canReadChapter('guest', index)), [true, false, false]);
+assert.deepEqual([0, 1, 2].map(index => canReadChapter('user', index)), [true, true, false]);
+for (const role of ['member', 'mod', 'admin']) assert.equal(canReadChapter(role, 30), true);
+
+// Đổi thứ tự / xoá chương: chỉ những chương đổi bậc quyền mới cần sửa metadata.
+const before = { chapters: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] };
+assert.deepEqual(changedMinRoles(before, { chapters: [{ id: 'b' }, { id: 'a' }, { id: 'c' }] }), [{ id: 'b', minRole: 'guest' }, { id: 'a', minRole: 'user' }]);
+assert.deepEqual(changedMinRoles(before, { chapters: [{ id: 'b' }, { id: 'c' }] }), [{ id: 'b', minRole: 'guest' }, { id: 'c', minRole: 'user' }]);
+assert.deepEqual(changedMinRoles(before, before), []);
+
+// Mã chương khớp storage.rules (ch_ + chữ thường/số).
+const id = newBookId('ch');
+assert.match(id, /^ch_[a-z0-9]{12}$/);
+assert.equal(chapterPath(id), `books/${id}.html`);
+const storageRules = readFileSync(new URL('../storage.rules', import.meta.url), 'utf8');
+assert.match(storageRules, /match \/books\/\{fileId\}/);
+assert.match(storageRules, /minRole/);
+assert.match(readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'), /match \/translatedBooks\/catalog/);
+
+// Tên chương gợi ý: tiêu đề lớn trong trang trước, rồi <title>, rồi tên file.
+assert.equal(suggestChapterTitle('<title>x</title><div class="banner-main-title">Đầu và Cổ</div>'), 'Đầu và Cổ');
+assert.equal(suggestChapterTitle('<title>Sinh lý tim</title>'), 'Sinh lý tim');
+assert.equal(suggestChapterTitle('', '2_than_minh.html'), '2 than minh');
+
+assert.equal(formatBookSize(17755764), '16,9 MB');
+assert.equal(formatBookSize(2048), '2 KB');
+assert.equal(spreadStart(5, 2), 4);
+assert.equal(spreadStart(5, 1), 5);
+
+const catalog = normalizeCatalog({ shelves: [{ id: 's', name: 'Giải phẫu', books: [{ id: 'b', title: 'Netter', chapters: [{ id: 'c', title: 'Đầu và Cổ', size: '10' }, { title: 'mất mã' }] }] }, { name: 'không mã' }] });
+assert.equal(catalog.shelves.length, 1);
+assert.deepEqual(catalog.shelves[0].books[0].chapters, [{ id: 'c', title: 'Đầu và Cổ', size: 10, version: 0 }]);
+assert.deepEqual(normalizeCatalog(null), { shelves: [] });
+
+// File sách luôn bị chèn luật cấm script ngay đầu <head>.
+assert.equal(withNoScriptPolicy('<!DOCTYPE html><html><head lang="vi"><title>a</title></head></html>'), `<!DOCTYPE html><html><head lang="vi">${NO_SCRIPT_POLICY}<title>a</title></head></html>`);
+assert.ok(withNoScriptPolicy('<!doctype html><p>x</p>').startsWith(`<!DOCTYPE html><head>${NO_SCRIPT_POLICY}</head><p>`));
+
+console.log('translated-books: ok');

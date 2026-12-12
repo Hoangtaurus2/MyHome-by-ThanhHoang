@@ -3,6 +3,21 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.66',
+    date: '2026-12-12',
+    title: 'Sách dịch trong Thư viện',
+    status: 'local',
+    changes: {
+      added: [
+        'Thư viện có thêm ô "Sách dịch" cạnh "Tài liệu": Kệ sách (vd Giải phẫu, Sinh lý) → Sách → Chương. Mỗi chương là một file sách dịch HTML, giữ nguyên chất lượng hình.',
+        'Hai chế độ đọc: Cuộn dọc (mặc định) và Lật trang. Lật trang mỗi lượt hiện 2 trang: mặt hình và mặt chú thích, máy tính xếp cạnh nhau, điện thoại xếp trên dưới; lật bằng nút mũi tên, phím ← →, hoặc vuốt trên điện thoại.',
+        'Lật trang che tên các chú thích bằng băng màu: rê chuột (máy tính) hoặc chạm (điện thoại) để hiện, vừa đọc vừa học.',
+        'Quyền đọc: Khách đọc chương 1, User đọc 2 chương đầu, Member đọc cả cuốn. Chương bị khoá hiện ổ khoá, Firebase chặn thật cả file.',
+        'Admin thêm/đổi tên/xoá kệ, sách, chương; thêm nhiều file chương một lúc, thay file, đổi thứ tự chương ngay trong trang Sách dịch.'
+      ]
+    }
+  },
+  {
     version: '0.6.65',
     date: '2026-12-12',
     title: 'Rê chuột: khung phóng 2%, chữ phóng 6%',

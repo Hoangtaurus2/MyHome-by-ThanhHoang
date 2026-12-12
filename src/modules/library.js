@@ -19,6 +19,7 @@ import { openAnkiEditor } from './anki-editor.js';
 import { requestStudyNode, studyNodeForDeck, studyNodeForLecturer } from './study-room.js';
 import { copyToClipboard } from './card-tools.js';
 import { lecturerPhotoFor } from './lecturer-photo.js';
+import { closeTranslatedBooks, openTranslatedBooks } from './translated-books.js';
 
 // Ảnh giảng viên trong src/assets/giang-vien/ (tên tệp không dấu, xem README ở đó).
 const LECTURER_PHOTOS = import.meta.glob('../assets/giang-vien/*.{webp,jpg,jpeg,png}', { eager: true, import: 'default' });
@@ -121,6 +122,9 @@ function libraryDriveCard() {
   return `<button type="button" class="root-drive-card" data-root-drive-missing>${content}</button>`;
 }
 
+// Ô "Sách dịch" (0.6.66): mở tủ sách dịch HTML (translated-books.js), ai cũng bấm được, quyền đọc tính theo chương.
+const translatedBooksCard = () => `<button type="button" class="root-drive-card" data-translated-books><span class="root-drive-icon">${icon('book', 18)}</span><span class="root-drive-copy"><strong>Sách dịch</strong></span>${icon('chevron', 17)}</button>`;
+
 // Tài khoản đang mở Thư viện (để lưu thứ tự học phần riêng của Member).
 let libraryAccount = null;
 
@@ -220,6 +224,7 @@ function semesterView() {
       <button data-picker="semesters" aria-haspopup="dialog"><span><strong>${libraryData.length}</strong> học kỳ</span>${icon('chevron', 18)}</button>
       <button data-picker="courses" aria-haspopup="dialog"><span><strong>${courseCount()}</strong> học phần</span>${icon('chevron', 18)}</button>
       ${libraryDriveCard()}
+      ${translatedBooksCard()}
     </div>
     ${searchBox()}
     <div class="library-section-heading semester-heading"><div><span class="eyebrow ink">Chương trình đào tạo</span></div><span>120 tín chỉ</span></div>
@@ -1266,6 +1271,7 @@ export function mountLibrary(root, account) {
       if (url) openDriveManager(LIBRARY_DRIVE_KEY, 'Thư mục chính · Thư viện', url);
       else openDriveEditor(LIBRARY_DRIVE_KEY, 'Thư mục chính · Thư viện');
     });
+    contentRoot.querySelector('[data-translated-books]')?.addEventListener('click', openTranslatedBooks);
     contentRoot.querySelector('[data-root-drive-missing]')?.addEventListener('click', () => mountDriveModal(driveNotice('Thư mục chính · Thư viện')));
     contentRoot.querySelectorAll('[data-toggle-semester]').forEach(button => button.addEventListener('click', () => {
       const semesterId = button.dataset.toggleSemester;
@@ -1332,5 +1338,5 @@ export function mountLibrary(root, account) {
   contentRoot.addEventListener('input', event => { if (event.target.id !== 'library-search') return; state.rawQuery = event.target.value; state.query = event.target.value.trim(); draw(); });
   bindContent();
   initializeCloud();
-  return () => { active = false; unsubscribeCloud?.(); stops.forEach(stop => stop?.()); sessionView = emptySessions(); ankiIndex = {}; closePicker(); closeDriveModal(); document.removeEventListener('keydown', onEscape); document.removeEventListener('click', guardGuest, true); guestToast.remove(); document.querySelector('[data-anki-editor]')?.remove(); };
+  return () => { active = false; unsubscribeCloud?.(); stops.forEach(stop => stop?.()); sessionView = emptySessions(); ankiIndex = {}; closePicker(); closeDriveModal(); document.removeEventListener('keydown', onEscape); document.removeEventListener('click', guardGuest, true); guestToast.remove(); document.querySelector('[data-anki-editor]')?.remove(); closeTranslatedBooks(); };
 }

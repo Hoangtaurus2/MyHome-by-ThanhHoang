@@ -1,0 +1,495 @@
+// Sách dịch (0.6.66): ô "Sách dịch" ở Thư viện mở trang phủ màn hình: Kệ sách → Sách → Chương → đọc.
+// Đọc: Cuộn dọc (mặc định) hoặc Lật trang. Lật trang che tên chú thích (danh sách số 1., 2., …) bằng băng màu,
+// rê chuột hoặc chạm vào thì hiện (vừa đọc vừa học). File chương mở trong khung riêng, chèn luật cấm script (withNoScriptPolicy).
+// Admin thêm/sửa/xoá kệ, sách, chương ngay tại đây. Quy tắc quyền: translated-books-data.js + storage.rules.
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { currentStorage, db } from '../firebase.js';
+import { icon } from '../components/icons.js';
+import { currentEffectiveRole } from './role-preview.js';
+import { escapeHtml } from './access-policy.js';
+import { askConfirm } from './ask-confirm.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy } from './translated-books-data.js';
+
+const MODE_KEY = 'myhome-book-mode';
+const CACHE_NAME = 'myhome-books';
+const MAX_FILE = 60 * 1024 * 1024;
+const catalogRef = () => doc(db, 'translatedBooks', 'catalog');
+const role = () => currentEffectiveRole();
+const isAdmin = () => role() === 'admin';
+
+let view = null;
+
+const findShelf = id => view.catalog.shelves.find(shelf => shelf.id === id);
+const findBook = (shelf, id) => shelf?.books.find(book => book.id === id);
+
+export function openTranslatedBooks() {
+  if (view) return;
+  document.body.insertAdjacentHTML('beforeend', `<div class="books-view" data-books role="dialog" aria-modal="true" aria-label="Sách dịch">
+    <header class="books-bar">
+      <button type="button" class="icon-btn books-back" data-books-back aria-label="Quay lại">${icon('chevron', 18)}</button>
+      <nav class="library-breadcrumb books-crumbs" data-books-crumbs aria-label="Đường dẫn sách dịch"></nav>
+      <div class="books-tools" data-books-tools></div>
+      <button type="button" class="icon-btn" data-books-close aria-label="Đóng">${icon('times', 18)}</button>
+    </header>
+    <main class="books-body" data-books-body><p class="books-empty">Đang mở tủ sách…</p></main>
+    <p class="lecturer-copy-toast is-wrap" data-books-toast role="status"></p>
+  </div>`);
+  const root = document.body.lastElementChild;
+  view = { root, catalog: emptyCatalog(), shelfId: null, bookId: null, reader: null, busy: '' };
+  document.body.classList.add('modal-open');
+  root.querySelector('[data-books-close]').addEventListener('click', closeTranslatedBooks);
+  root.querySelector('[data-books-back]').addEventListener('click', goBack);
+  root.addEventListener('click', onClick);
+  root.querySelector('[data-books-crumbs]').addEventListener('click', event => {
+    const button = event.target.closest('[data-crumb]');
+    if (!button) return;
+    closeReader();
+    if (button.dataset.crumb === 'root') Object.assign(view, { shelfId: null, bookId: null });
+    if (button.dataset.crumb === 'shelf') view.bookId = null;
+    draw();
+  });
+  document.addEventListener('keydown', onKey);
+  loadCatalog();
+}
+
+export function closeTranslatedBooks() {
+  if (!view) return;
+  closeReader();
+  view.root.remove();
+  view = null;
+  document.body.classList.remove('modal-open');
+  document.removeEventListener('keydown', onKey);
+}
+
+async function loadCatalog() {
+  try {
+    const snap = await getDoc(catalogRef());
+    if (!view) return;
+    view.catalog = normalizeCatalog(snap.exists() ? snap.data() : null);
+  } catch (error) {
+    if (!view) return;
+    view.loadError = error?.message || 'Không mở được tủ sách.';
+  }
+  draw();
+}
+
+function goBack() {
+  if (!view) return;
+  if (view.reader) { closeReader(); draw(); return; }
+  if (view.bookId) view.bookId = null;
+  else if (view.shelfId) view.shelfId = null;
+  else return closeTranslatedBooks();
+  draw();
+}
+
+function onKey(event) {
+  if (!view || document.querySelector('[data-ask-confirm], [data-books-ask]')) return;
+  if (event.key === 'Escape') { event.preventDefault(); goBack(); return; }
+  if (view.reader?.mode === 'flip') flipKey(event);
+}
+
+function toast(message, event) {
+  const box = view.root.querySelector('[data-books-toast]');
+  const x = event?.clientX ?? window.innerWidth / 2;
+  const y = event?.clientY ?? window.innerHeight - 80;
+  box.style.left = `${Math.min(Math.max(x, 140), window.innerWidth - 140)}px`;
+  box.style.top = `${y + 14}px`;
+  box.textContent = message;
+  box.classList.add('is-visible');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => box.classList.remove('is-visible'), 3200);
+}
+
+// ——— Vẽ các tầng: kệ → sách → chương ———
+function crumbs() {
+  const shelf = findShelf(view.shelfId);
+  const book = findBook(shelf, view.bookId);
+  const chapter = view.reader?.chapter;
+  const part = (label, crumb, last) => last ? `<span>${escapeHtml(label)}</span>` : `<button type="button" data-crumb="${crumb}">${escapeHtml(label)}</button>`;
+  return [
+    part('Sách dịch', 'root', !shelf),
+    shelf && part(shelf.name, 'shelf', !book),
+    book && part(book.title, 'book', !chapter),
+    chapter && `<span>${escapeHtml(chapter.title)}</span>`
+  ].filter(Boolean).join(icon('chevron', 14));
+}
+
+function draw() {
+  if (!view) return;
+  view.root.querySelector('[data-books-crumbs]').innerHTML = crumbs();
+  if (view.reader) return;
+  view.root.querySelector('[data-books-tools]').innerHTML = '';
+  const body = view.root.querySelector('[data-books-body]');
+  const shelf = findShelf(view.shelfId);
+  const book = findBook(shelf, view.bookId);
+  if (view.shelfId && !shelf) view.shelfId = null;
+  if (view.bookId && !book) view.bookId = null;
+  body.innerHTML = view.loadError ? `<p class="books-empty">${escapeHtml(view.loadError)}</p>`
+    : book ? bookPage(shelf, book) : shelf ? shelfPage(shelf) : shelvesPage();
+}
+
+const adminButton = (action, label, iconName = 'plus') => `<button type="button" class="outline-btn books-add" data-act="${action}">${icon(iconName, 16)}${label}</button>`;
+const rowTools = (kind, id, { move = false } = {}) => isAdmin() ? `<span class="books-row-tools">
+    ${move ? `<button type="button" class="icon-btn" data-act="up-${kind}" data-id="${id}" aria-label="Lên trên" title="Lên trên">${icon('chevron', 15)}</button><button type="button" class="icon-btn" data-act="down-${kind}" data-id="${id}" aria-label="Xuống dưới" title="Xuống dưới">${icon('chevron', 15)}</button>` : ''}
+    ${kind === 'chapter' ? `<button type="button" class="icon-btn" data-act="replace-chapter" data-id="${id}" aria-label="Thay file" title="Thay file HTML">${icon('refresh', 15)}</button>` : ''}
+    <button type="button" class="icon-btn" data-act="rename-${kind}" data-id="${id}" aria-label="Đổi tên" title="Đổi tên">${icon('pencil', 15)}</button>
+    <button type="button" class="icon-btn" data-act="delete-${kind}" data-id="${id}" aria-label="Xoá" title="Xoá">${icon('trash', 15)}</button>
+  </span>` : '';
+
+function shelvesPage() {
+  const shelves = view.catalog.shelves;
+  return `<div class="books-heading"><div><span class="eyebrow ink">Thư viện</span><h2>Sách dịch</h2></div>${isAdmin() ? adminButton('add-shelf', 'Thêm kệ sách') : ''}</div>
+    ${shelves.length ? `<div class="books-grid">${shelves.map(shelf => {
+      const count = shelf.books.length;
+      return `<div class="books-card-wrap"><button type="button" class="books-card" data-open-shelf="${shelf.id}"><span class="books-card-icon">${icon('library', 22)}</span><strong>${escapeHtml(shelf.name)}</strong><small>${count} cuốn</small></button>${rowTools('shelf', shelf.id, { move: true })}</div>`;
+    }).join('')}</div>` : `<p class="books-empty">${isAdmin() ? 'Chưa có kệ sách nào. Bấm "Thêm kệ sách" để bắt đầu, ví dụ Giải phẫu, Sinh lý.' : 'Tủ sách đang được chuẩn bị.'}</p>`}`;
+}
+
+function shelfPage(shelf) {
+  return `<div class="books-heading"><div><span class="eyebrow ink">Kệ sách</span><h2>${escapeHtml(shelf.name)}</h2></div>${isAdmin() ? adminButton('add-book', 'Thêm sách') : ''}</div>
+    ${shelf.books.length ? `<div class="books-grid">${shelf.books.map(book => `<div class="books-card-wrap"><button type="button" class="books-card is-book" data-open-book="${book.id}"><span class="books-card-icon">${icon('book', 22)}</span><strong>${escapeHtml(book.title)}</strong><small>${book.chapters.length} chương</small></button>${rowTools('book', book.id, { move: true })}</div>`).join('')}</div>`
+      : `<p class="books-empty">${isAdmin() ? 'Kệ này chưa có sách. Bấm "Thêm sách".' : 'Kệ này chưa có sách.'}</p>`}`;
+}
+
+const readMode = () => localStorage.getItem(MODE_KEY) === 'flip' ? 'flip' : 'scroll';
+const modeSwitch = mode => `<div class="books-mode" role="group" aria-label="Chế độ đọc">
+    <button type="button" data-mode="scroll" class="${mode === 'scroll' ? 'is-active' : ''}" aria-pressed="${mode === 'scroll'}">Cuộn dọc</button>
+    <button type="button" data-mode="flip" class="${mode === 'flip' ? 'is-active' : ''}" aria-pressed="${mode === 'flip'}">Lật trang</button>
+  </div>`;
+
+function bookPage(shelf, book) {
+  const current = role();
+  return `<div class="books-heading"><div><span class="eyebrow ink">${escapeHtml(shelf.name)}</span><h2>${escapeHtml(book.title)}</h2></div>${isAdmin() ? adminButton('add-chapter', 'Thêm chương') : ''}</div>
+    <div class="books-mode-row"><span>Chế độ đọc</span>${modeSwitch(readMode())}</div>
+    ${view.busy ? `<p class="books-busy">${escapeHtml(view.busy)}</p>` : ''}
+    ${book.chapters.length ? `<ol class="books-chapters">${book.chapters.map((chapter, index) => {
+      const open = canReadChapter(current, index);
+      return `<li class="books-chapter-row${open ? '' : ' is-locked'}"><button type="button" class="books-chapter" data-open-chapter="${chapter.id}"><span class="books-chapter-no">${index + 1}</span><strong>${escapeHtml(chapter.title)}</strong><small>${formatBookSize(chapter.size)}</small>${icon(open ? 'arrow' : 'lock', 16)}</button>${rowTools('chapter', chapter.id, { move: true })}</li>`;
+    }).join('')}</ol>` : `<p class="books-empty">${isAdmin() ? 'Sách chưa có chương. Bấm "Thêm chương" rồi chọn file HTML (chọn được nhiều file một lúc).' : 'Sách này chưa có chương.'}</p>`}
+    ${isAdmin() ? '<p class="admin-dialog-note">Quyền đọc: Khách đọc chương 1, User đọc 2 chương đầu, Member đọc hết. File giữ nguyên chất lượng hình.</p>' : ''}`;
+}
+
+// ——— Bấm ———
+async function onClick(event) {
+  if (!view) return;
+  const target = event.target;
+  const shelfButton = target.closest('[data-open-shelf]');
+  if (shelfButton) { view.shelfId = shelfButton.dataset.openShelf; return draw(); }
+  const bookButton = target.closest('[data-open-book]');
+  if (bookButton) { view.bookId = bookButton.dataset.openBook; return draw(); }
+  const modeButton = target.closest('[data-mode]');
+  if (modeButton) {
+    localStorage.setItem(MODE_KEY, modeButton.dataset.mode);
+    if (view.reader) setReaderMode(modeButton.dataset.mode);
+    else draw();
+    return;
+  }
+  const chapterButton = target.closest('[data-open-chapter]');
+  if (chapterButton) return openChapter(chapterButton.dataset.openChapter, event);
+  const flip = target.closest('[data-flip]');
+  if (flip) return turnPage(Number(flip.dataset.flip));
+  const act = target.closest('[data-act]');
+  if (act && isAdmin()) {
+    try { await adminAction(act.dataset.act, act.dataset.id); }
+    catch (error) { view.busy = ''; draw(); toast(error?.message || 'Không lưu được, thử lại sau.'); }
+  }
+}
+
+// ——— Admin ———
+function askText(title, value = '') {
+  return new Promise(resolve => {
+    document.body.insertAdjacentHTML('beforeend', `<div class="admin-dialog-backdrop" style="z-index:1000" data-books-ask><section class="admin-dialog" role="dialog" aria-modal="true"><header><div><span class="eyebrow ink">Sách dịch</span><h2>${escapeHtml(title)}</h2></div></header><form><input class="books-ask-input" maxlength="120" value="${escapeHtml(value)}" required><footer><button type="button" class="outline-btn" data-no>Huỷ</button><button type="submit" class="primary-btn">Lưu</button></footer></form></section></div>`);
+    const box = document.body.lastElementChild;
+    const input = box.querySelector('input');
+    const done = answer => { box.remove(); document.removeEventListener('keydown', onEsc, true); resolve(answer); };
+    const onEsc = event => { if (event.key === 'Escape') { event.stopPropagation(); done(null); } };
+    document.addEventListener('keydown', onEsc, true);
+    box.addEventListener('click', event => { if (event.target === box || event.target.closest('[data-no]')) done(null); });
+    box.querySelector('form').addEventListener('submit', event => { event.preventDefault(); done(input.value.trim() || null); });
+    input.focus(); input.select();
+  });
+}
+
+function pickFiles(multiple) {
+  return new Promise(resolve => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = '.html,.htm,text/html'; input.multiple = multiple;
+    input.addEventListener('change', () => resolve([...input.files]), { once: true });
+    input.click();
+  });
+}
+
+async function saveCatalog(next) {
+  await setDoc(catalogRef(), { shelves: next.shelves, updatedAt: serverTimestamp() });
+  view.catalog = next;
+}
+
+async function uploadChapter(chapterId, file, minRole, label) {
+  if (file.size > MAX_FILE) throw new Error(`File "${file.name}" quá 60 MB.`);
+  const { ref, uploadBytesResumable } = await import('firebase/storage');
+  const task = uploadBytesResumable(ref(await currentStorage(), chapterPath(chapterId)), file, {
+    contentType: 'text/html', cacheControl: 'private, max-age=0', customMetadata: { minRole }
+  });
+  task.on('state_changed', snap => {
+    view.busy = `Đang tải lên ${label}: ${Math.round(snap.bytesTransferred / snap.totalBytes * 100)}%`;
+    const line = view.root.querySelector('.books-busy');
+    if (line) line.textContent = view.busy; else draw();
+  });
+  await task;
+}
+
+async function syncMinRoles(beforeBook, afterBook) {
+  const changes = changedMinRoles(beforeBook, afterBook);
+  if (!changes.length) return;
+  const { ref, updateMetadata } = await import('firebase/storage');
+  const storage = await currentStorage();
+  for (const { id, minRole } of changes) await updateMetadata(ref(storage, chapterPath(id)), { customMetadata: { minRole } });
+}
+
+async function deleteChapterFile(id) {
+  const { ref, deleteObject } = await import('firebase/storage');
+  try { await deleteObject(ref(await currentStorage(), chapterPath(id))); } catch (error) { if (error?.code !== 'storage/object-not-found') throw error; }
+}
+
+function move(list, id, step) {
+  const from = list.findIndex(item => item.id === id);
+  const to = from + step;
+  if (from < 0 || to < 0 || to >= list.length) return false;
+  list.splice(to, 0, list.splice(from, 1)[0]);
+  return true;
+}
+
+async function adminAction(action, id) {
+  const next = structuredClone(view.catalog);
+  const shelf = next.shelves.find(item => item.id === view.shelfId);
+  const book = shelf?.books.find(item => item.id === view.bookId);
+  const before = book && structuredClone(book);
+  const [verb, kind] = action.split('-');
+  const list = kind === 'shelf' ? next.shelves : kind === 'book' ? shelf?.books : book?.chapters;
+  const item = list?.find(entry => entry.id === id);
+
+  if (action === 'add-shelf') {
+    const name = await askText('Thêm kệ sách');
+    if (!name) return;
+    next.shelves.push({ id: newBookId('shelf'), name, books: [] });
+    await saveCatalog(next);
+  } else if (action === 'add-book') {
+    const title = await askText('Thêm sách');
+    if (!title || !shelf) return;
+    shelf.books.push({ id: newBookId('book'), title, chapters: [] });
+    await saveCatalog(next);
+  } else if (action === 'add-chapter') {
+    if (!book) return;
+    const files = await pickFiles(true);
+    for (const file of files) {
+      const html = await file.text();
+      const title = files.length === 1 ? await askText('Tên chương', suggestChapterTitle(html, file.name)) : suggestChapterTitle(html, file.name);
+      if (!title) continue;
+      const chapter = { id: newBookId('ch'), title, size: file.size, version: Date.now() };
+      await uploadChapter(chapter.id, file, chapterMinRole(book.chapters.length), title);
+      book.chapters.push(chapter);
+      await saveCatalog(structuredClone(next));
+    }
+    view.busy = '';
+  } else if (action === 'replace-chapter' && item) {
+    const [file] = await pickFiles(false);
+    if (!file) return;
+    await uploadChapter(item.id, file, chapterMinRole(book.chapters.indexOf(item)), item.title);
+    Object.assign(item, { size: file.size, version: Date.now() });
+    await saveCatalog(next);
+    view.busy = '';
+  } else if (verb === 'rename' && item) {
+    const name = await askText('Đổi tên', item.name ?? item.title);
+    if (!name) return;
+    if (kind === 'shelf') item.name = name; else item.title = name;
+    await saveCatalog(next);
+  } else if ((verb === 'up' || verb === 'down') && item) {
+    if (!move(list, id, verb === 'up' ? -1 : 1)) return;
+    await saveCatalog(next);
+    if (kind === 'chapter') await syncMinRoles(before, book);
+  } else if (verb === 'delete' && item) {
+    if (kind === 'shelf' && item.books.length) return toast('Kệ còn sách. Xoá hoặc chuyển hết sách trước khi xoá kệ.');
+    const files = kind === 'book' ? item.chapters : kind === 'chapter' ? [item] : [];
+    const label = item.name ?? item.title;
+    if (!await askConfirm(`Xoá "${label}"${files.length ? ` cùng ${files.length} file chương` : ''}? Không khôi phục được.`, { ok: 'Xoá' })) return;
+    list.splice(list.indexOf(item), 1);
+    await saveCatalog(next);
+    if (kind === 'chapter') await syncMinRoles(before, book);
+    for (const chapter of files) await deleteChapterFile(chapter.id);
+  }
+  draw();
+}
+
+// ——— Đọc ———
+const cacheUrl = (chapter) => `${location.origin}/__sach-dich/${chapter.id}?v=${chapter.version}`;
+
+async function loadChapterBlob(chapter) {
+  let cache = null;
+  try {
+    cache = await caches.open(CACHE_NAME);
+    const hit = await cache.match(cacheUrl(chapter));
+    if (hit) return await hit.blob();
+  } catch { cache = null; }
+  const { ref, getBlob } = await import('firebase/storage');
+  const blob = await getBlob(ref(await currentStorage(), chapterPath(chapter.id)));
+  if (cache) {
+    try {
+      for (const key of await cache.keys()) if (key.url.includes(`/__sach-dich/${chapter.id}?`)) await cache.delete(key);
+      await cache.put(cacheUrl(chapter), new Response(blob, { headers: { 'content-type': 'text/html; charset=utf-8' } }));
+    } catch {}
+  }
+  return blob;
+}
+
+async function openChapter(chapterId, event) {
+  const shelf = findShelf(view.shelfId);
+  const book = findBook(shelf, view.bookId);
+  const index = book?.chapters.findIndex(chapter => chapter.id === chapterId) ?? -1;
+  if (index < 0) return;
+  if (!canReadChapter(role(), index)) return toast(lockedMessage(role()), event);
+  const chapter = book.chapters[index];
+  const mode = readMode();
+  view.reader = { chapter, mode, pages: [], page: 0, url: '', doc: null };
+  view.root.querySelector('[data-books-crumbs]').innerHTML = crumbs();
+  view.root.querySelector('[data-books-tools]').innerHTML = `<span class="books-page-count" data-page-count></span>${modeSwitch(mode)}`;
+  const body = view.root.querySelector('[data-books-body]');
+  body.innerHTML = `<div class="books-reader is-${mode}"><p class="books-empty" data-reader-status>Đang tải chương ${escapeHtml(chapter.title)}${chapter.size ? ` (${formatBookSize(chapter.size)})` : ''}…</p>
+    <button type="button" class="icon-btn books-flip-btn is-prev" data-flip="-1" aria-label="Trang trước">${icon('chevron', 22)}</button>
+    <iframe class="books-frame" title="${escapeHtml(chapter.title)}" hidden></iframe>
+    <button type="button" class="icon-btn books-flip-btn is-next" data-flip="1" aria-label="Trang sau">${icon('chevron', 22)}</button></div>`;
+  const reader = view.reader;
+  try {
+    const blob = await loadChapterBlob(chapter);
+    if (view?.reader !== reader) return;
+    reader.url = URL.createObjectURL(new Blob([withNoScriptPolicy(await blob.text())], { type: 'text/html' }));
+    const frame = body.querySelector('iframe');
+    frame.addEventListener('load', () => prepareFrame(frame, reader), { once: true });
+    frame.src = reader.url;
+  } catch (error) {
+    if (view?.reader !== reader) return;
+    const denied = error?.code === 'storage/unauthorized';
+    body.querySelector('[data-reader-status]').textContent = denied ? lockedMessage(role()) : `Không tải được chương: ${error?.message || 'lỗi mạng'}`;
+  }
+}
+
+const FRAME_STYLE = `
+html.bk-flip body { display: flex; flex-direction: column; align-items: center; gap: 22px; min-height: 100vh; }
+html.bk-flip.bk-spread body { flex-direction: row; justify-content: center; align-items: flex-start; }
+html.bk-flip .bk-show { width: 100%; }
+html.bk-flip .pdf-page, html.bk-flip body > .bk-page { display: none !important; }
+html.bk-flip .pdf-page.bk-show, html.bk-flip body > .bk-page.bk-show { display: block !important; margin: 0 !important; }
+html.bk-flip.bk-spread .bk-show { flex: 1 1 0; min-width: 0; }
+html.bk-flip ol.legend-list li > span:last-child:not(.leg-num) {
+  background: #dccfbd; color: transparent !important; border-radius: 4px; cursor: pointer; user-select: none;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background .18s ease, color .18s ease;
+}
+html.bk-flip ol.legend-list li > span.bk-open:last-child:not(.leg-num) { background: transparent; color: inherit !important; }
+@media (hover: hover) { html.bk-flip ol.legend-list li > span:last-child:not(.leg-num):hover { background: transparent; color: inherit !important; } }
+`;
+
+function prepareFrame(frame, reader) {
+  if (view?.reader !== reader) return;
+  const doc = frame.contentDocument;
+  if (!doc) return;
+  const style = doc.createElement('style');
+  style.textContent = FRAME_STYLE;
+  doc.head.append(style);
+  let pages = [...doc.querySelectorAll('section.pdf-page')];
+  if (!pages.length) {
+    pages = [...doc.body.children].filter(element => !['SCRIPT', 'STYLE'].includes(element.tagName));
+    pages.forEach(page => page.classList.add('bk-page'));
+  }
+  Object.assign(reader, { doc, frame, pages });
+  doc.addEventListener('click', event => {
+    const band = event.target.closest?.('ol.legend-list li > span:last-child');
+    if (band && reader.mode === 'flip' && !band.classList.contains('leg-num')) band.classList.toggle('bk-open');
+  });
+  doc.addEventListener('keydown', event => { if (event.key === 'Escape') goBack(); else if (reader.mode === 'flip') flipKey(event); });
+  let touch = null;
+  doc.addEventListener('touchstart', event => { touch = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null; }, { passive: true });
+  doc.addEventListener('touchend', event => {
+    if (!touch || reader.mode !== 'flip') return;
+    const dx = event.changedTouches[0].clientX - touch.x;
+    const dy = event.changedTouches[0].clientY - touch.y;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) turnPage(dx < 0 ? 1 : -1);
+    touch = null;
+  });
+  reader.onResize = () => { if (reader.mode === 'flip') showPages(); };
+  frame.contentWindow.addEventListener('resize', reader.onResize);
+  view.root.querySelector('[data-reader-status]')?.remove();
+  frame.hidden = false;
+  setReaderMode(reader.mode);
+}
+
+// Mỗi lượt 2 trang (mặt hình + mặt chú thích): màn hình rộng xếp cạnh nhau, hẹp (điện thoại) xếp trên dưới.
+const PER_VIEW = 2;
+const isWide = reader => (reader.frame?.clientWidth || 0) >= 1180;
+
+function showPages() {
+  const reader = view?.reader;
+  if (!reader?.doc) return;
+  const count = PER_VIEW;
+  reader.page = spreadStart(Math.min(Math.max(reader.page, 0), reader.pages.length - 1), count);
+  reader.doc.documentElement.classList.toggle('bk-spread', isWide(reader));
+  reader.pages.forEach((page, index) => page.classList.toggle('bk-show', index >= reader.page && index < reader.page + count));
+  reader.frame.contentWindow.scrollTo(0, 0);
+  const last = Math.min(reader.page + count, reader.pages.length);
+  const counter = view.root.querySelector('[data-page-count]');
+  if (counter) counter.textContent = `${reader.page + 1}${last > reader.page + 1 ? `–${last}` : ''} / ${reader.pages.length}`;
+  view.root.querySelector('[data-flip="-1"]').disabled = reader.page <= 0;
+  view.root.querySelector('[data-flip="1"]').disabled = reader.page + count >= reader.pages.length;
+}
+
+function turnPage(step) {
+  const reader = view?.reader;
+  if (!reader?.doc || reader.mode !== 'flip') return;
+  const count = PER_VIEW;
+  const next = reader.page + step * count;
+  if (next < 0 || next >= reader.pages.length) return;
+  reader.page = next;
+  showPages();
+}
+
+function flipKey(event) {
+  if (['ArrowRight', 'PageDown'].includes(event.key)) { event.preventDefault(); turnPage(1); }
+  if (['ArrowLeft', 'PageUp'].includes(event.key)) { event.preventDefault(); turnPage(-1); }
+}
+
+function setReaderMode(mode) {
+  const reader = view?.reader;
+  if (!reader) return;
+  const wasScroll = reader.mode === 'scroll';
+  reader.mode = mode;
+  view.root.querySelectorAll('[data-mode]').forEach(button => {
+    button.classList.toggle('is-active', button.dataset.mode === mode);
+    button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+  });
+  view.root.querySelector('.books-reader')?.classList.toggle('is-flip', mode === 'flip');
+  view.root.querySelector('.books-reader')?.classList.toggle('is-scroll', mode === 'scroll');
+  if (!reader.doc) return;
+  const html = reader.doc.documentElement;
+  if (mode === 'flip') {
+    // Lật từ đúng trang đang đọc khi cuộn.
+    if (wasScroll && html.classList.contains('bk-flip') === false) {
+      const at = reader.pages.findIndex(page => page.getBoundingClientRect().bottom > 60);
+      if (at > 0) reader.page = at;
+    }
+    html.classList.add('bk-flip');
+    showPages();
+  } else {
+    const current = reader.pages[reader.page];
+    const wasFlip = html.classList.contains('bk-flip');
+    html.classList.remove('bk-flip', 'bk-spread');
+    reader.pages.forEach(page => page.classList.remove('bk-show'));
+    reader.doc.querySelectorAll('.bk-open').forEach(band => band.classList.remove('bk-open'));
+    if (wasFlip && current) current.scrollIntoView();
+    const counter = view.root.querySelector('[data-page-count]');
+    if (counter) counter.textContent = '';
+  }
+}
+
+function closeReader() {
+  if (!view?.reader) return;
+  if (view.reader.url) URL.revokeObjectURL(view.reader.url);
+  view.reader = null;
+}

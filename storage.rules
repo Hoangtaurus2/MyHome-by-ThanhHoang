@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Kho ảnh Firebase Storage (0.6.51). Hiện chỉ có ảnh Phòng tập: practice/<mã ảnh>.
+// Kho Firebase Storage: ảnh Phòng tập practice/<mã ảnh> (0.6.51), sách dịch books/<mã chương>.html (0.6.66).
 // Ai cũng xem được, giống câu hỏi và ảnh Phòng tập trên Firestore trước đây (practiceQuestions, ankiImages đều đọc công khai).
 // Admin và Mod (hồ sơ users/{uid} đang hoạt động; Mod từ 0.6.52) được tải lên, chỉ Admin xoá; ảnh ≤ 1 MB.
 service firebase.storage {
@@ -22,6 +22,24 @@ service firebase.storage {
         && imageId.matches('img_[A-Za-z0-9]+')
         && request.resource.size < 1024 * 1024
         && request.resource.contentType.matches('image/(webp|jpeg|png)');
+      allow delete: if isAdmin();
+    }
+
+    // Sách dịch (0.6.66): books/<mã chương>.html. Quyền đọc ghi trong metadata minRole theo thứ tự chương:
+    // guest = ai cũng đọc (chương 1), user = tài khoản đang hoạt động (chương 2), member = Member/Mod/Admin. Chỉ Admin tải lên, sửa, xoá.
+    function profileData() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+    }
+    match /books/{fileId} {
+      allow read: if fileId.matches('ch_[a-z0-9]+[.]html') && (
+        resource.metadata.get('minRole', 'member') == 'guest'
+        || (request.auth != null && profileData().status == 'active'
+          && (resource.metadata.get('minRole', 'member') == 'user' || profileData().role in ['admin', 'mod', 'member'])));
+      allow create, update: if isAdmin()
+        && fileId.matches('ch_[a-z0-9]+[.]html')
+        && request.resource.size < 60 * 1024 * 1024
+        && request.resource.contentType.matches('text/html.*')
+        && request.resource.metadata.get('minRole', '') in ['guest', 'user', 'member'];
       allow delete: if isAdmin();
     }
 

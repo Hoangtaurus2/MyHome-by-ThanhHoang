@@ -577,6 +577,14 @@ service cloud.firestore {
       allow read: if true;
       allow write: if (isAdmin() || isMod()) && packId.matches('[a-z]+[0-9]+|t-[a-z-]+');
     }
+    // Mục lục Sách dịch (0.6.66, src/modules/translated-books.js): ai cũng đọc (Khách thấy tên kệ, sách, chương); chỉ Admin ghi.
+    // File chương nằm ở Storage books/, quyền đọc file do storage.rules quyết.
+    match /translatedBooks/catalog {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(['shelves', 'updatedAt'])
+        && request.resource.data.shelves is list;
+    }
     match /shared/practiceIndex {
       allow read: if true;
       allow write: if isAdmin() || isMod();
