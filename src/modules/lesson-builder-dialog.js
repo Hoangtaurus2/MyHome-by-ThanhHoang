@@ -13,7 +13,7 @@ import { normalizeCard, validateCard, CARD_TYPE_LABELS } from './anki-cards.js';
 import { loadDeckForEdit, saveCardAids, saveDeck } from './anki-store.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, AUTO_STAGES, QUESTION_SOURCES, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, renameStageLinks, stageDocKey, stageDocName, stampTime, fixOutlineLinks, outlinePrompt, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, fillDefinition, tidyOutline } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, AUTO_STAGES, QUESTION_SOURCES, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, renameStageLinks, stageDocKey, stageDocName, stampTime, fixOutlineLinks, outlinePrompt, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, noticeItems, normalizePrompt, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, fillDefinition, tidyOutline, oldLessonFolder, lessonDocTitle, lessonFiles } from './lesson-builder.js';
 import { driveFindDoc, driveSaveDoc, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Dàn ý và Flashcard Sonnet (khoá v2 để bỏ lựa chọn cũ).
@@ -56,8 +56,10 @@ async function readyVault() {
 export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, driveUrl = '', docsKey = '', docsUrl = '', heading, deck, editor, icons = {} }) {
   document.querySelector('[data-lesson-builder]')?.remove();
   const folder = lessonFolder(session, lessonIndex, heading.lesson);
+  // Mã của bài giữ theo thư mục cũ: Docs đã tạo, thời gian soạn, câu hỏi đang làm vẫn nhận ra sau khi chuyển thư mục.
+  const key = oldLessonFolder(session, lessonIndex, heading.lesson);
   const lessonName = heading.lesson || deck.label;
-  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(folder), times: readTimes(folder), stepStartedAt: 0, docsUrl, qa: readQa(folder), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, drafts: {}, deckCards: null };
+  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(key), times: readTimes(key), stepStartedAt: 0, docsUrl, qa: readQa(key), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, drafts: {}, deckCards: null };
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor lesson-builder" role="dialog" aria-modal="true" aria-labelledby="lesson-builder-title" data-lesson-builder><section class="drive-editor-panel lesson-builder-panel"></section></div>`);
   const root = document.body.lastElementChild;
   const panel = root.querySelector('section');
@@ -273,6 +275,16 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   };
   // Bài soạn trước 0.5.96: đổi tên file theo thứ tự mới, sửa link trong file dàn ý trỏ sang tên mới của file Chuẩn hoá.
   const migrate = async () => {
+    // 0.6.62: chuyển các file của bài từ "…/Docs/Buổi N/<bài>" lên "…/<giảng viên>/<bài>", sửa link trong file trỏ theo chỗ mới.
+    if (key !== folder) {
+      let moved = 0;
+      for (const name of lessonFiles()) if (await vaultRename(state.vault, `${key}/${name}`, `${folder}/${name}`)) moved += 1;
+      for (const name of [...STAGES.map(stage => stage.file), 'Soạn bài.md']) {
+        const text = await vaultRead(state.vault, `${folder}/${name}`);
+        if (text?.includes(`${key}/`)) await vaultWrite(state.vault, `${folder}/${name}`, text.split(`${key}/`).join(`${folder}/`));
+      }
+      if (moved) addNotice(`Đã chuyển ${moved} file của bài sang thư mục mới: ${folder.split('/').slice(-3).join(' / ')}.`);
+    }
     let renamed = 0;
     for (const stage of STAGES) if (oldStageFile(folder, stage.id) && await vaultRename(state.vault, oldStageFile(folder, stage.id), stageFile(folder, stage.id))) renamed += 1;
     if (await vaultRename(state.vault, oldFlashcardFile(folder), flashcardFile(folder))) renamed += 1;
@@ -289,9 +301,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const before = state.busy;
     say(`Đang lưu Google Docs (${label(id)})…`);
     try {
-      const url = await driveSaveDoc(parent, stageDocName(lessonName, id), stageDocKey(folder, id), docHtml(text));
+      const url = await driveSaveDoc(parent, stageDocName(lessonDocTitle(session, lessonName), id), stageDocKey(key, id), docHtml(text));
       state.docs[id] = url;
-      saveDocs(folder, state.docs);
+      saveDocs(key, state.docs);
       if (id === 'outline') addNotice(await linkDoc(url));
     } catch (error) { warn(`Chưa lưu được Google Docs (${label(id)}): ${error?.message || error}`); }
     say(before);
@@ -358,7 +370,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       state.stage = stageIndex(stage.id); state.running = stage.id; state.stepStartedAt = Date.now(); draw();
       await RUNNERS[stage.id]({ auto: true });
       state.times[stage.id] = Date.now() - state.stepStartedAt;
-      saveTimes(folder, state.times);
+      saveTimes(key, state.times);
       ran += 1;
     }
     state.running = '';
@@ -369,7 +381,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
 
   // ---- Bộ câu hỏi ----
   const findPassage = id => state.qa.passages.find(passage => passage.id === id);
-  const keepQa = () => saveQa(folder, state.qa);
+  const keepQa = () => saveQa(key, state.qa);
   // Tạo câu hỏi từ vùng bôi đen (nút nổi "Tạo câu hỏi" = trắc nghiệm; "+ Thẻ lật" / "+ Thẻ trắc nghiệm" khi đang bôi đen).
   // Các dòng chạm vùng chọn là đoạn (chữ to lên khi đang/vừa tạo, mờ khi đã Lưu); chữ bôi đen là ý chính.
   // Vùng chọn có từ 2 chương thì soạn lần lượt từng chương, xong chương nào hiện câu chương đó; lỗi chương nào ghi lại rồi chạy tiếp.
@@ -597,10 +609,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   };
   const openStageDoc = async id => {
     let url = state.docs[id];
-    if (!url) url = await driveFindDoc(stageDocKey(folder, id));
+    if (!url) url = await driveFindDoc(stageDocKey(key, id));
     if (!url) throw new Error(`Bước ${label(id)} chưa có Google Docs. Bấm "Cập nhật từ Obsidian" để tạo.`);
     state.docs[id] = url;
-    saveDocs(folder, state.docs);
+    saveDocs(key, state.docs);
     await openLink(url);
   };
 
@@ -749,6 +761,11 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     rememberDeckFile(deck.deckId, flashcardFile(folder)); // khung sửa bộ thẻ vẫn đồng bộ với file "4. Flashcard" cũ
     await sync();
     await loadDeckCards();
+    // Docs đã tạo trước 0.6.62 mang tên cũ: đổi sang tên có đủ đường đi (Học kì - Học phần - Tài liệu - Bài) một lần, chạy ngầm.
+    const title = lessonDocTitle(session, lessonName);
+    if (state.docs.title !== title && STAGES.some(stage => state.docs[stage.id])) {
+      Promise.all(STAGES.filter(stage => state.docs[stage.id]).map(stage => pushDoc(stage.id))).then(() => { state.docs.title = title; saveDocs(key, state.docs); }).catch(() => {});
+    } else if (state.docs.title !== title) { state.docs.title = title; saveDocs(key, state.docs); }
     if (!state.qa.source) state.qa.source = has('outline') ? 'outline' : 'normalize';
     state.stage = Math.max(0, [...STAGES].map(stage => stage.id).findLastIndex(id => has(id) || (id === 'cards' && state.qa.passages.length)));
   });

@@ -4,7 +4,7 @@ import { MCQ_CHOICES, newId, normalizeCard, validateCard } from './anki-cards.js
 import { aidDocId, cardHash } from './card-guide.js';
 import { cardLanguage } from './card-tools.js';
 import { lessonLines, periodCount } from './library-link.js';
-import { safeName, sessionNotePath } from './obsidian-vault.js';
+import { safeName, semesterFolder, sessionNotePath } from './obsidian-vault.js';
 
 // Bốn bước nối thành một chuỗi: Nội dung → Chuẩn hoá → Dàn ý → Bộ câu hỏi. Mỗi bước là một file md trong Obsidian
 // (số đầu tên file theo đúng thứ tự bước) và một Google Docs riêng để xem online. "old" là tên file trước 0.5.96, app tự đổi tên.
@@ -110,7 +110,14 @@ export const NOTICE_HEADING = 'Cần lưu tâm';
 
 // Bản md của từng chặng nằm cạnh ghi chú buổi. Tên thư mục không theo tên bài, để đổi tên bài vẫn mở lại được.
 // Thư mục mang tên bài lấy theo MyHome (vd "B1 – LT1 (5 tiết) Cảm giác"); chưa có tên thì "Soạn bài".
+// Thư mục bài (0.6.62, anh chốt): ngay dưới thư mục giảng viên/tài liệu, không qua "Docs/Buổi N" (Obsidian không có Audio, Photo…).
+// vd …/Học kì V/Chẩn đoán hình ảnh/Tài liệu chuẩn đoán hình ảnh 2026/B1 1. Đại cương. Bài chưa có tên vẫn nằm trong thư mục buổi.
 export function lessonFolder(session, lessonIndex = 0, lessonName = '') {
+  if (!String(lessonName).trim()) return oldLessonFolder(session, lessonIndex);
+  return `${sessionNotePath(session).replace(/\/Docs\/[^/]+\/[^/]+$/, '')}/${safeName(lessonName)}`;
+}
+// Chỗ cũ (trước 0.6.62): trong thư mục buổi. Vẫn dùng làm mã của bài (Docs, thời gian, câu hỏi nhớ trên máy) để không tạo Docs trùng.
+export function oldLessonFolder(session, lessonIndex = 0, lessonName = '') {
   const base = sessionNotePath(session).replace(/\/[^/]+$/, '');
   if (String(lessonName).trim()) return `${base}/${safeName(lessonName)}`;
   return `${base}/Soạn bài${lessonIndex > 0 ? ` - Bài ${lessonIndex + 1}` : ''}`;
@@ -143,6 +150,11 @@ export function renameStageLinks(text) {
 // Mỗi bước một Google Docs riêng, nhận diện bằng mã cố định theo thư mục bài (Chuẩn hoá giữ mã cũ để cập nhật đúng Docs đã có).
 export const stageDocKey = (folder, stageId) => lessonDocKey(stageId === 'normalize' ? folder : `${folder}#${stageId}`);
 export const stageDocName = (lesson, stageId) => `${lesson} - ${stageIndex(stageId) + 1}. ${STAGES[stageIndex(stageId)].label}`;
+// Docs không có cây thư mục nên tên file mang cả đường đi (0.6.62, anh chốt):
+// "Học kì V - Chẩn đoán hình ảnh - Tài liệu chuẩn đoán hình ảnh 2026 - B1 1. Đại cương" (+ " - 3. Dàn ý").
+export const lessonDocTitle = (session, lessonName) => [semesterFolder(session.semester), safeName(session.course?.name), safeName(session.lecturerName), safeName(lessonName)].join(' - ');
+// Các file của một bài, để chuyển từ thư mục cũ sang thư mục mới.
+export const lessonFiles = () => [...STAGES.flatMap(stage => [stage.file, stage.old]).filter(Boolean), FLASHCARD_FILE, FLASHCARD_OLD, 'Soạn bài.md', 'Lỗi Bộ câu hỏi.md'];
 
 // Bộ thẻ ↔ file "3. Md → Anki" trong Obsidian: app nhớ (trên máy này) file thẻ của mỗi bộ khi mở Soạn bài,
 // để khung sửa bộ thẻ có nút đồng bộ với Obsidian.
