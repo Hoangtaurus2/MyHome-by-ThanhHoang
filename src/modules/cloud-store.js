@@ -65,6 +65,9 @@ export function subscribeSharedLibrary(role, onChange, onError) {
   return () => { stopPrivate(); stopMember(); };
 }
 
+// Chỉ thông tin giảng viên (Phòng học dùng để đặt tên + vị trí bộ thẻ giống Thư viện).
+export const subscribeLecturerProfiles = (onChange, onError) => listenDoc(privateLibraryRef(), snapshot => onChange(readLibrary(snapshot).lecturerProfiles), onError);
+
 async function updateField(field, transform) {
   return runTransaction(db, async transaction => {
     const [privateSnapshot, memberSnapshot] = await Promise.all([transaction.get(privateLibraryRef()), transaction.get(memberLibraryRef())]);

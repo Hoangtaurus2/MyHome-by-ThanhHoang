@@ -3,12 +3,25 @@
 const store = () => import('./anki-store.js');
 import { formatEscaped } from './anki-format.js';
 import { CHOICE_LETTERS } from './anki-cards.js';
+import { MATH, mathHtml } from './md-view.js';
 
 export const TYPE_SHORT = { mcq: 'TN', flip: 'Lật', occlusion: 'Ảnh' };
 
 export const escapeText = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 // Giữ xuống dòng, khoảng trắng, Tab như khi gõ (CSS .rich-text: pre-wrap) và hiện in đậm, nghiêng…
-export const richText = value => (value ? `<span class="rich-text">${formatEscaped(escapeText(value))}</span>` : '');
+// Công thức $…$ / $$…$$ vẽ bằng KaTeX như Soạn bài (0.6.68); phần chữ còn lại giữ cách hiện cũ.
+const plainHtml = text => formatEscaped(escapeText(text));
+export function mathText(value) {
+  const text = String(value ?? '');
+  let html = '';
+  let last = 0;
+  for (const match of text.matchAll(new RegExp(MATH.source, 'g'))) {
+    html += plainHtml(text.slice(last, match.index)) + mathHtml(match[0], match[1] ?? match[2], match[1] !== undefined, false);
+    last = match.index + match[0].length;
+  }
+  return html + plainHtml(text.slice(last));
+}
+export const richText = value => (value ? `<span class="rich-text">${mathText(value)}</span>` : '');
 // Giải thích của câu trắc nghiệm (Soạn bài 0.6.12): các dòng nhận xét "(1) ✓", "(4) ✗ đây là mô thần kinh" (câu tổ hợp)
 // hoặc ""lựa chọn" ✗ lý do" (câu thường) được tách ra để hiện dưới các lựa chọn khi lật; phần còn lại là định nghĩa trong bài.
 // Nhãn mức độ câu hỏi (Soạn bài 0.6.13): dòng "Nhãn: Nhận biết · Đảo chiều" ở đầu ô Giải thích.
@@ -87,7 +100,7 @@ export const explanationText = value => {
   const rest = splitVerdicts(value).rest.replace(/^[ \t]*#{1,6}[ \t]+/gm, '');
   if (!rest) return '';
   if (!/^- "/m.test(rest)) return richText(rest);
-  return `<span class="rich-text">${rest.split('\n').map(line => (line.startsWith('- "') ? `<span class="explain-detail">${formatEscaped(escapeText(line))}</span>` : formatEscaped(escapeText(line)))).join('\n')}</span>`;
+  return `<span class="rich-text">${rest.split('\n').map(line => (line.startsWith('- "') ? `<span class="explain-detail">${mathText(line)}</span>` : mathText(line))).join('\n')}</span>`;
 };
 
 // Ảnh đã tải một lần thì nhớ trong phiên: vẽ lại trang có sẵn src ngay, không chớp ảnh và không giật trang.

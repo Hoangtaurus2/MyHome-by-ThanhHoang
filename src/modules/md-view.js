@@ -4,11 +4,11 @@ import katex from 'katex';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 // $$…$$ trước, rồi $…$ (không bắt đầu/kết thúc bằng khoảng trắng, không qua dòng) để "giá $5 và $6" không bị nhận nhầm.
-const MATH = /\$\$([\s\S]+?)\$\$|\$(?![\s$])((?:\\\$|[^$\n])+?)(?<![\s\\])\$/g;
+export const MATH = /\$\$([\s\S]+?)\$\$|\$(?![\s$])((?:\\\$|[^$\n])+?)(?<![\s\\])\$/g;
 
 export const hasMath = text => { MATH.lastIndex = 0; return MATH.test(String(text || '')); };
 
-function mathHtml(raw, tex, display, editable) {
+export function mathHtml(raw, tex, display, editable) {
   const html = katex.renderToString(tex.trim(), { throwOnError: false, displayMode: display, output: 'html', strict: 'ignore' });
   return editable
     ? `<span class="md-math" contenteditable="false" data-raw="${esc(raw)}">${html}</span>`

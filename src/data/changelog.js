@@ -3,6 +3,22 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.68',
+    date: '2026-12-12',
+    title: 'Phòng học: sửa cây Bộ thẻ và công thức',
+    status: 'local',
+    changes: {
+      improved: [
+        'Bộ thẻ – dải màu Quan trọng chỉ ôm tên bài và ngôi sao, đậm ở giữa, nhạt dần về cả hai bên.'
+      ],
+      fixed: [
+        'Bộ thẻ – bánh răng (Admin) hiện ngay trước nút +/− của đúng dòng, không dồn về mép trái.',
+        'Bộ thẻ – tài liệu thêm của giảng viên (vd Tài liệu chuẩn đoán hình ảnh 2026) hiện đúng học phần và đúng tên như Thư viện, không còn hiện mã "…-gv-custom-…" ở cuối cây.',
+        'Thẻ học – công thức LaTeX $…$ trong câu hỏi, lựa chọn, đáp án và giải thích được vẽ bằng KaTeX như Soạn bài, không còn hiện mã thô.'
+      ]
+    }
+  },
+  {
     version: '0.6.67',
     date: '2026-12-12',
     title: 'Sách dịch: phím tắt',

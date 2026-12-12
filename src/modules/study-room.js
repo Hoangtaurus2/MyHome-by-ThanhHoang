@@ -47,6 +47,8 @@ const anki = {
   reviewing: new Set(),
   // Cờ Quan trọng / Tạm dừng / Ẩn (shared/deckFlags) và dòng đang mở menu bánh răng.
   flags: {}, flagMenu: '',
+  // Thông tin giảng viên + tài liệu thêm của Thư viện (null = chưa tải).
+  profiles: null,
   // Nút Dịch / Hướng dẫn là công tắc cho thẻ đang hiện; sang câu hỏi mới thì tự tắt (lật xem đáp án vẫn giữ).
   showTranslate: false, showGuide: false,
   // Mức câu hỏi (0.6.13): levelPrefs[deckId] = { pass, levels, levelsPass } (users/{uid}/ankiLevels); levelOf[deckId] = { itemId: 'nb'|'th'|'vd' } khi đã tải thẻ.
@@ -107,7 +109,10 @@ export function buildStudyTree(profiles = {}, decks = {}, { showDrafts = false }
     if (!tree.some(node => node.id === lecturerNode)) {
       const courseNode = `course-${meta.courseId}`;
       if (!tree.some(node => node.id === courseNode)) continue;
-      tree.push({ id: lecturerNode, name: meta.lecturerId, level: 3, parentId: courseNode, ...zeroCounts });
+      // Giảng viên/tài liệu chưa có trong danh sách: chèn cuối học phần đó (không đẩy xuống cuối cây).
+      let after = tree.findIndex(node => node.id === courseNode) + 1;
+      while (after < tree.length && tree[after].level > 2) after += 1;
+      tree.splice(after, 0, { id: lecturerNode, name: meta.lecturerId, level: 3, parentId: courseNode, ...zeroCounts });
     }
     // Chèn ngay sau giảng viên và các buổi trước đó để cây giữ đúng thứ tự.
     let position = tree.findIndex(node => node.id === lecturerNode) + 1;
@@ -265,7 +270,8 @@ const treeToggles = role => {
   const saved = isReadOnlyRole(role) ? guestToggles : readJson(TREE_STATE_KEY, {});
   return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
 };
-const currentTree = role => buildStudyTree(readJson(LECTURER_PROFILES_KEY, {}), canStudyAnki(role) ? anki.index : {}, { showDrafts: canEditAnki(role) });
+// Tên giảng viên/tài liệu lấy theo Thư viện (shared/libraryPrivate); chưa tải xong thì dùng bản cũ trong máy.
+const currentTree = role => buildStudyTree(anki.profiles || readJson(LECTURER_PROFILES_KEY, {}), canStudyAnki(role) ? anki.index : {}, { showDrafts: canEditAnki(role) });
 const deckIdsUnder = (tree, nodeId) => {
   const ids = [];
   const walk = id => tree.filter(node => node.parentId === id).forEach(node => { if (node.deckId) ids.push(node.deckId); walk(node.id); });
@@ -808,6 +814,11 @@ export function mountStudyRoom(root, account) {
   store().then(({ subscribeDeckFlags }) => {
     if (!active) return;
     stops.push(subscribeDeckFlags(nodes => { anki.flags = nodes; if (anki.view !== 'study') rerender(); }, () => {}));
+  });
+  // Tên giảng viên / tài liệu thêm giống Thư viện (dùng chung kênh nghe với Thư viện, không tốn thêm lượt đọc).
+  if (role !== 'guest') import('./cloud-store.js').then(({ subscribeLecturerProfiles }) => {
+    if (!active) return;
+    stops.push(subscribeLecturerProfiles(profiles => { anki.profiles = profiles; if (anki.view !== 'study') rerender(); }, () => {}));
   });
   // Lượt học thử tính theo ngày: mở Phòng học ở ngày mới thì tải lại.
   // Giữ lửa: User, Member (lửa quyết định số thẻ User học được hôm nay).
