@@ -17,7 +17,7 @@ export const CHANGELOG = [
         'Google Docs: tên file có đủ đường đi, vd "Học kì V - Chẩn đoán hình ảnh - Tài liệu chuẩn đoán hình ảnh 2026 - B1 1. Đại cương - 3. Dàn ý". Docs cũ tự đổi tên khi mở lại Soạn bài, không tạo bản trùng.'
       ],
       added: [
-        'Soạn bài, bước Dàn ý: nút "Sửa" để thêm/sửa dàn ý ngay trong app. Ngừng gõ 1 giây là tự lưu vào Obsidian; bấm "Xong" (hoặc chuyển bước, đóng hộp) thì cập nhật luôn Google Docs.'
+        'Soạn bài, bước Dàn ý: bấm đôi vào chữ để thêm/sửa ngay trong app (mở đúng dòng vừa bấm). Ngừng gõ 1 giây là tự lưu vào Obsidian; bấm Esc (hoặc chuyển bước, đóng hộp) để xong, app cập nhật luôn Google Docs.'
       ]
     }
   },

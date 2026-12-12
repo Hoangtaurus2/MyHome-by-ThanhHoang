@@ -31,25 +31,27 @@ const html = markdownHtml(`# Bài
 $$
 E = mc^2
 $$`);
-assert.match(html, /<h1>Bài<\/h1>/);
+assert.match(html, /<h1 data-line="0">Bài<\/h1>/);
 assert.match(html, /<span class="md-note">\(Slide 3\)<\/span>/);
-assert.match(html, /<ul>\n<li><strong>Lịch sử:<\/strong> Röntgen\n<ul>\n<li>Bước sóng: <span class="md-math">/);
-assert.match(html, /<li>Tần số\n<\/li><\/ul>\n<\/li>\n<li>Ý hai\n<\/li><\/ul>/);
+assert.match(html, /<ul>\n<li data-line="2"><strong>Lịch sử:<\/strong> Röntgen\n<ul>\n<li data-line="3">Bước sóng: <span class="md-math">/);
+assert.match(html, /<li data-line="4">Tần số\n<\/li><\/ul>\n<\/li>\n<li data-line="5">Ý hai\n<\/li><\/ul>/);
 assert.match(html, /<th>A<\/th>/);
 assert.match(html, /<td>nhãn<\/td>/);
 assert.match(html, /md-block[\s\S]*katex-display/);
 // Dòng thông tin đầu bài: chữ nhỏ xám, không thành gạch đầu dòng.
-assert.equal(markdownHtml('- Giảng viên: TS. A\nHọc phần: B'), '<p class="md-meta">Giảng viên: TS. A</p>\n<p class="md-meta">Học phần: B</p>');
+assert.equal(markdownHtml('- Giảng viên: TS. A\nHọc phần: B'), '<p class="md-meta" data-line="0">Giảng viên: TS. A</p>\n<p class="md-meta" data-line="1">Học phần: B</p>');
 console.log('md-view ok');
 
 // Mục con chỉ hiện chữ; mục lớn I, II giữ số.
 const heads = markdownHtml('## I. Tia X\n### A. Định nghĩa\n### 1.1. Nguyên lý\n#### a. Cực âm');
-assert.match(heads, /<h2>I\. Tia X<\/h2>/);
-assert.match(heads, /<h3>Định nghĩa<\/h3>/);
-assert.match(heads, /<h3>Nguyên lý<\/h3>/);
-assert.match(heads, /<h4>Cực âm<\/h4>/);
+assert.match(heads, /<h2 data-line="0">I\. Tia X<\/h2>/);
+assert.match(heads, /<h3 data-line="1">Định nghĩa<\/h3>/);
+assert.match(heads, /<h3 data-line="2">Nguyên lý<\/h3>/);
+assert.match(heads, /<h4 data-line="3">Cực âm<\/h4>/);
 
 // Dàn ý do Claude viết: bỏ A, B, C ở mục; gạch đầu dòng tối đa 2 tầng.
 const { tidyOutline } = await import('../src/modules/lesson-builder.js');
 assert.equal(tidyOutline('## I. Tia X\n### B. Phân loại\n- Nhóm\n  - Loại 1\n        - Chi tiết'), '## I. Tia X\n### Phân loại\n- Nhóm\n    - Loại 1\n    - Chi tiết');
+// Ghi chú ẩn nhiều dòng không làm lệch số dòng.
+assert.match(markdownHtml('<!-- a\nb -->\n- Ý'), /<li data-line="2">Ý/);
 console.log('tidyOutline ok');

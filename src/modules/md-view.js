@@ -53,9 +53,10 @@ const cells = line => line.trim().replace(/^\||\|$/g, '').split('|').map(cell =>
 const isRule = line => /^\s*\|?\s*:?-{2,}/.test(line);
 
 // Cả file md → HTML để xem (bước Nội dung / Chuẩn hoá / Dàn ý): danh sách lồng theo thụt lề, bảng, công thức riêng dòng.
+// Mỗi khối mang data-line = số dòng trong file md, để bấm đôi vào chữ thì mở đúng chỗ đó mà sửa.
 export function markdownHtml(markdown) {
   // Link Obsidian đổi trước (dấu | trong [[đích|nhãn]] không bị tách thành cột bảng).
-  const lines = String(markdown || '').replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, '')
+  const lines = String(markdown || '').replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, match => match.replace(/[^\n]/g, ''))
     .replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, target, label) => label || target.split('/').pop().replace(/#/g, ' › ')).split('\n');
   const out = [];
   const stack = []; // các danh sách đang mở: { kind, indent }
@@ -68,7 +69,7 @@ export function markdownHtml(markdown) {
       index += 1;
       while (index < lines.length && !/^\s*\$\$\s*$/.test(lines[index])) { body.push(lines[index]); index += 1; }
       closeTo(0);
-      out.push(`<div class="md-block">${mathHtml('', body.join('\n'), true, false)}</div>`);
+      out.push(`<div class="md-block" data-line="${index - body.length - 1}">${mathHtml('', body.join('\n'), true, false)}</div>`);
       continue;
     }
     const heading = line.match(/^(#{1,6})\s+(.*)$/);
@@ -77,23 +78,23 @@ export function markdownHtml(markdown) {
       const level = heading[1].length;
       // Mục trong chủ đề (### trở xuống) chỉ hiện chữ: "A. Định nghĩa", "1. Khái niệm", "1.1. Nguyên lý" → bỏ số/chữ đầu (file giữ nguyên).
       const title = level >= 3 ? heading[2].replace(/^(?:[A-Za-zĐđ]|\d+(?:\.\d+)*)[.)]\s+/, '') : heading[2];
-      out.push(`<h${level}>${inlineHtml(title)}</h${level}>`);
+      out.push(`<h${level} data-line="${index}">${inlineHtml(title)}</h${level}>`);
       continue;
     }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { closeTo(0); out.push('<hr>'); continue; }
     if (/^\s*\|/.test(line)) {
       closeTo(0);
-      const rows = [];
+      const rows = [], start = index;
       while (index < lines.length && /^\s*\|/.test(lines[index])) { rows.push(lines[index]); index += 1; }
       index -= 1;
       const head = rows.length > 1 && isRule(rows[1]);
       const body = rows.filter(row => !isRule(row));
-      out.push(`<div class="md-table"><table>${body.map((row, at) => `<tr>${cells(row).map(cell => { const tag = head && at === 0 ? 'th' : 'td'; return `<${tag}>${inlineHtml(cell)}</${tag}>`; }).join('')}</tr>`).join('')}</table></div>`);
+      out.push(`<div class="md-table" data-line="${start}"><table>${body.map((row, at) => `<tr>${cells(row).map(cell => { const tag = head && at === 0 ? 'th' : 'td'; return `<${tag}>${inlineHtml(cell)}</${tag}>`; }).join('')}</tr>`).join('')}</table></div>`);
       continue;
     }
     // Dòng thông tin đầu bài (không phải kiến thức): chữ nhỏ, xám, kể cả khi viết dạng gạch đầu dòng.
     const meta = line.match(/^\s*(?:[-*+]\s+)?((?:\*\*)?(?:Học phần|Giảng viên|Thời gian soạn|Tài liệu)(?:\*\*)?\s*:.*)$/);
-    if (meta) { closeTo(0); out.push(`<p class="md-meta">${inlineHtml(meta[1])}</p>`); continue; }
+    if (meta) { closeTo(0); out.push(`<p class="md-meta" data-line="${index}">${inlineHtml(meta[1])}</p>`); continue; }
     const item = line.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
     if (item) {
       const indent = item[1].replace(/\t/g, '  ').length;
@@ -107,11 +108,11 @@ export function markdownHtml(markdown) {
         out.push(kind === 'ol' ? `<ol start="${parseInt(item[2], 10)}">` : '<ul>');
         stack.push({ kind, indent });
       }
-      out.push(`<li>${inlineHtml(item[3])}`);
+      out.push(`<li data-line="${index}">${inlineHtml(item[3])}`);
       continue;
     }
     closeTo(0);
-    out.push(`<p>${inlineHtml(line.trim())}</p>`);
+    out.push(`<p data-line="${index}">${inlineHtml(line.trim())}</p>`);
   }
   closeTo(0);
   return out.join('\n');
