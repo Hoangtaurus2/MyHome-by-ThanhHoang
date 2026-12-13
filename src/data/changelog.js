@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.69',
     date: '2026-12-13',
     title: 'Thư viện: số buổi, số tiết và kéo bài sang buổi khác',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Thư viện – dưới email giảng viên có dòng "7 Buổi - 30 Tiết - 1:4 - 2:4 …" lấy theo thời khoá biểu: số buổi màu xanh, số tiết màu cam, buổi đã học xong mờ đi (không tính buổi Thi, buổi Tạm ngưng).',
