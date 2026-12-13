@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.70',
+    date: '2026-12-13',
+    title: 'Thư viện: sửa nhanh link từng bài học',
+    status: 'local',
+    changes: {
+      improved: [
+        'Thư viện (Admin) – bấm chuột phải (điện thoại: nhấn giữ) vào icon Slide/Photo/Audio/Doc của một bài là mở ngay hộp sửa link Drive của icon đó, không cần bấm đôi tên bài trước.'
+      ]
+    }
+  },
+  {
     version: '0.6.69',
     date: '2026-12-13',
     title: 'Thư viện: số buổi, số tiết và kéo bài sang buổi khác',

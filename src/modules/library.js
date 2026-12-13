@@ -219,6 +219,49 @@ function bindCourseSorting(root, { onDrop }) {
   });
 }
 
+// Admin sửa link của từng icon bài học: chuột phải (máy tính) hoặc nhấn giữ 0,6 giây (điện thoại).
+//   Nhấn giữ xong thì bỏ cú bấm ngay sau đó (khỏi mở link) và huỷ việc giữ để kéo bài.
+const LINK_HOLD_MS = 600;
+export function bindAdminLinkEdit(root, open) {
+  if (!root) return;
+  root.adminLinkOpen = open;
+  if (root.dataset.adminLinkBound) return;
+  root.dataset.adminLinkBound = '1';
+  let suppressClick = false;
+  root.addEventListener('contextmenu', event => {
+    const button = event.target.closest?.('[data-admin-link]');
+    if (!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    root.adminLinkOpen(button);
+  });
+  root.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse') return;
+    const button = event.target.closest?.('[data-admin-link]');
+    if (!button) return;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const stop = () => { clearTimeout(timer); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop); };
+    const move = e => { if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) stop(); };
+    const timer = setTimeout(() => {
+      stop();
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 800);
+      window.dispatchEvent(new Event('pointercancel'));
+      root.adminLinkOpen(button);
+    }, LINK_HOLD_MS);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+  });
+  root.addEventListener('click', event => {
+    if (!suppressClick || !event.target.closest?.('[data-admin-link]')) return;
+    suppressClick = false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+}
+
 // Kéo một bài (tên + dãy nút) sang buổi khác: Admin bấm giữ 2 giây (có vệt chạy báo giờ giữ) rồi kéo, thả vào buổi muốn chuyển.
 const LESSON_HOLD_MS = 2000;
 function bindLessonDrag(root, { onDrop }) {
@@ -386,10 +429,12 @@ function sessionResourceStrip(item, { courseId, lecturer, label, editing, publis
     if (resource === 'anki' && canStudyAnki(role)) return ankiSessionButton({ ...item, title: lessonTitle || (lessonIndex === 0 ? item.title || publishedTitles[item.key] || '' : '') }, { courseId, lecturer, label, role, tone, tip, iconMarkup, legacyUrl: links[key] || '', key, lessonIndex });
     if (!canUseLibraryResource(role, resource)) return `<button type="button" class="session-resource ${tone} is-locked${hasLink(key) ? ' is-linked' : ''}" data-session-denied title="${name}" aria-label="${tip}: chỉ hỗ trợ cho Member">${iconMarkup}</button>`;
     const url = links[key] || '';
+    // Admin: chuột phải / nhấn giữ vào icon đã có link (hoặc Ghi âm) là mở ngay hộp sửa link của icon đó.
+    const editAttrs = admin ? ` data-admin-link="${escapeAttribute(key)}" data-admin-link-url="${escapeAttribute(url)}" data-admin-link-label="${escapeAttribute(`${label} · ${where}${lessonTitle ? ` · ${lessonTitle}` : ''} · ${name}`)}"` : '';
     // Audio: mở trình ghi âm bài giảng (Admin đang sửa thì vẫn là sửa link Drive).
-    if (resource === 'audio' && !(admin && editing)) return `<button type="button" class="session-resource ${tone} is-active" data-lecture-record="${escapeAttribute(key)}" data-record-title="${escapeAttribute(`${label} · ${where}${lessonTitle ? ` · ${lessonTitle}` : ''}`)}" data-record-url="${escapeAttribute(url)}" title="Ghi âm" aria-label="Ghi âm ${tip}">${iconMarkup}</button>`;
+    if (resource === 'audio' && !(admin && editing)) return `<button type="button" class="session-resource ${tone} is-active"${editAttrs} data-lecture-record="${escapeAttribute(key)}" data-record-title="${escapeAttribute(`${label} · ${where}${lessonTitle ? ` · ${lessonTitle}` : ''}`)}" data-record-url="${escapeAttribute(url)}" title="Ghi âm" aria-label="Ghi âm ${tip}">${iconMarkup}</button>`;
     if (admin && (editing || !url)) return `<button type="button" class="session-resource ${tone} ${url ? 'is-active' : 'is-empty'}" data-session-link="${escapeAttribute(key)}" data-session-link-url="${escapeAttribute(url)}" data-resource-label="${escapeAttribute(`${label} · ${where}${lessonTitle ? ` · ${lessonTitle}` : ''} · ${name}`)}" title="${name}" aria-label="${url ? 'Sửa' : 'Thêm'} link ${tip}">${iconMarkup}</button>`;
-    if (url) return `<a class="session-resource ${tone} is-active" href="${escapeAttribute(url)}" data-trial-link="${escapeAttribute(key)}"${resource === 'slide' ? ' data-local-file' : ''} target="_blank" rel="noopener noreferrer" title="${name}" aria-label="Mở ${tip}">${iconMarkup}</a>`;
+    if (url) return `<a class="session-resource ${tone} is-active" href="${escapeAttribute(url)}"${editAttrs} data-trial-link="${escapeAttribute(key)}"${resource === 'slide' ? ' data-local-file' : ''} target="_blank" rel="noopener noreferrer" title="${name}" aria-label="Mở ${tip}">${iconMarkup}</a>`;
     return `<span class="session-resource ${tone} is-disabled" title="${name}" aria-label="${tip}: chưa có dữ liệu" aria-disabled="true">${iconMarkup}</span>`;
   }
 }
@@ -1314,6 +1359,7 @@ export function mountLibrary(root, account) {
     currentCourse = course;
     sessionView.menu = '';
     if (sessionView.mode === 'admin') bindLessonDrag(driveEditorRoot, { onDrop: moveLessonToSession });
+    bindAdminLinkEdit(driveEditorRoot, button => openStackedLinkEditor(course, button.dataset.adminLink, button.dataset.adminLinkLabel, button.dataset.adminLinkUrl));
     // Enter để xuống dòng; bấm ra ngoài là lưu. Ô tự cao theo nội dung.
     driveEditorRoot.addEventListener('input', event => { if (event.target.matches('textarea[data-session-title]')) autosizeTitle(event.target); });
     autosizeTitles();
