@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.70',
     date: '2026-12-13',
     title: 'Thư viện: sửa nhanh link từng bài học',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Thư viện (Admin) – bấm chuột phải (điện thoại: nhấn giữ) vào icon Slide/Photo/Audio/Doc của một bài là mở ngay hộp sửa link Drive của icon đó, không cần bấm đôi tên bài trước.'
