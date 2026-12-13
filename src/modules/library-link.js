@@ -85,10 +85,43 @@ export const withTitles = (sessions, titles = {}) => (sessions || []).map(item =
 // Trạng thái hiển thị cho Admin: nháp / đã đăng / đã đăng nhưng có thay đổi / đã ẩn.
 export function planStatus(adminPlan, publicPlan, sessions) {
   if (!publicPlan) return adminPlan?.status === 'hidden' ? 'hidden' : 'draft';
-  const shape = list => JSON.stringify((list || []).map(item => [item.key, item.title || '', item.tag || '', item.number ?? '']));
+  // Số tiết cũng nằm trong bản đăng (từ 0.6.69) để Guest/User thấy dòng "N Buổi - M Tiết": bản đăng cũ thiếu thì báo "Có thay đổi".
+  const shape = list => JSON.stringify((list || []).map(item => [item.key, item.title || '', item.tag || '', item.number ?? '', item.doc ? 0 : periodCount(item.start, item.end, item.periods)]));
   return shape(publicPlan.sessions) === shape(sessions) ? 'published' : 'changed';
 }
 export const PLAN_STATUS_LABELS = { draft: 'Bản nháp', published: 'Đã đăng', changed: 'Có thay đổi chưa đăng', hidden: 'Đã ẩn' };
+
+// Dòng "7 Buổi - 30 Tiết - 1:4 - 2:4 …" dưới email giảng viên (lấy theo lịch HIU).
+//   Tính các buổi có số (bỏ Tạm ngưng) trừ buổi Thi; buổi đã qua giờ kết thúc là "done" (hiện mờ).
+export function sessionLoad(sessions, now = new Date()) {
+  const pad = value => String(value).padStart(2, '0');
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const minutesNow = now.getHours() * 60 + now.getMinutes();
+  const items = (sessions || []).filter(item => item && !item.doc && item.number && item.tag !== 'exam' && item.tag !== 'suspended').map(item => {
+    const end = minutesOf(item.end);
+    const done = Boolean(item.date) && (item.date < today || (item.date === today && Number.isFinite(end) && end <= minutesNow));
+    return { number: item.number, date: item.date || '', periods: periodCount(item.start, item.end, item.periods), done };
+  });
+  return { count: items.length, periods: items.reduce((sum, item) => sum + item.periods, 0), items };
+}
+
+// Kéo một bài (tên + dãy nút) từ buổi này sang buổi khác (Admin, bấm giữ 2 giây).
+//   Bài kéo về buổi trước: thêm vào CUỐI buổi đó; kéo sang buổi sau: thêm vào ĐẦU (giữ thứ tự bài).
+//   Trả tên bài mới của hai buổi + "chain": dãy chỗ (buổi, thứ tự bài) để dời tài nguyên/bộ thẻ:
+//   chain[0] là chỗ trống mới, chain.at(-1) là chỗ bị bỏ trống; lần lượt dời chain[k+1] → chain[k].
+export function lessonMovePlan({ sourceTitle, lessonIndex, targetTitle, forward }) {
+  const source = cleanLessonTitle(sourceTitle).split('\n').filter(Boolean);
+  const target = cleanLessonTitle(targetTitle).split('\n').filter(Boolean);
+  if (lessonIndex < 0 || lessonIndex >= source.length) return null;
+  const [line] = source.splice(lessonIndex, 1);
+  const tail = Array.from({ length: source.length + 1 - lessonIndex }, (_, k) => ({ session: 'source', index: lessonIndex + k }));
+  const chain = forward
+    ? [...Array.from({ length: target.length + 1 }, (_, k) => ({ session: 'target', index: target.length - k })), ...tail]
+    : [{ session: 'target', index: target.length }, ...tail];
+  const targetIndex = forward ? 0 : target.length;
+  target.splice(targetIndex, 0, line);
+  return { line, sourceTitle: source.join('\n'), targetTitle: target.join('\n'), targetIndex, chain };
+}
 
 // Yêu cầu mở học phần, được Phòng khách đặt trước khi chuyển sang Thư viện.
 let pendingRequest = null;

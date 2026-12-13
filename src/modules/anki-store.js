@@ -376,7 +376,8 @@ export async function moveDeck(from, to, editorValue = '') {
       const cards = (data.cards || []).map(normalizeCard);
       const info = {
         courseId: String(data.courseId), lecturerId: String(data.lecturerId), slug: String(spot.slug),
-        number: Number(data.number) || 0, date: String(data.date || ''), title: String(spot.title ?? data.title ?? '').slice(0, 300),
+        // Chuyển bộ thẻ sang buổi khác (kéo bài trong Thư viện): số buổi + ngày theo chỗ mới.
+        number: Number(spot.number ?? data.number) || 0, date: String(spot.date ?? data.date ?? ''), title: String(spot.title ?? data.title ?? '').slice(0, 300),
         status: data.status === 'published' ? 'published' : 'draft', version
       };
       transaction.set(deckRef(spot.deckId), { ...info, cards, updatedAt: serverTimestamp(), updatedBy: editor.uid });

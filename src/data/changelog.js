@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.69',
+    date: '2026-12-13',
+    title: 'Thư viện: số buổi, số tiết và kéo bài sang buổi khác',
+    status: 'local',
+    changes: {
+      added: [
+        'Thư viện – dưới email giảng viên có dòng "7 Buổi - 30 Tiết - 1:4 - 2:4 …" lấy theo thời khoá biểu: số buổi màu xanh, số tiết màu cam, buổi đã học xong mờ đi (không tính buổi Thi, buổi Tạm ngưng).',
+        'Thư viện (Admin) – bấm giữ 2 giây vào một bài (tên bài + dãy nút) rồi kéo sang buổi khác. Link Slide/Photo/Audio/Doc và bộ thẻ Anki (kèm tiến độ học) đi theo bài, lưu xong đăng luôn.'
+      ]
+    }
+  },
+  {
     version: '0.6.68',
     date: '2026-12-12',
     title: 'Phòng học: sửa cây Bộ thẻ và công thức',

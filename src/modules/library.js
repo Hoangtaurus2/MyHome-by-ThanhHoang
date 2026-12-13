@@ -7,14 +7,14 @@ import { currentEffectiveRole } from './role-preview.js';
 import { isTauriApp } from './tauri-app.js';
 import { migrateLocalLibraryIfEmpty, subscribeSharedLibrary, updateDriveLinks, updateLecturerProfiles } from './cloud-store.js';
 import { SESSION_RESOURCES, SESSION_RESOURCE_LABELS, canOpenLibraryLink, canUseLibraryResource, lessonSlug, resourceDeniedMessage, sessionResourceKey } from './library-resource-access.js';
-import { MAX_LESSON_TITLE, PLAN_STATUS_LABELS, SESSION_TAGS, SESSION_TAG_ORDER, docSectionCount, docSections, findLibraryCourse, formatSessionDate, isDocumentLecturer, isSameLecturer, isSessionTag, lecturerSessions, lessonLines, planStatus, sessionLabel, takeLibraryCourseRequest, withTags, withTitles } from './library-link.js';
+import { MAX_LESSON_TITLE, PLAN_STATUS_LABELS, SESSION_TAGS, SESSION_TAG_ORDER, docSectionCount, docSections, findLibraryCourse, formatSessionDate, isDocumentLecturer, isSameLecturer, isSessionTag, lecturerSessions, lessonLines, lessonMovePlan, planStatus, sessionLoad, sessionLabel, takeLibraryCourseRequest, withTags, withTitles } from './library-link.js';
 import { findAdminMemberUid, hidePlan, planKey, proposeSessionTag, publishPlan, resolveTagProposal, saveAdminPlanSections, saveAdminPlanTag, saveAdminPlanTitle, subscribeAdminPlans, subscribePublicPlans, subscribeTagProposals } from './lesson-plans.js';
 import { testAccountName } from './account-display.js';
 import { saveLessonTitle, subscribeLessonTitles, subscribePersonalTimetable } from './calendar-store.js';
 import { toIsoDate } from './calendar-data.js';
 import { deckIdFor } from './anki-cards.js';
 import { lessonHeading, sessionTimeLabel } from './lesson-builder.js';
-import { canEditAnki, canStudyAnki, renameDeck, subscribeAnkiIndex } from './anki-store.js';
+import { canEditAnki, canStudyAnki, moveDeck, renameDeck, subscribeAnkiIndex } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
 import { requestStudyNode, studyNodeForDeck, studyNodeForLecturer } from './study-room.js';
 import { copyToClipboard } from './card-tools.js';
@@ -219,6 +219,95 @@ function bindCourseSorting(root, { onDrop }) {
   });
 }
 
+// Kéo một bài (tên + dãy nút) sang buổi khác: Admin bấm giữ 2 giây (có vệt chạy báo giờ giữ) rồi kéo, thả vào buổi muốn chuyển.
+const LESSON_HOLD_MS = 2000;
+function bindLessonDrag(root, { onDrop }) {
+  let dragging = false;
+  root.addEventListener('touchmove', event => { if (dragging) event.preventDefault(); }, { passive: false });
+  root.addEventListener('contextmenu', event => { if (dragging || event.target.closest?.('.session-lesson.is-holding')) event.preventDefault(); });
+  root.addEventListener('dragstart', event => { if (event.target.closest?.('[data-drag-lesson]')) event.preventDefault(); });
+  root.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || dragging) return;
+    const row = event.target.closest('[data-drag-lesson]');
+    const from = row?.closest('[data-drop-session]');
+    if (!row || !from || event.target.closest('input, textarea')) return;
+    const scroller = row.closest('.lecturer-drive-panel');
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let point = { x: startX, y: startY };
+    let ghost = null;
+    let target = null;
+    let scrollTimer = 0;
+    row.classList.add('is-holding');
+    const pick = () => {
+      const element = document.elementFromPoint(point.x, point.y)?.closest('[data-drop-session]');
+      const next = element && element !== from && element.dataset.dropPlan === from.dataset.dropPlan ? element : null;
+      if (next === target) return;
+      target?.classList.remove('is-drop-target');
+      target = next;
+      target?.classList.add('is-drop-target');
+    };
+    const begin = () => {
+      row.classList.remove('is-holding');
+      const rect = row.getBoundingClientRect();
+      ghost = row.cloneNode(true);
+      ghost.classList.add('session-lesson-ghost');
+      Object.assign(ghost.style, { width: `${rect.width}px`, left: `${rect.left}px`, top: `${rect.top}px` });
+      document.body.append(ghost);
+      row.classList.add('is-drag-source');
+      from.classList.add('is-drag-from');
+      root.classList.add('is-lesson-dragging');
+      dragging = true;
+      try { navigator.vibrate?.(15); } catch {}
+      // Kéo gần mép trên/dưới khung thì tự cuộn.
+      scrollTimer = setInterval(() => {
+        if (!scroller) return;
+        const box = scroller.getBoundingClientRect();
+        const step = point.y < box.top + 70 ? -14 : point.y > box.bottom - 70 ? 14 : 0;
+        if (step) { scroller.scrollTop += step; pick(); }
+      }, 16);
+    };
+    const timer = setTimeout(begin, LESSON_HOLD_MS);
+    const move = moveEvent => {
+      point = { x: moveEvent.clientX, y: moveEvent.clientY };
+      if (!ghost) {
+        if (Math.hypot(point.x - startX, point.y - startY) > 6) finish(false);
+        return;
+      }
+      moveEvent.preventDefault();
+      ghost.style.transform = `translate(${point.x - startX}px, ${point.y - startY}px) rotate(-.6deg)`;
+      pick();
+    };
+    const finish = drop => {
+      clearTimeout(timer);
+      clearInterval(scrollTimer);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      row.classList.remove('is-holding');
+      if (!ghost) return;
+      dragging = false;
+      // Vừa kéo xong: bỏ lượt bấm (không mở nút đang nằm dưới chuột).
+      const swallow = clickEvent => { clickEvent.stopPropagation(); clickEvent.preventDefault(); };
+      window.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
+      ghost.remove();
+      row.classList.remove('is-drag-source');
+      from.classList.remove('is-drag-from');
+      root.classList.remove('is-lesson-dragging');
+      target?.classList.remove('is-drop-target');
+      if (!drop || !target) return;
+      const forward = Boolean(from.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING);
+      onDrop({ plan: from.dataset.dropPlan, fromKey: from.dataset.dropSession, toKey: target.dataset.dropSession, lessonIndex: Number(row.dataset.dragLesson), forward, anchor: target });
+    };
+    const up = () => finish(true);
+    const cancel = () => finish(false);
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+  });
+}
+
 function semesterView() {
   return `<div class="curriculum-summary">
       <button data-picker="semesters" aria-haspopup="dialog"><span><strong>${libraryData.length}</strong> học kỳ</span>${icon('chevron', 18)}</button>
@@ -361,11 +450,14 @@ function sessionRows(sessions, { editable = false, planKeyValue = '', placeholde
       const field = editingThis
         ? `<input type="text" class="lecturer-session-title lesson-input${fallback && !title ? ' has-fallback' : ''}" data-lesson-input data-lesson-index="${index}" data-session-title="${escapeAttribute(item.key)}"${planKeyValue ? ` data-plan-key="${escapeAttribute(planKeyValue)}"` : ''} value="${escapeAttribute(title ? line : '')}" placeholder="${escapeAttribute((!title && fallbackLines[index]) || (index ? `Bài ${index + 1}` : item.doc ? 'Tên chương/bài' : 'Tên bài giảng'))}" maxlength="200" aria-label="Tên bài ${index + 1} – ${sessionLabel(item)}">`
         : `<span class="lecturer-session-text${line ? '' : ' is-empty'}"${controls?.mode === 'admin' ? ` data-title-edit="${escapeAttribute(`${controls.plan}::${item.key}`)}" data-lesson-index="${index}" title="Bấm đôi để sửa tên bài"` : ''}>${escapeAttribute(line || (item.doc ? 'Chưa có tên chương/bài' : 'Chưa có tên bài giảng'))}</span>`;
-      return `<div class="session-lesson${editingThis ? ' is-editing' : ''}">${field}${strip(index, line)}</div>`;
+      // Admin bấm giữ 2 giây vào bài (tên + dãy nút) để kéo sang buổi khác.
+      const draggable = controls?.mode === 'admin' && !editingThis && line;
+      return `<div class="session-lesson${editingThis ? ' is-editing' : ''}${draggable ? ' is-draggable' : ''}"${draggable ? ` data-drag-lesson="${index}"` : ''}>${field}${strip(index, line)}</div>`;
     }).join('');
-    if (item.doc) return `<li class="lecturer-session is-doc-section"><div class="lecturer-session-meta"><span class="lecturer-session-number">Buổi ${item.number}.</span>${controls?.removable === item.key ? `<button type="button" class="session-plan-btn is-small" data-plan-action="remove-section" data-plan="${escapeAttribute(controls.plan)}" title="Bỏ buổi trống này">Bỏ buổi</button>` : ''}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
+    const drop = controls?.mode === 'admin' ? ` data-drop-plan="${escapeAttribute(controls.plan)}" data-drop-session="${escapeAttribute(item.key)}"` : '';
+    if (item.doc) return `<li class="lecturer-session is-doc-section"${drop}><div class="lecturer-session-meta"><span class="lecturer-session-number">Buổi ${item.number}.</span>${controls?.removable === item.key ? `<button type="button" class="session-plan-btn is-small" data-plan-action="remove-section" data-plan="${escapeAttribute(controls.plan)}" title="Bỏ buổi trống này">Bỏ buổi</button>` : ''}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
     const number = item.number ? `Buổi ${item.number}.` : '';
-    return `<li class="lecturer-session is-tag-${escapeAttribute(item.tag || 'theory')}${item.date > today ? ' is-upcoming' : ''}"><div class="lecturer-session-meta"><span class="lecturer-session-number">${number}</span><span class="lecturer-session-date">${formatSessionDate(item.date)}</span>${sessionTimeLabel(item.start, item.end, item.periods) ? `<span class="lecturer-session-time">${sessionTimeLabel(item.start, item.end, item.periods)}</span>` : ''}${sessionControls(item, controls)}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
+    return `<li class="lecturer-session is-tag-${escapeAttribute(item.tag || 'theory')}${item.date > today ? ' is-upcoming' : ''}"${drop}><div class="lecturer-session-meta"><span class="lecturer-session-number">${number}</span><span class="lecturer-session-date">${formatSessionDate(item.date)}</span>${sessionTimeLabel(item.start, item.end, item.periods) ? `<span class="lecturer-session-time">${sessionTimeLabel(item.start, item.end, item.periods)}</span>` : ''}${sessionControls(item, controls)}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
   }).join('')}</ol>`;
 }
 
@@ -375,6 +467,31 @@ const adminSessions = (derived, published, adminPlan) => withTags(withTitles(adm
 const publishedTagMap = published => Object.fromEntries((published?.sessions || []).filter(item => isSessionTag(item.tag)).map(item => [item.key, item.tag]));
 
 const editingIn = (plan, view = sessionView) => new Set([...view.editing].filter(id => id.startsWith(`${plan}::`)).map(id => id.slice(plan.length + 2)));
+
+// Danh sách buổi đang hiện của một giảng viên (theo vai trò), null khi chưa tải xong.
+function lecturerSessionData(courseId, lecturer) {
+  const view = sessionView;
+  const key = planKey(courseId, lecturer.id);
+  const published = view.publicPlans[key];
+  if (isDocumentLecturer(lecturer.name)) return [];
+  if (view.mode === 'public') return withTags(published?.sessions || []);
+  if (!view.loaded) return null;
+  const derived = lecturerSessions(view.lessons, libraryData, courseId, lecturer.name);
+  if (view.mode === 'member') return derived.length ? withTags(derived) : withTags(published?.sessions || []);
+  return adminSessions(derived, published, view.adminPlans[key]);
+}
+
+// "7 Buổi - 30 Tiết - 1:4 - 2:4 …" dưới email: số buổi (xanh) và số tiết (cam) khác màu, buổi đã học xong mờ đi.
+function lecturerLoadLine(courseId, lecturer) {
+  const sessions = lecturerSessionData(courseId, lecturer);
+  if (!sessions?.length) return '';
+  const load = sessionLoad(sessions);
+  if (!load.count) return '';
+  const sep = '<span class="load-sep">-</span>';
+  const periods = load.periods ? `${sep}<span class="load-total is-periods">${load.periods} Tiết</span>` : '';
+  const items = load.items.map(item => `${sep}<span class="load-item${item.done ? ' is-done' : ''}" title="Buổi ${item.number}${item.date ? ` · ${formatSessionDate(item.date)}` : ''}${item.periods ? ` · ${item.periods} tiết` : ''}${item.done ? ' · đã học' : ''}"><b class="is-sessions">${item.number}</b>${item.periods ? `:<b class="is-periods">${item.periods}</b>` : ''}</span>`).join('');
+  return `<span class="load-total is-sessions">${load.count} Buổi</span>${periods}${items}`;
+}
 
 function lecturerSessionList(courseId, lecturer, courseLabel = '') {
   const view = sessionView;
@@ -507,7 +624,7 @@ function lecturerDriveList(course) {
     };
     // Ngang tên giảng viên: chỉ thư mục Drive. Từng buổi bên dưới: link nhanh Slide/Photo/Audio/Doc/Anki.
     const resourceStrip = `<div class="lecturer-resource-strip">${resourceItem('Drive', driveLogo, resourceControl('sources', 'Sources', driveLogo))}</div>`;
-    return `<article class="lecturer-drive-row"><span class="lecturer-avatar">${escapeAttribute(lecturer.name.split(' ').at(-1)?.[0] || '?')}</span><div class="lecturer-copy-group">${copyField('name', 'tên giảng viên', lecturer.name)}${copyField('phone', 'số điện thoại', phoneCopy, formatLecturerPhone(phone))}${copyField('email', 'email', lecturer.email || '')}</div><div class="lecturer-drive-actions">${resourceStrip}</div><div class="lecturer-sessions" data-lecturer-sessions="${escapeAttribute(lecturer.id)}">${lecturerSessionList(course.id, lecturer, `${course.code} · ${course.name}`)}</div></article>`;
+    return `<article class="lecturer-drive-row"><span class="lecturer-avatar">${escapeAttribute(lecturer.name.split(' ').at(-1)?.[0] || '?')}</span><div class="lecturer-copy-group">${copyField('name', 'tên giảng viên', lecturer.name)}${copyField('phone', 'số điện thoại', phoneCopy, formatLecturerPhone(phone))}${copyField('email', 'email', lecturer.email || '')}<p class="lecturer-load" data-lecturer-load="${escapeAttribute(lecturer.id)}">${lecturerLoadLine(course.id, lecturer)}</p></div><div class="lecturer-drive-actions">${resourceStrip}</div><div class="lecturer-sessions" data-lecturer-sessions="${escapeAttribute(lecturer.id)}">${lecturerSessionList(course.id, lecturer, `${course.code} · ${course.name}`)}</div></article>`;
   }).join('');
   const empty = '<div class="lecturer-drive-empty"><h3>Chưa cập nhật giảng viên</h3><p>Học phần này chưa có tên giảng viên trong dữ liệu.</p></div>';
   const legacy = admin && legacyUrl ? `<div class="legacy-drive"><span class="eyebrow ink">Liên kết học phần cũ</span><p>Link này chưa được gắn cho giảng viên cụ thể.</p><div><a class="outline-btn" href="${escapeAttribute(legacyUrl)}" target="_blank" rel="noopener noreferrer">Mở link cũ</a>${lecturers.length ? '<button class="primary-btn" type="button" data-transfer-legacy>Chuyển cho giảng viên</button>' : ''}</div></div>` : '';
@@ -759,6 +876,10 @@ export function mountLibrary(root, account) {
     const panel = driveEditorRoot?.querySelector('[data-lecturer-list]');
     if (!panel || !currentCourse) return;
     const lecturers = effectiveLecturers(currentCourse);
+    panel.querySelectorAll('[data-lecturer-load]').forEach(line => {
+      const lecturer = lecturers.find(item => item.id === line.dataset.lecturerLoad);
+      if (lecturer) line.innerHTML = lecturerLoadLine(currentCourse.id, lecturer);
+    });
     panel.querySelectorAll('[data-lecturer-sessions]').forEach(box => {
       if (!force && box.contains(document.activeElement) && document.activeElement.matches('textarea, [data-lesson-input]')) return;
       const lecturer = lecturers.find(item => item.id === box.dataset.lecturerSessions);
@@ -837,14 +958,84 @@ export function mountLibrary(root, account) {
     sessionToast.timer = setTimeout(() => toast.classList.remove('is-visible', 'is-wrap'), 2600);
   };
   // Admin sửa tên bài/đổi tag bằng bánh răng: lưu xong đăng luôn để Member thấy ngay.
+  const adminPlanSessions = (key, lecturer) => {
+    const derived = isDocumentLecturer(lecturer.name) ? [] : lecturerSessions(sessionView.lessons, libraryData, currentCourse.id, lecturer.name);
+    return isDocumentLecturer(lecturer.name)
+      ? adminDocSections(sessionView.publicPlans[key], sessionView.adminPlans[key])
+      : adminSessions(derived, sessionView.publicPlans[key], sessionView.adminPlans[key]);
+  };
   const publishNow = async key => {
     const lecturer = effectiveLecturers(currentCourse).find(item => planKey(currentCourse.id, item.id) === key);
     if (!lecturer) return;
-    const derived = isDocumentLecturer(lecturer.name) ? [] : lecturerSessions(sessionView.lessons, libraryData, currentCourse.id, lecturer.name);
-    const sessions = isDocumentLecturer(lecturer.name)
-      ? adminDocSections(sessionView.publicPlans[key], sessionView.adminPlans[key])
-      : adminSessions(derived, sessionView.publicPlans[key], sessionView.adminPlans[key]);
-    await publishPlan(key, { courseId: currentCourse.id, lecturerId: lecturer.id, lecturerName: lecturer.name, sessions });
+    await publishPlan(key, { courseId: currentCourse.id, lecturerId: lecturer.id, lecturerName: lecturer.name, sessions: adminPlanSessions(key, lecturer) });
+  };
+  // Admin kéo một bài sang buổi khác: dời tên bài, link Slide/Photo/Audio/Doc/Anki và bộ thẻ (kèm tiến độ học) theo bài, rồi đăng luôn.
+  //   Buổi bị trống không tự đổi tag: muốn ghi "Kiểm tra" thì bấm đôi vào tag của buổi đó.
+  let movingLesson = false;
+  const moveLessonToSession = async ({ plan, fromKey, toKey, lessonIndex, forward, anchor }) => {
+    if (movingLesson || !currentCourse) return;
+    const course = currentCourse;
+    const lecturer = effectiveLecturers(course).find(item => planKey(course.id, item.id) === plan);
+    if (!lecturer) return;
+    const sessions = adminPlanSessions(plan, lecturer);
+    const source = sessions.find(item => item.key === fromKey);
+    const target = sessions.find(item => item.key === toKey);
+    const result = source && target && lessonMovePlan({ sourceTitle: source.title, lessonIndex, targetTitle: target.title, forward });
+    if (!result) return;
+    const box = anchor.closest('.lecturer-sessions') || anchor;
+    const slotOf = step => ({ item: step.session === 'source' ? source : target, index: step.index });
+    const chain = result.chain.map(slotOf);
+    const deckOf = slot => deckIdFor(course.id, lecturer.id, lessonSlug(slot.item, slot.index));
+    const linkKey = (slot, resource) => sessionResourceKey(course.id, lecturer.id, slot.item, resource, slot.index);
+    const newTitle = slot => lessonLines(slot.item === source ? result.sourceTitle : result.targetTitle)[slot.index] || '';
+    // Buổi đích chưa có tên bài mà đã gắn tài nguyên/bộ thẻ: đặt tên trước để không lẫn.
+    if (!lessonLines(target.title)[0]) {
+      const empty = { item: target, index: 0 };
+      if (ankiIndex[deckOf(empty)] || SESSION_RESOURCES.some(resource => driveLinks()[linkKey(empty, resource)])) {
+        sessionToast(box, `${sessionLabel(target)} chưa có tên bài nhưng đã có tài nguyên: đặt tên bài trước rồi kéo.`);
+        return;
+      }
+    }
+    movingLesson = true;
+    sessionToast(box, `Đang chuyển "${result.line}" sang ${sessionLabel(target)}…`);
+    try {
+      // 1. Bộ thẻ: dời lần lượt vào chỗ trống (chain[k+1] → chain[k]), tiến độ học của mọi người đi theo.
+      for (let k = 0; k < chain.length - 1; k += 1) {
+        const from = chain[k + 1];
+        const to = chain[k];
+        const fromId = deckOf(from);
+        if (!ankiIndex[fromId]) continue;
+        await moveDeck(
+          { deckId: fromId, slug: lessonSlug(from.item, from.index), title: ankiIndex[fromId]?.title || '', courseId: course.id, lecturerId: lecturer.id },
+          { deckId: deckOf(to), slug: lessonSlug(to.item, to.index), title: newTitle(to), number: to.item.number ?? 0, date: to.item.date || '' },
+          { uid: account?.uid || '', name: account?.displayName || '' }
+        );
+      }
+      // 2. Link tài nguyên từng bài (Slide, Photo, Audio, Doc, Anki cũ).
+      await updateDriveLinks(links => {
+        for (let k = 0; k < chain.length - 1; k += 1) SESSION_RESOURCES.forEach(resource => {
+          const value = links[linkKey(chain[k + 1], resource)];
+          if (value) links[linkKey(chain[k], resource)] = value; else delete links[linkKey(chain[k], resource)];
+        });
+        SESSION_RESOURCES.forEach(resource => delete links[linkKey(chain.at(-1), resource)]);
+        return links;
+      }).then(saved => { sharedLibrary = saved; });
+      // 3. Tên bài hai buổi, rồi đăng luôn.
+      await saveAdminPlanTitle(plan, source.key, result.sourceTitle);
+      await saveAdminPlanTitle(plan, target.key, result.targetTitle);
+      const current = sessionView.adminPlans[plan] || {};
+      const titles = { ...(current.titles || {}), [source.key]: result.sourceTitle, [target.key]: result.targetTitle };
+      if (!result.sourceTitle) delete titles[source.key];
+      sessionView.adminPlans = { ...sessionView.adminPlans, [plan]: { ...current, titles } };
+      await publishNow(plan);
+      refreshSessions(true);
+      sessionToast(driveEditorRoot?.querySelector(`[data-drop-plan="${CSS.escape(plan)}"][data-drop-session="${CSS.escape(toKey)}"]`) || box, `Đã chuyển "${result.line}" sang ${sessionLabel(target)}.`);
+    } catch (error) {
+      refreshSessions(true);
+      sessionToast(box, `Không chuyển được bài: ${error?.message || error}`);
+    } finally {
+      movingLesson = false;
+    }
   };
   const runPlanAction = async (button, action, key) => {
     sessionView.menu = '';
@@ -1098,6 +1289,7 @@ export function mountLibrary(root, account) {
     mountDriveModal(lecturerDriveList(course));
     currentCourse = course;
     sessionView.menu = '';
+    if (sessionView.mode === 'admin') bindLessonDrag(driveEditorRoot, { onDrop: moveLessonToSession });
     // Enter để xuống dòng; bấm ra ngoài là lưu. Ô tự cao theo nội dung.
     driveEditorRoot.addEventListener('input', event => { if (event.target.matches('textarea[data-session-title]')) autosizeTitle(event.target); });
     autosizeTitles();
