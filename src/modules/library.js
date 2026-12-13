@@ -7,13 +7,13 @@ import { currentEffectiveRole } from './role-preview.js';
 import { isTauriApp } from './tauri-app.js';
 import { migrateLocalLibraryIfEmpty, subscribeSharedLibrary, updateDriveLinks, updateLecturerProfiles } from './cloud-store.js';
 import { SESSION_RESOURCES, SESSION_RESOURCE_LABELS, canOpenLibraryLink, canUseLibraryResource, lessonSlug, resourceDeniedMessage, sessionResourceKey } from './library-resource-access.js';
-import { MAX_LESSON_TITLE, PLAN_STATUS_LABELS, SESSION_TAGS, SESSION_TAG_ORDER, docSectionCount, docSections, findLibraryCourse, formatSessionDate, isDocumentLecturer, isSameLecturer, isSessionTag, lecturerSessions, lessonLines, lessonMovePlan, planStatus, sessionLoad, sessionLabel, takeLibraryCourseRequest, withTags, withTitles } from './library-link.js';
+import { MAX_LESSON_TITLE, PLAN_STATUS_LABELS, SESSION_TAGS, SESSION_TAG_ORDER, docSectionCount, docSections, findLibraryCourse, formatSessionDate, isDocumentLecturer, isSameLecturer, isSessionTag, lecturerSessions, lessonLines, lessonMovePlan, periodCount, planStatus, sessionLoad, sessionLabel, takeLibraryCourseRequest, weekdayLabel, withTags, withTitles } from './library-link.js';
 import { findAdminMemberUid, hidePlan, planKey, proposeSessionTag, publishPlan, resolveTagProposal, saveAdminPlanSections, saveAdminPlanTag, saveAdminPlanTitle, subscribeAdminPlans, subscribePublicPlans, subscribeTagProposals } from './lesson-plans.js';
 import { testAccountName } from './account-display.js';
 import { saveLessonTitle, subscribeLessonTitles, subscribePersonalTimetable } from './calendar-store.js';
 import { toIsoDate } from './calendar-data.js';
 import { deckIdFor } from './anki-cards.js';
-import { lessonHeading, sessionTimeLabel } from './lesson-builder.js';
+import { lessonHeading } from './lesson-builder.js';
 import { canEditAnki, canStudyAnki, moveDeck, renameDeck, subscribeAnkiIndex } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
 import { requestStudyNode, studyNodeForDeck, studyNodeForLecturer } from './study-room.js';
@@ -237,15 +237,29 @@ function bindLessonDrag(root, { onDrop }) {
     let point = { x: startX, y: startY };
     let ghost = null;
     let target = null;
+    let insertIndex;
     let scrollTimer = 0;
     row.classList.add('is-holding');
+    const clearInsert = () => root.querySelectorAll('.is-insert-before, .is-insert-after').forEach(item => item.classList.remove('is-insert-before', 'is-insert-after'));
+    // Chỗ chèn trong buổi đích: đếm các bài có giữa hàng nằm trên con trỏ; vạch xanh nằm giữa hai bài.
+    const markInsert = () => {
+      clearInsert();
+      insertIndex = undefined;
+      const rows = target ? [...target.querySelectorAll('.session-lesson[data-drag-lesson]')] : [];
+      if (!rows.length) return;
+      insertIndex = rows.filter(item => { const box = item.getBoundingClientRect(); return box.top + box.height / 2 < point.y; }).length;
+      if (insertIndex < rows.length) rows[insertIndex].classList.add('is-insert-before');
+      else rows.at(-1).classList.add('is-insert-after');
+    };
     const pick = () => {
       const element = document.elementFromPoint(point.x, point.y)?.closest('[data-drop-session]');
       const next = element && element !== from && element.dataset.dropPlan === from.dataset.dropPlan ? element : null;
-      if (next === target) return;
-      target?.classList.remove('is-drop-target');
-      target = next;
-      target?.classList.add('is-drop-target');
+      if (next !== target) {
+        target?.classList.remove('is-drop-target');
+        target = next;
+        target?.classList.add('is-drop-target');
+      }
+      markInsert();
     };
     const begin = () => {
       row.classList.remove('is-holding');
@@ -296,9 +310,10 @@ function bindLessonDrag(root, { onDrop }) {
       from.classList.remove('is-drag-from');
       root.classList.remove('is-lesson-dragging');
       target?.classList.remove('is-drop-target');
+      clearInsert();
       if (!drop || !target) return;
       const forward = Boolean(from.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING);
-      onDrop({ plan: from.dataset.dropPlan, fromKey: from.dataset.dropSession, toKey: target.dataset.dropSession, lessonIndex: Number(row.dataset.dragLesson), forward, anchor: target });
+      onDrop({ plan: from.dataset.dropPlan, fromKey: from.dataset.dropSession, toKey: target.dataset.dropSession, lessonIndex: Number(row.dataset.dragLesson), forward, insertIndex, anchor: target });
     };
     const up = () => finish(true);
     const cancel = () => finish(false);
@@ -436,6 +451,9 @@ function sessionControls(item, context) {
 
 // Mỗi bài giảng một ô riêng + hàng tài nguyên riêng. Đang sửa thì mỗi bài là một ô nhập:
 //   Enter → sang ô bài tiếp theo (ô cuối thì mở thêm ô mới), Backspace ở ô trống mới mở → bỏ ô đó.
+// Giờ học "13:50 - 17:30" (bỏ số 0 đầu giờ; thiếu giờ kết thúc thì chỉ ghi giờ bắt đầu).
+const sessionClockPart = time => /^\d{1,2}:\d{2}$/.test(String(time || '')) ? time.replace(/^0(?=\d)/, '') : '';
+const sessionClock = (start, end) => sessionClockPart(start) ? [sessionClockPart(start), sessionClockPart(end)].filter(Boolean).join(' - ') : '';
 function sessionRows(sessions, { editable = false, planKeyValue = '', placeholders = {}, today = toIsoDate(new Date()), resources = null, controls = null } = {}) {
   return `<ol class="lecturer-session-list">${sessions.map(item => {
     const title = item.title || '';
@@ -456,8 +474,14 @@ function sessionRows(sessions, { editable = false, planKeyValue = '', placeholde
     }).join('');
     const drop = controls?.mode === 'admin' ? ` data-drop-plan="${escapeAttribute(controls.plan)}" data-drop-session="${escapeAttribute(item.key)}"` : '';
     if (item.doc) return `<li class="lecturer-session is-doc-section"${drop}><div class="lecturer-session-meta"><span class="lecturer-session-number">Buổi ${item.number}.</span>${controls?.removable === item.key ? `<button type="button" class="session-plan-btn is-small" data-plan-action="remove-section" data-plan="${escapeAttribute(controls.plan)}" title="Bỏ buổi trống này">Bỏ buổi</button>` : ''}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
+    // 4 dòng: "Buổi 1.  4 Tiết" / "Thứ 4.  23.12.2026" / "13:50 - 17:30" / tag.
     const number = item.number ? `Buổi ${item.number}.` : '';
-    return `<li class="lecturer-session is-tag-${escapeAttribute(item.tag || 'theory')}${item.date > today ? ' is-upcoming' : ''}"${drop}><div class="lecturer-session-meta"><span class="lecturer-session-number">${number}</span><span class="lecturer-session-date">${formatSessionDate(item.date)}</span>${sessionTimeLabel(item.start, item.end, item.periods) ? `<span class="lecturer-session-time">${sessionTimeLabel(item.start, item.end, item.periods)}</span>` : ''}${sessionControls(item, controls)}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
+    const periods = periodCount(item.start, item.end, item.periods);
+    const head = number || periods ? `<span class="lecturer-session-head"><span class="lecturer-session-number">${number}</span>${periods ? `<span class="lecturer-session-periods">${periods} Tiết</span>` : ''}</span>` : '';
+    const day = weekdayLabel(item.date);
+    const date = formatSessionDate(item.date) ? `<span class="lecturer-session-date">${day ? `<span class="lecturer-session-weekday">${day}.</span>` : ''}${formatSessionDate(item.date)}</span>` : '';
+    const time = sessionClock(item.start, item.end);
+    return `<li class="lecturer-session is-tag-${escapeAttribute(item.tag || 'theory')}${item.date > today ? ' is-upcoming' : ''}"${drop}><div class="lecturer-session-meta">${head}${date}${time ? `<span class="lecturer-session-time">${time}</span>` : ''}${sessionControls(item, controls)}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
   }).join('')}</ol>`;
 }
 
@@ -972,7 +996,7 @@ export function mountLibrary(root, account) {
   // Admin kéo một bài sang buổi khác: dời tên bài, link Slide/Photo/Audio/Doc/Anki và bộ thẻ (kèm tiến độ học) theo bài, rồi đăng luôn.
   //   Buổi bị trống không tự đổi tag: muốn ghi "Kiểm tra" thì bấm đôi vào tag của buổi đó.
   let movingLesson = false;
-  const moveLessonToSession = async ({ plan, fromKey, toKey, lessonIndex, forward, anchor }) => {
+  const moveLessonToSession = async ({ plan, fromKey, toKey, lessonIndex, forward, insertIndex, anchor }) => {
     if (movingLesson || !currentCourse) return;
     const course = currentCourse;
     const lecturer = effectiveLecturers(course).find(item => planKey(course.id, item.id) === plan);
@@ -980,7 +1004,7 @@ export function mountLibrary(root, account) {
     const sessions = adminPlanSessions(plan, lecturer);
     const source = sessions.find(item => item.key === fromKey);
     const target = sessions.find(item => item.key === toKey);
-    const result = source && target && lessonMovePlan({ sourceTitle: source.title, lessonIndex, targetTitle: target.title, forward });
+    const result = source && target && lessonMovePlan({ sourceTitle: source.title, lessonIndex, targetTitle: target.title, forward, insertIndex });
     if (!result) return;
     const box = anchor.closest('.lecturer-sessions') || anchor;
     const slotOf = step => ({ item: step.session === 'source' ? source : target, index: step.index });

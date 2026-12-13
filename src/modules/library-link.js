@@ -25,6 +25,13 @@ export const MAX_LESSON_TITLE = 600;
 export const cleanLessonTitle = value => String(value || '').replace(/\r\n?/g, '\n').split('\n')
   .map(line => line.replace(/[^\S\n]+/g, ' ').trim()).filter(Boolean).join('\n').slice(0, MAX_LESSON_TITLE);
 export const formatSessionDate = iso => { const [y, m, d] = String(iso || '').split('-'); return d && m && y ? `${d}.${m}.${y}` : ''; };
+// Thứ trong tuần của ngày "yyyy-mm-dd": "Thứ 2" … "Thứ 7", Chủ nhật = "Chủ nhật".
+export const weekdayLabel = iso => {
+  const [y, m, d] = String(iso || '').split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const day = new Date(y, m - 1, d).getDay();
+  return day === 0 ? 'Chủ nhật' : `Thứ ${day + 1}`;
+};
 
 // Tag của buổi học (hiện dưới số buổi). Tự động theo lịch HIU; Admin sửa thì bản của Admin luôn được ưu tiên.
 //   Lịch HIU chỉ có buổi Thi; "Kiểm tra" (thầy cô tự kiểm tra) do Admin tự gắn.
@@ -106,19 +113,21 @@ export function sessionLoad(sessions, now = new Date()) {
 }
 
 // Kéo một bài (tên + dãy nút) từ buổi này sang buổi khác (Admin, bấm giữ 2 giây).
-//   Bài kéo về buổi trước: thêm vào CUỐI buổi đó; kéo sang buổi sau: thêm vào ĐẦU (giữ thứ tự bài).
+//   insertIndex (0 … số bài buổi đích): chèn đúng chỗ anh thả (vạch xanh lúc kéo).
+//   Không có insertIndex: kéo về buổi trước thêm vào CUỐI, sang buổi sau thêm vào ĐẦU (giữ thứ tự bài).
 //   Trả tên bài mới của hai buổi + "chain": dãy chỗ (buổi, thứ tự bài) để dời tài nguyên/bộ thẻ:
 //   chain[0] là chỗ trống mới, chain.at(-1) là chỗ bị bỏ trống; lần lượt dời chain[k+1] → chain[k].
-export function lessonMovePlan({ sourceTitle, lessonIndex, targetTitle, forward }) {
+export function lessonMovePlan({ sourceTitle, lessonIndex, targetTitle, forward, insertIndex }) {
   const source = cleanLessonTitle(sourceTitle).split('\n').filter(Boolean);
   const target = cleanLessonTitle(targetTitle).split('\n').filter(Boolean);
   if (lessonIndex < 0 || lessonIndex >= source.length) return null;
+  const count = source.length;
   const [line] = source.splice(lessonIndex, 1);
-  const tail = Array.from({ length: source.length + 1 - lessonIndex }, (_, k) => ({ session: 'source', index: lessonIndex + k }));
-  const chain = forward
-    ? [...Array.from({ length: target.length + 1 }, (_, k) => ({ session: 'target', index: target.length - k })), ...tail]
-    : [{ session: 'target', index: target.length }, ...tail];
-  const targetIndex = forward ? 0 : target.length;
+  const targetIndex = Number.isInteger(insertIndex) ? Math.min(Math.max(insertIndex, 0), target.length) : forward ? 0 : target.length;
+  const chain = [
+    ...Array.from({ length: target.length + 1 - targetIndex }, (_, k) => ({ session: 'target', index: target.length - k })),
+    ...Array.from({ length: count - lessonIndex }, (_, k) => ({ session: 'source', index: lessonIndex + k }))
+  ];
   target.splice(targetIndex, 0, line);
   return { line, sourceTitle: source.join('\n'), targetTitle: target.join('\n'), targetIndex, chain };
 }

@@ -11,6 +11,10 @@ export const CHANGELOG = [
       added: [
         'Thư viện – dưới email giảng viên có dòng "7 Buổi - 30 Tiết - 1:4 - 2:4 …" lấy theo thời khoá biểu: số buổi màu xanh, số tiết màu cam, buổi đã học xong mờ đi (không tính buổi Thi, buổi Tạm ngưng).',
         'Thư viện (Admin) – bấm giữ 2 giây vào một bài (tên bài + dãy nút) rồi kéo sang buổi khác. Link Slide/Photo/Audio/Doc và bộ thẻ Anki (kèm tiến độ học) đi theo bài, lưu xong đăng luôn.'
+      ],
+      improved: [
+        'Thư viện – khung buổi học ghi Buổi + số tiết, Thứ + ngày, giờ học, tag trên 4 dòng.',
+        'Thư viện – kéo bài: có vạch xanh chỉ chỗ bài sẽ chèn, thả đâu nằm đúng chỗ đó.'
       ]
     }
   },
