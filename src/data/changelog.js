@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.71',
     date: '2026-12-14',
     title: 'Phòng học: Ẩn, Xoá thẻ và bóng đèn',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Phòng học – màn học thẻ có nút Ẩn (giữa "← Bộ thẻ" và bộ đếm): thẻ biến mất khỏi bộ thẻ của riêng anh, người khác vẫn học bình thường. Muốn hiện lại: Cài đặt bộ thẻ › Hiện lại thẻ đã ẩn.',
