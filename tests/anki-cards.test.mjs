@@ -64,8 +64,14 @@ console.log('PASS anki cards');
   assert.deepEqual(cardChanges(mcq, applyCardFields(mcq, { correct: '2' })), [{ label: 'Đáp án đúng', from: 'A', to: 'C' }]);
   assert.deepEqual(cardEditFields(clean({ id: 'card3', type: 'occlusion', image: 'img_abcdef', masks: [{ id: 'm1', x: 1, y: 1, w: 5, h: 5, label: 'Gan' }] })).map(field => field.name), ['title', 'mask0']);
   const study = readFileSync(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
+  const css0 = () => readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
   assert.match(study, /'Lưu và báo admin'/);
-  assert.match(study, /class="study-card-counts">[\s\S]{0,500}data-card-edit>Sửa thẻ/);
+  assert.match(study, /class="study-card-counts">[\s\S]{0,1200}data-card-edit>Sửa thẻ/);
+  // 0.6.71: Bộ thẻ · Ẩn · bộ đếm · Xoá · Sửa thẻ; các nút này và dãy hỗ trợ mặc định ẩn (study-peek), bóng đèn hiện hết.
+  assert.match(study, /data-study-deck>← Bộ thẻ<\/button>\$\{hideButton\}<\/span><span class="study-card-counts">/);
+  assert.match(study, /<span class="study-bar-side is-right">\$\{deleteButton\}/);
+  assert.match(study, /study-edit-btn study-peek" data-card-edit/);
+  assert.match(css0(), /\.study-card-screen\.is-lit \.study-peek/);
   assert.match(study, /countsLine\(sessionCounts\(session\), stateKind\(state\)\)/, 'gạch chân số ứng với loại thẻ đang hiện');
   const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
   assert.match(css, /\.study-count\.is-active \{ text-decoration: underline 2px currentColor;/);

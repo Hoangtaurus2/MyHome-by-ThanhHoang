@@ -1270,6 +1270,40 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .study-card-bar .study-card-counts { justify-self: center; }
 .study-edit-btn, .study-edit-actions { justify-self: end; }
 .study-edit-btn { padding: 8px 16px; }
+/* 0.6.71: Bộ thẻ · Ẩn · bộ đếm · Xoá · Sửa thẻ — Ẩn nằm giữa nút Bộ thẻ và bộ đếm, Xoá giữa bộ đếm và Sửa thẻ. */
+.study-bar-side { display: grid; align-items: center; gap: 8px; min-width: 0; }
+.study-bar-side.is-left { grid-template-columns: auto 1fr; }
+.study-bar-side.is-right { grid-template-columns: 1fr auto; }
+.study-bar-side .study-bar-btn { justify-self: center; }
+.study-bar-btn { min-height: 34px; padding: 0 14px; font-size: 13px; }
+/* Nút ẩn (study-peek): mặc định trong suốt, rê chuột / chạm / Tab vào chỗ đó thì hiện; bật bóng đèn (hoặc rê vào bóng đèn) thì hiện hết. */
+.study-card-screen .study-peek { opacity: 0; transition: opacity .18s ease; }
+.study-card-screen .study-peek:hover, .study-card-screen .study-peek:focus-within, .study-card-screen .study-peek.is-peeked,
+.study-card-screen.is-lit .study-peek, .study-card-screen:has(.study-bulb:hover) .study-peek { opacity: 1; }
+.study-under { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.study-under .study-ai { margin-top: 0; }
+.study-bulb { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; transition: color .18s ease, background-color .18s ease, box-shadow .18s ease; }
+.study-bulb .study-bulb-glass { transition: fill .18s ease; }
+.study-bulb:hover, .study-bulb:focus-visible, .study-bulb.is-on { color: #9a6b12; background: #fff6d8; box-shadow: 0 0 0 4px rgba(242, 196, 84, .22), 0 0 18px rgba(242, 196, 84, .55); }
+.study-bulb:hover .study-bulb-glass, .study-bulb:focus-visible .study-bulb-glass, .study-bulb.is-on .study-bulb-glass { fill: #ffd766; }
+/* Bảng phím tắt: chỉ hiện khi bóng đèn sáng. */
+.study-shortcuts { display: none; margin: 12px 0 0; padding: 10px 14px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 12.5px; }
+.study-card-screen.is-lit .study-shortcuts, .study-card-screen:has(.study-bulb:hover) .study-shortcuts { display: grid; gap: 4px; }
+.study-shortcuts div { display: flex; align-items: baseline; gap: 10px; }
+.study-shortcuts dt { display: flex; gap: 3px; min-width: 150px; }
+.study-shortcuts dd { margin: 0; }
+.study-shortcuts kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); font: inherit; font-size: 11.5px; }
+/* Điện thoại: 5 nút trên một hàng, chữ không xuống dòng. */
+.study-card-bar .study-back, .study-bar-btn, .study-edit-btn { white-space: nowrap; }
+@media (max-width: 480px) {
+  .study-card-bar { gap: 6px; }
+  .study-bar-side { gap: 4px; }
+  .study-card-bar .study-back, .study-bar-btn, .study-edit-btn { padding: 0 9px; min-height: 32px; }
+  .study-card-counts { gap: 8px; }
+  .study-shortcuts dt { min-width: 118px; }
+}
+.proposal-delete { display: grid; gap: 4px; margin: 0; font-size: 13px; }
+.proposal-delete b { color: var(--terracotta); }
 .study-edit-actions { display: flex; align-items: center; gap: 6px; }
 .study-edit { display: grid; gap: 12px; font-size: 14px; }
 .study-edit label { display: grid; gap: 5px; }

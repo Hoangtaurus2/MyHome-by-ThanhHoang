@@ -310,6 +310,16 @@ try {
   await assertFails(setDoc(doc(modAnki, 'users/member-1/ankiCardEdits/published'), { cards: { card2: { base: { x: 1 }, card: {} } }, updatedAt: stamp }, { merge: true }));
   await assertSucceeds(updateDoc(doc(modAnki, 'users/member-1/ankiCardEdits/published'), { 'cards.card1': deleteField(), updatedAt: stamp }));
   await assertFails(getDoc(doc(modAnki, 'users/member-1/ankiCardEdits/published')));
+  // Ẩn / Xoá thẻ (0.6.71): Member tự ghi danh sách thẻ ẩn của mình và gửi yêu cầu xoá; Mod duyệt yêu cầu.
+  const member = auth('member-1');
+  await assertSucceeds(setDoc(doc(member, 'users/member-1/ankiHidden/published'), { cards: { card1: 'deleted' }, updatedAt: stamp }));
+  await assertFails(setDoc(doc(modAnki, 'users/member-1/ankiHidden/published'), { cards: {}, updatedAt: stamp }));
+  const deleteId = 'member-1__published__card1__delete';
+  const deleteRequest = { uid: 'member-1', name: 'Member', deckId: 'published', cardId: 'card1', kind: 'delete', original: {}, status: 'pending', createdAt: serverTimestamp() };
+  await assertSucceeds(setDoc(doc(member, `ankiCardProposals/${deleteId}`), deleteRequest));
+  await assertFails(setDoc(doc(member, 'ankiCardProposals/member-1__published__card2__delete'), deleteRequest));
+  await assertFails(setDoc(doc(auth('user-active'), 'ankiCardProposals/user-active__published__card1__delete'), { ...deleteRequest, uid: 'user-active' }));
+  await assertSucceeds(updateDoc(doc(modAnki, `ankiCardProposals/${deleteId}`), { status: 'approved', reviewedBy: 'mod-1', reviewedAt: stamp }));
 
   // Tiến độ học: chỉ chủ tài khoản (và Admin).
   await assertSucceeds(setDoc(doc(auth('member-1'), 'users/member-1/ankiProgress/rh3002__rh3002-gv-1'), { decks: { s: { card1: { s: 'l' } } } }));

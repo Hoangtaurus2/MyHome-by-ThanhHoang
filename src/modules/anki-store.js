@@ -5,7 +5,9 @@
 //   users/{uid}/ankiProgress/{group}    — tiến độ của từng người, gom theo học phần + giảng viên
 //   users/{uid}/ankiActivity/{year}     — số thẻ / thời gian làm thẻ / các bộ thẻ / giờ ngồi học từng máy mỗi ngày (lịch học, Lịch sử)
 //   users/{uid}/ankiCardEdits/{deckId}  — thẻ Member tự sửa (chỉ người đó thấy) { cards: { cardId: { base, card } } }
+//   users/{uid}/ankiHidden/{deckId}     — thẻ người học tự Ẩn / Xoá khỏi bộ thẻ của mình { cards: { cardId: 'hidden' | 'deleted' } }
 //   ankiCardProposals/{uid__deck__card} — đề xuất sửa thẻ gửi Admin/Mod (pending → approved / rejected)
+//   ankiCardProposals/{uid__deck__card__delete} — yêu cầu xoá thẻ khỏi bộ thẻ chung (kind: 'delete')
 //   ankiDeckHistory/{deckId}__v{n}      — bản bộ thẻ trước mỗi lần sửa (chỉ thêm, không sửa/xoá), Admin xem và khôi phục
 //   ankiPreviews/{deckId}               — 300 câu đầu của bộ thẻ đã đăng cho Guest học thử (ghi cùng lúc với bộ thẻ)
 // Bộ thẻ và ảnh được nhớ trên máy (anki-cache.js): chỉ tải lại khi Admin/Mod sửa.
@@ -297,7 +299,8 @@ export function subscribePendingProposals(onChange, onError) {
 }
 
 // Admin/Mod sửa thẳng một thẻ trong bộ thẻ (tăng phiên bản, cập nhật mục lục).
-async function replaceDeckCard(deckId, card, uid, extra = () => {}, action = 'edit') {
+// hide: chỉ ẩn thẻ khỏi bộ thẻ chung (thẻ giữ nguyên nội dung, Admin/Mod hiện lại được trong trình soạn thẻ).
+async function replaceDeckCard(deckId, card, uid, extra = () => {}, action = 'edit', { hide = false } = {}) {
   return runTransaction(db, async transaction => {
     const snapshot = await transaction.get(deckRef(deckId));
     if (!snapshot.exists()) throw new Error('Không tìm thấy bộ thẻ.');
@@ -306,7 +309,7 @@ async function replaceDeckCard(deckId, card, uid, extra = () => {}, action = 'ed
     const cards = (data.cards || []).map(normalizeCard);
     const index = cards.findIndex(item => item.id === card.id);
     if (index < 0) throw new Error('Thẻ này đã bị xoá khỏi bộ thẻ.');
-    cards[index] = normalizeCard({ ...card, id: cards[index].id, type: cards[index].type, hidden: cards[index].hidden === true });
+    cards[index] = normalizeCard(hide ? { ...cards[index], hidden: true } : { ...card, id: cards[index].id, type: cards[index].type, hidden: cards[index].hidden === true });
     const info = { courseId: data.courseId, lecturerId: data.lecturerId, slug: data.slug, number: Number(data.number) || 0, date: String(data.date || ''), title: String(data.title || ''), status: data.status === 'published' ? 'published' : 'draft', version: (Number(data.version) || 0) + 1 };
     transaction.set(deckRef(deckId), { ...info, cards, updatedAt: serverTimestamp(), updatedBy: uid });
     transaction.set(previewRef(deckId), previewDoc(info, cards));
@@ -319,10 +322,36 @@ async function replaceDeckCard(deckId, card, uid, extra = () => {}, action = 'ed
 }
 
 export const saveDeckCard = (deckId, card, uid) => replaceDeckCard(deckId, card, uid);
+// Admin/Mod bấm Xoá khi học: thẻ ẩn khỏi bộ thẻ chung (không xoá hẳn, trình soạn thẻ có nút "Hiện lại thẻ").
+export const removeDeckCard = (deckId, cardId, uid) => replaceDeckCard(deckId, { id: cardId }, uid, () => {}, 'edit', { hide: true });
+
+// ---------- Ẩn / Xoá thẻ của riêng từng người ----------
+const hiddenRef = (uid, deckId) => doc(db, 'users', uid, 'ankiHidden', deckId);
+export async function loadHiddenCards(uid) {
+  const snapshot = await getDocs(collection(db, 'users', uid, 'ankiHidden'));
+  return Object.fromEntries(snapshot.docs.map(item => [item.id, { ...(item.data()?.cards || {}) }]));
+}
+// kind: 'hidden' | 'deleted'; rỗng = hiện lại.
+export async function setHiddenCard(uid, deckId, cardId, kind) {
+  await setDoc(hiddenRef(uid, deckId), { cards: { [cardId]: kind || deleteField() }, updatedAt: serverTimestamp() }, { merge: true });
+}
+// Member bấm Xoá: thẻ biến mất khỏi bộ thẻ của mình ngay, kèm yêu cầu cho Admin/Mod.
+export const deleteProposalId = (uid, deckId, cardId) => `${proposalIdFor(uid, deckId, cardId)}__delete`;
+export async function requestCardDelete({ uid, name, deckId, card }) {
+  const original = normalizeCard(card);
+  await setHiddenCard(uid, deckId, original.id, 'deleted');
+  await setDoc(proposalRef(deleteProposalId(uid, deckId, original.id)), { uid, name: String(name || '').slice(0, 120), deckId, cardId: original.id, kind: 'delete', original, status: 'pending', createdAt: serverTimestamp() });
+}
 
 // Admin hoặc Mod duyệt. Đồng ý: thẻ trong bộ thẻ đổi theo đề xuất → mọi Member thấy. Từ chối: bỏ bản sửa riêng của Member đó.
 export async function reviewProposal(proposal, approve, reviewerUid) {
   const review = { status: approve ? 'approved' : 'rejected', reviewedBy: reviewerUid, reviewedAt: serverTimestamp() };
+  // Yêu cầu xoá. Đồng ý: thẻ ẩn khỏi bộ thẻ chung (mọi người). Từ chối: bộ thẻ chung giữ nguyên, thẻ vẫn chỉ mất ở người đã yêu cầu.
+  if (proposal.kind === 'delete') {
+    if (approve) return replaceDeckCard(proposal.deckId, { id: proposal.cardId }, reviewerUid, transaction => transaction.update(proposalRef(proposal.id), review), 'review', { hide: true });
+    await updateDoc(proposalRef(proposal.id), review);
+    return null;
+  }
   if (approve) return replaceDeckCard(proposal.deckId, proposal.proposed, reviewerUid, transaction => transaction.update(proposalRef(proposal.id), review), 'review');
   await updateDoc(proposalRef(proposal.id), review);
   // Bản sửa riêng đã mất thì thôi: đề xuất đã được đánh dấu từ chối.
@@ -408,11 +437,14 @@ export async function moveDeck(from, to, editorValue = '') {
       await updateDoc(progressRef, ...fields, 'updatedAt', serverTimestamp());
       moved += 1;
     }
-    const [sourceEdits, targetEdits] = await Promise.all(ids.map(id => getDoc(cardEditsRef(user.id, id))));
-    if (!sourceEdits.exists() && !targetEdits.exists()) continue;
-    await Promise.all([[to.deckId, sourceEdits], [from.deckId, targetEdits]].map(([id, snapshot]) => snapshot.exists()
-      ? setDoc(cardEditsRef(user.id, id), { ...snapshot.data(), updatedAt: serverTimestamp() })
-      : deleteDoc(cardEditsRef(user.id, id))));
+    // Thẻ tự sửa và thẻ tự Ẩn / Xoá của từng người cũng đi theo bộ thẻ.
+    for (const ref of [cardEditsRef, hiddenRef]) {
+      const [sourceDoc, targetDoc] = await Promise.all(ids.map(id => getDoc(ref(user.id, id))));
+      if (!sourceDoc.exists() && !targetDoc.exists()) continue;
+      await Promise.all([[to.deckId, sourceDoc], [from.deckId, targetDoc]].map(([id, snapshot]) => snapshot.exists()
+        ? setDoc(ref(user.id, id), { ...snapshot.data(), updatedAt: serverTimestamp() })
+        : deleteDoc(ref(user.id, id))));
+    }
   }
   swapStoredValue(`myhome-deck-obsidian:${from.deckId}`, `myhome-deck-obsidian:${to.deckId}`);
   return { swapped, learners: moved };
