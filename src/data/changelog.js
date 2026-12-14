@@ -10,11 +10,11 @@ export const CHANGELOG = [
     changes: {
       added: [
         'Phòng học – màn học thẻ có nút Ẩn (giữa "← Bộ thẻ" và bộ đếm): thẻ biến mất khỏi bộ thẻ của riêng anh, người khác vẫn học bình thường. Muốn hiện lại: Cài đặt bộ thẻ › Hiện lại thẻ đã ẩn.',
-        'Phòng học – nút Xoá (giữa bộ đếm và Sửa thẻ). Member: thẻ biến mất khỏi bộ thẻ của mình và gửi yêu cầu cho Admin, Mod; đồng ý thì thẻ ẩn khỏi bộ thẻ chung, từ chối thì chỉ người yêu cầu không thấy thẻ đó. Admin, Mod bấm Xoá thì thẻ ẩn thẳng khỏi bộ thẻ chung (hiện lại được trong trình soạn thẻ).',
-        'Phòng học – bóng đèn dưới thẻ: rê chuột hoặc bấm thì sáng lên, hiện mọi nút đang ẩn và bảng phím tắt; bấm lần nữa để tắt (máy nhớ lựa chọn).'
+        'Phòng học – nút Xoá (giữa bộ đếm và Sửa thẻ). Member: thẻ biến mất khỏi bộ thẻ của mình và gửi yêu cầu cho Admin, Mod; đồng ý thì thẻ ẩn khỏi bộ thẻ chung, từ chối thì chỉ người yêu cầu không thấy thẻ đó. Admin, Mod bấm Xoá thì thẻ ẩn thẳng khỏi bộ thẻ chung (hiện lại được trong trình soạn thẻ). Không hỏi lại bằng hộp thoại, chỉ báo một dòng nhỏ dưới cùng.',
+        'Phòng học – bóng đèn ở góc dưới bên phải, ngang đồng hồ: rê chuột thì bóng ửng ấm và hiện các nút đang ẩn + bảng phím tắt; bấm thì bóng sáng hẳn (bóng vàng, dây tóc đỏ, tia sáng toả ra), bấm lần nữa để tắt (máy nhớ lựa chọn).'
       ],
       improved: [
-        'Phòng học – nút Ẩn, Xoá, Sửa thẻ, dãy Copy/Dịch/Hướng dẫn/Đọc và dãy logo AI mặc định ẩn cho màn học gọn; rê chuột vào chỗ nút (điện thoại: chạm một lần) thì hiện.'
+        'Phòng học – nút Ẩn, Xoá, Sửa thẻ, dãy Copy/Dịch/Hướng dẫn/Đọc và dãy logo AI mặc định ẩn cho màn học gọn; rê chuột vào chỗ nút thì hiện. Mọi nút ẩn đều bấm 2 lần mới chạy (lần 1 hiện nút và viền cam "Bấm lần nữa để xác nhận", lần 2 mới làm) để tránh bấm nhầm, cả trên máy tính lẫn điện thoại.'
       ]
     }
   },

@@ -27,4 +27,8 @@ assert.match(rules, /proposalId == data\.uid \+ '__' \+ data\.deckId \+ '__' \+ 
 const study = readFileSync(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
 assert.match(study, /await ensureHidden\(\);/, 'học thì chờ tải thẻ ẩn');
 assert.match(study, /data-deck-unhide/);
+// Xoá không mở hộp hỏi; nút ẩn nào cũng bấm 2 lần (lần 1 đánh dấu is-armed); bóng đèn nằm cạnh đồng hồ ở góc dưới phải.
+assert.doesNotMatch(study.match(/const deleteCurrentCard[\s\S]*?\n  \};/)[0], /askConfirm/);
+assert.match(study, /if \(anki\.view === 'study' && armFirst\(event, target\)\) return;/);
+assert.match(study, /<div class="study-footer-row"><span class="study-clock"[^`]*\$\{bulbButton\}<\/div>/);
 console.log('PASS card hiding');

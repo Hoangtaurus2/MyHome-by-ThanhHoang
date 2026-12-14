@@ -491,7 +491,12 @@ function sessionCounts(session) {
 }
 
 // Bóng đèn: tắt là nét mảnh, bật (hoặc rê chuột) thì tô vàng và toả sáng (CSS .study-bulb).
-const BULB_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="study-bulb-glass" d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/><path d="M9.5 18.5h5M10.5 21h3"/></svg>';
+// Bật đèn: chỉ phần bóng thuỷ tinh sáng (dây tóc đỏ cam, tia sáng toả ra), đui đèn giữ màu xám như đèn thật.
+const BULB_ICON = '<svg viewBox="-2.5 -2.5 29 29" width="28" height="28" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+  + '<g class="study-bulb-rays" stroke-width="1.6"><path d="M12 -1.6v2"/><path d="M3.6 2.2l1.4 1.4"/><path d="M20.4 2.2 19 3.6"/><path d="M-.6 9.6h2"/><path d="M24.6 9.6h-2"/></g>'
+  + '<path class="study-bulb-glass" stroke-width="1.7" d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/>'
+  + '<path class="study-bulb-filament" stroke-width="1" d="M10.8 15.7v-2.2l.6-.9.6.7.6-.7.6.9v2.2"/>'
+  + '<path class="study-bulb-base" stroke-width="1.7" d="M9.5 18.5h5M10.5 21h3"/></svg>';
 function cardView() {
   const session = anki.session;
   const current = session.current;
@@ -548,14 +553,16 @@ function cardView() {
   const hideButton = !editing && canHideCards(session.role) ? '<button type="button" class="outline-btn study-bar-btn study-peek" data-card-hide data-tip="Ẩn thẻ này khỏi bộ thẻ của anh">Ẩn</button>' : '';
   const deleteButton = !editing && canDeleteCards(session.role) ? `<button type="button" class="outline-btn study-bar-btn study-peek" data-card-delete data-tip="${canEditAnki(session.role) ? 'Xoá thẻ khỏi bộ thẻ chung' : 'Xoá khỏi bộ thẻ của anh và gửi Admin, Mod duyệt'}">Xoá</button>` : '';
   const aids = !editing && card.type !== 'occlusion' ? `<div class="study-peek">${aiButtons(cardToolButtons({ translated: anki.showTranslate, guided: anki.showGuide && canUseGeminiKey(session.role), speaking: anki.speaking, guide: canUseGeminiKey(session.role) }))}</div>` : '';
-  const bulb = editing ? '' : `<div class="study-under"><button type="button" class="study-bulb${anki.bulb ? ' is-on' : ''}" data-study-bulb aria-pressed="${anki.bulb}" aria-label="${anki.bulb ? 'Ẩn bớt các nút' : 'Hiện các nút ẩn và phím tắt'}" data-tip="${anki.bulb ? 'Ẩn bớt các nút' : 'Hiện các nút ẩn và phím tắt'}">${BULB_ICON}</button>${aids}</div>
+  const bulbTip = anki.bulb ? 'Tắt đèn: ẩn bớt các nút' : 'Bật đèn: hiện các nút ẩn và phím tắt';
+  const bulbButton = editing ? '' : `<button type="button" class="study-bulb${anki.bulb ? ' is-on' : ''}" data-study-bulb aria-pressed="${anki.bulb}" aria-label="${bulbTip}" data-tip="${bulbTip}">${BULB_ICON}</button>`;
+  const bulb = editing ? '' : `${aids}
     <dl class="study-shortcuts" aria-label="Phím tắt">${STUDY_SHORTCUTS.map(([keys, text]) => `<div><dt>${keys.split(' · ').map(key => `<kbd>${escapeText(key)}</kbd>`).join('')}</dt><dd>${escapeText(text)}</dd></div>`).join('')}</dl>`;
   return `<section class="study-card-screen${editing ? ' is-editing' : ''}${anki.bulb ? ' is-lit' : ''}" aria-live="polite">
     <div class="study-card-bar"><span class="study-bar-side is-left"><button type="button" class="study-back" data-study-deck>← Bộ thẻ</button>${hideButton}</span><span class="study-card-counts">${countsLine(sessionCounts(session), stateKind(state))}</span><span class="study-bar-side is-right">${deleteButton}${editing
       ? `<span class="study-edit-actions"><button type="button" class="text-btn" data-card-cancel>Huỷ</button><button type="button" class="primary-btn" data-card-save>${canEditAnki(session.role) ? 'Lưu' : 'Lưu và báo admin'}</button></span>`
       : canEditAnki(session.role) || canProposeAnki(session.role) ? '<button type="button" class="outline-btn study-edit-btn study-peek" data-card-edit>Sửa thẻ</button>' : ''}</span></div>
     <article class="study-card is-${card.type}">${body}</article>${bulb}
-    <div class="study-card-footer"><span class="study-clock" data-study-clock role="timer" aria-live="off" title="Thời gian học hôm nay" hidden></span>${footer}</div>${session.notice ? `<p class="study-message" role="status">${escapeText(session.notice)}</p>` : ''}
+    <div class="study-card-footer"><div class="study-footer-row"><span class="study-clock" data-study-clock role="timer" aria-live="off" title="Thời gian học hôm nay" hidden></span>${bulbButton}</div>${footer}</div>${session.notice ? `<p class="study-message" role="status">${escapeText(session.notice)}</p>` : ''}
   </section>`;
 }
 
@@ -1181,18 +1188,18 @@ export function mountStudyRoom(root, account) {
     });
     dropCurrentCard(session, deckId, cardId, 'Đã ẩn thẻ khỏi bộ thẻ của anh. Muốn hiện lại: Cài đặt bộ thẻ › Hiện lại thẻ đã ẩn.');
   };
-  const deleteCurrentCard = async () => {
+  // Xoá không hỏi lại (anh dặn 2026-12-14): nút ẩn nào cũng phải bấm 2 lần mới chạy, chỉ báo một dòng nhỏ dưới cùng.
+  const deleteCurrentCard = () => {
     const session = anki.session; const current = session?.current;
     if (!current || session.editing || !canDeleteCards(role)) return;
     const { deckId } = current; const card = current.resolved.card;
     const editor = canEditAnki(role);
-    const question = editor
-      ? 'Xoá thẻ này khỏi bộ thẻ chung?\n\nMọi người sẽ không còn thấy thẻ khi học. Thẻ chỉ bị ẩn, hiện lại được trong trình soạn thẻ.'
-      : 'Xoá thẻ này khỏi bộ thẻ của anh?\n\nThẻ biến mất khỏi bộ thẻ của anh và Admin, Mod nhận yêu cầu xoá khỏi bộ thẻ chung. Nếu không được đồng ý, những người khác vẫn học thẻ này như thường.';
-    if (!(await askConfirm(question, { ok: 'Xoá thẻ' }))) return;
-    if (anki.session !== session || session.current !== current) return;
-    try {
-      const module = await store();
+    if (!editor) markHidden(deckId, card.id, 'deleted');
+    const failed = error => {
+      if (!editor) markHidden(deckId, card.id, '');
+      if (anki.session === session) { session.notice = error?.message || 'Không xoá được thẻ, thử lại sau.'; rerender(); }
+    };
+    store().then(async module => {
       if (editor) {
         await module.removeDeckCard(deckId, card.id, uid);
         const deck = session.decks.get(deckId);
@@ -1200,13 +1207,8 @@ export function mountStudyRoom(root, account) {
       } else {
         const original = (await module.loadDeck(deckId, anki.index[deckId]?.version || 0))?.cards.find(item => item.id === card.id) || card;
         await module.requestCardDelete({ uid, name: account?.displayName || account?.name || account?.email || '', deckId, card: original });
-        markHidden(deckId, card.id, 'deleted');
       }
-    } catch (error) {
-      session.notice = error?.message || 'Không xoá được thẻ, thử lại sau.';
-      rerender();
-      return;
-    }
+    }).catch(failed);
     dropCurrentCard(session, deckId, card.id, editor ? 'Đã xoá thẻ khỏi bộ thẻ chung.' : 'Đã xoá thẻ khỏi bộ thẻ của anh và gửi yêu cầu cho Admin, Mod.');
   };
   // Cài đặt bộ thẻ › Hiện lại thẻ đã ẩn: mọi thẻ anh bấm Ẩn trong bộ (thẻ đã Xoá thì không).
@@ -1223,11 +1225,20 @@ export function mountStudyRoom(root, account) {
       rerender();
     });
   };
-  // Điện thoại (không rê chuột được): chạm lần đầu vào chỗ nút đang ẩn chỉ để hiện nút, chạm lần nữa mới bấm.
-  const peekFirst = (event, target) => {
-    const peek = target.closest('.study-peek');
-    if (!peek || anki.bulb || peek.classList.contains('is-peeked') || window.matchMedia?.('(hover: hover)').matches) return false;
-    peek.classList.add('is-peeked');
+  // Nút ẩn (.study-peek) bấm 2 lần (anh dặn 2026-12-14, tránh bấm nhầm): lần 1 hiện nút + đánh dấu "chờ xác nhận", lần 2 mới chạy.
+  //   Máy tính: rê chuột chỉ để thấy nút, vẫn phải bấm 2 lần. Bấm chỗ khác hoặc sau 4 giây thì bỏ đánh dấu.
+  let armTimer = 0;
+  const disarm = () => { clearTimeout(armTimer); root.querySelectorAll('.is-armed').forEach(button => { button.classList.remove('is-armed'); if (button.dataset.tipBefore !== undefined) { button.dataset.tip = button.dataset.tipBefore; delete button.dataset.tipBefore; } }); };
+  const armFirst = (event, target) => {
+    const button = target.closest('.study-peek button, button.study-peek');
+    if (!button || button.disabled) { disarm(); return false; }
+    if (button.classList.contains('is-armed')) { disarm(); return false; }
+    disarm();
+    button.closest('.study-peek')?.classList.add('is-peeked');
+    button.classList.add('is-armed');
+    button.dataset.tipBefore = button.dataset.tip || '';
+    button.dataset.tip = 'Bấm lần nữa để xác nhận';
+    armTimer = setTimeout(disarm, 4000);
     event.preventDefault();
     return true;
   };
@@ -1263,7 +1274,7 @@ export function mountStudyRoom(root, account) {
 
   const onClick = event => {
     const target = event.target;
-    if (anki.view === 'study' && peekFirst(event, target)) return;
+    if (anki.view === 'study' && armFirst(event, target)) return;
     if (target.closest('[data-study-bulb]')) {
       anki.bulb = !anki.bulb;
       try { localStorage.setItem(BULB_KEY, anki.bulb ? '1' : '0'); } catch { /* bỏ qua */ }

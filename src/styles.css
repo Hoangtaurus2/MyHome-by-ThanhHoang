@@ -1280,12 +1280,31 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .study-card-screen .study-peek { opacity: 0; transition: opacity .18s ease; }
 .study-card-screen .study-peek:hover, .study-card-screen .study-peek:focus-within, .study-card-screen .study-peek.is-peeked,
 .study-card-screen.is-lit .study-peek, .study-card-screen:has(.study-bulb:hover) .study-peek { opacity: 1; }
-.study-under { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-top: 10px; }
-.study-under .study-ai { margin-top: 0; }
-.study-bulb { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; transition: color .18s ease, background-color .18s ease, box-shadow .18s ease; }
-.study-bulb .study-bulb-glass { transition: fill .18s ease; }
-.study-bulb:hover, .study-bulb:focus-visible, .study-bulb.is-on { color: #9a6b12; background: #fff6d8; box-shadow: 0 0 0 4px rgba(242, 196, 84, .22), 0 0 18px rgba(242, 196, 84, .55); }
-.study-bulb:hover .study-bulb-glass, .study-bulb:focus-visible .study-bulb-glass, .study-bulb.is-on .study-bulb-glass { fill: #ffd766; }
+.study-footer-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; align-self: stretch; min-height: 0 !important; }
+.study-footer-row .study-bulb { margin-left: auto; }
+/* Nút ẩn đã bấm lần 1: viền cam + nhãn "Bấm lần nữa để xác nhận", bấm lần 2 mới chạy. */
+.study-card-screen .is-armed { opacity: 1; border-color: var(--terracotta) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--terracotta) 22%, transparent); }
+.study-card-screen .study-peek:has(.is-armed) { opacity: 1; }
+/* Bóng đèn: tắt = nét xám. Rê chuột = bóng ửng ấm (xem trước). Bật = bóng vàng, dây tóc cam, tia sáng và quầng sáng toả ra; đui đèn vẫn xám. */
+.study-bulb { position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; isolation: isolate; }
+.study-bulb::before { content: ""; position: absolute; inset: -6px; z-index: -1; border-radius: 50%; background: radial-gradient(circle at 50% 42%, rgba(255, 214, 102, .75), rgba(255, 214, 102, .28) 45%, transparent 70%); opacity: 0; transform: scale(.6); transition: opacity .3s ease, transform .3s ease; }
+.study-bulb svg { overflow: visible; }
+.study-bulb .study-bulb-glass { stroke: currentColor; fill: transparent; transition: fill .25s ease, stroke .25s ease, filter .25s ease; }
+.study-bulb .study-bulb-filament { stroke: currentColor; opacity: .55; transition: stroke .25s ease, opacity .25s ease; }
+.study-bulb .study-bulb-base { stroke: currentColor; }
+.study-bulb .study-bulb-rays { stroke: #e0a21b; opacity: 0; transform-origin: 12px 10px; transform: scale(.7); transition: opacity .25s ease, transform .3s ease; }
+.study-bulb:hover, .study-bulb:focus-visible { color: #6f6650; }
+.study-bulb:hover::before, .study-bulb:focus-visible::before { opacity: .45; transform: scale(.85); }
+.study-bulb:hover .study-bulb-glass, .study-bulb:focus-visible .study-bulb-glass { fill: #fff3c4; stroke: #c8952a; }
+.study-bulb.is-on { color: #8a7a55; }
+.study-bulb.is-on::before { opacity: 1; transform: scale(1); }
+.study-bulb.is-on .study-bulb-glass { fill: #ffd54f; stroke: #d59a12; filter: drop-shadow(0 0 4px rgba(255, 196, 40, .9)); }
+.study-bulb.is-on .study-bulb-filament { stroke: #c4520f; opacity: 1; }
+.study-bulb.is-on .study-bulb-rays { opacity: 1; transform: scale(1); }
+@media (prefers-reduced-motion: no-preference) {
+  .study-bulb.is-on .study-bulb-glass { animation: bulb-on .45s ease-out; }
+  @keyframes bulb-on { 0% { fill: #fff3c4; } 30% { fill: #ffe58a; } 45% { fill: #fff3c4; } 100% { fill: #ffd54f; } }
+}
 /* Bảng phím tắt: chỉ hiện khi bóng đèn sáng. */
 .study-shortcuts { display: none; margin: 12px 0 0; padding: 10px 14px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 12.5px; }
 .study-card-screen.is-lit .study-shortcuts, .study-card-screen:has(.study-bulb:hover) .study-shortcuts { display: grid; gap: 4px; }
