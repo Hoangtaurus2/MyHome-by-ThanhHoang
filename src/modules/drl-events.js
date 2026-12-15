@@ -310,6 +310,9 @@ export function currentSemesterLabel(todayIso) {
   const first = 2025 + Math.floor((number - 1) / 3);
   return `HK${['I', 'II', 'III'][(number - 1) % 3]} ${first}-${first + 1}`;
 }
+// Thứ tự học kì theo nhãn "HKII 2026-2027" (năm đầu × 10 + số học kì); nhãn không rõ năm → 0 (xếp cuối).
+// Sự kiện nhập từ phiếu không có ngày nên không thể xếp theo ngày mới nhất.
+const semesterRank = label => { const match = String(label || '').match(/HK(I{1,3})\s+(\d{4})-\d{4}/); return match ? Number(match[2]) * 10 + match[1].length : 0; };
 // "TC3", "tc 3", "TC1.4" → "TC1".."TC5"; không nhận ra thì giữ nguyên.
 const criterionCode = value => { const match = String(value || '').match(/(\d+)/); return match && Number(match[1]) >= 1 && Number(match[1]) <= 5 ? `TC${Number(match[1])}` : (value || 'Chưa rõ TC'); };
 // Theo dõi ĐRL: các sự kiện đã tham gia, chia theo học kì (kèm năm học) rồi theo tiêu chí, cộng điểm.
@@ -351,7 +354,7 @@ export function drlTracking(marks, { ensure = '', events = [] } = {}) {
   if (ensure && semesters.has(ensure)) semesters.get(ensure).latest = '9999'; // học kì hiện tại luôn đứng đầu
   if (ensure && !semesters.has(ensure)) semesters.set(ensure, { label: ensure, latest: '9999', total: 0, criteria: new Map(DRL_CRITERIA.map(entry => [entry.code, { criterion: entry.code, name: entry.name, max: entry.max, total: 0, items: [] }])) });
   return [...semesters.values()]
-    .sort((a, b) => b.latest.localeCompare(a.latest))
+    .sort((a, b) => (b.latest === '9999') - (a.latest === '9999') || semesterRank(b.label) - semesterRank(a.label) || b.latest.localeCompare(a.latest))
     .map(semester => ({
       label: semester.label, total: semester.total,
       criteria: [...semester.criteria.values()].sort((a, b) => criterionOrder(a.criterion) - criterionOrder(b.criterion))

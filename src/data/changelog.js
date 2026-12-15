@@ -9,7 +9,8 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       improved: [
-        'Điểm rèn luyện – sự kiện nhập từ phiếu ĐRL của trường (mã hoạt động như HDHT252620260610-132) được tính riêng từng mã: hai hoạt động trùng tên cùng ngày (vd 2 lần "Tình huống tài chính") không còn bị gộp thành một, và luôn nằm đúng học kì ghi trên phiếu (vd HKIII 2025-2026) kể cả hoạt động có mã tháng 8.'
+        'Điểm rèn luyện – sự kiện nhập từ phiếu ĐRL của trường (mã hoạt động như HDHT252620260610-132) được tính riêng từng mã: hai hoạt động trùng tên cùng ngày (vd 2 lần "Tình huống tài chính") không còn bị gộp thành một, và luôn nằm đúng học kì ghi trên phiếu (vd HKIII 2025-2026) kể cả hoạt động có mã tháng 8.',
+        'Điểm rèn luyện – các học kì xếp theo thứ tự học kì (học kì hiện tại trên cùng, rồi mới tới cũ), nên khối HKI 2026-2027 nhập từ phiếu không còn bị đẩy xuống dưới HKIII 2025-2026.'
       ]
     }
   },
