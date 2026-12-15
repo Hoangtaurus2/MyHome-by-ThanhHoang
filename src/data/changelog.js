@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.73',
     date: '2026-12-15',
     title: 'Điểm rèn luyện hiện điểm vượt trần',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Phòng khách › Sự kiện › Điểm rèn luyện – điểm từng tiêu chí (và từng mục con) không còn dừng ở mức trần: tham gia dư sự kiện thì hiện đúng số đang có, vd Tiêu chí 3 45/20, để biết mình đã dư bao nhiêu phòng khi có sự kiện bị tính thiếu. Tổng điểm và xếp loại vẫn tính theo trần của từng tiêu chí (tối đa 100) như quy định HIU.'
