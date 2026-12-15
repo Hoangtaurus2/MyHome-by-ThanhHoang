@@ -50,7 +50,8 @@ const previewRole = () => currentEffectiveRole();
 const PERSONAL_TIMETABLE_ROLES = ['member', 'mod'];
 export const hasPersonalTimetable = account => PERSONAL_TIMETABLE_ROLES.includes(account?.role) && Boolean(account.uid);
 // Ô check sự kiện ĐRL + Theo dõi điểm rèn luyện: Member trở lên.
-const DRL_MARK_ROLES = ['member', 'mod', 'admin'];
+// Từ 0.6.72: User cũng lưu được ô check + điểm phiếu ĐRL (dữ liệu riêng users/{uid}/timetable/drlMarks). Guest chỉ thử.
+const DRL_MARK_ROLES = ['user', 'member', 'mod', 'admin'];
 export const canMarkDrl = account => DRL_MARK_ROLES.includes(account?.role) && Boolean(account?.uid);
 const MONTH_NAMES = Array.from({ length: 12 }, (_, index) => `Tháng ${index + 1}`);
 const SHORT_MONTHS = Array.from({ length: 12 }, (_, index) => `THG ${index + 1}`);
@@ -184,7 +185,7 @@ function drlItemHtml(item, { canMark = false, admin = false, leaving = null } = 
     link ? `<a class="drl-chip is-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Xem bài gốc ↗</a>` : ''
   ].join('');
   // Ô check của Member: Đã đăng kí vẫn hiện; ba ô còn lại tick thì sự kiện ẩn khỏi lịch.
-  // Dưới Member vẫn thấy 4 ô, bấm vào thì báo "chỉ dành cho Member" (không lưu).
+  // Guest vẫn thấy 4 ô, bấm vào thì báo cần đăng nhập (không lưu).
   // Hiệu ứng tính theo thời điểm tick (animation-delay âm) để vẽ lại giữa chừng không bị giật.
   const now = Date.now();
   const fadeOf = field => {
@@ -294,7 +295,7 @@ function drlTrackingHtml(marks, extra = {}, todayIso = '', { events = [] } = {})
     const unknown = semester.criteria.filter(entry => !/^TC[1-5]$/.test(entry.criterion) && entry.items.length).flatMap(entry => entry.items);
     const other = unknown.length ? `<div class="drl-track-criterion"><p class="drl-part-line">Sự kiện chưa rõ tiêu chí (không tính điểm)</p>${drlEventList(unknown)}</div>` : '';
     return `<section class="drl-track-semester"><header><h4>${escapeHtml(semester.label)}</h4><strong>${escapeHtml(String(score.total))}/100 · ${escapeHtml(score.rank)}</strong></header>${sections}${other}</section>`;
-  }).join('') + '<ul class="drl-track-note"><li>Bấm vào từng tiêu chí để xem chi tiết</li><li>Sự kiện “Đã tham gia” tự động cộng vào mục phù hợp</li><li>Mục “Khác” để tự nhập điểm</li><li>Tài khoản Member mới được hỗ trợ lưu thông tin</li></ul>';
+  }).join('') + '<ul class="drl-track-note"><li>Bấm vào từng tiêu chí để xem chi tiết</li><li>Sự kiện “Đã tham gia” tự động cộng vào mục phù hợp</li><li>Mục “Khác” để tự nhập điểm</li><li>Đăng nhập tài khoản để lưu thông tin</li></ul>';
 }
 
 // Tên học phần trong ô lịch: mỗi tên 1 dòng; dài quá thì co chữ dần (nhỏ nhất 5.5px).
