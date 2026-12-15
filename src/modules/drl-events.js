@@ -100,7 +100,7 @@ const keyWords = event => new Set(fold(shortTitle(event.content || event.title |
 const samePoints = (a, b) => String(a || '').replace('+', '').trim() === String(b || '').replace('+', '').trim();
 const sharedKeyWords = (a, b) => { const words = keyWords(a); return [...keyWords(b)].filter(word => words.has(word)).length; };
 export function isRepost(event, existing) {
-  return existing.some(other => other.start === event.start && other.end === event.end && samePoints(other.points, event.points) && other.criterion === event.criterion
+  return existing.some(other => !differentCode(other, event) && other.start === event.start && other.end === event.end && samePoints(other.points, event.points) && other.criterion === event.criterion
     && sharedKeyWords(other, event) >= 2);
 }
 // Bỏ qua (Admin đã xem, bài không ghi rõ): vẫn hiện ở lịch để Member tự quyết.
@@ -124,7 +124,7 @@ export function groupEvents(items) {
   const groups = [];
   const sorted = [...items].sort((a, b) => (a.postedAt || '9999').localeCompare(b.postedAt || '9999'));
   for (const item of sorted) {
-    const group = groups.find(entry => entry.start === item.start && entry.end === item.end && entry.points === item.points && entry.criterion === item.criterion && (similarTitle(entry.title, item.title) || sharedKeyWords(entry, item) >= 2));
+    const group = groups.find(entry => !differentCode(entry, item) && entry.start === item.start && entry.end === item.end && entry.points === item.points && entry.criterion === item.criterion && (similarTitle(entry.title, item.title) || sharedKeyWords(entry, item) >= 2));
     if (group) { group.others.push(item); if (item.rule === 'absent') group.rule = 'absent'; }
     else groups.push({ ...item, others: [] });
   }
@@ -216,8 +216,14 @@ export const DRL_MARKS = [
   { field: 'hidden', label: 'Ẩn sự kiện' }
 ];
 // Khoá ổn định theo link bài (pfbid / số id); không có link thì băm tên + ngày.
+// Mã hoạt động trên phiếu ĐRL của trường (vd HDHT252620260610-132), ghi trong ghi chú sự kiện nhập từ phiếu.
+// Hai hoạt động khác mã là hai sự kiện riêng dù trùng tên (vd 2 lần "Tình huống tài chính" cùng ngày).
+export const phieuCode = item => String(item?.note || '').match(/\b(HD[A-Z]{2}\d{12}-\d+)\b/)?.[1] || '';
+const differentCode = (a, b) => { const left = phieuCode(a); const right = phieuCode(b); return Boolean(left && right && left !== right); };
 export function drlEventKey(item) {
   const link = String(item?.link || '');
+  const code = !link && phieuCode(item);
+  if (code) return `c${code}`;
   const pfbid = link.match(/pfbid([0-9A-Za-z]{12})/);
   if (pfbid) return `p${pfbid[1]}`;
   const id = link.match(/(?:reel|videos|posts|story_fbid=)\/?(\d{6,})/);
@@ -329,7 +335,8 @@ export function drlTracking(marks, { ensure = '', events = [] } = {}) {
   const semesters = new Map();
   for (const item of [...joined, ...missed]) {
     const year = schoolYear(item.start || item.end);
-    const label = [item.semester || 'Chưa rõ học kì', year].filter(Boolean).join(' ');
+    // Học kì đã ghi kèm năm học (sự kiện nhập từ phiếu, vd "HKIII 2025-2026") thì giữ nguyên, khỏi suy năm từ ngày.
+    const label = /\d{4}-\d{4}/.test(item.semester || '') ? item.semester : [item.semester || 'Chưa rõ học kì', year].filter(Boolean).join(' ');
     const semester = semesters.get(label) || { label, latest: '', total: 0, criteria: new Map(DRL_CRITERIA.map(entry => [entry.code, { criterion: entry.code, name: entry.name, max: entry.max, total: 0, items: [] }])) };
     semester.total += item.value;
     if ((item.start || '') > semester.latest) semester.latest = item.start || '';

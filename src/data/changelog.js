@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.74',
+    date: '2026-12-15',
+    title: 'Điểm rèn luyện nhập từ phiếu của trường',
+    status: 'local',
+    changes: {
+      improved: [
+        'Điểm rèn luyện – sự kiện nhập từ phiếu ĐRL của trường (mã hoạt động như HDHT252620260610-132) được tính riêng từng mã: hai hoạt động trùng tên cùng ngày (vd 2 lần "Tình huống tài chính") không còn bị gộp thành một, và luôn nằm đúng học kì ghi trên phiếu (vd HKIII 2025-2026) kể cả hoạt động có mã tháng 8.'
+      ]
+    }
+  },
+  {
     version: '0.6.73',
     date: '2026-12-15',
     title: 'Điểm rèn luyện hiện điểm vượt trần',
