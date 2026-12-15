@@ -540,7 +540,7 @@ export function mountLivingRoom(root, account = null) {
     root.querySelector('[data-hiu-update]')?.toggleAttribute('hidden', !showPersonal);
     root.querySelector('[data-drl-update]')?.toggleAttribute('hidden', showPersonal);
     root.querySelector('.calendar-panel')?.classList.toggle('is-events-mode', !showPersonal);
-    // User/Guest cũng tick được (chỉ giữ trên màn hình, không lưu) — xem updateDrlMark.
+    // Guest cũng tick được (chỉ giữ trên màn hình, không lưu) — xem updateDrlMark.
     const drlMarks = view.drlMarks;
     const drlItems = view.drl.items;
     if (addForm) addForm.hidden = showPersonal;
@@ -609,7 +609,7 @@ export function mountLivingRoom(root, account = null) {
       if (value === null) delete own[id]; else own[id] = value;
       view.drlExtra = { ...view.drlExtra, [semester]: own };
       draw();
-      if (!drlMember) return; // User/Guest: chỉ tính thử trên màn hình, không lưu.
+      if (!drlMember) return; // Guest: chỉ tính thử trên màn hình, không lưu.
       try { await saveDrlExtra(account.uid, semester, id, value); } catch { view.drlExtra = before; draw(); showStatus('Không lưu được điểm rèn luyện, anh thử lại nhé.'); }
     };
     root.querySelectorAll('[data-drl-part]').forEach(input => input.addEventListener('change', () => {
@@ -691,7 +691,7 @@ export function mountLivingRoom(root, account = null) {
     if (used) next[key] = mark; else delete next[key];
     view.drlMarks = next;
     draw();
-    if (!drlMember) return; // User/Guest: chỉ thử trên màn hình, tải lại trang là mất.
+    if (!drlMember) return; // Guest: chỉ thử trên màn hình, tải lại trang là mất.
     try { await saveDrlMark(account.uid, key, mark); } catch {
       const back = { ...view.drlMarks };
       if (previous) back[key] = previous; else delete back[key];

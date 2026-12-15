@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.72',
+    date: '2026-12-15',
+    title: 'Điểm rèn luyện mở cho User',
+    status: 'production',
+    changes: {
+      improved: [
+        'Phòng khách › Sự kiện – tài khoản User dùng đủ phần Điểm rèn luyện như Member: tick Đã đăng kí / Đã tham gia / Sự kiện trùng / Ẩn sự kiện và tự nhập điểm mục "Khác" đều được lưu vào dữ liệu riêng của từng người. Khách (chưa đăng nhập) vẫn chỉ tính thử trên màn hình.'
+      ]
+    }
+  },
+  {
     version: '0.6.71',
     date: '2026-12-14',
     title: 'Phòng học: Ẩn, Xoá thẻ và bóng đèn',
