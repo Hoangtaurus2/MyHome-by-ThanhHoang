@@ -216,9 +216,9 @@ export const DRL_MARKS = [
   { field: 'hidden', label: 'Ẩn sự kiện' }
 ];
 // Khoá ổn định theo link bài (pfbid / số id); không có link thì băm tên + ngày.
-// Mã hoạt động trên phiếu ĐRL của trường (vd HDHT252620260610-132), ghi trong ghi chú sự kiện nhập từ phiếu.
+// Mã hoạt động trên phiếu ĐRL của trường (vd HDHT252620260610-132, HDPT26271CLB012), ghi trong ghi chú sự kiện nhập từ phiếu.
 // Hai hoạt động khác mã là hai sự kiện riêng dù trùng tên (vd 2 lần "Tình huống tài chính" cùng ngày).
-export const phieuCode = item => String(item?.note || '').match(/\b(HD[A-Z]{2}\d{12}-\d+)\b/)?.[1] || '';
+export const phieuCode = item => String(item?.note || '').match(/\b(HD[A-Z]{2}\d{4}[0-9A-Z-]{3,})\b/)?.[1] || '';
 const differentCode = (a, b) => { const left = phieuCode(a); const right = phieuCode(b); return Boolean(left && right && left !== right); };
 export function drlEventKey(item) {
   const link = String(item?.link || '');
