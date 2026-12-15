@@ -287,9 +287,9 @@ function drlTrackingHtml(marks, extra = {}, todayIso = '', { events = [] } = {})
         const itemKey = `${key}|${item.id}`;
         const notes = item.notes?.length ? `<ul class="drl-rubric-notes">${item.notes.map(note => `<li>${escapeHtml(note)}</li>`).join('')}</ul>` : '';
         const parts = item.parts.map(part => drlPartHtml(part, { semester: semester.label, group: index, events: section.events })).join('');
-        return `<details class="drl-rubric" data-drl-open="${escapeHtml(itemKey)}"${open.has(itemKey) ? ' open' : ''}><summary><span>${escapeHtml(item.name)}</span>${drlScoreText(item.max ? item.score : signed(item.score), item.max)}</summary><div class="drl-rubric-body">${notes}${parts}</div></details>`;
+        return `<details class="drl-rubric" data-drl-open="${escapeHtml(itemKey)}"${open.has(itemKey) ? ' open' : ''}><summary><span>${escapeHtml(item.name)}</span>${drlScoreText(item.max ? item.shown : signed(item.score), item.max)}</summary><div class="drl-rubric-body">${notes}${parts}</div></details>`;
       }).join('');
-      return `<details class="drl-crit" data-drl-open="${escapeHtml(key)}"${open.has(key) ? ' open' : ''}><summary class="drl-track-head" title="${escapeHtml(`${section.roman}. ${section.name}`)}"><span>${escapeHtml(label)}</span>${drlScoreText(section.max ? section.score : signed(section.score), section.max)}</summary><div class="drl-crit-body"><p class="drl-crit-name">${escapeHtml(`${section.roman}. ${section.name}`)}</p>${items}</div></details>`;
+      return `<details class="drl-crit" data-drl-open="${escapeHtml(key)}"${open.has(key) ? ' open' : ''}><summary class="drl-track-head" title="${escapeHtml(`${section.roman}. ${section.name}`)}"><span>${escapeHtml(label)}</span>${drlScoreText(section.max ? section.shown : signed(section.score), section.max)}</summary><div class="drl-crit-body"><p class="drl-crit-name">${escapeHtml(`${section.roman}. ${section.name}`)}</p>${items}</div></details>`;
     }).join('');
     // Sự kiện có tiêu chí lạ (không phải TC1–TC5): vẫn liệt kê để anh thấy, nhưng không tính điểm.
     const unknown = semester.criteria.filter(entry => !/^TC[1-5]$/.test(entry.criterion) && entry.items.length).flatMap(entry => entry.items);

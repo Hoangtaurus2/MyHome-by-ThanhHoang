@@ -275,7 +275,7 @@ function partScore(part, value, eventsTotal) {
     default: return extraNumber(value); // choice, number
   }
 }
-// Điểm một học kì theo phiếu: mỗi mục ≤ mức tối đa của mục, mỗi phần trong 0..tối đa (Điểm trừ ≤ 0),
+// Điểm một học kì theo phiếu (0.6.73: hiện điểm vượt trần ở shown, vd 45/20; tổng vẫn tính theo trần): mỗi mục ≤ mức tối đa của mục, mỗi phần trong 0..tối đa (Điểm trừ ≤ 0),
 // tổng = TC1..TC5 + Điểm thưởng + Điểm trừ, trong 0..100. criteria = các tiêu chí của drlTracking (sự kiện đã tham gia).
 export function drlScore(criteria = [], extra = {}) {
   const byCode = new Map(criteria.map(entry => [entry.criterion, entry]));
@@ -285,11 +285,13 @@ export function drlScore(criteria = [], extra = {}) {
       const parts = item.parts.map(part => ({ ...part, value: extra?.[part.id], score: partScore(part, extra?.[part.id], events.total || 0) }));
       const raw = parts.reduce((sum, part) => sum + part.score, 0);
       const score = item.max ? Math.min(item.max, raw) : raw;
-      return { ...item, parts, raw, score, capped: Boolean(item.max) && raw > item.max };
+      // shown: điểm hiện ra cho anh xem, KHÔNG cắt trần (vd 45/20) để biết đã dư bao nhiêu; score vẫn cắt trần để tính tổng.
+      return { ...item, parts, raw, score, shown: item.max ? Math.max(0, raw) : raw, capped: Boolean(item.max) && raw > item.max };
     });
     const raw = items.reduce((sum, item) => sum + item.score, 0);
     const score = section.max ? Math.max(0, Math.min(section.max, raw)) : Math.min(0, raw);
-    return { ...section, items, events: events.items || [], raw, score, capped: Boolean(section.max) && raw > section.max };
+    const shown = section.max ? Math.max(0, items.reduce((sum, item) => sum + item.shown, 0)) : score;
+    return { ...section, items, events: events.items || [], raw, score, shown, capped: Boolean(section.max) && shown > section.max };
   });
   const total = Math.max(0, Math.min(100, sections.reduce((sum, section) => sum + section.score, 0)));
   return { sections, total, rank: drlRank(total) };
