@@ -10,6 +10,7 @@ export const CHANGELOG = [
     changes: {
       improved: [
         'Điểm rèn luyện – sự kiện nhập từ phiếu ĐRL của trường (mã hoạt động như HDHT252620260610-132) được tính riêng từng mã: hai hoạt động trùng tên cùng ngày (vd 2 lần "Tình huống tài chính") không còn bị gộp thành một, và luôn nằm đúng học kì ghi trên phiếu (vd HKIII 2025-2026) kể cả hoạt động có mã tháng 8.',
+        'Điểm rèn luyện – nhận cả mã hoạt động kiểu mới không ghi ngày trên phiếu HK1 2026-2027 (vd HDHT26271HSC003), mỗi mã vẫn là một hoạt động riêng.',
         'Điểm rèn luyện – các học kì xếp theo thứ tự học kì (học kì hiện tại trên cùng, rồi mới tới cũ), nên khối HKI 2026-2027 nhập từ phiếu không còn bị đẩy xuống dưới HKIII 2025-2026.',
         'Điểm rèn luyện – điểm tổng học kì cũng hiện phần dư (vd 165/100) khi tổng đã đạt 100. Chưa đủ 100 thì vẫn tính như cũ: điểm dư của một tiêu chí không bù cho tiêu chí khác (vd Tiêu chí 1 được 76 mà các tiêu chí khác 0 thì tổng vẫn 40). Xếp loại vẫn theo điểm tối đa 100.'
       ]
