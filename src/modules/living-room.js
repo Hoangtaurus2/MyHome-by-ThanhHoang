@@ -294,7 +294,7 @@ function drlTrackingHtml(marks, extra = {}, todayIso = '', { events = [] } = {})
     // Sự kiện có tiêu chí lạ (không phải TC1–TC5): vẫn liệt kê để anh thấy, nhưng không tính điểm.
     const unknown = semester.criteria.filter(entry => !/^TC[1-5]$/.test(entry.criterion) && entry.items.length).flatMap(entry => entry.items);
     const other = unknown.length ? `<div class="drl-track-criterion"><p class="drl-part-line">Sự kiện chưa rõ tiêu chí (không tính điểm)</p>${drlEventList(unknown)}</div>` : '';
-    return `<section class="drl-track-semester"><header><h4>${escapeHtml(semester.label)}</h4><strong>${escapeHtml(String(score.total))}/100 · ${escapeHtml(score.rank)}</strong></header>${sections}${other}</section>`;
+    return `<section class="drl-track-semester"><header><h4>${escapeHtml(semester.label)}</h4><strong>${escapeHtml(String(score.shownTotal))}/100 · ${escapeHtml(score.rank)}</strong></header>${sections}${other}</section>`;
   }).join('') + '<ul class="drl-track-note"><li>Bấm vào từng tiêu chí để xem chi tiết</li><li>Sự kiện “Đã tham gia” tự động cộng vào mục phù hợp</li><li>Mục “Khác” để tự nhập điểm</li><li>Đăng nhập tài khoản để lưu thông tin</li></ul>';
 }
 

@@ -300,7 +300,11 @@ export function drlScore(criteria = [], extra = {}) {
     return { ...section, items, events: events.items || [], raw, score, shown, capped: Boolean(section.max) && shown > section.max };
   });
   const total = Math.max(0, Math.min(100, sections.reduce((sum, section) => sum + section.score, 0)));
-  return { sections, total, rank: drlRank(total) };
+  // Tổng hiện ra: chưa đủ 100 thì đúng bằng tổng tính theo trần (điểm dư của tiêu chí không bù cho tiêu chí khác,
+  // vd TC1 76 mà các tiêu chí khác 0 thì vẫn 40). Đã đạt 100 thì cộng cả điểm dư của các tiêu chí (vd 165/100).
+  // Xếp loại vẫn theo total.
+  const shownTotal = total >= 100 ? Math.max(100, sections.reduce((sum, section) => sum + section.shown, 0)) : total;
+  return { sections, total, shownTotal, rank: drlRank(total) };
 }
 // Học kì hiện tại theo lịch HIU (3 học kì/năm từ 2025-2026): "HKII 2026-2027".
 export function currentSemesterLabel(todayIso) {
