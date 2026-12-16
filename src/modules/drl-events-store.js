@@ -1,8 +1,9 @@
 // Cơ sở dữ liệu sự kiện ĐRL (thay trang "Sự kiện ĐRL" của sheet, chốt 2026-12-11): drlEvents/{khoá sự kiện}
 //   { key, club, stt, link, postedAt, postedTime, scannedAt, title, content, pinned, points, criterion, start, end, semester, rule, needsReview, note }
 //   Khoá = drlEventKey (theo link bài), trùng với khoá ô check của Member. Ai cũng đọc; chỉ Admin ghi (firestore.rules).
-// shared/drlImports { files: [tên file JSON đã nhập] }: chỉ Admin, để nút Cập nhật không nhập lại file cũ.
-import { arrayUnion, collection, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch } from './firestore-metered.js';
+// drlPosts/{STT CLB} { posts: [bản gọn của mọi bài đã quét: id, c, t, h, n, f, st, ev] }: chỉ Admin, để so trùng tiêu đề + nội dung (drl-dedupe.js).
+// shared/drlImports { files: [tên file JSON đã nhập] }: chỉ Admin, ghi lại tên file đã nhập (từ 2026-12-16 nút Cập nhật so giờ quét trong file, không dựa vào danh sách này).
+import { arrayUnion, collection, doc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch } from './firestore-metered.js';
 import { db } from '../firebase.js';
 import { EVENT_FIELDS, toItem } from './drl-events.js';
 
@@ -30,9 +31,21 @@ export async function updateDrlEvent(key, fields) {
 }
 
 // Nơi lưu cho drl-import.js.
+const postsRef = () => collection(db, 'drlPosts');
+export async function fetchDrlPosts() {
+  return (await getDocs(postsRef())).docs.flatMap(snapshot => (snapshot.data().posts || []).map(post => ({ ...post, c: post.c || snapshot.id })));
+}
+// Thêm bài vào tài liệu của CLB (arrayUnion, không cần đọc lại).
+export async function saveDrlPosts(posts) {
+  const byClub = new Map();
+  posts.forEach(post => { const club = String(post.c || 'khac').slice(0, 20); if (!byClub.has(club)) byClub.set(club, []); byClub.get(club).push(post); });
+  for (const [club, list] of byClub) await setDoc(doc(postsRef(), club), { posts: arrayUnion(...list), updatedAt: serverTimestamp() }, { merge: true });
+}
+
 export const drlEventStore = () => ({
-  keys: async () => new Set((await getDocs(eventsRef())).docs.map(snapshot => snapshot.id)),
+  events: fetchDrlEvents,
+  posts: fetchDrlPosts,
+  savePosts: saveDrlPosts,
   save: saveDrlEvents,
-  imported: async () => new Set((await getDoc(importsRef())).data()?.files || []),
   markImported: name => setDoc(importsRef(), { files: arrayUnion(name), updatedAt: serverTimestamp() }, { merge: true })
 });

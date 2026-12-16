@@ -443,11 +443,15 @@ service cloud.firestore {
     match /drlEvents/{eventKey} {
       allow read: if true;
       allow create, update: if isAdmin() && eventKey.size() <= 40
-        && request.resource.data.keys().hasOnly(['key', 'club', 'stt', 'link', 'postedAt', 'postedTime', 'scannedAt', 'title', 'content', 'pinned', 'points', 'criterion', 'start', 'end', 'semester', 'rule', 'needsReview', 'note', 'skipped', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['key', 'club', 'stt', 'link', 'postedAt', 'postedTime', 'scannedAt', 'title', 'content', 'pinned', 'points', 'criterion', 'start', 'end', 'semester', 'rule', 'needsReview', 'note', 'skipped', 'updateOf', 'updatedAt'])
         && request.resource.data.content is string && request.resource.data.content.size() <= 8000;
       allow delete: if isAdmin();
     }
     // File JSON tiện ích đã nhập (nút Cập nhật không nhập lại): chỉ Admin.
+    // Bài đã quét (mọi bài, bản gọn để so trùng), mỗi CLB một tài liệu: chỉ Admin.
+    match /drlPosts/{club} {
+      allow read, write: if isAdmin() && club.size() <= 20;
+    }
     match /shared/drlImports {
       allow read, write: if isAdmin();
     }

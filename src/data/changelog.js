@@ -3,6 +3,23 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.79',
+    date: '2026-12-16',
+    title: 'Cập nhật sự kiện ĐRL: so giờ quét, lưu mọi bài, so trùng tiêu đề + nội dung',
+    status: 'local',
+    changes: {
+      improved: [
+        'Sự kiện – nút Cập nhật (app Mac): đọc giờ quét ghi trong file drl-….json; file cũ hơn 1 tiếng (hoặc chưa có) thì mở Cốc Cốc quét lại, dưới 1 tiếng thì dùng luôn file đó.',
+        'Sự kiện – lưu mọi bài trong file (cả bài không có key ĐRL) để lần sau so trùng; bài Haiku đã loại cũng được nhớ, không gửi Haiku đọc lại.',
+        'Sự kiện – so trùng không dựa vào link: so tiêu đề (dòng đầu bài) rồi so nội dung, giống từ 80% là bài đã có và bỏ qua. Haiku chỉ đọc bài có key ĐRL còn lại.',
+        'Sự kiện – sau Haiku gộp lần cuối với sự kiện đã có (cùng ngày, điểm, tiêu chí, tên gần giống). Báo cáo ghi đủ: bài trong file, đã có, mới, không key, gửi Haiku, thêm, cần điền, loại, gộp.',
+      ],
+      added: [
+        'Sự kiện – bài nhắc lại có đổi ngày hoặc số điểm được tạo thành sự kiện mới, gắn tag "Cập nhật" (xanh dương) dưới tên sự kiện.',
+      ],
+    },
+  },
+  {
     version: '0.6.78',
     date: '2026-12-16',
     title: 'Prompt tạo câu hỏi v2.1',

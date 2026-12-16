@@ -152,7 +152,7 @@ export function upcomingDrlEvents(items, todayIso, { onlyDrl = true, marks = nul
 }
 
 // Một sự kiện trong cơ sở dữ liệu drlEvents (drl-events-store.js).
-export const EVENT_FIELDS = ['key', 'club', 'stt', 'link', 'postedAt', 'postedTime', 'scannedAt', 'title', 'content', 'pinned', 'points', 'criterion', 'start', 'end', 'semester', 'rule', 'needsReview', 'note', 'skipped'];
+export const EVENT_FIELDS = ['key', 'club', 'stt', 'link', 'postedAt', 'postedTime', 'scannedAt', 'title', 'content', 'pinned', 'points', 'criterion', 'start', 'end', 'semester', 'rule', 'needsReview', 'note', 'skipped', 'updateOf'];
 // Dạng dùng ở web (giống dòng sheet cũ): thiếu trường thì để chuỗi rỗng.
 // Bỏ qua mà không có ngày diễn ra: hiện ở ngày đăng bài.
 export const toItem = data => {

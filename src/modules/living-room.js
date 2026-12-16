@@ -189,8 +189,10 @@ function drlItemHtml(item, { canMark = false, admin = false, leaving = null } = 
   const tile = `<div class="drl-date"><small>${item.ongoing ? 'Đến' : '&nbsp;'}</small><strong>${dayMonth(tileIso)}</strong><span>${WEEKDAY_NAMES[fromIsoDate(tileIso).getDay()]}</span>${gear}</div>`;
   // Hàng nhãn trạng thái ngay dưới tiêu đề: Đang diễn ra / Sắp bắt đầu (trong 3 ngày tới).
   const soonText = item.soon === 1 ? 'ngày mai' : `còn ${item.soon} ngày`;
-  const status = item.ongoing ? '<div class="drl-status"><span class="drl-live">Đang diễn ra</span></div>'
-    : item.soon ? `<div class="drl-status"><span class="drl-live is-soon">Sắp bắt đầu · ${soonText}</span></div>` : '';
+  // Tag "Cập nhật": sự kiện tạo từ bài nhắc lại có đổi ngày / điểm (drl-import.js).
+  const tags = [item.updateOf ? '<span class="drl-live is-update" title="Bài cập nhật của một sự kiện đã đăng (đổi ngày hoặc điểm)">Cập nhật</span>' : '',
+    item.ongoing ? '<span class="drl-live">Đang diễn ra</span>' : item.soon ? `<span class="drl-live is-soon">Sắp bắt đầu · ${soonText}</span>` : ''].filter(Boolean);
+  const status = tags.length ? `<div class="drl-status">${tags.join(' ')}</div>` : '';
   const classes = ['drl-item', item.ongoing ? 'is-ongoing' : '', item.mark?.registered ? 'is-registered' : '', item.muted && !leaving ? 'is-muted' : '', leaving ? 'is-leaving' : ''].filter(Boolean).join(' ');
   const leaveStyle = leaving ? ` style="animation-delay:${2000 - (now - leaving.start)}ms"` : '';
   const name = admin && item.key ? `<button type="button" class="drl-title-edit" data-drl-edit="${escapeHtml(item.key)}" title="Bấm để chỉnh sự kiện">${escapeHtml(item.title)}</button>` : escapeHtml(item.title);
