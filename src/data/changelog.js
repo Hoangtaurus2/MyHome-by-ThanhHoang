@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.76',
+    date: '2026-12-16',
+    title: 'Phòng khách gọn hơn',
+    status: 'local',
+    changes: {
+      removed: [
+        'Bỏ khung ảnh chào mừng ở Phòng khách (ảnh nền, dòng ngày, lời chào, câu trích dẫn).'
+      ]
+    }
+  },
+  {
     version: '0.6.75',
     date: '2026-12-16',
     title: 'Soạn bài: Chuẩn hoá bám bài giảng, Tổng quan, bộ Ôn luyện',
