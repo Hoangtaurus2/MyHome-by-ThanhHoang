@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.75',
     date: '2026-12-16',
     title: 'Soạn bài: Chuẩn hoá bám bài giảng, Tổng quan, bộ Ôn luyện',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Soạn bài – bước 3 đổi tên thành Tổng quan: file Obsidian và Google Docs có phần Tổng quan ở trên (nội dung chính của bài → nội dung chính từng đề mục → câu hỏi gợi nhớ dạng thẻ lật) và Dàn ý ngắn gọn ở dưới.',
