@@ -27,9 +27,11 @@ export function filePosts(scan) {
 // Chỉ bài có key ĐRL.
 export const keyPosts = scan => filePosts(scan).filter(post => post.hasKey);
 
-// Giờ quét của file (ms): lúc quét xong (finishedAt, tiện ích 1.3.1+) → lúc xuất → lúc bắt đầu quét; không có thì giờ sửa file.
+// "16/12/2026 15:50:12" (giờ Việt Nam) → ms.
+const vnMs = text => { const m = String(text || '').match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})(?::(\d{2}))?/); return m ? Date.parse(`${m[3]}-${m[2]}-${m[1]}T${m[4]}:${m[5]}:${m[6] || '00'}+07:00`) : NaN; };
+// Giờ quét của file (ms): "Thời gian quét" > "Xong" ở đầu file (tiện ích 1.3.1+); file cũ dùng scannedAt; không có thì giờ sửa file.
 export function fileTime(file) {
-  try { const scan = JSON.parse(file.content); for (const at of [scan?.finishedAt, scan?.exportedAt, scan?.scannedAt].map(Date.parse)) if (Number.isFinite(at)) return at; } catch { /* file hỏng: dùng giờ sửa file */ }
+  try { const scan = JSON.parse(file.content); for (const at of [vnMs(scan?.['Thời gian quét']?.['Xong']), Date.parse(scan?.scannedAt)]) if (Number.isFinite(at)) return at; } catch { /* file hỏng: dùng giờ sửa file */ }
   return Number(file?.modified) || 0;
 }
 

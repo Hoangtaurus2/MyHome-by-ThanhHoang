@@ -32,8 +32,10 @@ assert.deepEqual(merged.clubs.map(club => [club.stt, club.status]), [['1', 'ok']
 assert.equal(merged.scannedAt, 'x');
 assert.equal(mergeScan({ scannedAt: 'x', finishedAt: 'a', clubs: [] }, { scannedAt: 'y', finishedAt: 'b', clubs: [] }, clubs).finishedAt, 'b');
 {
-  const out = JSON.parse(exportJson({ scannedAt: '2026-12-16T08:40:00.000Z', finishedAt: '2026-12-16T08:50:12.000Z', clubs: [] }, new Date('2026-12-16T08:51:00.000Z')));
-  assert.equal(out.finishedAtVn, '16/12/2026 15:50:12'); assert.equal(out.scannedAtVn, '16/12/2026 15:40:00'); assert.equal(out.exportedAt, '2026-12-16T08:51:00.000Z');
+  const text = exportJson({ scannedAt: '2026-12-16T08:40:00.000Z', finishedAt: '2026-12-16T08:50:12.000Z', clubs: [] });
+  const out = JSON.parse(text);
+  assert.deepEqual(out['Thời gian quét'], { 'Bắt đầu': '16/12/2026 15:40:00', 'Xong': '16/12/2026 15:50:12' });
+  assert.ok(text.indexOf('Thời gian quét') < text.indexOf('source')); assert.equal(out.scannedAt, undefined); assert.equal(out.finishedAt, undefined);
 }
 assert.deepEqual(retryClubs(merged, clubs), []);
 console.log('PASS extension retry merge');

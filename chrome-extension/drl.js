@@ -177,7 +177,7 @@ async function runScan(list, retry = false) {
       }
       if (result?.login) { setStatus(index, '<span class="st-bad">Cần đăng nhập Facebook</span>'); stopNote = 'Facebook đòi đăng nhập: anh đăng nhập Facebook trong Cốc Cốc rồi bấm Quét lại.'; break; }
       if (result?.blocked) { setStatus(index, '<span class="st-bad">Facebook tạm chặn</span>'); stopNote = `Facebook báo tạm chặn ở CLB ${club.stt}. Dừng quét, lát nữa bấm Quét lại.`; break; }
-      const item = { ...club, scannedAt: new Date().toISOString(), status: result?.error ? 'error' : 'ok', error: result?.error || '', posts: postsFrom(result) };
+      const item = { ...club, status: result?.error ? 'error' : 'ok', error: result?.error || '', posts: postsFrom(result) };
       scan.clubs.push(item);
       fresh += item.posts.length;
       setStatus(index, clubStatus(item), false, item);
