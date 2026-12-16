@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.77',
+    date: '2026-12-16',
+    title: 'Bộ câu hỏi: nút Tạo câu hỏi cả bài',
+    status: 'local',
+    changes: {
+      added: [
+        'Soạn bài – bước Bộ câu hỏi có nút "Tạo câu hỏi" ở khung bên trái: Claude soạn câu trắc nghiệm cho cả bài Chuẩn hoá, lần lượt từng mục chính (xong mục nào hiện mục đó), bỏ phần giới thiệu đầu bài, mục Ôn luyện và nguồn / tài liệu tham khảo ở cuối.',
+      ],
+      removed: [
+        'Soạn bài – bỏ tab Tổng quan ở khung nguồn của Bộ câu hỏi: câu hỏi chỉ tạo từ bài Chuẩn hoá (bước Tổng quan vẫn giữ).',
+      ],
+    },
+  },
+  {
     version: '0.6.76',
     date: '2026-12-16',
     title: 'Tag bộ thẻ, Phòng khách gọn hơn',

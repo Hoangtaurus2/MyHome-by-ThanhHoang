@@ -564,7 +564,8 @@ export function parseCards(text) {
 // ---- Bộ câu hỏi (0.6.3): chọn đoạn → bôi đen ý chính → Claude tạo câu trắc nghiệm (số câu đủ phủ các ý), anh sửa rồi Lưu vào Phòng học ----
 // 0.6.8: Claude CHỈ tạo trắc nghiệm, không tạo thẻ lật; thẻ lật / trắc nghiệm anh tự soạn bằng nút "+ Thẻ lật", "+ Thẻ trắc nghiệm".
 // Nguồn (bên trái) là Dàn ý hoặc Chuẩn hoá, hiện từng dòng. Anh bôi đen một vùng: các dòng chạm vào vùng đó là "đoạn" chuyển sang bên phải.
-export const QUESTION_SOURCES = [{ id: 'outline', label: 'Tổng quan' }, { id: 'normalize', label: 'Chuẩn hoá' }];
+// 0.6.77: chỉ còn nguồn Chuẩn hoá (anh đã kiểm từ md, không tạo câu hỏi từ Tổng quan nữa).
+export const QUESTION_SOURCES = [{ id: 'normalize', label: 'Chuẩn hoá' }];
 const lineText = line => String(line)
   .replace(/<!--[\s\S]*?-->/g, '')
   .replace(/\s*<span[^>]*>[\s\S]*?<\/span>/g, '')
@@ -750,6 +751,21 @@ export function chapterLevel(lines) {
   const counts = new Map();
   for (const line of lines || []) if (line.level) counts.set(line.level, (counts.get(line.level) || 0) + 1);
   return [...counts.keys()].sort((x, y) => x - y).find(value => counts.get(value) >= 2) || 0;
+}
+// Nút "Tạo câu hỏi" cả bài (0.6.77): từ mục chính "##" đầu tiên (bỏ tiêu đề, Học phần, Giảng viên… ở đầu bài),
+// bỏ mục Ôn luyện (câu của giảng viên đã nạp thành bộ riêng) và mục nguồn / tài liệu tham khảo.
+const SKIP_SECTION = /^(?:[IVXLC]+[.)]\s*|\d+[.)]\s*)?(?:ôn luyện|tài liệu tham khảo|nguồn(?: tham khảo| tài liệu)?|tham khảo|references?)\s*:?\s*$/iu;
+export function wholeLessonLines(all) {
+  const list = Array.isArray(all) ? all : [];
+  const start = list.findIndex(line => line.level === 2);
+  if (start < 0) return list.filter(line => line.level !== 1);
+  const out = [];
+  let skip = false;
+  for (const line of list.slice(start)) {
+    if (line.level === 2) skip = SKIP_SECTION.test(shownLine(line).trim());
+    if (!skip) out.push(line);
+  }
+  return out;
 }
 export function splitChapters(lines, all = lines) {
   const list = Array.isArray(lines) ? lines : [];
