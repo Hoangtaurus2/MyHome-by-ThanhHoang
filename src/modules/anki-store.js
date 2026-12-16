@@ -446,11 +446,16 @@ async function mapLimit(items, limit, fn) {
 }
 
 // Phần bộ thẻ của một bước chuyển (bộ thẻ, bản xem trước, lịch sử, mục lục) trong một transaction.
-async function moveDeckDocs(from, to, editor) {
-  const ids = [from.deckId, to.deckId];
+async function moveDeckDocs(fromSpot, toSpot, editor) {
   return runTransaction(db, async transaction => {
-    const [source, target] = await Promise.all(ids.map(id => transaction.get(deckRef(id))));
-    if (!source.exists()) throw new Error('Không tìm thấy bộ thẻ để chuyển.');
+    let [from, to] = [fromSpot, toSpot];
+    let [source, target] = await Promise.all([from, to].map(spot => transaction.get(deckRef(spot.deckId))));
+    // Đổi chỗ là đối xứng: chỗ nguồn trống mà chỗ đích có bộ thẻ thì đảo hai bên; cả hai trống thì không làm gì.
+    if (!source.exists()) {
+      if (!target.exists()) return false;
+      [source, target] = [target, source];
+      [from, to] = [to, from];
+    }
     const snapshots = [source, target].filter(snapshot => snapshot.exists());
     // Đọc hết trước khi ghi (luật của transaction).
     const histories = await Promise.all(snapshots.map(snapshot => transaction.get(historyRef(snapshot.id, Number(snapshot.data().version) || 0))));

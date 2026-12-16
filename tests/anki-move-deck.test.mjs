@@ -34,3 +34,8 @@ assert.match(store, /mapLimit\(users\.docs, 8,/);
 assert.match(library, /await moveDecks\(steps,/);
 assert.match(library, /saveAdminPlanTitles\(plan,/);
 console.log('PASS move decks batched');
+// Kéo bài chỉ là bản nháp trên màn hình; bấm Lưu mới ghi.
+assert.match(library, /onDrop: placeLessonDraft/);
+assert.match(library, /data-lesson-draft="save"/);
+assert.match(store, /chỗ nguồn trống mà chỗ đích có bộ thẻ thì đảo hai bên/);
+console.log('PASS lesson draft');

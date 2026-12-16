@@ -7,7 +7,7 @@ import { currentEffectiveRole } from './role-preview.js';
 import { isTauriApp } from './tauri-app.js';
 import { migrateLocalLibraryIfEmpty, subscribeSharedLibrary, updateDriveLinks, updateLecturerProfiles } from './cloud-store.js';
 import { SESSION_RESOURCES, SESSION_RESOURCE_LABELS, canOpenLibraryLink, canUseLibraryResource, lessonSlug, resourceDeniedMessage, sessionResourceKey } from './library-resource-access.js';
-import { MAX_LESSON_TITLE, PLAN_STATUS_LABELS, SESSION_TAGS, SESSION_TAG_ORDER, docSectionCount, docSections, findLibraryCourse, formatSessionDate, isDocumentLecturer, isSameLecturer, isSessionTag, lecturerSessions, lessonLines, lessonMovePlan, periodCount, planStatus, sessionLoad, sessionLabel, takeLibraryCourseRequest, weekdayLabel, withTags, withTitles } from './library-link.js';
+import { MAX_LESSON_TITLE, PLAN_STATUS_LABELS, SESSION_TAGS, SESSION_TAG_ORDER, docSectionCount, docSections, findLibraryCourse, formatSessionDate, isDocumentLecturer, isSameLecturer, isSessionTag, lecturerSessions, lessonLines, periodCount, planStatus, sessionLoad, sessionLabel, takeLibraryCourseRequest, weekdayLabel, withTags, withTitles } from './library-link.js';
 import { findAdminMemberUid, hidePlan, planKey, proposeSessionTag, publishPlan, resolveTagProposal, saveAdminPlanSections, saveAdminPlanTag, saveAdminPlanTitle, saveAdminPlanTitles, subscribeAdminPlans, subscribePublicPlans, subscribeTagProposals } from './lesson-plans.js';
 import { testAccountName } from './account-display.js';
 import { saveLessonTitle, subscribeLessonTitles, subscribePersonalTimetable } from './calendar-store.js';
@@ -262,7 +262,8 @@ export function bindAdminLinkEdit(root, open) {
   }, true);
 }
 
-// Kéo một bài (tên + dãy nút) sang buổi khác: Admin bấm giữ 2 giây (có vệt chạy báo giờ giữ) rồi kéo, thả vào buổi muốn chuyển.
+// Kéo một bài (tên + dãy nút) sang buổi khác hoặc đổi chỗ trong buổi: Admin bấm giữ 2 giây (có vệt chạy báo giờ giữ) rồi kéo.
+//   Thả ra chỉ xếp lại trên màn hình (bản nháp); bấm Lưu mới ghi tên bài, link, bộ thẻ một lượt.
 const LESSON_HOLD_MS = 2000;
 const LESSON_HOLD_SLOP = 12;
 function bindLessonDrag(root, { onDrop, onEnd = () => {} }) {
@@ -293,7 +294,7 @@ function bindLessonDrag(root, { onDrop, onEnd = () => {} }) {
     const markInsert = () => {
       clearInsert();
       insertIndex = undefined;
-      const rows = target ? [...target.querySelectorAll('.session-lesson[data-drag-lesson]')] : [];
+      const rows = target ? [...target.querySelectorAll('.lecturer-session-lessons > .session-lesson[data-drag-lesson]')].filter(item => item !== row) : [];
       if (!rows.length) return;
       insertIndex = rows.filter(item => { const box = item.getBoundingClientRect(); return box.top + box.height / 2 < point.y; }).length;
       if (insertIndex < rows.length) rows[insertIndex].classList.add('is-insert-before');
@@ -301,7 +302,7 @@ function bindLessonDrag(root, { onDrop, onEnd = () => {} }) {
     };
     const pick = () => {
       const element = document.elementFromPoint(point.x, point.y)?.closest('[data-drop-session]');
-      const next = element && element !== from && element.dataset.dropPlan === from.dataset.dropPlan ? element : null;
+      const next = element && element.dataset.dropPlan === from.dataset.dropPlan ? element : null;
       if (next !== target) {
         target?.classList.remove('is-drop-target');
         target = next;
@@ -361,9 +362,8 @@ function bindLessonDrag(root, { onDrop, onEnd = () => {} }) {
       target?.classList.remove('is-drop-target');
       clearInsert();
       if (!drop || !target) { onEnd(); return; }
-      const forward = Boolean(from.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING);
       onEnd();
-      onDrop({ plan: from.dataset.dropPlan, fromKey: from.dataset.dropSession, toKey: target.dataset.dropSession, lessonIndex: Number(row.dataset.dragLesson), forward, insertIndex, anchor: target });
+      onDrop({ row, from, target, insertIndex });
     };
     const up = () => finish(true);
     const cancel = () => finish(false);
@@ -522,7 +522,7 @@ function sessionRows(sessions, { editable = false, planKeyValue = '', placeholde
         : `<span class="lecturer-session-text${line ? '' : ' is-empty'}"${controls?.mode === 'admin' ? ` data-title-edit="${escapeAttribute(`${controls.plan}::${item.key}`)}" data-lesson-index="${index}" title="Bấm đôi để sửa tên bài"` : ''}>${escapeAttribute(line || (item.doc ? 'Chưa có tên chương/bài' : 'Chưa có tên bài giảng'))}</span>`;
       // Admin bấm giữ 2 giây vào bài (tên + dãy nút) để kéo sang buổi khác.
       const draggable = controls?.mode === 'admin' && !editingThis && line;
-      return `<div class="session-lesson${editingThis ? ' is-editing' : ''}${draggable ? ' is-draggable' : ''}"${draggable ? ` data-drag-lesson="${index}"` : ''}>${field}${strip(index, line)}</div>`;
+      return `<div class="session-lesson${editingThis ? ' is-editing' : ''}${draggable ? ' is-draggable' : ''}"${draggable ? ` data-drag-lesson="${index}" data-origin-session="${escapeAttribute(item.key)}"` : ''}>${field}${strip(index, line)}</div>`;
     }).join('');
     const drop = controls?.mode === 'admin' ? ` data-drop-plan="${escapeAttribute(controls.plan)}" data-drop-session="${escapeAttribute(item.key)}"` : '';
     if (item.doc) return `<li class="lecturer-session is-doc-section"${drop}><div class="lecturer-session-meta"><span class="lecturer-session-number">Buổi ${item.number}.</span>${controls?.removable === item.key ? `<button type="button" class="session-plan-btn is-small" data-plan-action="remove-section" data-plan="${escapeAttribute(controls.plan)}" title="Bỏ buổi trống này">Bỏ buổi</button>` : ''}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
@@ -948,11 +948,14 @@ export function mountLibrary(root, account) {
   const stops = [];
   let currentCourse = null;
   let refreshLater = false;
+  let lessonDraft = null;
   const refreshSessions = (force = false) => {
     sessionView.loaded = Object.values(ready).every(Boolean);
     // Đang giữ/kéo một bài: vẽ lại lúc này sẽ thay mất hàng đang kéo (kéo hỏng giữa chừng). Đợi thả ra rồi vẽ.
-    if (driveEditorRoot?.matches('.is-lesson-holding, .is-lesson-dragging')) { refreshLater = true; return; }
+    if (driveEditorRoot?.matches('.is-lesson-holding, .is-lesson-dragging') || (lessonDraft && !force)) { refreshLater = true; return; }
     refreshLater = false;
+    // Vẽ lại thật thì bản nháp kéo bài (chỉ nằm trên màn hình) không còn.
+    if (lessonDraft) { lessonDraft = null; driveEditorRoot?.querySelector('[data-lesson-draft-bar]')?.remove(); }
     const panel = driveEditorRoot?.querySelector('[data-lecturer-list]');
     if (!panel || !currentCourse) return;
     const lecturers = effectiveLecturers(currentCourse);
@@ -1049,76 +1052,164 @@ export function mountLibrary(root, account) {
     if (!lecturer) return;
     await publishPlan(key, { courseId: currentCourse.id, lecturerId: lecturer.id, lecturerName: lecturer.name, sessions: adminPlanSessions(key, lecturer) });
   };
-  // Admin kéo một bài sang buổi khác: dời tên bài, link Slide/Photo/Audio/Doc/Anki và bộ thẻ (kèm tiến độ học) theo bài, rồi đăng luôn.
+  // Admin kéo bài: thả ra chỉ dời hàng trên màn hình (bản nháp, kéo bao nhiêu lần cũng được).
+  //   Bấm Lưu: đọc thứ tự mới trên màn hình rồi dời tên bài, link Slide/Photo/Audio/Doc/Anki và bộ thẻ (kèm tiến độ học) một lượt, rồi đăng luôn.
   //   Buổi bị trống không tự đổi tag: muốn ghi "Kiểm tra" thì bấm đôi vào tag của buổi đó.
   let movingLesson = false;
-  const moveLessonToSession = async ({ plan, fromKey, toKey, lessonIndex, forward, insertIndex, anchor }) => {
-    if (!currentCourse) return;
-    if (movingLesson) { sessionToast(anchor, 'Đang chuyển bài trước, chờ xong rồi kéo tiếp.'); refreshSessions(true); return; }
+  const EMPTY_LESSON = '<div class="session-lesson is-draft-empty"><span class="lecturer-session-text is-empty">Chưa có tên bài giảng</span></div>';
+  const syncLessonPlaceholder = list => {
+    const hasLessons = Boolean(list.querySelector(':scope > .session-lesson[data-drag-lesson]'));
+    list.querySelectorAll(':scope > .session-lesson:not([data-drag-lesson])').forEach(item => {
+      if (item.classList.contains('is-draft-empty')) { if (hasLessons) item.remove(); } else item.hidden = hasLessons;
+    });
+    if (!hasLessons && !list.querySelector(':scope > .session-lesson:not([data-drag-lesson])')) list.insertAdjacentHTML('beforeend', EMPTY_LESSON);
+  };
+  const showDraftBar = () => {
+    let bar = driveEditorRoot?.querySelector('[data-lesson-draft-bar]');
+    if (!bar) {
+      driveEditorRoot.insertAdjacentHTML('beforeend', '<div class="lesson-draft-bar" data-lesson-draft-bar><span data-lesson-draft-count></span><button type="button" class="session-plan-btn" data-lesson-draft="cancel">Huỷ</button><button type="button" class="session-plan-btn is-primary" data-lesson-draft="save">Lưu</button></div>');
+      bar = driveEditorRoot.querySelector('[data-lesson-draft-bar]');
+    }
+    bar.querySelector('[data-lesson-draft-count]').textContent = `Đã kéo ${lessonDraft.moves} lần · chưa lưu`;
+  };
+  const placeLessonDraft = ({ row, from, target, insertIndex }) => {
+    if (movingLesson) { sessionToast(target, 'Đang lưu lần trước, chờ chút.'); return; }
+    const plan = target.dataset.dropPlan;
+    if (lessonDraft && lessonDraft.plan !== plan) { sessionToast(target, 'Giảng viên khác đang có thay đổi chưa lưu: bấm Lưu hoặc Huỷ trước.'); return; }
+    const list = target.querySelector('.lecturer-session-lessons');
+    if (!list) return;
+    const parent = row.parentElement;
+    const next = row.nextElementSibling;
+    const rows = [...list.querySelectorAll(':scope > .session-lesson[data-drag-lesson]')].filter(item => item !== row);
+    const before = Number.isInteger(insertIndex) ? rows[insertIndex] : null;
+    if (before) list.insertBefore(row, before);
+    else if (rows.length) rows.at(-1).after(row);
+    else list.prepend(row);
+    if (row.parentElement === parent && row.nextElementSibling === next) return;
+    syncLessonPlaceholder(list);
+    if (parent && parent !== list) syncLessonPlaceholder(parent);
+    row.classList.add('is-draft-moved');
+    target.classList.add('is-draft-changed');
+    from.classList.add('is-draft-changed');
+    lessonDraft = lessonDraft || { plan, moves: 0 };
+    lessonDraft.moves += 1;
+    showDraftBar();
+  };
+  const cancelLessonDraft = () => { if (movingLesson) return; refreshSessions(true); };
+  const saveLessonDraft = async () => {
+    if (!lessonDraft || movingLesson || !currentCourse) return;
+    const { plan } = lessonDraft;
     const course = currentCourse;
     const lecturer = effectiveLecturers(course).find(item => planKey(course.id, item.id) === plan);
-    if (!lecturer) return;
+    const box = driveEditorRoot?.querySelector(`[data-drop-plan="${CSS.escape(plan)}"]`)?.closest('.lecturer-sessions');
+    const bar = driveEditorRoot?.querySelector('[data-lesson-draft-bar]');
+    const say = message => { const label = bar?.querySelector('[data-lesson-draft-count]'); if (label) label.textContent = message; else sessionToast(box, message); };
+    if (!lecturer || !box) { cancelLessonDraft(); return; }
     const sessions = adminPlanSessions(plan, lecturer);
-    const source = sessions.find(item => item.key === fromKey);
-    const target = sessions.find(item => item.key === toKey);
-    const result = source && target && lessonMovePlan({ sourceTitle: source.title, lessonIndex, targetTitle: target.title, forward, insertIndex });
-    if (!result) { refreshSessions(true); return; }
-    const box = anchor.closest('.lecturer-sessions') || anchor;
-    const slotOf = step => ({ item: step.session === 'source' ? source : target, index: step.index });
-    const chain = result.chain.map(slotOf);
+    const byKey = new Map(sessions.map(item => [item.key, item]));
+    const slotId = slot => `${slot.item.key}#${slot.index}`;
     const deckOf = slot => deckIdFor(course.id, lecturer.id, lessonSlug(slot.item, slot.index));
     const linkKey = (slot, resource) => sessionResourceKey(course.id, lecturer.id, slot.item, resource, slot.index);
-    const newTitle = slot => lessonLines(slot.item === source ? result.sourceTitle : result.targetTitle)[slot.index] || '';
-    // Buổi đích chưa có tên bài mà đã gắn tài nguyên/bộ thẻ: đặt tên trước để không lẫn.
-    if (!lessonLines(target.title)[0]) {
-      const empty = { item: target, index: 0 };
-      if (ankiIndex[deckOf(empty)] || SESSION_RESOURCES.some(resource => driveLinks()[linkKey(empty, resource)])) {
-        sessionToast(box, `${sessionLabel(target)} chưa có tên bài nhưng đã có tài nguyên: đặt tên bài trước rồi kéo.`);
+    // Đọc thứ tự mới trên màn hình: mỗi bài nhớ chỗ cũ (buổi + thứ tự) và chỗ mới.
+    const rows = [];
+    const titles = {};
+    box.querySelectorAll('[data-drop-session]').forEach(element => {
+      const item = byKey.get(element.dataset.dropSession);
+      if (!item) return;
+      const old = lessonLines(item.title || '');
+      let lines;
+      if (element.querySelector('.session-lesson.is-editing')) {
+        lines = old;
+        old.forEach((line, index) => rows.push({ from: { item, index }, to: { item, index }, line }));
+      } else {
+        lines = [];
+        element.querySelectorAll('.lecturer-session-lessons > .session-lesson[data-drag-lesson]').forEach(row => {
+          const origin = byKey.get(row.dataset.originSession);
+          const index = Number(row.dataset.dragLesson);
+          const line = origin && lessonLines(origin.title || '')[index];
+          if (!line) return;
+          rows.push({ from: { item: origin, index }, to: { item, index: lines.length }, line });
+          lines.push(line);
+        });
+      }
+      if (lines.join('\n') !== old.join('\n')) titles[item.key] = lines.join('\n');
+    });
+    const moved = rows.filter(row => slotId(row.from) !== slotId(row.to));
+    if (!moved.length && !Object.keys(titles).length) { cancelLessonDraft(); return; }
+    const slots = new Map();
+    moved.forEach(row => { slots.set(slotId(row.from), row.from); slots.set(slotId(row.to), row.to); });
+    const origins = new Set(rows.map(row => slotId(row.from)));
+    const lineAt = new Map(rows.map(row => [slotId(row.to), row.line]));
+    // Chỗ trước đây chưa có bài mà đã gắn tài nguyên/bộ thẻ: dời bài vào sẽ đè mất, nên dừng lại.
+    for (const [id, slot] of slots) {
+      if (origins.has(id)) continue;
+      if (ankiIndex[deckOf(slot)] || SESSION_RESOURCES.some(resource => driveLinks()[linkKey(slot, resource)])) {
+        say(`${sessionLabel(slot.item)} có tài nguyên nhưng chưa có tên bài ${slot.index + 1}: đặt tên bài trước, hoặc Huỷ.`);
         return;
       }
     }
     movingLesson = true;
-    sessionToast(box, `Đang chuyển "${result.line}" sang ${sessionLabel(target)}…`, { sticky: true });
     box.classList.add('is-moving-lesson');
+    bar?.classList.add('is-saving');
+    say(`Đang lưu ${moved.length} bài đổi chỗ…`);
     try {
-      // 1. Bộ thẻ: dời lần lượt vào chỗ trống (chain[k+1] → chain[k]), tiến độ học của mọi người đi theo. Gộp một lượt cho nhanh.
-      const steps = [];
-      for (let k = 0; k < chain.length - 1; k += 1) {
-        const from = chain[k + 1];
-        const to = chain[k];
-        const fromId = deckOf(from);
-        if (!ankiIndex[fromId]) continue;
-        steps.push({
-          from: { deckId: fromId, slug: lessonSlug(from.item, from.index), title: ankiIndex[fromId]?.title || '', courseId: course.id, lecturerId: lecturer.id },
-          to: { deckId: deckOf(to), slug: lessonSlug(to.item, to.index), title: newTitle(to), number: to.item.number ?? 0, date: to.item.date || '' }
-        });
+      // 1. Bộ thẻ: thứ tự mới là một hoán vị các chỗ; tách thành từng lượt đổi chỗ, bỏ lượt hai chỗ đều trống.
+      if (moved.length) {
+        const next = new Map(moved.map(row => [slotId(row.from), slotId(row.to)]));
+        const targets = new Set(next.values());
+        const filled = [...slots.keys()].filter(id => !next.has(id));
+        const vacated = [...slots.keys()].filter(id => !targets.has(id));
+        filled.forEach((id, index) => next.set(id, vacated[index]));
+        const has = new Map([...slots].map(([id, slot]) => [id, Boolean(ankiIndex[deckOf(slot)])]));
+        const spot = id => {
+          const slot = slots.get(id);
+          return { deckId: deckOf(slot), slug: lessonSlug(slot.item, slot.index), title: lineAt.get(id) || '', number: slot.item.number ?? 0, date: slot.item.date || '', courseId: course.id, lecturerId: lecturer.id };
+        };
+        const steps = [];
+        const seen = new Set();
+        for (const start of next.keys()) {
+          if (seen.has(start)) continue;
+          const cycle = [];
+          for (let id = start; id && !seen.has(id); id = next.get(id)) { seen.add(id); cycle.push(id); }
+          // Vòng a1 → a2 → … → an: đổi a1 với a2, rồi a1 với a3 … a1 với an.
+          for (let j = 1; j < cycle.length; j += 1) {
+            const [a, b] = [cycle[0], cycle[j]];
+            if (has.get(a) || has.get(b)) steps.push(has.get(a) ? { from: spot(a), to: spot(b) } : { from: spot(b), to: spot(a) });
+            const value = has.get(a);
+            has.set(a, has.get(b));
+            has.set(b, value);
+          }
+        }
+        if (steps.length) await moveDecks(steps, { uid: account?.uid || '', name: account?.displayName || '' });
       }
-      if (steps.length) await moveDecks(steps, { uid: account?.uid || '', name: account?.displayName || '' });
-      // 2. Link tài nguyên từng bài (Slide, Photo, Audio, Doc, Anki cũ) và 3. tên bài hai buổi: ghi cùng lúc.
+      // 2. Link tài nguyên từng bài và 3. tên bài các buổi: ghi cùng lúc.
       await Promise.all([
-        updateDriveLinks(links => {
-          for (let k = 0; k < chain.length - 1; k += 1) SESSION_RESOURCES.forEach(resource => {
-            const value = links[linkKey(chain[k + 1], resource)];
-            if (value) links[linkKey(chain[k], resource)] = value; else delete links[linkKey(chain[k], resource)];
-          });
-          SESSION_RESOURCES.forEach(resource => delete links[linkKey(chain.at(-1), resource)]);
+        moved.length ? updateDriveLinks(links => {
+          const old = { ...links };
+          slots.forEach(slot => SESSION_RESOURCES.forEach(resource => delete links[linkKey(slot, resource)]));
+          moved.forEach(row => SESSION_RESOURCES.forEach(resource => {
+            const value = old[linkKey(row.from, resource)];
+            if (value) links[linkKey(row.to, resource)] = value;
+          }));
           return links;
-        }).then(saved => { sharedLibrary = saved; }),
-        saveAdminPlanTitles(plan, { [source.key]: result.sourceTitle, [target.key]: result.targetTitle })
+        }).then(saved => { sharedLibrary = saved; }) : null,
+        Object.keys(titles).length ? saveAdminPlanTitles(plan, titles) : null
       ]);
       const current = sessionView.adminPlans[plan] || {};
-      const titles = { ...(current.titles || {}), [source.key]: result.sourceTitle, [target.key]: result.targetTitle };
-      if (!result.sourceTitle) delete titles[source.key];
-      sessionView.adminPlans = { ...sessionView.adminPlans, [plan]: { ...current, titles } };
+      const merged = { ...(current.titles || {}), ...titles };
+      Object.keys(titles).forEach(key => { if (!titles[key]) delete merged[key]; });
+      sessionView.adminPlans = { ...sessionView.adminPlans, [plan]: { ...current, titles: merged } };
       await publishNow(plan);
+      movingLesson = false;
       refreshSessions(true);
-      sessionToast(driveEditorRoot?.querySelector(`[data-drop-plan="${CSS.escape(plan)}"][data-drop-session="${CSS.escape(toKey)}"]`) || box, `Đã chuyển "${result.line}" sang ${sessionLabel(target)}.`);
+      sessionToast(driveEditorRoot?.querySelector(`[data-drop-plan="${CSS.escape(plan)}"]`) || box, `Đã lưu: ${moved.length} bài đổi chỗ.`);
     } catch (error) {
-      refreshSessions(true);
-      sessionToast(box, `Không chuyển được bài: ${error?.message || error}`);
-    } finally {
       movingLesson = false;
       box.classList.remove('is-moving-lesson');
+      bar?.classList.remove('is-saving');
+      say(`Không lưu được: ${error?.message || error}. Bấm Lưu thử lại hoặc Huỷ.`);
+    } finally {
+      movingLesson = false;
     }
   };
   const runPlanAction = async (button, action, key) => {
@@ -1373,7 +1464,12 @@ export function mountLibrary(root, account) {
     mountDriveModal(lecturerDriveList(course));
     currentCourse = course;
     sessionView.menu = '';
-    if (sessionView.mode === 'admin') bindLessonDrag(driveEditorRoot, { onDrop: moveLessonToSession, onEnd: () => { if (refreshLater) refreshSessions(); } });
+    if (sessionView.mode === 'admin') bindLessonDrag(driveEditorRoot, { onDrop: placeLessonDraft, onEnd: () => { if (refreshLater && !lessonDraft) refreshSessions(); } });
+    driveEditorRoot.addEventListener('click', event => {
+      const button = event.target.closest?.('[data-lesson-draft]');
+      if (!button) return;
+      if (button.dataset.lessonDraft === 'save') saveLessonDraft(); else cancelLessonDraft();
+    });
     bindAdminLinkEdit(driveEditorRoot, button => openStackedLinkEditor(course, button.dataset.adminLink, button.dataset.adminLinkLabel, button.dataset.adminLinkUrl));
     // Enter để xuống dòng; bấm ra ngoài là lưu. Ô tự cao theo nội dung.
     driveEditorRoot.addEventListener('input', event => { if (event.target.matches('textarea[data-session-title]')) autosizeTitle(event.target); });

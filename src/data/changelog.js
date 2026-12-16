@@ -5,17 +5,18 @@ export const CHANGELOG = [
   {
     version: '0.6.80',
     date: '2026-12-16',
-    title: 'Kéo bài sang buổi khác nhanh và chắc hơn',
+    title: 'Kéo bài: xếp trên màn hình, bấm Lưu mới ghi',
     status: 'local',
     changes: {
+      improved: [
+        'Thư viện – kéo bài sang buổi khác (Admin) giờ chỉ xếp lại trên màn hình, kéo bao nhiêu lần cũng được (cả đổi chỗ trong cùng buổi). Thanh dưới màn hình báo "Đã kéo N lần · chưa lưu" với nút Lưu / Huỷ.',
+        'Thư viện – bấm Lưu: đọc thứ tự mới rồi dời tên bài, link Slide/Photo/Audio/Doc và bộ thẻ (kèm tiến độ học, thẻ tự sửa/ẩn của mọi người) một lượt, rồi đăng luôn.',
+        'Thư viện – bài đã kéo tô nền nhạt, buổi có thay đổi viền vàng nét đứt.',
+      ],
       fixed: [
-        'Thư viện – kéo bài sang buổi khác (Admin): dời bộ thẻ gộp một lượt, đọc danh sách người học một lần và xử lý song song (trước đây tuần tự từng người × từng bài nên rất chậm).',
-        'Thư viện – tên bài hai buổi ghi một lần, cùng lúc với link Slide/Photo/Audio/Doc.',
+        'Thư viện – dời bộ thẻ gộp một lượt, đọc danh sách người học một lần và xử lý song song (trước đây tuần tự từng người × từng bài nên rất chậm).',
         'Thư viện – đang giữ/kéo bài thì không vẽ lại danh sách buổi (trước đây dữ liệu mới về giữa chừng làm hỏng lượt kéo).',
         'Thư viện – giữ chuột không còn bôi đen chữ; tay rung nhẹ (dưới 12px) trong 2 giây giữ không còn huỷ lượt kéo.',
-      ],
-      improved: [
-        'Thư viện – thông báo "Đang chuyển…" hiện suốt tới khi xong, danh sách buổi mờ đi trong lúc chuyển; kéo bài khi bài trước chưa xong thì báo chờ.',
       ],
     },
   },
