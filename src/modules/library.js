@@ -8,13 +8,13 @@ import { isTauriApp } from './tauri-app.js';
 import { migrateLocalLibraryIfEmpty, subscribeSharedLibrary, updateDriveLinks, updateLecturerProfiles } from './cloud-store.js';
 import { SESSION_RESOURCES, SESSION_RESOURCE_LABELS, canOpenLibraryLink, canUseLibraryResource, lessonSlug, resourceDeniedMessage, sessionResourceKey } from './library-resource-access.js';
 import { MAX_LESSON_TITLE, PLAN_STATUS_LABELS, SESSION_TAGS, SESSION_TAG_ORDER, docSectionCount, docSections, findLibraryCourse, formatSessionDate, isDocumentLecturer, isSameLecturer, isSessionTag, lecturerSessions, lessonLines, lessonMovePlan, periodCount, planStatus, sessionLoad, sessionLabel, takeLibraryCourseRequest, weekdayLabel, withTags, withTitles } from './library-link.js';
-import { findAdminMemberUid, hidePlan, planKey, proposeSessionTag, publishPlan, resolveTagProposal, saveAdminPlanSections, saveAdminPlanTag, saveAdminPlanTitle, subscribeAdminPlans, subscribePublicPlans, subscribeTagProposals } from './lesson-plans.js';
+import { findAdminMemberUid, hidePlan, planKey, proposeSessionTag, publishPlan, resolveTagProposal, saveAdminPlanSections, saveAdminPlanTag, saveAdminPlanTitle, saveAdminPlanTitles, subscribeAdminPlans, subscribePublicPlans, subscribeTagProposals } from './lesson-plans.js';
 import { testAccountName } from './account-display.js';
 import { saveLessonTitle, subscribeLessonTitles, subscribePersonalTimetable } from './calendar-store.js';
 import { toIsoDate } from './calendar-data.js';
 import { deckIdFor } from './anki-cards.js';
 import { lessonHeading } from './lesson-builder.js';
-import { canEditAnki, canStudyAnki, moveDeck, renameDeck, subscribeAnkiIndex } from './anki-store.js';
+import { canEditAnki, canStudyAnki, moveDecks, renameDeck, subscribeAnkiIndex } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
 import { requestStudyNode, studyNodeForDeck, studyNodeForLecturer } from './study-room.js';
 import { copyToClipboard } from './card-tools.js';
@@ -264,7 +264,8 @@ export function bindAdminLinkEdit(root, open) {
 
 // Kéo một bài (tên + dãy nút) sang buổi khác: Admin bấm giữ 2 giây (có vệt chạy báo giờ giữ) rồi kéo, thả vào buổi muốn chuyển.
 const LESSON_HOLD_MS = 2000;
-function bindLessonDrag(root, { onDrop }) {
+const LESSON_HOLD_SLOP = 12;
+function bindLessonDrag(root, { onDrop, onEnd = () => {} }) {
   let dragging = false;
   root.addEventListener('touchmove', event => { if (dragging) event.preventDefault(); }, { passive: false });
   root.addEventListener('contextmenu', event => { if (dragging || event.target.closest?.('.session-lesson.is-holding')) event.preventDefault(); });
@@ -274,6 +275,10 @@ function bindLessonDrag(root, { onDrop }) {
     const row = event.target.closest('[data-drag-lesson]');
     const from = row?.closest('[data-drop-session]');
     if (!row || !from || event.target.closest('input, textarea')) return;
+    // Chuột: chặn bôi đen chữ khi giữ/kéo (bôi đen làm trình duyệt kéo chữ thay vì kéo bài). Bấm nút vẫn chạy bình thường.
+    if (event.pointerType === 'mouse') event.preventDefault();
+    window.getSelection?.()?.removeAllRanges();
+    root.classList.add('is-lesson-holding');
     const scroller = row.closest('.lecturer-drive-panel');
     const startX = event.clientX;
     const startY = event.clientY;
@@ -328,7 +333,7 @@ function bindLessonDrag(root, { onDrop }) {
     const move = moveEvent => {
       point = { x: moveEvent.clientX, y: moveEvent.clientY };
       if (!ghost) {
-        if (Math.hypot(point.x - startX, point.y - startY) > 6) finish(false);
+        if (Math.hypot(point.x - startX, point.y - startY) > LESSON_HOLD_SLOP) finish(false);
         return;
       }
       moveEvent.preventDefault();
@@ -342,7 +347,8 @@ function bindLessonDrag(root, { onDrop }) {
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
       row.classList.remove('is-holding');
-      if (!ghost) return;
+      root.classList.remove('is-lesson-holding');
+      if (!ghost) { onEnd(); return; }
       dragging = false;
       // Vừa kéo xong: bỏ lượt bấm (không mở nút đang nằm dưới chuột).
       const swallow = clickEvent => { clickEvent.stopPropagation(); clickEvent.preventDefault(); };
@@ -354,8 +360,9 @@ function bindLessonDrag(root, { onDrop }) {
       root.classList.remove('is-lesson-dragging');
       target?.classList.remove('is-drop-target');
       clearInsert();
-      if (!drop || !target) return;
+      if (!drop || !target) { onEnd(); return; }
       const forward = Boolean(from.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING);
+      onEnd();
       onDrop({ plan: from.dataset.dropPlan, fromKey: from.dataset.dropSession, toKey: target.dataset.dropSession, lessonIndex: Number(row.dataset.dragLesson), forward, insertIndex, anchor: target });
     };
     const up = () => finish(true);
@@ -940,8 +947,12 @@ export function mountLibrary(root, account) {
   const ready = { timetable: false, titles: !sessionsUid, adminPlans: !isRootAdmin };
   const stops = [];
   let currentCourse = null;
+  let refreshLater = false;
   const refreshSessions = (force = false) => {
     sessionView.loaded = Object.values(ready).every(Boolean);
+    // Đang giữ/kéo một bài: vẽ lại lúc này sẽ thay mất hàng đang kéo (kéo hỏng giữa chừng). Đợi thả ra rồi vẽ.
+    if (driveEditorRoot?.matches('.is-lesson-holding, .is-lesson-dragging')) { refreshLater = true; return; }
+    refreshLater = false;
     const panel = driveEditorRoot?.querySelector('[data-lecturer-list]');
     if (!panel || !currentCourse) return;
     const lecturers = effectiveLecturers(currentCourse);
@@ -1017,14 +1028,14 @@ export function mountLibrary(root, account) {
       sessionToast(button, error?.message || 'Không mở được Soạn bài.');
     } finally { button.disabled = false; }
   };
-  const sessionToast = (anchor, message) => {
+  const sessionToast = (anchor, message, { sticky = false } = {}) => {
     const toast = driveEditorRoot?.querySelector('[data-copy-toast]');
     if (!toast) return;
     const box = anchor.getBoundingClientRect();
     toast.style.left = `${box.left + 20}px`; toast.style.top = `${box.bottom + 6}px`;
     toast.textContent = message; toast.classList.add('is-visible', 'is-wrap');
     clearTimeout(sessionToast.timer);
-    sessionToast.timer = setTimeout(() => toast.classList.remove('is-visible', 'is-wrap'), 2600);
+    if (!sticky) sessionToast.timer = setTimeout(() => toast.classList.remove('is-visible', 'is-wrap'), 2600);
   };
   // Admin sửa tên bài/đổi tag bằng bánh răng: lưu xong đăng luôn để Member thấy ngay.
   const adminPlanSessions = (key, lecturer) => {
@@ -1042,7 +1053,8 @@ export function mountLibrary(root, account) {
   //   Buổi bị trống không tự đổi tag: muốn ghi "Kiểm tra" thì bấm đôi vào tag của buổi đó.
   let movingLesson = false;
   const moveLessonToSession = async ({ plan, fromKey, toKey, lessonIndex, forward, insertIndex, anchor }) => {
-    if (movingLesson || !currentCourse) return;
+    if (!currentCourse) return;
+    if (movingLesson) { sessionToast(anchor, 'Đang chuyển bài trước, chờ xong rồi kéo tiếp.'); refreshSessions(true); return; }
     const course = currentCourse;
     const lecturer = effectiveLecturers(course).find(item => planKey(course.id, item.id) === plan);
     if (!lecturer) return;
@@ -1050,7 +1062,7 @@ export function mountLibrary(root, account) {
     const source = sessions.find(item => item.key === fromKey);
     const target = sessions.find(item => item.key === toKey);
     const result = source && target && lessonMovePlan({ sourceTitle: source.title, lessonIndex, targetTitle: target.title, forward, insertIndex });
-    if (!result) return;
+    if (!result) { refreshSessions(true); return; }
     const box = anchor.closest('.lecturer-sessions') || anchor;
     const slotOf = step => ({ item: step.session === 'source' ? source : target, index: step.index });
     const chain = result.chain.map(slotOf);
@@ -1066,32 +1078,34 @@ export function mountLibrary(root, account) {
       }
     }
     movingLesson = true;
-    sessionToast(box, `Đang chuyển "${result.line}" sang ${sessionLabel(target)}…`);
+    sessionToast(box, `Đang chuyển "${result.line}" sang ${sessionLabel(target)}…`, { sticky: true });
+    box.classList.add('is-moving-lesson');
     try {
-      // 1. Bộ thẻ: dời lần lượt vào chỗ trống (chain[k+1] → chain[k]), tiến độ học của mọi người đi theo.
+      // 1. Bộ thẻ: dời lần lượt vào chỗ trống (chain[k+1] → chain[k]), tiến độ học của mọi người đi theo. Gộp một lượt cho nhanh.
+      const steps = [];
       for (let k = 0; k < chain.length - 1; k += 1) {
         const from = chain[k + 1];
         const to = chain[k];
         const fromId = deckOf(from);
         if (!ankiIndex[fromId]) continue;
-        await moveDeck(
-          { deckId: fromId, slug: lessonSlug(from.item, from.index), title: ankiIndex[fromId]?.title || '', courseId: course.id, lecturerId: lecturer.id },
-          { deckId: deckOf(to), slug: lessonSlug(to.item, to.index), title: newTitle(to), number: to.item.number ?? 0, date: to.item.date || '' },
-          { uid: account?.uid || '', name: account?.displayName || '' }
-        );
-      }
-      // 2. Link tài nguyên từng bài (Slide, Photo, Audio, Doc, Anki cũ).
-      await updateDriveLinks(links => {
-        for (let k = 0; k < chain.length - 1; k += 1) SESSION_RESOURCES.forEach(resource => {
-          const value = links[linkKey(chain[k + 1], resource)];
-          if (value) links[linkKey(chain[k], resource)] = value; else delete links[linkKey(chain[k], resource)];
+        steps.push({
+          from: { deckId: fromId, slug: lessonSlug(from.item, from.index), title: ankiIndex[fromId]?.title || '', courseId: course.id, lecturerId: lecturer.id },
+          to: { deckId: deckOf(to), slug: lessonSlug(to.item, to.index), title: newTitle(to), number: to.item.number ?? 0, date: to.item.date || '' }
         });
-        SESSION_RESOURCES.forEach(resource => delete links[linkKey(chain.at(-1), resource)]);
-        return links;
-      }).then(saved => { sharedLibrary = saved; });
-      // 3. Tên bài hai buổi, rồi đăng luôn.
-      await saveAdminPlanTitle(plan, source.key, result.sourceTitle);
-      await saveAdminPlanTitle(plan, target.key, result.targetTitle);
+      }
+      if (steps.length) await moveDecks(steps, { uid: account?.uid || '', name: account?.displayName || '' });
+      // 2. Link tài nguyên từng bài (Slide, Photo, Audio, Doc, Anki cũ) và 3. tên bài hai buổi: ghi cùng lúc.
+      await Promise.all([
+        updateDriveLinks(links => {
+          for (let k = 0; k < chain.length - 1; k += 1) SESSION_RESOURCES.forEach(resource => {
+            const value = links[linkKey(chain[k + 1], resource)];
+            if (value) links[linkKey(chain[k], resource)] = value; else delete links[linkKey(chain[k], resource)];
+          });
+          SESSION_RESOURCES.forEach(resource => delete links[linkKey(chain.at(-1), resource)]);
+          return links;
+        }).then(saved => { sharedLibrary = saved; }),
+        saveAdminPlanTitles(plan, { [source.key]: result.sourceTitle, [target.key]: result.targetTitle })
+      ]);
       const current = sessionView.adminPlans[plan] || {};
       const titles = { ...(current.titles || {}), [source.key]: result.sourceTitle, [target.key]: result.targetTitle };
       if (!result.sourceTitle) delete titles[source.key];
@@ -1104,6 +1118,7 @@ export function mountLibrary(root, account) {
       sessionToast(box, `Không chuyển được bài: ${error?.message || error}`);
     } finally {
       movingLesson = false;
+      box.classList.remove('is-moving-lesson');
     }
   };
   const runPlanAction = async (button, action, key) => {
@@ -1358,7 +1373,7 @@ export function mountLibrary(root, account) {
     mountDriveModal(lecturerDriveList(course));
     currentCourse = course;
     sessionView.menu = '';
-    if (sessionView.mode === 'admin') bindLessonDrag(driveEditorRoot, { onDrop: moveLessonToSession });
+    if (sessionView.mode === 'admin') bindLessonDrag(driveEditorRoot, { onDrop: moveLessonToSession, onEnd: () => { if (refreshLater) refreshSessions(); } });
     bindAdminLinkEdit(driveEditorRoot, button => openStackedLinkEditor(course, button.dataset.adminLink, button.dataset.adminLinkLabel, button.dataset.adminLinkUrl));
     // Enter để xuống dòng; bấm ra ngoài là lưu. Ô tự cao theo nội dung.
     driveEditorRoot.addEventListener('input', event => { if (event.target.matches('textarea[data-session-title]')) autosizeTitle(event.target); });

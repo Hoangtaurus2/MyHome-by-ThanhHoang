@@ -28,3 +28,9 @@ const store = readFileSync(new URL('../src/modules/anki-store.js', import.meta.u
 assert.match(store, /Còn đề xuất sửa thẻ chưa duyệt/);
 assert.match(store, /new FieldPath\('decks', slug\)/);
 console.log('PASS anki move deck');
+// Kéo bài sang buổi khác: gộp mọi bước dời bộ thẻ vào một lượt moveDecks (đọc người dùng một lần, xử lý song song).
+assert.match(store, /export async function moveDecks\(steps/);
+assert.match(store, /mapLimit\(users\.docs, 8,/);
+assert.match(library, /await moveDecks\(steps,/);
+assert.match(library, /saveAdminPlanTitles\(plan,/);
+console.log('PASS move decks batched');

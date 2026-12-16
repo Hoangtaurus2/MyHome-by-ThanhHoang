@@ -21,7 +21,7 @@ const store = readFileSync(new URL('../src/modules/anki-store.js', import.meta.u
 assert.match(store, /await setHiddenCard\(uid, deckId, original\.id, 'deleted'\)/);
 assert.match(store, /kind: 'delete'/);
 assert.match(store, /proposal\.kind === 'delete'[\s\S]{0,200}\{ hide: true \}/);
-assert.match(store, /for \(const ref of \[cardEditsRef, hiddenRef\]\)/, 'chuyển bộ thẻ thì thẻ ẩn đi theo');
+assert.match(store, /\[cardEditsRef, hiddenRef\]\.map\(async ref =>/, 'chuyển bộ thẻ thì thẻ ẩn đi theo');
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 assert.match(rules, /proposalId == data\.uid \+ '__' \+ data\.deckId \+ '__' \+ data\.cardId \+ '__delete'/);
 const study = readFileSync(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');

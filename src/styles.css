@@ -2401,6 +2401,8 @@ body.practice-zoomed .app-header { display: none; }
 .session-lesson.is-drag-source { opacity: .3; }
 .session-lesson-ghost { position: fixed; z-index: 10000; margin: 0; padding: 6px 10px; border: 1px solid #b9c8dc; border-radius: 12px; background: #fff; box-shadow: 0 18px 40px rgba(30, 40, 60, .22); pointer-events: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .is-lesson-dragging, .is-lesson-dragging * { cursor: grabbing !important; }
+.is-lesson-holding, .is-lesson-holding *, .is-lesson-dragging, .is-lesson-dragging * { -webkit-user-select: none !important; user-select: none !important; }
+.lecturer-sessions.is-moving-lesson { opacity: .6; pointer-events: none; cursor: progress; transition: opacity .2s ease; }
 .lecturer-session { transition: border-color .15s ease, background .15s ease, box-shadow .15s ease; }
 .lecturer-session.is-drop-target { border-color: #3f6596; background: #f2f6fb; box-shadow: inset 0 0 0 1px #3f6596; }
 /* Vạch xanh chỉ chỗ bài sẽ chèn vào buổi đích khi kéo. */

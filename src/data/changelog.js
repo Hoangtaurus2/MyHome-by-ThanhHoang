@@ -3,6 +3,23 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.80',
+    date: '2026-12-16',
+    title: 'Kéo bài sang buổi khác nhanh và chắc hơn',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Thư viện – kéo bài sang buổi khác (Admin): dời bộ thẻ gộp một lượt, đọc danh sách người học một lần và xử lý song song (trước đây tuần tự từng người × từng bài nên rất chậm).',
+        'Thư viện – tên bài hai buổi ghi một lần, cùng lúc với link Slide/Photo/Audio/Doc.',
+        'Thư viện – đang giữ/kéo bài thì không vẽ lại danh sách buổi (trước đây dữ liệu mới về giữa chừng làm hỏng lượt kéo).',
+        'Thư viện – giữ chuột không còn bôi đen chữ; tay rung nhẹ (dưới 12px) trong 2 giây giữ không còn huỷ lượt kéo.',
+      ],
+      improved: [
+        'Thư viện – thông báo "Đang chuyển…" hiện suốt tới khi xong, danh sách buổi mờ đi trong lúc chuyển; kéo bài khi bài trước chưa xong thì báo chờ.',
+      ],
+    },
+  },
+  {
     version: '0.6.79',
     date: '2026-12-16',
     title: 'Cập nhật sự kiện ĐRL: so giờ quét, lưu mọi bài, so trùng tiêu đề + nội dung',

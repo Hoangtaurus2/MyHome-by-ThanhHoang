@@ -30,6 +30,12 @@ export async function saveAdminPlanTitle(key, sessionKey, title) {
   return value;
 }
 
+// Đổi tên bài của nhiều buổi trong một lần ghi (kéo bài sang buổi khác).
+export async function saveAdminPlanTitles(key, titles) {
+  const values = Object.fromEntries(Object.entries(titles || {}).map(([sessionKey, title]) => [sessionKey, cleanTitle(title) || deleteField()]));
+  await setDoc(adminPlansRef(), { plans: { [key]: { titles: values } }, updatedAt: serverTimestamp() }, { merge: true });
+}
+
 // Số mục của thẻ "Tài liệu:" (mục 1., 2., … do Admin tự thêm).
 export async function saveAdminPlanSections(key, count) {
   const value = Math.max(1, Math.min(200, Number(count) || 1));

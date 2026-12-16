@@ -379,12 +379,76 @@ export function restoreDeckVersion(deckId, entry, editor) {
 //   Đi theo bộ thẻ: bản xem trước, mục lục, tiến độ học và thẻ tự sửa của mọi người, file Obsidian đã nhớ trên máy này.
 //   Lịch sử bộ thẻ cũ vẫn nằm ở chỗ cũ; trước khi chuyển, bản đang có ở mỗi chỗ được cất vào lịch sử của chỗ đó.
 export async function moveDeck(from, to, editorValue = '') {
-  const editor = editorOf(editorValue);
-  const ids = [from.deckId, to.deckId];
-  const pending = await getDocs(query(collection(db, 'ankiCardProposals'), where('status', '==', 'pending')));
-  if (pending.docs.some(item => ids.includes(item.data().deckId))) throw new Error('Còn đề xuất sửa thẻ chưa duyệt ở bộ thẻ này: duyệt xong rồi chuyển.');
+  const [result] = await moveDecks([{ from, to }], editorValue);
+  return result || { swapped: false, learners: 0 };
+}
 
-  const swapped = await runTransaction(db, async transaction => {
+// Dời nhiều bộ thẻ một lượt (kéo bài sang buổi khác làm cả dãy bài dịch chỗ).
+//   Các bước chạy đúng thứ tự như gọi moveDeck lần lượt, nhưng chỉ kiểm đề xuất một lần,
+//   đọc danh sách người dùng một lần, và mỗi người được xử lý song song (trước đây tuần tự từng người × từng bước → rất chậm).
+export async function moveDecks(steps, editorValue = '') {
+  const list = (steps || []).filter(step => step?.from?.deckId && step?.to?.deckId);
+  if (!list.length) return [];
+  const editor = editorOf(editorValue);
+  const allIds = [...new Set(list.flatMap(step => [step.from.deckId, step.to.deckId]))];
+  const pending = await getDocs(query(collection(db, 'ankiCardProposals'), where('status', '==', 'pending')));
+  if (pending.docs.some(item => allIds.includes(item.data().deckId))) throw new Error('Còn đề xuất sửa thẻ chưa duyệt ở bộ thẻ này: duyệt xong rồi chuyển.');
+
+  const results = [];
+  for (const { from, to } of list) results.push({ swapped: await moveDeckDocs(from, to, editor), learners: 0 });
+
+  // Tiến độ học và thẻ tự sửa của từng người đi theo bộ thẻ: đọc một lần, áp mọi bước trong máy, ghi một lần.
+  const groups = [...new Set(list.map(step => progressGroupFor(step.from.courseId, step.from.lecturerId)))];
+  const users = await getDocs(collection(db, 'users'));
+  const counts = await mapLimit(users.docs, 8, async user => {
+    let changed = false;
+    await Promise.all(groups.map(async group => {
+      const progressRef = doc(db, 'users', user.id, 'ankiProgress', group);
+      const progress = await getDoc(progressRef);
+      if (!progress.exists()) return;
+      const before = { ...(progress.data()?.decks || {}) };
+      const after = { ...before };
+      list.filter(step => progressGroupFor(step.from.courseId, step.from.lecturerId) === group).forEach(({ from, to }) => {
+        const changes = swapEntries(after, from.slug, to.slug);
+        if (changes) Object.entries(changes).forEach(([slug, value]) => { if (value === undefined) delete after[slug]; else after[slug] = value; });
+      });
+      const slugs = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(slug => before[slug] !== after[slug]);
+      if (!slugs.length) return;
+      const fields = slugs.flatMap(slug => [new FieldPath('decks', slug), after[slug] === undefined ? deleteField() : after[slug]]);
+      await updateDoc(progressRef, ...fields, 'updatedAt', serverTimestamp());
+      changed = true;
+    }));
+    // Thẻ tự sửa và thẻ tự Ẩn / Xoá của từng người cũng đi theo bộ thẻ.
+    await Promise.all([cardEditsRef, hiddenRef].map(async ref => {
+      const snapshots = await Promise.all(allIds.map(id => getDoc(ref(user.id, id))));
+      if (!snapshots.some(snapshot => snapshot.exists())) return;
+      const before = Object.fromEntries(allIds.map((id, index) => [id, snapshots[index].exists() ? snapshots[index].data() : undefined]));
+      const after = { ...before };
+      list.forEach(({ from, to }) => { const value = after[from.deckId]; after[from.deckId] = after[to.deckId]; after[to.deckId] = value; });
+      await Promise.all(allIds.filter(id => before[id] !== after[id]).map(id => after[id] !== undefined
+        ? setDoc(ref(user.id, id), { ...after[id], updatedAt: serverTimestamp() })
+        : deleteDoc(ref(user.id, id))));
+    }));
+    return changed ? 1 : 0;
+  });
+  list.forEach(({ from, to }) => swapStoredValue(`myhome-deck-obsidian:${from.deckId}`, `myhome-deck-obsidian:${to.deckId}`));
+  if (results.length) results[results.length - 1].learners = counts.reduce((sum, value) => sum + value, 0);
+  return results;
+}
+
+// Chạy fn cho từng phần tử, tối đa `limit` việc cùng lúc.
+async function mapLimit(items, limit, fn) {
+  const output = new Array(items.length);
+  let next = 0;
+  const worker = async () => { while (next < items.length) { const index = next; next += 1; output[index] = await fn(items[index], index); } };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return output;
+}
+
+// Phần bộ thẻ của một bước chuyển (bộ thẻ, bản xem trước, lịch sử, mục lục) trong một transaction.
+async function moveDeckDocs(from, to, editor) {
+  const ids = [from.deckId, to.deckId];
+  return runTransaction(db, async transaction => {
     const [source, target] = await Promise.all(ids.map(id => transaction.get(deckRef(id))));
     if (!source.exists()) throw new Error('Không tìm thấy bộ thẻ để chuyển.');
     const snapshots = [source, target].filter(snapshot => snapshot.exists());
@@ -423,31 +487,6 @@ export async function moveDeck(from, to, editorValue = '') {
     transaction.set(indexRef(), { decks, updatedAt: serverTimestamp() }, { merge: true });
     return target.exists();
   });
-
-  // Tiến độ học và thẻ tự sửa của từng người đi theo bộ thẻ.
-  const group = progressGroupFor(from.courseId, from.lecturerId);
-  const users = await getDocs(collection(db, 'users'));
-  let moved = 0;
-  for (const user of users.docs) {
-    const progressRef = doc(db, 'users', user.id, 'ankiProgress', group);
-    const progress = await getDoc(progressRef);
-    const changes = swapEntries(progress.data()?.decks, from.slug, to.slug);
-    if (changes) {
-      const fields = Object.entries(changes).flatMap(([slug, value]) => [new FieldPath('decks', slug), value === undefined ? deleteField() : value]);
-      await updateDoc(progressRef, ...fields, 'updatedAt', serverTimestamp());
-      moved += 1;
-    }
-    // Thẻ tự sửa và thẻ tự Ẩn / Xoá của từng người cũng đi theo bộ thẻ.
-    for (const ref of [cardEditsRef, hiddenRef]) {
-      const [sourceDoc, targetDoc] = await Promise.all(ids.map(id => getDoc(ref(user.id, id))));
-      if (!sourceDoc.exists() && !targetDoc.exists()) continue;
-      await Promise.all([[to.deckId, sourceDoc], [from.deckId, targetDoc]].map(([id, snapshot]) => snapshot.exists()
-        ? setDoc(ref(user.id, id), { ...snapshot.data(), updatedAt: serverTimestamp() })
-        : deleteDoc(ref(user.id, id))));
-    }
-  }
-  swapStoredValue(`myhome-deck-obsidian:${from.deckId}`, `myhome-deck-obsidian:${to.deckId}`);
-  return { swapped, learners: moved };
 }
 
 function swapStoredValue(fromKey, toKey, storage = globalThis.localStorage) {
