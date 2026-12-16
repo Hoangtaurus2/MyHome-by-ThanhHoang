@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.78',
     date: '2026-12-16',
     title: 'Prompt tạo câu hỏi v2.1',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Bộ câu hỏi – prompt tạo câu hỏi mặc định nâng lên v2.1: thêm các dạng câu về chuỗi trình tự (sắp xếp trình tự, mắt xích liền kề, mũi tên chuyển pha, bắt lỗi bước sai, đứt gãy chuỗi), nguyên tắc nền (chỉ kiến thức trong bài, đúng 1 đáp án, bỏ phương án Tất cả/Không có), cách xử lý bảng và câu lâm sàng.',
