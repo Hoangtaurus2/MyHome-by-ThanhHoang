@@ -1598,6 +1598,10 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-qa-prompt-btns button { min-height: 32px; padding: 0 14px; font-size: 13px; }
 .lesson-qa-work { min-height: 0; overflow: auto; overscroll-behavior: contain; padding-right: 4px; }
 /* Nút tự thêm thẻ trống (0.6.8): dính trên cùng cột câu hỏi. */
+/* Soạn bài: hàng chọn tag của bộ thẻ sẽ nạp (dùng lại .deck-tag-choice của cây Bộ thẻ, 0.6.76) */
+.lesson-tag-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 2px 8px; }
+.lesson-tag-row > span { color: var(--muted); font-size: 12px; font-weight: 600; }
+.lesson-qa-work > .lesson-tag-row { padding-top: 0; }
 .lesson-qa-add { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; margin-bottom: 10px; padding-bottom: 6px; background: var(--paper, #fbfaf6); }
 .lesson-qa-add .outline-btn { min-height: 32px; padding: 0 14px; font-size: 13px; }
 .lesson-qa-status { padding: 4px 10px; border-radius: 999px; background: var(--white); color: var(--terracotta); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }

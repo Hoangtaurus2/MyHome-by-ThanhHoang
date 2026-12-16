@@ -10,7 +10,8 @@ import { icon } from '../components/icons.js';
 import { askConfirm } from './ask-confirm.js';
 import { LEVELS, cardLabel, setLabelLevel, explainParts, composeExplain } from './anki-view.js';
 import { normalizeCard, validateCard, CARD_TYPE_LABELS } from './anki-cards.js';
-import { loadDeckForEdit, saveCardAids, saveDeck } from './anki-store.js';
+import { loadDeckForEdit, loadDeckTags, saveCardAids, saveDeck, saveDeckTag } from './anki-store.js';
+import { DECK_TAGS, deckTag } from './deck-flags.js';
 import { deckIdFor } from './anki-cards.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
@@ -60,7 +61,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   // Mã của bài giữ theo thư mục cũ: Docs đã tạo, thời gian soạn, câu hỏi đang làm vẫn nhận ra sau khi chuyển thư mục.
   const key = oldLessonFolder(session, lessonIndex, heading.lesson);
   const lessonName = heading.lesson || deck.label;
-  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(key), times: readTimes(key), stepStartedAt: 0, docsUrl, qa: readQa(key), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, drafts: {}, deckCards: null, editing: '', editSaved: '' };
+  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(key), times: readTimes(key), stepStartedAt: 0, docsUrl, qa: readQa(key), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, drafts: {}, deckCards: null, editing: '', editSaved: '',
+    // Tag bộ thẻ khi nạp (0.6.76): main = bộ thẻ của bài (Bộ câu hỏi), practice = bộ "<bài>. Ôn luyện". Bộ đã có tag thì hiện sẵn tag đó,
+    // chưa có thì gợi ý Củng cố / Lượng giá; saved = tag đang lưu (null = chưa đọc).
+    tags: { main: 'cung-co', practice: 'luong-gia' }, savedTags: null };
   document.body.insertAdjacentHTML('beforeend', `<div class="drive-editor lesson-builder" role="dialog" aria-modal="true" aria-labelledby="lesson-builder-title" data-lesson-builder><section class="drive-editor-panel lesson-builder-panel"></section></div>`);
   const root = document.body.lastElementChild;
   const panel = root.querySelector('section');
@@ -155,10 +159,28 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const classes = ['lesson-step', index === state.stage && 'is-current', has(stage.id) && 'is-done', state.running === stage.id && 'is-running'].filter(Boolean).join(' ');
     return `<li class="${classes}"><button type="button" data-lesson-step="${index}"${index === state.stage ? ' aria-current="step"' : ''}>${stage.label}${stage.id === 'cards' && state.deckCards?.length ? ` (${state.deckCards.length})` : ''}</button><small data-node-status="${stage.id}">${escapeHtml(nodeStatus(stage.id))}</small></li>`;
   }).join('')}</ol>`;
+  // Hàng chọn tag của bộ thẻ sẽ nạp: Không tag + 5 tag (màu, chú thích như cây Bộ thẻ). Bấm là lưu luôn tag cho bộ đó.
+  const tagRow = which => {
+    const name = which === 'practice' ? `Bộ "${practiceDeck.title}"` : 'Bộ thẻ của bài';
+    const chips = [{ key: '', label: 'Không tag', hint: 'Bộ này không gắn tag' }, ...DECK_TAGS].map(tag => `<button type="button" class="deck-tag-choice${tag.key ? ` deck-tag is-${tag.key}` : ' is-none'}" aria-pressed="${state.tags[which] === tag.key}" title="${escapeHtml(tag.hint)}" data-lesson-tag="${which}" data-tag-key="${tag.key}">${escapeHtml(tag.label)}</button>`).join('');
+    return `<div class="lesson-tag-row"><span title="Tag của bộ thẻ khi nạp vào Phòng học">Tag · ${escapeHtml(name)}</span><div class="deck-tag-choices" role="group" aria-label="Tag ${escapeHtml(name)}">${chips}</div></div>`;
+  };
+  // Ghi tag đang chọn nếu khác tag đã lưu (gọi sau khi nạp bộ thẻ, hoặc khi anh bấm đổi tag).
+  const keepTag = async which => {
+    const deckId = which === 'practice' ? practiceDeck.deckId : deck.deckId;
+    const key = state.tags[which];
+    if (!state.savedTags || state.savedTags[which] === key) return;
+    await saveDeckTag(deckId, key, editor.uid);
+    state.savedTags[which] = key;
+  };
   const mdStage = id => {
     const empty = { extract: 'Chưa có nội dung. Bấm "Nhập" để chọn file md trong Tải về hoặc "Dán" để dán chữ đã copy, rồi bấm "Soạn bài" để chạy tiếp các bước sau.', normalize: 'Chưa chuẩn hoá. Bấm "Soạn bài".', outline: 'Chưa có Tổng quan. Bấm "Soạn bài" (Tổng quan đọc bản đã chuẩn hoá).' }[id];
     // Dàn ý sửa thẳng trong app (0.6.62): bấm đôi vào chữ → khung chữ md mở đúng chỗ đó; ngừng gõ 1 giây là tự lưu Obsidian; Esc thì xong và cập nhật Docs.
     if (state.editing === id) return `<textarea class="lesson-md lesson-md-edit" data-lesson-edit="${id}" spellcheck="false" aria-label="Sửa ${escapeHtml(label(id))}">${escapeHtml(state.md[id])}</textarea>`;
+    if (id === 'normalize') return `${tagRow('practice')}${mdView(id, empty)}`;
+    return mdView(id, empty);
+  };
+  const mdView = (id, empty) => {
     return `<div class="lesson-md md-view" data-lesson-md title="${id === 'outline' ? 'Bấm đôi vào chữ để sửa, Esc để xong' : 'Chỉ xem. Sửa trong Obsidian rồi bấm Cập nhật từ Obsidian.'}">${has(id) ? markdownHtml(state.md[id]) : `<p class="lesson-empty">${escapeHtml(empty)}</p>`}</div>`;
   };
   // Nút Mode: chọn model Claude cho bước đang xem (Chuẩn hoá, Dàn ý, Bộ câu hỏi).
@@ -231,7 +253,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const sorted = [...manual, ...rest.filter(entry => entry.item.card.type !== 'mcq'), ...rest.filter(entry => entry.item.card.type === 'mcq')];
     const unsaved = entries.filter(entry => entry.pid !== state.qaRunning).length;
     const add = `<div class="lesson-qa-add"><button type="button" class="outline-btn" data-qa-add="flip">+ Thẻ lật</button><button type="button" class="outline-btn" data-qa-add="mcq">+ Thẻ trắc nghiệm</button>${unsaved ? `<button type="button" class="primary-btn lesson-qa-save-all" data-qa-save-all title="Lưu một lần mọi thẻ đang hiện (bỏ qua thẻ chưa đủ)">Lưu tất cả (${unsaved})</button>` : ''}</div>`;
-    const work = add + (sorted.length ? `<ol class="lesson-qa-cards">${sorted.map(entry => qaCard(entry.pid, entry.index, entry.item)).join('')}</ol>` : `<p class="lesson-empty">Bôi đen một đoạn ở bên trái, nút "Tạo câu hỏi" sẽ hiện ngay dưới đoạn đó (Claude chỉ tạo câu trắc nghiệm). Muốn tự soạn thì bấm "+ Thẻ lật" hoặc "+ Thẻ trắc nghiệm".</p>`);
+    const work = tagRow('main') + add + (sorted.length ? `<ol class="lesson-qa-cards">${sorted.map(entry => qaCard(entry.pid, entry.index, entry.item)).join('')}</ol>` : `<p class="lesson-empty">Bôi đen một đoạn ở bên trái, nút "Tạo câu hỏi" sẽ hiện ngay dưới đoạn đó (Claude chỉ tạo câu trắc nghiệm). Muốn tự soạn thì bấm "+ Thẻ lật" hoặc "+ Thẻ trắc nghiệm".</p>`);
     const float = `<div class="lesson-qa-float" contenteditable="false" data-qa-float${state.float ? ` style="top:${state.float.top}px;left:${state.float.left}px"` : ' hidden'}><button type="button" class="primary-btn" data-qa-make${state.busy ? ' disabled' : ''}>Tạo câu hỏi</button>${state.qaRunning ? `<span class="lesson-qa-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</span>` : ''}</div>`;
     return `<div class="lesson-qa" style="--qa-left:${state.qaLeft}%">
       <section class="lesson-qa-source"><div class="lesson-qa-head"><div class="lesson-qa-tabs" role="group" aria-label="Nguồn">${tabs}</div><button type="button" class="primary-btn lesson-qa-source-save" data-qa-source-save title="Lưu chỉnh sửa vào file Obsidian (⌘S)"${draft ? '' : ' hidden'}>Lưu</button><button type="button" class="lesson-qa-prompt" data-qa-prompt title="Chỉnh prompt tạo câu hỏi" aria-label="Chỉnh prompt tạo câu hỏi">${icon('settings', 15)}<span>Prompt</span></button></div>${state.prompt === null ? `<div class="lesson-qa-text" data-qa-lines${lines.length || draft ? ' contenteditable="plaintext-only" spellcheck="false"' : ''}>${text}${float}</div>` : promptBox()}</section>
@@ -375,6 +397,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (current?.cards?.length && !(await askConfirm(`Bộ "${practiceDeck.title}" đã có ${current.cards.length} thẻ (có thể anh đã sửa ở Phòng học). Thay bằng ${cards.length} câu mới từ mục Ôn luyện?`, { ok: 'Thay bộ Ôn luyện' }))) { addNotice('Giữ nguyên bộ Ôn luyện cũ.'); return; }
     const meta = { courseId: deck.courseId, lecturerId: deck.lecturerId, slug: practiceDeck.slug, number: deck.number, date: deck.date, title: practiceDeck.title };
     await saveDeck(practiceDeck.deckId, meta, cards, current?.status || 'draft', { uid: editor.uid, name: editor.name });
+    try { await keepTag('practice'); } catch (error) { warn(`Chưa lưu được tag bộ Ôn luyện: ${error?.message || error}`); }
     const mine = cards.filter(card => (card.type === 'mcq' ? card.choices[card.correct] : card.back).trim().endsWith('..')).length;
     addNotice(`Đã nạp ${cards.length} câu vào bộ "${practiceDeck.title}" (nháp, xem ở Phòng học)${mine ? `, ${mine} câu em tự chọn đáp án (dấu "..")` : ''}.`);
   };
@@ -546,6 +569,15 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const count = state.deckCards?.length || 0;
     if (step) step.textContent = `${label('cards')}${count ? ` (${count})` : ''}`;
   };
+  // Tag đang lưu của hai bộ: có thì hiện sẵn; không đọc được thì giữ gợi ý và không tự ghi.
+  const loadTags = async () => {
+    try {
+      const tags = await loadDeckTags();
+      const saved = { main: deckTag(tags, deck.deckId)?.key || '', practice: deckTag(tags, practiceDeck.deckId)?.key || '' };
+      for (const which of ['main', 'practice']) if (saved[which]) state.tags[which] = saved[which];
+      state.savedTags = saved;
+    } catch (error) { console.warn('Đọc tag bộ thẻ', error); }
+  };
   const loadDeckCards = async () => {
     try { state.deckCards = ((await loadDeckForEdit(deck.deckId))?.cards || []).map(card => card.id); } catch { /* giữ số cũ */ }
   };
@@ -575,6 +607,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
         await saveDeck(deck.deckId, meta, [...(current?.cards || []), ...picked.map(entry => entry.card)], current?.status || 'draft', { uid: editor.uid, name: editor.name });
         state.deckCards = [...(current?.cards || []).map(card => card.id), ...picked.map(entry => entry.card.id)];
         showCount();
+        keepTag('main').catch(error => console.warn('Tag bộ thẻ', error));
       } catch (error) {
         // Không lưu được: trả các thẻ về lại danh sách để anh bấm lần nữa.
         for (const { passage, item } of picked) { if (!state.qa.passages.includes(passage)) state.qa.passages.push(passage); passage.items.push(item); }
@@ -617,6 +650,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
         await saveDeck(deck.deckId, meta, [...(current?.cards || []), card], current?.status || 'draft', { uid: editor.uid, name: editor.name });
         state.deckCards = [...(current?.cards || []).map(item => item.id), card.id];
         showCount();
+        keepTag('main').catch(error => console.warn('Tag bộ thẻ', error));
       } catch (error) {
         // Không lưu được: đưa câu về lại danh sách để anh bấm Lưu lần nữa.
         if (!state.qa.passages.includes(passage)) state.qa.passages.push(passage);
@@ -669,6 +703,13 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (target.matches('[data-lesson-mode-toggle]')) { state.modeOpen = !state.modeOpen; state.modeTarget = target.dataset.lessonModeToggle; draw(); return; }
     if (target.matches('[data-lesson-mode]')) { writeModel(state.modeTarget, target.dataset.lessonMode); state.modeOpen = false; draw(); return; }
     if (target.matches('[data-lesson-close]')) { close(); return; }
+    if (target.matches('[data-lesson-tag]')) {
+      const which = target.dataset.lessonTag;
+      state.tags[which] = target.dataset.tagKey;
+      draw();
+      keepTag(which).catch(error => { state.error = `Chưa lưu được tag: ${error?.message || error}`; draw(); });
+      return;
+    }
     if (target.matches('[data-lesson-step]')) {
       if (state.editing) finishEdit();
       state.stage = Number(target.dataset.lessonStep); state.error = ''; state.modeOpen = false; draw();
@@ -832,6 +873,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     rememberDeckFile(deck.deckId, flashcardFile(folder)); // khung sửa bộ thẻ vẫn đồng bộ với file "4. Flashcard" cũ
     await sync();
     await loadDeckCards();
+    await loadTags();
     // Docs đã tạo trước 0.6.62 mang tên cũ: đổi sang tên có đủ đường đi (Học kì - Học phần - Tài liệu - Bài) một lần, chạy ngầm.
     const title = lessonDocTitle(session, lessonName);
     if (state.docs.title !== title && STAGES.some(stage => state.docs[stage.id])) {

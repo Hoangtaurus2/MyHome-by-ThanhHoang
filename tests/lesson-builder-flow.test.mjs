@@ -61,4 +61,10 @@ assert.match(dialog, /data-ring-stage[\s\S]*\$\{slide\}<\/span>/); // icon Slide
 assert.match(dialog, /class="primary-btn" data-lesson-all\$\{busy\}[^>]*>Soạn bài</);
 const normalize = dialog.slice(dialog.indexOf('const runNormalize'), dialog.indexOf('const runOutline'));
 assert.doesNotMatch(normalize, /outlinePrompt|runOutline/);
+// Tag khi nạp (0.6.76): hàng chọn tag ở bước Chuẩn hoá (bộ Ôn luyện) và Bộ câu hỏi (bộ của bài); gợi ý Lượng giá / Củng cố, bộ đã có tag thì hiện sẵn.
+assert.match(dialog, /tags: \{ main: 'cung-co', practice: 'luong-gia' \}/);
+assert.match(dialog, /if \(id === 'normalize'\) return `\$\{tagRow\('practice'\)\}/);
+assert.match(dialog, /const work = tagRow\('main'\) \+ add/);
+assert.match(dialog.slice(dialog.indexOf('const savePractice'), dialog.indexOf('const runNormalize')), /keepTag\('practice'\)/);
+assert.match(dialog, /if \(saved\[which\]\) state\.tags\[which\] = saved\[which\]/);
 console.log('lesson-builder-flow: ok');

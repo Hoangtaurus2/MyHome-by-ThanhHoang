@@ -10,7 +10,8 @@ export const CHANGELOG = [
     changes: {
       added: [
         'Phòng học – tag cho bộ thẻ: Lượng giá, Củng cố, Trọng tâm, Thử sức, Tham khảo (mỗi tag một màu, rê chuột xem chú thích). Tag hiện thành ô nhỏ bên phải tên bài ở cây Bộ thẻ và cạnh nút "← Bộ thẻ" khi học.',
-        'Phòng học – Admin, Mod gán tag ở menu bánh răng của dòng bài (Mod chỉ đổi được tag). Bộ cũ để trống tag.'
+        'Phòng học – Admin, Mod gán tag ở menu bánh răng của dòng bài (Mod chỉ đổi được tag). Bộ cũ để trống tag.',
+        'Soạn bài – hàng chọn tag cho bộ thẻ sẽ nạp: bước Chuẩn hoá cho bộ "<tên bài>. Ôn luyện" (gợi ý Lượng giá), bước Bộ câu hỏi cho bộ thẻ của bài (gợi ý Củng cố). Bộ đã có tag thì hiện sẵn tag đó; nạp xong hoặc bấm đổi là lưu tag.'
       ],
       improved: [
         'Phòng học – bài có nhiều bộ thẻ (bộ chính + bộ Ôn luyện) gộp thành một dòng: bấm tên bài học tất cả, bấm ô tag chỉ học bộ có tag đó; số Mới/Đang học/Đến hạn là tổng các bộ.'

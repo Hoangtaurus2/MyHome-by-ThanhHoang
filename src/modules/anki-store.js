@@ -479,6 +479,11 @@ export function subscribeDeckFlags(onChange, onError) {
 export async function saveDeckFlags(nodes, uid = '') {
   await setDoc(flagsRef(), { nodes, updatedAt: serverTimestamp(), updatedBy: uid }, { mergeFields: ['nodes', 'updatedAt', 'updatedBy'] });
 }
+// Đọc tag mọi bộ thẻ một lần (Soạn bài: hiện sẵn tag của bộ sắp nạp).
+export async function loadDeckTags() {
+  const snapshot = sharedSnapshot(flagsRef()) || await getDoc(flagsRef());
+  return { ...(snapshot.data()?.tags || {}) };
+}
 // Tag một bộ thẻ (key rỗng = bỏ tag).
 export async function saveDeckTag(deckId, key, uid = '') {
   await setDoc(flagsRef(), { tags: { [deckId]: key || deleteField() }, updatedAt: serverTimestamp(), updatedBy: uid }, { merge: true });
