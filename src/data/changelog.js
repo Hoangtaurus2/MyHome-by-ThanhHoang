@@ -3,6 +3,28 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.75',
+    date: '2026-12-16',
+    title: 'Soạn bài: Chuẩn hoá bám bài giảng, Tổng quan, bộ Ôn luyện',
+    status: 'local',
+    changes: {
+      added: [
+        'Soạn bài – bước 3 đổi tên thành Tổng quan: file Obsidian và Google Docs có phần Tổng quan ở trên (nội dung chính của bài → nội dung chính từng đề mục → câu hỏi gợi nhớ dạng thẻ lật) và Dàn ý ngắn gọn ở dưới.',
+        'Soạn bài – câu trắc nghiệm, Đúng/Sai, câu ôn tập của giảng viên được gom vào mục Ôn luyện cuối file Chuẩn hoá và nạp luôn thành bộ thẻ riêng "<tên bài>. Ôn luyện" (nháp, xem ở Phòng học). Câu giảng viên không cho đáp án thì em tự chọn và đánh dấu ".." ở cuối đáp án.',
+        'Thẻ trắc nghiệm Đúng/Sai chỉ có 2 lựa chọn.',
+        'Soạn bài – bấm Soạn bài khi chưa có nội dung thì mở luôn hộp Nhập file md.'
+      ],
+      improved: [
+        'Soạn bài – Chuẩn hoá giữ đúng khung I, II, III… và đủ số ý của bài giảng, chỉ làm gọn, sửa sai, bổ sung chỗ thiếu.',
+        'Soạn bài – mỗi bước một skill riêng trong kho Obsidian (_Skill/chuan-hoa, _Skill/tong-quan), mỗi bước chỉ gửi đúng đầu vào của nó nên nhanh và đỡ tốn hơn.',
+        'Soạn bài – công thức ($…$) hiện đúng trên Google Docs (mũi tên, độ, số mũ…).'
+      ],
+      removed: [
+        'Soạn bài – bỏ theo dõi số slide, bỏ lọc chú thích tiếng Anh ở bước Nội dung (md anh đã đọc, sửa được giữ nguyên), bỏ khung Cần lưu tâm.'
+      ]
+    }
+  },
+  {
     version: '0.6.74',
     date: '2026-12-15',
     title: 'Điểm rèn luyện nhập từ phiếu của trường',

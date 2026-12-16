@@ -20,7 +20,7 @@ assert.equal(stageModel('cards', 'claude-haiku-5-5'), 'claude-haiku-5-5');
 assert.equal(stageDocKey('K/Bài', 'normalize'), lessonDocKey('K/Bài'));
 assert.notEqual(stageDocKey('K/Bài', 'cards'), stageDocKey('K/Bài', 'outline'));
 assert.match(stageDocKey('K/Bài', 'cards'), /^l[0-9a-f]{16}$/);
-assert.equal(stageDocName('B4 – LT4: Tự chủ', 'outline'), 'B4 – LT4: Tự chủ - 3. Dàn ý');
+assert.equal(stageDocName('B4 – LT4: Tự chủ', 'outline'), 'B4 – LT4: Tự chủ - 3. Tổng quan');
 const html = docHtml('<!-- myhome-flashcard: 1/2 -->\n- **[[K/Bài/2. Chuẩn hoá#I. A|Tổng quan]]**');
 assert.match(html, /<b>Tổng quan<\/b>/);
 assert.doesNotMatch(html, /\[\[|myhome-flashcard/);

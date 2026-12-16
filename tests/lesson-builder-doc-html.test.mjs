@@ -29,3 +29,18 @@ assert.doesNotMatch(html, /\|---/);
 // Số dòng trống trước "## I." trong md (ở đây 3) giữ nguyên trong Docs.
 assert.match(html, /<p style="margin:0">Tiến sĩ Giảng Viên Ly<\/p>\n(<p style="margin:0">&nbsp;<\/p>\n){3}<h2/);
 console.log('lesson-builder-doc-html: ok');
+
+// 0.6.75: Google Docs không hiểu LaTeX: công thức $…$ thành chữ thường, số mũ/chỉ số nhỏ (app và Obsidian vẫn vẽ $…$).
+{
+  const { texHtml } = await import('../src/modules/lesson-builder.js');
+  assert.equal(texHtml('36^{\\circ}'), '36°');
+  assert.equal(texHtml('\\rightarrow'), '→');
+  assert.equal(texHtml('3 \\times 10^{16}'), '3 × 10<sup>16</sup>');
+  assert.equal(texHtml('H_2O'), 'H<sub>2</sub>O');
+  assert.equal(texHtml('\\frac{a+b}{2}'), '(a+b)/2');
+  assert.equal(texHtml('\\text{nhiệt độ} \\ge 37'), 'nhiệt độ ≥ 37');
+  const doc = docHtml('- Nhiệt độ da $36^{\\circ}$C, can thiệp $\\rightarrow$ kết quả, giá $5 nghìn và $3');
+  assert.match(doc, /Nhiệt độ da 36°C, can thiệp → kết quả/);
+  assert.doesNotMatch(doc, /\\\\circ|\\\\rightarrow/);
+}
+console.log('lesson-builder-doc-html (LaTeX): ok');

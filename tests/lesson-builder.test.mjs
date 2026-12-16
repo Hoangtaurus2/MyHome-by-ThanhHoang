@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { stampTime, NORMALIZE_SKILL, NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractMarkdown, lessonFolder, oldLessonFolder, midLessonFolder, plainLinks, lessonDocTitle, stageDocName, noticeItems, normalizePrompt, parseCards, stageFile } from '../src/modules/lesson-builder.js';
+import { validateCard } from '../src/modules/anki-cards.js';
+import { stampTime, NORMALIZE_SKILL, NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractMarkdown, lessonFolder, oldLessonFolder, midLessonFolder, plainLinks, lessonDocTitle, stageDocName, normalizePrompt, practiceCards, practiceTitle, practiceSlug, splitPractice, tidyOutline, parseCards, stageFile } from '../src/modules/lesson-builder.js';
 
 // Bốn bước theo đúng thứ tự anh chốt (2026-11-25): Nội dung → Chuẩn hoá → Dàn ý → Flashcard.
 assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'outline', 'cards']);
@@ -19,9 +20,9 @@ assert.equal(stageFile(named, 'normalize'), `${named}/2. Chuẩn hoá.md`);
 assert.equal(midLessonFolder(session, 'B1 – LT1 (5 tiết): Cảm giác'), named.replace('.soan-bai/', ''));
 assert.equal(plainLinks('- [[a/b/2. Chuẩn hoá#I. Mục|Mục lớn]] và [[x/y#z]]'), '- Mục lớn và z');
 assert.equal(oldLessonFolder(session, 0, 'B1 – LT1 (5 tiết): Cảm giác'), folder.replace(/Soạn bài$/, 'B1 – LT1 (5 tiết) Cảm giác'));
-assert.equal(stageDocName(lessonDocTitle(session, 'B1 – LT1 (5 tiết): Cảm giác'), 'outline'), 'Học kì IV - Giải phẫu chức năng - ThS. Giảng Viên Nhật - B1 – LT1 (5 tiết) Cảm giác - 3. Dàn ý');
+assert.equal(stageDocName(lessonDocTitle(session, 'B1 – LT1 (5 tiết): Cảm giác'), 'outline'), 'Học kì IV - Giải phẫu chức năng - ThS. Giảng Viên Nhật - B1 – LT1 (5 tiết) Cảm giác - 3. Tổng quan');
 assert.deepEqual(STAGES.map(stage => stageFile(folder, stage.id).split('/').pop()), ['1. Nội dung.md', '2. Chuẩn hoá.md', '3. Dàn ý.md', '4. Bộ câu hỏi.md']);
-assert.deepEqual(STAGES.map(stage => stage.label), ['Nội dung', 'Chuẩn hoá', 'Dàn ý', 'Bộ câu hỏi']);
+assert.deepEqual(STAGES.map(stage => stage.label), ['Nội dung', 'Chuẩn hoá', 'Tổng quan', 'Bộ câu hỏi']);
 
 // Thẻ chặng 3 lưu ra md rồi đọc lại được.
 const back = cardsFromMarkdown(cardsToMarkdown([{ front: 'Cơ thẳng bụng, NU-BT-TK-CN?', back: '- NU: Xương mu\n- BT: Sụn sườn 5-7' }, { front: 'Thành bụng gồm những cơ nào?', back: '- Thẳng bụng' }]));
@@ -42,16 +43,10 @@ assert.equal(periodCount('', ''), 0);
 const extract = extractMarkdown('# Slide gốc\n', heading);
 assert.equal(extract, 'Giải phẫu chức năng\nThS. Giảng Viên Nhật\nB3 – TH1 (5 tiết): Bụng\n\n# Slide gốc\n');
 assert.doesNotMatch(extract, /RH3002/);
-const normalize = normalizePrompt('---\nname: chuan-hoa-md\n---\n# Skill\nLuật A', '# Bài', ['Cơ delta: NU-BT-TK-CN']);
-assert.match(normalize, /<skill name="chuan-hoa-md">\n# Skill\nLuật A\n<\/skill>[\s\S]*- Cơ delta: NU-BT-TK-CN[\s\S]*# Bài$/);
-assert.doesNotMatch(normalize, /name: chuan-hoa-md/);
-assert.doesNotMatch(normalizePrompt('Luật', '# Bài'), /Anh đã chọn bổ sung/);
+const normalize = normalizePrompt('---\nname: chuan-hoa\n---\n# Skill\nLuật A', '# Bài');
+assert.match(normalize, /<skill name="chuan-hoa">\n# Skill\nLuật A\n<\/skill>[\s\S]*# Bài$/);
+assert.doesNotMatch(normalize, /name: chuan-hoa/);
 assert.match(cardsPrompt('# Bài'), /cơ bản rồi tăng dần[\s\S]*NU-BT-TK-CN[\s\S]*## Mặt trước thẻ thứ nhất/);
-
-// Mục "Cần lưu tâm" → danh sách để tick; mục sau đó không bị lẫn vào.
-const md = `# Bài\n\n## Tra chéo\n- [ ] không phải\n\n## ${NOTICE_HEADING}\n- [ ] Cơ delta: chưa có NU-BT-TK-CN\n- [x] Thần kinh nách\n- ghi chú thường\n\n## Khác\n- [ ] bỏ qua`;
-assert.deepEqual(noticeItems(md), ['Cơ delta: chưa có NU-BT-TK-CN', 'Thần kinh nách']);
-assert.deepEqual(noticeItems('# Không có mục'), []);
 
 // Kết quả của Claude → thẻ lật hợp lệ, bỏ thẻ thiếu mặt.
 const cards = parseCards('Đây là thẻ:\n```json\n[{"front":"Cơ thẳng bụng, NU-BT-TK-CN?","back":"- NU: Xương mu"},{"front":"","back":"x"}]\n```');
@@ -106,26 +101,40 @@ assert.equal(stripFence('# Bài\n```js\nx\n```'), '# Bài\n```js\nx\n```');
 const rust = readFileSync(new URL('../src-tauri/src/lesson.rs', import.meta.url), 'utf8');
 assert.match(rust, /"--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--system-prompt"/);
 
-assert.equal(NORMALIZE_SKILL, '_Skill/chuan-hoa-md/SKILL.md');
+assert.equal(NORMALIZE_SKILL, '_Skill/chuan-hoa/SKILL.md');
 assert.equal(stampTime('# Bài\n- Học phần: A\n- Giảng viên: B\n\n## I', new Date(2026, 10, 6, 15, 7)), '# Bài\n- Học phần: A\n- Giảng viên: B\n- Thời gian soạn: 15:07 06.11.2026\n\n## I');
 assert.equal(stampTime('# Bài\n- Thời gian soạn: cũ\nx', new Date(2026, 0, 2, 3, 4)), '# Bài\n- Thời gian soạn: 03:04 02.01.2026\nx');
 
-// DataLab có lúc vẫn chèn đoạn tiếng Anh mô tả hình: chặng 1 bỏ đi, giữ nội dung slide (kể cả chú thích sách in trên slide).
+// 0.6.75: md từ Gemini anh đã đọc, sửa: chặng 1 giữ nguyên chú thích/thuật ngữ tiếng Anh, không đổi dấu trang thành [Slide N].
 {
-  const raw = ['- Chứa các sợi thần kinh của não và tủy sống.',
-    'This diagram illustrates the human brain and spinal cord from a posterior view. The brain is shown in a sagittal section.',
-    '**Brain Lobes and Structures:**',
-    '<!-- Image: a neuron with dendrites -->',
-    'A circular diagram showing the central nervous system in the center. Arrows indicate the path of each nerve:',
-    '- I. Olfactory (smell)\n- II. Optics (vision)',
-    'A detailed diagram of a neuron with labels pointing to its key parts:',
-    '- Hầu hết soma nằm ở TKTƯ.',
-    '**◀ FIGURE 21-35 An electric synapse.** (a) The plasma membranes are linked by gap junctions.',
-    'Anesthetic solution injected into spinal fluid'].join('\n\n');
-  const clean = extractMarkdown(raw, { course: 'Khoa học thần kinh' });
-  assert.ok(!/diagram|Brain Lobes|Olfactory|<!--/.test(clean));
-  for (const kept of ['Chứa các sợi thần kinh', 'Hầu hết soma', 'FIGURE 21-35', 'Anesthetic solution']) assert.ok(clean.includes(kept), kept);
+  const raw = '- Lượng giá (Assessment)\n\nThis diagram illustrates the care cycle.\n\n{0}------------------------------------------------';
+  assert.equal(extractMarkdown(raw, { course: 'Lượng giá chức năng' }), `Lượng giá chức năng\n\n${raw}\n`);
 }
+
+// Mục Ôn luyện cuối bài chuẩn hoá → bộ thẻ "<tên bài>. Ôn luyện"; ".." = đáp án em tự chọn.
+{
+  const md = `# Bài\n- Học phần: A\n\n## I. Lượng giá\n- a\n\n\n\n\n## Ôn luyện\n### Trắc nghiệm\nCâu 1. Bước đầu tiên của vòng tròn chăm sóc?\n- A. Lượng giá\n- B. Quản lý\n- C. Chức năng\n- D. Giáo dục\n- Đáp án: A\n\n**Câu 2.** Thang đo có điểm 0 tuyệt đối?\n- A. Danh định\n- B. Thứ bậc\n- C. Khoảng\n- D. Tỷ lệ\n- **Đáp án:** D..\n\n### Đúng sai\nCâu 3. Lượng giá chỉ là đo lường.\n- A. Đúng\n- B. Sai\n- Đáp án: B\n\n### Câu hỏi ôn tập\nCâu 4. Ba đặc tính của thang đo?\n- Đáp án:\n    - Độ tin cậy\n    - Độ giá trị\n    - Độ nhạy..\n\nCâu 5. Câu thiếu đáp án`;
+  const { body, practice } = splitPractice(md);
+  assert.doesNotMatch(body, /Ôn luyện|Câu 1/);
+  assert.match(body, /## I\. Lượng giá\n- a$/);
+  assert.match(practice, /^### Trắc nghiệm/);
+  const cards = practiceCards(md);
+  assert.equal(cards.length, 4);
+  assert.deepEqual([cards[0].type, cards[0].correct, cards[0].choices.slice(0, 4)], ['mcq', 0, ['Lượng giá', 'Quản lý', 'Chức năng', 'Giáo dục']]);
+  assert.equal(cards[1].choices[3], 'Tỷ lệ..');
+  assert.equal(cards[1].question, 'Thang đo có điểm 0 tuyệt đối?');
+  assert.deepEqual([cards[2].choices.filter(Boolean), cards[2].correct, cards[2].keepOrder], [['Đúng', 'Sai'], 1, true]);
+  assert.equal(validateCard(cards[2]), '');
+  assert.deepEqual([cards[3].type, cards[3].front, cards[3].back], ['flip', 'Ba đặc tính của thang đo?', '- Độ tin cậy\n- Độ giá trị\n- Độ nhạy..']);
+  assert.equal(cards[0].id, practiceCards(md)[0].id); // mã thẻ cố định theo câu hỏi
+  assert.deepEqual(practiceCards('# Bài\n## I. A'), []);
+  assert.equal(splitPractice('# B\n## XII. Ôn luyện\nCâu 1. x\n- Đáp án: y').practice, 'Câu 1. x\n- Đáp án: y');
+  assert.equal(practiceTitle('1. Nguyên tắc của vận động trị liệu\nDòng 2'), '1. Nguyên tắc của vận động trị liệu. Ôn luyện');
+  assert.equal(practiceSlug('20261115-0800-b2'), '20261115-0800-b2-on-luyen');
+}
+
+// File Tổng quan: phần Tổng quan giữ nguyên, chỉ phần Dàn ý được gọn (bỏ A/B/C, tối đa 2 tầng).
+assert.equal(tidyOutline('# Bài – Tổng quan\n### I. Mục\n- a\n        - b\n\n# Dàn ý\n## I. Mục\n### A. Định nghĩa\n- x\n        - y'), '# Bài – Tổng quan\n### I. Mục\n- a\n        - b\n\n# Dàn ý\n## I. Mục\n### Định nghĩa\n- x\n    - y');
 
 // Phân trang DataLab "{N}-----" (đếm từ 0) thành "[Slide N]" để chặng 2 ghi nguồn slide.
 {

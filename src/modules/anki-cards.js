@@ -26,6 +26,8 @@ export const MCQ_CHOICES = 5;
 export const MIN_MCQ_CHOICES = 4;
 // Các lựa chọn có chữ (bỏ ô E trống của đề 4 lựa chọn).
 export const filledChoices = card => (card.choices || []).map((_, index) => index).filter(index => card.choices[index]);
+// Câu Đúng/Sai: đúng 2 lựa chọn "Đúng", "Sai" (có thể kèm ".." khi Claude chọn đáp án), các ô sau trống.
+export const isTrueFalseCard = card => /^đúng\.*$/iu.test(String(card?.choices?.[0] || '').trim()) && /^sai\.*$/iu.test(String(card?.choices?.[1] || '').trim()) && !(card?.choices || []).slice(2).some(Boolean);
 export const CHOICE_LETTERS = ['A', 'B', 'C', 'D', 'E'];
 export const MAX_TEXT = 2000;
 const MAX_MASKS = 40;
@@ -93,8 +95,9 @@ export function validateCard(card) {
   const value = normalizeCard(card);
   if (value.type === 'mcq') {
     if (!value.question && !value.image) return 'Nhập câu hỏi.';
-    // A–D bắt buộc, E để trống được (đề 4 lựa chọn).
-    const missing = value.choices.slice(0, MIN_MCQ_CHOICES).findIndex(choice => !choice);
+    // A–D bắt buộc, E để trống được (đề 4 lựa chọn). Câu Đúng/Sai (0.6.75) chỉ có A. Đúng, B. Sai.
+    const trueFalse = isTrueFalseCard(value);
+    const missing = trueFalse ? -1 : value.choices.slice(0, MIN_MCQ_CHOICES).findIndex(choice => !choice);
     if (missing >= 0) return `Nhập đủ lựa chọn A–D (còn thiếu ${CHOICE_LETTERS[missing]}).`;
     if (!value.choices[value.correct]) return 'Đáp án đúng đang là lựa chọn trống.';
     const filled = value.choices.filter(Boolean);

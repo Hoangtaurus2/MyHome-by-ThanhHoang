@@ -13,18 +13,19 @@ import { safeName, semesterFolder, sessionNotePath } from './obsidian-vault.js';
 export const STAGES = [
   { id: 'extract', label: 'Nội dung', file: '1. Nội dung.md', old: '1. File → md.md' },
   { id: 'normalize', label: 'Chuẩn hoá', file: '2. Chuẩn hoá.md', old: '2. Chuẩn hoá md.md' },
-  { id: 'outline', label: 'Dàn ý', file: '3. Dàn ý.md', old: '4. Dàn ý & tổng kết.md' },
+  // 0.6.75: bước 3 đổi tên Dàn ý → Tổng quan (file Obsidian mang tên bài vẫn giữ nguyên chỗ, nay có phần Tổng quan trên, Dàn ý dưới).
+  { id: 'outline', label: 'Tổng quan', file: '3. Dàn ý.md', old: '4. Dàn ý & tổng kết.md' },
   { id: 'cards', label: 'Bộ câu hỏi', file: '4. Bộ câu hỏi.md', old: '' }
 ];
 export const FLASHCARD_FILE = '4. Flashcard.md';
 const FLASHCARD_OLD = '3. Md → Anki.md';
-// Nút Soạn bài chỉ chạy tới Dàn ý; Bộ câu hỏi anh tự làm từng đoạn.
+// Nút Soạn bài chỉ chạy tới Tổng quan; Bộ câu hỏi anh tự làm từng đoạn.
 export const AUTO_STAGES = STAGES.filter(stage => stage.id !== 'cards');
 export const stageIndex = id => STAGES.findIndex(stage => stage.id === id);
 // Model Claude cho bước 2, 3, 4 (bước 1 anh tự Nhập/Dán md). App chỉ nhận đúng các id này.
 export const MODELS = [
   { id: 'claude-opus-5-5', label: 'Opus 5.5', power: 'Mạnh nhất', speed: 'Chậm nhất, tốn hạn mức nhất', hint: 'Chuẩn hoá: bài khó, nhiều thuật ngữ, cần sắp xếp lại kỹ.' },
-  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', power: 'Mạnh', speed: 'Nhanh vừa, tốn vừa', hint: 'Dàn ý và Flashcard.' },
+  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', power: 'Mạnh', speed: 'Nhanh vừa, tốn vừa', hint: 'Tổng quan và Bộ câu hỏi.' },
   { id: 'claude-haiku-5-5', label: 'Haiku 5.5', power: 'Nhẹ', speed: 'Nhanh nhất, rẻ nhất', hint: 'Bài ngắn, việc đơn giản. Soạn thẻ dễ sót ý.' }
 ];
 export const DEFAULT_MODEL = 'claude-sonnet-5-5';
@@ -50,8 +51,61 @@ export const docMarkdown = markdown => String(markdown || '').replace(/\s*<span[
 // app tự đổi bản chuẩn hoá sang HTML rồi mới gửi lên Drive để Docs hiển thị giống trong Obsidian.
 const htmlText = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const SLIDE_STYLE = 'font-size:8pt;font-style:italic;font-weight:normal;color:#9a9a9a';
+// Google Docs không hiểu LaTeX: đổi công thức $…$ sang chữ thường + chỉ số trên/dưới (app và Obsidian vẫn tự vẽ $…$ nên file md giữ nguyên).
+const TEX_SYMBOLS = { rightarrow: '→', to: '→', leftarrow: '←', leftrightarrow: '↔', Rightarrow: '⇒', Leftarrow: '⇐', Leftrightarrow: '⇔', uparrow: '↑', downarrow: '↓', longrightarrow: '⟶',
+  times: '×', cdot: '·', div: '÷', pm: '±', mp: '∓', le: '≤', leq: '≤', ge: '≥', geq: '≥', neq: '≠', ne: '≠', approx: '≈', sim: '~', equiv: '≡', infty: '∞', circ: '°', degree: '°',
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', Delta: 'Δ', epsilon: 'ε', theta: 'θ', lambda: 'λ', mu: 'μ', pi: 'π', rho: 'ρ', sigma: 'σ', Sigma: 'Σ', tau: 'τ', phi: 'φ', omega: 'ω', Omega: 'Ω',
+  sum: '∑', sqrt: '√', partial: '∂', ldots: '…', cdots: '⋯', dots: '…', percent: '%', '%': '%', ',': ' ', ';': ' ', ' ': ' ', quad: ' ', qquad: '  ', '{': '{', '}': '}', '_': '_', '#': '#', '&': '&' };
+function texGroup(source, at) {
+  // Lấy một nhóm {…} (hoặc một kí tự) bắt đầu ở vị trí at; trả [nội dung, vị trí sau nhóm].
+  if (source[at] !== '{') return source[at] === '\\' ? (() => { const m = source.slice(at).match(/^\\([A-Za-z]+|.)/); return [m[0], at + m[0].length]; })() : [source[at] || '', at + 1];
+  let depth = 0;
+  for (let index = at; index < source.length; index += 1) {
+    if (source[index] === '{') depth += 1;
+    else if (source[index] === '}' && --depth === 0) return [source.slice(at + 1, index), index + 1];
+  }
+  return [source.slice(at + 1), source.length];
+}
+export function texHtml(source) {
+  const tex = String(source || '');
+  let out = '';
+  for (let at = 0; at < tex.length;) {
+    const char = tex[at];
+    if (char === '^' || char === '_') {
+      const [inner, next] = texGroup(tex, at + 1);
+      const body = texHtml(inner);
+      out += char === '^' && (body === '°' || inner.trim() === '\\circ') ? '°' : `<${char === '^' ? 'sup' : 'sub'}>${body}</${char === '^' ? 'sup' : 'sub'}>`;
+      at = next; continue;
+    }
+    if (char === '{' || char === '}') { at += 1; continue; }
+    if (char === '\\') {
+      const name = tex.slice(at + 1).match(/^([A-Za-z]+|.)/)?.[1] || '';
+      at += 1 + name.length;
+      if (name === 'frac' || name === 'dfrac' || name === 'tfrac') {
+        const [top, mid] = texGroup(tex, at); const [bottom, end] = texGroup(tex, mid);
+        const wrap = value => (/^[\w.,°]+$/u.test(value) ? value : `(${value})`);
+        out += `${wrap(texHtml(top))}/${wrap(texHtml(bottom))}`; at = end; continue;
+      }
+      if (['text', 'mathrm', 'textrm', 'mathbf', 'textbf', 'mathit', 'operatorname', 'mbox'].includes(name)) {
+        const [inner, next] = texGroup(tex, at);
+        const body = /^(text|mbox|textrm)$/.test(name) ? htmlText(inner) : texHtml(inner);
+        out += name.includes('bf') ? `<b>${body}</b>` : body; at = next; continue;
+      }
+      if (name === 'sqrt') { const [inner, next] = texGroup(tex, at); out += `√${/^\w+$/u.test(inner) ? texHtml(inner) : `(${texHtml(inner)})`}`; at = next; continue; }
+      if (name === 'left' || name === 'right') continue;
+      out += htmlText(TEX_SYMBOLS[name] ?? name);
+      continue;
+    }
+    out += htmlText(char === '~' ? ' ' : char);
+    at += 1;
+  }
+  return out.replace(/\s{2,}/g, ' ');
+}
+const MATH = /\$\$([\s\S]+?)\$\$|\$(?!\s)([^$\n]+?)(?<!\s)\$/g;
 function docInline(text) {
   const notes = [];
+  const maths = [];
+  text = String(text).replace(MATH, (_, block, inline) => { maths.push(texHtml((block ?? inline).trim())); return `\u0001${maths.length - 1}\u0001`; });
   // Đoạn <span>(Slide …)</span> của Obsidian → chữ nhỏ, nghiêng, xám.
   const raw = String(text).replace(/\s*<span[^>]*>([\s\S]*?)<\/span>/g, (_, inner) => { notes.push(inner.replace(/<[^>]+>/g, '')); return `\u0000${notes.length - 1}\u0000`; });
   return htmlText(raw)
@@ -60,7 +114,8 @@ function docInline(text) {
     .replace(/~~(.+?)~~/g, '<s>$1</s>')
     .replace(/==(.+?)==/g, '<span style="background:#fff3a3">$1</span>')
     .replace(/(^|[^*\w])\*(?!\s)(.+?)\*(?!\w)/g, '$1<i>$2</i>')
-    .replace(/\u0000(\d+)\u0000/g, (_, index) => `&nbsp;&nbsp;&nbsp;<span style="${SLIDE_STYLE}">${htmlText(notes[Number(index)])}</span>`);
+    .replace(/\u0000(\d+)\u0000/g, (_, index) => `&nbsp;&nbsp;&nbsp;<span style="${SLIDE_STYLE}">${htmlText(notes[Number(index)])}</span>`)
+    .replace(/\u0001(\d+)\u0001/g, (_, index) => maths[Number(index)]);
 }
 // Liền mạch như trong md: đoạn và danh sách không có khoảng cách; chỉ tiêu đề có khoảng trống phía trên.
 const HEADING_GAP = { 1: 0, 2: 4, 3: 10, 4: 6 };
@@ -212,9 +267,9 @@ export function lessonHeading({ courseName, lecturerName, number, tag, tagNumber
 const headingLines = heading => [heading.course, heading.lecturer, heading.lesson].filter(Boolean);
 
 // Chặng 1: lấy nguyên văn bản md anh Nhập/Dán, chỉ chèn các dòng tiêu đề lên đầu (không qua Claude, không tốn token).
-// Bản md kiểu DataLab/Marker có dòng "{0}-----…" trước mỗi trang (đếm từ 0): đổi thành "[Slide N]" để chặng 2 ghi nguồn slide cạnh tiêu đề.
+// 0.6.75 (anh chốt): md do anh chuyển bằng Gemini và đã đọc, sửa: giữ nguyên hết, kể cả chú thích/thuật ngữ tiếng Anh; không còn theo dõi số slide.
 export const markSlides = text => String(text || '').replace(/^\{(\d+)\}-{10,}[ \t]*$/gm, (_, page) => `[Slide ${Number(page) + 1}]`);
-export const extractMarkdown = (source, heading) => `${headingLines(heading).join('\n')}\n\n${markSlides(stripImageCaptions(source))}\n`;
+export const extractMarkdown = (source, heading) => `${headingLines(heading).join('\n')}\n\n${String(source || '').trim()}\n`;
 
 // DataLab đôi khi vẫn chèn đoạn tiếng Anh mô tả hình dù đã gửi disable_image_captions (gặp ở B1 Neuron, 2026-11-07).
 // Bỏ: chú thích được DataLab bọc <!-- -->, đoạn mở đầu kiểu "This diagram illustrates…", và các đoạn mô tả tiếng Anh nối tiếp ngay sau nó.
@@ -239,8 +294,9 @@ export function stripImageCaptions(source) {
   return out.join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-// Chặng 2 chạy skill "chuẩn hoá md": file SKILL.md nằm trong kho Obsidian (anh đọc, sửa trực tiếp), app gửi nguyên skill kèm bản md.
-export const NORMALIZE_SKILL = '_Skill/chuan-hoa-md/SKILL.md';
+// Mỗi bước một skill riêng trong kho Obsidian (anh đọc, sửa trực tiếp): bước nào chỉ gửi skill của bước đó + đúng đầu vào của nó (0.6.75).
+export const NORMALIZE_SKILL = '_Skill/chuan-hoa/SKILL.md';
+export const OVERVIEW_SKILL = '_Skill/tong-quan/SKILL.md';
 export const skillBody = text => String(text || '').replace(/^---\n[\s\S]*?\n---\n/, '').trim();
 // Ghi thời gian soạn ngay dưới dòng Giảng viên (app ghi, không nhờ Claude) để biết file làm lúc nào.
 export function stampTime(markdown, date = new Date()) {
@@ -252,14 +308,90 @@ export function stampTime(markdown, date = new Date()) {
   lines.splice(head + 1, 0, line);
   return lines.join('\n');
 }
-export function normalizePrompt(skill, source, extras = []) {
-  const add = extras.length ? `\n\nAnh đã chọn bổ sung các mục sau vào bài đã chuẩn hoá bên dưới (mỗi ý một dòng "- (Bổ sung: …)" ngay dưới ý liên quan), giữ nguyên phần còn lại:\n${extras.map(item => `- ${item}`).join('\n')}` : '';
-  return `Làm theo đúng skill dưới đây. Lần này chỉ viết file "2. Chuẩn hoá" (bài đã chuẩn hoá). Không viết file dàn ý.\n\n<skill name="chuan-hoa-md">\n${skillBody(skill)}\n</skill>${add}\n\nBản md cần chuẩn hoá:\n\n---\n${source}`;
+export function normalizePrompt(skill, source) {
+  return `Làm theo đúng skill dưới đây để viết file "2. Chuẩn hoá" từ bản md của bài giảng.
+
+<skill name="chuan-hoa">
+${skillBody(skill)}
+</skill>
+
+Bản md của bài giảng:
+
+---
+${source}`;
 }
-// Bước Dàn ý: từ bản chuẩn hoá viết file "3. Dàn ý" theo phần "File dàn ý" của skill.
+// Bước Tổng quan: chỉ đọc bản chuẩn hoá đã bỏ mục Ôn luyện (đỡ token), viết theo skill tong-quan.
 export function outlinePrompt(skill, normalized) {
-  return `Làm theo đúng skill dưới đây. Lần này chỉ viết file "3. Dàn ý" (theo phần "File dàn ý" của skill) từ bài đã chuẩn hoá bên dưới. Không chèn link.\n\n<skill name="chuan-hoa-md">\n${skillBody(skill)}\n</skill>\n\nBài đã chuẩn hoá (file "2. Chuẩn hoá"):\n\n---\n${normalized}`;
+  return `Làm theo đúng skill dưới đây để viết file Tổng quan của bài từ bài đã chuẩn hoá bên dưới.
+
+<skill name="tong-quan">
+${skillBody(skill)}
+</skill>
+
+Bài đã chuẩn hoá:
+
+---
+${splitPractice(normalized).body}`;
 }
+
+// Mục "Ôn luyện" cuối bài chuẩn hoá: các câu ôn tập của giảng viên, nạp thành bộ thẻ "<tên bài>. Ôn luyện".
+const PRACTICE_HEADING = /^##\s+(?:[IVXLCDM]+[.)]\s+)?Ôn luyện\s*$/imu;
+export function splitPractice(markdown) {
+  const text = String(markdown || '').replace(/\r/g, '');
+  const match = text.match(PRACTICE_HEADING);
+  if (!match) return { body: text.trim(), practice: '' };
+  const after = text.slice(match.index + match[0].length);
+  const next = after.search(/^#{1,2}\s/m);
+  const practice = (next >= 0 ? after.slice(0, next) : after).trim();
+  const body = `${text.slice(0, match.index)}${next >= 0 ? after.slice(next) : ''}`.replace(/\n{5,}/g, '\n\n\n\n').trim();
+  return { body, practice };
+}
+// Mỗi câu bắt đầu bằng "Câu N." (có thể in đậm); lựa chọn "- A. …"; dòng "- Đáp án: B" (trắc nghiệm, Đúng/Sai) hoặc "- Đáp án: <trả lời>" (thẻ lật, điền khuyết).
+// Đáp án Claude tự chọn (giảng viên không cho) có ".." ở cuối: giữ ".." trên lựa chọn đúng / cuối câu trả lời để anh soát.
+const QUESTION_START = /^\s*(?:\*\*)?\s*Câu\s+\d+\s*[.:)]\s*(?:\*\*)?\s*/imu;
+const CHOICE_LINE = /^\s*[-*+]?\s*(?:\*\*)?([A-Ea-e])[.)](?:\*\*)?\s+(.*\S)\s*$/u;
+const ANSWER_LINE = /^\s*[-*+]?\s*(?:\*\*)?Đáp án(?:\*\*)?\s*:?\s*(?:\*\*)?\s*(.*?)\s*$/iu;
+const isTrueFalse = choices => choices.length === 2 && /^đúng\.*$/iu.test(choices[0]) && /^sai\.*$/iu.test(choices[1]);
+const practiceId = text => { let hash = 0x811c9dc5; for (const char of text) { hash ^= char.codePointAt(0); hash = Math.imul(hash, 0x01000193) >>> 0; } return `ol${hash.toString(36)}`; };
+export function practiceCards(markdown) {
+  const { practice } = splitPractice(markdown);
+  const source = practice || '';
+  const blocks = source.split(new RegExp(QUESTION_START.source, 'gimu')).slice(1);
+  const cards = [];
+  for (const block of blocks) {
+    const lines = block.replace(/\s+$/, '').split('\n');
+    const question = [], choices = [], answer = [];
+    let part = 'question';
+    for (const line of lines) {
+      if (/^#{1,6}\s/.test(line)) break; // tiêu đề nhóm câu kế tiếp (### Trắc nghiệm, ### Đúng sai…)
+      const answerLine = line.match(ANSWER_LINE);
+      if (answerLine && part !== 'answer') { part = 'answer'; if (answerLine[1]) answer.push(answerLine[1]); continue; }
+      const choice = part !== 'answer' && line.match(CHOICE_LINE);
+      if (choice && (part === 'choices' || question.length)) { part = 'choices'; choices.push({ letter: choice[1].toUpperCase(), text: choice[2].trim() }); continue; }
+      if (part === 'question') question.push(line);
+      else if (part === 'answer') answer.push(line.replace(/^ {4}/, ''));
+    }
+    const front = question.join('\n').trim();
+    const reply = answer.join('\n').trim();
+    if (!front || !reply) continue;
+    if (choices.length >= 2) {
+      const pick = reply.match(/^(?:\*\*)?([A-Ea-e])(?:[.)]|\b)/u);
+      const index = pick ? choices.findIndex(item => item.letter === pick[1].toUpperCase()) : -1;
+      if (index < 0) continue;
+      const mine = /\.\.\s*$/.test(reply);
+      const texts = choices.slice(0, 5).map(item => item.text.replace(/\.\.$/, ''));
+      if (mine) texts[index] = `${texts[index].replace(/\.$/, '')}..`;
+      const card = normalizeCard({ id: practiceId(front), type: 'mcq', question: front, choices: texts, correct: index, keepOrder: isTrueFalse(texts.map(item => item.replace(/\.+$/, ''))) });
+      cards.push(card);
+    } else cards.push(normalizeCard({ id: practiceId(front), type: 'flip', front, back: reply }));
+  }
+  // Hai câu trùng chữ thì giữ câu đầu (mã thẻ theo câu hỏi).
+  const seen = new Set();
+  return cards.filter(card => !seen.has(card.id) && seen.add(card.id));
+}
+export const PRACTICE_SUFFIX = 'Ôn luyện';
+export const practiceTitle = title => `${String(lessonLines(title)[0] || '').trim().replace(/[.\s]+$/, '')}. ${PRACTICE_SUFFIX}`;
+export const practiceSlug = slug => `${slug}-on-luyen`;
 
 // Link trong file dàn ý trỏ tới mục chính bên file chuẩn hoá: [[đường dẫn file 2#I. Mục|Nhãn]] (ý con không link).
 // Claude có thể ghi sai chữ tiêu đề: app đối chiếu với tiêu đề thật, sửa lại cho đúng; không tìm thấy thì để chữ thường (không link hỏng).
@@ -310,7 +442,11 @@ export function fixOutlineLinks(outline, normalized, target) {
 // Dàn ý gọn (0.6.62, anh chốt): mục trong chủ đề chỉ ghi chữ ("### Định nghĩa", không "### A. Định nghĩa");
 // gạch đầu dòng tối đa 2 tầng: ý con sâu hơn kéo về tầng 2 (thụt 4 dấu cách). Claude có quên thì app tự sửa.
 export function tidyOutline(text) {
-  return String(text || '').split('\n').map(line => {
+  // File Tổng quan (0.6.75): chỉ gọn phần Dàn ý (từ dòng "# … Dàn ý" trở xuống); phần Tổng quan ở trên giữ nguyên.
+  const all = String(text || '').split('\n');
+  const start = all.findIndex(line => /^#\s+.*Dàn ý\s*$/u.test(line));
+  if (start > 0) return [...all.slice(0, start), tidyOutline(all.slice(start).join('\n'))].join('\n');
+  return all.map(line => {
     const heading = line.match(/^(#{3,6})\s+(?:[A-Za-zĐđ]|\d+(?:\.\d+)*)[.)]\s+(.*)$/);
     if (heading) return `${heading[1]} ${heading[2]}`;
     const bullet = line.match(/^([ \t]+)([-*+]\s+.*)$/);
@@ -428,7 +564,7 @@ export function parseCards(text) {
 // ---- Bộ câu hỏi (0.6.3): chọn đoạn → bôi đen ý chính → Claude tạo câu trắc nghiệm (số câu đủ phủ các ý), anh sửa rồi Lưu vào Phòng học ----
 // 0.6.8: Claude CHỈ tạo trắc nghiệm, không tạo thẻ lật; thẻ lật / trắc nghiệm anh tự soạn bằng nút "+ Thẻ lật", "+ Thẻ trắc nghiệm".
 // Nguồn (bên trái) là Dàn ý hoặc Chuẩn hoá, hiện từng dòng. Anh bôi đen một vùng: các dòng chạm vào vùng đó là "đoạn" chuyển sang bên phải.
-export const QUESTION_SOURCES = [{ id: 'outline', label: 'Dàn ý' }, { id: 'normalize', label: 'Chuẩn hoá' }];
+export const QUESTION_SOURCES = [{ id: 'outline', label: 'Tổng quan' }, { id: 'normalize', label: 'Chuẩn hoá' }];
 const lineText = line => String(line)
   .replace(/<!--[\s\S]*?-->/g, '')
   .replace(/\s*<span[^>]*>[\s\S]*?<\/span>/g, '')
