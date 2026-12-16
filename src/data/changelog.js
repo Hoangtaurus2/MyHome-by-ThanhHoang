@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.79',
     date: '2026-12-16',
     title: 'Cập nhật sự kiện ĐRL: so giờ quét, lưu mọi bài, so trùng tiêu đề + nội dung',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Sự kiện – nút Cập nhật (app Mac): đọc giờ quét ghi trong file drl-….json; file cũ hơn 1 tiếng (hoặc chưa có) thì mở Cốc Cốc quét lại, dưới 1 tiếng thì dùng luôn file đó.',
