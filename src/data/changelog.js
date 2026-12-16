@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.76',
     date: '2026-12-16',
     title: 'Tag bộ thẻ, Phòng khách gọn hơn',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Phòng học – tag cho bộ thẻ: Lượng giá, Củng cố, Trọng tâm, Thử sức, Tham khảo (mỗi tag một màu, rê chuột xem chú thích). Tag hiện thành ô nhỏ bên phải tên bài ở cây Bộ thẻ và cạnh nút "← Bộ thẻ" khi học.',
