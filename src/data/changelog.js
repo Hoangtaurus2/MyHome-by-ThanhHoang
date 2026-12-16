@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.80',
     date: '2026-12-16',
     title: 'Kéo bài: xếp trên màn hình, bấm Lưu mới ghi',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Thư viện – kéo bài sang buổi khác (Admin) giờ chỉ xếp lại trên màn hình, kéo bao nhiêu lần cũng được (cả đổi chỗ trong cùng buổi). Thanh dưới màn hình báo "Đã kéo N lần · chưa lưu" với nút Lưu / Huỷ.',
