@@ -62,3 +62,21 @@ export function toggleFlag(flags, nodeId, key) {
   if (Object.keys(own).length) next[nodeId] = own; else delete next[nodeId];
   return next;
 }
+
+// Tag của bộ thẻ (0.6.76, anh chốt 2026-12-16): gắn cho cả bộ, Admin/Mod đổi ở bánh răng, ai cũng thấy.
+// Lưu ở shared/deckFlags { tags: { [deckId]: key } }; bộ chưa gán thì không có dòng (thẻ cũ để trống, anh tự gán).
+export const DECK_TAGS = [
+  { key: 'luong-gia', label: 'Lượng giá', hint: 'Bộ câu hỏi trong slide bài giảng, giáo trình' },
+  { key: 'cung-co', label: 'Củng cố', hint: 'Tạo từ slide bài giảng' },
+  { key: 'trong-tam', label: 'Trọng tâm', hint: 'Đề cương của giảng viên' },
+  { key: 'thu-suc', label: 'Thử sức', hint: 'Bài kiểm tra quá trình' },
+  { key: 'tham-khao', label: 'Tham khảo', hint: 'Sưu tầm từ các nguồn khác' }
+];
+const TAG_BY_KEY = new Map(DECK_TAGS.map(tag => [tag.key, tag]));
+export const deckTag = (tags, deckId) => TAG_BY_KEY.get(cleanFlags(tags)[deckId]) || null;
+// Đổi tag một bộ (key rỗng / lạ = bỏ tag).
+export function setDeckTag(tags, deckId, key) {
+  const next = { ...cleanFlags(tags) };
+  if (TAG_BY_KEY.has(key)) next[deckId] = key; else delete next[deckId];
+  return next;
+}

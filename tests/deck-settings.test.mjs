@@ -6,7 +6,7 @@ import { canResetDeck, canViewDeckOverview } from '../src/modules/study-room.js'
 
 // Nút "← Bộ thẻ" ở màn Thẻ và màn Chúc mừng về trang Bộ thẻ; trang Bộ thẻ mới về Phòng học.
 const study = readFileSync(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
-assert.match(study, /class="study-card-bar"><span class="study-bar-side is-left"><button type="button" class="study-back" data-study-deck>← Bộ thẻ/);
+assert.match(study, /class="study-card-bar"><span class="study-bar-side is-left">\$\{cardTag\(current\.deckId, '<button type="button" class="study-back" data-study-deck>← Bộ thẻ/);
 assert.match(study, /study-finished">\s*<div class="study-overview-top"><button type="button" class="study-back" data-study-deck>/);
 assert.match(study, /data-study-back>← Phòng học/);
 assert.match(study, /backToDeck = \(\) => \{ anki\.view = 'overview'/);

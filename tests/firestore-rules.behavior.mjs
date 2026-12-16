@@ -393,6 +393,14 @@ try {
   await assertSucceeds(getDoc(strikes(auth('user-active'))));
   await assertSucceeds(deleteDoc(strikes(auth('admin-1'))));
   await assertSucceeds(setDoc(doc(auth('user-active'), 'users/user-active/ankiActivity/2026'), { days: { '2026-12-10': { cards: 2 } } }, { merge: true }));
+  // Tag bộ thẻ (shared/deckFlags.tags, 0.6.76): Admin, Mod ghi; Mod chỉ đổi trường tags; Admin lưu cờ không xoá tags.
+  const deckFlags = db => doc(db, 'shared/deckFlags');
+  await assertSucceeds(setDoc(deckFlags(auth('mod-lib')), { tags: { d1: 'cung-co' }, updatedAt: serverTimestamp(), updatedBy: 'mod-lib' }, { merge: true }));
+  await assertSucceeds(setDoc(deckFlags(auth('admin-1')), { nodes: { x: { important: true } }, updatedAt: serverTimestamp(), updatedBy: 'admin-1' }, { mergeFields: ['nodes', 'updatedAt', 'updatedBy'] }));
+  assert.equal((await getDoc(deckFlags(guest()))).data().tags.d1, 'cung-co');
+  await assertSucceeds(setDoc(deckFlags(auth('mod-lib')), { tags: { d1: deleteField() }, updatedAt: serverTimestamp(), updatedBy: 'mod-lib' }, { merge: true }));
+  await assertFails(setDoc(deckFlags(auth('mod-lib')), { nodes: {} }, { merge: true }));
+  await assertFails(setDoc(deckFlags(auth('member-1')), { tags: { d2: 'thu-suc' } }, { merge: true }));
   // Bảng xếp hạng: công khai, không ai ghi từ web.
   await seed('shared/leaderboard', { day: '2026-12-09', focus: [], discipline: [], endurance: [] });
   await assertSucceeds(getDoc(doc(auth('user-active'), 'shared/leaderboard')));

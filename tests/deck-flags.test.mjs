@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { deckCounts, effectiveFlags, hiddenRoots, parentTrail, toggleFlag } from '../src/modules/deck-flags.js';
+import { DECK_TAGS, deckCounts, deckTag, effectiveFlags, hiddenRoots, parentTrail, setDeckTag, toggleFlag } from '../src/modules/deck-flags.js';
 
 const tree = [
   { id: 'root', name: 'Trường', level: 0, parentId: null },
@@ -41,5 +41,18 @@ const tree = [
   assert.deepEqual(flags, { av: { important: true, paused: true } });
   flags = toggleFlag(toggleFlag(flags, 'av', 'important'), 'av', 'paused');
   assert.deepEqual(flags, {});
+}
+// Tag bộ thẻ: 5 tag cố định; gán, đổi, bỏ; giá trị lạ coi như chưa gán.
+{
+  assert.deepEqual(DECK_TAGS.map(tag => tag.label), ['Lượng giá', 'Củng cố', 'Trọng tâm', 'Thử sức', 'Tham khảo']);
+  assert.equal(DECK_TAGS.find(tag => tag.key === 'trong-tam').hint, 'Đề cương của giảng viên');
+  let tags = setDeckTag({}, 'a', 'cung-co');
+  assert.equal(deckTag(tags, 'a').label, 'Củng cố');
+  assert.equal(deckTag(tags, 'b'), null);
+  tags = setDeckTag(tags, 'a', 'thu-suc');
+  assert.deepEqual(tags, { a: 'thu-suc' });
+  assert.deepEqual(setDeckTag(tags, 'a', ''), {});
+  assert.deepEqual(setDeckTag(tags, 'b', 'la'), { a: 'thu-suc' });
+  assert.equal(deckTag({ a: 'la' }, 'a'), null);
 }
 console.log('deck-flags ok');

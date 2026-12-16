@@ -11,7 +11,7 @@ import { LEVELS, activeLevels, cardLabel, cardLevel, escapeText, explanationText
 import { attachRichFields, fitTextareas, formatToolbar } from './anki-format.js';
 import { clipboardImageFile, compressImage } from './anki-image.js';
 import { icon } from '../components/icons.js';
-import { deckCounts, effectiveFlags, hiddenRoots, parentTrail, toggleFlag } from './deck-flags.js';
+import { DECK_TAGS, deckCounts, deckTag, effectiveFlags, hiddenRoots, parentTrail, setDeckTag, toggleFlag } from './deck-flags.js';
 import { aiButtons, askAi } from './ai-ask.js';
 import { aidDocId, aidFits, aidView, fetchAid, guideBox, guideErrorMessage, translatedParts } from './card-guide.js';
 import { canUseGeminiKey } from './gemini-key.js';
@@ -49,6 +49,8 @@ const anki = {
   reviewing: new Set(),
   // Cờ Quan trọng / Tạm dừng / Ẩn (shared/deckFlags) và dòng đang mở menu bánh răng.
   flags: {}, flagMenu: '',
+  // Tag bộ thẻ (shared/deckFlags.tags): { deckId: key }.
+  tags: {},
   // Thông tin giảng viên + tài liệu thêm của Thư viện (null = chưa tải).
   profiles: null,
   // Nút Dịch / Hướng dẫn là công tắc cho thẻ đang hiện; sang câu hỏi mới thì tự tắt (lật xem đáp án vẫn giữ).
@@ -100,8 +102,16 @@ export function buildStudyTree(profiles = {}, decks = {}, { showDrafts = false }
     .forEach(addSemester);
   // Bộ thẻ của từng buổi nằm dưới giảng viên.
   visible.sort(compareDecks);
+  // Một bài có thể có nhiều bộ thẻ (bộ chính + "<bài>-on-luyen"…, 0.6.76): gộp thành một dòng bài.
+  const lessons = new Map();
+  for (const entry of visible) {
+    const key = lessonKey(entry[1]);
+    if (!lessons.has(key)) lessons.set(key, []);
+    lessons.get(key).push(entry);
+  }
   const sessionsOf = {};
-  for (const [, meta] of visible) {
+  for (const entries of lessons.values()) {
+    const meta = entries[0][1];
     const key = `${meta.courseId}|${meta.lecturerId}`;
     const sessions = sessionsOf[key] || (sessionsOf[key] = { keys: new Set(), decks: 0 });
     sessions.keys.add(`${meta.date}|${meta.number}`);
@@ -111,7 +121,10 @@ export function buildStudyTree(profiles = {}, decks = {}, { showDrafts = false }
     const sessions = sessionsOf[`${meta.courseId}|${meta.lecturerId}`];
     return sessions.keys.size === 1 && sessions.decks > 1;
   };
-  for (const [deckId, meta] of visible) {
+  const deckName = meta => `${treeDeckLabel(meta, singleSession(meta))}${meta.status === 'published' ? '' : ' · nháp'}`;
+  for (const entries of lessons.values()) {
+    // Bộ chính (slug không đuôi) đứng đầu và đặt tên cho dòng bài.
+    const [deckId, meta] = entries.find(([, item]) => item.slug === lessonSlug(item.slug)) || entries[0];
     const lecturerNode = `lecturer-${meta.courseId}-${meta.lecturerId}`;
     if (!tree.some(node => node.id === lecturerNode)) {
       const courseNode = `course-${meta.courseId}`;
@@ -121,13 +134,24 @@ export function buildStudyTree(profiles = {}, decks = {}, { showDrafts = false }
       while (after < tree.length && tree[after].level > 2) after += 1;
       tree.splice(after, 0, { id: lecturerNode, name: meta.lecturerId, level: 3, parentId: courseNode, ...zeroCounts });
     }
-    // Chèn ngay sau giảng viên và các buổi trước đó để cây giữ đúng thứ tự.
+    // Chèn ngay sau giảng viên và các buổi trước đó (kể cả các bộ của bài) để cây giữ đúng thứ tự.
     let position = tree.findIndex(node => node.id === lecturerNode) + 1;
-    while (position < tree.length && tree[position].parentId === lecturerNode) position += 1;
-    tree.splice(position, 0, { id: deckNodeId(deckId), deckId, name: `${treeDeckLabel(meta, singleSession(meta))}${meta.status === 'published' ? '' : ' · nháp'}`, level: 4, parentId: lecturerNode, ...zeroCounts });
+    while (position < tree.length && tree[position].level > 3) position += 1;
+    if (entries.length === 1) {
+      tree.splice(position, 0, { id: deckNodeId(deckId), deckId, name: deckName(meta), level: 4, parentId: lecturerNode, ...zeroCounts });
+      continue;
+    }
+    // Dòng bài giữ mã "deck-<bộ chính>" (cờ cũ, nút Anki ở Thư viện vẫn trỏ đúng); mỗi bộ là một dòng con không vẽ (part),
+    // bấm ô tag thì mở dòng con đó. Bộ chính dùng mã "deck-<id>-only" để không trùng dòng bài.
+    const lessonNode = deckNodeId(deckId);
+    const parts = [[deckId, meta], ...entries.filter(([id]) => id !== deckId)].map(([id, item]) => ({ id: id === deckId ? `${lessonNode}-only` : deckNodeId(id), deckId: id, name: deckName(item), level: 5, parentId: lessonNode, part: true, ...zeroCounts }));
+    tree.splice(position, 0, { id: lessonNode, name: deckName(meta), level: 4, parentId: lecturerNode, lesson: true, ...zeroCounts }, ...parts);
   }
   return tree;
 }
+// Bài của bộ thẻ: cùng học phần, giảng viên, slug bỏ đuôi "-on-luyen".
+const lessonSlug = slug => String(slug || '').replace(/-on-luyen$/, '');
+const lessonKey = meta => `${meta.courseId}|${meta.lecturerId}|${lessonSlug(meta.slug)}`;
 
 // Mặc định: Trường mở, học kỳ đang học mở, học kỳ đã học đóng, các học phần đóng (mở học phần là thấy luôn giảng viên và các buổi).
 // Mục "Đã ẩn" cuối cây: mặc định mở.
@@ -230,7 +254,6 @@ function activityData() {
 // Menu Tài khoản › Lịch sử dùng số liệu này khi Phòng học đã tải lịch học của đúng tài khoản.
 setStudyActivityProvider(uid => (anki.uid === uid && anki.activity ? withLocalTime(uid, activityData()) : null));
 
-const hasChild = (tree, id) => tree.some(node => node.parentId === id);
 const isVisible = (tree, node, openIds) => {
   let parentId = node.parentId;
   while (parentId) {
@@ -305,12 +328,40 @@ function withCounts(tree, now = Date.now()) {
 // Các bộ thẻ được học khi mở dòng nodeId (bỏ bộ tạm dừng, bộ ẩn).
 const studyDeckIds = (tree, nodeId) => {
   const effective = effectiveFlags(tree, anki.flags);
-  return deckIdsUnder(tree, nodeId).filter(deckId => deckCounts(effective, deckNodeId(deckId), nodeId));
+  const nodeOf = new Map(tree.filter(node => node.deckId).map(node => [node.deckId, node.id]));
+  return deckIdsUnder(tree, nodeId).filter(deckId => deckCounts(effective, nodeOf.get(deckId) || deckNodeId(deckId), nodeId));
 };
+// Dòng con được vẽ (bỏ các bộ của một bài, part).
+const hasRowChild = (tree, id) => tree.some(node => node.parentId === id && !node.part);
+// Các bộ thẻ của một dòng: dòng bộ thẻ là chính nó, dòng bài là các dòng con part.
+const rowDecks = (tree, node) => node.deckId ? [node] : node.lesson ? tree.filter(item => item.parentId === node.id && item.part) : [];
+
+// Ô tag bên phải tên bài: bấm là học riêng bộ đó; rê chuột hiện chú thích.
+function tagChips(tree, node, clickable) {
+  return rowDecks(tree, node).map(part => {
+    const tag = deckTag(anki.tags, part.deckId);
+    if (!tag) return '';
+    const attrs = `class="deck-tag is-${tag.key}" title="${escapeText(tag.hint)}" aria-label="${escapeText(`${tag.label}: ${tag.hint}`)}"`;
+    return clickable ? `<button type="button" ${attrs} data-open-node="${part.id}">${tag.label}</button>` : `<span ${attrs}>${tag.label}</span>`;
+  }).join('');
+}
+// Phần Tag trong menu bánh răng (Admin, Mod): mỗi bộ của dòng một hàng lựa chọn.
+function tagMenu(tree, node) {
+  const decks = rowDecks(tree, node);
+  if (!decks.length) return '';
+  const choices = deckId => {
+    const current = deckTag(anki.tags, deckId)?.key || '';
+    return [{ key: '', label: 'Không tag', hint: 'Bỏ tag của bộ này' }, ...DECK_TAGS].map(tag => `<button type="button" class="deck-tag-choice${tag.key ? ` deck-tag is-${tag.key}` : ' is-none'}" aria-pressed="${current === tag.key}" title="${escapeText(tag.hint)}" data-tag-set="${tag.key}" data-tag-deck="${escapeText(deckId)}">${tag.label}</button>`).join('');
+  };
+  const rows = decks.map(part => `<div class="deck-tag-row">${decks.length > 1 ? `<small>${escapeText(part.name)}</small>` : ''}<div class="deck-tag-choices" role="group" aria-label="Tag ${escapeText(part.name)}">${choices(part.deckId)}</div></div>`).join('');
+  return `<div class="deck-tag-menu"><p>Tag</p>${rows}</div>`;
+}
 
 // Bánh răng (chỉ Admin): rê vào dòng thì hiện ở lề trái, bấm mở menu Quan trọng / Tạm dừng / Ẩn.
 const FLAG_ITEMS = [['important', 'Quan trọng', 'star'], ['paused', 'Tạm dừng', 'pause'], ['hidden', 'Ẩn', 'eyeClosed']];
-function flagMenu(tree, node) {
+function flagMenu(tree, node, admin) {
+  const tags = tagMenu(tree, node);
+  if (!admin) return `<div class="deck-flag-menu" role="menu" data-flag-menu>${tags}</div>`;
   const from = node.flags?.from || {};
   const items = FLAG_ITEMS.map(([key, label, iconName]) => {
     const inherited = from[key] && from[key] !== node.id;
@@ -320,7 +371,7 @@ function flagMenu(tree, node) {
       <span class="deck-flag-tile">${icon(iconName, 18)}</span><span class="deck-flag-label">${label}${owner ? `<small>Theo ${escapeText(owner.name)}</small>` : ''}</span><span class="deck-flag-switch${on ? ' is-on' : ''}" aria-hidden="true"></span>
     </button>`;
   }).join('');
-  return `<div class="deck-flag-menu" role="menu" data-flag-menu><p>Áp dụng cho <b>${escapeText(node.name)}</b>${hasChild(tree, node.id) ? ' và mọi mục bên trong' : ''}</p>${items}</div>`;
+  return `<div class="deck-flag-menu" role="menu" data-flag-menu><p>Áp dụng cho <b>${escapeText(node.name)}</b>${hasRowChild(tree, node.id) ? ' và mọi mục bên trong' : ''}</p>${items}${tags}</div>`;
 }
 
 // ---------- Vẽ ----------
@@ -329,10 +380,12 @@ function treeView(role, now) {
   const openIds = treeOpenIds(tree, treeToggles(role));
   const studyable = canStudyAnki(role);
   const admin = role === 'admin';
+  // Mod chỉ đổi tag: bánh răng chỉ hiện ở dòng có bộ thẻ.
+  const tagEditor = canEditAnki(role);
   // inHidden: dòng nằm trong mục "Đã ẩn".
   const row = (node, { inHidden = false } = {}) => {
     const key = node.id;
-    const branch = !inHidden && hasChild(tree, node.id);
+    const branch = !inHidden && hasRowChild(tree, node.id);
     const expanded = openIds.has(key);
     const flags = node.flags || {};
     const paused = Boolean(flags.paused);
@@ -340,13 +393,14 @@ function treeView(role, now) {
     // Ngôi sao chỉ ở dòng đặt cờ; các dòng con chỉ giữ nền vàng cho đỡ rối.
     const star = flags.important && flags.from?.important === node.id ? `<span class="deck-flag-star" title="Quan trọng" aria-label="Quan trọng">${icon('star', 15)}</span>` : '';
     const name = hasDecks ? `<button type="button" class="study-deck-open" data-open-node="${node.id}">${escapeText(node.name)}</button>` : `<strong>${escapeText(node.name)}</strong>`;
-    const gear = admin && node.level > 0 ? `<button type="button" class="deck-flag-gear" data-flag-gear="${node.id}" aria-haspopup="menu" aria-expanded="${anki.flagMenu === node.id}" aria-label="Tuỳ chọn ${escapeText(node.name)}" title="Quan trọng · Tạm dừng · Ẩn">${icon('cog', 16)}</button>` : '';
+    const hasGear = node.level > 0 && (admin || (tagEditor && rowDecks(tree, node).length));
+    const gear = hasGear ? `<button type="button" class="deck-flag-gear" data-flag-gear="${node.id}" aria-haspopup="menu" aria-expanded="${anki.flagMenu === node.id}" aria-label="Tuỳ chọn ${escapeText(node.name)}" title="${admin ? 'Quan trọng · Tạm dừng · Ẩn' : ''}${admin && rowDecks(tree, node).length ? ' · ' : ''}${rowDecks(tree, node).length ? 'Tag' : ''}">${icon('cog', 16)}</button>` : '';
     const count = (value, kind) => paused ? `<span class="study-count is-${kind} is-zero">–</span>` : `<span class="study-count is-${kind}${value ? '' : ' is-zero'}">${value}</span>`;
     const classes = ['study-deck-row', node.deckId && 'is-deck', node.id === anki.focusNode && 'is-focus', flags.important && 'is-important', paused && 'is-paused', inHidden && 'is-hidden-item', anki.flagMenu === node.id && 'is-flag-open'].filter(Boolean).join(' ');
     return `<div class="${classes}" data-node-row="${node.id}" style="--deck-level:${inHidden ? 1 : node.level}" role="treeitem"${branch ? ` aria-expanded="${expanded}"` : ''}>
-      ${gear}<span class="study-deck-name">${branch ? `<button type="button" class="study-tree-toggle" data-tree-toggle="${key}" aria-label="${expanded ? 'Thu gọn' : 'Mở'} ${escapeText(node.name)}">${expanded ? '−' : '+'}</button>` : '<span class="study-tree-spacer"></span>'}${inHidden ? `<span class="deck-hidden-trail">${escapeText(parentTrail(tree, node))} ›</span>` : ''}${name}${star}</span>
+      ${gear}<span class="study-deck-name">${branch ? `<button type="button" class="study-tree-toggle" data-tree-toggle="${key}" aria-label="${expanded ? 'Thu gọn' : 'Mở'} ${escapeText(node.name)}">${expanded ? '−' : '+'}</button>` : '<span class="study-tree-spacer"></span>'}${inHidden ? `<span class="deck-hidden-trail">${escapeText(parentTrail(tree, node))} ›</span>` : ''}${name}${star}${tagChips(tree, node, hasDecks)}</span>
       ${count(node.newCount, 'new')}${count(node.learningCount, 'learning')}${count(node.dueCount, 'due')}
-      ${anki.flagMenu === node.id ? flagMenu(tree, node) : ''}
+      ${anki.flagMenu === node.id && hasGear ? flagMenu(tree, node, admin) : ''}
     </div>`;
   };
   const effective = new Map(tree.map(node => [node.id, node.flags]));
@@ -358,7 +412,7 @@ function treeView(role, now) {
       <div class="study-deck-row is-hidden-head" style="--deck-level:0" role="treeitem" aria-expanded="${hiddenOpen}"><span class="study-deck-name"><button type="button" class="study-tree-toggle" data-tree-toggle="${HIDDEN_GROUP}" aria-label="${hiddenOpen ? 'Thu gọn' : 'Mở'} mục Đã ẩn">${hiddenOpen ? '−' : '+'}</button><strong>Đã ẩn · ${hidden.length} bộ</strong></span></div>
       ${hiddenOpen ? hiddenRows() : ''}
     </div>` : '';
-  const rows = tree.filter(node => !node.flags?.hidden && isVisible(tree, node, openIds)).map(node => row(node)).join('') + hiddenGroup;
+  const rows = tree.filter(node => !node.part && !node.flags?.hidden && isVisible(tree, node, openIds)).map(node => row(node)).join('') + hiddenGroup;
   const activity = activityData();
   const days = buildActivityDays(activity, new Date(now).getFullYear());
   const note = isPreviewRole(role) ? `<p class="study-locked-note">Guest học thử ${PREVIEW_ITEMS} câu đầu mỗi bài.</p>` : studyable ? trialNote(role) : '';
@@ -497,6 +551,12 @@ const BULB_ICON = '<svg viewBox="-2.5 -2.5 29 29" width="28" height="28" fill="n
   + '<path class="study-bulb-glass" stroke-width="1.7" d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/>'
   + '<path class="study-bulb-filament" stroke-width="1" d="M10.8 15.7v-2.2l.6-.9.6.7.6-.7.6.9v2.2"/>'
   + '<path class="study-bulb-base" stroke-width="1.7" d="M9.5 18.5h5M10.5 21h3"/></svg>';
+// Tag của bộ chứa thẻ đang hiện, cạnh "← Bộ thẻ" (chỉ để xem).
+// Có tag thì gói chung với nút để hàng trên giữ nguyên hai cột như cũ.
+const cardTag = (deckId, back) => {
+  const tag = deckTag(anki.tags, deckId);
+  return tag ? `<span class="study-back-tag">${back}<span class="deck-tag is-${tag.key}" title="${escapeText(tag.hint)}">${tag.label}</span></span>` : back;
+};
 function cardView() {
   const session = anki.session;
   const current = session.current;
@@ -558,7 +618,7 @@ function cardView() {
   const bulb = editing ? '' : `${aids}
     <dl class="study-shortcuts" aria-label="Phím tắt">${STUDY_SHORTCUTS.map(([keys, text]) => `<div><dt>${keys.split(' · ').map(key => `<kbd>${escapeText(key)}</kbd>`).join('')}</dt><dd>${escapeText(text)}</dd></div>`).join('')}</dl>`;
   return `<section class="study-card-screen${editing ? ' is-editing' : ''}${anki.bulb ? ' is-lit' : ''}" aria-live="polite">
-    <div class="study-card-bar"><span class="study-bar-side is-left"><button type="button" class="study-back" data-study-deck>← Bộ thẻ</button>${hideButton}</span><span class="study-card-counts">${countsLine(sessionCounts(session), stateKind(state))}</span><span class="study-bar-side is-right">${deleteButton}${editing
+    <div class="study-card-bar"><span class="study-bar-side is-left">${cardTag(current.deckId, '<button type="button" class="study-back" data-study-deck>← Bộ thẻ</button>')}${hideButton}</span><span class="study-card-counts">${countsLine(sessionCounts(session), stateKind(state))}</span><span class="study-bar-side is-right">${deleteButton}${editing
       ? `<span class="study-edit-actions"><button type="button" class="text-btn" data-card-cancel>Huỷ</button><button type="button" class="primary-btn" data-card-save>${canEditAnki(session.role) ? 'Lưu' : 'Lưu và báo admin'}</button></span>`
       : canEditAnki(session.role) || canProposeAnki(session.role) ? '<button type="button" class="outline-btn study-edit-btn study-peek" data-card-edit>Sửa thẻ</button>' : ''}</span></div>
     <article class="study-card is-${card.type}">${body}</article>${bulb}
@@ -852,7 +912,7 @@ export function mountStudyRoom(root, account) {
   // Cờ Quan trọng / Tạm dừng / Ẩn: mọi người nghe chung một tài liệu.
   store().then(({ subscribeDeckFlags }) => {
     if (!active) return;
-    stops.push(subscribeDeckFlags(nodes => { anki.flags = nodes; if (anki.view !== 'study') rerender(); }, () => {}));
+    stops.push(subscribeDeckFlags((nodes, tags) => { anki.flags = nodes; anki.tags = tags; if (anki.view !== 'study') rerender(); }, () => {}));
   });
   // Tên giảng viên / tài liệu thêm giống Thư viện (dùng chung kênh nghe với Thư viện, không tốn thêm lượt đọc).
   if (role !== 'guest') import('./cloud-store.js').then(({ subscribeLecturerProfiles }) => {
@@ -1295,6 +1355,17 @@ export function mountStudyRoom(root, account) {
       if (flagButton.dataset.flagToggle === 'hidden') anki.flagMenu = '';
       rerender();
       store().then(module => module.saveDeckFlags(anki.flags, uid)).catch(error => { anki.flags = before; rerender(); window.alert(error?.message || 'Không lưu được, thử lại sau.'); });
+      return;
+    }
+    const tagButton = target.closest('[data-tag-set]');
+    if (tagButton) {
+      if (!canEditAnki(role)) return;
+      const { tagDeck, tagSet } = tagButton.dataset;
+      if ((deckTag(anki.tags, tagDeck)?.key || '') === tagSet) return;
+      const before = anki.tags;
+      anki.tags = setDeckTag(before, tagDeck, tagSet);
+      rerender();
+      store().then(module => module.saveDeckTag(tagDeck, tagSet, uid)).catch(error => { anki.tags = before; rerender(); window.alert(error?.message || 'Không lưu được, thử lại sau.'); });
       return;
     }
     if (anki.flagMenu && !target.closest('[data-flag-menu]')) { anki.flagMenu = ''; rerender(); }

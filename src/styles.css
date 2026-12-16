@@ -1884,6 +1884,28 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 .study-deck-row.is-important .study-deck-name::before { content: ""; position: absolute; z-index: -1; top: 50%; height: 38px; margin-top: -19px; left: calc(var(--deck-level) * 22px - 34px); right: -40px; border-radius: 11px; background: linear-gradient(90deg, rgba(246, 233, 204, 0) 0, #f6e9cc 56px, #f6e9cc calc(100% - 56px), rgba(246, 233, 204, 0) 100%); }
 .study-deck-row.is-important.is-focus .study-deck-name::before { background: linear-gradient(90deg, rgba(241, 223, 184, 0) 0, #f1dfb8 56px, #f1dfb8 calc(100% - 56px), rgba(241, 223, 184, 0) 100%); }
 @media (max-width: 600px) { .deck-flag-gear { left: calc(var(--deck-level) * 15px - 10px); } .study-deck-row.is-important .study-deck-name::before { left: calc(var(--deck-level) * 15px - 30px); } }
+/* ---- Tag bộ thẻ (deck-flags.js DECK_TAGS, 0.6.76): ô nhỏ bên phải tên bài, mỗi tag một màu pastel (--tone chữ, --soft nền) ---- */
+.deck-tag { --tone: #6f6a60; --soft: #eee8dc; display: inline-flex; align-items: center; flex: 0 0 auto; margin-left: 6px; padding: 2px 8px; border: 1px solid color-mix(in srgb, var(--tone) 18%, transparent); border-radius: 999px; background: var(--soft); color: var(--tone); font: inherit; font-size: 11px; font-weight: 600; line-height: 1.45; white-space: nowrap; cursor: help; }
+button.deck-tag { cursor: pointer; transition: transform .16s ease, background .16s ease, border-color .16s ease; }
+button.deck-tag:hover { border-color: color-mix(in srgb, var(--tone) 40%, transparent); }
+.deck-tag.is-luong-gia { --tone: #4c6a93; --soft: #e5edf8; }
+.deck-tag.is-cung-co { --tone: #4e7a46; --soft: #e7f1e2; }
+.deck-tag.is-trong-tam { --tone: #946716; --soft: #fbefd2; }
+.deck-tag.is-thu-suc { --tone: #a14a5c; --soft: #f8e4e8; }
+.deck-tag.is-tham-khao { --tone: #6c5b98; --soft: #ece6f6; }
+.study-deck-name .deck-tag:first-of-type { margin-left: 10px; }
+.study-back-tag { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.study-back-tag .deck-tag { margin-left: 0; }
+.deck-tag-menu { padding: 4px 2px 2px; }
+.deck-flag-item + .deck-tag-menu { margin-top: 6px; border-top: 1px solid var(--line); }
+.deck-flag-menu .deck-tag-menu p { margin: 0; padding: 7px 9px 4px; border: 0; color: var(--muted); font-size: 12px; font-weight: 600; }
+.deck-tag-row { padding: 3px 9px 6px; }
+.deck-tag-row small { display: block; margin: 2px 0 5px; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.deck-tag-choices { display: flex; flex-wrap: wrap; gap: 5px; }
+.deck-tag-choice { margin: 0; cursor: pointer; }
+.deck-tag-choice.is-none { padding: 2px 8px; border: 1px dashed rgba(45, 45, 39, .22); border-radius: 999px; background: var(--white); color: var(--muted); font: inherit; font-size: 11px; font-weight: 600; line-height: 1.45; }
+.deck-tag-choice[aria-pressed="true"] { border-color: var(--tone, var(--ink)); box-shadow: 0 0 0 1.5px var(--tone, var(--ink)) inset; }
+.deck-tag-choice.is-none[aria-pressed="true"] { border-style: solid; color: var(--ink); --tone: #77776f; }
 .deck-flag-star { display: inline-grid; place-items: center; margin-left: 8px; color: #c08a2e; flex: 0 0 auto; }
 /* Tạm dừng: cả dòng mờ, không bấm học được. */
 .study-deck-row.is-paused .study-deck-name > :not(.deck-flag-gear), .study-deck-row.is-paused .study-count { opacity: .3; }

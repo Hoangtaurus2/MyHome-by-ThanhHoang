@@ -470,10 +470,16 @@ export async function saveTemplates(items, uid = '') {
 }
 
 // Cờ Quan trọng / Tạm dừng / Ẩn của cây Bộ thẻ (deck-flags.js): 1 tài liệu, Admin ghi, mọi người đọc.
+// Cùng tài liệu có tags { deckId: key } (tag bộ thẻ, 0.6.76): Admin/Mod ghi riêng trường này.
 const flagsRef = () => doc(db, 'shared', 'deckFlags');
 export function subscribeDeckFlags(onChange, onError) {
-  return listenDoc(flagsRef(), snapshot => onChange({ ...(snapshot.data()?.nodes || {}) }), onError);
+  return listenDoc(flagsRef(), snapshot => onChange({ ...(snapshot.data()?.nodes || {}) }, { ...(snapshot.data()?.tags || {}) }), onError);
 }
+// Chỉ thay trường nodes, giữ nguyên tags.
 export async function saveDeckFlags(nodes, uid = '') {
-  await setDoc(flagsRef(), { nodes, updatedAt: serverTimestamp(), updatedBy: uid });
+  await setDoc(flagsRef(), { nodes, updatedAt: serverTimestamp(), updatedBy: uid }, { mergeFields: ['nodes', 'updatedAt', 'updatedBy'] });
+}
+// Tag một bộ thẻ (key rỗng = bỏ tag).
+export async function saveDeckTag(deckId, key, uid = '') {
+  await setDoc(flagsRef(), { tags: { [deckId]: key || deleteField() }, updatedAt: serverTimestamp(), updatedBy: uid }, { merge: true });
 }

@@ -68,7 +68,7 @@ console.log('PASS anki cards');
   assert.match(study, /'Lưu và báo admin'/);
   assert.match(study, /class="study-card-counts">[\s\S]{0,1200}data-card-edit>Sửa thẻ/);
   // 0.6.71: Bộ thẻ · Ẩn · bộ đếm · Xoá · Sửa thẻ; các nút này và dãy hỗ trợ mặc định ẩn (study-peek), bóng đèn hiện hết.
-  assert.match(study, /data-study-deck>← Bộ thẻ<\/button>\$\{hideButton\}<\/span><span class="study-card-counts">/);
+  assert.match(study, /data-study-deck>← Bộ thẻ<\/button>'\)\}\$\{hideButton\}<\/span><span class="study-card-counts">/);
   assert.match(study, /<span class="study-bar-side is-right">\$\{deleteButton\}/);
   assert.match(study, /study-edit-btn study-peek" data-card-edit/);
   assert.match(css0(), /\.study-card-screen\.is-lit \.study-peek/);

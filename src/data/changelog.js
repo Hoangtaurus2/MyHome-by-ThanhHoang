@@ -5,9 +5,16 @@ export const CHANGELOG = [
   {
     version: '0.6.76',
     date: '2026-12-16',
-    title: 'Phòng khách gọn hơn',
+    title: 'Tag bộ thẻ, Phòng khách gọn hơn',
     status: 'local',
     changes: {
+      added: [
+        'Phòng học – tag cho bộ thẻ: Lượng giá, Củng cố, Trọng tâm, Thử sức, Tham khảo (mỗi tag một màu, rê chuột xem chú thích). Tag hiện thành ô nhỏ bên phải tên bài ở cây Bộ thẻ và cạnh nút "← Bộ thẻ" khi học.',
+        'Phòng học – Admin, Mod gán tag ở menu bánh răng của dòng bài (Mod chỉ đổi được tag). Bộ cũ để trống tag.'
+      ],
+      improved: [
+        'Phòng học – bài có nhiều bộ thẻ (bộ chính + bộ Ôn luyện) gộp thành một dòng: bấm tên bài học tất cả, bấm ô tag chỉ học bộ có tag đó; số Mới/Đang học/Đến hạn là tổng các bộ.'
+      ],
       removed: [
         'Bỏ khung ảnh chào mừng ở Phòng khách (ảnh nền, dòng ngày, lời chào, câu trích dẫn).'
       ]

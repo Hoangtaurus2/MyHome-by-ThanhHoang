@@ -456,9 +456,15 @@ service cloud.firestore {
       allow write: if isAdmin() && request.resource.data.keys().hasOnly(['scannedAt', 'updatedAt']) && request.resource.data.scannedAt is string;
     }
     // Cờ Quan trọng / Tạm dừng / Ẩn của cây Bộ thẻ: ai cũng đọc (cây hiện cả cho Guest); chỉ Admin sửa.
+    // tags { deckId: key }: tag bộ thẻ (0.6.76), Admin và Mod sửa; Mod chỉ được đổi trường tags.
+    function validDeckFlags(data) {
+      return (!('nodes' in data) || (data.nodes is map && data.nodes.size() <= 2000))
+        && (!('tags' in data) || (data.tags is map && data.tags.size() <= 2000));
+    }
     match /shared/deckFlags {
       allow read: if true;
-      allow write: if isAdmin() && request.resource.data.nodes is map && request.resource.data.nodes.size() <= 2000;
+      allow write: if validDeckFlags(request.resource.data)
+        && (isAdmin() || (isMod() && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasOnly(['tags', 'updatedAt', 'updatedBy'])));
     }
     match /shared/ankiIndex {
       allow read: if true;
