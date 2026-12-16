@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.77',
     date: '2026-12-16',
     title: 'Soạn bài bỏ bước Tổng quan, nút Tạo câu hỏi cả bài',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Soạn bài – bước Bộ câu hỏi có nút "Tạo câu hỏi" ở khung bên trái: Claude soạn câu trắc nghiệm cho cả bài Chuẩn hoá, lần lượt từng mục chính (xong mục nào hiện mục đó), bỏ phần giới thiệu đầu bài, mục Ôn luyện và nguồn / tài liệu tham khảo ở cuối.',
