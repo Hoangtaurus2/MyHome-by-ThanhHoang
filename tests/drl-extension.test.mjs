@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DEFAULTS, SPEEDS, speedOf, clock, clubsFrom, estimateSeconds, exportJson, fileName, mergeScan, postsFrom, retryClubs, scrollsFor, weakPage } from '../chrome-extension/drl-core.js';
+import { DEFAULTS, SPEEDS, speedOf, clock, clubsFrom, estimateSeconds, exportJson, fileName, lastScanReport, mergeScan, postsFrom, retryClubs, scrollsFor, weakPage } from '../chrome-extension/drl-core.js';
 
 // Thời gian ước tính: 37 CLB × (8 giây + số lần cuộn × nghỉ cuộn trung bình) + 36 lần nghỉ giữa 2 trang (trung bình).
 assert.equal(scrollsFor(2), 0); assert.equal(scrollsFor(5), 1); assert.equal(scrollsFor(10), 3);
@@ -31,6 +31,11 @@ const merged = mergeScan(first, { scannedAt: 'y', clubs: [{ ...clubs[1], status:
 assert.deepEqual(merged.clubs.map(club => [club.stt, club.status]), [['1', 'ok'], ['4', 'ok']]);
 assert.equal(merged.scannedAt, 'x');
 assert.equal(mergeScan({ scannedAt: 'x', finishedAt: 'a', clubs: [] }, { scannedAt: 'y', finishedAt: 'b', clubs: [] }, clubs).finishedAt, 'b');
+{
+  const last = { finishedAt: '2026-12-16T08:50:12Z', summary: { seconds: 565 }, clubs: [{ posts: [{ hasKey: true }, { hasKey: false }] }, { posts: [{ hasKey: true }] }] };
+  assert.equal(lastScanReport(last, Date.parse('2026-12-16T11:40:00Z')), 'Lần quét gần nhất: 15:50  Thứ Tư, 16-12-2026\nThời gian quét: 09:25\nSố CLB đã quét: 2\nSố bài đã quét: 3\nSố bài có ĐRL: 2');
+  assert.equal(lastScanReport(last, Date.parse('2026-12-16T09:30:00Z')), '');
+}
 {
   const text = exportJson({ scannedAt: '2026-12-16T08:40:00.000Z', finishedAt: '2026-12-16T08:50:12.000Z', clubs: [] });
   const out = JSON.parse(text);

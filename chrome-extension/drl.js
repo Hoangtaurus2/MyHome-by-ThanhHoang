@@ -6,7 +6,7 @@
 //   drl.html?auto=1 (app mở): tự quét tất cả CLB, 5 bài · An toàn.
 // Kết quả quét lần gần nhất lưu trong tiện ích (drlScan), mở lại trang vẫn còn.
 import { parseCsv, scanClubPage } from './drl-page.js';
-import { CLUB_CSV, DEFAULTS, SHEET_URL, SPEEDS, speedOf, clock, clubsFrom, estimateSeconds, exportJson, fileName, mergeScan, postsFrom, retryClubs, weakPage } from './drl-core.js';
+import { CLUB_CSV, DEFAULTS, SHEET_URL, SPEEDS, speedOf, clock, clubsFrom, estimateSeconds, exportJson, fileName, lastScanReport, mergeScan, postsFrom, retryClubs, weakPage } from './drl-core.js';
 
 const $ = selector => document.querySelector(selector);
 const esc = value => String(value ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -147,6 +147,9 @@ function report(scan) {
   const posts = scan.clubs.reduce((sum, club) => sum + club.posts.length, 0);
   const keyed = scan.clubs.reduce((sum, club) => sum + club.posts.filter(post => post.hasKey).length, 0);
   const errors = scan.clubs.filter(club => club.status === 'error').length;
+  // Lần quét đã quá 1 tiếng (mở lại trang): báo gọn lần quét gần nhất.
+  const stale = lastScanReport(scan);
+  if (stale) { progress(stale, false); return; }
   progress(`Đã quét: ${scan.clubs.length}/${scan.target || clubs.length} CLB\nThời gian: ${clock(s.seconds || 0)}\nBài mới: ${posts}\nBài có key ĐRL: ${keyed}${errors ? `\nLỗi: ${errors} CLB (bấm Quét lại)` : ''}${s.note ? `\n${s.note}` : ''}`, Boolean(s.note || errors));
 }
 

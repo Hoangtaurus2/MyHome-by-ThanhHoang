@@ -58,6 +58,18 @@ export function exportJson(scan, now = new Date()) {
   const done = finishedAt || now.toISOString();
   return JSON.stringify({ 'Thời gian quét': { 'Bắt đầu': vnTime(scannedAt || done), 'Xong': vnTime(done) }, source: 'MyHome extension', ...rest }, null, 2);
 }
+// Mở trang quét khi lần quét gần nhất đã quá 1 tiếng (anh chốt 2026-12-16): báo gọn lần quét đó.
+export const STALE_MS = 60 * 60 * 1000;
+const WEEKDAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+export function lastScanReport(scan, now = Date.now()) {
+  const at = Date.parse(scan?.finishedAt || scan?.scannedAt);
+  if (!Number.isFinite(at) || now - at <= STALE_MS) return '';
+  const vn = new Date(at + 7 * 3600e3); const d = vn.toISOString();
+  const posts = (scan.clubs || []).reduce((sum, club) => sum + (club.posts || []).length, 0);
+  const keyed = (scan.clubs || []).reduce((sum, club) => sum + (club.posts || []).filter(post => post.hasKey).length, 0);
+  return [`Lần quét gần nhất: ${d.slice(11, 16)}  ${WEEKDAYS[vn.getUTCDay()]}, ${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}`,
+    `Thời gian quét: ${clock(scan.summary?.seconds || 0)}`, `Số CLB đã quét: ${(scan.clubs || []).length}`, `Số bài đã quét: ${posts}`, `Số bài có ĐRL: ${keyed}`].join('\n');
+}
 // Quét lại: gộp kết quả mới của các CLB quét lại vào lần quét trước (theo STT), giữ thứ tự danh sách CLB.
 export function mergeScan(previous, again, clubs) {
   const byStt = new Map([...(previous?.clubs || []), ...again.clubs].map(club => [club.stt, club]));

@@ -17,6 +17,7 @@ export const CHANGELOG = [
       added: [
         'Sự kiện – bài nhắc lại có đổi ngày hoặc số điểm được tạo thành sự kiện mới, gắn tag "Cập nhật" (xanh dương) dưới tên sự kiện.',
         'Tiện ích MyHome 1.3.1 – đầu file drl-….json có "Thời gian quét": Bắt đầu và Xong (giờ Việt Nam, tính chung cả lần quét, Quét lại thì cập nhật giờ Xong); tên file theo giờ Xong. App so giờ Xong với giờ máy.',
+        'Tiện ích MyHome 1.3.1 – mở trang quét khi lần quét gần nhất đã quá 1 tiếng: báo gọn Lần quét gần nhất (giờ:phút Thứ, ngày-tháng-năm) · Thời gian quét · Số CLB đã quét · Số bài đã quét · Số bài có ĐRL.',
       ],
     },
   },
