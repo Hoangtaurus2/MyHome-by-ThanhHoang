@@ -32,11 +32,14 @@ assert.match(prompt, /- Học phần: KHTK\n- Bài: B1/);
 assert.match(prompt, /<doan>\n- Sợi trục: dẫn xung\n<\/doan>/);
 assert.match(prompt, /<y-chinh>\ndẫn xung\n<\/y-chinh>/);
 // 0.6.11: prompt viết kiểu chỉ dẫn (anh chốt), chỉ câu hỏi, không hints/guide.
-assert.match(prompt, /bao quát toàn bộ nội dung trong phần được chọn/);
-assert.match(prompt, /tổng quát đến ý chi tiết/);
-assert.match(prompt, /tự đứng được/);
-assert.match(prompt, /sửa lại cho đúng/);
-assert.match(prompt, /từ 3 ý trở lên thì sử dụng câu hỏi trắc nghiệm dạng tổ hợp/);
+// 0.6.78: prompt v2.1 (anh chốt): nguyên tắc nền, phân rã ý, ma trận 3 bậc có câu chuỗi trình tự.
+assert.match(prompt, /bao quát toàn bộ ý chính/);
+assert.match(prompt, /từ tổng quát đến chi tiết/);
+assert.match(prompt, /đọc riêng vẫn đủ chủ ngữ, vị ngữ/);
+assert.match(prompt, /sai chính tả hoặc thuật ngữ chưa chuẩn thì sửa cho đúng/);
+assert.match(prompt, /Liệt kê tổ hợp: dùng khi nội dung có từ 3 đặc điểm trở lên/);
+assert.match(prompt, /Chỉ dùng kiến thức có trong nội dung được cung cấp/);
+assert.match(prompt, /tránh "Tất cả các phương án trên"/);
 assert.match(prompt, /explanation/);
 assert.doesNotMatch(prompt, /"type":"flip"/);
 assert.doesNotMatch(prompt, /hints|guide/);
@@ -189,10 +192,9 @@ assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
   const flips = parseQuestions('{"cards":[{"type":"flip","front":"Cơ là gì?","back":"Mô co rút"}]}');
   assert.equal(flips[0].card.type, 'flip');
   // Giải thích: khái niệm + từng lựa chọn.
-  assert.match(DEFAULT_QUESTION_RULES, /nội dung gần trong cùng bài/);
-  assert.match(DEFAULT_QUESTION_RULES, /nhắc lại chủ ngữ để đứng riêng vẫn đủ và đúng nghĩa/);
-  assert.match(DEFAULT_QUESTION_RULES, /app tự chép đoạn định nghĩa/);
-  assert.match(DEFAULT_QUESTION_RULES, /Cơ được định nghĩa gồm những ý nào sau đây\?/);
+  assert.match(DEFAULT_QUESTION_RULES, /lân cận trong cùng bài/);
+  assert.match(DEFAULT_QUESTION_RULES, /mỗi mệnh đề là câu trọn vẹn nhắc lại chủ ngữ/);
+  assert.match(DEFAULT_QUESTION_RULES, /app tự chép đoạn kiến thức của mục Nguồn/);
 }
 
 // Phòng học (0.6.12): nhận xét "(n) ✓/✗ lý do" hiện ngay cạnh mệnh đề khi lật; Giải thích chỉ còn định nghĩa nguyên văn.
@@ -262,7 +264,7 @@ assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
   // Thẻ không nhãn luôn được học.
   assert.deepEqual(filterByLevel(['a', 'b', 'c', 'd'], { a: 'nb', b: 'th', c: 'vd' }, ['nb']), ['a', 'd']);
   assert.match(DEFAULT_QUESTION_RULES, /"Nhãn: Nhận biết · Đảo chiều"/);
-  for (const form of ['Hỏi thẳng', 'Đảo chiều', 'Liệt kê', 'So sánh / phân biệt', 'Điền khuyết', 'Con số / mốc', 'Phân loại / xếp nhóm', 'Giải thích nguyên nhân', 'Cơ chế / trình tự', 'Hệ quả', 'So sánh điểm cốt lõi', 'Diễn đạt lại', 'Tìm phát biểu chưa chính xác', 'Tình huống thực tế', 'Lâm sàng', 'Áp dụng số liệu', 'Dự đoán khi thay đổi', 'Kết hợp 2 khái niệm']) assert.ok(DEFAULT_QUESTION_RULES.includes(form), form);
+  for (const form of ['Hỏi thẳng', 'Đảo chiều', 'Liệt kê tổ hợp', 'So sánh / phân biệt bề mặt', 'Điền khuyết', 'Con số / mốc', 'Phân loại / xếp nhóm', 'Sắp xếp trình tự chuỗi', 'Mắt xích liền kề', 'Giải thích nguyên nhân', 'Mũi tên chuyển pha', 'Cơ chế phối hợp', 'Hệ quả trực tiếp', 'So sánh điểm cốt lõi', 'Diễn đạt lại', 'Tìm phát biểu chưa chính xác', 'Tình huống thực tế', 'Tình huống lâm sàng', 'Áp dụng số liệu', 'Đứt gãy chuỗi', 'Kết hợp đa khái niệm']) assert.ok(DEFAULT_QUESTION_RULES.includes(form), form);
 }
 
 // Số trên "Bộ câu hỏi (N)" và dòng mờ theo thẻ còn trong bộ thẻ (0.6.14).
@@ -294,7 +296,7 @@ assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
   assert.deepEqual(mixed.card.explanation.split('\n').map(line => line.match(/^"([^"]+)"/)[1]), order);
   assert.equal(plainHeadings('### A. Định nghĩa\n- ý'), 'A. Định nghĩa\n- ý');
   assert.equal(explanationText('### A. Định nghĩa\n- ý'), richText('A. Định nghĩa\n- ý'));
-  assert.match(DEFAULT_QUESTION_RULES, /như một câu tự nhiên trong đề thi \(ví dụ "Cơ là loại mô sinh học nào\?"/);
+  assert.match(DEFAULT_QUESTION_RULES, /Câu dẫn mở đầu ngay bằng đối tượng/);
   assert.match(DEFAULT_QUESTION_RULES, /không kèm dấu #/);
 }
 
@@ -345,5 +347,5 @@ assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
   assert.equal(fillDefinition('Định nghĩa cũ', [md]), 'Định nghĩa cũ');
   assert.match(DEFAULT_QUESTION_RULES, /"Nguồn: 1\. Khái niệm cơ"/);
   assert.doesNotMatch(DEFAULT_QUESTION_RULES, /✓|✗/);
-  assert.match(DEFAULT_QUESTION_RULES, /"bó cơ", "sợi cơ", "nhục tiết"/);
+  assert.match(DEFAULT_QUESTION_RULES, /"Nguồn: Đoạn văn: <5–8 từ đầu của đoạn>"/);
 }

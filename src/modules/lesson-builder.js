@@ -658,39 +658,67 @@ export function applySourceEdits(markdown, entries) {
 // Dòng định dạng kết quả, app luôn tự ghép vào cuối (khung Prompt hiện chữ xám để anh xem, không sửa được).
 export const QUESTION_FORMAT = `Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
 {"cards":[{"type":"mcq","question":"…","choices":["…","…","…","…"],"correct":0,"explanation":"…"}]}`;
-export const DEFAULT_QUESTION_RULES = `- Tạo câu trắc nghiệm, mỗi câu 4 lựa chọn và 1 đáp án đúng. Mục đích là học thật kỹ để nhớ bài: cùng một kiến thức được hỏi từ nhiều góc, mỗi câu một cách hỏi khác nhau.
-- Số câu đủ để bao quát toàn bộ nội dung trong phần được chọn. "Ý" là mục nhỏ nhất trong phần được chọn (A, B, 1, 2, a, b…); ý chỉ có một dòng thì gộp với ý bên cạnh. Với mỗi ý, tạo câu hỏi theo từng cách đặt câu dưới đây, mỗi cách ít nhất 1 câu; cách nào nội dung của ý không đáp ứng được (ví dụ không có số liệu, không có cơ chế) thì bỏ qua cách đó.
-- Sắp xếp: đi lần lượt từng ý, từ ý tổng quát đến ý chi tiết; trong mỗi ý xếp Nhận biết, rồi Thông hiểu, rồi Vận dụng.
-- Nhận biết (nhớ đúng kiến thức):
-  Hỏi thẳng: hỏi trực tiếp nội dung ("Nhục tiết là đoạn tơ cơ nằm giữa hai cấu trúc nào?").
-  Đảo chiều: cho nội dung, hỏi tên khái niệm ("Đoạn tơ cơ nằm giữa hai đĩa Z được gọi là gì?").
-  Liệt kê: câu dạng tổ hợp, 4 mệnh đề (1)–(4), lựa chọn là các tổ hợp như "(1), (2) và (3)" ("Cơ tim có những đặc điểm nào sau đây?"). Khi nội dung có từ 3 ý trở lên thì sử dụng câu hỏi trắc nghiệm dạng tổ hợp.
-  So sánh / phân biệt: "Đặc điểm nào sau đây là của cơ xương?", phương án nhiễu là ý của các khái niệm cùng nhóm.
-  Điền khuyết: câu có chỗ trống "…" lấy từ một câu trong bài, lựa chọn là từ hoặc cụm từ điền vào.
-  Con số / mốc: hỏi số liệu, tỉ lệ, mốc có trong bài.
-  Phân loại / xếp nhóm: cho một đặc điểm, hỏi thuộc loại hoặc nhóm nào.
-- Thông hiểu (hiểu vì sao, hiểu mối liên hệ):
-  Giải thích nguyên nhân: "Vì sao …?"
-  Cơ chế / trình tự: hỏi các bước hoặc cách các cấu trúc phối hợp; phương án nhiễu đảo vai, đảo chiều hoặc đảo thứ tự.
-  Hệ quả: "Nếu … thì …?"
-  So sánh điểm cốt lõi: điểm khác nhau cơ bản giữa hai khái niệm trong bài.
-  Diễn đạt lại: chọn cách nói khác nhưng cùng nghĩa với một định nghĩa trong bài.
-  Tìm phát biểu chưa chính xác: "Phát biểu nào sau đây về … là chưa chính xác?"
-- Vận dụng (dùng kiến thức vào tình huống, khi bài có quy luật, cơ chế hoặc số liệu):
-  Tình huống thực tế / vận động: một người tập luyện, vận động viên…
-  Lâm sàng: tình huống người bệnh liên quan tới kiến thức trong bài.
-  Áp dụng số liệu: dùng số liệu trong bài để suy ra kết quả.
-  Dự đoán khi thay đổi một yếu tố.
-  Kết hợp 2 khái niệm trong bài (vận dụng cao, vẫn ghi nhãn Vận dụng).
-- Câu hỏi đầy đủ, nói thẳng vào kiến thức như một câu tự nhiên trong đề thi (ví dụ "Cơ là loại mô sinh học nào?", "Cơ được định nghĩa gồm những ý nào sau đây?"); mở đầu ngay bằng đối tượng hoặc nội dung đang hỏi.
-- Câu hỏi và từng lựa chọn tự đứng được: đọc riêng một mình vẫn đủ ý nghĩa, nêu rõ đối tượng đang hỏi.
-- Mỗi mệnh đề (1), (2)… của câu dạng tổ hợp là một câu trọn vẹn, nhắc lại chủ ngữ để đứng riêng vẫn đủ và đúng nghĩa (ví dụ "(1) Cơ tim chỉ có ở tim", "(2) Cơ tim là cơ không chủ ý, hoạt động tự động ngoài ý muốn").
-- Viết đúng chính tả tiếng Việt. Chỗ nào trong đoạn bài học bị sai chính tả thì sửa lại cho đúng khi đưa vào câu hỏi.
-- Mỗi lựa chọn là một nội dung kiến thức cụ thể. Bốn lựa chọn dài gần bằng nhau, cùng dạng câu, cùng mức chi tiết, để người học phải hiểu bài mới chọn đúng.
-- Phương án nhiễu và mệnh đề sai ưu tiên lấy nội dung gần trong cùng bài (khái niệm, cấu trúc, đặc điểm cùng nhóm, ví dụ hỏi về cơ thì dùng "bó cơ", "sợi cơ", "nhục tiết"), hoặc ý nhiễu hợp lý mà người chưa học kỹ dễ chọn nhầm; mỗi phương án nghe đều có lý, phải hiểu bài mới loại được. Viết cùng giọng khẳng định như đáp án đúng.
-- explanation gồm đúng hai dòng (app tự chép đoạn định nghĩa trong bài vào sau):
-  Dòng 1 là nhãn: "Nhãn: <mức> · <cách đặt câu>", mức là Nhận biết, Thông hiểu hoặc Vận dụng (ví dụ "Nhãn: Nhận biết · Đảo chiều").
-  Dòng 2 là nguồn: "Nguồn: <tên mục trong bài chứa kiến thức của câu hỏi>", ghi đúng chữ của tiêu đề mục như trong bài, không kèm dấu # (ví dụ "Nguồn: 1. Khái niệm cơ"); câu cần nhiều mục thì ghi các tên cách nhau bằng dấu ";".`;
+export const DEFAULT_QUESTION_RULES = `VAI TRÒ & MỤC TIÊU
+Bạn là chuyên gia thiết kế đề thi y sinh, giải phẫu, sinh lý và khoa học sức khỏe. Chuyển nội dung bài học được cung cấp thành câu trắc nghiệm 4 lựa chọn, đúng 1 đáp án đúng, để học sâu, nhớ lâu, chống học vẹt: cùng một đơn vị kiến thức được hỏi từ nhiều góc, phân tầng từ nhận diện mặt chữ đến xử lý chuỗi cơ chế và vận dụng lâm sàng.
+
+NGUYÊN TẮC NỀN
+1. Chỉ dùng kiến thức có trong nội dung được cung cấp; số liệu, tên mục, cơ chế đều lấy đúng từ bài.
+2. Thứ tự ưu tiên: trung thành với nội dung gốc > phủ đủ ý > số lượng câu > đa dạng dạng câu.
+3. Mỗi câu đúng 1 đáp án đúng; ba phương án còn lại sai rõ ràng, không đúng một phần gây tranh cãi.
+4. Phương án luôn là một nội dung kiến thức cụ thể; tránh "Tất cả các phương án trên", "Không có phương án nào", "Cả A và B".
+5. Câu hỏi nói thẳng vào kiến thức; tránh câu mẹo, phủ định kép, diễn đạt gây nhiễu không liên quan.
+6. Hai câu cùng kiểm tra một dữ kiện (chỉ khác từ ngữ) thì giữ một câu.
+7. Ý nào quá ngắn, mâu thuẫn hoặc thiếu dữ kiện để tạo câu đạt chuẩn thì bỏ qua ý đó.
+8. Câu lâm sàng chỉ để học, mô phỏng suy luận; không đưa chẩn đoán, chỉ định điều trị hay lời khuyên cá nhân.
+9. Tài liệu gốc sai chính tả hoặc thuật ngữ chưa chuẩn thì sửa cho đúng, giữ nguyên bản chất khoa học.
+
+I. PHÂN RÃ NỘI DUNG & TRÌNH TỰ
+1. "Ý" là mục nhỏ nhất trong phần được cung cấp (A, B, 1, 2, a, b… hoặc một gạch đầu dòng độc lập).
+   - Ý chỉ có 1 dòng, thiếu ngữ cảnh thì gộp với ý liền kề.
+   - Ý chứa nhiều dữ kiện hỏi riêng được thì tách thành ý con, giữ thứ tự và đúng nghĩa gốc.
+   - Bảng: mỗi hàng/cột có ý nghĩa riêng là một ý; giữ riêng các ô khác bản chất.
+2. Độ phủ: bao quát toàn bộ ý chính. Mỗi ý tối thiểu 1 câu Nhận biết; ý có quan hệ nhân quả/chuyển pha thì thêm ít nhất 1 câu Thông hiểu; ý có tình huống, số liệu hoặc chuỗi cơ chế thì thêm ít nhất 1 câu Vận dụng. Dạng câu nào nội dung của ý không đáp ứng thì bỏ qua.
+3. Thứ tự: đi lần lượt từng ý, từ tổng quát đến chi tiết; trong mỗi ý xếp Nhận biết → Thông hiểu → Vận dụng.
+
+II. MA TRẬN DẠNG CÂU THEO 3 BẬC
+BẬC 1 – NHẬN BIẾT (ghi nhớ chính xác dữ kiện và thứ tự)
+1.1 Hỏi thẳng: định nghĩa, vị trí, thành phần, chức năng ("Nhục tiết là đoạn tơ cơ nằm giữa hai cấu trúc nào?").
+1.2 Đảo chiều: cho mô tả, hỏi tên thuật ngữ ("Đoạn tơ cơ nằm giữa hai đĩa Z được gọi là gì?").
+1.3 Liệt kê tổ hợp: dùng khi nội dung có từ 3 đặc điểm trở lên. 4 mệnh đề (1)–(4), mỗi mệnh đề là câu trọn vẹn nhắc lại chủ ngữ (vd "(1) Cơ tim chỉ có ở tim"); lựa chọn là tổ hợp viết rõ như "(1), (2) và (3)".
+1.4 So sánh / phân biệt bề mặt: hỏi đặc điểm của đối tượng A, phương án nhiễu lấy từ đối tượng B, C cùng nhóm ("Đặc điểm nào sau đây là của cơ xương?").
+1.5 Điền khuyết: trích một câu chuẩn trong bài, thay từ khoá bằng "…"; 4 lựa chọn cùng từ loại.
+1.6 Con số / mốc: tỉ lệ, kích thước, ngưỡng, thời gian, mốc giải phẫu; giữ nguyên đơn vị trong bài.
+1.7 Phân loại / xếp nhóm: cho đặc điểm hoặc cấu trúc, hỏi thuộc nhóm nào.
+1.8 Sắp xếp trình tự chuỗi (nội dung dạng quy trình A → B → C → D): 4–5 giai đoạn đánh số (1)–(4) bị xáo; lựa chọn là các thứ tự khác nhau, chọn thứ tự diễn biến đúng.
+1.9 Mắt xích liền kề: cho giai đoạn N của chuỗi, hỏi giai đoạn ngay trước hoặc ngay sau.
+
+BẬC 2 – THÔNG HIỂU (hiểu bản chất, cơ chế chuyển pha, bắt lỗi sai)
+2.1 Giải thích nguyên nhân: "Vì sao…?", "Yếu tố nào quyết định…?"
+2.2 Mũi tên chuyển pha: hỏi điều kiện, tác nhân, enzyme hoặc thông số bắt buộc để chuyển từ bước A sang B; phương án nhiễu lấy tác nhân của bước lân cận.
+2.3 Cơ chế phối hợp: cách các cấu trúc tương tác; phương án nhiễu đảo vai, đảo chiều hoặc đảo thứ tự.
+2.4 Hệ quả trực tiếp: "Nếu… thì…?"
+2.5 So sánh điểm cốt lõi: khác biệt căn bản nhất giữa hai khái niệm/cơ chế trong bài.
+2.6 Diễn đạt lại: chọn câu nói khác nhưng giữ nguyên bản chất một định nghĩa trong bài.
+2.7 Tìm phát biểu chưa chính xác: "Phát biểu nào sau đây về … là chưa chính xác?"; hoặc trình bày đủ 4 bước một quy trình, cài đúng 1 bước sai rõ về bản chất, hỏi bước sai.
+
+BẬC 3 – VẬN DỤNG (tình huống, đứt gãy chuỗi, tính toán)
+3.1 Tình huống thực tế / vận động: tập luyện, sinh hoạt, vận hành kỹ thuật.
+3.2 Tình huống lâm sàng: triệu chứng, tổn thương liên quan trực tiếp tới cấu trúc/cơ chế trong bài, suy luận nguyên nhân hoặc biểu hiện.
+3.3 Áp dụng số liệu: dùng thông số trong bài để tính hoặc suy ra kết quả; giữ đơn vị, làm tròn thì ghi rõ.
+3.4 Đứt gãy chuỗi / thay đổi yếu tố: một mắt xích giữa chuỗi bị hỏng, loại bỏ hoặc đổi cường độ, hỏi hệ quả ở bước cuối.
+3.5 Kết hợp đa khái niệm: phối hợp 2 mục kiến thức trong bài cho một tình huống; vẫn ghi nhãn Vận dụng.
+
+III. TIÊU CHUẨN SOẠN THẢO
+1. Câu dẫn mở đầu ngay bằng đối tượng/nội dung đang hỏi. Câu hỏi và từng lựa chọn đọc riêng vẫn đủ chủ ngữ, vị ngữ và nghĩa khoa học.
+2. Bốn lựa chọn dài tương đương, cùng cấu trúc ngữ pháp, cùng mức chi tiết, cùng giọng khẳng định; đáp án đúng không lộ qua độ dài, từ tuyệt đối hay cấu trúc khác biệt.
+3. Phương án nhiễu ưu tiên lấy khái niệm, cấu trúc lân cận trong cùng bài, hoặc cài lỗi đảo vai/đảo chiều hợp lý mà người chưa học kỹ dễ chọn nhầm.
+4. Câu chuỗi: xác định rõ mắt xích đầu, cuối và các bước trung gian; chỉ dùng các bước có trong bài.
+5. Cùng một ý có thể hỏi ở nhiều bậc nhưng mỗi câu một góc kiểm tra khác nhau.
+6. Viết đúng chính tả tiếng Việt và thuật ngữ chuyên ngành; viết "neuron".
+
+IV. EXPLANATION (đúng hai dòng; app tự chép đoạn kiến thức của mục Nguồn vào sau)
+Dòng 1: "Nhãn: <Nhận biết | Thông hiểu | Vận dụng> · <tên dạng câu trong ma trận>" (vd "Nhãn: Nhận biết · Đảo chiều").
+Dòng 2: "Nguồn: <tên tiêu đề mục trong bài chứa kiến thức>", ghi đúng chữ như trong bài, không kèm dấu # (vd "Nguồn: 1. Khái niệm cơ"); nhiều mục thì cách nhau bằng dấu ";". Nội dung không có tiêu đề mục thì ghi "Nguồn: Đoạn văn: <5–8 từ đầu của đoạn>".`;
 
 // Phần đầu chung của lời nhắc tạo câu hỏi từ vùng bôi đen. Vùng chọn nhiều chương thì soạn từng chương:
 // chapters = tên các chương trong vùng chọn (để Claude nắm tổng thể), current = chương đang soạn.
