@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DEFAULTS, SPEEDS, speedOf, clock, clubsFrom, estimateSeconds, fileName, mergeScan, postsFrom, retryClubs, scrollsFor, weakPage } from '../chrome-extension/drl-core.js';
+import { DEFAULTS, SPEEDS, speedOf, clock, clubsFrom, estimateSeconds, exportJson, fileName, mergeScan, postsFrom, retryClubs, scrollsFor, weakPage } from '../chrome-extension/drl-core.js';
 
 // Thời gian ước tính: 37 CLB × (8 giây + số lần cuộn × nghỉ cuộn trung bình) + 36 lần nghỉ giữa 2 trang (trung bình).
 assert.equal(scrollsFor(2), 0); assert.equal(scrollsFor(5), 1); assert.equal(scrollsFor(10), 3);
@@ -30,6 +30,11 @@ assert.deepEqual(retryClubs(first, clubs).map(club => club.stt), ['1', '4']);
 const merged = mergeScan(first, { scannedAt: 'y', clubs: [{ ...clubs[1], status: 'ok', posts }, { ...clubs[0], status: 'ok', posts: [] }] }, clubs);
 assert.deepEqual(merged.clubs.map(club => [club.stt, club.status]), [['1', 'ok'], ['4', 'ok']]);
 assert.equal(merged.scannedAt, 'x');
+assert.equal(mergeScan({ scannedAt: 'x', finishedAt: 'a', clubs: [] }, { scannedAt: 'y', finishedAt: 'b', clubs: [] }, clubs).finishedAt, 'b');
+{
+  const out = JSON.parse(exportJson({ scannedAt: '2026-12-16T08:40:00.000Z', finishedAt: '2026-12-16T08:50:12.000Z', clubs: [] }, new Date('2026-12-16T08:51:00.000Z')));
+  assert.equal(out.finishedAtVn, '16/12/2026 15:50:12'); assert.equal(out.scannedAtVn, '16/12/2026 15:40:00'); assert.equal(out.exportedAt, '2026-12-16T08:51:00.000Z');
+}
 assert.deepEqual(retryClubs(merged, clubs), []);
 console.log('PASS extension retry merge');
 

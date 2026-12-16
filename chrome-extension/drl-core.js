@@ -48,13 +48,20 @@ export const fileName = date => {
   return `drl-${day ? `thu${day + 1}` : 'cn'}-${d.slice(11, 13)}h${d.slice(14, 16)}-${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}.json`;
 };
 
-export function exportJson(scan) {
-  return JSON.stringify({ source: 'MyHome extension', ...scan }, null, 2);
+// Giờ Việt Nam dễ đọc: "16/12/2026 15:50:12".
+export const vnTime = iso => { const at = Date.parse(iso); if (!Number.isFinite(at)) return ''; const d = new Date(at + 7 * 3600e3).toISOString(); return `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)} ${d.slice(11, 19)}`; };
+// File xuất ghi đủ giờ (anh dặn 2026-12-16, app MyHome so giờ này với giờ máy, lệch > 1 tiếng thì quét lại):
+//   scannedAt: lúc bắt đầu lần quét đầu · finishedAt: lúc quét xong lần gần nhất (cả Quét lại) · exportedAt: lúc xuất file;
+//   mỗi CLB có scannedAt riêng. Kèm bản giờ Việt Nam (…Vn) để anh đọc.
+export function exportJson(scan, now = new Date()) {
+  const exportedAt = now.toISOString(); const finishedAt = scan.finishedAt || exportedAt;
+  return JSON.stringify({ source: 'MyHome extension', ...scan, finishedAt, exportedAt, timeZone: 'Asia/Ho_Chi_Minh',
+    scannedAtVn: vnTime(scan.scannedAt), finishedAtVn: vnTime(finishedAt), exportedAtVn: vnTime(exportedAt) }, null, 2);
 }
 // Quét lại: gộp kết quả mới của các CLB quét lại vào lần quét trước (theo STT), giữ thứ tự danh sách CLB.
 export function mergeScan(previous, again, clubs) {
   const byStt = new Map([...(previous?.clubs || []), ...again.clubs].map(club => [club.stt, club]));
-  return { ...previous, ...again, scannedAt: previous?.scannedAt || again.scannedAt, clubs: clubs.map(club => byStt.get(club.stt)).filter(Boolean) };
+  return { ...previous, ...again, scannedAt: previous?.scannedAt || again.scannedAt, finishedAt: again.finishedAt || previous?.finishedAt, clubs: clubs.map(club => byStt.get(club.stt)).filter(Boolean) };
 }
 // CLB cần quét lại: báo lỗi, hoặc chưa quét tới (dừng giữa chừng).
 export const retryClubs = (scan, clubs) => clubs.filter(club => { const done = scan?.clubs.find(item => item.stt === club.stt); return !done || done.status === 'error'; });

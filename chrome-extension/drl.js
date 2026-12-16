@@ -177,7 +177,7 @@ async function runScan(list, retry = false) {
       }
       if (result?.login) { setStatus(index, '<span class="st-bad">Cần đăng nhập Facebook</span>'); stopNote = 'Facebook đòi đăng nhập: anh đăng nhập Facebook trong Cốc Cốc rồi bấm Quét lại.'; break; }
       if (result?.blocked) { setStatus(index, '<span class="st-bad">Facebook tạm chặn</span>'); stopNote = `Facebook báo tạm chặn ở CLB ${club.stt}. Dừng quét, lát nữa bấm Quét lại.`; break; }
-      const item = { ...club, status: result?.error ? 'error' : 'ok', error: result?.error || '', posts: postsFrom(result) };
+      const item = { ...club, scannedAt: new Date().toISOString(), status: result?.error ? 'error' : 'ok', error: result?.error || '', posts: postsFrom(result) };
       scan.clubs.push(item);
       fresh += item.posts.length;
       setStatus(index, clubStatus(item), false, item);
@@ -189,6 +189,7 @@ async function runScan(list, retry = false) {
     await closeScanWindow();
     running = false;
   }
+  scan.finishedAt = new Date().toISOString();
   const seconds = Math.round((Date.now() - startedAt) / 1000);
   lastScan = retry ? { ...mergeScan(lastScan, scan, clubs), target: lastScan.target } : scan;
   lastScan.summary = { seconds: retry ? (lastScan.summary?.seconds || 0) + seconds : seconds, note: stopNote };
@@ -202,7 +203,7 @@ async function runScan(list, retry = false) {
 // ---- Xuất: file JSON vào thư mục Tải về (app MyHome xử lý) ----
 function exportScan(scan) {
   const url = URL.createObjectURL(new Blob([exportJson(scan)], { type: 'application/json' }));
-  const link = Object.assign(document.createElement('a'), { href: url, download: fileName(new Date(scan.scannedAt)) });
+  const link = Object.assign(document.createElement('a'), { href: url, download: fileName(new Date(scan.finishedAt || scan.scannedAt)) });
   document.body.append(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
