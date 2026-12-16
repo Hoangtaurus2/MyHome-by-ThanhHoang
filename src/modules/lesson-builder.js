@@ -6,31 +6,31 @@ import { cardLanguage } from './card-tools.js';
 import { lessonLines, periodCount } from './library-link.js';
 import { safeName, semesterFolder, sessionNotePath } from './obsidian-vault.js';
 
-// Bốn bước nối thành một chuỗi: Nội dung → Chuẩn hoá → Dàn ý → Bộ câu hỏi. Mỗi bước là một file md trong Obsidian
+// 0.6.77: ba bước Nội dung → Chuẩn hoá → Bộ câu hỏi (bỏ hẳn bước Tổng quan; trước đó: Nội dung → Chuẩn hoá → Dàn ý → Bộ câu hỏi). Mỗi bước là một file md trong Obsidian
 // (số đầu tên file theo đúng thứ tự bước) và một Google Docs riêng để xem online. "old" là tên file trước 0.5.96, app tự đổi tên.
 // Bộ câu hỏi (0.6.3) thay bước Flashcard soạn cả bài: anh chọn từng đoạn, bôi đen ý chính rồi mới tạo câu hỏi.
 // File "4. Flashcard" cũ giữ nguyên (khung sửa bộ thẻ vẫn đồng bộ được với nó), không đổi tên sang file mới.
 export const STAGES = [
   { id: 'extract', label: 'Nội dung', file: '1. Nội dung.md', old: '1. File → md.md' },
   { id: 'normalize', label: 'Chuẩn hoá', file: '2. Chuẩn hoá.md', old: '2. Chuẩn hoá md.md' },
-  // 0.6.75: bước 3 đổi tên Dàn ý → Tổng quan (file Obsidian mang tên bài vẫn giữ nguyên chỗ, nay có phần Tổng quan trên, Dàn ý dưới).
-  { id: 'outline', label: 'Tổng quan', file: '3. Dàn ý.md', old: '4. Dàn ý & tổng kết.md' },
   { id: 'cards', label: 'Bộ câu hỏi', file: '4. Bộ câu hỏi.md', old: '' }
 ];
 export const FLASHCARD_FILE = '4. Flashcard.md';
 const FLASHCARD_OLD = '3. Md → Anki.md';
-// Nút Soạn bài chỉ chạy tới Tổng quan; Bộ câu hỏi anh tự làm từng đoạn.
+// File Tổng quan (trước là Dàn ý) của bài cũ: không xoá, chỉ đổi tên để anh tự xem / xoá (0.6.77).
+export const OUTLINE_FILES = ['3. Dàn ý.md', '4. Dàn ý & tổng kết.md'];
+// Nút Soạn bài chỉ chạy tới Chuẩn hoá; Bộ câu hỏi anh tự làm từng đoạn.
 export const AUTO_STAGES = STAGES.filter(stage => stage.id !== 'cards');
 export const stageIndex = id => STAGES.findIndex(stage => stage.id === id);
-// Model Claude cho bước 2, 3, 4 (bước 1 anh tự Nhập/Dán md). App chỉ nhận đúng các id này.
+// Model Claude cho bước Chuẩn hoá, Bộ câu hỏi (bước 1 anh tự Nhập/Dán md). App chỉ nhận đúng các id này.
 export const MODELS = [
   { id: 'claude-opus-5-5', label: 'Opus 5.5', power: 'Mạnh nhất', speed: 'Chậm nhất, tốn hạn mức nhất', hint: 'Chuẩn hoá: bài khó, nhiều thuật ngữ, cần sắp xếp lại kỹ.' },
-  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', power: 'Mạnh', speed: 'Nhanh vừa, tốn vừa', hint: 'Tổng quan và Bộ câu hỏi.' },
+  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', power: 'Mạnh', speed: 'Nhanh vừa, tốn vừa', hint: 'Bộ câu hỏi.' },
   { id: 'claude-haiku-5-5', label: 'Haiku 5.5', power: 'Nhẹ', speed: 'Nhanh nhất, rẻ nhất', hint: 'Bài ngắn, việc đơn giản. Soạn thẻ dễ sót ý.' }
 ];
 export const DEFAULT_MODEL = 'claude-sonnet-5-5';
 // Anh chốt 2026-11-25: Chuẩn hoá dùng Opus, các bước còn lại dùng Sonnet.
-export const STAGE_MODELS = { normalize: 'claude-opus-5-5', outline: 'claude-sonnet-5-5', cards: 'claude-sonnet-5-5' };
+export const STAGE_MODELS = { normalize: 'claude-opus-5-5', cards: 'claude-sonnet-5-5' };
 export const stageModel = (stageId, saved) => modelFor(saved || STAGE_MODELS[stageId]).id;
 export const modelFor = id => MODELS.find(model => model.id === id) || MODELS.find(model => model.id === DEFAULT_MODEL);
 // Google Docs của bài (chặng 2): thư mục Drive giảng viên lấy từ link Drive; mã bài cố định theo thư mục Soạn bài.
@@ -191,10 +191,18 @@ export function cardsFromMarkdown(markdown) {
     .filter(card => card.front && card.back)
     .map(card => normalizeCard({ id: newId(), type: 'flip', ...card }));
 }
-// Dàn ý của bài trong thư mục ẩn là file thấy được "<thư mục giảng viên>/<bài>.md"; các bước khác nằm trong thư mục ẩn.
-export const stageFile = (folder, stageId) => (stageId === 'outline' && String(folder).startsWith(`${WORK_ROOT}/`)
-  ? `${folder.slice(WORK_ROOT.length + 1)}.md`
-  : `${folder}/${STAGES.find(stage => stage.id === stageId).file}`);
+// File thấy được trong Obsidian "<thư mục giảng viên>/<bài>.md" là bài Chuẩn hoá (0.6.77; trước đó là Tổng quan / Dàn ý);
+// Nội dung và Bộ câu hỏi nằm trong thư mục ẩn.
+const visibleFile = folder => (String(folder).startsWith(`${WORK_ROOT}/`) ? `${folder.slice(WORK_ROOT.length + 1)}.md` : '');
+export const stageFile = (folder, stageId) => (stageId === 'normalize' && visibleFile(folder)) || `${folder}/${STAGES.find(stage => stage.id === stageId).file}`;
+// Chỗ cất file Tổng quan cũ khi Chuẩn hoá ra thay: "<bài> (Tổng quan cũ).md" cạnh file bài.
+export const oldOverviewFile = folder => (visibleFile(folder) ? visibleFile(folder).replace(/\.md$/, ' (Tổng quan cũ).md') : `${folder}/3. Tổng quan (cũ).md`);
+// Bài soạn trước 0.6.77: file thấy được là Tổng quan, Chuẩn hoá còn trong thư mục ẩn. Trả các lần đổi tên cần làm (theo thứ tự).
+export function overviewMoves(folder) {
+  const shown = visibleFile(folder);
+  if (!shown) return [];
+  return [[shown, oldOverviewFile(folder)], [`${folder}/2. Chuẩn hoá.md`, shown]];
+}
 // Dàn ý không còn link sang Chuẩn hoá (file đó đã ẩn, link sẽ hỏng): [[đích|nhãn]] → nhãn.
 export const plainLinks = text => String(text || '').replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, target, label) => label || target.split('/').pop().split('#').pop());
 export const oldStageFile = (folder, stageId) => { const old = STAGES.find(stage => stage.id === stageId).old; return old ? `${folder}/${old}` : ''; };
@@ -214,12 +222,14 @@ export function renameStageLinks(text) {
 }
 // Mỗi bước một Google Docs riêng, nhận diện bằng mã cố định theo thư mục bài (Chuẩn hoá giữ mã cũ để cập nhật đúng Docs đã có).
 export const stageDocKey = (folder, stageId) => lessonDocKey(stageId === 'normalize' ? folder : `${folder}#${stageId}`);
+// Từ 0.6.64 mỗi bài chỉ một Google Docs. 0.6.77: Docs đó là bài Chuẩn hoá nhưng giữ mã của Docs Tổng quan cũ để cập nhật đúng Docs đã có.
+export const lessonDocKeyOf = folder => stageDocKey(folder, 'outline');
 export const stageDocName = (lesson, stageId) => `${lesson} - ${stageIndex(stageId) + 1}. ${STAGES[stageIndex(stageId)].label}`;
 // Docs không có cây thư mục nên tên file mang cả đường đi (0.6.62, anh chốt). Từ 0.6.64 chỉ còn Docs Dàn ý, tên đúng bằng chuỗi này:
 // "Học kì V - Chẩn đoán hình ảnh - Tài liệu chuẩn đoán hình ảnh 2026 - B1 1. Đại cương".
 export const lessonDocTitle = (session, lessonName) => [semesterFolder(session.semester), safeName(session.course?.name), safeName(session.lecturerName), safeName(lessonName)].join(' - ');
 // Các file của một bài, để chuyển từ thư mục cũ sang thư mục mới.
-export const lessonFiles = () => [...STAGES.flatMap(stage => [stage.file, stage.old]).filter(Boolean), FLASHCARD_FILE, FLASHCARD_OLD, 'Soạn bài.md', 'Lỗi Bộ câu hỏi.md'];
+export const lessonFiles = () => [...STAGES.flatMap(stage => [stage.file, stage.old]).filter(Boolean), ...OUTLINE_FILES, FLASHCARD_FILE, FLASHCARD_OLD, 'Soạn bài.md', 'Lỗi Bộ câu hỏi.md'];
 
 // Bộ thẻ ↔ file "3. Md → Anki" trong Obsidian: app nhớ (trên máy này) file thẻ của mỗi bộ khi mở Soạn bài,
 // để khung sửa bộ thẻ có nút đồng bộ với Obsidian.
@@ -296,7 +306,6 @@ export function stripImageCaptions(source) {
 
 // Mỗi bước một skill riêng trong kho Obsidian (anh đọc, sửa trực tiếp): bước nào chỉ gửi skill của bước đó + đúng đầu vào của nó (0.6.75).
 export const NORMALIZE_SKILL = '_Skill/chuan-hoa/SKILL.md';
-export const OVERVIEW_SKILL = '_Skill/tong-quan/SKILL.md';
 export const skillBody = text => String(text || '').replace(/^---\n[\s\S]*?\n---\n/, '').trim();
 // Ghi thời gian soạn ngay dưới dòng Giảng viên (app ghi, không nhờ Claude) để biết file làm lúc nào.
 export function stampTime(markdown, date = new Date()) {
@@ -319,19 +328,6 @@ Bản md của bài giảng:
 
 ---
 ${source}`;
-}
-// Bước Tổng quan: chỉ đọc bản chuẩn hoá đã bỏ mục Ôn luyện (đỡ token), viết theo skill tong-quan.
-export function outlinePrompt(skill, normalized) {
-  return `Làm theo đúng skill dưới đây để viết file Tổng quan của bài từ bài đã chuẩn hoá bên dưới.
-
-<skill name="tong-quan">
-${skillBody(skill)}
-</skill>
-
-Bài đã chuẩn hoá:
-
----
-${splitPractice(normalized).body}`;
 }
 
 // Mục "Ôn luyện" cuối bài chuẩn hoá: các câu ôn tập của giảng viên, nạp thành bộ thẻ "<tên bài>. Ôn luyện".

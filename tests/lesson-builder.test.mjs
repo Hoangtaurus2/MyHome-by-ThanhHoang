@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { validateCard } from '../src/modules/anki-cards.js';
-import { stampTime, NORMALIZE_SKILL, NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractMarkdown, lessonFolder, oldLessonFolder, midLessonFolder, plainLinks, lessonDocTitle, stageDocName, normalizePrompt, practiceCards, practiceTitle, practiceSlug, splitPractice, tidyOutline, parseCards, stageFile } from '../src/modules/lesson-builder.js';
+import { stampTime, NORMALIZE_SKILL, NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractMarkdown, lessonFolder, oldLessonFolder, midLessonFolder, oldOverviewFile, overviewMoves, lessonFiles, plainLinks, lessonDocTitle, stageDocName, normalizePrompt, practiceCards, practiceTitle, practiceSlug, splitPractice, tidyOutline, parseCards, stageFile } from '../src/modules/lesson-builder.js';
 
-// Bốn bước theo đúng thứ tự anh chốt (2026-11-25): Nội dung → Chuẩn hoá → Dàn ý → Flashcard.
-assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'outline', 'cards']);
+// 0.6.77: ba bước Nội dung → Chuẩn hoá → Bộ câu hỏi (bỏ hẳn bước Tổng quan).
+assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'cards']);
 
 // Bản md nằm cạnh ghi chú buổi; tên thư mục không phụ thuộc tên bài (đổi tên bài vẫn mở lại được).
 const session = { semester: { name: 'Học kỳ 4', startDate: '03/09/2026' }, course: { name: 'Giải phẫu chức năng' }, lecturerName: 'ThS. Giảng Viên Nhật', label: 'Buổi 3', date: '2026-09-22' };
@@ -15,14 +15,22 @@ assert.equal(lessonFolder(session, 1), `${folder} - Bài 2`);
 // 0.6.64: các bước nằm trong thư mục ẩn .soan-bai; Dàn ý là file mang tên bài, thấy được ngay dưới thư mục giảng viên.
 const named = lessonFolder(session, 0, 'B1 – LT1 (5 tiết): Cảm giác');
 assert.equal(named, '.soan-bai/Trần Thanh Hoàng. Hồng Bàng. K25-KP2/Học kì IV/Giải phẫu chức năng/ThS. Giảng Viên Nhật/B1 – LT1 (5 tiết) Cảm giác');
-assert.equal(stageFile(named, 'outline'), 'Trần Thanh Hoàng. Hồng Bàng. K25-KP2/Học kì IV/Giải phẫu chức năng/ThS. Giảng Viên Nhật/B1 – LT1 (5 tiết) Cảm giác.md');
-assert.equal(stageFile(named, 'normalize'), `${named}/2. Chuẩn hoá.md`);
+// 0.6.77: file thấy được mang tên bài là bài Chuẩn hoá; Nội dung, Bộ câu hỏi vẫn trong thư mục ẩn.
+const shown = 'Trần Thanh Hoàng. Hồng Bàng. K25-KP2/Học kì IV/Giải phẫu chức năng/ThS. Giảng Viên Nhật/B1 – LT1 (5 tiết) Cảm giác.md';
+assert.equal(stageFile(named, 'normalize'), shown);
+assert.equal(stageFile(named, 'extract'), `${named}/1. Nội dung.md`);
+assert.equal(stageFile(named, 'cards'), `${named}/4. Bộ câu hỏi.md`);
+// Bài cũ: Tổng quan "<bài>.md" → "<bài> (Tổng quan cũ).md", rồi Chuẩn hoá trong thư mục ẩn ra thay chỗ (không xoá gì).
+assert.equal(oldOverviewFile(named), shown.replace(/\.md$/, ' (Tổng quan cũ).md'));
+assert.deepEqual(overviewMoves(named), [[shown, oldOverviewFile(named)], [`${named}/2. Chuẩn hoá.md`, shown]]);
+assert.deepEqual(overviewMoves('K/Bài'), []);
+assert.ok(lessonFiles().includes('3. Dàn ý.md'));
 assert.equal(midLessonFolder(session, 'B1 – LT1 (5 tiết): Cảm giác'), named.replace('.soan-bai/', ''));
 assert.equal(plainLinks('- [[a/b/2. Chuẩn hoá#I. Mục|Mục lớn]] và [[x/y#z]]'), '- Mục lớn và z');
 assert.equal(oldLessonFolder(session, 0, 'B1 – LT1 (5 tiết): Cảm giác'), folder.replace(/Soạn bài$/, 'B1 – LT1 (5 tiết) Cảm giác'));
-assert.equal(stageDocName(lessonDocTitle(session, 'B1 – LT1 (5 tiết): Cảm giác'), 'outline'), 'Học kì IV - Giải phẫu chức năng - ThS. Giảng Viên Nhật - B1 – LT1 (5 tiết) Cảm giác - 3. Tổng quan');
-assert.deepEqual(STAGES.map(stage => stageFile(folder, stage.id).split('/').pop()), ['1. Nội dung.md', '2. Chuẩn hoá.md', '3. Dàn ý.md', '4. Bộ câu hỏi.md']);
-assert.deepEqual(STAGES.map(stage => stage.label), ['Nội dung', 'Chuẩn hoá', 'Tổng quan', 'Bộ câu hỏi']);
+assert.equal(stageDocName(lessonDocTitle(session, 'B1 – LT1 (5 tiết): Cảm giác'), 'normalize'), 'Học kì IV - Giải phẫu chức năng - ThS. Giảng Viên Nhật - B1 – LT1 (5 tiết) Cảm giác - 2. Chuẩn hoá');
+assert.deepEqual(STAGES.map(stage => stageFile(folder, stage.id).split('/').pop()), ['1. Nội dung.md', '2. Chuẩn hoá.md', '4. Bộ câu hỏi.md']);
+assert.deepEqual(STAGES.map(stage => stage.label), ['Nội dung', 'Chuẩn hoá', 'Bộ câu hỏi']);
 
 // Thẻ chặng 3 lưu ra md rồi đọc lại được.
 const back = cardsFromMarkdown(cardsToMarkdown([{ front: 'Cơ thẳng bụng, NU-BT-TK-CN?', back: '- NU: Xương mu\n- BT: Sụn sườn 5-7' }, { front: 'Thành bụng gồm những cơ nào?', back: '- Thẳng bụng' }]));

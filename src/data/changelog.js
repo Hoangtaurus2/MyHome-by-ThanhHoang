@@ -5,14 +5,18 @@ export const CHANGELOG = [
   {
     version: '0.6.77',
     date: '2026-12-16',
-    title: 'Bộ câu hỏi: nút Tạo câu hỏi cả bài',
+    title: 'Soạn bài bỏ bước Tổng quan, nút Tạo câu hỏi cả bài',
     status: 'local',
     changes: {
       added: [
         'Soạn bài – bước Bộ câu hỏi có nút "Tạo câu hỏi" ở khung bên trái: Claude soạn câu trắc nghiệm cho cả bài Chuẩn hoá, lần lượt từng mục chính (xong mục nào hiện mục đó), bỏ phần giới thiệu đầu bài, mục Ôn luyện và nguồn / tài liệu tham khảo ở cuối.',
       ],
+      improved: [
+        'Soạn bài – bài Chuẩn hoá giờ là file "<tên bài>.md" thấy được trong Obsidian và là Google Docs của bài (giữ đúng Docs đã có, công thức vẫn hiện đúng); bấm đôi vào chữ ở bước Chuẩn hoá để sửa thẳng trong app. Icon Obsidian ở Thư viện mở bài Chuẩn hoá.',
+        'Soạn bài – bài soạn trước đây: khi mở lại, file Tổng quan cũ đổi tên thành "<tên bài> (Tổng quan cũ).md" (không xoá, anh tự xoá nếu không cần), bài Chuẩn hoá ra thay chỗ.',
+      ],
       removed: [
-        'Soạn bài – bỏ tab Tổng quan ở khung nguồn của Bộ câu hỏi: câu hỏi chỉ tạo từ bài Chuẩn hoá (bước Tổng quan vẫn giữ).',
+        'Soạn bài – bỏ hẳn bước Tổng quan: còn 3 bước Nội dung → Chuẩn hoá → Bộ câu hỏi, nút Soạn bài chạy tới Chuẩn hoá (kèm nạp bộ Ôn luyện). Bộ câu hỏi chỉ tạo từ bài Chuẩn hoá.',
       ],
     },
   },

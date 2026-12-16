@@ -1,7 +1,7 @@
-// Hộp thoại Soạn bài (Admin, app Mac): chuỗi 4 bước Nội dung → Chuẩn hoá → Tổng quan → Bộ câu hỏi.
-// Mỗi bước là một file md trong kho Obsidian (bản chính, sửa trong Obsidian) và một Google Docs riêng để xem online.
-// Rê chuột vào một bước: vòng chọn Obsidian · Docs. Nút "Soạn bài" chạy các bước còn thiếu tới Tổng quan; nút Slide mở slide của bài.
-// Bộ câu hỏi: trang chia 2. Trái là nguồn (Dàn ý / Chuẩn hoá): anh bôi đen một đoạn, nút Tạo câu hỏi hiện ngay dưới vùng chọn,
+// Hộp thoại Soạn bài (Admin, app Mac): chuỗi 3 bước Nội dung → Chuẩn hoá → Bộ câu hỏi (0.6.77 bỏ hẳn bước Tổng quan).
+// Mỗi bước là một file md trong kho Obsidian; file thấy được "<bài>.md" và Google Docs của bài là bản Chuẩn hoá.
+// Nút "Soạn bài" chạy các bước còn thiếu tới Chuẩn hoá; nút Slide mở slide của bài.
+// Bộ câu hỏi: trang chia 2. Trái là bài Chuẩn hoá: nút "Tạo câu hỏi" soạn cả bài, hoặc bôi đen một đoạn, nút Tạo câu hỏi hiện ngay dưới vùng chọn,
 // bấm là Claude soạn câu trắc nghiệm (không tạo thẻ lật), đủ phủ hết các ý, kèm hướng dẫn; đoạn đó mờ đi.
 // Phải chỉ có câu hỏi: trên cùng là nút "+ Thẻ lật", "+ Thẻ trắc nghiệm" để anh tự thêm thẻ trống và tự soạn; anh sửa rồi Lưu từng câu vào Phòng học.
 import { escapeHtml } from './access-policy.js';
@@ -15,10 +15,10 @@ import { DECK_TAGS, deckTag } from './deck-flags.js';
 import { deckIdFor } from './anki-cards.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, OVERVIEW_SKILL, STAGES, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stageDocKey, stampTime, outlinePrompt, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, fillDefinition, tidyOutline, oldLessonFolder, midLessonFolder, plainLinks, lessonDocTitle, lessonFiles } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, fillDefinition, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles } from './lesson-builder.js';
 import { driveFindDoc, driveSaveDoc, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultPrune, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
-// Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Dàn ý và Flashcard Sonnet (khoá v2 để bỏ lựa chọn cũ).
+// Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Bộ câu hỏi Sonnet (khoá v2 để bỏ lựa chọn cũ).
 const MODEL_KEY = stageId => `myhome-lesson-model-v2-${stageId}`;
 const readModel = stageId => { try { return stageModel(stageId, localStorage.getItem(MODEL_KEY(stageId))); } catch { return stageModel(stageId); } };
 const writeModel = (stageId, id) => { try { localStorage.setItem(MODEL_KEY(stageId), id); } catch { /* bỏ qua */ } };
@@ -61,7 +61,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   // Mã của bài giữ theo thư mục cũ: Docs đã tạo, thời gian soạn, câu hỏi đang làm vẫn nhận ra sau khi chuyển thư mục.
   const key = oldLessonFolder(session, lessonIndex, heading.lesson);
   const lessonName = heading.lesson || deck.label;
-  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', outline: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(key), times: readTimes(key), stepStartedAt: 0, docsUrl, qa: readQa(key), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, drafts: {}, deckCards: null, editing: '', editSaved: '',
+  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(key), times: readTimes(key), stepStartedAt: 0, docsUrl, qa: readQa(key), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, drafts: {}, deckCards: null, editing: '', editSaved: '',
     // Tag bộ thẻ khi nạp (0.6.76): main = bộ thẻ của bài (Bộ câu hỏi), practice = bộ "<bài>. Ôn luyện". Bộ đã có tag thì hiện sẵn tag đó,
     // chưa có thì gợi ý Củng cố / Lượng giá; saved = tag đang lưu (null = chưa đọc).
     tags: { main: 'cung-co', practice: 'luong-gia' }, savedTags: null };
@@ -151,10 +151,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   };
   // Obsidian và Docs của bước đang xem (nút nhỏ đầu thanh công cụ).
   const RING = [
-    { kind: 'obsidian', name: 'Obsidian', icon: () => icons.obsidian || '◆', tip: 'Mở Tổng quan trong Obsidian (Obsidian chỉ lưu file Tổng quan)' },
-    { kind: 'docs', name: 'Docs', icon: () => icons.docs || '▤', tip: 'Mở Google Docs Tổng quan (xem trên điện thoại)' }
+    { kind: 'obsidian', name: 'Obsidian', icon: () => icons.obsidian || '◆', tip: 'Mở bài Chuẩn hoá trong Obsidian' },
+    { kind: 'docs', name: 'Docs', icon: () => icons.docs || '▤', tip: 'Mở Google Docs bài Chuẩn hoá (xem trên điện thoại)' }
   ];
-  // Thanh bước gọn: Nội dung → Chuẩn hoá → Dàn ý → Bộ câu hỏi, bấm tên để chuyển bước.
+  // Thanh bước gọn: Nội dung → Chuẩn hoá → Bộ câu hỏi, bấm tên để chuyển bước.
   const flow = () => `<ol class="lesson-steps">${STAGES.map((stage, index) => {
     const classes = ['lesson-step', index === state.stage && 'is-current', has(stage.id) && 'is-done', state.running === stage.id && 'is-running'].filter(Boolean).join(' ');
     return `<li class="${classes}"><button type="button" data-lesson-step="${index}"${index === state.stage ? ' aria-current="step"' : ''}>${stage.label}${stage.id === 'cards' && state.deckCards?.length ? ` (${state.deckCards.length})` : ''}</button><small data-node-status="${stage.id}">${escapeHtml(nodeStatus(stage.id))}</small></li>`;
@@ -174,16 +174,16 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     state.savedTags[which] = key;
   };
   const mdStage = id => {
-    const empty = { extract: 'Chưa có nội dung. Bấm "Nhập" để chọn file md trong Tải về hoặc "Dán" để dán chữ đã copy, rồi bấm "Soạn bài" để chạy tiếp các bước sau.', normalize: 'Chưa chuẩn hoá. Bấm "Soạn bài".', outline: 'Chưa có Tổng quan. Bấm "Soạn bài" (Tổng quan đọc bản đã chuẩn hoá).' }[id];
-    // Dàn ý sửa thẳng trong app (0.6.62): bấm đôi vào chữ → khung chữ md mở đúng chỗ đó; ngừng gõ 1 giây là tự lưu Obsidian; Esc thì xong và cập nhật Docs.
+    const empty = { extract: 'Chưa có nội dung. Bấm "Nhập" để chọn file md trong Tải về hoặc "Dán" để dán chữ đã copy, rồi bấm "Soạn bài" để chạy tiếp các bước sau.', normalize: 'Chưa chuẩn hoá. Bấm "Soạn bài".' }[id];
+    // Chuẩn hoá sửa thẳng trong app (0.6.62 cho Dàn ý, 0.6.77 chuyển sang Chuẩn hoá): bấm đôi vào chữ → khung chữ md mở đúng chỗ đó; ngừng gõ 1 giây là tự lưu Obsidian; Esc thì xong và cập nhật Docs.
     if (state.editing === id) return `<textarea class="lesson-md lesson-md-edit" data-lesson-edit="${id}" spellcheck="false" aria-label="Sửa ${escapeHtml(label(id))}">${escapeHtml(state.md[id])}</textarea>`;
     if (id === 'normalize') return `${tagRow('practice')}${mdView(id, empty)}`;
     return mdView(id, empty);
   };
   const mdView = (id, empty) => {
-    return `<div class="lesson-md md-view" data-lesson-md title="${id === 'outline' ? 'Bấm đôi vào chữ để sửa, Esc để xong' : 'Chỉ xem. Sửa trong Obsidian rồi bấm Cập nhật từ Obsidian.'}">${has(id) ? markdownHtml(state.md[id]) : `<p class="lesson-empty">${escapeHtml(empty)}</p>`}</div>`;
+    return `<div class="lesson-md md-view" data-lesson-md title="${id === 'normalize' ? 'Bấm đôi vào chữ để sửa, Esc để xong' : 'Chỉ xem. Sửa trong Obsidian rồi bấm Cập nhật từ Obsidian.'}">${has(id) ? markdownHtml(state.md[id]) : `<p class="lesson-empty">${escapeHtml(empty)}</p>`}</div>`;
   };
-  // Nút Mode: chọn model Claude cho bước đang xem (Chuẩn hoá, Dàn ý, Bộ câu hỏi).
+  // Nút Mode: chọn model Claude cho bước đang xem (Chuẩn hoá, Bộ câu hỏi).
   const modePicker = target => {
     const current = modelFor(readModel(target));
     const list = state.modeOpen ? `<ul class="lesson-mode-list" role="listbox" aria-label="Chọn model">${MODELS.map(model => `<li><button type="button" role="option" aria-selected="${model.id === current.id}" class="${model.id === current.id ? 'is-current' : ''}" data-lesson-mode="${model.id}"><strong>${escapeHtml(model.label)}${model.id === current.id ? ' ✓' : ''}</strong><span>${escapeHtml(model.power)} · ${escapeHtml(model.speed)}</span><span>Hợp: ${escapeHtml(model.hint)}</span></button></li>`).join('')}</ul>` : '';
@@ -192,15 +192,15 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const stageLinks = () => {
     const stage = STAGES[state.stage];
     const slide = `<button type="button" class="lesson-ring-btn is-slide" data-lesson-slide${slideUrl ? ' title="Mở Slide của bài"' : ' disabled title="Bài này chưa gán link Slide"'} aria-label="Slide">${icons.slide || '▭'}</button>`;
-    return `<span class="lesson-stage-links">${RING.map(item => `<button type="button" class="lesson-ring-btn is-${item.kind}" data-ring="${item.kind}" data-ring-stage="${stage.id}" title="${escapeHtml(item.tip)}" aria-label="${item.name} · ${stage.label}"${has(stage.id) && stage.id === 'outline' ? '' : ' disabled'}>${item.icon()}</button>`).join('')}${slide}</span>`;
+    return `<span class="lesson-stage-links">${RING.map(item => `<button type="button" class="lesson-ring-btn is-${item.kind}" data-ring="${item.kind}" data-ring-stage="${stage.id}" title="${escapeHtml(item.tip)}" aria-label="${item.name} · ${stage.label}"${has(stage.id) && stage.id === 'normalize' ? '' : ' disabled'}>${item.icon()}</button>`).join('')}${slide}</span>`;
   };
   const toolbar = () => {
     const stage = STAGES[state.stage];
-    const busy = state.busy || state.editing ? ' disabled' : ''; // đang sửa Dàn ý thì chưa cho chạy lại / đọc lại (tránh ghi đè chữ đang gõ)
+    const busy = state.busy || state.editing ? ' disabled' : ''; // đang sửa Chuẩn hoá thì chưa cho chạy lại / đọc lại (tránh ghi đè chữ đang gõ)
     // Cùng hàng với tiêu đề: tên model (bấm để đổi), icon Cập nhật từ Obsidian, nút Soạn bài.
     // Bước Nội dung: Nhập (chọn file md/txt trong Tải về) hoặc Dán (chữ đang copy).
     const sources = `<button type="button" class="outline-btn" data-lesson-import${busy} title="Chọn file md hoặc txt trong thư mục Tải về làm nội dung">Nhập</button><button type="button" class="outline-btn" data-lesson-paste${busy} title="Dán chữ anh đã copy làm nội dung">Dán</button>`;
-    const edit = state.editing === 'outline' && stage.id === 'outline' ? `<span class="lesson-edit-status"><span data-lesson-edit-status>${escapeHtml(state.editSaved)}</span> · Esc để xong</span>` : '';
+    const edit = state.editing === 'normalize' && stage.id === 'normalize' ? `<span class="lesson-edit-status"><span data-lesson-edit-status>${escapeHtml(state.editSaved)}</span> · Esc để xong</span>` : '';
     return `<div class="lesson-toolbar">${edit}${stage.id === 'extract' ? sources : modePicker(stage.id)}<button type="button" class="lesson-ring-btn" data-lesson-sync${busy} title="Cập nhật từ Obsidian: đọc lại file đã sửa và cập nhật Google Docs của các bước" aria-label="Cập nhật từ Obsidian">${icon('refresh', 18)}</button><button type="button" class="primary-btn" data-lesson-all${busy} title="Chạy các bước còn thiếu: Nội dung (chưa có thì mở hộp Nhập) → Chuẩn hoá → Tổng quan">Soạn bài</button></div>`;
   };
   // Bước Bộ câu hỏi: trái là nguồn, phải là các câu hỏi đang soạn.
@@ -331,22 +331,28 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     let moved = 0;
     for (const dir of from) {
       for (const name of lessonFiles()) {
-        const to = name === STAGES.find(stage => stage.id === 'outline').file ? stageFile(folder, 'outline') : `${folder}/${name}`;
+        const to = OUTLINE_FILES.includes(name) ? oldOverviewFile(folder) : `${folder}/${name}`;
         if (await vaultRename(state.vault, `${dir}/${name}`, to)) moved += 1;
       }
       await vaultPrune(state.vault, dir).catch(() => 0);
     }
-    if (moved) addNotice(`Đã chuyển bài sang cách lưu mới: Obsidian chỉ còn file Tổng quan "${stageFile(folder, 'outline').split('/').pop()}".`);
+    if (moved) addNotice('Đã chuyển bài sang cách lưu mới (các bước nằm trong thư mục ẩn .soan-bai).');
     let renamed = 0;
-    for (const stage of STAGES) if (oldStageFile(folder, stage.id) && await vaultRename(state.vault, oldStageFile(folder, stage.id), stageFile(folder, stage.id))) renamed += 1;
+    for (const stage of STAGES) if (oldStageFile(folder, stage.id) && await vaultRename(state.vault, oldStageFile(folder, stage.id), `${folder}/${stage.file}`)) renamed += 1;
     if (await vaultRename(state.vault, oldFlashcardFile(folder), flashcardFile(folder))) renamed += 1;
-    const outline = await vaultRead(state.vault, stageFile(folder, 'outline'));
-    if (outline && plainLinks(outline) !== outline) await vaultWrite(state.vault, stageFile(folder, 'outline'), plainLinks(outline));
-    if (renamed) addNotice(`Đã đổi tên ${renamed} file của bài sang tên mới (1. Nội dung, 2. Chuẩn hoá, 3. Dàn ý).`);
+    if (renamed) addNotice(`Đã đổi tên ${renamed} file của bài sang tên mới (1. Nội dung, 2. Chuẩn hoá).`);
+    // 0.6.77: bỏ bước Tổng quan. Bài cũ: file Tổng quan "<bài>.md" đổi tên thành "<bài> (Tổng quan cũ).md" (không xoá),
+    // bài Chuẩn hoá trong thư mục ẩn ra thay chỗ đó (file thấy được trong Obsidian, Google Docs của bài).
+    const moves = overviewMoves(folder);
+    if (moves.length && (await vaultRead(state.vault, moves[1][0]))?.trim()) {
+      const kept = await vaultRename(state.vault, ...moves[0]);
+      if (await vaultRename(state.vault, ...moves[1])) addNotice(`Đã bỏ bước Tổng quan: file "${moves[1][1].split('/').pop()}" trong Obsidian giờ là bài Chuẩn hoá${kept ? `, Tổng quan cũ đổi tên thành "${moves[0][1].split('/').pop()}" (anh xoá nếu không cần)` : ''}.`);
+      else warn(`Chưa chuyển được bài Chuẩn hoá ra file "${moves[1][1].split('/').pop()}" (đã có file trùng tên). Anh kiểm tra trong Obsidian.`);
+    }
   };
   // Mỗi bước lưu thành một Google Docs trong thư mục Docs của giảng viên trên Drive. Lỗi Drive không làm hỏng việc chính.
   const pushDoc = async id => {
-    if (id !== 'outline') return; // 0.6.64: chỉ Dàn ý có Google Docs (để xem trên điện thoại)
+    if (id !== 'normalize') return; // 0.6.64: mỗi bài một Google Docs (xem trên điện thoại); 0.6.77: Docs đó là bài Chuẩn hoá
     const text = state.md[id];
     if (!text?.trim()) return;
     const parent = driveFolderId(driveUrl);
@@ -354,21 +360,21 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const before = state.busy;
     say(`Đang lưu Google Docs (${label(id)})…`);
     try {
-      const url = await driveSaveDoc(parent, lessonDocTitle(session, lessonName), stageDocKey(key, id), docHtml(text));
-      state.docs[id] = url;
+      const url = await driveSaveDoc(parent, lessonDocTitle(session, lessonName), lessonDocKeyOf(key), docHtml(text));
+      state.docs.lesson = url;
       saveDocs(key, state.docs);
-      if (id === 'outline') addNotice(await linkDoc(url));
+      addNotice(await linkDoc(url));
     } catch (error) { warn(`Chưa lưu được Google Docs (${label(id)}): ${error?.message || error}`); }
     say(before);
   };
-  // Docs của bước Dàn ý gán vào icon Doc của bài (Thư viện); icon Obsidian mở file Chuẩn hoá. Icon đang trỏ Docs khác thì hỏi trước khi thay.
+  // Docs của bài (Chuẩn hoá) gán vào icon Doc của bài (Thư viện); icon Obsidian mở file Chuẩn hoá. Icon đang trỏ Docs khác thì hỏi trước khi thay.
   const linkDoc = async url => {
     if (!docsKey || !url) return '';
     if (googleDocId(url) && googleDocId(url) === googleDocId(state.docsUrl)) return '';
-    if (state.docsUrl && !(await askConfirm('Icon Doc của bài đang gán một link khác. Thay bằng Google Docs Tổng quan vừa lưu?', { ok: 'Thay link' }))) return 'Giữ link Doc cũ ở icon Doc của bài.';
+    if (state.docsUrl && !(await askConfirm('Icon Doc của bài đang gán một link khác. Thay bằng Google Docs bài Chuẩn hoá vừa lưu?', { ok: 'Thay link' }))) return 'Giữ link Doc cũ ở icon Doc của bài.';
     await updateDriveLinks(links => ({ ...links, [docsKey]: url }));
     state.docsUrl = url;
-    return 'Đã gán Google Docs Tổng quan vào icon Doc của bài.';
+    return 'Đã gán Google Docs bài Chuẩn hoá vào icon Doc của bài.';
   };
   const ask = (auto, id, message, ok) => (auto || !has(id) ? true : askConfirm(message, { ok }));
 
@@ -407,7 +413,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const runNormalize = async ({ auto = false } = {}) => {
     await sync();
     if (!state.md.extract.trim()) throw new Error('File "1. Nội dung" trong Obsidian chưa có nội dung.');
-    if (!(await ask(auto, 'normalize', 'Chuẩn hoá lại sẽ ghi đè file "2. Chuẩn hoá" (kể cả phần anh đã sửa trong Obsidian). Tổng quan cũ vẫn giữ, muốn khớp bài mới thì chạy lại bước Tổng quan. Chạy tiếp?', 'Chuẩn hoá lại'))) { addNotice('Đã huỷ, giữ nguyên file 2.'); return; }
+    if (!(await ask(auto, 'normalize', 'Chuẩn hoá lại sẽ ghi đè file "2. Chuẩn hoá" (kể cả phần anh đã sửa trong Obsidian). Chạy tiếp?', 'Chuẩn hoá lại'))) { addNotice('Đã huỷ, giữ nguyên file 2.'); return; }
     const skill = await vaultRead(state.vault, NORMALIZE_SKILL);
     if (!skill?.trim()) throw new Error(`Không thấy skill chuẩn hoá trong kho Obsidian: ${NORMALIZE_SKILL}`);
     say(`Claude (${modelFor(readModel('normalize')).label}) đang chuẩn hoá bài, có thể mất vài phút…`);
@@ -415,23 +421,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     await write('normalize', `${stampTime(text.trim())}\n`);
     await sync();
     try { await savePractice(); } catch (error) { warn(`Chưa nạp được bộ Ôn luyện: ${error?.message || error}`); }
+    await pushDoc('normalize');
   };
-  // Bước 3 · Tổng quan: Claude chỉ đọc file 2 đã bỏ mục Ôn luyện (kể cả phần anh sửa) + skill tong-quan.
-  const runOutline = async ({ auto = false } = {}) => {
-    await sync();
-    if (!state.md.normalize.trim()) throw new Error('File "2. Chuẩn hoá" trong Obsidian chưa có nội dung.');
-    if (!(await ask(auto, 'outline', 'Tạo lại sẽ ghi đè file Tổng quan (kể cả phần anh đã sửa trong Obsidian). Chạy tiếp?', 'Tạo lại'))) { addNotice('Đã huỷ, giữ nguyên file Tổng quan.'); return; }
-    const skill = await vaultRead(state.vault, OVERVIEW_SKILL);
-    if (!skill?.trim()) throw new Error(`Không thấy skill Tổng quan trong kho Obsidian: ${OVERVIEW_SKILL}`);
-    say(`Claude (${modelFor(readModel('outline')).label}) đang viết Tổng quan…`);
-    const raw = stripFence(await lessonClaude(outlinePrompt(skill, state.md.normalize), readModel('outline')));
-    // Chuẩn hoá nằm trong thư mục ẩn nên Tổng quan không link sang (0.6.64): bỏ link, giữ chữ.
-    await write('outline', `${stampTime(plainLinks(tidyOutline(raw)).trim())}\n`);
-    await sync();
-    await pushDoc('outline');
-  };
-  const RUNNERS = { extract: runExtract, normalize: runNormalize, outline: runOutline };
-  // Soạn bài: đi lần lượt Nội dung → Chuẩn hoá → Tổng quan, bỏ qua bước đã có file. Xong thì mở bước Bộ câu hỏi để anh tự chọn đoạn.
+  const RUNNERS = { extract: runExtract, normalize: runNormalize };
+  // Soạn bài: đi lần lượt Nội dung → Chuẩn hoá, bỏ qua bước đã có file. Xong thì mở bước Bộ câu hỏi để anh tự chọn đoạn.
   const runAll = async () => {
     await sync();
     let ran = 0;
@@ -445,7 +438,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     }
     state.running = '';
     state.stage = stageIndex('cards');
-    addNotice(ran ? `Đã chạy ${ran} bước còn thiếu. Giờ chọn đoạn để tạo câu hỏi.` : 'Nội dung, Chuẩn hoá, Tổng quan đã có. Muốn làm lại bước nào thì xoá file của bước đó trong Obsidian rồi bấm Soạn bài.');
+    addNotice(ran ? `Đã chạy ${ran} bước còn thiếu. Giờ chọn đoạn để tạo câu hỏi.` : 'Nội dung, Chuẩn hoá đã có. Muốn làm lại bước nào thì xoá file của bước đó trong Obsidian rồi bấm Soạn bài.');
   };
 
   // ---- Bộ câu hỏi ----
@@ -523,7 +516,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
             throw new Error(`${error.message} Kết quả thô lưu ở file "Lỗi Bộ câu hỏi" trong thư mục bài.`);
           }
           // Claude chỉ ghi "Nguồn: <tên mục>": app chép định nghĩa từ bài (nguồn đang mở trước), không thấy thì chép đoạn của chương này.
-          const sources = [state.md[state.qa.source], state.md.outline];
+          const sources = [state.md[state.qa.source]];
           const fallback = chapter.lines.map(shownLine).join('\n');
           passage.items = items.filter(item => item.card.type === type)
             .map(item => (item.card.type === 'mcq' ? { ...item, card: { ...item.card, explanation: fillDefinition(item.card.explanation, sources, fallback) } } : item))
@@ -547,14 +540,14 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     state.filling.add(id); state.error = ''; draw();
     try {
       const info = { semester: semesterFolder(session.semester), course: heading.course, lecturer: heading.lecturer, lesson: lessonName };
-      const raw = await lessonClaude(fillQuestionPrompt({ info, card: start.card, context: { outline: state.md.outline, normalize: state.md.normalize } }), readModel('cards'));
+      const raw = await lessonClaude(fillQuestionPrompt({ info, card: start.card, context: { normalize: state.md.normalize } }), readModel('cards'));
       // Trong lúc chờ anh có thể đã sửa/xoá thẻ khác: tìm lại thẻ theo mã, lấy bản mới nhất anh đang sửa.
       const passage = findPassage(pid);
       const at = passage?.items?.findIndex(item => item.card.id === id) ?? -1;
       if (at < 0) return;
       const parsed = parseFill(raw, passage.items[at].card);
       const { aid, shuffle } = parsed;
-      const card = parsed.card.type === 'mcq' ? { ...parsed.card, explanation: fillDefinition(parsed.card.explanation, [state.md.normalize, state.md.outline]) } : parsed.card;
+      const card = parsed.card.type === 'mcq' ? { ...parsed.card, explanation: fillDefinition(parsed.card.explanation, [state.md.normalize]) } : parsed.card;
       passage.items[at] = shuffle ? shuffleChoices({ card, aid }) : { card, aid };
       keepQa();
     } catch (error) { warn(error?.message || 'Lỗi không rõ.'); }
@@ -688,11 +681,11 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (parts && ['correct', 'choice', 'explanation'].includes(field)) card.explanation = composeExplain(parts, card.choices.slice(0, 4), card.correct);
     keepQa();
   };
-  const openStageDoc = async id => {
-    let url = state.docs[id];
-    if (!url) url = await driveFindDoc(stageDocKey(key, id));
-    if (!url) throw new Error(`Bước ${label(id)} chưa có Google Docs. Bấm "Cập nhật từ Obsidian" để tạo.`);
-    state.docs[id] = url;
+  const openStageDoc = async () => {
+    let url = state.docs.lesson || state.docs.outline; // Docs Tổng quan cũ cùng mã, nay là Docs bài Chuẩn hoá
+    if (!url) url = await driveFindDoc(lessonDocKeyOf(key));
+    if (!url) throw new Error('Bài chưa có Google Docs. Bấm "Cập nhật từ Obsidian" để tạo.');
+    state.docs.lesson = url;
     saveDocs(key, state.docs);
     await openLink(url);
   };
@@ -825,18 +818,18 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     selection.removeAllRanges(); selection.addRange(caret);
     noteEdit(box);
   });
-  // Bấm đôi vào chữ của Dàn ý: mở khung sửa, con trỏ (và chữ vừa chọn) đặt đúng dòng đó trong file md.
+  // Bấm đôi vào chữ của Chuẩn hoá: mở khung sửa, con trỏ (và chữ vừa chọn) đặt đúng dòng đó trong file md.
   panel.addEventListener('dblclick', event => {
     const view = event.target.closest?.('[data-lesson-md]');
-    if (!view || STAGES[state.stage].id !== 'outline' || !has('outline') || state.busy) return;
+    if (!view || STAGES[state.stage].id !== 'normalize' || !has('normalize') || state.busy) return;
     const row = Number(event.target.closest('[data-line]')?.dataset.line ?? -1);
     const word = document.getSelection()?.toString().trim() || '';
-    const rows = state.md.outline.split('\n');
+    const rows = state.md.normalize.split('\n');
     let start = row >= 0 ? rows.slice(0, row).reduce((sum, line) => sum + line.length + 1, 0) : 0;
     const at = row >= 0 && word ? rows[row].indexOf(word) : -1;
     const end = at >= 0 ? start + at + word.length : start;
     if (at >= 0) start += at;
-    state.editing = 'outline'; state.editSaved = '';
+    state.editing = 'normalize'; state.editSaved = '';
     draw();
     const box = panel.querySelector('[data-lesson-edit]');
     if (!box) return;
@@ -878,8 +871,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     await loadTags();
     // Docs đã tạo trước 0.6.62 mang tên cũ: đổi sang tên có đủ đường đi (Học kì - Học phần - Tài liệu - Bài) một lần, chạy ngầm.
     const title = lessonDocTitle(session, lessonName);
-    if (state.docs.title !== title && STAGES.some(stage => state.docs[stage.id])) {
-      Promise.all(STAGES.filter(stage => state.docs[stage.id]).map(stage => pushDoc(stage.id))).then(() => { state.docs.title = title; saveDocs(key, state.docs); }).catch(() => {});
+    if (state.docs.title !== title && (state.docs.lesson || state.docs.outline)) {
+      pushDoc('normalize').then(() => { state.docs.title = title; saveDocs(key, state.docs); }).catch(() => {});
     } else if (state.docs.title !== title) { state.docs.title = title; saveDocs(key, state.docs); }
     state.qa.source = 'normalize';
     state.stage = Math.max(0, [...STAGES].map(stage => stage.id).findLastIndex(id => has(id) || (id === 'cards' && state.qa.passages.length)));

@@ -2,7 +2,7 @@
 import { escapeHtml } from './access-policy.js';
 import { canEditAnki, loadAnkiIndex, loadDeck } from './anki-store.js';
 import { libraryData } from './curriculum-store.js';
-import { STAGES, lessonFolder, midLessonFolder, oldLessonFolder, oldStageFile, stageFile } from './lesson-builder.js';
+import { OUTLINE_FILES, STAGES, lessonFolder, midLessonFolder, oldLessonFolder, stageFile } from './lesson-builder.js';
 import { deckFilePaths, deckToMarkdown, visibleCards } from './obsidian-vault.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { saveVaultPath, vaultCheck, vaultCreate, vaultOpen, vaultPath, vaultRead, vaultWrite } from './tauri-app.js';
@@ -13,15 +13,15 @@ async function readyVault() {
   return vault;
 }
 
-// Icon Obsidian của một bài: mở file Dàn ý (0.6.64: Obsidian chỉ lưu Dàn ý; không còn ghi chú buổi trong thư mục Docs).
+// Icon Obsidian của một bài: mở file "<bài>.md" (0.6.77: bài Chuẩn hoá; trước đó là Tổng quan / Dàn ý, bài chưa mở lại Soạn bài vẫn mở file đó).
 // Bài chưa mở lại Soạn bài từ 0.6.64 còn ở chỗ cũ: thử cả thư mục của 0.6.62 và thư mục buổi.
 export async function openLessonInObsidian(session, lessonIndex = 0, lessonName = '') {
   const vault = await readyVault();
   const folders = [lessonFolder(session, lessonIndex, lessonName), midLessonFolder(session, lessonName), oldLessonFolder(session, lessonIndex, lessonName)].filter(Boolean);
-  for (const file of folders.flatMap(folder => [stageFile(folder, 'outline'), oldStageFile(folder, 'outline')]).filter(Boolean)) {
+  for (const file of folders.flatMap(folder => [stageFile(folder, 'normalize'), ...OUTLINE_FILES.map(name => `${folder}/${name}`)]).filter(Boolean)) {
     if ((await vaultRead(vault, file))?.trim()) { await vaultOpen(vault, file); return; }
   }
-  throw new Error('Bài này chưa có Dàn ý. Mở Soạn bài để tạo.');
+  throw new Error('Bài này chưa có bài Chuẩn hoá. Mở Soạn bài để tạo.');
 }
 
 // Nút Soạn: tạo "Soạn bài.md" trong thư mục Soạn bài của buổi (đã có thì chỉ mở, không ghi đè) rồi mở trong Obsidian.

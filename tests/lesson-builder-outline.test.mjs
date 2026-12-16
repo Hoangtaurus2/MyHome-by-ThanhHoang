@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { CARDS_SKILL, STAGES, cardsPrompt, documentHeadings, fixOutlineLinks, normalizePrompt, outlinePrompt, stageFile } from '../src/modules/lesson-builder.js';
+import { CARDS_SKILL, STAGES, cardsPrompt, documentHeadings, fixOutlineLinks, normalizePrompt, stageFile } from '../src/modules/lesson-builder.js';
 
-// Dàn ý là bước 3, cùng thư mục bài.
-assert.equal(stageFile('Học kì IV/Bài', 'outline'), 'Học kì IV/Bài/3. Dàn ý.md');
-assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'outline', 'cards']);
+// 0.6.77: bỏ bước Tổng quan; ngoài thư mục ẩn, Chuẩn hoá vẫn là file "2. Chuẩn hoá" trong thư mục bài.
+assert.equal(stageFile('Học kì IV/Bài', 'normalize'), 'Học kì IV/Bài/2. Chuẩn hoá.md');
+assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'cards']);
 
 const normalized = `# Neuron
 ## I. Tổng quan hệ thần kinh
@@ -48,10 +48,6 @@ assert.equal(result.plain, 4);
 
 // Lời nhắc: chuẩn hoá chỉ viết file 2; dàn ý gửi bản chuẩn hoá; soạn thẻ đọc dàn ý (bỏ link, giữ nhãn) trước bản chuẩn hoá.
 assert.match(normalizePrompt('skill', 'md'), /viết file "2\. Chuẩn hoá"[\s\S]*<skill name="chuan-hoa">/);
-// Tổng quan: skill riêng, chỉ gửi bản chuẩn hoá đã bỏ mục Ôn luyện.
-const overview = outlinePrompt('---\nname: x\n---\nSKILL', '# BÀI\n\n## I. A\n- a\n\n## Ôn luyện\nCâu 1. Hỏi?\n- Đáp án: x');
-assert.match(overview, /<skill name="tong-quan">\nSKILL\n<\/skill>[\s\S]*## I\. A\n- a$/);
-assert.doesNotMatch(overview, /Ôn luyện|Câu 1/);
 const prompt = cardsPrompt('NỘI DUNG', '- **[[Kho/Bài/2. Chuẩn hoá md#II. Synap|Synap]]**');
 assert.ok(prompt.indexOf('<dan-y>') < prompt.indexOf('NỘI DUNG'));
 assert.match(prompt, /- \*\*Synap\*\*/);

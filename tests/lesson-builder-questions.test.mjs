@@ -4,8 +4,8 @@ import { cardHash } from '../src/modules/card-guide.js';
 import { validateCard } from '../src/modules/anki-cards.js';
 
 // Bước 4 đổi tên; nút Soạn bài chỉ chạy tới Dàn ý.
-assert.equal(STAGES[3].label, 'Bộ câu hỏi');
-assert.deepEqual(AUTO_STAGES.map(stage => stage.id), ['extract', 'normalize', 'outline']);
+assert.equal(STAGES[2].label, 'Bộ câu hỏi');
+assert.deepEqual(AUTO_STAGES.map(stage => stage.id), ['extract', 'normalize']);
 // File Flashcard cũ vẫn là file đồng bộ của khung sửa bộ thẻ.
 assert.equal(flashcardFile('K/Bài'), 'K/Bài/4. Flashcard.md');
 assert.equal(oldFlashcardFile('K/Bài'), 'K/Bài/3. Md → Anki.md');

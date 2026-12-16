@@ -1,26 +1,28 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CARD_BATCH, STAGE_MODELS, cardBatches, cardsBatchPrompt, docHtml, flashcardMarkdown, flashcardProgress, lessonDocKey, lessonSections, oldStageFile, parseBatchCards, renameStageLinks, stageDocKey, stageDocName, stageFile, stageModel } from '../src/modules/lesson-builder.js';
+import { CARD_BATCH, STAGE_MODELS, cardBatches, cardsBatchPrompt, docHtml, flashcardMarkdown, flashcardProgress, lessonDocKey, lessonDocKeyOf, lessonSections, oldStageFile, parseBatchCards, renameStageLinks, stageDocKey, stageDocName, stageFile, stageModel } from '../src/modules/lesson-builder.js';
 
 // Tên file cũ → mới (app tự đổi khi mở lại Soạn bài).
 // Bước 4 là Bộ câu hỏi (file mới); file "4. Flashcard" cũ giữ nguyên, không đổi tên sang file mới.
 assert.equal(oldStageFile('K/Bài', 'cards'), '');
 assert.equal(stageFile('K/Bài', 'cards'), 'K/Bài/4. Bộ câu hỏi.md');
-assert.equal(oldStageFile('K/Bài', 'outline'), 'K/Bài/4. Dàn ý & tổng kết.md');
+assert.equal(oldStageFile('K/Bài', 'normalize'), 'K/Bài/2. Chuẩn hoá md.md');
 assert.equal(renameStageLinks('- **[[K/Bài/2. Chuẩn hoá md#I. A|A]]** và [[2. Chuẩn hoá md]] [[K/1. File → md|x]]'), '- **[[K/Bài/2. Chuẩn hoá#I. A|A]]** và [[2. Chuẩn hoá]] [[K/1. Nội dung|x]]');
 assert.equal(renameStageLinks('[[Ghi chú 2. Chuẩn hoá md khác]]'), '[[Ghi chú 2. Chuẩn hoá md khác]]');
 
 // Model mặc định: Chuẩn hoá Opus, còn lại Sonnet; anh chọn khác thì theo anh.
-assert.deepEqual(STAGE_MODELS, { normalize: 'claude-opus-5-5', outline: 'claude-sonnet-5-5', cards: 'claude-sonnet-5-5' });
+assert.deepEqual(STAGE_MODELS, { normalize: 'claude-opus-5-5', cards: 'claude-sonnet-5-5' });
 assert.equal(stageModel('normalize'), 'claude-opus-5-5');
 assert.equal(stageModel('cards'), 'claude-sonnet-5-5');
 assert.equal(stageModel('cards', 'claude-haiku-5-5'), 'claude-haiku-5-5');
 
 // Mỗi bước một Docs riêng; Chuẩn hoá giữ mã cũ để cập nhật đúng Docs đã có.
 assert.equal(stageDocKey('K/Bài', 'normalize'), lessonDocKey('K/Bài'));
-assert.notEqual(stageDocKey('K/Bài', 'cards'), stageDocKey('K/Bài', 'outline'));
+// 0.6.77: Docs của bài (Chuẩn hoá) giữ mã của Docs Tổng quan cũ.
+assert.equal(lessonDocKeyOf('K/Bài'), stageDocKey('K/Bài', 'outline'));
+assert.notEqual(lessonDocKeyOf('K/Bài'), stageDocKey('K/Bài', 'normalize'));
 assert.match(stageDocKey('K/Bài', 'cards'), /^l[0-9a-f]{16}$/);
-assert.equal(stageDocName('B4 – LT4: Tự chủ', 'outline'), 'B4 – LT4: Tự chủ - 3. Tổng quan');
+assert.equal(stageDocName('B4 – LT4: Tự chủ', 'normalize'), 'B4 – LT4: Tự chủ - 2. Chuẩn hoá');
 const html = docHtml('<!-- myhome-flashcard: 1/2 -->\n- **[[K/Bài/2. Chuẩn hoá#I. A|Tổng quan]]**');
 assert.match(html, /<b>Tổng quan<\/b>/);
 assert.doesNotMatch(html, /\[\[|myhome-flashcard/);
@@ -59,8 +61,10 @@ assert.match(dialog, /kind: 'obsidian'[\s\S]*kind: 'docs'/);
 assert.doesNotMatch(dialog, /kind: '(?:slide|run)'/);
 assert.match(dialog, /data-ring-stage[\s\S]*\$\{slide\}<\/span>/); // icon Slide nằm ngay sau Obsidian · Docs
 assert.match(dialog, /class="primary-btn" data-lesson-all\$\{busy\}[^>]*>Soạn bài</);
-const normalize = dialog.slice(dialog.indexOf('const runNormalize'), dialog.indexOf('const runOutline'));
-assert.doesNotMatch(normalize, /outlinePrompt|runOutline/);
+// 0.6.77: bỏ hẳn bước Tổng quan; Chuẩn hoá xong thì cập nhật Google Docs của bài.
+assert.doesNotMatch(dialog, /outlinePrompt|runOutline|OVERVIEW_SKILL/);
+assert.match(dialog.slice(dialog.indexOf('const runNormalize'), dialog.indexOf('const RUNNERS')), /await pushDoc\('normalize'\)/);
+assert.match(dialog, /const RUNNERS = \{ extract: runExtract, normalize: runNormalize \};/);
 // Tag khi nạp (0.6.76): hàng chọn tag ở bước Chuẩn hoá (bộ Ôn luyện) và Bộ câu hỏi (bộ của bài); gợi ý Lượng giá / Củng cố, bộ đã có tag thì hiện sẵn.
 assert.match(dialog, /tags: \{ main: 'cung-co', practice: 'luong-gia' \}/);
 assert.match(dialog, /if \(id === 'normalize'\) return `\$\{tagRow\('practice'\)\}/);
