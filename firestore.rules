@@ -450,7 +450,9 @@ service cloud.firestore {
     // File JSON tiện ích đã nhập (nút Cập nhật không nhập lại): chỉ Admin.
     // Bài đã quét (mọi bài, bản gọn để so trùng), mỗi CLB một tài liệu: chỉ Admin.
     match /drlPosts/{club} {
-      allow read, write: if isAdmin() && club.size() <= 20;
+      // Đọc tách riêng: truy vấn cả kho (getDocs) không có {club} cụ thể nên điều kiện club.size() làm Firestore từ chối.
+      allow read: if isAdmin();
+      allow write: if isAdmin() && club.size() <= 20;
     }
     match /shared/drlImports {
       allow read, write: if isAdmin();

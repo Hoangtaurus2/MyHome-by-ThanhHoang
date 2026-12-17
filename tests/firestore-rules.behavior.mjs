@@ -401,6 +401,15 @@ try {
   await assertSucceeds(setDoc(deckFlags(auth('mod-lib')), { tags: { d1: deleteField() }, updatedAt: serverTimestamp(), updatedBy: 'mod-lib' }, { merge: true }));
   await assertFails(setDoc(deckFlags(auth('mod-lib')), { nodes: {} }, { merge: true }));
   await assertFails(setDoc(deckFlags(auth('member-1')), { tags: { d2: 'thu-suc' } }, { merge: true }));
+  // Nút Cập nhật ĐRL (drl-import.js): Admin đọc cả kho drlPosts (getDocs), ghi bài, sự kiện, file đã nhập, giờ quét.
+  await assertSucceeds(setDoc(doc(auth('admin-1'), 'drlPosts/12'), { posts: [{ id: 'p1', c: '12', t: 'a' }], updatedAt: serverTimestamp() }, { merge: true }));
+  await assertSucceeds(getDocs(collection(auth('admin-1'), 'drlPosts')));
+  await assertFails(getDocs(collection(auth('member-1'), 'drlPosts')));
+  await assertFails(setDoc(doc(auth('admin-1'), 'drlPosts/' + 'x'.repeat(21)), { posts: [] }));
+  await assertSucceeds(getDocs(collection(guest(), 'drlEvents')));
+  await assertSucceeds(setDoc(doc(auth('admin-1'), 'drlEvents/e1'), { key: 'e1', content: 'x', updateOf: '', updatedAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(doc(auth('admin-1'), 'shared/drlImports'), { files: ['a.json'], updatedAt: serverTimestamp() }, { merge: true }));
+  await assertSucceeds(setDoc(doc(auth('admin-1'), 'shared/drlScan'), { scannedAt: '2026-12-17T00:00:00Z', updatedAt: serverTimestamp() }));
   // Bảng xếp hạng: công khai, không ai ghi từ web.
   await seed('shared/leaderboard', { day: '2026-12-09', focus: [], discipline: [], endurance: [] });
   await assertSucceeds(getDoc(doc(auth('user-active'), 'shared/leaderboard')));

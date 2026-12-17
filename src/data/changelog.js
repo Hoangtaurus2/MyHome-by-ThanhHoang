@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.84',
+    date: '2026-12-17',
+    title: 'Sửa lỗi quyền khi bấm Cập nhật sự kiện ĐRL',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Sự kiện – sửa lỗi "Missing or insufficient permissions" khi bấm Cập nhật (luật đọc kho bài đã quét).',
+      ],
+    },
+  },
+  {
     version: '0.6.83',
     date: '2026-12-17',
     title: 'Nút bài học chưa có nội dung không sáng nữa',
