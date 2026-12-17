@@ -16,7 +16,7 @@ export function mathHtml(raw, tex, display, editable) {
 }
 
 // Một dòng chữ → HTML. editable: chỉ vẽ những gì shownLine() đã bỏ dấu (chữ đậm) + công thức, để sửa xong ghi lại đúng md.
-export function inlineHtml(text, { editable = false } = {}) {
+export function inlineHtml(text, { editable = false, rich = false } = {}) {
   const parts = [];
   const hold = html => `\u0000${parts.push(html) - 1}\u0000`;
   let source = String(text ?? '');
@@ -27,7 +27,7 @@ export function inlineHtml(text, { editable = false } = {}) {
   }
   source = source.replace(MATH, (raw, block, inline) => hold(mathHtml(raw, block ?? inline, block !== undefined && !editable, editable)));
   let html = esc(source).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  if (!editable) {
+  if (!editable || rich) { // rich: sửa tại chỗ (0.6.85) vẫn thấy nghiêng/tô/gạch như khi xem
     html = html
       .replace(/(^|[^*\w])\*(?![\s*])(.+?)\*(?!\w)/g, '$1<em>$2</em>')
       .replace(/==(.+?)==/g, '<mark>$1</mark>')
@@ -47,6 +47,27 @@ export function rawText(node) {
   let out = '';
   for (const child of node.childNodes) out += rawText(child);
   return out;
+}
+
+// Đọc lại md của một ô đang sửa tại chỗ (0.6.85): chữ đậm/nghiêng… trả lại dấu md, công thức trả "$…$".
+export function mdFromEdit(node) {
+  if (!node) return '';
+  if (node.nodeType === 3) return node.nodeValue.replace(/\u00a0/g, ' ');
+  if (node.nodeType !== 1 && node.nodeType !== 11) return '';
+  if (node.nodeType === 1 && node.dataset?.raw !== undefined) return node.dataset.raw;
+  if (node.nodeName === 'BR') return ' ';
+  let inner = '';
+  for (const child of node.childNodes) inner += mdFromEdit(child);
+  const wrap = mark => (inner.trim() ? `${mark}${inner}${mark}` : inner);
+  switch (node.nodeName) {
+    case 'STRONG': case 'B': return wrap('**');
+    case 'EM': case 'I': return wrap('*');
+    case 'MARK': return wrap('==');
+    case 'S': case 'DEL': return wrap('~~');
+    case 'CODE': return wrap('`');
+    case 'DIV': case 'P': return ` ${inner}`;
+    default: return inner;
+  }
 }
 
 const cells = line => line.trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
@@ -88,8 +109,8 @@ export function markdownHtml(markdown) {
       while (index < lines.length && /^\s*\|/.test(lines[index])) { rows.push(lines[index]); index += 1; }
       index -= 1;
       const head = rows.length > 1 && isRule(rows[1]);
-      const body = rows.filter(row => !isRule(row));
-      out.push(`<div class="md-table" data-line="${start}"><table>${body.map((row, at) => `<tr>${cells(row).map(cell => { const tag = head && at === 0 ? 'th' : 'td'; return `<${tag}>${inlineHtml(cell)}</${tag}>`; }).join('')}</tr>`).join('')}</table></div>`);
+      const body = rows.map((row, at) => ({ row, line: start + at })).filter(({ row }) => !isRule(row));
+      out.push(`<div class="md-table" data-line="${start}"><table>${body.map(({ row, line: rowLine }, at) => `<tr>${cells(row).map((cell, col) => { const tag = head && at === 0 ? 'th' : 'td'; return `<${tag} data-cell="${rowLine}:${col}">${inlineHtml(cell)}</${tag}>`; }).join('')}</tr>`).join('')}</table></div>`);
       continue;
     }
     // Dòng thông tin đầu bài (không phải kiến thức): chữ nhỏ, xám, kể cả khi viết dạng gạch đầu dòng.
@@ -108,7 +129,7 @@ export function markdownHtml(markdown) {
         out.push(kind === 'ol' ? `<ol start="${parseInt(item[2], 10)}">` : '<ul>');
         stack.push({ kind, indent });
       }
-      out.push(`<li data-line="${index}">${inlineHtml(item[3])}`);
+      out.push(`<li data-line="${index}"><span class="md-li-text" data-line="${index}">${inlineHtml(item[3])}</span>`);
       continue;
     }
     closeTo(0);

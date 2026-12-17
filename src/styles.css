@@ -1541,6 +1541,7 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .md-view th, .md-view td { border: 1px solid var(--line, #ccc); padding: 4px 8px; vertical-align: top; text-align: left; }
 .md-view th { background: #f3f1ea; }
 .md-view .md-note { font-size: .72em; font-style: italic; color: var(--muted, #999); }
+.md-view .is-inline-edit { outline: 2px solid var(--terracotta); outline-offset: 2px; border-radius: 4px; background: var(--white, #fff); cursor: text; }
 .md-view .md-block { margin: 6px 0; overflow-x: auto; }
 .md-math .katex { font-size: 1.05em; }
 .lesson-qa-line .md-math { white-space: nowrap; }

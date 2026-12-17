@@ -5,7 +5,7 @@
 // bấm là Claude soạn câu trắc nghiệm (không tạo thẻ lật), đủ phủ hết các ý, kèm hướng dẫn; đoạn đó mờ đi.
 // Phải chỉ có câu hỏi: trên cùng là nút "+ Thẻ lật", "+ Thẻ trắc nghiệm" để anh tự thêm thẻ trống và tự soạn; anh sửa rồi Lưu từng câu vào Phòng học.
 import { escapeHtml } from './access-policy.js';
-import { inlineHtml, rawText, markdownHtml } from './md-view.js';
+import { inlineHtml, rawText, markdownHtml, mdFromEdit } from './md-view.js';
 import { icon } from '../components/icons.js';
 import { askConfirm } from './ask-confirm.js';
 import { LEVELS, cardLabel, setLabelLevel, explainParts, composeExplain } from './anki-view.js';
@@ -108,6 +108,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   document.addEventListener('mousedown', onDown);
   document.addEventListener('mouseup', onUp);
   let editTimer = 0;
+  let inline = null; // khối đang sửa tại chỗ (0.6.85)
   const saveEdit = async () => {
     clearTimeout(editTimer); editTimer = 0;
     const id = state.editing;
@@ -181,7 +182,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     return mdView(id, empty);
   };
   const mdView = (id, empty) => {
-    return `<div class="lesson-md md-view" data-lesson-md title="${id === 'normalize' ? 'Bấm đôi vào chữ để sửa, Esc để xong' : 'Chỉ xem. Sửa trong Obsidian rồi bấm Cập nhật từ Obsidian.'}">${has(id) ? markdownHtml(state.md[id]) : `<p class="lesson-empty">${escapeHtml(empty)}</p>`}</div>`;
+    return `<div class="lesson-md md-view" data-lesson-md title="Bấm đôi vào chữ để sửa ngay tại chỗ. Enter hoặc bấm ra ngoài để lưu, Esc để bỏ">${has(id) ? markdownHtml(state.md[id]) : `<p class="lesson-empty">${escapeHtml(empty)}</p>`}</div>`;
   };
   // Nút Mode: chọn model Claude cho bước đang xem (Chuẩn hoá, Bộ câu hỏi).
   const modePicker = target => {
@@ -269,8 +270,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   // Tên bài không kèm "B3 – LT3 (4 tiết):" vì một hàng tiêu đề đã đủ.
   const shortName = lessonName.replace(/^(?:B\d+|LT\d*|TH\d*|TT\d*|KT\d*|Thi)\b[^:]*:\s*/u, '') || lessonName;
   const draw = () => {
+    if (inline) { const edit = inline; inline = null; if (applyInline(edit)) saveInline(edit.id); }
     const id = STAGES[state.stage].id;
-    const scroll = { work: panel.querySelector('.lesson-qa-work')?.scrollTop || 0, source: panel.querySelector('.lesson-qa-text')?.scrollTop || 0 };
+    const scroll = { work: panel.querySelector('.lesson-qa-work')?.scrollTop || 0, source: panel.querySelector('.lesson-qa-text')?.scrollTop || 0, md: panel.querySelector('[data-lesson-md]')?.scrollTop || 0, body: panel.querySelector('.lesson-body')?.scrollTop || 0 };
     // Đang gõ trong một thẻ mà chương sau tạo xong (vẽ lại): giữ con trỏ ở đúng ô, đúng vị trí.
     const typing = document.activeElement?.closest?.('.lesson-qa-card') && document.activeElement.matches('textarea[data-qa-field]') ? document.activeElement : null;
     const editBox = panel.querySelector('[data-lesson-edit]');
@@ -286,6 +288,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     // Vẽ lại không làm nhảy vị trí đang cuộn của hai bên.
     const work = panel.querySelector('.lesson-qa-work'); if (work) work.scrollTop = scroll.work;
     const source = panel.querySelector('.lesson-qa-text'); if (source) source.scrollTop = scroll.source;
+    const mdBox = panel.querySelector('[data-lesson-md]'); if (mdBox) mdBox.scrollTop = scroll.md;
+    const bodyBox = panel.querySelector('.lesson-body'); if (bodyBox) bodyBox.scrollTop = scroll.body;
     const newEdit = panel.querySelector('[data-lesson-edit]');
     if (newEdit && editCaret) { newEdit.scrollTop = editCaret.top; if (editCaret.focused) { newEdit.focus({ preventScroll: true }); newEdit.setSelectionRange(editCaret.start, editCaret.end); } }
     if (caret) {
@@ -785,6 +789,11 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     window.addEventListener('pointerup', stop);
   });
   panel.addEventListener('keydown', event => {
+    if (inline && event.target === inline.el) {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); endInline(false); return; }
+      if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); endInline(true); return; }
+      return;
+    }
     if (event.key === 'Escape' && state.editing) { event.preventDefault(); event.stopPropagation(); finishEdit(); return; }
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's' && state.drafts[state.qa.source]) {
       event.preventDefault();
@@ -818,27 +827,80 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     selection.removeAllRanges(); selection.addRange(caret);
     noteEdit(box);
   });
-  // Bấm đôi vào chữ của Chuẩn hoá: mở khung sửa, con trỏ (và chữ vừa chọn) đặt đúng dòng đó trong file md.
+  // 0.6.85: bấm đôi vào chữ (Nội dung, Chuẩn hoá) → sửa ngay trên khung đang xem, con trỏ đặt đúng chỗ bấm, không mở chữ md.
+  // Mỗi lần sửa một khối (đoạn, dòng gạch đầu, tiêu đề, ô bảng); Enter / bấm ra ngoài thì lưu Obsidian, Esc thì bỏ.
+  const startInline = event => {
+    const id = STAGES[state.stage].id;
+    if (!['extract', 'normalize'].includes(id) || !has(id) || state.busy || inline) return;
+    const target = event.target.closest?.('[data-cell], .md-li-text, [data-line]');
+    if (!target || !target.closest('[data-lesson-md]') || target.matches('.md-block, .md-table')) return;
+    let line, col = -1, kind;
+    if (target.dataset.cell) { [line, col] = target.dataset.cell.split(':').map(Number); kind = 'cell'; }
+    else {
+      line = Number(target.dataset.line);
+      kind = /^H\d$/.test(target.tagName) ? 'heading' : target.matches('.md-li-text') ? 'item' : target.matches('.md-meta') ? 'meta' : 'para';
+    }
+    const rows = state.md[id].replace(/\r/g, '').split('\n');
+    const parts = splitLine(rows[line], kind, col);
+    if (!parts) return;
+    event.preventDefault();
+    inline = { id, line, col, kind, el: target, original: parts.content, html: target.innerHTML };
+    target.innerHTML = inlineHtml(parts.content, { editable: true, rich: true }) || '<br>';
+    target.setAttribute('contenteditable', 'plaintext-only');
+    if (target.contentEditable !== 'plaintext-only') target.setAttribute('contenteditable', 'true');
+    target.spellcheck = false;
+    target.classList.add('is-inline-edit');
+    target.focus({ preventScroll: true });
+    const selection = document.getSelection();
+    const point = document.caretRangeFromPoint?.(event.clientX, event.clientY);
+    const range = point && target.contains(point.startContainer) ? point : document.createRange();
+    if (range !== point) { range.selectNodeContents(target); range.collapse(false); }
+    selection.removeAllRanges(); selection.addRange(range);
+  };
+  // Tách một dòng md thành phần đầu (dấu #, "- ", thụt lề, "|") + phần chữ hiện ra để sửa.
+  const splitLine = (line, kind, col) => {
+    if (line === undefined) return null;
+    if (kind === 'cell') {
+      const m = line.match(/^(\s*\|?)(.*?)(\|?\s*)$/);
+      const cellsOf = m[2].split('|');
+      if (col >= cellsOf.length) return null;
+      return { content: cellsOf[col].trim(), join: text => { cellsOf[col] = ` ${text} `; return m[1] + cellsOf.join('|') + m[3]; } };
+    }
+    const pattern = { heading: /^(\s*#{1,6}\s+)(.*?)(\s*)$/, item: /^(\s*(?:[-*+]|\d+[.)])\s+)(.*?)(\s*)$/, meta: /^(\s*(?:[-*+]\s+)?)(.*?)(\s*)$/, para: /^(\s*)(.*?)(\s*)$/ }[kind];
+    const m = line.match(pattern);
+    if (!m) return null;
+    return { content: m[2], join: text => m[1] + text };
+  };
+  // Ghi chữ đang sửa vào state.md; true nếu có đổi.
+  const applyInline = edit => {
+    const text = mdFromEdit(edit.el).replace(/\s*\n\s*/g, ' ').trim();
+    edit.el.removeAttribute('contenteditable'); edit.el.classList.remove('is-inline-edit');
+    if (text === edit.original) { edit.el.innerHTML = edit.html; return false; }
+    const rows = state.md[edit.id].replace(/\r/g, '').split('\n');
+    const parts = splitLine(rows[edit.line], edit.kind, edit.col);
+    if (!parts) { edit.el.innerHTML = edit.html; return false; }
+    rows[edit.line] = parts.join(text);
+    state.md[edit.id] = rows.join('\n');
+    return true;
+  };
+  const saveInline = async id => {
+    try {
+      await vaultWrite(state.vault, stageFile(folder, id), state.md[id]);
+      stageDirty.add(id); // Google Docs cập nhật một lần khi đóng hộp
+    } catch (error) { warn(`Chưa lưu được Obsidian: ${error?.message || error}`); draw(); }
+  };
+  const endInline = (keep = true) => {
+    const edit = inline;
+    if (!edit) return;
+    inline = null;
+    if (!keep) { edit.el.removeAttribute('contenteditable'); edit.el.classList.remove('is-inline-edit'); edit.el.innerHTML = edit.html; return; }
+    if (applyInline(edit)) { draw(); saveInline(edit.id); }
+  };
   panel.addEventListener('dblclick', event => {
-    const view = event.target.closest?.('[data-lesson-md]');
-    if (!view || STAGES[state.stage].id !== 'normalize' || !has('normalize') || state.busy) return;
-    const row = Number(event.target.closest('[data-line]')?.dataset.line ?? -1);
-    const word = document.getSelection()?.toString().trim() || '';
-    const rows = state.md.normalize.split('\n');
-    let start = row >= 0 ? rows.slice(0, row).reduce((sum, line) => sum + line.length + 1, 0) : 0;
-    const at = row >= 0 && word ? rows[row].indexOf(word) : -1;
-    const end = at >= 0 ? start + at + word.length : start;
-    if (at >= 0) start += at;
-    state.editing = 'normalize'; state.editSaved = '';
-    draw();
-    const box = panel.querySelector('[data-lesson-edit]');
-    if (!box) return;
-    // Cuộn tới dòng đó: đo chiều cao phần chữ phía trên con trỏ.
-    const full = box.value; box.value = full.slice(0, start); const above = box.scrollHeight; box.value = full;
-    box.focus({ preventScroll: true });
-    box.setSelectionRange(start, end);
-    box.scrollTop = Math.max(0, above - box.clientHeight / 3);
+    if (inline && inline.el.contains(event.target)) return; // đang sửa: bấm đôi để chọn chữ như thường
+    startInline(event);
   });
+  panel.addEventListener('focusout', event => { if (inline && event.target === inline.el) endInline(true); });
   panel.addEventListener('input', event => {
     if (event.target.matches?.('[data-lesson-edit]')) {
       state.md[event.target.dataset.lessonEdit] = event.target.value;

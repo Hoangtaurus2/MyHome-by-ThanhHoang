@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.85',
+    date: '2026-12-17',
+    title: 'Soạn bài: bấm đôi để sửa ngay tại chỗ',
+    status: 'local',
+    changes: {
+      improved: [
+        'Soạn bài – bước Nội dung và Chuẩn hoá: bấm đôi vào chữ là sửa ngay trên khung đang xem (con trỏ đặt đúng chỗ bấm), giữ định dạng, bảng, công thức; không chuyển sang màn hình chữ md. Enter hoặc bấm ra ngoài để lưu Obsidian, Esc để bỏ.',
+      ],
+    },
+  },
+  {
     version: '0.6.84',
     date: '2026-12-17',
     title: 'Sửa lỗi quyền khi bấm Cập nhật sự kiện ĐRL',

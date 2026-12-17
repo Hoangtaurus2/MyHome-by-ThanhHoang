@@ -33,10 +33,10 @@ E = mc^2
 $$`);
 assert.match(html, /<h1 data-line="0">Bài<\/h1>/);
 assert.match(html, /<span class="md-note">\(Slide 3\)<\/span>/);
-assert.match(html, /<ul>\n<li data-line="2"><strong>Lịch sử:<\/strong> Röntgen\n<ul>\n<li data-line="3">Bước sóng: <span class="md-math">/);
-assert.match(html, /<li data-line="4">Tần số\n<\/li><\/ul>\n<\/li>\n<li data-line="5">Ý hai\n<\/li><\/ul>/);
-assert.match(html, /<th>A<\/th>/);
-assert.match(html, /<td>nhãn<\/td>/);
+assert.match(html, /<ul>\n<li data-line="2"><span class="md-li-text" data-line="2"><strong>Lịch sử:<\/strong> Röntgen<\/span>\n<ul>\n<li data-line="3"><span class="md-li-text" data-line="3">Bước sóng: <span class="md-math">/);
+assert.match(html, /<li data-line="4"><span class="md-li-text" data-line="4">Tần số<\/span>\n<\/li><\/ul>\n<\/li>\n<li data-line="5"><span class="md-li-text" data-line="5">Ý hai<\/span>\n<\/li><\/ul>/);
+assert.match(html, /<th data-cell="7:0">A<\/th>/);
+assert.match(html, /<td data-cell="9:0">nhãn<\/td>/);
 assert.match(html, /md-block[\s\S]*katex-display/);
 // Dòng thông tin đầu bài: chữ nhỏ xám, không thành gạch đầu dòng.
 assert.equal(markdownHtml('- Giảng viên: TS. A\nHọc phần: B'), '<p class="md-meta" data-line="0">Giảng viên: TS. A</p>\n<p class="md-meta" data-line="1">Học phần: B</p>');
@@ -53,5 +53,14 @@ assert.match(heads, /<h4 data-line="3">Cực âm<\/h4>/);
 const { tidyOutline } = await import('../src/modules/lesson-builder.js');
 assert.equal(tidyOutline('## I. Tia X\n### B. Phân loại\n- Nhóm\n  - Loại 1\n        - Chi tiết'), '## I. Tia X\n### Phân loại\n- Nhóm\n    - Loại 1\n    - Chi tiết');
 // Ghi chú ẩn nhiều dòng không làm lệch số dòng.
-assert.match(markdownHtml('<!-- a\nb -->\n- Ý'), /<li data-line="2">Ý/);
+assert.match(markdownHtml('<!-- a\nb -->\n- Ý'), /<li data-line="2"><span class="md-li-text" data-line="2">Ý/);
 console.log('tidyOutline ok');
+
+// 0.6.85: sửa tại chỗ — đọc lại md từ khối đang sửa
+import { mdFromEdit } from '../src/modules/md-view.js';
+{
+  const fake = (name, children = [], raw) => ({ nodeType: 1, nodeName: name, childNodes: children, dataset: raw === undefined ? {} : { raw } });
+  const text = value => ({ nodeType: 3, nodeValue: value });
+  const node = fake('LI', [fake('STRONG', [text('Đơn vị:')]), text(' Khoa\u00a0KT '), fake('EM', [text('y')]), text(' '), fake('SPAN', [text('x')], '$x^2$')]);
+  assert.equal(mdFromEdit(node), '**Đơn vị:** Khoa KT *y* $x^2$');
+}
