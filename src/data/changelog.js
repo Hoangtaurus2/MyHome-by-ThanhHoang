@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.84',
     date: '2026-12-17',
     title: 'Sửa lỗi quyền khi bấm Cập nhật sự kiện ĐRL',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Sự kiện – sửa lỗi "Missing or insufficient permissions" khi bấm Cập nhật (luật đọc kho bài đã quét).',
