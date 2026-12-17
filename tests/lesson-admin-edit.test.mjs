@@ -29,3 +29,9 @@ assert.match(clearFn, /updateDriveLinks/);
 assert.match(clearFn, /saveDeck\(deckId, \{ \.\.\.meta, title: '' \}, \[\], 'draft'/);
 assert.match(clearFn, /saveAdminPlanTitle\(plan, key, ''\)/);
 console.log('PASS clear session');
+
+// Nút Soạn / Obsidian / Audio chưa có nội dung thì viền đứt (is-empty), không sáng.
+assert.match(library, /is-build \$\{links\[docsKey\] \? 'is-active' : 'is-empty'\}/);
+assert.match(library, /is-obsidian \$\{ready \? 'is-active' : 'is-empty'\}/);
+assert.match(library, /resource === 'audio' && !\(admin && editing\)\) return `<button type="button" class="session-resource \$\{tone\} \$\{url \? 'is-active' : 'is-empty'\}"/);
+console.log('PASS empty lesson buttons are not lit');

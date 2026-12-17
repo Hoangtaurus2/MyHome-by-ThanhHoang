@@ -426,7 +426,7 @@ function sessionResourceStrip(item, { courseId, lecturer, label, editing, publis
   const links = driveLinks();
   const where = `${sessionLabel(item)}${lessonCount > 1 ? ` · Bài ${lessonIndex + 1}` : ''}`;
   return `<span class="session-resource-strip">${admin ? lessonBuilderButton(item, { courseId, lecturer, label, where, lessonIndex, lessonTitle, slideUrl: links[sessionResourceKey(courseId, lecturer.id, item, 'slide', lessonIndex)] || '', docsKey: sessionResourceKey(courseId, lecturer.id, item, 'docs', lessonIndex) }) : ''}${SESSION_RESOURCES.map(resource => {
-    if (resource === 'docs') return `${obsidianSessionButton(item, { courseId, lecturer })}${resourceButton(resource)}`;
+    if (resource === 'docs') return `${obsidianSessionButton(item, { courseId, lecturer, ready: Boolean(links[sessionResourceKey(courseId, lecturer.id, item, 'docs', lessonIndex)]) })}${resourceButton(resource)}`;
     return resourceButton(resource);
   }).join('')}</span>`;
   function resourceButton(resource) {
@@ -441,7 +441,7 @@ function sessionResourceStrip(item, { courseId, lecturer, label, editing, publis
     // Admin: chuột phải / nhấn giữ vào icon đã có link (hoặc Ghi âm) là mở ngay hộp sửa link của icon đó.
     const editAttrs = admin ? ` data-admin-link="${escapeAttribute(key)}" data-admin-link-url="${escapeAttribute(url)}" data-admin-link-label="${escapeAttribute(`${label} · ${where}${lessonTitle ? ` · ${lessonTitle}` : ''} · ${name}`)}"` : '';
     // Audio: mở trình ghi âm bài giảng (Admin đang sửa thì vẫn là sửa link Drive).
-    if (resource === 'audio' && !(admin && editing)) return `<button type="button" class="session-resource ${tone} is-active"${editAttrs} data-lecture-record="${escapeAttribute(key)}" data-record-title="${escapeAttribute(`${label} · ${where}${lessonTitle ? ` · ${lessonTitle}` : ''}`)}" data-record-url="${escapeAttribute(url)}" title="Ghi âm" aria-label="Ghi âm ${tip}">${iconMarkup}</button>`;
+    if (resource === 'audio' && !(admin && editing)) return `<button type="button" class="session-resource ${tone} ${url ? 'is-active' : 'is-empty'}"${editAttrs} data-lecture-record="${escapeAttribute(key)}" data-record-title="${escapeAttribute(`${label} · ${where}${lessonTitle ? ` · ${lessonTitle}` : ''}`)}" data-record-url="${escapeAttribute(url)}" title="Ghi âm" aria-label="Ghi âm ${tip}">${iconMarkup}</button>`;
     if (admin && (editing || !url)) return `<button type="button" class="session-resource ${tone} ${url ? 'is-active' : 'is-empty'}" data-session-link="${escapeAttribute(key)}" data-session-link-url="${escapeAttribute(url)}" data-resource-label="${escapeAttribute(`${label} · ${where}${lessonTitle ? ` · ${lessonTitle}` : ''} · ${name}`)}" title="${name}" aria-label="${url ? 'Sửa' : 'Thêm'} link ${tip}">${iconMarkup}</button>`;
     if (url) return `<a class="session-resource ${tone} is-active" href="${escapeAttribute(url)}"${editAttrs} data-trial-link="${escapeAttribute(key)}"${resource === 'slide' ? ' data-local-file' : ''} target="_blank" rel="noopener noreferrer" title="${name}" aria-label="Mở ${tip}">${iconMarkup}</a>`;
     return `<span class="session-resource ${tone} is-disabled" title="${name}" aria-label="${tip}: chưa có dữ liệu" aria-disabled="true">${iconMarkup}</span>`;
@@ -453,7 +453,8 @@ function lessonBuilderButton(item, { courseId, lecturer, label, where, lessonInd
   const tip = `Soạn bài · ${where}`;
   const title = lessonTitle || (lessonIndex === 0 ? item.title || '' : '');
   const links = driveLinks();
-  return `<button type="button" class="session-resource is-build is-active" data-lesson-build data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-lecturer-id="${escapeAttribute(lecturer.id)}" data-label="${escapeAttribute(sessionLabel(item))}" data-deck-label="${escapeAttribute(label)}" data-date="${escapeAttribute(item.date || '')}" data-number="${escapeAttribute(String(item.number || ''))}" data-tag="${escapeAttribute(item.tag || '')}" data-tag-number="${escapeAttribute(String(item.tagNumber || ''))}" data-start="${escapeAttribute(item.start || '')}" data-end="${escapeAttribute(item.end || '')}" data-periods="${escapeAttribute(String(item.periods || ''))}" data-title="${escapeAttribute(item.title || '')}" data-lesson-title="${escapeAttribute(title)}" data-slug="${escapeAttribute(lessonSlug(item, lessonIndex))}" data-slide="${escapeAttribute(slideUrl)}" data-docs-key="${escapeAttribute(docsKey)}" data-docs-url="${escapeAttribute(links[docsKey] || '')}" data-lesson-index="${lessonIndex}" data-drive="${escapeAttribute(links[lecturerResourceKey(courseId, lecturer.id, 'sources')] || links[lecturerDriveKey(courseId, lecturer.id)] || '')}" title="Soạn" aria-label="${escapeAttribute(tip)}">${SESSION_ICONS.build}</button>`;
+  // Sáng khi bài đã soạn (có Google Docs của bài), chưa soạn thì viền đứt như nút trống.
+  return `<button type="button" class="session-resource is-build ${links[docsKey] ? 'is-active' : 'is-empty'}" data-lesson-build data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-lecturer-id="${escapeAttribute(lecturer.id)}" data-label="${escapeAttribute(sessionLabel(item))}" data-deck-label="${escapeAttribute(label)}" data-date="${escapeAttribute(item.date || '')}" data-number="${escapeAttribute(String(item.number || ''))}" data-tag="${escapeAttribute(item.tag || '')}" data-tag-number="${escapeAttribute(String(item.tagNumber || ''))}" data-start="${escapeAttribute(item.start || '')}" data-end="${escapeAttribute(item.end || '')}" data-periods="${escapeAttribute(String(item.periods || ''))}" data-title="${escapeAttribute(item.title || '')}" data-lesson-title="${escapeAttribute(title)}" data-slug="${escapeAttribute(lessonSlug(item, lessonIndex))}" data-slide="${escapeAttribute(slideUrl)}" data-docs-key="${escapeAttribute(docsKey)}" data-docs-url="${escapeAttribute(links[docsKey] || '')}" data-lesson-index="${lessonIndex}" data-drive="${escapeAttribute(links[lecturerResourceKey(courseId, lecturer.id, 'sources')] || links[lecturerDriveKey(courseId, lecturer.id)] || '')}" title="Soạn" aria-label="${escapeAttribute(tip)}">${SESSION_ICONS.build}</button>`;
 }
 
 // Nút Anki của một bài: Admin/Mod mở trình soạn bộ thẻ; Member mở Phòng học để học bộ thẻ đã đăng.
@@ -473,8 +474,8 @@ function ankiSessionButton(item, { courseId, lecturer, label, role, tone, tip, i
 }
 
 // Chỉ Admin trong app Mac: mở (hoặc tạo) ghi chú của buổi trong kho Obsidian. Nằm trong dãy biểu tượng, bên trái Doc.
-const obsidianSessionButton = (item, { courseId, lecturer }) => isAdmin() && isTauriApp()
-  ? `<button type="button" class="session-resource is-obsidian is-active" data-obsidian-session data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-label="${escapeAttribute(sessionLabel(item))}" data-date="${escapeAttribute(item.date || '')}" data-title="${escapeAttribute(item.title || '')}" title="Obsidian" aria-label="Mở ${escapeAttribute(sessionLabel(item))} trong Obsidian">${SESSION_ICONS.obsidian}</button>`
+const obsidianSessionButton = (item, { courseId, lecturer, ready = false }) => isAdmin() && isTauriApp()
+  ? `<button type="button" class="session-resource is-obsidian ${ready ? 'is-active' : 'is-empty'}" data-obsidian-session data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-label="${escapeAttribute(sessionLabel(item))}" data-date="${escapeAttribute(item.date || '')}" data-title="${escapeAttribute(item.title || '')}" title="Obsidian" aria-label="Mở ${escapeAttribute(sessionLabel(item))} trong Obsidian">${SESSION_ICONS.obsidian}</button>`
   : '';
 
 // Tag của một buổi. Admin/Mod bấm đôi vào tag để mở bảng chọn:

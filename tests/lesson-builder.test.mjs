@@ -100,8 +100,8 @@ assert.match(library, /addEventListener\('dblclick'[\s\S]{0,200}\[data-session-m
 assert.match(library, /withTitles\(derived, \{ \.\.\.view\.titles, \.\.\.adminTitles \}\)/);
 
 // Nút Obsidian nằm trong dãy biểu tượng, ngay bên trái Doc (chỉ Admin trong app).
-assert.match(library, /if \(resource === 'docs'\) return `\$\{obsidianSessionButton\(item, \{ courseId, lecturer \}\)\}\$\{resourceButton\(resource\)\}`/);
-assert.match(library, /class="session-resource is-obsidian is-active" data-obsidian-session/);
+assert.match(library, /if \(resource === 'docs'\) return `\$\{obsidianSessionButton\(item, \{ courseId, lecturer, ready: [^`]+\}\)\}\$\{resourceButton\(resource\)\}`/);
+assert.match(library, /class="session-resource is-obsidian \$\{ready \? 'is-active' : 'is-empty'\}" data-obsidian-session/);
 
 // Bỏ lớp ```md bọc ngoài; md bình thường giữ nguyên.
 assert.equal(stripFence('```md\n# Bài\n\n- Ý một\n```'), '# Bài\n\n- Ý một');

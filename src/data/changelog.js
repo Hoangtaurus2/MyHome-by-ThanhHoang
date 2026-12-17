@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.83',
+    date: '2026-12-17',
+    title: 'Nút bài học chưa có nội dung không sáng nữa',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Thư viện – nút Soạn, Obsidian chỉ sáng khi bài đã soạn (có Google Docs của bài); nút Audio chỉ sáng khi đã có file ghi âm. Chưa có thì hiện viền đứt như các nút trống khác (vẫn bấm được để soạn / ghi âm).',
+      ],
+    },
+  },
+  {
     version: '0.6.82',
     date: '2026-12-17',
     title: 'Xoá trắng nội dung một buổi học',
