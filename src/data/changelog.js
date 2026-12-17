@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.81',
     date: '2026-12-17',
     title: 'Nút bài học: chuột trái mở, chuột phải sửa',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Thư viện – Admin bấm chuột phải (điện thoại: nhấn giữ) vào bất kỳ nút nào của bài học là vào sửa; chuột trái vẫn là mở. Slide/Photo/Audio/Doc (kể cả nút còn trống): hộp sửa / xoá link. Anki: trình soạn bộ thẻ.',
