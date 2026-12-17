@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.82',
     date: '2026-12-17',
     title: 'Xoá trắng nội dung một buổi học',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Thư viện (Admin) – bấm đôi vào tên bài thì dưới ô tên hiện nút "Xoá toàn bộ nội dung bài học này" (buổi nhiều bài: "…buổi này (N bài)"). Bấm lần nữa trong 4 giây để xác nhận: buổi trở về trắng, bỏ tên bài, link Slide/Photo/Audio/Doc, bộ thẻ thành trống (bản cũ vẫn ở lịch sử bộ thẻ). File Soạn bài trong Obsidian giữ nguyên.',
