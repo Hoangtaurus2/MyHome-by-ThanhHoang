@@ -5,11 +5,11 @@ export const CHANGELOG = [
   {
     version: '0.6.85',
     date: '2026-12-17',
-    title: 'Soạn bài: bấm đôi để sửa ngay tại chỗ',
+    title: 'Soạn bài: sửa thẳng trên khung xem như Google Docs',
     status: 'local',
     changes: {
       improved: [
-        'Soạn bài – bước Nội dung và Chuẩn hoá: bấm đôi vào chữ là sửa ngay trên khung đang xem (con trỏ đặt đúng chỗ bấm), giữ định dạng, bảng, công thức; không chuyển sang màn hình chữ md. Enter hoặc bấm ra ngoài để lưu Obsidian, Esc để bỏ.',
+        'Soạn bài – bước Nội dung và Chuẩn hoá: bấm một lần vào đâu cũng có dấu nháy, sửa liền mạch qua nhiều dòng như Google Docs, không mở từng dòng, không chuyển sang màn hình chữ md. Enter tách dòng (gạch đầu dòng mới cùng cấp), ngừng gõ 1 giây là tự lưu Obsidian; công thức, link, ghi chú Slide và số mục giữ nguyên trong file.',
       ],
     },
   },

@@ -32,12 +32,12 @@ $$
 E = mc^2
 $$`);
 assert.match(html, /<h1 data-line="0">Bài<\/h1>/);
-assert.match(html, /<span class="md-note">\(Slide 3\)<\/span>/);
-assert.match(html, /<ul>\n<li data-line="2"><span class="md-li-text" data-line="2"><strong>Lịch sử:<\/strong> Röntgen<\/span>\n<ul>\n<li data-line="3"><span class="md-li-text" data-line="3">Bước sóng: <span class="md-math">/);
+assert.match(html, /<span class="md-note" contenteditable="false" data-raw=" &lt;span style=&quot;font-size:0.6em&quot;&gt;\(Slide 3\)&lt;\/span&gt;"> \(Slide 3\)<\/span>/);
+assert.match(html, /<ul>\n<li data-line="2"><span class="md-li-text" data-line="2"><strong>Lịch sử:<\/strong> Röntgen<\/span>\n<ul>\n<li data-line="3"><span class="md-li-text" data-line="3">Bước sóng: <span class="md-math" contenteditable="false" data-raw="\$0,01 \\text\{ nm\}\$">/);
 assert.match(html, /<li data-line="4"><span class="md-li-text" data-line="4">Tần số<\/span>\n<\/li><\/ul>\n<\/li>\n<li data-line="5"><span class="md-li-text" data-line="5">Ý hai<\/span>\n<\/li><\/ul>/);
 assert.match(html, /<th data-cell="7:0">A<\/th>/);
-assert.match(html, /<td data-cell="9:0">nhãn<\/td>/);
-assert.match(html, /md-block[\s\S]*katex-display/);
+assert.match(html, /<td data-cell="9:0"><span class="md-link" contenteditable="false" data-raw="\[\[x\/y#z\|nhãn\]\]">nhãn<\/span><\/td>/);
+assert.match(html, /md-block" contenteditable="false"[\s\S]*katex-display/);
 // Dòng thông tin đầu bài: chữ nhỏ xám, không thành gạch đầu dòng.
 assert.equal(markdownHtml('- Giảng viên: TS. A\nHọc phần: B'), '<p class="md-meta" data-line="0">Giảng viên: TS. A</p>\n<p class="md-meta" data-line="1">Học phần: B</p>');
 console.log('md-view ok');
@@ -45,9 +45,9 @@ console.log('md-view ok');
 // Mục con chỉ hiện chữ; mục lớn I, II giữ số.
 const heads = markdownHtml('## I. Tia X\n### A. Định nghĩa\n### 1.1. Nguyên lý\n#### a. Cực âm');
 assert.match(heads, /<h2 data-line="0">I\. Tia X<\/h2>/);
-assert.match(heads, /<h3 data-line="1">Định nghĩa<\/h3>/);
-assert.match(heads, /<h3 data-line="2">Nguyên lý<\/h3>/);
-assert.match(heads, /<h4 data-line="3">Cực âm<\/h4>/);
+assert.match(heads, /<h3 data-line="1"><span hidden contenteditable="false" data-raw="A\. "><\/span>Định nghĩa<\/h3>/);
+assert.match(heads, /<h3 data-line="2"><span hidden contenteditable="false" data-raw="1\.1\. "><\/span>Nguyên lý<\/h3>/);
+assert.match(heads, /<h4 data-line="3"><span hidden contenteditable="false" data-raw="a\. "><\/span>Cực âm<\/h4>/);
 
 // Dàn ý do Claude viết: bỏ A, B, C ở mục; gạch đầu dòng tối đa 2 tầng.
 const { tidyOutline } = await import('../src/modules/lesson-builder.js');
@@ -63,4 +63,9 @@ import { mdFromEdit } from '../src/modules/md-view.js';
   const text = value => ({ nodeType: 3, nodeValue: value });
   const node = fake('LI', [fake('STRONG', [text('Đơn vị:')]), text(' Khoa\u00a0KT '), fake('EM', [text('y')]), text(' '), fake('SPAN', [text('x')], '$x^2$')]);
   assert.equal(mdFromEdit(node), '**Đơn vị:** Khoa KT *y* $x^2$');
+  // Một dòng gạch đầu có danh sách con: chỉ đọc chữ của dòng đó.
+  assert.equal(mdFromEdit(fake('LI', [fake('SPAN', [text('Cha')]), fake('UL', [fake('LI', [text('Con')])])])), 'Cha');
 }
+// Khung xem sửa được: công thức riêng dòng vẫn là chip giữ chữ gốc, chữ nghiêng vẽ như khi xem.
+assert.match(markdownHtml('Có $$E=mc^2$$ và *nghiêng*'), /<span class="md-math is-display" contenteditable="false" data-raw="\$\$E=mc\^2\$\$">[\s\S]*<em>nghiêng<\/em>/);
+console.log('md live ok');

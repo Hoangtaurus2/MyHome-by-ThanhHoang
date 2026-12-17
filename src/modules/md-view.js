@@ -10,24 +10,32 @@ export const hasMath = text => { MATH.lastIndex = 0; return MATH.test(String(tex
 
 export function mathHtml(raw, tex, display, editable) {
   const html = katex.renderToString(tex.trim(), { throwOnError: false, displayMode: display, output: 'html', strict: 'ignore' });
+  const cls = `md-math${display ? ' is-display' : ''}`;
   return editable
-    ? `<span class="md-math" contenteditable="false" data-raw="${esc(raw)}">${html}</span>`
-    : `<span class="md-math${display ? ' is-display' : ''}">${html}</span>`;
+    ? `<span class="${cls}" contenteditable="false" data-raw="${esc(raw)}">${html}</span>`
+    : `<span class="${cls}">${html}</span>`;
 }
 
 // Một dòng chữ → HTML. editable: chỉ vẽ những gì shownLine() đã bỏ dấu (chữ đậm) + công thức, để sửa xong ghi lại đúng md.
-export function inlineHtml(text, { editable = false, rich = false } = {}) {
+// live (0.6.85, khung xem sửa được): vẽ như khi xem, nhưng công thức, ghi chú <span>, link [[…]] là chip không sửa, giữ chữ gốc trong data-raw.
+//   live là danh sách link đã thay bằng mã \u0001N\u0001 (markdownHtml thay trước để dấu | trong link không tách cột bảng).
+export function inlineHtml(text, { editable = false, rich = false, live = null } = {}) {
   const parts = [];
   const hold = html => `\u0000${parts.push(html) - 1}\u0000`;
+  const label = (target, name) => name || target.split('/').pop().replace(/#/g, ' › ');
   let source = String(text ?? '');
-  if (!editable) {
+  if (live) {
+    source = source
+      .replace(/\s*<span[^>]*>([\s\S]*?)<\/span>/g, (raw, inner) => hold(`<span class="md-note" contenteditable="false" data-raw="${esc(raw)}"> ${esc(inner.replace(/<[^>]+>/g, ''))}</span>`))
+      .replace(/\u0001(\d+)\u0001/g, (_, index) => { const raw = live[Number(index)]; const [, target, name] = raw.match(/^\[\[([^\]|]*)(?:\|([^\]]*))?\]\]$/); return hold(`<span class="md-link" contenteditable="false" data-raw="${esc(raw)}">${esc(label(target, name))}</span>`); });
+  } else if (!editable) {
     source = source
       .replace(/\s*<span[^>]*>([\s\S]*?)<\/span>/g, (_, inner) => ` ${hold(`<span class="md-note">${esc(inner.replace(/<[^>]+>/g, ''))}</span>`)}`)
-      .replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, target, label) => label || target.split('/').pop().replace(/#/g, ' › '));
+      .replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, target, name) => label(target, name));
   }
-  source = source.replace(MATH, (raw, block, inline) => hold(mathHtml(raw, block ?? inline, block !== undefined && !editable, editable)));
+  source = source.replace(MATH, (raw, block, inline) => hold(mathHtml(raw, block ?? inline, block !== undefined && (live || !editable), editable || !!live)));
   let html = esc(source).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  if (!editable || rich) { // rich: sửa tại chỗ (0.6.85) vẫn thấy nghiêng/tô/gạch như khi xem
+  if (!editable || rich) { // rich: sửa tại chỗ vẫn thấy nghiêng/tô/gạch như khi xem
     html = html
       .replace(/(^|[^*\w])\*(?![\s*])(.+?)\*(?!\w)/g, '$1<em>$2</em>')
       .replace(/==(.+?)==/g, '<mark>$1</mark>')
@@ -49,13 +57,14 @@ export function rawText(node) {
   return out;
 }
 
-// Đọc lại md của một ô đang sửa tại chỗ (0.6.85): chữ đậm/nghiêng… trả lại dấu md, công thức trả "$…$".
+// Đọc lại md của một khối đang sửa tại chỗ (0.6.85): chữ đậm/nghiêng… trả lại dấu md, công thức trả "$…$".
 export function mdFromEdit(node) {
   if (!node) return '';
   if (node.nodeType === 3) return node.nodeValue.replace(/\u00a0/g, ' ');
   if (node.nodeType !== 1 && node.nodeType !== 11) return '';
   if (node.nodeType === 1 && node.dataset?.raw !== undefined) return node.dataset.raw;
   if (node.nodeName === 'BR') return ' ';
+  if (node.nodeName === 'UL' || node.nodeName === 'OL') return ''; // danh sách con là khối riêng
   let inner = '';
   for (const child of node.childNodes) inner += mdFromEdit(child);
   const wrap = mark => (inner.trim() ? `${mark}${inner}${mark}` : inner);
@@ -74,11 +83,13 @@ const cells = line => line.trim().replace(/^\||\|$/g, '').split('|').map(cell =>
 const isRule = line => /^\s*\|?\s*:?-{2,}/.test(line);
 
 // Cả file md → HTML để xem (bước Nội dung / Chuẩn hoá / Dàn ý): danh sách lồng theo thụt lề, bảng, công thức riêng dòng.
-// Mỗi khối mang data-line = số dòng trong file md, để bấm đôi vào chữ thì mở đúng chỗ đó mà sửa.
+// Mỗi khối mang data-line = số dòng trong file md (ô bảng: data-cell = "dòng:cột"), để sửa trên khung xem thì ghi đúng dòng đó.
 export function markdownHtml(markdown) {
-  // Link Obsidian đổi trước (dấu | trong [[đích|nhãn]] không bị tách thành cột bảng).
+  // Link Obsidian thay bằng mã trước (dấu | trong [[đích|nhãn]] không bị tách thành cột bảng), inlineHtml vẽ lại thành chip.
+  const links = [];
   const lines = String(markdown || '').replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, match => match.replace(/[^\n]/g, ''))
-    .replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, target, label) => label || target.split('/').pop().replace(/#/g, ' › ')).split('\n');
+    .replace(/\[\[[^\]]*\]\]/g, raw => `\u0001${links.push(raw) - 1}\u0001`).split('\n');
+  const show = text => inlineHtml(text, { live: links });
   const out = [];
   const stack = []; // các danh sách đang mở: { kind, indent }
   const closeTo = indent => { while (stack.length && stack[stack.length - 1].indent >= indent) out.push(`</li></${stack.pop().kind}>`); };
@@ -90,7 +101,7 @@ export function markdownHtml(markdown) {
       index += 1;
       while (index < lines.length && !/^\s*\$\$\s*$/.test(lines[index])) { body.push(lines[index]); index += 1; }
       closeTo(0);
-      out.push(`<div class="md-block" data-line="${index - body.length - 1}">${mathHtml('', body.join('\n'), true, false)}</div>`);
+      out.push(`<div class="md-block" contenteditable="false" data-line="${index - body.length - 1}">${mathHtml('', body.join('\n'), true, false)}</div>`);
       continue;
     }
     const heading = line.match(/^(#{1,6})\s+(.*)$/);
@@ -98,11 +109,12 @@ export function markdownHtml(markdown) {
       closeTo(0);
       const level = heading[1].length;
       // Mục trong chủ đề (### trở xuống) chỉ hiện chữ: "A. Định nghĩa", "1. Khái niệm", "1.1. Nguyên lý" → bỏ số/chữ đầu (file giữ nguyên).
-      const title = level >= 3 ? heading[2].replace(/^(?:[A-Za-zĐđ]|\d+(?:\.\d+)*)[.)]\s+/, '') : heading[2];
-      out.push(`<h${level} data-line="${index}">${inlineHtml(title)}</h${level}>`);
+      const number = level >= 3 ? (heading[2].match(/^(?:[A-Za-zĐđ]|\d+(?:\.\d+)*)[.)]\s+/) || [''])[0] : '';
+      const kept = number ? `<span hidden contenteditable="false" data-raw="${number.replace(/"/g, '&quot;')}"></span>` : ''; // số bỏ đi vẫn giữ khi ghi lại
+      out.push(`<h${level} data-line="${index}">${kept}${show(heading[2].slice(number.length))}</h${level}>`);
       continue;
     }
-    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { closeTo(0); out.push('<hr>'); continue; }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { closeTo(0); out.push('<hr contenteditable="false">'); continue; }
     if (/^\s*\|/.test(line)) {
       closeTo(0);
       const rows = [], start = index;
@@ -110,12 +122,12 @@ export function markdownHtml(markdown) {
       index -= 1;
       const head = rows.length > 1 && isRule(rows[1]);
       const body = rows.map((row, at) => ({ row, line: start + at })).filter(({ row }) => !isRule(row));
-      out.push(`<div class="md-table" data-line="${start}"><table>${body.map(({ row, line: rowLine }, at) => `<tr>${cells(row).map((cell, col) => { const tag = head && at === 0 ? 'th' : 'td'; return `<${tag} data-cell="${rowLine}:${col}">${inlineHtml(cell)}</${tag}>`; }).join('')}</tr>`).join('')}</table></div>`);
+      out.push(`<div class="md-table" data-line="${start}"><table>${body.map(({ row, line: rowLine }, at) => `<tr>${cells(row).map((cell, col) => { const tag = head && at === 0 ? 'th' : 'td'; return `<${tag} data-cell="${rowLine}:${col}">${show(cell)}</${tag}>`; }).join('')}</tr>`).join('')}</table></div>`);
       continue;
     }
     // Dòng thông tin đầu bài (không phải kiến thức): chữ nhỏ, xám, kể cả khi viết dạng gạch đầu dòng.
     const meta = line.match(/^\s*(?:[-*+]\s+)?((?:\*\*)?(?:Học phần|Giảng viên|Thời gian soạn|Tài liệu)(?:\*\*)?\s*:.*)$/);
-    if (meta) { closeTo(0); out.push(`<p class="md-meta" data-line="${index}">${inlineHtml(meta[1])}</p>`); continue; }
+    if (meta) { closeTo(0); out.push(`<p class="md-meta" data-line="${index}">${show(meta[1])}</p>`); continue; }
     const item = line.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
     if (item) {
       const indent = item[1].replace(/\t/g, '  ').length;
@@ -129,11 +141,11 @@ export function markdownHtml(markdown) {
         out.push(kind === 'ol' ? `<ol start="${parseInt(item[2], 10)}">` : '<ul>');
         stack.push({ kind, indent });
       }
-      out.push(`<li data-line="${index}"><span class="md-li-text" data-line="${index}">${inlineHtml(item[3])}</span>`);
+      out.push(`<li data-line="${index}"><span class="md-li-text" data-line="${index}">${show(item[3])}</span>`);
       continue;
     }
     closeTo(0);
-    out.push(`<p data-line="${index}">${inlineHtml(line.trim())}</p>`);
+    out.push(`<p data-line="${index}">${show(line.trim())}</p>`);
   }
   closeTo(0);
   return out.join('\n');

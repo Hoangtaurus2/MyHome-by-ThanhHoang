@@ -108,7 +108,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   document.addEventListener('mousedown', onDown);
   document.addEventListener('mouseup', onUp);
   let editTimer = 0;
-  let inline = null; // khối đang sửa tại chỗ (0.6.85)
+  let live = null; // khung Nội dung / Chuẩn hoá đang sửa liền mạch (0.6.85): bản gốc lúc vẽ + hẹn lưu
   const saveEdit = async () => {
     clearTimeout(editTimer); editTimer = 0;
     const id = state.editing;
@@ -128,6 +128,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     draw();
   };
   const close = async () => {
+    await liveSave();
     if (state.editing) await finishEdit();
     if (state.busy && !(await askConfirm('Đang chạy. Đóng luôn?', { ok: 'Đóng' }))) return;
     // Câu đang lưu dở vẫn chạy tiếp; xong thì cập nhật Google Docs của bước Bộ câu hỏi một lần.
@@ -182,7 +183,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     return mdView(id, empty);
   };
   const mdView = (id, empty) => {
-    return `<div class="lesson-md md-view" data-lesson-md title="Bấm đôi vào chữ để sửa ngay tại chỗ. Enter hoặc bấm ra ngoài để lưu, Esc để bỏ">${has(id) ? markdownHtml(state.md[id]) : `<p class="lesson-empty">${escapeHtml(empty)}</p>`}</div>`;
+    if (!has(id)) return `<div class="lesson-md md-view" data-lesson-md><p class="lesson-empty">${escapeHtml(empty)}</p></div>`;
+    const edit = ['extract', 'normalize'].includes(id) && !state.busy ? ` data-live="${id}" contenteditable="plaintext-only" spellcheck="false" title="Bấm vào chữ để sửa, tự lưu Obsidian"` : '';
+    return `<div class="lesson-md md-view" data-lesson-md${edit}>${edit ? liveHtml(state.md[id]) : markdownHtml(state.md[id])}</div>`;
   };
   // Nút Mode: chọn model Claude cho bước đang xem (Chuẩn hoá, Bộ câu hỏi).
   const modePicker = target => {
@@ -270,7 +273,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   // Tên bài không kèm "B3 – LT3 (4 tiết):" vì một hàng tiêu đề đã đủ.
   const shortName = lessonName.replace(/^(?:B\d+|LT\d*|TH\d*|TT\d*|KT\d*|Thi)\b[^:]*:\s*/u, '') || lessonName;
   const draw = () => {
-    if (inline) { const edit = inline; inline = null; if (applyInline(edit)) saveInline(edit.id); }
+    liveSave();
     const id = STAGES[state.stage].id;
     const scroll = { work: panel.querySelector('.lesson-qa-work')?.scrollTop || 0, source: panel.querySelector('.lesson-qa-text')?.scrollTop || 0, md: panel.querySelector('[data-lesson-md]')?.scrollTop || 0, body: panel.querySelector('.lesson-body')?.scrollTop || 0 };
     // Đang gõ trong một thẻ mà chương sau tạo xong (vẽ lại): giữ con trỏ ở đúng ô, đúng vị trí.
@@ -289,6 +292,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const work = panel.querySelector('.lesson-qa-work'); if (work) work.scrollTop = scroll.work;
     const source = panel.querySelector('.lesson-qa-text'); if (source) source.scrollTop = scroll.source;
     const mdBox = panel.querySelector('[data-lesson-md]'); if (mdBox) mdBox.scrollTop = scroll.md;
+    liveRemember();
     const bodyBox = panel.querySelector('.lesson-body'); if (bodyBox) bodyBox.scrollTop = scroll.body;
     const newEdit = panel.querySelector('[data-lesson-edit]');
     if (newEdit && editCaret) { newEdit.scrollTop = editCaret.top; if (editCaret.focused) { newEdit.focus({ preventScroll: true }); newEdit.setSelectionRange(editCaret.start, editCaret.end); } }
@@ -789,9 +793,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     window.addEventListener('pointerup', stop);
   });
   panel.addEventListener('keydown', event => {
-    if (inline && event.target === inline.el) {
-      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); endInline(false); return; }
-      if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); endInline(true); return; }
+    const liveBox = event.target.closest?.('[data-live]');
+    if (liveBox) {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); liveBox.blur(); return; }
+      if (event.key === 'Enter' && !event.isComposing && !event.metaKey && !event.ctrlKey) { event.preventDefault(); liveEnter(liveBox); }
       return;
     }
     if (event.key === 'Escape' && state.editing) { event.preventDefault(); event.stopPropagation(); finishEdit(); return; }
@@ -827,42 +832,97 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     selection.removeAllRanges(); selection.addRange(caret);
     noteEdit(box);
   });
-  // 0.6.85: bấm đôi vào chữ (Nội dung, Chuẩn hoá) → sửa ngay trên khung đang xem, con trỏ đặt đúng chỗ bấm, không mở chữ md.
-  // Mỗi lần sửa một khối (đoạn, dòng gạch đầu, tiêu đề, ô bảng); Enter / bấm ra ngoài thì lưu Obsidian, Esc thì bỏ.
-  const startInline = event => {
-    const id = STAGES[state.stage].id;
-    if (!['extract', 'normalize'].includes(id) || !has(id) || state.busy || inline) return;
-    const target = event.target.closest?.('[data-cell], .md-li-text, [data-line]');
-    if (!target || !target.closest('[data-lesson-md]') || target.matches('.md-block, .md-table')) return;
-    let line, col = -1, kind;
-    if (target.dataset.cell) { [line, col] = target.dataset.cell.split(':').map(Number); kind = 'cell'; }
-    else {
-      line = Number(target.dataset.line);
-      kind = /^H\d$/.test(target.tagName) ? 'heading' : target.matches('.md-li-text') ? 'item' : target.matches('.md-meta') ? 'meta' : 'para';
+  // 0.6.85: khung Nội dung / Chuẩn hoá sửa liền mạch như Google Docs — bấm một lần vào đâu cũng có dấu nháy, sửa qua nhiều dòng.
+  //   Không vẽ lại khi đang gõ (giữ dấu nháy): md luôn dựng lại từ bản gốc lúc vẽ + chữ từng khối trên khung.
+  //   Khối = đoạn, tiêu đề, dòng gạch đầu, ô bảng; công thức, link [[…]], ghi chú là chip giữ chữ gốc (data-raw).
+  const liveHtml = md => markdownHtml(md).replace(/>\n</g, '><'); // khung sửa được giữ khoảng trắng như chữ: bỏ xuống dòng giữa các thẻ
+  const liveBlocks = box => [...box.querySelectorAll('[data-cell], li, h1, h2, h3, h4, h5, h6, p')].filter(el => !el.closest('.md-block'));
+  const liveKey = el => (el.dataset.cell ? `c${el.dataset.cell}` : el.dataset.line !== undefined ? `l${el.dataset.line}` : '');
+  const liveText = el => mdFromEdit(el).replace(/\s*\n\s*/g, ' ').trim();
+  const liveKind = el => (el.dataset.cell ? 'cell' : /^H\d$/.test(el.tagName) ? 'heading' : el.tagName === 'LI' ? 'item' : el.matches('.md-meta') ? 'meta' : 'para');
+  const liveRemember = () => {
+    clearTimeout(live?.timer);
+    const box = panel.querySelector('[data-live]');
+    if (!box) { live = null; return; }
+    if (box.contentEditable !== 'plaintext-only') box.setAttribute('contenteditable', 'true'); // trình duyệt chưa nhận plaintext-only
+    live = { id: box.dataset.live, rows: state.md[box.dataset.live].replace(/\r/g, '').split('\n'), base: new Map(liveBlocks(box).map(el => [liveKey(el), liveText(el)])), dirty: false, composing: false, timer: 0 };
+  };
+  // Dựng md từ khung: khối cũ đổi chữ thì thay phần chữ của dòng đó; khối mới (Enter) chèn dòng ngay sau khối đứng trước; dòng gạch/đoạn bị xoá hết thì bỏ dòng.
+  const liveMd = box => {
+    const rows = live.rows.map(row => [row]);
+    const head = [], seen = new Set();
+    let last = -1;
+    for (const el of liveBlocks(box)) {
+      const key = liveKey(el), text = liveText(el);
+      if (key && live.base.has(key) && !seen.has(key) && el.dataset.newPrefix === undefined) {
+        seen.add(key);
+        const [line, col = -1] = key.slice(1).split(':').map(Number);
+        last = line;
+        if (text !== live.base.get(key)) { const parts = splitLine(rows[line][0], liveKind(el), col); if (parts) rows[line][0] = parts.join(text); }
+        continue;
+      }
+      if (key.startsWith('c')) continue; // ô bảng do trình duyệt nhân bản: bỏ
+      const prefix = el.dataset.newPrefix ?? (key ? splitLine(live.rows[Number(key.slice(1))], liveKind(el))?.join('') : '') ?? '';
+      (last < 0 ? head : rows[last]).push(prefix + text);
     }
-    const rows = state.md[id].replace(/\r/g, '').split('\n');
-    const parts = splitLine(rows[line], kind, col);
-    if (!parts) return;
-    event.preventDefault();
-    inline = { id, line, col, kind, el: target, original: parts.content, html: target.innerHTML };
-    target.innerHTML = inlineHtml(parts.content, { editable: true, rich: true }) || '<br>';
-    target.setAttribute('contenteditable', 'plaintext-only');
-    if (target.contentEditable !== 'plaintext-only') target.setAttribute('contenteditable', 'true');
-    target.spellcheck = false;
-    target.classList.add('is-inline-edit');
-    target.focus({ preventScroll: true });
+    for (const key of live.base.keys()) if (key.startsWith('l') && !seen.has(key)) rows[Number(key.slice(1))][0] = null;
+    return [...head, ...rows.flat()].filter(row => row !== null).join('\n');
+  };
+  const liveSave = () => {
+    const box = panel.querySelector('[data-live]');
+    if (!live?.dirty || !box || box.dataset.live !== live.id) return Promise.resolve();
+    clearTimeout(live.timer); live.dirty = false;
+    const id = live.id, md = liveMd(box);
+    if (md === state.md[id]) return Promise.resolve();
+    state.md[id] = md;
+    return vaultWrite(state.vault, stageFile(folder, id), md)
+      .then(() => { stageDirty.add(id); }) // Google Docs cập nhật một lần khi đóng hộp
+      .catch(error => { warn(`Chưa lưu được Obsidian: ${error?.message || error}`); draw(); });
+  };
+  const liveLater = () => { if (!live) return; clearTimeout(live.timer); live.timer = setTimeout(() => { if (live && !live.composing) liveSave(); }, 1000); };
+  // Enter: tách khối tại dấu nháy. Dòng gạch đầu → dòng gạch mới (cùng thụt lề, số +1); đoạn/tiêu đề → đoạn mới. Ô bảng thì không tách.
+  const liveEnter = box => {
     const selection = document.getSelection();
-    const point = document.caretRangeFromPoint?.(event.clientX, event.clientY);
-    const range = point && target.contains(point.startContainer) ? point : document.createRange();
-    if (range !== point) { range.selectNodeContents(target); range.collapse(false); }
-    selection.removeAllRanges(); selection.addRange(range);
+    if (!selection?.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    range.deleteContents();
+    const start = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+    const block = start?.closest('[data-cell], li, h1, h2, h3, h4, h5, h6, p');
+    if (!block || !box.contains(block) || block.dataset.cell) return;
+    const prefixOf = el => el.dataset.newPrefix ?? (liveKey(el) ? splitLine(live.rows[Number(liveKey(el).slice(1))], liveKind(el))?.join('') : '') ?? '';
+    const isLi = block.tagName === 'LI';
+    const sub = isLi ? [...block.children].find(child => /^(UL|OL)$/.test(child.tagName)) : null;
+    const holder = isLi ? (start.closest('.md-li-text') && block.contains(start.closest('.md-li-text')) ? start.closest('.md-li-text') : block) : block;
+    const rest = document.createRange();
+    rest.setStart(range.startContainer, range.startOffset);
+    if (holder === block && sub) rest.setEndBefore(sub); else rest.setEnd(holder, holder.childNodes.length);
+    const tail = rest.extractContents();
+    let next, text;
+    if (isLi) {
+      const firstChild = sub?.querySelector(':scope > li');
+      const prefix = firstChild ? prefixOf(firstChild) : prefixOf(block).replace(/(\d+)([.)])/, (_, n, mark) => `${Number(n) + 1}${mark}`);
+      next = document.createElement('li'); next.dataset.newPrefix = prefix;
+      text = document.createElement('span'); text.className = 'md-li-text'; next.append(text);
+      if (firstChild) sub.prepend(next); else block.after(next);
+    } else {
+      next = text = document.createElement('p'); next.dataset.newPrefix = '';
+      block.after(next);
+    }
+    text.append(tail);
+    if (!liveText(text) && !text.querySelector('[data-raw]')) text.replaceChildren(document.createElement('br'));
+    if (!liveText(holder) && !holder.querySelector('[data-raw]:not([hidden])')) holder.append(document.createElement('br'));
+    const caret = document.createRange();
+    caret.setStart(text, 0); caret.collapse(true);
+    selection.removeAllRanges(); selection.addRange(caret);
+    live.dirty = true; liveLater();
   };
   // Tách một dòng md thành phần đầu (dấu #, "- ", thụt lề, "|") + phần chữ hiện ra để sửa.
   const splitLine = (line, kind, col) => {
     if (line === undefined) return null;
     if (kind === 'cell') {
       const m = line.match(/^(\s*\|?)(.*?)(\|?\s*)$/);
-      const cellsOf = m[2].split('|');
+      const links = []; // dấu | trong [[đích|nhãn]] không phải chỗ tách cột
+      const cellsOf = m[2].replace(/\[\[[^\]]*\]\]/g, raw => `\u0001${links.push(raw) - 1}\u0001`).split('|').map(cell => cell.replace(/\u0001(\d+)\u0001/g, (_, at) => links[Number(at)]));
       if (col >= cellsOf.length) return null;
       return { content: cellsOf[col].trim(), join: text => { cellsOf[col] = ` ${text} `; return m[1] + cellsOf.join('|') + m[3]; } };
     }
@@ -871,37 +931,19 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (!m) return null;
     return { content: m[2], join: text => m[1] + text };
   };
-  // Ghi chữ đang sửa vào state.md; true nếu có đổi.
-  const applyInline = edit => {
-    const text = mdFromEdit(edit.el).replace(/\s*\n\s*/g, ' ').trim();
-    edit.el.removeAttribute('contenteditable'); edit.el.classList.remove('is-inline-edit');
-    if (text === edit.original) { edit.el.innerHTML = edit.html; return false; }
-    const rows = state.md[edit.id].replace(/\r/g, '').split('\n');
-    const parts = splitLine(rows[edit.line], edit.kind, edit.col);
-    if (!parts) { edit.el.innerHTML = edit.html; return false; }
-    rows[edit.line] = parts.join(text);
-    state.md[edit.id] = rows.join('\n');
-    return true;
-  };
-  const saveInline = async id => {
-    try {
-      await vaultWrite(state.vault, stageFile(folder, id), state.md[id]);
-      stageDirty.add(id); // Google Docs cập nhật một lần khi đóng hộp
-    } catch (error) { warn(`Chưa lưu được Obsidian: ${error?.message || error}`); draw(); }
-  };
-  const endInline = (keep = true) => {
-    const edit = inline;
-    if (!edit) return;
-    inline = null;
-    if (!keep) { edit.el.removeAttribute('contenteditable'); edit.el.classList.remove('is-inline-edit'); edit.el.innerHTML = edit.html; return; }
-    if (applyInline(edit)) { draw(); saveInline(edit.id); }
-  };
-  panel.addEventListener('dblclick', event => {
-    if (inline && inline.el.contains(event.target)) return; // đang sửa: bấm đôi để chọn chữ như thường
-    startInline(event);
+  panel.addEventListener('compositionstart', event => { if (live && event.target.closest?.('[data-live]')) live.composing = true; });
+  panel.addEventListener('compositionend', event => { if (live && event.target.closest?.('[data-live]')) { live.composing = false; live.dirty = true; liveLater(); } });
+  // Bấm ra ngoài khung: lưu ngay, vẽ lại riêng khung cho gọn (khối mới có số dòng thật). Rời cửa sổ thì chỉ lưu, giữ dấu nháy.
+  panel.addEventListener('focusout', event => {
+    const box = event.target.closest?.('[data-live]');
+    if (!box || box.contains(event.relatedTarget)) return;
+    liveSave();
+    if (!document.hasFocus()) return;
+    box.innerHTML = liveHtml(state.md[box.dataset.live]);
+    liveRemember();
   });
-  panel.addEventListener('focusout', event => { if (inline && event.target === inline.el) endInline(true); });
   panel.addEventListener('input', event => {
+    if (live && event.target.closest?.('[data-live]')) { live.dirty = true; if (!live.composing) liveLater(); return; }
     if (event.target.matches?.('[data-lesson-edit]')) {
       state.md[event.target.dataset.lessonEdit] = event.target.value;
       state.editSaved = 'Đang sửa…';
