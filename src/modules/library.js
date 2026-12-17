@@ -14,7 +14,7 @@ import { saveLessonTitle, subscribeLessonTitles, subscribePersonalTimetable } fr
 import { toIsoDate } from './calendar-data.js';
 import { deckIdFor } from './anki-cards.js';
 import { lessonHeading } from './lesson-builder.js';
-import { canEditAnki, canStudyAnki, moveDecks, renameDeck, subscribeAnkiIndex } from './anki-store.js';
+import { canEditAnki, canStudyAnki, moveDecks, renameDeck, saveDeck, subscribeAnkiIndex } from './anki-store.js';
 import { openAnkiEditor } from './anki-editor.js';
 import { requestStudyNode, studyNodeForDeck, studyNodeForLecturer } from './study-room.js';
 import { copyToClipboard } from './card-tools.js';
@@ -508,6 +508,10 @@ function sessionControls(item, context) {
 // Giờ học "13:50 - 17:30" (bỏ số 0 đầu giờ; thiếu giờ kết thúc thì chỉ ghi giờ bắt đầu).
 const sessionClockPart = time => /^\d{1,2}:\d{2}$/.test(String(time || '')) ? time.replace(/^0(?=\d)/, '') : '';
 const sessionClock = (start, end) => sessionClockPart(start) ? [sessionClockPart(start), sessionClockPart(end)].filter(Boolean).join(' - ') : '';
+// Nút xoá trắng đang chờ bấm lần 2: nhớ theo buổi để danh sách có vẽ lại (dữ liệu mới về) vẫn giữ trạng thái chờ.
+const clearArm = { key: '', until: 0 };
+const clearArmed = key => clearArm.key === key && Date.now() < clearArm.until;
+const clearSessionLabel = count => (count > 1 ? `Xoá toàn bộ nội dung buổi này (${count} bài)` : 'Xoá toàn bộ nội dung bài học này');
 function sessionRows(sessions, { editable = false, planKeyValue = '', placeholders = {}, today = toIsoDate(new Date()), resources = null, controls = null } = {}) {
   return `<ol class="lecturer-session-list">${sessions.map(item => {
     const title = item.title || '';
@@ -526,6 +530,9 @@ function sessionRows(sessions, { editable = false, planKeyValue = '', placeholde
       const draggable = controls?.mode === 'admin' && !editingThis && line;
       return `<div class="session-lesson${editingThis ? ' is-editing' : ''}${draggable ? ' is-draggable' : ''}"${draggable ? ` data-drag-lesson="${index}" data-origin-session="${escapeAttribute(item.key)}"` : ''}>${field}${strip(index, line)}</div>`;
     }).join('');
+    // Admin bấm đôi vào tên bài (đang sửa): nút xoá trắng cả buổi (tên bài, link, bộ thẻ). Bấm 2 lần mới xoá.
+    const clear = editingThis && controls?.mode === 'admin' && !item.doc && (title || allLines.length > 1)
+      ? `<button type="button" class="session-clear-btn${clearArmed(item.key) ? ' is-armed' : ''}" data-clear-session="${escapeAttribute(item.key)}" data-plan="${escapeAttribute(controls.plan)}" data-label="${escapeAttribute(clearSessionLabel(allLines.length))}">${clearArmed(item.key) ? 'Bấm lần nữa để xác nhận xoá' : clearSessionLabel(allLines.length)}</button>` : '';
     const drop = controls?.mode === 'admin' ? ` data-drop-plan="${escapeAttribute(controls.plan)}" data-drop-session="${escapeAttribute(item.key)}"` : '';
     if (item.doc) return `<li class="lecturer-session is-doc-section"${drop}><div class="lecturer-session-meta"><span class="lecturer-session-number">Buổi ${item.number}.</span>${controls?.removable === item.key ? `<button type="button" class="session-plan-btn is-small" data-plan-action="remove-section" data-plan="${escapeAttribute(controls.plan)}" title="Bỏ buổi trống này">Bỏ buổi</button>` : ''}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
     // 4 dòng: "Buổi 1.  4 Tiết" / "Thứ 4.  23.12.2026" / "13:50 - 17:30" / tag.
@@ -535,7 +542,7 @@ function sessionRows(sessions, { editable = false, planKeyValue = '', placeholde
     const day = weekdayLabel(item.date);
     const date = formatSessionDate(item.date) ? `<span class="lecturer-session-date">${day ? `<span class="lecturer-session-weekday">${day}.</span>` : ''}${formatSessionDate(item.date)}</span>` : '';
     const time = sessionClock(item.start, item.end);
-    return `<li class="lecturer-session is-tag-${escapeAttribute(item.tag || 'theory')}${item.date > today ? ' is-upcoming' : ''}"${drop}><div class="lecturer-session-meta">${head}${date}${time ? `<span class="lecturer-session-time">${time}</span>` : ''}${sessionControls(item, controls)}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
+    return `<li class="lecturer-session is-tag-${escapeAttribute(item.tag || 'theory')}${item.date > today ? ' is-upcoming' : ''}"${drop}><div class="lecturer-session-meta">${head}${date}${time ? `<span class="lecturer-session-time">${time}</span>` : ''}${sessionControls(item, controls)}</div><div class="lecturer-session-lessons">${lessons}${clear}</div></li>`;
   }).join('')}</ol>`;
 }
 
@@ -1276,6 +1283,40 @@ export function mountLibrary(root, account) {
         .catch(error => { console.warn('Đổi tên bộ thẻ', deckId, error); sessionToast(input, 'Đã lưu tên bài, nhưng chưa đổi được tên bộ thẻ ở Phòng học.'); });
     });
   };
+  // Xoá trắng một buổi (Admin): bỏ tên các bài, link Slide/Photo/Audio/Doc/Anki của từng bài, bộ thẻ thành trống (bản cũ vẫn ở lịch sử bộ thẻ).
+  //   File Soạn bài trong Obsidian không đụng tới.
+  const clearSession = async (course, button) => {
+    const { clearSession: key, plan } = button.dataset;
+    const lecturer = effectiveLecturers(course).find(item => planKey(course.id, item.id) === plan);
+    const item = lecturer && adminPlanSessions(plan, lecturer).find(session => session.key === key);
+    if (!item) return;
+    button.disabled = true;
+    button.textContent = 'Đang xoá…';
+    const count = lessonLines(item.title || '').length + (sessionView.extraLessons[key] || 0);
+    const indexes = [...Array(count).keys()];
+    try {
+      const linkKeys = indexes.flatMap(index => SESSION_RESOURCES.map(resource => sessionResourceKey(course.id, lecturer.id, item, resource, index)));
+      if (linkKeys.some(link => driveLinks()[link]) && !(await saveShared(() => updateDriveLinks(links => { linkKeys.forEach(link => delete links[link]); return links; })))) throw new Error('links');
+      for (const index of indexes) {
+        const deckId = deckIdFor(course.id, lecturer.id, lessonSlug(item, index));
+        const meta = ankiIndex[deckId];
+        if (meta?.cards) await saveDeck(deckId, { ...meta, title: '' }, [], 'draft', { uid: account?.uid || '', name: account?.displayName || '' });
+      }
+      const saved = await saveAdminPlanTitle(plan, key, '');
+      const current = sessionView.adminPlans[plan] || {};
+      sessionView.adminPlans = { ...sessionView.adminPlans, [plan]: { ...current, titles: { ...(current.titles || {}), [key]: saved } } };
+      await publishNow(plan);
+      sessionView.editing.delete(`${plan}::${key}`);
+      delete sessionView.extraLessons[key];
+      draw();
+      reopenLecturerList(course);
+    } catch {
+      button.disabled = false;
+      button.classList.remove('is-armed');
+      button.textContent = button.dataset.label;
+      sessionToast(button, 'Không xoá được hết nội dung buổi này. Vui lòng thử lại.');
+    }
+  };
   const saveSessionTitle = async (input, value) => {
     const key = input.dataset.sessionTitle;
     const plan = input.dataset.planKey;
@@ -1525,6 +1566,25 @@ export function mountLibrary(root, account) {
       if (tagButton) { runTagAction(tagButton); return; }
       const next = menuButton ? (sessionView.menu === menuButton.dataset.planMenu ? '' : menuButton.dataset.planMenu) : '';
       if (next !== sessionView.menu || sessionView.tagMenu) { sessionView.menu = next; sessionView.tagMenu = ''; refreshSessions(); }
+    });
+    // Nút xoá trắng buổi: giữ con trỏ trong ô tên bài (không thoát chế độ sửa); bấm lần 1 hỏi lại, lần 2 trong 4 giây mới xoá.
+    driveEditorRoot.addEventListener('mousedown', event => { if (event.target.closest?.('[data-clear-session]')) event.preventDefault(); });
+    driveEditorRoot.addEventListener('click', event => {
+      const button = event.target.closest?.('[data-clear-session]');
+      if (!button || button.disabled) return;
+      const key = button.dataset.clearSession;
+      if (!clearArmed(key)) {
+        Object.assign(clearArm, { key, until: Date.now() + 4000 });
+        button.classList.add('is-armed');
+        button.textContent = 'Bấm lần nữa để xác nhận xoá';
+        setTimeout(() => {
+          if (clearArmed(key)) return;
+          driveEditorRoot?.querySelectorAll(`[data-clear-session="${CSS.escape(key)}"]:not(:disabled)`).forEach(element => { element.classList.remove('is-armed'); element.textContent = element.dataset.label; });
+        }, 4050);
+        return;
+      }
+      clearArm.key = '';
+      clearSession(course, button);
     });
     // Bấm đôi vào tag: mở bảng đổi tag. Bấm đôi vào tên bài (Admin): sửa ngay tại chỗ.
     driveEditorRoot.addEventListener('dblclick', event => {

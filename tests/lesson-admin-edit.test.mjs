@@ -20,3 +20,12 @@ assert.match(library, /openLessonBuild\(build, \{ redo: true \}\)/);
 const dialog = readFileSync(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
 assert.match(dialog, /if \(redo\) await redoLesson\(\)/);
 console.log('PASS lesson admin right-click edit');
+
+// Xoá trắng buổi: nút hiện khi đang sửa tên bài, bấm 2 lần, xoá link + bộ thẻ + tên bài.
+assert.match(library, /data-clear-session=/);
+assert.match(library, /Bấm lần nữa để xác nhận xoá/);
+const clearFn = library.slice(library.indexOf('const clearSession = async'), library.indexOf('const saveSessionTitle = async'));
+assert.match(clearFn, /updateDriveLinks/);
+assert.match(clearFn, /saveDeck\(deckId, \{ \.\.\.meta, title: '' \}, \[\], 'draft'/);
+assert.match(clearFn, /saveAdminPlanTitle\(plan, key, ''\)/);
+console.log('PASS clear session');

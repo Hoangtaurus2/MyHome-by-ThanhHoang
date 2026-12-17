@@ -952,6 +952,9 @@ textarea.lecturer-session-title { display: block; resize: none; overflow: hidden
 .session-plan-btn { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .session-plan-btn:hover { background: #f3f4ef; }
 .session-plan-btn.is-primary { border-color: #6f8069; background: #6f8069; color: #fff; }
+.session-clear-btn { justify-self: start; margin-top: 2px; padding: 6px 12px; border: 1px solid #e3c9c5; border-radius: 999px; background: #fff; color: #a2453d; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.session-clear-btn:hover, .session-clear-btn.is-armed { background: #f3e4e2; border-color: #a2453d; }
+.session-clear-btn:disabled { opacity: .6; cursor: default; }
 .session-plan-btn.is-primary:hover { background: #5e6e58; }
 .session-plan-btn.is-small { padding: 3px 9px; font-size: 11px; color: var(--muted, #777); }
 .session-plan-tools { display: flex; gap: 6px; }

@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.82',
+    date: '2026-12-17',
+    title: 'Xoá trắng nội dung một buổi học',
+    status: 'local',
+    changes: {
+      added: [
+        'Thư viện (Admin) – bấm đôi vào tên bài thì dưới ô tên hiện nút "Xoá toàn bộ nội dung bài học này" (buổi nhiều bài: "…buổi này (N bài)"). Bấm lần nữa trong 4 giây để xác nhận: buổi trở về trắng, bỏ tên bài, link Slide/Photo/Audio/Doc, bộ thẻ thành trống (bản cũ vẫn ở lịch sử bộ thẻ). File Soạn bài trong Obsidian giữ nguyên.',
+      ],
+    },
+  },
+  {
     version: '0.6.81',
     date: '2026-12-17',
     title: 'Nút bài học: chuột trái mở, chuột phải sửa',
