@@ -219,9 +219,11 @@ function bindCourseSorting(root, { onDrop }) {
   });
 }
 
-// Admin sửa link của từng icon bài học: chuột phải (máy tính) hoặc nhấn giữ 0,6 giây (điện thoại).
+// Admin sửa từng icon bài học: chuột phải (máy tính) hoặc nhấn giữ 0,6 giây (điện thoại). Chuột trái vẫn là mở.
+//   Slide/Photo/Audio/Doc (có link hay còn trống): hộp sửa / xoá link. Soạn, Obsidian: soạn lại theo slide mới. Anki: trình soạn bộ thẻ.
 //   Nhấn giữ xong thì bỏ cú bấm ngay sau đó (khỏi mở link) và huỷ việc giữ để kéo bài.
 const LINK_HOLD_MS = 600;
+export const ADMIN_EDIT_SELECTOR = '[data-admin-link], [data-session-link], [data-lesson-build], [data-obsidian-session], [data-anki-edit]';
 export function bindAdminLinkEdit(root, open) {
   if (!root) return;
   root.adminLinkOpen = open;
@@ -229,7 +231,7 @@ export function bindAdminLinkEdit(root, open) {
   root.dataset.adminLinkBound = '1';
   let suppressClick = false;
   root.addEventListener('contextmenu', event => {
-    const button = event.target.closest?.('[data-admin-link]');
+    const button = event.target.closest?.(ADMIN_EDIT_SELECTOR);
     if (!button) return;
     event.preventDefault();
     event.stopPropagation();
@@ -237,7 +239,7 @@ export function bindAdminLinkEdit(root, open) {
   });
   root.addEventListener('pointerdown', event => {
     if (event.pointerType === 'mouse') return;
-    const button = event.target.closest?.('[data-admin-link]');
+    const button = event.target.closest?.(ADMIN_EDIT_SELECTOR);
     if (!button) return;
     const startX = event.clientX;
     const startY = event.clientY;
@@ -255,7 +257,7 @@ export function bindAdminLinkEdit(root, open) {
     window.addEventListener('pointercancel', stop);
   });
   root.addEventListener('click', event => {
-    if (!suppressClick || !event.target.closest?.('[data-admin-link]')) return;
+    if (!suppressClick || !event.target.closest?.(ADMIN_EDIT_SELECTOR)) return;
     suppressClick = false;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -1011,7 +1013,7 @@ export function mountLibrary(root, account) {
       sessionToast(button, error?.message || 'Không mở được Obsidian.');
     } finally { button.disabled = false; }
   };
-  const openLessonBuild = async button => {
+  const openLessonBuild = async (button, { redo = false } = {}) => {
     if (!isTauriApp()) { sessionToast(button, 'Soạn bài chỉ sử dụng được ở app.'); return; }
     const data = button.dataset;
     const semester = libraryData.find(item => courseById(item, data.course));
@@ -1025,7 +1027,8 @@ export function mountLibrary(root, account) {
         icons: { obsidian: SESSION_ICONS.obsidian, drive: SESSION_ICONS.drive, slide: SESSION_ICONS.slide, docs: SESSION_ICONS.docs },
         heading: lessonHeading({ courseName: courseById(semester, data.course)?.name, lecturerName: data.lecturer, number: Number(data.number) || 0, tag: data.tag, tagNumber: Number(data.tagNumber) || 0, start: data.start, end: data.end, periods: Number(data.periods) || 0, title: data.lessonTitle }),
         deck: { deckId: deckIdFor(data.course, data.lecturerId, data.slug), courseId: data.course, lecturerId: data.lecturerId, slug: data.slug, number: data.number, date: data.date, title: data.lessonTitle, label: data.deckLabel },
-        editor: { uid: account?.uid || '', name: account?.displayName || '', role: previewRole() }
+        editor: { uid: account?.uid || '', name: account?.displayName || '', role: previewRole() },
+        redo
       });
     } catch (error) {
       sessionToast(button, error?.message || 'Không mở được Soạn bài.');
@@ -1470,7 +1473,16 @@ export function mountLibrary(root, account) {
       if (!button) return;
       if (button.dataset.lessonDraft === 'save') saveLessonDraft(); else cancelLessonDraft();
     });
-    bindAdminLinkEdit(driveEditorRoot, button => openStackedLinkEditor(course, button.dataset.adminLink, button.dataset.adminLinkLabel, button.dataset.adminLinkUrl));
+    bindAdminLinkEdit(driveEditorRoot, button => {
+      const data = button.dataset;
+      if ('adminLink' in data) openStackedLinkEditor(course, data.adminLink, data.adminLinkLabel, data.adminLinkUrl);
+      else if ('sessionLink' in data) openStackedLinkEditor(course, data.sessionLink, data.resourceLabel, data.sessionLinkUrl);
+      else if ('ankiEdit' in data) button.click();
+      else {
+        const build = 'lessonBuild' in data ? button : button.closest('.session-resource-strip')?.querySelector('[data-lesson-build]');
+        if (build) openLessonBuild(build, { redo: true });
+      }
+    });
     // Enter để xuống dòng; bấm ra ngoài là lưu. Ô tự cao theo nội dung.
     driveEditorRoot.addEventListener('input', event => { if (event.target.matches('textarea[data-session-title]')) autosizeTitle(event.target); });
     autosizeTitles();

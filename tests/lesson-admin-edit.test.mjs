@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { redoMoves, stageFile } from '../src/modules/lesson-builder.js';
+
+// Soạn lại theo slide mới: cất Nội dung + Chuẩn hoá cũ vào thư mục "Bản cũ …" trong thư mục ẩn của bài.
+const folder = '.soan-bai/HK/Môn/GV/B1 Bài';
+const moves = redoMoves(folder, new Date(2026, 11, 17, 9, 5));
+assert.deepEqual(moves, [
+  [`${folder}/1. Nội dung.md`, `${folder}/Bản cũ 09h05 17.12.2026/1. Nội dung.md`],
+  [stageFile(folder, 'normalize'), `${folder}/Bản cũ 09h05 17.12.2026/2. Chuẩn hoá.md`]
+]);
+assert.equal(moves[1][0], 'HK/Môn/GV/B1 Bài.md', 'Chuẩn hoá là file thấy được trong Obsidian');
+
+// Chuột phải: mọi nút sửa được của bài học (cả nút trống, Soạn, Obsidian, Anki) đều vào sửa.
+const library = readFileSync(new URL('../src/modules/library.js', import.meta.url), 'utf8');
+for (const attr of ['data-admin-link', 'data-session-link', 'data-lesson-build', 'data-obsidian-session', 'data-anki-edit']) {
+  assert.match(library.match(/ADMIN_EDIT_SELECTOR = '([^']+)'/)[1], new RegExp(`\\[${attr}\\]`));
+}
+assert.match(library, /openLessonBuild\(build, \{ redo: true \}\)/);
+const dialog = readFileSync(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
+assert.match(dialog, /if \(redo\) await redoLesson\(\)/);
+console.log('PASS lesson admin right-click edit');

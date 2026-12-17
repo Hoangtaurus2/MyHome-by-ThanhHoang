@@ -883,7 +883,7 @@ textarea.lecturer-session-title { display: block; resize: none; overflow: hidden
 .lecturer-session { grid-template-columns: 62px 86px minmax(0, 1fr) auto; }
 .session-resource-strip { display: flex; align-items: center; gap: 6px; padding-top: 1px; }
 .session-resource { --tone: #8a8c84; --soft: #f1f1ec; width: 45px; height: 45px; display: inline-grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 14px; background: var(--soft); color: var(--tone); cursor: pointer; transition: transform .18s ease, box-shadow .18s ease, filter .18s ease, opacity .18s ease; }
-[data-admin-link] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+[data-admin-link], [data-session-link], [data-lesson-build], [data-obsidian-session], [data-anki-edit] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .session-resource .session-icon { width: 28px; height: 28px; }
 .session-resource.is-slide { --tone: #e8930c; --soft: #fff3da; }
 .session-resource.is-photo { --tone: #2e9d63; --soft: #e2f6ea; }

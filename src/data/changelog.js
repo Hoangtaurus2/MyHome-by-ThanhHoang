@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.81',
+    date: '2026-12-17',
+    title: 'Nút bài học: chuột trái mở, chuột phải sửa',
+    status: 'local',
+    changes: {
+      improved: [
+        'Thư viện – Admin bấm chuột phải (điện thoại: nhấn giữ) vào bất kỳ nút nào của bài học là vào sửa; chuột trái vẫn là mở. Slide/Photo/Audio/Doc (kể cả nút còn trống): hộp sửa / xoá link. Anki: trình soạn bộ thẻ.',
+        'Thư viện – chuột phải vào nút Soạn (hoặc Obsidian): soạn lại bài theo slide mới. File Nội dung và Chuẩn hoá cũ được cất vào thư mục "Bản cũ" (không xoá), hộp Soạn bài quay về bước 1 để Nhập nội dung slide mới. Thẻ đã lưu trong Phòng học giữ nguyên.',
+      ],
+    },
+  },
+  {
     version: '0.6.80',
     date: '2026-12-16',
     title: 'Kéo bài: xếp trên màn hình, bấm Lưu mới ghi',

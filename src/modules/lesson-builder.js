@@ -203,6 +203,13 @@ export function overviewMoves(folder) {
   if (!shown) return [];
   return [[shown, oldOverviewFile(folder)], [`${folder}/2. Chuẩn hoá.md`, shown]];
 }
+// Soạn lại theo slide mới (0.6.81): cất file Nội dung + Chuẩn hoá cũ vào thư mục ẩn "<bài>/Bản cũ HHhMM dd.mm.yyyy/" (không xoá),
+//   để bước 1 trống, anh Nhập nội dung slide mới rồi bấm Soạn bài. Trả các lần đổi tên [từ, tới].
+export function redoMoves(folder, date = new Date()) {
+  const pad = value => String(value).padStart(2, '0');
+  const backup = `${folder}/Bản cũ ${pad(date.getHours())}h${pad(date.getMinutes())} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
+  return AUTO_STAGES.map(stage => [stageFile(folder, stage.id), `${backup}/${stage.file}`]);
+}
 // Dàn ý không còn link sang Chuẩn hoá (file đó đã ẩn, link sẽ hỏng): [[đích|nhãn]] → nhãn.
 export const plainLinks = text => String(text || '').replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, target, label) => label || target.split('/').pop().split('#').pop());
 export const oldStageFile = (folder, stageId) => { const old = STAGES.find(stage => stage.id === stageId).old; return old ? `${folder}/${old}` : ''; };

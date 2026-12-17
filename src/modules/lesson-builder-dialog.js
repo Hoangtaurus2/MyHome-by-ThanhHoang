@@ -15,7 +15,7 @@ import { DECK_TAGS, deckTag } from './deck-flags.js';
 import { deckIdFor } from './anki-cards.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, fillDefinition, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, fillDefinition, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles } from './lesson-builder.js';
 import { driveFindDoc, driveSaveDoc, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultPrune, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Bộ câu hỏi Sonnet (khoá v2 để bỏ lựa chọn cũ).
@@ -55,7 +55,7 @@ async function readyVault() {
   return vault;
 }
 
-export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, driveUrl = '', docsKey = '', docsUrl = '', heading, deck, editor, icons = {} }) {
+export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, driveUrl = '', docsKey = '', docsUrl = '', heading, deck, editor, icons = {}, redo = false }) {
   document.querySelector('[data-lesson-builder]')?.remove();
   const folder = lessonFolder(session, lessonIndex, heading.lesson);
   // Mã của bài giữ theo thư mục cũ: Docs đã tạo, thời gian soạn, câu hỏi đang làm vẫn nhận ra sau khi chuyển thư mục.
@@ -860,6 +860,19 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   });
   root.addEventListener('click', event => { if (event.target === root && !document.getSelection()?.toString()) close(); });
 
+  // Chuột phải vào nút Soạn (0.6.81): soạn lại theo slide mới. File Nội dung + Chuẩn hoá cũ cất vào thư mục "Bản cũ …" (không xoá),
+  //   về bước 1 để anh Nhập nội dung slide mới. Thẻ đã lưu trong Phòng học giữ nguyên.
+  const redoLesson = async () => {
+    if (!state.vault || !AUTO_STAGES.some(stage => has(stage.id))) { state.stage = 0; addNotice('Bài này chưa soạn. Anh Nhập nội dung slide rồi bấm Soạn bài.'); draw(); return; }
+    if (!(await askConfirm('Soạn lại bài này theo slide mới? File Nội dung và Chuẩn hoá cũ được cất vào thư mục "Bản cũ" (không xoá). Thẻ đã lưu trong Phòng học giữ nguyên.', { ok: 'Soạn lại' }))) return;
+    await work('Đang cất bản cũ…', async () => {
+      let moved = 0;
+      for (const [from, to] of redoMoves(folder)) if (await vaultRename(state.vault, from, to)) moved += 1;
+      await sync();
+      state.stage = 0;
+      addNotice(`Đã cất ${moved} file cũ vào thư mục "Bản cũ". Anh Nhập (hoặc Dán) nội dung slide mới rồi bấm Soạn bài.`);
+    });
+  };
   // Mở lại thì đổi tên file cũ (nếu có), đọc 4 file từ Obsidian, đi tới bước xa nhất đã có.
   draw();
   await work('Đang mở…', async () => {
@@ -877,4 +890,5 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     state.qa.source = 'normalize';
     state.stage = Math.max(0, [...STAGES].map(stage => stage.id).findLastIndex(id => has(id) || (id === 'cards' && state.qa.passages.length)));
   });
+  if (redo) await redoLesson();
 }
