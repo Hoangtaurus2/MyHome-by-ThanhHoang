@@ -15,7 +15,7 @@ import { DECK_TAGS, deckTag } from './deck-flags.js';
 import { deckIdFor } from './anki-cards.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, fillDefinition, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale, lessonCleanup } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale, lessonCleanup } from './lesson-builder.js';
 import { driveFindDoc, driveSaveDoc, driveTrashDoc, vaultRemove, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultPrune, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Bộ câu hỏi Sonnet (khoá v2 để bỏ lựa chọn cũ).
@@ -278,7 +278,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       const four = card.choices.slice(0, 4);
       const parts = explainParts(card.explanation, four);
       const choices = four.map((choice, at) => `<label class="lesson-qa-choice${card.correct === at ? ' is-correct' : ''}"><input type="radio" name="qa-${pid}-${index}" data-qa-field="correct" data-qa-p="${pid}" data-qa-i="${index}" value="${at}"${card.correct === at ? ' checked' : ''} aria-label="Đáp án đúng"><textarea rows="1" spellcheck="false" data-qa-field="choice" data-qa-k="${at}" data-qa-p="${pid}" data-qa-i="${index}" placeholder="Lựa chọn ${at + 1}"${mathHide(choice)}>${escapeHtml(choice)}</textarea>${mathView(choice)}</label>`).join('');
-      return `<li class="lesson-qa-card">${head}${qaField(pid, index, 'question', card.question, { extra: ' aria-label="Câu hỏi" placeholder="Câu hỏi"' })}<div class="lesson-qa-choices" title="Chấm xanh = đáp án đúng">${choices}</div>${qaField(pid, index, 'explanation', parts.rest, { extra: ' aria-label="Giải thích" placeholder="Giải thích (định nghĩa trong bài)"' })}</li>`;
+      return `<li class="lesson-qa-card">${head}${qaField(pid, index, 'question', card.question, { extra: ' aria-label="Câu hỏi" placeholder="Câu hỏi"' })}<div class="lesson-qa-choices" title="Chấm xanh = đáp án đúng">${choices}</div>${qaField(pid, index, 'explanation', parts.rest, { extra: ' aria-label="Giải thích" placeholder="Giải thích (anh tự thêm nếu cần)"' })}</li>`;
     }
     return `<li class="lesson-qa-card">${head}${qaField(pid, index, 'front', card.front, { extra: ' aria-label="Mặt trước" placeholder="Mặt trước"' })}${qaField(pid, index, 'back', card.back, { rows: 3, extra: ' aria-label="Mặt sau" placeholder="Mặt sau"' })}</li>`;
   };
@@ -595,12 +595,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
             await vaultWrite(state.vault, `${folder}/Lỗi Bộ câu hỏi.md`, raw).catch(() => {});
             throw new Error(`${error.message} Kết quả thô lưu ở file "Lỗi Bộ câu hỏi" trong thư mục bài.`);
           }
-          // Claude chỉ ghi "Nguồn: <tên mục>": app chép định nghĩa từ bài (nguồn đang mở trước), không thấy thì chép đoạn của chương này.
-          const sources = [state.md[state.qa.source]];
-          const fallback = chapter.lines.map(shownLine).join('\n');
-          passage.items = items.filter(item => item.card.type === type)
-            .map(item => (item.card.type === 'mcq' ? { ...item, card: { ...item.card, explanation: fillDefinition(item.card.explanation, sources, fallback) } } : item))
-            .map(item => shuffleChoices(item));
+          // 0.6.91: không tạo giải thích (Claude chỉ ghi dòng Nhãn), ô Giải thích để trống, anh tự thêm khi cần.
+          passage.items = items.filter(item => item.card.type === type).map(item => shuffleChoices(item));
           if (!passage.items.length) throw new Error(`Claude không trả về ${label} nào.`);
         } catch (error) { warn(`${where}${error?.message || 'Lỗi không rõ.'}`); }
         // Lỗi, không ra câu nào thì bỏ đoạn đó (dòng nguồn hết nổi).
@@ -627,7 +623,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       if (at < 0) return;
       const parsed = parseFill(raw, passage.items[at].card);
       const { aid, shuffle } = parsed;
-      const card = parsed.card.type === 'mcq' ? { ...parsed.card, explanation: fillDefinition(parsed.card.explanation, [state.md.normalize]) } : parsed.card;
+      const { card } = parsed;
       passage.items[at] = shuffle ? shuffleChoices({ card, aid }) : { card, aid };
       keepQa();
     } catch (error) { warn(error?.message || 'Lỗi không rõ.'); }

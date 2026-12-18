@@ -669,12 +669,9 @@ export function applySourceEdits(markdown, entries) {
 
 // Phần "Yêu cầu" của lời nhắc tạo câu hỏi: anh tự chỉnh được ở nút Prompt (nhớ trên máy). App tự ghép thông tin bài, đoạn, ý chính và dạng JSON.
 // Dòng định dạng kết quả, app luôn tự ghép vào cuối (khung Prompt hiện chữ xám để anh xem, không sửa được).
-// 0.6.91: giải thích chỉ lấy đúng, đủ căn cứ của đáp án đúng (trước đây app chép cả mục Nguồn, có khi cả chương dài hàng chục dòng).
+// 0.6.91 (anh chốt): không tạo giải thích nữa, anh cần thì tự thêm. Claude chỉ ghi dòng Nhãn (app dùng cho chip mức câu hỏi và lọc khi học).
 //   Phần này luôn đi cuối lời nhắc nên áp dụng cả khi anh đã sửa Yêu cầu riêng.
-export const EXPLANATION_RULE = `explanation gồm 3 phần, mỗi phần một dòng mới:
-- Dòng 1: "Nhãn: <Nhận biết | Thông hiểu | Vận dụng> · <tên dạng câu>" (vd "Nhãn: Nhận biết · Đảo chiều").
-- Dòng 2: "Nguồn: <tên tiêu đề mục nhỏ nhất chứa kiến thức>", ghi đúng chữ như trong bài, không kèm dấu #; nhiều mục thì cách nhau bằng ";".
-- Từ dòng 3: "Căn cứ:" rồi chép nguyên văn từ bài đúng những câu hoặc gạch đầu dòng chứng minh đáp án đúng, thường 1–3 dòng, mỗi ý một dòng "- …". Đủ để hiểu vì sao đáp án đúng; chỉ lấy phần liên quan, giữ nguyên công thức $…$ nếu có.`;
+export const EXPLANATION_RULE = `explanation chỉ ghi đúng một dòng "Nhãn: <Nhận biết | Thông hiểu | Vận dụng> · <tên dạng câu>" (vd "Nhãn: Nhận biết · Đảo chiều"). Không viết giải thích, nguồn hay căn cứ.`;
 export const QUESTION_FORMAT = `${EXPLANATION_RULE}
 
 Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
@@ -737,10 +734,8 @@ III. TIÊU CHUẨN SOẠN THẢO
 5. Cùng một ý có thể hỏi ở nhiều bậc nhưng mỗi câu một góc kiểm tra khác nhau.
 6. Viết đúng chính tả tiếng Việt và thuật ngữ chuyên ngành; viết "neuron".
 
-IV. EXPLANATION (chỉ lấy đúng, đủ căn cứ của đáp án đúng)
-Dòng 1: "Nhãn: <Nhận biết | Thông hiểu | Vận dụng> · <tên dạng câu trong ma trận>" (vd "Nhãn: Nhận biết · Đảo chiều").
-Dòng 2: "Nguồn: <tên tiêu đề mục nhỏ nhất trong bài chứa kiến thức>", ghi đúng chữ như trong bài, không kèm dấu # (vd "Nguồn: 1. Khái niệm cơ"); nhiều mục thì cách nhau bằng dấu ";". Nội dung không có tiêu đề mục thì ghi "Nguồn: Đoạn văn: <5–8 từ đầu của đoạn>".
-Từ dòng 3: "Căn cứ:" rồi chép nguyên văn từ bài đúng những câu hoặc gạch đầu dòng chứng minh đáp án đúng (thường 1–3 dòng, mỗi ý một dòng "- …"), không chép cả mục.`;
+IV. EXPLANATION (chỉ một dòng Nhãn, không viết giải thích)
+Đúng một dòng: "Nhãn: <Nhận biết | Thông hiểu | Vận dụng> · <tên dạng câu trong ma trận>" (vd "Nhãn: Nhận biết · Đảo chiều").`;
 
 // Phần đầu chung của lời nhắc tạo câu hỏi từ vùng bôi đen. Vùng chọn nhiều chương thì soạn từng chương:
 // chapters = tên các chương trong vùng chọn (để Claude nắm tổng thể), current = chương đang soạn.
@@ -870,48 +865,6 @@ export function orderVerdicts(explanation, choices) {
 }
 // Phần định nghĩa chép nguyên văn: bỏ dấu # của tiêu đề md ("### A. Định nghĩa" → "A. Định nghĩa").
 export const plainHeadings = value => String(value ?? '').replace(/^[ \t]*#{1,6}[ \t]+/gm, '');
-// App tự chèn định nghĩa (0.6.18): Claude chỉ ghi "Nguồn: <tên mục>", app chép nguyên đoạn của mục đó trong bài
-// (tiêu đề không kèm dấu #, tới trước tiêu đề cùng cấp kế tiếp). Không tìm thấy mục thì chép đoạn anh đã bôi đen.
-const foldTitle = value => String(value || '').normalize('NFC').toLowerCase().replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
-const bareTitle = value => foldTitle(value).replace(/^(?:[ivxlcdm]+|\d+|[a-zđ])[.)]\s+/, '');
-export function sectionText(markdown, title) {
-  const lines = sourceLines(markdown);
-  const want = foldTitle(title), bare = bareTitle(title);
-  if (!bare) return '';
-  const heads = lines.map((line, index) => ({ line, index })).filter(item => item.line.level);
-  const hit = heads.find(item => foldTitle(shownLine(item.line)) === want)
-    || heads.find(item => bareTitle(shownLine(item.line)) === bare)
-    || (bare.length >= 4 ? heads.find(item => bareTitle(shownLine(item.line)).includes(bare)) : null);
-  if (!hit) return '';
-  const out = [shownLine(hit.line)];
-  for (let at = hit.index + 1; at < lines.length; at += 1) {
-    const line = lines[at];
-    if (line.level && line.level <= hit.line.level) break;
-    out.push(`${line.level ? '' : '  '.repeat(Math.max(0, line.indent - 1))}${shownLine(line)}`);
-  }
-  return out.join('\n');
-}
-const SOURCE_LINE = /^[ \t]*Nguồn[ \t]*:[ \t]*(.+)$/im;
-// 0.6.91: có "Căn cứ:" (Claude chép đúng câu chứng minh đáp án) thì chỉ giữ tên mục + căn cứ, không chép cả mục.
-const PROOF_LINE = /^[ \t]*Căn cứ[ \t]*:[ \t]*/im;
-export function fillDefinition(explanation, sources = [], fallback = '') {
-  const text = String(explanation ?? '');
-  const match = text.match(SOURCE_LINE);
-  const proof = text.search(PROOF_LINE);
-  if (proof >= 0) {
-    const head = text.slice(0, proof).replace(SOURCE_LINE, (_, titles) => titles.split(/[;；]/).map(item => item.trim()).filter(Boolean).join('; ')).trim();
-    const body = text.slice(proof).replace(PROOF_LINE, '').trim();
-    return [head, body].filter(Boolean).join('\n').replace(/\n{3,}/g, '\n\n');
-  }
-  if (!match) return text;
-  const parts = [];
-  for (const title of match[1].split(/[;；]/).map(item => item.trim()).filter(Boolean)) {
-    const found = sources.map(source => sectionText(source, title)).find(Boolean);
-    if (found && !parts.includes(found)) parts.push(found);
-  }
-  const body = parts.join('\n\n') || String(fallback || '').trim();
-  return text.replace(SOURCE_LINE, () => body).replace(/\n{3,}/g, '\n\n').trim();
-}
 // Claude hay để đáp án ở A: xáo các lựa chọn (gợi ý đi theo lựa chọn) để lần đầu học không đoán được.
 export function shuffleChoices({ card, aid }, random = Math.random) {
   if (card.type !== 'mcq') return { card, aid };

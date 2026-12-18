@@ -152,9 +152,9 @@ assert.equal(questionAid({ deckId: 'd', card: { ...blankFlip.card, front: 'Mặt
 {
   const base = questionsPrompt({ passage: 'Đoạn', focus: 'Ý' });
   assert.equal(questionsPrompt({ passage: 'Đoạn', focus: 'Ý', rules: '  ' }), base);
-  assert.ok(base.includes(`Yêu cầu:\n${DEFAULT_QUESTION_RULES}\n\nexplanation gồm 3 phần`)); // 0.6.91: quy tắc Căn cứ đứng trước JSON
+  assert.ok(base.includes(`Yêu cầu:\n${DEFAULT_QUESTION_RULES}\n\nexplanation chỉ ghi đúng một dòng`)); // 0.6.91: quy tắc Nhãn đứng trước JSON
   const own = questionsPrompt({ passage: 'Đoạn', focus: 'Ý', rules: '- Hỏi thật ngắn' });
-  assert.match(own, /Yêu cầu:\n- Hỏi thật ngắn\n\nexplanation gồm 3 phần[\s\S]*Chỉ trả về MỘT JSON/);
+  assert.match(own, /Yêu cầu:\n- Hỏi thật ngắn\n\nexplanation chỉ ghi đúng một dòng[\s\S]*Chỉ trả về MỘT JSON/);
   assert.doesNotMatch(own, /KHÔNG được sót ý/);
   assert.match(own, /<doan>\nĐoạn\n<\/doan>/);
   assert.match(own, /<y-chinh>\nÝ\n<\/y-chinh>/);
@@ -163,7 +163,7 @@ assert.equal(questionAid({ deckId: 'd', card: { ...blankFlip.card, front: 'Mặt
 
 // Dòng định dạng (0.6.11): khung Prompt hiện đúng dòng app ghép vào cuối.
 assert.ok(questionsPrompt({ rules: '- X' }).endsWith(`\n\n${QUESTION_FORMAT}`));
-assert.match(QUESTION_FORMAT, /^explanation gồm 3 phần[\s\S]*\n\nChỉ trả về MỘT JSON/);
+assert.match(QUESTION_FORMAT, /^explanation chỉ ghi đúng một dòng[\s\S]*\n\nChỉ trả về MỘT JSON/);
 
 // Soạn theo chương (0.6.11): vùng chọn nhiều chương thì chia theo tiêu đề cấp cao nhất xuất hiện từ 2 lần.
 {
@@ -194,7 +194,7 @@ assert.match(QUESTION_FORMAT, /^explanation gồm 3 phần[\s\S]*\n\nChỉ trả
   // Giải thích: khái niệm + từng lựa chọn.
   assert.match(DEFAULT_QUESTION_RULES, /lân cận trong cùng bài/);
   assert.match(DEFAULT_QUESTION_RULES, /mỗi mệnh đề là câu trọn vẹn nhắc lại chủ ngữ/);
-  assert.match(DEFAULT_QUESTION_RULES, /chỉ lấy đúng, đủ căn cứ của đáp án đúng/);
+  assert.match(DEFAULT_QUESTION_RULES, /chỉ một dòng Nhãn, không viết giải thích/);
 }
 
 // Phòng học (0.6.12): nhận xét "(n) ✓/✗ lý do" hiện ngay cạnh mệnh đề khi lật; Giải thích chỉ còn định nghĩa nguyên văn.
@@ -297,7 +297,7 @@ assert.match(QUESTION_FORMAT, /^explanation gồm 3 phần[\s\S]*\n\nChỉ trả
   assert.equal(plainHeadings('### A. Định nghĩa\n- ý'), 'A. Định nghĩa\n- ý');
   assert.equal(explanationText('### A. Định nghĩa\n- ý'), richText('A. Định nghĩa\n- ý'));
   assert.match(DEFAULT_QUESTION_RULES, /Câu dẫn mở đầu ngay bằng đối tượng/);
-  assert.match(DEFAULT_QUESTION_RULES, /không kèm dấu #/);
+  assert.match(DEFAULT_QUESTION_RULES, /chỉ một dòng Nhãn/); // 0.6.91: không còn dòng Nguồn
 }
 
 // 0.6.16: nhận xét gắn vào từng lựa chọn; nhận cả ngoặc kép cong “ ”.
@@ -333,32 +333,14 @@ assert.match(QUESTION_FORMAT, /^explanation gồm 3 phần[\s\S]*\n\nChỉ trả
   assert.equal(cardLabel(composeExplain(parts, ['A', 'B'], 0)).text, 'Thông hiểu · Cơ chế / trình tự');
 }
 
-// 0.6.18: prompt chỉ ghi "Nguồn: <tên mục>", app tự chèn định nghĩa; bỏ nhận xét từng lựa chọn.
+// 0.6.91 (anh chốt): không tạo giải thích; Claude chỉ ghi dòng Nhãn, app không chép mục nguồn. Áp dụng cả khi anh dùng Yêu cầu riêng.
 {
-  const { fillDefinition, sectionText } = await import('../src/modules/lesson-builder.js');
-  const md = '# Cơ\n## I. Đại cương về cơ\n### 1. Khái niệm cơ\nCơ là:\n- Một mô sinh học\n- Một cơ quan\n### 2. Phân loại\n- Cơ xương\n## II. Cấu trúc\n### 4. Nhục tiết\nNhục tiết là:\n- Đơn vị chức năng của cơ';
-  assert.equal(sectionText(md, '1. Khái niệm cơ'), '1. Khái niệm cơ\nCơ là:\n- Một mô sinh học\n- Một cơ quan');
-  assert.equal(sectionText(md, 'Khái niệm cơ'), '1. Khái niệm cơ\nCơ là:\n- Một mô sinh học\n- Một cơ quan');
-  assert.match(sectionText(md, 'I. Đại cương về cơ'), /^I\. Đại cương về cơ\n1\. Khái niệm cơ[\s\S]*- Cơ xương$/);
-  assert.equal(sectionText(md, 'Không có'), '');
-  assert.equal(fillDefinition('Nhãn: Nhận biết · Hỏi thẳng\nNguồn: 1. Khái niệm cơ', [md]), 'Nhãn: Nhận biết · Hỏi thẳng\n1. Khái niệm cơ\nCơ là:\n- Một mô sinh học\n- Một cơ quan');
-  assert.equal(fillDefinition('Nhãn: x\nNguồn: Khái niệm cơ; 4. Nhục tiết', [md]), 'Nhãn: x\n1. Khái niệm cơ\nCơ là:\n- Một mô sinh học\n- Một cơ quan\n\n4. Nhục tiết\nNhục tiết là:\n- Đơn vị chức năng của cơ');
-  assert.equal(fillDefinition('Nhãn: x\nNguồn: zzz', [md], 'Đoạn bôi đen'), 'Nhãn: x\nĐoạn bôi đen');
-  assert.equal(fillDefinition('Định nghĩa cũ', [md]), 'Định nghĩa cũ');
-  assert.match(DEFAULT_QUESTION_RULES, /"Nguồn: 1\. Khái niệm cơ"/);
-  assert.doesNotMatch(DEFAULT_QUESTION_RULES, /✓|✗/);
-  assert.match(DEFAULT_QUESTION_RULES, /"Nguồn: Đoạn văn: <5–8 từ đầu của đoạn>"/);
-}
-
-// 0.6.91 Giải thích chỉ lấy đúng, đủ: Claude ghi "Căn cứ:" (câu chứng minh đáp án) → app giữ tên mục + căn cứ, không chép cả mục.
-{
-  const { fillDefinition, QUESTION_FORMAT, questionsPrompt, fillQuestionPrompt } = await import('../src/modules/lesson-builder.js');
-  const md = '## III. Vai trò của các hệ cơ quan\n### A. Hệ cơ\n- Ý 1\n- Ý 2\n### B. Hệ tim mạch\n- Ý 3\n- Ý 4\n- Ý 5';
-  assert.equal(fillDefinition('Nhãn: Nhận biết · Hỏi thẳng\nNguồn: B. Hệ tim mạch\nCăn cứ:\n- Ý 4', [md]), 'Nhãn: Nhận biết · Hỏi thẳng\nB. Hệ tim mạch\n- Ý 4');
-  assert.equal(fillDefinition('Nhãn: x\nNguồn: A. Hệ cơ; B. Hệ tim mạch\nCăn cứ: - Ý 1\n- Ý 3', [md]), 'Nhãn: x\nA. Hệ cơ; B. Hệ tim mạch\n- Ý 1\n- Ý 3');
-  assert.doesNotMatch(fillDefinition('Nhãn: x\nNguồn: III. Vai trò của các hệ cơ quan\nCăn cứ:\n- Ý 2', [md]), /Ý 5/); // không chép cả chương
-  // Lời nhắc luôn có quy tắc Căn cứ, kể cả khi anh dùng Yêu cầu riêng.
-  assert.match(QUESTION_FORMAT, /Căn cứ:/);
-  assert.match(questionsPrompt({ passage: 'x', rules: 'Yêu cầu riêng của anh' }), /Căn cứ:/);
-  console.log('explanation proof ok');
+  const lb = await import('../src/modules/lesson-builder.js');
+  assert.equal(lb.fillDefinition, undefined);
+  assert.equal(lb.sectionText, undefined);
+  assert.match(lb.QUESTION_FORMAT, /^explanation chỉ ghi đúng một dòng "Nhãn:[^\n]*Không viết giải thích, nguồn hay căn cứ\./);
+  assert.match(lb.questionsPrompt({ passage: 'x', rules: 'Yêu cầu riêng của anh' }), /Không viết giải thích, nguồn hay căn cứ/);
+  assert.match(lb.fillQuestionPrompt({ card: { type: 'mcq', question: 'q', choices: ['', '', '', ''] }, passage: 'x' }), /Không viết giải thích/);
+  assert.doesNotMatch(lb.DEFAULT_QUESTION_RULES, /Nguồn:|Căn cứ:|✓|✗/);
+  console.log('no explanation ok');
 }

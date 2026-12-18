@@ -5,11 +5,11 @@ export const CHANGELOG = [
   {
     version: '0.6.91',
     date: '2026-12-18',
-    title: 'Soạn bài: giải thích gọn đúng căn cứ, ghi chú Chuẩn hoá chữ đỏ, nút theo bước, công thức trong Bộ câu hỏi',
+    title: 'Soạn bài: bỏ giải thích tự tạo, ghi chú Chuẩn hoá chữ đỏ, nút theo bước, công thức trong Bộ câu hỏi',
     status: 'local',
     changes: {
       improved: [
-        'Bộ câu hỏi: phần Giải thích chỉ lấy đúng, đủ căn cứ của đáp án đúng (1–3 dòng nguyên văn trong bài, dòng "Căn cứ:"), không chép cả mục/chương. Áp dụng cả khi anh tự sửa Prompt.',
+        'Bộ câu hỏi: Claude không tạo phần Giải thích nữa (trước đây app chép cả mục, có khi cả chương), chỉ ghi Nhãn mức câu hỏi; ô Giải thích để trống, anh cần thì tự thêm. Áp dụng cả khi anh tự sửa Prompt. Thẻ cũ giữ nguyên.',
         'Chuẩn hoá: dòng ghi chú của Claude để anh kiểm tra (Cần kiểm tra, Bổ sung, Ghi chú…) là một dòng riêng, cả dòng chữ đỏ (thấy trong Obsidian, khung xem/sửa của app và Google Docs). Anh kiểm, sửa xong thì xoá dòng đó. Nội dung bài vẫn viết bình thường. Bộ câu hỏi bỏ qua hẳn các dòng ghi chú đỏ.',
         'Nút chính theo bước: ở Nội dung là "Chuẩn hoá", ở Chuẩn hoá là "Tạo câu hỏi" (tạo câu hỏi cho cả bài như nút Tạo câu hỏi bên Bộ câu hỏi).',
         'Bộ câu hỏi: câu hỏi, lựa chọn, giải thích có công thức $…$ hiện thành công thức như Phòng học; bấm vào thì hiện chữ để sửa, rời ô thì vẽ lại.',
