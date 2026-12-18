@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.88',
     date: '2026-12-18',
     title: 'Soạn bài: Enter trong danh sách giống Google Docs',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Soạn bài – Enter ở dòng gạch đầu/đánh số có dòng con: trước đây phần chữ sau dấu nháy bị đẩy thành dòng con (thụt 2 cấp). Nay mở dòng mới CÙNG CẤP ngay dưới, các dòng con nằm dưới dòng mới; dòng số tự tăng số.',
