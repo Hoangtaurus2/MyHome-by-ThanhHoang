@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.89',
     date: '2026-12-18',
     title: 'Soạn bài: xoá bảng không còn hiện lại',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Soạn bài – khung Nội dung và Chuẩn hoá: bôi đen xoá cả bảng (hoặc vài hàng của bảng, công thức $$, đường kẻ ngang) thì xoá luôn trong file; trước đây bấm Enter hay vẽ lại là bảng hiện lại. ⌘Z vẫn lấy lại được.',
