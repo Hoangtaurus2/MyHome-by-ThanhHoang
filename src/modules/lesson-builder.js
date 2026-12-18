@@ -107,7 +107,8 @@ function docInline(text) {
   const maths = [];
   text = String(text).replace(MATH, (_, block, inline) => { maths.push(texHtml((block ?? inline).trim())); return `\u0001${maths.length - 1}\u0001`; });
   // Đoạn <span>(Slide …)</span> của Obsidian → chữ nhỏ, nghiêng, xám.
-  const raw = String(text).replace(/\s*<span[^>]*>([\s\S]*?)<\/span>/g, (_, inner) => { notes.push(inner.replace(/<[^>]+>/g, '')); return `\u0000${notes.length - 1}\u0000`; });
+  const raw = String(text).replace(/\s*<span[^>]*>([\s\S]*?)<\/span>/g, (_, inner) => { notes.push(inner.replace(/<[^>]+>/g, '')); return `\u0000${notes.length - 1}\u0000`; })
+    .replace(/<font\b[^>]*>/gi, '\u0002').replace(/<\/font>/gi, '\u0003'); // chữ đỏ (0.6.91) giữ màu trong Docs
   return htmlText(raw)
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/__(.+?)__/g, '<u>$1</u>')
@@ -115,7 +116,8 @@ function docInline(text) {
     .replace(/==(.+?)==/g, '<span style="background:#fff3a3">$1</span>')
     .replace(/(^|[^*\w])\*(?!\s)(.+?)\*(?!\w)/g, '$1<i>$2</i>')
     .replace(/\u0000(\d+)\u0000/g, (_, index) => `&nbsp;&nbsp;&nbsp;<span style="${SLIDE_STYLE}">${htmlText(notes[Number(index)])}</span>`)
-    .replace(/\u0001(\d+)\u0001/g, (_, index) => maths[Number(index)]);
+    .replace(/\u0001(\d+)\u0001/g, (_, index) => maths[Number(index)])
+    .replace(/\u0002/g, '<span style="color:#c0392b">').replace(/\u0003/g, '</span>');
 }
 // Liền mạch như trong md: đoạn và danh sách không có khoảng cách; chỉ tiêu đề có khoảng trống phía trên.
 const HEADING_GAP = { 1: 0, 2: 4, 3: 10, 4: 6 };
@@ -572,6 +574,7 @@ export const QUESTION_SOURCES = [{ id: 'normalize', label: 'Chuẩn hoá' }];
 const lineText = line => String(line)
   .replace(/<!--[\s\S]*?-->/g, '')
   .replace(/\s*<span[^>]*>[\s\S]*?<\/span>/g, '')
+  .replace(/<\/?font\b[^>]*>/gi, '') // chữ đỏ (ghi chú của Claude, 0.6.91): Bộ câu hỏi chỉ lấy chữ
   .replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, target, label) => label || target.split('/').pop().replace(/#/g, ' › '))
   .replace(/\s+$/, '');
 // Mã của một dòng (theo chữ, bỏ dấu md) để biết dòng nào đã chuyển sang phần tạo câu hỏi, kể cả khi file được đọc lại.
@@ -663,7 +666,15 @@ export function applySourceEdits(markdown, entries) {
 
 // Phần "Yêu cầu" của lời nhắc tạo câu hỏi: anh tự chỉnh được ở nút Prompt (nhớ trên máy). App tự ghép thông tin bài, đoạn, ý chính và dạng JSON.
 // Dòng định dạng kết quả, app luôn tự ghép vào cuối (khung Prompt hiện chữ xám để anh xem, không sửa được).
-export const QUESTION_FORMAT = `Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
+// 0.6.91: giải thích chỉ lấy đúng, đủ căn cứ của đáp án đúng (trước đây app chép cả mục Nguồn, có khi cả chương dài hàng chục dòng).
+//   Phần này luôn đi cuối lời nhắc nên áp dụng cả khi anh đã sửa Yêu cầu riêng.
+export const EXPLANATION_RULE = `explanation gồm 3 phần, mỗi phần một dòng mới:
+- Dòng 1: "Nhãn: <Nhận biết | Thông hiểu | Vận dụng> · <tên dạng câu>" (vd "Nhãn: Nhận biết · Đảo chiều").
+- Dòng 2: "Nguồn: <tên tiêu đề mục nhỏ nhất chứa kiến thức>", ghi đúng chữ như trong bài, không kèm dấu #; nhiều mục thì cách nhau bằng ";".
+- Từ dòng 3: "Căn cứ:" rồi chép nguyên văn từ bài đúng những câu hoặc gạch đầu dòng chứng minh đáp án đúng, thường 1–3 dòng, mỗi ý một dòng "- …". Đủ để hiểu vì sao đáp án đúng; chỉ lấy phần liên quan, giữ nguyên công thức $…$ nếu có.`;
+export const QUESTION_FORMAT = `${EXPLANATION_RULE}
+
+Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
 {"cards":[{"type":"mcq","question":"…","choices":["…","…","…","…"],"correct":0,"explanation":"…"}]}`;
 export const DEFAULT_QUESTION_RULES = `VAI TRÒ & MỤC TIÊU
 Bạn là chuyên gia thiết kế đề thi y sinh, giải phẫu, sinh lý và khoa học sức khỏe. Chuyển nội dung bài học được cung cấp thành câu trắc nghiệm 4 lựa chọn, đúng 1 đáp án đúng, để học sâu, nhớ lâu, chống học vẹt: cùng một đơn vị kiến thức được hỏi từ nhiều góc, phân tầng từ nhận diện mặt chữ đến xử lý chuỗi cơ chế và vận dụng lâm sàng.
@@ -723,9 +734,10 @@ III. TIÊU CHUẨN SOẠN THẢO
 5. Cùng một ý có thể hỏi ở nhiều bậc nhưng mỗi câu một góc kiểm tra khác nhau.
 6. Viết đúng chính tả tiếng Việt và thuật ngữ chuyên ngành; viết "neuron".
 
-IV. EXPLANATION (đúng hai dòng; app tự chép đoạn kiến thức của mục Nguồn vào sau)
+IV. EXPLANATION (chỉ lấy đúng, đủ căn cứ của đáp án đúng)
 Dòng 1: "Nhãn: <Nhận biết | Thông hiểu | Vận dụng> · <tên dạng câu trong ma trận>" (vd "Nhãn: Nhận biết · Đảo chiều").
-Dòng 2: "Nguồn: <tên tiêu đề mục trong bài chứa kiến thức>", ghi đúng chữ như trong bài, không kèm dấu # (vd "Nguồn: 1. Khái niệm cơ"); nhiều mục thì cách nhau bằng dấu ";". Nội dung không có tiêu đề mục thì ghi "Nguồn: Đoạn văn: <5–8 từ đầu của đoạn>".`;
+Dòng 2: "Nguồn: <tên tiêu đề mục nhỏ nhất trong bài chứa kiến thức>", ghi đúng chữ như trong bài, không kèm dấu # (vd "Nguồn: 1. Khái niệm cơ"); nhiều mục thì cách nhau bằng dấu ";". Nội dung không có tiêu đề mục thì ghi "Nguồn: Đoạn văn: <5–8 từ đầu của đoạn>".
+Từ dòng 3: "Căn cứ:" rồi chép nguyên văn từ bài đúng những câu hoặc gạch đầu dòng chứng minh đáp án đúng (thường 1–3 dòng, mỗi ý một dòng "- …"), không chép cả mục.`;
 
 // Phần đầu chung của lời nhắc tạo câu hỏi từ vùng bôi đen. Vùng chọn nhiều chương thì soạn từng chương:
 // chapters = tên các chương trong vùng chọn (để Claude nắm tổng thể), current = chương đang soạn.
@@ -877,9 +889,17 @@ export function sectionText(markdown, title) {
   return out.join('\n');
 }
 const SOURCE_LINE = /^[ \t]*Nguồn[ \t]*:[ \t]*(.+)$/im;
+// 0.6.91: có "Căn cứ:" (Claude chép đúng câu chứng minh đáp án) thì chỉ giữ tên mục + căn cứ, không chép cả mục.
+const PROOF_LINE = /^[ \t]*Căn cứ[ \t]*:[ \t]*/im;
 export function fillDefinition(explanation, sources = [], fallback = '') {
   const text = String(explanation ?? '');
   const match = text.match(SOURCE_LINE);
+  const proof = text.search(PROOF_LINE);
+  if (proof >= 0) {
+    const head = text.slice(0, proof).replace(SOURCE_LINE, (_, titles) => titles.split(/[;；]/).map(item => item.trim()).filter(Boolean).join('; ')).trim();
+    const body = text.slice(proof).replace(PROOF_LINE, '').trim();
+    return [head, body].filter(Boolean).join('\n').replace(/\n{3,}/g, '\n\n');
+  }
   if (!match) return text;
   const parts = [];
   for (const title of match[1].split(/[;；]/).map(item => item.trim()).filter(Boolean)) {
@@ -998,9 +1018,7 @@ Yêu cầu:
 - Mỗi lựa chọn là một nội dung kiến thức cụ thể, tự đứng được: nhắc lại chủ ngữ khi cần để đọc riêng một mình vẫn đủ và đúng nghĩa. Bốn lựa chọn dài gần bằng nhau, cùng dạng câu, cùng mức chi tiết, để người học phải hiểu bài mới chọn đúng.
 - Phương án nhiễu và mệnh đề sai ưu tiên lấy nội dung gần trong cùng bài (khái niệm, cấu trúc, đặc điểm cùng nhóm, ví dụ hỏi về cơ thì dùng "bó cơ", "sợi cơ", "nhục tiết"), hoặc ý nhiễu hợp lý mà người chưa học kỹ dễ chọn nhầm; mỗi phương án nghe đều có lý, phải hiểu bài mới loại được. Viết cùng giọng khẳng định như đáp án đúng.
 - Câu hỏi dạng liệt kê nhiều ý (ví dụ "gồm những xương nào?"): mỗi lựa chọn là một danh sách; đáp án đúng liệt kê đủ các ý; mỗi phương án nhiễu thiếu một ý, thêm một ý có thật trong bài hoặc tráo một ý.
-- explanation gồm đúng hai dòng (app tự chép đoạn định nghĩa trong bài vào sau):
-  Dòng 1 là nhãn: "Nhãn: <mức> · <cách đặt câu>", mức là Nhận biết, Thông hiểu hoặc Vận dụng tuỳ câu hỏi anh ghi (ví dụ "Nhãn: Nhận biết · Liệt kê").
-  Dòng 2 là nguồn: "Nguồn: <tên mục trong bài chứa kiến thức của câu hỏi>", ghi đúng chữ của tiêu đề mục như trong bài, không kèm dấu # (ví dụ "Nguồn: 1. Khái niệm cơ"); câu cần nhiều mục thì ghi các tên cách nhau bằng dấu ";".
+- ${EXPLANATION_RULE.replace(/\n- /g, '\n  ')}
 ${style}
 
 Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:

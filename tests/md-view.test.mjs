@@ -155,3 +155,20 @@ console.log('formatLine ok');
   assert.deepEqual(sorted(goneSpanLines(spans, new Set([1]), all)), [5, 6, 7, 8]);
   console.log('goneSpanLines ok');
 }
+
+// 0.6.91 Chữ đỏ (ghi chú của Claude khi Chuẩn hoá): <font color> → khung xem/sửa đỏ, sửa xong ghi lại đúng; Bộ câu hỏi chỉ lấy chữ; Docs giữ màu.
+{
+  const { inlineHtml: inl, markdownHtml: html, redWrap, RED } = await import('../src/modules/md-view.js');
+  const { sourceLines, docHtml } = await import('../src/modules/lesson-builder.js');
+  const line = `- Cơ tim ${redWrap('(bổ sung: cần kiểm lại số liệu $x^2$)')} co bóp`;
+  assert.match(html(line), /<span class="md-red">\(bổ sung: cần kiểm lại số liệu <span class="md-math/);
+  assert.doesNotMatch(html(line), /&lt;font/);
+  assert.match(inl('a <font color="#c0392b">b</font>', { live: [] }), /a <span class="md-red">b<\/span>/);
+  // Bộ câu hỏi: bỏ thẻ màu, giữ chữ.
+  assert.ok(sourceLines(line).some(item => /Cơ tim \(bổ sung: cần kiểm lại số liệu \$x\^2\$\) co bóp/.test(item.text)));
+  assert.ok(!sourceLines(line).some(item => /font/.test(item.text)));
+  // Docs: chữ đỏ.
+  assert.match(docHtml(`# Bài\n${line}`), /<span style="color:#c0392b">\(bổ sung/);
+  assert.equal(RED, '#c0392b');
+  console.log('chữ đỏ ok');
+}

@@ -152,9 +152,9 @@ assert.equal(questionAid({ deckId: 'd', card: { ...blankFlip.card, front: 'Mặt
 {
   const base = questionsPrompt({ passage: 'Đoạn', focus: 'Ý' });
   assert.equal(questionsPrompt({ passage: 'Đoạn', focus: 'Ý', rules: '  ' }), base);
-  assert.ok(base.includes(`Yêu cầu:\n${DEFAULT_QUESTION_RULES}\n\nChỉ trả về MỘT JSON`));
+  assert.ok(base.includes(`Yêu cầu:\n${DEFAULT_QUESTION_RULES}\n\nexplanation gồm 3 phần`)); // 0.6.91: quy tắc Căn cứ đứng trước JSON
   const own = questionsPrompt({ passage: 'Đoạn', focus: 'Ý', rules: '- Hỏi thật ngắn' });
-  assert.match(own, /Yêu cầu:\n- Hỏi thật ngắn\n\nChỉ trả về MỘT JSON/);
+  assert.match(own, /Yêu cầu:\n- Hỏi thật ngắn\n\nexplanation gồm 3 phần[\s\S]*Chỉ trả về MỘT JSON/);
   assert.doesNotMatch(own, /KHÔNG được sót ý/);
   assert.match(own, /<doan>\nĐoạn\n<\/doan>/);
   assert.match(own, /<y-chinh>\nÝ\n<\/y-chinh>/);
@@ -163,7 +163,7 @@ assert.equal(questionAid({ deckId: 'd', card: { ...blankFlip.card, front: 'Mặt
 
 // Dòng định dạng (0.6.11): khung Prompt hiện đúng dòng app ghép vào cuối.
 assert.ok(questionsPrompt({ rules: '- X' }).endsWith(`\n\n${QUESTION_FORMAT}`));
-assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
+assert.match(QUESTION_FORMAT, /^explanation gồm 3 phần[\s\S]*\n\nChỉ trả về MỘT JSON/);
 
 // Soạn theo chương (0.6.11): vùng chọn nhiều chương thì chia theo tiêu đề cấp cao nhất xuất hiện từ 2 lần.
 {
@@ -194,7 +194,7 @@ assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
   // Giải thích: khái niệm + từng lựa chọn.
   assert.match(DEFAULT_QUESTION_RULES, /lân cận trong cùng bài/);
   assert.match(DEFAULT_QUESTION_RULES, /mỗi mệnh đề là câu trọn vẹn nhắc lại chủ ngữ/);
-  assert.match(DEFAULT_QUESTION_RULES, /app tự chép đoạn kiến thức của mục Nguồn/);
+  assert.match(DEFAULT_QUESTION_RULES, /chỉ lấy đúng, đủ căn cứ của đáp án đúng/);
 }
 
 // Phòng học (0.6.12): nhận xét "(n) ✓/✗ lý do" hiện ngay cạnh mệnh đề khi lật; Giải thích chỉ còn định nghĩa nguyên văn.
@@ -348,4 +348,17 @@ assert.match(QUESTION_FORMAT, /^Chỉ trả về MỘT JSON/);
   assert.match(DEFAULT_QUESTION_RULES, /"Nguồn: 1\. Khái niệm cơ"/);
   assert.doesNotMatch(DEFAULT_QUESTION_RULES, /✓|✗/);
   assert.match(DEFAULT_QUESTION_RULES, /"Nguồn: Đoạn văn: <5–8 từ đầu của đoạn>"/);
+}
+
+// 0.6.91 Giải thích chỉ lấy đúng, đủ: Claude ghi "Căn cứ:" (câu chứng minh đáp án) → app giữ tên mục + căn cứ, không chép cả mục.
+{
+  const { fillDefinition, QUESTION_FORMAT, questionsPrompt, fillQuestionPrompt } = await import('../src/modules/lesson-builder.js');
+  const md = '## III. Vai trò của các hệ cơ quan\n### A. Hệ cơ\n- Ý 1\n- Ý 2\n### B. Hệ tim mạch\n- Ý 3\n- Ý 4\n- Ý 5';
+  assert.equal(fillDefinition('Nhãn: Nhận biết · Hỏi thẳng\nNguồn: B. Hệ tim mạch\nCăn cứ:\n- Ý 4', [md]), 'Nhãn: Nhận biết · Hỏi thẳng\nB. Hệ tim mạch\n- Ý 4');
+  assert.equal(fillDefinition('Nhãn: x\nNguồn: A. Hệ cơ; B. Hệ tim mạch\nCăn cứ: - Ý 1\n- Ý 3', [md]), 'Nhãn: x\nA. Hệ cơ; B. Hệ tim mạch\n- Ý 1\n- Ý 3');
+  assert.doesNotMatch(fillDefinition('Nhãn: x\nNguồn: III. Vai trò của các hệ cơ quan\nCăn cứ:\n- Ý 2', [md]), /Ý 5/); // không chép cả chương
+  // Lời nhắc luôn có quy tắc Căn cứ, kể cả khi anh dùng Yêu cầu riêng.
+  assert.match(QUESTION_FORMAT, /Căn cứ:/);
+  assert.match(questionsPrompt({ passage: 'x', rules: 'Yêu cầu riêng của anh' }), /Căn cứ:/);
+  console.log('explanation proof ok');
 }

@@ -60,7 +60,11 @@ const dialog = readFileSync(new URL('../src/modules/lesson-builder-dialog.js', i
 assert.match(dialog, /kind: 'obsidian'[\s\S]*kind: 'docs'/);
 assert.doesNotMatch(dialog, /kind: '(?:slide|run)'/);
 assert.match(dialog, /data-ring-stage[\s\S]*\$\{slide\}<\/span>/); // icon Slide nằm ngay sau Obsidian · Docs
-assert.match(dialog, /class="primary-btn" data-lesson-all\$\{busy\}[^>]*>Soạn bài</);
+assert.match(dialog, /class="primary-btn" data-lesson-all\$\{busy\}[^>]*>\$\{mainButton\(stage\.id\)\.label\}</);
+// 0.6.91: nút chính theo bước — Nội dung "Chuẩn hoá", Chuẩn hoá "Tạo câu hỏi", Bộ câu hỏi "Soạn bài".
+assert.match(dialog, /extract: \{ label: 'Chuẩn hoá'/);
+assert.match(dialog, /normalize: \{ label: 'Tạo câu hỏi'/);
+assert.match(dialog, /\{ label: 'Soạn bài'/);
 // 0.6.77: bỏ hẳn bước Tổng quan; Chuẩn hoá xong thì cập nhật Google Docs của bài.
 assert.doesNotMatch(dialog, /outlinePrompt|runOutline|OVERVIEW_SKILL/);
 assert.match(dialog.slice(dialog.indexOf('const runNormalize'), dialog.indexOf('const RUNNERS')), /await pushDoc\('normalize'\)/);

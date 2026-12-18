@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.91',
+    date: '2026-12-18',
+    title: 'Soạn bài: giải thích gọn đúng căn cứ, ghi chú Chuẩn hoá chữ đỏ, nút theo bước, công thức trong Bộ câu hỏi',
+    status: 'local',
+    changes: {
+      improved: [
+        'Bộ câu hỏi: phần Giải thích chỉ lấy đúng, đủ căn cứ của đáp án đúng (1–3 dòng nguyên văn trong bài, dòng "Căn cứ:"), không chép cả mục/chương. Áp dụng cả khi anh tự sửa Prompt.',
+        'Chuẩn hoá: phần Claude bổ sung, sửa, cần kiểm lại được tô chữ đỏ (thấy trong Obsidian, khung xem/sửa của app và Google Docs); sửa chữ trong đó vẫn giữ màu. Nút "Bỏ đỏ" trên thanh định dạng gỡ màu khi anh đã kiểm xong. Bộ câu hỏi chỉ lấy chữ, bỏ màu.',
+        'Nút chính theo bước: ở Nội dung là "Chuẩn hoá", ở Chuẩn hoá là "Tạo câu hỏi" (tạo câu hỏi cho cả bài như nút Tạo câu hỏi bên Bộ câu hỏi).',
+        'Bộ câu hỏi: câu hỏi, lựa chọn, giải thích có công thức $…$ hiện thành công thức như Phòng học; bấm vào thì hiện chữ để sửa, rời ô thì vẽ lại.',
+      ],
+    },
+  },
+  {
     version: '0.6.90',
     date: '2026-12-18',
     title: 'Soạn bài: sửa Nội dung thì chuẩn hoá lại; Xoá toàn bộ bài học xoá cả file Soạn bài',

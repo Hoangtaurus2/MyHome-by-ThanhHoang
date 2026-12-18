@@ -6,6 +6,11 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&a
 // $$…$$ trước, rồi $…$ (không bắt đầu/kết thúc bằng khoảng trắng, không qua dòng) để "giá $5 và $6" không bị nhận nhầm.
 export const MATH = /\$\$([\s\S]+?)\$\$|\$(?![\s$])((?:\\\$|[^$\n])+?)(?<![\s\\])\$/g;
 
+// 0.6.91: chữ đỏ = ghi chú của Claude khi Chuẩn hoá (phần bổ sung, sửa, cần kiểm lại). Lưu trong md bằng <font color> (Obsidian hiện đỏ,
+//   không lẫn với <span> ghi chú (Slide …)). Khung xem/sửa vẽ thành <span class="md-red">, sửa chữ bên trong vẫn giữ màu.
+export const RED = '#c0392b';
+export const RED_TAG = /<font\b[^>]*>|<\/font>/gi;
+export const redWrap = text => `<font color="${RED}">${text}</font>`;
 export const hasMath = text => { MATH.lastIndex = 0; return MATH.test(String(text || '')); };
 
 export function mathHtml(raw, tex, display, editable) {
@@ -33,6 +38,7 @@ export function inlineHtml(text, { editable = false, rich = false, live = null }
       .replace(/\s*<span[^>]*>([\s\S]*?)<\/span>/g, (_, inner) => ` ${hold(`<span class="md-note">${esc(inner.replace(/<[^>]+>/g, ''))}</span>`)}`)
       .replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, target, name) => label(target, name));
   }
+  source = source.replace(RED_TAG, tag => (editable && !live ? '' : hold(tag.startsWith('</') ? '</span>' : '<span class="md-red">')));
   source = source.replace(MATH, (raw, block, inline) => hold(mathHtml(raw, block ?? inline, block !== undefined && (live || !editable), editable || !!live)));
   let html = esc(source).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   if (!editable || rich) { // rich: sửa tại chỗ vẫn thấy nghiêng/tô/gạch như khi xem
@@ -69,6 +75,7 @@ export function mdFromEdit(node) {
   for (const child of node.childNodes) inner += mdFromEdit(child);
   // Khoảng trắng đầu/cuối để ngoài dấu ("** x**" không thành chữ đậm trong md).
   const wrap = mark => { const [, lead, body, tail] = inner.match(/^(\s*)([\s\S]*?)(\s*)$/); return body ? `${lead}${mark}${body}${mark}${tail}` : inner; };
+  if (node.nodeName === 'SPAN' && node.classList?.contains('md-red')) { const [, lead, body, tail] = inner.match(/^(\s*)([\s\S]*?)(\s*)$/); return body ? `${lead}${redWrap(body)}${tail}` : inner; }
   switch (node.nodeName) {
     case 'STRONG': case 'B': return wrap('**');
     case 'EM': case 'I': return wrap('*');
