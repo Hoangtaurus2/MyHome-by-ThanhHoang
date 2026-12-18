@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.88',
+    date: '2026-12-18',
+    title: 'Soạn bài: Enter trong danh sách giống Google Docs',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Soạn bài – Enter ở dòng gạch đầu/đánh số có dòng con: trước đây phần chữ sau dấu nháy bị đẩy thành dòng con (thụt 2 cấp). Nay mở dòng mới CÙNG CẤP ngay dưới, các dòng con nằm dưới dòng mới; dòng số tự tăng số.',
+        'Soạn bài – Enter ở dòng gạch đầu rỗng: lùi ra một cấp (như Shift+Tab); ở cấp ngoài cùng thì thành đoạn thường. Mỗi lần Enter hoàn tác được bằng ⌘Z.',
+      ],
+    },
+  },
+  {
     version: '0.6.87',
     date: '2026-12-18',
     title: 'Soạn bài: ⌘Z hoàn tác, sửa thanh định dạng đổi nhầm dòng',

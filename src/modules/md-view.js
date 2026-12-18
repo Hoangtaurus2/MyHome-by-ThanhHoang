@@ -179,3 +179,30 @@ export function formatLine(line, kind, unit = '  ', mark = '-') {
 export const indentUnit = md => (!/^ {2}(?:[-*+]|\d+[.)])\s/m.test(md) && /^ {4}(?:[-*+]|\d+[.)])\s/m.test(md) ? '    ' : '  ');
 // Dấu gạch đầu file hay dùng ("*" hoặc "-").
 export const bulletMark = md => ((md.match(/^\s*\*\s/gm) || []).length > (md.match(/^\s*-\s/gm) || []).length ? '*' : '-');
+// Enter ở dòng gạch đầu / đánh số (0.6.88, giống Google Docs): dòng at giữ phần chữ trước dấu nháy (head), dòng mới CÙNG CẤP chèn ngay dưới
+//   (trước các dòng con — các con thuộc dòng mới) mang phần chữ sau dấu nháy (tail). Dòng số: dòng mới +1, các dòng số cùng cấp phía sau +1.
+export function enterItem(md, at, head, tail) {
+  const lines = md.split('\n');
+  const m = (lines[at] ?? '').match(/^(\s*)([-*+]|(\d+)([.)]))(\s+)/);
+  if (!m) return null;
+  const [, indent, marker, number, mark, gap] = m;
+  const bump = n => `${Number(n) + 1}`;
+  lines.splice(at, 1, `${indent}${marker}${gap}${head}`, `${indent}${number ? bump(number) + mark : marker}${gap}${tail}`);
+  if (number) {
+    for (let i = at + 2; i < lines.length; i += 1) {
+      if (!lines[i].trim()) continue;
+      const own = lines[i].match(/^(\s*)/)[1].length;
+      if (own > indent.length) continue; // dòng con
+      const same = own === indent.length && lines[i].match(/^(\s*)(\d+)([.)])(\s+.*)$/);
+      if (!same) break;
+      lines[i] = `${same[1]}${bump(same[2])}${same[3]}${same[4]}`;
+    }
+  }
+  return lines.join('\n');
+}
+// Enter ở dòng gạch đầu RỖNG: lùi ra một cấp (như Shift+Tab); ở cấp ngoài cùng thì thành dòng thường (rỗng).
+export const enterEmptyItem = (md, at, unit = indentUnit(md)) => {
+  const lines = md.split('\n');
+  lines[at] = formatLine(lines[at], 'outdent', unit);
+  return lines.join('\n');
+};

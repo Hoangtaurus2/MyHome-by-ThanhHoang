@@ -5,7 +5,7 @@
 // bấm là Claude soạn câu trắc nghiệm (không tạo thẻ lật), đủ phủ hết các ý, kèm hướng dẫn; đoạn đó mờ đi.
 // Phải chỉ có câu hỏi: trên cùng là nút "+ Thẻ lật", "+ Thẻ trắc nghiệm" để anh tự thêm thẻ trống và tự soạn; anh sửa rồi Lưu từng câu vào Phòng học.
 import { escapeHtml } from './access-policy.js';
-import { inlineHtml, rawText, markdownHtml, mdFromEdit, formatLine, indentUnit, bulletMark } from './md-view.js';
+import { inlineHtml, rawText, markdownHtml, mdFromEdit, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem } from './md-view.js';
 import { icon } from '../components/icons.js';
 import { askConfirm } from './ask-confirm.js';
 import { LEVELS, cardLabel, setLabelLevel, explainParts, composeExplain } from './anki-view.js';
@@ -922,40 +922,67 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       .catch(error => { warn(`Chưa lưu được Obsidian: ${error?.message || error}`); draw(); });
   };
   const liveLater = () => { if (!live) return; clearTimeout(live.timer); live.timer = setTimeout(() => { if (live && !live.composing) liveSave(); }, 1000); };
-  // Enter: tách khối tại dấu nháy. Dòng gạch đầu → dòng gạch mới (cùng thụt lề, số +1); đoạn/tiêu đề → đoạn mới. Ô bảng thì không tách.
+  // Enter: tách khối tại dấu nháy. Ô bảng thì không tách.
+  //   0.6.88 dòng gạch đầu/số (giống Google Docs): dòng mới CÙNG CẤP ngay dưới (các dòng con thuộc dòng mới), số +1; dòng rỗng thì lùi ra một cấp
+  //   (cấp ngoài cùng thành đoạn thường). Đổi thẳng trên md rồi vẽ lại như thanh định dạng. Đoạn / tiêu đề → đoạn mới ngay dưới.
   const liveEnter = box => {
     const selection = document.getSelection();
     if (!selection?.rangeCount) return;
-    undoPush(snapshot(box));
     const range = selection.getRangeAt(0);
-    range.deleteContents();
-    const start = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+    const start = elOf(range.startContainer);
     const block = start?.closest('[data-cell], li, h1, h2, h3, h4, h5, h6, p');
     if (!block || !box.contains(block) || block.dataset.cell) return;
-    const prefixOf = el => el.dataset.newPrefix ?? (liveKey(el) ? splitLine(live.rows[Number(liveKey(el).slice(1))], liveKind(el))?.join('') : '') ?? '';
-    const isLi = block.tagName === 'LI';
-    const sub = isLi ? [...block.children].find(child => /^(UL|OL)$/.test(child.tagName)) : null;
-    const holder = isLi ? (start.closest('.md-li-text') && block.contains(start.closest('.md-li-text')) ? start.closest('.md-li-text') : block) : block;
+    const before = snapshot(box);
+    if (block.tagName === 'LI') {
+      range.deleteContents();
+      // Chữ của dòng tính trên cả li trừ danh sách con (chữ gõ vào dòng rỗng có khi nằm ngoài .md-li-text).
+      const piece = (from, to) => { const part = document.createRange(); part.setStart(...from); part.setEnd(...to); const holder = document.createElement('div'); holder.append(part.cloneContents()); return holder; };
+      const end = [...block.childNodes].findIndex(child => /^(UL|OL)$/.test(child.tagName));
+      const headEl = piece([block, 0], [range.startContainer, range.startOffset]);
+      const tailEl = piece([range.startContainer, range.startOffset], [block, end < 0 ? block.childNodes.length : end]);
+      const head = liveText(headEl), tail = liveText(tailEl);
+      const chip = el => el.querySelector('[data-raw]:not([hidden])');
+      const { md, lineOf } = liveBuild(box);
+      const line = lineOf.get(block);
+      if (line === undefined) return;
+      if (!head && !tail && !chip(headEl) && !chip(tailEl)) { // dòng rỗng
+        const nested = block.parentElement?.closest('li');
+        if (nested) { undoPush(before); liveShow(box, enterEmptyItem(md, line, indentUnit(md)), line, 0); return; }
+        // Cấp ngoài cùng: thành đoạn thường ngay chỗ đó (tách danh sách làm hai nếu còn dòng phía sau).
+        undoPush(before);
+        const list = block.parentElement, para = document.createElement('p');
+        para.dataset.newPrefix = ''; para.append(document.createElement('br'));
+        const after = [...list.children].slice([...list.children].indexOf(block) + 1);
+        const kids = end < 0 ? null : block.childNodes[end]; // dòng con của dòng rỗng giữ nguyên, nằm ngay dưới đoạn
+        list.after(para);
+        if (kids) para.after(kids);
+        if (after.length) { const rest = document.createElement(list.tagName); rest.append(...after); (kids || para).after(rest); }
+        block.remove();
+        if (!list.children.length) list.remove();
+        const caret = document.createRange(); caret.setStart(para, 0); caret.collapse(true);
+        selection.removeAllRanges(); selection.addRange(caret);
+        live.dirty = true; liveLater();
+        return;
+      }
+      const next = enterItem(md, line, head, tail);
+      if (next === null) return;
+      undoPush(before);
+      liveShow(box, next, line + 1, 0);
+      return;
+    }
+    undoPush(before);
+    range.deleteContents();
     const rest = document.createRange();
     rest.setStart(range.startContainer, range.startOffset);
-    if (holder === block && sub) rest.setEndBefore(sub); else rest.setEnd(holder, holder.childNodes.length);
+    rest.setEnd(block, block.childNodes.length);
     const tail = rest.extractContents();
-    let next, text;
-    if (isLi) {
-      const firstChild = sub?.querySelector(':scope > li');
-      const prefix = firstChild ? prefixOf(firstChild) : prefixOf(block).replace(/(\d+)([.)])/, (_, n, mark) => `${Number(n) + 1}${mark}`);
-      next = document.createElement('li'); next.dataset.newPrefix = prefix;
-      text = document.createElement('span'); text.className = 'md-li-text'; next.append(text);
-      if (firstChild) sub.prepend(next); else block.after(next);
-    } else {
-      next = text = document.createElement('p'); next.dataset.newPrefix = '';
-      block.after(next);
-    }
-    text.append(tail);
-    if (!liveText(text) && !text.querySelector('[data-raw]')) text.replaceChildren(document.createElement('br'));
-    if (!liveText(holder) && !holder.querySelector('[data-raw]:not([hidden])')) holder.append(document.createElement('br'));
+    const next = document.createElement('p'); next.dataset.newPrefix = '';
+    block.after(next);
+    next.append(tail);
+    if (!liveText(next) && !next.querySelector('[data-raw]')) next.replaceChildren(document.createElement('br'));
+    if (!liveText(block) && !block.querySelector('[data-raw]:not([hidden])')) block.append(document.createElement('br'));
     const caret = document.createRange();
-    caret.setStart(text, 0); caret.collapse(true);
+    caret.setStart(next, 0); caret.collapse(true);
     selection.removeAllRanges(); selection.addRange(caret);
     live.dirty = true; liveLater();
   };

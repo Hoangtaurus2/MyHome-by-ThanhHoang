@@ -107,3 +107,27 @@ import { formatLine, indentUnit, bulletMark } from '../src/modules/md-view.js';
 // Danh sách "thưa" (dòng trống giữa các gạch đầu) vẫn lồng đúng cấp.
 assert.match(markdownHtml('- Cha\n\n  - Con\n\n- Cha hai'), /<li data-line="0">[^]*<ul>\n<li data-line="2">[^]*<\/ul>\n<\/li>\n<li data-line="4">/);
 console.log('formatLine ok');
+
+// 0.6.88 Enter ở dòng gạch đầu / đánh số: dòng mới cùng cấp ngay dưới, các dòng con thuộc dòng mới, không sinh dòng rỗng thừa.
+{
+  const { enterItem, enterEmptyItem } = await import('../src/modules/md-view.js');
+  const md = ['- **Vận động trị liệu** là các bài tập thể chất nhằm mục đích:', '    - Ngăn ngừa các khiếm khuyết.', '    - Tối ưu hoá sức khoẻ.', '- Chương trình tập'].join('\n');
+  // Giữa dòng có con: phần sau dấu nháy thành dòng cùng cấp, con nằm dưới dòng mới.
+  assert.equal(enterItem(md, 0, '**Vận động trị liệu** là các bài tập thể chất', 'nhằm mục đích:'),
+    ['- **Vận động trị liệu** là các bài tập thể chất', '- nhằm mục đích:', '    - Ngăn ngừa các khiếm khuyết.', '    - Tối ưu hoá sức khoẻ.', '- Chương trình tập'].join('\n'));
+  // Cuối dòng có con: dòng mới rỗng cùng cấp, đúng một dòng.
+  const end = enterItem(md, 0, '**Vận động trị liệu** là các bài tập thể chất nhằm mục đích:', '').split('\n');
+  assert.equal(end.length, 5); assert.equal(end[1], '- '); assert.equal(end[2], '    - Ngăn ngừa các khiếm khuyết.');
+  // Dòng con (cấp 2): dòng mới cũng cấp 2.
+  assert.equal(enterItem(md, 1, 'Ngăn ngừa', 'các khiếm khuyết.').split('\n')[2], '    - các khiếm khuyết.');
+  // Danh sách số: dòng mới +1, các dòng số cùng cấp phía sau +1, dòng con giữ nguyên.
+  assert.equal(enterItem(['1. Một hai', '   - con', '2. Ba', '3. Bốn', 'Đoạn', '4. Khác'].join('\n'), 0, 'Một', 'hai'),
+    ['1. Một', '2. hai', '   - con', '3. Ba', '4. Bốn', 'Đoạn', '4. Khác'].join('\n'));
+  assert.equal(enterItem('Đoạn thường', 0, 'a', 'b'), null);
+  // Dòng rỗng: lùi ra một cấp; cấp ngoài cùng thành dòng thường.
+  assert.equal(enterEmptyItem('- a\n    - b\n        - ', 2), '- a\n    - b\n    - ');
+  assert.equal(enterEmptyItem('- a\n    - ', 1), '- a\n- ');
+  assert.equal(enterEmptyItem('- a\n- ', 1), '- a\n');
+  assert.equal(enterEmptyItem('1. a\n  2. ', 1, '  '), '1. a\n2. ');
+  console.log('enterItem ok');
+}
