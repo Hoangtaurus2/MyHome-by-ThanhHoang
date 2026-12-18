@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.86',
+    date: '2026-12-18',
+    title: 'Soạn bài: thanh định dạng dưới khung bài soạn',
+    status: 'local',
+    changes: {
+      added: [
+        'Soạn bài – bước Nội dung và Chuẩn hoá: thanh định dạng nằm dưới khung bài soạn, gồm In đậm, In nghiêng, Tiêu đề 1/2/3, Chấm tròn, Thụt vào, Lùi ra. Nút sáng theo chỗ đang đứng; phím tắt ⌘B, ⌘I, Tab, Shift+Tab. Đổi xong tự lưu Obsidian.',
+      ],
+    },
+  },
+  {
     version: '0.6.85',
     date: '2026-12-17',
     title: 'Soạn bài: sửa thẳng trên khung xem như Google Docs',

@@ -137,6 +137,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     for (const source of Object.keys(state.drafts)) await saveSource(source).catch(error => console.warn('Lưu chỉnh sửa', error));
     for (const source of stageDirty) pushDoc(source).catch(() => {});
     document.removeEventListener('selectionchange', onSelection);
+    document.removeEventListener('selectionchange', fmtState);
     document.removeEventListener('mousedown', onDown);
     document.removeEventListener('mouseup', onUp);
     root.remove();
@@ -179,9 +180,22 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const empty = { extract: 'Chưa có nội dung. Bấm "Nhập" để chọn file md trong Tải về hoặc "Dán" để dán chữ đã copy, rồi bấm "Soạn bài" để chạy tiếp các bước sau.', normalize: 'Chưa chuẩn hoá. Bấm "Soạn bài".' }[id];
     // Chuẩn hoá sửa thẳng trong app (0.6.62 cho Dàn ý, 0.6.77 chuyển sang Chuẩn hoá): bấm đôi vào chữ → khung chữ md mở đúng chỗ đó; ngừng gõ 1 giây là tự lưu Obsidian; Esc thì xong và cập nhật Docs.
     if (state.editing === id) return `<textarea class="lesson-md lesson-md-edit" data-lesson-edit="${id}" spellcheck="false" aria-label="Sửa ${escapeHtml(label(id))}">${escapeHtml(state.md[id])}</textarea>`;
-    if (id === 'normalize') return `${tagRow('practice')}${mdView(id, empty)}`;
-    return mdView(id, empty);
+    const bar = has(id) && ['extract', 'normalize'].includes(id) && !state.busy ? fmtBar() : '';
+    if (id === 'normalize') return `${tagRow('practice')}${mdView(id, empty)}${bar}`;
+    return `${mdView(id, empty)}${bar}`;
   };
+  // 0.6.86: thanh định dạng dưới khung bài soạn (Nội dung, Chuẩn hoá). Nút không lấy focus nên vùng chọn trong khung giữ nguyên.
+  const FMT = [
+    { key: 'bold', label: '<b>B</b>', tip: 'In đậm (⌘B)' },
+    { key: 'italic', label: '<i>I</i>', tip: 'In nghiêng (⌘I)' },
+    { key: 'h1', label: 'H1', tip: 'Tiêu đề 1' },
+    { key: 'h2', label: 'H2', tip: 'Tiêu đề 2' },
+    { key: 'h3', label: 'H3', tip: 'Tiêu đề 3' },
+    { key: 'bullet', label: '•', tip: 'Chấm tròn (gạch đầu dòng)' },
+    { key: 'outdent', label: '⇤', tip: 'Lùi ra (Shift+Tab)' },
+    { key: 'indent', label: '⇥', tip: 'Thụt vào (Tab)' },
+  ];
+  const fmtBar = () => `<div class="lesson-fmt" role="toolbar" aria-label="Định dạng" data-lesson-fmt>${FMT.map(item => `<button type="button" class="lesson-fmt-btn" data-fmt="${item.key}" title="${item.tip}" aria-label="${item.tip}" aria-pressed="false">${item.label}</button>`).join('')}</div>`;
   const mdView = (id, empty) => {
     if (!has(id)) return `<div class="lesson-md md-view" data-lesson-md><p class="lesson-empty">${escapeHtml(empty)}</p></div>`;
     const edit = ['extract', 'normalize'].includes(id) && !state.busy ? ` data-live="${id}" contenteditable="plaintext-only" spellcheck="false" title="Bấm vào chữ để sửa, tự lưu Obsidian"` : '';
@@ -797,6 +811,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (liveBox) {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); liveBox.blur(); return; }
       if (event.key === 'Enter' && !event.isComposing && !event.metaKey && !event.ctrlKey) { event.preventDefault(); liveEnter(liveBox); }
+      if (event.key === 'Tab' && !event.isComposing) { event.preventDefault(); fmtApply(event.shiftKey ? 'outdent' : 'indent'); }
+      const letter = (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase();
+      if (letter === 'b' || letter === 'i') { event.preventDefault(); fmtApply(letter === 'b' ? 'bold' : 'italic'); }
       return;
     }
     if (event.key === 'Escape' && state.editing) { event.preventDefault(); event.stopPropagation(); finishEdit(); return; }
@@ -848,8 +865,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     live = { id: box.dataset.live, rows: state.md[box.dataset.live].replace(/\r/g, '').split('\n'), base: new Map(liveBlocks(box).map(el => [liveKey(el), liveText(el)])), dirty: false, composing: false, timer: 0 };
   };
   // Dựng md từ khung: khối cũ đổi chữ thì thay phần chữ của dòng đó; khối mới (Enter) chèn dòng ngay sau khối đứng trước; dòng gạch/đoạn bị xoá hết thì bỏ dòng.
-  const liveMd = box => {
-    const rows = live.rows.map(row => [row]);
+  // Trả md + số dòng của từng khối trong md mới (để thanh định dạng đổi đúng dòng rồi đặt lại dấu nháy).
+  const liveBuild = box => {
+    const rows = live.rows.map(row => [{ text: row, el: null }]);
     const head = [], seen = new Set();
     let last = -1;
     for (const el of liveBlocks(box)) {
@@ -858,16 +876,19 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
         seen.add(key);
         const [line, col = -1] = key.slice(1).split(':').map(Number);
         last = line;
-        if (text !== live.base.get(key)) { const parts = splitLine(rows[line][0], liveKind(el), col); if (parts) rows[line][0] = parts.join(text); }
+        rows[line][0].el = el;
+        if (text !== live.base.get(key)) { const parts = splitLine(rows[line][0].text, liveKind(el), col); if (parts) rows[line][0].text = parts.join(text); }
         continue;
       }
       if (key.startsWith('c')) continue; // ô bảng do trình duyệt nhân bản: bỏ
       const prefix = el.dataset.newPrefix ?? (key ? splitLine(live.rows[Number(key.slice(1))], liveKind(el))?.join('') : '') ?? '';
-      (last < 0 ? head : rows[last]).push(prefix + text);
+      (last < 0 ? head : rows[last]).push({ text: prefix + text, el });
     }
-    for (const key of live.base.keys()) if (key.startsWith('l') && !seen.has(key)) rows[Number(key.slice(1))][0] = null;
-    return [...head, ...rows.flat()].filter(row => row !== null).join('\n');
+    for (const key of live.base.keys()) if (key.startsWith('l') && !seen.has(key)) rows[Number(key.slice(1))][0].text = null;
+    const lines = [...head, ...rows.flat()].filter(row => row.text !== null);
+    return { md: lines.map(row => row.text).join('\n'), lineOf: new Map(lines.filter(row => row.el).map((row, at) => [row.el, at])) };
   };
+  const liveMd = box => liveBuild(box).md;
   const liveSave = () => {
     const box = panel.querySelector('[data-live]');
     if (!live?.dirty || !box || box.dataset.live !== live.id) return Promise.resolve();
@@ -931,6 +952,119 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (!m) return null;
     return { content: m[2], join: text => m[1] + text };
   };
+  // Khối đang đứng (theo dấu nháy) và khối có chữ nằm trong vùng chọn; ô bảng không đổi kiểu dòng.
+  const fmtRange = () => {
+    const box = panel.querySelector('[data-live]'), selection = document.getSelection();
+    if (!box || !live || !selection?.rangeCount) return null;
+    const range = selection.getRangeAt(0);
+    return box.contains(range.commonAncestorContainer) ? { box, range, selection } : null;
+  };
+  const elOf = node => (node.nodeType === 1 ? node : node.parentElement);
+  const blockOf = node => elOf(node)?.closest('[data-cell], li, h1, h2, h3, h4, h5, h6, p');
+  const ownText = el => (el.tagName === 'LI' && el.querySelector(':scope > .md-li-text')) || el;
+  // Sáng nút theo chỗ đang đứng: đậm/nghiêng, tiêu đề cấp mấy, dòng chấm tròn.
+  const fmtState = () => {
+    const bar = panel.querySelector('[data-lesson-fmt]');
+    if (!bar) return;
+    const at = fmtRange();
+    const el = at && elOf(at.range.startContainer), block = at && blockOf(at.range.startContainer);
+    const on = { bold: !!el?.closest('strong, b'), italic: !!el?.closest('em, i'), h1: block?.tagName === 'H1', h2: block?.tagName === 'H2', h3: block?.tagName === 'H3', bullet: block?.tagName === 'LI' && block.parentElement?.tagName === 'UL' };
+    bar.querySelectorAll('[data-fmt]').forEach(button => button.setAttribute('aria-pressed', String(!!on[button.dataset.fmt])));
+  };
+  document.addEventListener('selectionchange', fmtState);
+  // Đậm / nghiêng: bọc vùng bôi đen (không bôi đen thì cả từ tại dấu nháy); đang đậm/nghiêng thì gỡ.
+  const fmtInline = (at, tag) => {
+    const { range, selection } = at;
+    const start = blockOf(range.startContainer);
+    if (!start || start !== blockOf(range.endContainer)) return false; // chỉ trong một khối
+    const wrap = elOf(range.startContainer).closest(tag === 'strong' ? 'strong, b' : 'em, i');
+    if (wrap && start.contains(wrap)) { wrap.replaceWith(...wrap.childNodes); return true; }
+    if (range.collapsed) {
+      const node = range.startContainer;
+      if (node.nodeType !== 3) return false;
+      const text = node.nodeValue, at0 = range.startOffset;
+      let from = at0, to = at0;
+      while (from > 0 && /[\p{L}\p{N}_]/u.test(text[from - 1])) from -= 1;
+      while (to < text.length && /[\p{L}\p{N}_]/u.test(text[to])) to += 1;
+      if (from === to) return false;
+      range.setStart(node, from); range.setEnd(node, to);
+    }
+    const el = document.createElement(tag);
+    el.append(range.extractContents());
+    range.insertNode(el);
+    const pick = document.createRange(); pick.selectNodeContents(el);
+    selection.removeAllRanges(); selection.addRange(pick);
+    return true;
+  };
+  // Đổi kiểu một dòng md: tiêu đề cấp n, chấm tròn, thụt vào / lùi ra.
+  const fmtLine = (line, kind, unit) => {
+    const [, indent, marker = '', rest] = line.match(/^(\s*)(#{1,6}\s+|(?:[-*+]|\d+[.)])\s+)?(.*)$/);
+    const heading = /^#/.test(marker) ? marker.trim().length : 0;
+    const listed = marker && !heading;
+    if (/^h\d$/.test(kind)) { const level = Number(kind[1]); return heading === level ? rest : `${'#'.repeat(level)} ${rest}`; }
+    if (kind === 'bullet') return /^[-*+]/.test(marker) ? rest : `${listed ? indent : ''}- ${rest}`;
+    if (kind === 'indent') return listed ? `${indent}${unit}${marker}${rest}` : heading ? line : `- ${rest}`;
+    if (kind === 'outdent') return listed ? (indent ? `${indent.slice(Math.min(unit.length, indent.length))}${marker}${rest}` : rest) : line;
+    return line;
+  };
+  // Vị trí dấu nháy tính bằng số ký tự chữ của khối (bỏ chip công thức/link và danh sách con), để đặt lại sau khi vẽ lại.
+  const textNodes = block => {
+    const own = ownText(block), out = [];
+    const walker = document.createTreeWalker(own, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) { const skip = node.parentElement.closest('[data-raw], ul, ol'); if (!skip || !own.contains(skip)) out.push(node); }
+    return out;
+  };
+  const caretOffset = (block, range) => {
+    let total = 0;
+    for (const node of textNodes(block)) {
+      if (node === range.startContainer) return total + range.startOffset;
+      if (range.comparePoint(node, node.nodeValue.length) >= 0) break;
+      total += node.nodeValue.length;
+    }
+    return total;
+  };
+  const placeCaret = (block, offset) => {
+    const caret = document.createRange();
+    caret.selectNodeContents(ownText(block)); caret.collapse(true);
+    let left = offset;
+    for (const node of textNodes(block)) {
+      caret.setStart(node, Math.min(left, node.nodeValue.length)); caret.collapse(true);
+      if (left <= node.nodeValue.length) break;
+      left -= node.nodeValue.length;
+    }
+    const selection = document.getSelection(); selection.removeAllRanges(); selection.addRange(caret);
+  };
+  const fmtApply = kind => {
+    const at = fmtRange();
+    if (!at) return;
+    if (kind === 'bold' || kind === 'italic') {
+      if (fmtInline(at, kind === 'bold' ? 'strong' : 'em')) { live.dirty = true; liveLater(); fmtState(); }
+      return;
+    }
+    const { box, range } = at;
+    const first = blockOf(range.startContainer);
+    const targets = liveBlocks(box).filter(el => !el.dataset.cell && (el === first || (!range.collapsed && range.intersectsNode(ownText(el)))));
+    if (!targets.length) return;
+    const offset = first && !first.dataset.cell ? caretOffset(first, range) : 0;
+    const { md, lineOf } = liveBuild(box);
+    const lines = md.split('\n');
+    const unit = /^ {2}(?:[-*+]|\d+[.)])\s/m.test(md) || !/^ {4}(?:[-*+]|\d+[.)])\s/m.test(md) ? '  ' : '    ';
+    for (const el of targets) { const at0 = lineOf.get(el); if (at0 !== undefined) lines[at0] = fmtLine(lines[at0], kind, unit); }
+    const id = live.id, next = lines.join('\n'), firstLine = lineOf.get(first ?? targets[0]);
+    clearTimeout(live.timer); live.dirty = false;
+    if (next !== state.md[id]) {
+      state.md[id] = next;
+      vaultWrite(state.vault, stageFile(folder, id), next).then(() => { stageDirty.add(id); }).catch(error => { warn(`Chưa lưu được Obsidian: ${error?.message || error}`); draw(); });
+    }
+    box.innerHTML = liveHtml(next);
+    liveRemember();
+    const block = firstLine === undefined ? null : box.querySelector(`li[data-line="${firstLine}"], h1[data-line="${firstLine}"], h2[data-line="${firstLine}"], h3[data-line="${firstLine}"], h4[data-line="${firstLine}"], h5[data-line="${firstLine}"], h6[data-line="${firstLine}"], p[data-line="${firstLine}"]`);
+    box.focus({ preventScroll: true });
+    if (block) placeCaret(block, offset);
+    fmtState();
+  };
+  panel.addEventListener('mousedown', event => { if (event.target.closest?.('[data-fmt]')) event.preventDefault(); }); // giữ vùng chọn trong khung
+  panel.addEventListener('click', event => { const button = event.target.closest?.('[data-fmt]'); if (button) fmtApply(button.dataset.fmt); });
   panel.addEventListener('compositionstart', event => { if (live && event.target.closest?.('[data-live]')) live.composing = true; });
   panel.addEventListener('compositionend', event => { if (live && event.target.closest?.('[data-live]')) { live.composing = false; live.dirty = true; liveLater(); } });
   // Bấm ra ngoài khung: lưu ngay, vẽ lại riêng khung cho gọn (khối mới có số dòng thật). Rời cửa sổ thì chỉ lưu, giữ dấu nháy.

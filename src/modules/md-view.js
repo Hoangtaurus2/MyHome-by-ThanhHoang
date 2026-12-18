@@ -67,7 +67,8 @@ export function mdFromEdit(node) {
   if (node.nodeName === 'UL' || node.nodeName === 'OL') return ''; // danh sách con là khối riêng
   let inner = '';
   for (const child of node.childNodes) inner += mdFromEdit(child);
-  const wrap = mark => (inner.trim() ? `${mark}${inner}${mark}` : inner);
+  // Khoảng trắng đầu/cuối để ngoài dấu ("** x**" không thành chữ đậm trong md).
+  const wrap = mark => { const [, lead, body, tail] = inner.match(/^(\s*)([\s\S]*?)(\s*)$/); return body ? `${lead}${mark}${body}${mark}${tail}` : inner; };
   switch (node.nodeName) {
     case 'STRONG': case 'B': return wrap('**');
     case 'EM': case 'I': return wrap('*');

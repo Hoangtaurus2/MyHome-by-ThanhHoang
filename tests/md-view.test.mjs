@@ -63,6 +63,8 @@ import { mdFromEdit } from '../src/modules/md-view.js';
   const text = value => ({ nodeType: 3, nodeValue: value });
   const node = fake('LI', [fake('STRONG', [text('Đơn vị:')]), text(' Khoa\u00a0KT '), fake('EM', [text('y')]), text(' '), fake('SPAN', [text('x')], '$x^2$')]);
   assert.equal(mdFromEdit(node), '**Đơn vị:** Khoa KT *y* $x^2$');
+  // 0.6.86: bôi đậm cả khoảng trắng hai đầu thì dấu ** vẫn sát chữ.
+  assert.equal(mdFromEdit(fake('P', [text('a'), fake('STRONG', [text(' đậm ')]), text('b')])), ' a **đậm** b');
   // Một dòng gạch đầu có danh sách con: chỉ đọc chữ của dòng đó.
   assert.equal(mdFromEdit(fake('LI', [fake('SPAN', [text('Cha')]), fake('UL', [fake('LI', [text('Con')])])])), 'Cha');
 }
