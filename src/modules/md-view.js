@@ -107,7 +107,7 @@ export function markdownHtml(markdown) {
       index += 1;
       while (index < lines.length && !/^\s*\$\$\s*$/.test(lines[index])) { body.push(lines[index]); index += 1; }
       closeTo(0);
-      out.push(`<div class="md-block" contenteditable="false" data-line="${index - body.length - 1}">${mathHtml('', body.join('\n'), true, false)}</div>`);
+      out.push(`<div class="md-block" contenteditable="false" data-line="${index - body.length - 1}" data-end="${index}">${mathHtml('', body.join('\n'), true, false)}</div>`);
       continue;
     }
     const heading = line.match(/^(#{1,6})\s+(.*)$/);
@@ -120,7 +120,7 @@ export function markdownHtml(markdown) {
       out.push(`<h${level} data-line="${index}">${kept}${show(heading[2].slice(number.length))}</h${level}>`);
       continue;
     }
-    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { closeTo(0); out.push('<hr contenteditable="false">'); continue; }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { closeTo(0); out.push(`<hr contenteditable="false" data-line="${index}" data-end="${index}">`); continue; }
     if (/^\s*\|/.test(line)) {
       closeTo(0);
       const rows = [], start = index;
@@ -128,7 +128,7 @@ export function markdownHtml(markdown) {
       index -= 1;
       const head = rows.length > 1 && isRule(rows[1]);
       const body = rows.map((row, at) => ({ row, line: start + at })).filter(({ row }) => !isRule(row));
-      out.push(`<div class="md-table" data-line="${start}"><table>${body.map(({ row, line: rowLine }, at) => `<tr>${cells(row).map((cell, col) => { const tag = head && at === 0 ? 'th' : 'td'; return `<${tag} data-cell="${rowLine}:${col}">${show(cell)}</${tag}>`; }).join('')}</tr>`).join('')}</table></div>`);
+      out.push(`<div class="md-table" data-line="${start}" data-end="${index}"><table>${body.map(({ row, line: rowLine }, at) => `<tr>${cells(row).map((cell, col) => { const tag = head && at === 0 ? 'th' : 'td'; return `<${tag} data-cell="${rowLine}:${col}">${show(cell)}</${tag}>`; }).join('')}</tr>`).join('')}</table></div>`);
       continue;
     }
     // Dòng thông tin đầu bài (không phải kiến thức): chữ nhỏ, xám, kể cả khi viết dạng gạch đầu dòng.
@@ -206,3 +206,17 @@ export const enterEmptyItem = (md, at, unit = indentUnit(md)) => {
   lines[at] = formatLine(lines[at], 'outdent', unit);
   return lines.join('\n');
 };
+// Khối bị xoá trên khung sửa (0.6.89): bảng, công thức $$, đường kẻ không phải dòng chữ nên phải tự bỏ dòng md của chúng, nếu không vẽ lại là hiện lại.
+//   spans: khối đã vẽ lúc bắt đầu sửa [{ start, end, table }]; present: Set dòng đầu của khối còn trên khung;
+//   cellRows: Map dòng hàng bảng → còn ô nào trên khung không. Hàng mất hết ô thì bỏ dòng; bảng mất hết hàng thì bỏ cả bảng (kể cả dòng kẻ |---|).
+export function goneSpanLines(spans, present, cellRows) {
+  const out = new Set();
+  for (const { start, end, table } of spans) {
+    const rows = [];
+    for (let line = start; line <= end; line += 1) if (cellRows.has(line)) rows.push(line);
+    const lost = table ? rows.filter(line => !cellRows.get(line)) : [];
+    if (!present.has(start) || (table && rows.length && lost.length === rows.length)) { for (let line = start; line <= end; line += 1) out.add(line); continue; }
+    lost.forEach(line => out.add(line));
+  }
+  return out;
+}

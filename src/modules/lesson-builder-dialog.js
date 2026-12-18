@@ -5,7 +5,7 @@
 // bấm là Claude soạn câu trắc nghiệm (không tạo thẻ lật), đủ phủ hết các ý, kèm hướng dẫn; đoạn đó mờ đi.
 // Phải chỉ có câu hỏi: trên cùng là nút "+ Thẻ lật", "+ Thẻ trắc nghiệm" để anh tự thêm thẻ trống và tự soạn; anh sửa rồi Lưu từng câu vào Phòng học.
 import { escapeHtml } from './access-policy.js';
-import { inlineHtml, rawText, markdownHtml, mdFromEdit, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem } from './md-view.js';
+import { inlineHtml, rawText, markdownHtml, mdFromEdit, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem, goneSpanLines } from './md-view.js';
 import { icon } from '../components/icons.js';
 import { askConfirm } from './ask-confirm.js';
 import { LEVELS, cardLabel, setLabelLevel, explainParts, composeExplain } from './anki-view.js';
@@ -878,12 +878,14 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const liveKey = el => (el.dataset.cell ? `c${el.dataset.cell}` : el.dataset.line !== undefined ? `l${el.dataset.line}` : '');
   const liveText = el => mdFromEdit(el).replace(/\s*\n\s*/g, ' ').trim();
   const liveKind = el => (el.dataset.cell ? 'cell' : /^H\d$/.test(el.tagName) ? 'heading' : el.tagName === 'LI' ? 'item' : el.matches('.md-meta') ? 'meta' : 'para');
+  // Khối không phải dòng chữ (bảng, công thức $$, đường kẻ): nhớ dòng đầu–cuối để biết khi bị xoá trên khung.
+  const liveSpans = box => [...box.querySelectorAll('.md-table[data-end], .md-block[data-end], hr[data-end]')].map(el => ({ start: Number(el.dataset.line), end: Number(el.dataset.end), table: el.matches('.md-table') }));
   const liveRemember = () => {
     clearTimeout(live?.timer);
     const box = panel.querySelector('[data-live]');
     if (!box) { live = null; return; }
     if (box.contentEditable !== 'plaintext-only') box.setAttribute('contenteditable', 'true'); // trình duyệt chưa nhận plaintext-only
-    live = { id: box.dataset.live, rows: state.md[box.dataset.live].replace(/\r/g, '').split('\n'), base: new Map(liveBlocks(box).map(el => [liveKey(el), liveText(el)])), dirty: false, composing: false, timer: 0 };
+    live = { id: box.dataset.live, rows: state.md[box.dataset.live].replace(/\r/g, '').split('\n'), base: new Map(liveBlocks(box).map(el => [liveKey(el), liveText(el)])), spans: liveSpans(box), dirty: false, composing: false, timer: 0 };
   };
   // Dựng md từ khung: khối cũ đổi chữ thì thay phần chữ của dòng đó; khối mới (Enter) chèn dòng ngay sau khối đứng trước; dòng gạch/đoạn bị xoá hết thì bỏ dòng.
   // Trả md + số dòng của từng khối trong md mới (để thanh định dạng đổi đúng dòng rồi đặt lại dấu nháy).
@@ -906,6 +908,11 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       (last < 0 ? head : rows[last]).push({ text: prefix + text, el });
     }
     for (const key of live.base.keys()) if (key.startsWith('l') && !seen.has(key)) rows[Number(key.slice(1))][0].text = null;
+    // Bảng / công thức $$ / đường kẻ bị xoá thì bỏ dòng md của chúng (0.6.89).
+    const cellRows = new Map();
+    for (const key of live.base.keys()) if (key.startsWith('c')) { const line = Number(key.slice(1).split(':')[0]); cellRows.set(line, cellRows.get(line) || seen.has(key)); }
+    const present = new Set(liveSpans(box).map(span => span.start));
+    for (const line of goneSpanLines(live.spans, present, cellRows)) rows[line][0].text = null;
     const lines = [...head, ...rows.flat()].filter(row => row.text !== null);
     return { md: lines.map(row => row.text).join('\n'), lineOf: new Map(lines.map((row, at) => [row.el, at]).filter(([el]) => el)) }; // số dòng tính trên cả file (kể cả dòng trống)
   };

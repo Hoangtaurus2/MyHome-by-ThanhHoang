@@ -131,3 +131,27 @@ console.log('formatLine ok');
   assert.equal(enterEmptyItem('1. a\n  2. ', 1, '  '), '1. a\n2. ');
   console.log('enterItem ok');
 }
+
+// 0.6.89 Xoá bảng / công thức $$ / đường kẻ trên khung sửa: bỏ dòng md của chúng (trước đây vẽ lại là hiện lại).
+{
+  const { goneSpanLines, markdownHtml: html } = await import('../src/modules/md-view.js');
+  const md = ['Đoạn trước', '| A | B |', '| --- | --- |', '| 1 | 2 |', '| 3 | 4 |', '$$', 'x^2', '$$', '---', 'Đoạn sau'];
+  const out = html(md.join('\n'));
+  assert.match(out, /class="md-table" data-line="1" data-end="4"/);
+  assert.match(out, /class="md-block"[^>]*data-line="5" data-end="7"/);
+  assert.match(out, /<hr[^>]*data-line="8" data-end="8"/);
+  const spans = [{ start: 1, end: 4, table: true }, { start: 5, end: 7, table: false }, { start: 8, end: 8, table: false }];
+  const all = new Map([[1, true], [3, true], [4, true]]);
+  const sorted = set => [...set].sort((a, b) => a - b);
+  // Không xoá gì: giữ nguyên.
+  assert.deepEqual(sorted(goneSpanLines(spans, new Set([1, 5, 8]), all)), []);
+  // Xoá cả bảng (khung bảng mất): bỏ 4 dòng kể cả dòng kẻ |---|.
+  assert.deepEqual(sorted(goneSpanLines(spans, new Set([5, 8]), new Map([[1, false], [3, false], [4, false]]))), [1, 2, 3, 4]);
+  // Khung bảng còn nhưng mất hết ô: cũng bỏ cả bảng.
+  assert.deepEqual(sorted(goneSpanLines(spans, new Set([1, 5, 8]), new Map([[1, false], [3, false], [4, false]]))), [1, 2, 3, 4]);
+  // Xoá vài hàng: chỉ bỏ hàng đó, giữ tiêu đề và dòng kẻ.
+  assert.deepEqual(sorted(goneSpanLines(spans, new Set([1, 5, 8]), new Map([[1, true], [3, false], [4, true]]))), [3]);
+  // Xoá công thức $$ (cả 3 dòng) và đường kẻ.
+  assert.deepEqual(sorted(goneSpanLines(spans, new Set([1]), all)), [5, 6, 7, 8]);
+  console.log('goneSpanLines ok');
+}
