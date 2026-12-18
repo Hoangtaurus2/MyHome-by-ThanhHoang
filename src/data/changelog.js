@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.90',
+    date: '2026-12-18',
+    title: 'Soạn bài: sửa Nội dung thì chuẩn hoá lại',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Soạn bài: file Chuẩn hoá chỉ còn "# " và dòng trống (sau khi xoá hết chữ) bị coi là đã chuẩn hoá nên bấm Soạn bài không chạy lại. Nay file rỗng như vậy tính là chưa có, Soạn bài chuẩn hoá luôn.',
+      ],
+      improved: [
+        'Soạn bài: sửa Nội dung sau lần Chuẩn hoá gần nhất thì bước Chuẩn hoá hiện "Cần chạy lại"; bấm Soạn bài sẽ hỏi rồi chuẩn hoá lại (ghi đè file Chuẩn hoá). Bài chuẩn hoá trước bản này chưa có dấu nên chỉ nhận ra từ lần chuẩn hoá sau.',
+      ],
+    },
+  },
+  {
     version: '0.6.89',
     date: '2026-12-18',
     title: 'Soạn bài: xoá bảng không còn hiện lại',

@@ -15,7 +15,7 @@ import { DECK_TAGS, deckTag } from './deck-flags.js';
 import { deckIdFor } from './anki-cards.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, fillDefinition, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, fillDefinition, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale } from './lesson-builder.js';
 import { driveFindDoc, driveSaveDoc, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultPrune, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Bộ câu hỏi Sonnet (khoá v2 để bỏ lựa chọn cũ).
@@ -29,6 +29,10 @@ const readDocs = folder => { try { return JSON.parse(localStorage.getItem(DOCS_K
 const TIMES_KEY = folder => `myhome-lesson-times:${folder}`;
 const readTimes = folder => { try { return JSON.parse(localStorage.getItem(TIMES_KEY(folder)) || '{}') || {}; } catch { return {}; } };
 const saveTimes = (folder, times) => { try { localStorage.setItem(TIMES_KEY(folder), JSON.stringify(times)); } catch { /* bỏ qua */ } };
+// Dấu Nội dung lúc Chuẩn hoá gần nhất (0.6.90), nhớ trên máy này: Nội dung sửa sau đó thì Soạn bài chuẩn hoá lại.
+const MARK_KEY = folder => `myhome-lesson-normalized-from:${folder}`;
+const readMark = folder => { try { return localStorage.getItem(MARK_KEY(folder)) || ''; } catch { return ''; } };
+const saveMark = (folder, mark) => { try { localStorage.setItem(MARK_KEY(folder), mark); } catch { /* bỏ qua */ } };
 const saveDocs = (folder, docs) => { try { localStorage.setItem(DOCS_KEY(folder), JSON.stringify(docs)); } catch { /* bỏ qua */ } };
 // Bộ câu hỏi đang soạn dở (các đoạn đã chọn, câu hỏi chưa lưu), nhớ trên máy này để đóng mở lại không mất.
 const QA_KEY = folder => `myhome-lesson-questions:${folder}`;
@@ -146,11 +150,13 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   };
 
   const label = id => STAGES[stageIndex(id)].label;
-  const has = id => state.md[id]?.trim();
+  const has = id => hasContent(state.md[id]); // file chỉ còn "# " + dòng trống tính là chưa có (0.6.90)
+  const stale = () => normalizeStale(state.md.extract, state.md.normalize, readMark(key));
   // Chữ nhỏ dưới mỗi bước: đang chạy thì đếm giờ; xong thì thời gian lần chạy gần nhất; Bộ câu hỏi thì số câu đã lưu.
   const nodeStatus = id => {
     if (state.running === id) return clock(Date.now() - (state.stepStartedAt || Date.now()));
     if (id === 'cards') return '';
+    if (id === 'normalize' && stale()) return 'Cần chạy lại';
     return has(id) && state.times[id] ? clock(state.times[id]) : '';
   };
   // Obsidian và Docs của bước đang xem (nút nhỏ đầu thanh công cụ).
@@ -458,19 +464,23 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const skill = await vaultRead(state.vault, NORMALIZE_SKILL);
     if (!skill?.trim()) throw new Error(`Không thấy skill chuẩn hoá trong kho Obsidian: ${NORMALIZE_SKILL}`);
     say(`Claude (${modelFor(readModel('normalize')).label}) đang chuẩn hoá bài, có thể mất vài phút…`);
+    const from = contentMark(state.md.extract);
     const text = stripFence(await lessonClaude(normalizePrompt(skill, state.md.extract), readModel('normalize')));
     await write('normalize', `${stampTime(text.trim())}\n`);
+    saveMark(key, from);
     await sync();
     try { await savePractice(); } catch (error) { warn(`Chưa nạp được bộ Ôn luyện: ${error?.message || error}`); }
     await pushDoc('normalize');
   };
   const RUNNERS = { extract: runExtract, normalize: runNormalize };
   // Soạn bài: đi lần lượt Nội dung → Chuẩn hoá, bỏ qua bước đã có file. Xong thì mở bước Bộ câu hỏi để anh tự chọn đoạn.
+  //   0.6.90: Nội dung sửa sau lần Chuẩn hoá gần nhất thì hỏi rồi chuẩn hoá lại (Chuẩn hoá rỗng thì chạy luôn).
   const runAll = async () => {
     await sync();
     let ran = 0;
     for (const stage of AUTO_STAGES) {
-      if (has(stage.id)) continue;
+      if (has(stage.id) && !(stage.id === 'normalize' && stale())) continue;
+      if (has(stage.id) && !(await askConfirm('Nội dung đã sửa sau lần Chuẩn hoá trước. Chuẩn hoá lại sẽ ghi đè file Chuẩn hoá (kể cả phần anh đã sửa). Chạy lại?', { ok: 'Chuẩn hoá lại' }))) continue;
       state.stage = stageIndex(stage.id); state.running = stage.id; state.stepStartedAt = Date.now(); draw();
       await RUNNERS[stage.id]({ auto: true });
       state.times[stage.id] = Date.now() - state.stepStartedAt;
@@ -924,6 +934,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const id = live.id, md = liveMd(box);
     if (md === state.md[id]) return Promise.resolve();
     state.md[id] = md;
+    const status = panel.querySelector('[data-node-status="normalize"]'); // sửa Nội dung: Chuẩn hoá hiện "Cần chạy lại" ngay (0.6.90)
+    if (status) status.textContent = nodeStatus('normalize');
     return vaultWrite(state.vault, stageFile(folder, id), md)
       .then(() => { stageDirty.add(id); }) // Google Docs cập nhật một lần khi đóng hộp
       .catch(error => { warn(`Chưa lưu được Obsidian: ${error?.message || error}`); draw(); });

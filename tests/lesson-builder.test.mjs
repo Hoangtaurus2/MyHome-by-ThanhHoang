@@ -151,3 +151,22 @@ assert.equal(tidyOutline('# Bài – Tổng quan\n### I. Mục\n- a\n        - b
   assert.equal(markSlides(`${page(0)}\n\n# A\n\n${page(4)}\n\n- b`), '[Slide 1]\n\n# A\n\n[Slide 5]\n\n- b');
   assert.equal(markSlides('- {1} không phải dấu trang'), '- {1} không phải dấu trang');
 }
+
+// 0.6.90 Chuẩn hoá chỉ còn "# " + dòng trống thì coi là chưa có; Nội dung sửa sau lần Chuẩn hoá thì cần chạy lại.
+{
+  const { hasContent, contentMark, normalizeStale } = await import('../src/modules/lesson-builder.js');
+  assert.equal(hasContent(`# ${'\n'.repeat(52)}`), false);
+  assert.equal(hasContent('  \n## \n\n'), false);
+  assert.equal(hasContent(''), false);
+  assert.equal(hasContent('# Bài 1\n'), true);
+  assert.equal(hasContent('\n- ý\n'), true);
+  const extract = '# Bài\n- Vận động trị liệu là…\n';
+  const mark = contentMark(extract);
+  assert.equal(contentMark('# Bài  \n\n- Vận động trị liệu là…'), mark); // khác khoảng trắng / dòng trống: vẫn như cũ
+  assert.notEqual(contentMark('# Bài\n- Vận động trị liệu là các bài tập'), mark);
+  assert.equal(normalizeStale(extract, '# Chuẩn hoá\n- ý', mark), false);
+  assert.equal(normalizeStale(`${extract}- thêm ý\n`, '# Chuẩn hoá\n- ý', mark), true);
+  assert.equal(normalizeStale(`${extract}- thêm ý\n`, '# \n\n', mark), false); // Chuẩn hoá rỗng: là "chưa có", không phải "cần chạy lại"
+  assert.equal(normalizeStale(`${extract}- thêm ý\n`, '# Chuẩn hoá\n- ý', ''), false); // bài cũ chưa có dấu
+  console.log('normalizeStale ok');
+}

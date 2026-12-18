@@ -1032,3 +1032,14 @@ export function parseFill(text, card) {
   const next = normalizeCard({ ...card, question: card.question, choices, correct, explanation: orderVerdicts(explanation, choices) });
   return { card: next, aid: { guide, hints: choices.map(hintFor) }, shuffle: !have.length };
 }
+// 0.6.90: file bước "có nội dung" khi còn chữ ngoài dòng trống và tiêu đề rỗng ("# " sót lại sau khi xoá hết vẫn tính là chưa có).
+export const hasContent = md => String(md || '').split('\n').some(line => line.trim() && !/^\s*#{1,6}\s*$/.test(line));
+// Dấu của Nội dung lúc Chuẩn hoá (so lại để biết Nội dung đã sửa sau lần Chuẩn hoá gần nhất). Bỏ khoảng trắng đầu/cuối dòng và dòng trống.
+export function contentMark(md) {
+  const text = String(md || '').replace(/\r/g, '').split('\n').map(line => line.trim()).filter(Boolean).join('\n');
+  let hash = 5381;
+  for (let i = 0; i < text.length; i += 1) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0;
+  return `${text.length}:${hash.toString(36)}`;
+}
+// Chuẩn hoá cần chạy lại: đã có Chuẩn hoá, có dấu Nội dung lúc chuẩn hoá (bài chuẩn hoá trước 0.6.90 không có dấu thì thôi) và Nội dung đã khác.
+export const normalizeStale = (extract, normalize, mark) => hasContent(normalize) && !!mark && contentMark(extract) !== mark;
