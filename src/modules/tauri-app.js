@@ -19,6 +19,7 @@ export const vaultCreate = (vault, file, content) => call('vault_create', { vaul
 export const vaultWrite = (vault, file, content) => call('vault_write', { vault, file, content });
 export const vaultRename = (vault, from, to) => call('vault_rename', { vault, from, to });
 export const vaultPrune = (vault, dir) => call('vault_prune', { vault, dir });
+export const vaultRemove = (vault, file) => call('vault_remove', { vault, file });
 export const vaultOpen = (vault, file, page = null) => call('vault_open', { vault, file, page });
 export const vaultSearch = (vault, query) => call('vault_search', { vault, query });
 export const lessonImportFile = () => call('lesson_import_file');
@@ -40,6 +41,7 @@ export const openLink = url => call('open_link', { url });
 // Link Drive của Slide: mở file đã đồng bộ trên máy (Preview…), không có trên máy thì mở link web.
 export const openDriveFile = url => call('open_drive_file', { url });
 export const driveFindDoc = key => call('drive_find_doc', { key });
+export const driveTrashDoc = key => call('drive_trash_doc', { key });
 export const driveSaveDoc = (parent, name, key, markdown) => call('drive_save_doc', { parent, name, key, markdown });
 // Trong app, link mở tab mới (target="_blank") không tự mở: chuyển sang trình duyệt mặc định.
 // Nghe ở pha nổi bọt để các bộ chặn trước (giới hạn mở thử link) chạy trước và có thể huỷ.

@@ -15,8 +15,8 @@ import { DECK_TAGS, deckTag } from './deck-flags.js';
 import { deckIdFor } from './anki-cards.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, fillDefinition, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale } from './lesson-builder.js';
-import { driveFindDoc, driveSaveDoc, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultPrune, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, shownLine, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, fillDefinition, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale, lessonCleanup } from './lesson-builder.js';
+import { driveFindDoc, driveSaveDoc, driveTrashDoc, vaultRemove, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultPrune, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Bộ câu hỏi Sonnet (khoá v2 để bỏ lựa chọn cũ).
 const MODEL_KEY = stageId => `myhome-lesson-model-v2-${stageId}`;
@@ -57,6 +57,22 @@ async function readyVault() {
   const vault = await vaultPath();
   if (!(await vaultCheck(vault))) throw new Error('Không thấy kho Obsidian. Vào menu tài khoản → Kho Obsidian để chọn lại đường dẫn.');
   return vault;
+}
+
+// Nút "Xoá toàn bộ nội dung bài học" ở Thư viện (0.6.90): xoá mọi file Soạn bài của bài trong kho Obsidian (kho trên Drive → vào Thùng rác Drive),
+//   cho Google Docs của bài vào Thùng rác Drive, quên dữ liệu Soạn bài nhớ trên máy. Mở lại Soạn bài là bài trắng. Trả số file / Docs đã xoá.
+export async function clearLessonBuild({ session, lessonIndex = 0, lessonName = '' }) {
+  const { key, files, folders, docKeys } = lessonCleanup(session, lessonIndex, lessonName);
+  const vault = await vaultPath();
+  let removed = 0, docs = 0;
+  if (await vaultCheck(vault)) {
+    for (const file of files) if (await vaultRemove(vault, file)) removed += 1;
+    for (const dir of folders) await vaultPrune(vault, dir).catch(() => 0);
+  }
+  let docsFailed = false;
+  for (const docKey of docKeys) docs += await driveTrashDoc(docKey).catch(() => { docsFailed = true; return 0; });
+  for (const name of [DOCS_KEY(key), TIMES_KEY(key), QA_KEY(key), MARK_KEY(key)]) { try { localStorage.removeItem(name); } catch { /* bỏ qua */ } }
+  return { removed, docs, docsFailed };
 }
 
 export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, driveUrl = '', docsKey = '', docsUrl = '', heading, deck, editor, icons = {}, redo = false }) {

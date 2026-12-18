@@ -134,6 +134,17 @@ pub fn vault_prune(vault: String, dir: String) -> Result<u32, String> {
   Ok(removed)
 }
 
+// Xoá một ghi chú .md trong kho (nút "Xoá toàn bộ nội dung bài học", 0.6.90). Kho nằm trên Google Drive nên file xoá vào Thùng rác Drive.
+// Chỉ xoá file .md nằm trong kho, không xoá thư mục; trả về true nếu có xoá.
+#[tauri::command(async)]
+pub fn vault_remove(vault: String, file: String) -> Result<bool, String> {
+  let target = note_path(&vault, &file)?;
+  if !target.is_file() {
+    return Ok(false);
+  }
+  fs::remove_file(&target).map(|_| true).map_err(|error| error.to_string())
+}
+
 // Đổi tên ghi chú trong kho (Soạn bài đổi tên file các bước). Chỉ đổi khi file cũ có và tên mới chưa có; trả về true nếu có đổi.
 #[tauri::command(async)]
 pub fn vault_rename(vault: String, from: String, to: String) -> Result<bool, String> {
@@ -174,6 +185,23 @@ mod tests {
     let _ = fs::remove_dir_all(&path);
     fs::create_dir_all(path.join(".obsidian")).unwrap();
     path
+  }
+
+  #[test]
+  fn remove_deletes_only_notes_inside_vault() {
+    let root = temp_vault("remove");
+    let vault = root.to_string_lossy().to_string();
+    fs::create_dir_all(root.join(".soan-bai/Bài")).unwrap();
+    fs::write(root.join(".soan-bai/Bài/1. Nội dung.md"), "x").unwrap();
+    fs::write(root.join("giu.txt"), "x").unwrap();
+    assert!(vault_remove(vault.clone(), ".soan-bai/Bài/1. Nội dung.md".into()).unwrap());
+    assert!(!root.join(".soan-bai/Bài/1. Nội dung.md").exists());
+    assert!(!vault_remove(vault.clone(), ".soan-bai/Bài/1. Nội dung.md".into()).unwrap()); // không còn thì thôi
+    assert!(vault_remove(vault.clone(), "giu.txt".into()).is_err()); // chỉ file .md
+    assert!(vault_remove(vault.clone(), "../ngoai.md".into()).is_err()); // không ra ngoài kho
+    assert!(vault_remove(vault.clone(), ".soan-bai/Bài".into()).is_err()); // không xoá thư mục
+    assert!(root.join("giu.txt").exists());
+    let _ = fs::remove_dir_all(&root);
   }
 
   #[test]

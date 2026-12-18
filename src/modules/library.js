@@ -533,7 +533,7 @@ function sessionRows(sessions, { editable = false, planKeyValue = '', placeholde
     }).join('');
     // Admin bấm đôi vào tên bài (đang sửa): nút xoá trắng cả buổi (tên bài, link, bộ thẻ). Bấm 2 lần mới xoá.
     const clear = editingThis && controls?.mode === 'admin' && !item.doc && (title || allLines.length > 1)
-      ? `<button type="button" class="session-clear-btn${clearArmed(item.key) ? ' is-armed' : ''}" data-clear-session="${escapeAttribute(item.key)}" data-plan="${escapeAttribute(controls.plan)}" data-label="${escapeAttribute(clearSessionLabel(allLines.length))}">${clearArmed(item.key) ? 'Bấm lần nữa để xác nhận xoá' : clearSessionLabel(allLines.length)}</button>` : '';
+      ? `<button type="button" class="session-clear-btn${clearArmed(item.key) ? ' is-armed' : ''}" data-clear-session="${escapeAttribute(item.key)}" data-plan="${escapeAttribute(controls.plan)}" data-label="${escapeAttribute(clearSessionLabel(allLines.length))}">${clearArmed(item.key) ? (isTauriApp() ? 'Bấm lần nữa: xoá hết, cả file Soạn bài + Google Docs' : 'Bấm lần nữa để xác nhận xoá') : clearSessionLabel(allLines.length)}</button>` : '';
     const drop = controls?.mode === 'admin' ? ` data-drop-plan="${escapeAttribute(controls.plan)}" data-drop-session="${escapeAttribute(item.key)}"` : '';
     if (item.doc) return `<li class="lecturer-session is-doc-section"${drop}><div class="lecturer-session-meta"><span class="lecturer-session-number">Buổi ${item.number}.</span>${controls?.removable === item.key ? `<button type="button" class="session-plan-btn is-small" data-plan-action="remove-section" data-plan="${escapeAttribute(controls.plan)}" title="Bỏ buổi trống này">Bỏ buổi</button>` : ''}</div><div class="lecturer-session-lessons">${lessons}</div></li>`;
     // 4 dòng: "Buổi 1.  4 Tiết" / "Thứ 4.  23.12.2026" / "13:50 - 17:30" / tag.
@@ -1295,7 +1295,23 @@ export function mountLibrary(root, account) {
     button.textContent = 'Đang xoá…';
     const count = lessonLines(item.title || '').length + (sessionView.extraLessons[key] || 0);
     const indexes = [...Array(count).keys()];
+    let cleared = null;
     try {
+      // 0.6.90 (anh chốt "xoá là xoá hết"): trong app thì xoá luôn file Soạn bài trong Obsidian + Google Docs của từng bài (vào Thùng rác Drive).
+      //   Làm trước khi xoá tên bài (đường dẫn file theo tên bài).
+      if (isTauriApp()) {
+        const { clearLessonBuild } = await import('./lesson-builder-dialog.js');
+        const semester = libraryData.find(entry => courseById(entry, course.id));
+        const session = { semester, course, lecturerName: lecturer.name, label: sessionLabel(item), date: item.date };
+        const lines = lessonLines(item.title || '');
+        cleared = { removed: 0, docs: 0, docsFailed: false };
+        for (const index of indexes) {
+          const title = lines[index] || (index === 0 ? item.title || '' : '');
+          const heading = lessonHeading({ courseName: course.name, lecturerName: lecturer.name, number: Number(item.number) || 0, tag: item.tag, tagNumber: Number(item.tagNumber) || 0, start: item.start, end: item.end, periods: Number(item.periods) || 0, title });
+          const done = await clearLessonBuild({ session, lessonIndex: index, lessonName: heading.lesson });
+          cleared.removed += done.removed; cleared.docs += done.docs; cleared.docsFailed ||= done.docsFailed;
+        }
+      }
       const linkKeys = indexes.flatMap(index => SESSION_RESOURCES.map(resource => sessionResourceKey(course.id, lecturer.id, item, resource, index)));
       if (linkKeys.some(link => driveLinks()[link]) && !(await saveShared(() => updateDriveLinks(links => { linkKeys.forEach(link => delete links[link]); return links; })))) throw new Error('links');
       for (const index of indexes) {
@@ -1311,6 +1327,10 @@ export function mountLibrary(root, account) {
       delete sessionView.extraLessons[key];
       draw();
       reopenLecturerList(course);
+      if (cleared) {
+        const anchor = driveEditorRoot?.querySelector(`[data-session-title="${CSS.escape(key)}"], [data-title-edit$="::${CSS.escape(key)}"]`);
+        if (anchor) sessionToast(anchor, `Đã xoá ${cleared.removed} file Soạn bài, ${cleared.docs} Google Docs (vào Thùng rác Drive).${cleared.docsFailed ? ' Chưa xoá được Google Docs: anh đăng nhập Google trong app rồi xoá lại.' : ''}`);
+      }
     } catch {
       button.disabled = false;
       button.classList.remove('is-armed');
@@ -1577,7 +1597,7 @@ export function mountLibrary(root, account) {
       if (!clearArmed(key)) {
         Object.assign(clearArm, { key, until: Date.now() + 4000 });
         button.classList.add('is-armed');
-        button.textContent = 'Bấm lần nữa để xác nhận xoá';
+        button.textContent = isTauriApp() ? 'Bấm lần nữa: xoá hết, cả file Soạn bài + Google Docs' : 'Bấm lần nữa để xác nhận xoá';
         setTimeout(() => {
           if (clearArmed(key)) return;
           driveEditorRoot?.querySelectorAll(`[data-clear-session="${CSS.escape(key)}"]:not(:disabled)`).forEach(element => { element.classList.remove('is-armed'); element.textContent = element.dataset.label; });

@@ -157,6 +157,27 @@ pub async fn drive_find_doc(app: AppHandle, key: String) -> Result<Option<String
   Ok(find(&http, &token, &query).await?.and_then(|file| file["webViewLink"].as_str().map(str::to_string)))
 }
 
+// Cho Google Docs của bài (nhận diện bằng key riêng) vào Thùng rác Drive — không xoá vĩnh viễn, 30 ngày còn khôi phục được (0.6.90).
+// Trả số file đã cho vào Thùng rác.
+#[tauri::command]
+pub async fn drive_trash_doc(app: AppHandle, key: String) -> Result<u32, String> {
+  if !valid_key(&key) {
+    return Err("Mã bài không hợp lệ.".into());
+  }
+  let token = access_token(&app).await?;
+  let http = reqwest::Client::new();
+  let query = format!("appProperties has {{ key='myhomeLesson' and value='{key}' }} and trashed = false");
+  let mut trashed = 0;
+  while trashed < 20 {
+    let Some(found) = find(&http, &token, &query).await? else { break };
+    let id = found["id"].as_str().ok_or("Drive trả file không có mã.")?;
+    checked(http.patch(format!("{FILES_URL}/{id}")).bearer_auth(&token).query(&[("supportsAllDrives", "true")])
+      .json(&json!({ "trashed": true })).send().await.map_err(|error| error.to_string())?).await?;
+    trashed += 1;
+  }
+  Ok(trashed)
+}
+
 // Tạo hoặc cập nhật Google Docs (nhận diện bằng key riêng của bài, không phụ thuộc tên). Trả link mở Docs.
 #[tauri::command]
 pub async fn drive_save_doc(app: AppHandle, parent: String, name: String, key: String, markdown: String) -> Result<String, String> {

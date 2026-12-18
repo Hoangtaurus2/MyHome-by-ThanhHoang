@@ -5,7 +5,7 @@ export const CHANGELOG = [
   {
     version: '0.6.90',
     date: '2026-12-18',
-    title: 'Soạn bài: sửa Nội dung thì chuẩn hoá lại',
+    title: 'Soạn bài: sửa Nội dung thì chuẩn hoá lại; Xoá toàn bộ bài học xoá cả file Soạn bài',
     status: 'local',
     changes: {
       fixed: [
@@ -13,6 +13,7 @@ export const CHANGELOG = [
       ],
       improved: [
         'Soạn bài: sửa Nội dung sau lần Chuẩn hoá gần nhất thì bước Chuẩn hoá hiện "Cần chạy lại"; bấm Soạn bài sẽ hỏi rồi chuẩn hoá lại (ghi đè file Chuẩn hoá). Bài chuẩn hoá trước bản này chưa có dấu nên chỉ nhận ra từ lần chuẩn hoá sau.',
+        'Thư viện – nút "Xoá toàn bộ nội dung bài học" (trong app): xoá hết, kể cả mọi file Soạn bài của bài trong Obsidian (Nội dung, Chuẩn hoá, Bộ câu hỏi…) và Google Docs của bài — vào Thùng rác Drive, 30 ngày còn lấy lại được. Mở lại Soạn bài là bài trắng.',
       ],
     },
   },

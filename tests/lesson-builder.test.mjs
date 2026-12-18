@@ -170,3 +170,28 @@ assert.equal(tidyOutline('# Bài – Tổng quan\n### I. Mục\n- a\n        - b
   assert.equal(normalizeStale(`${extract}- thêm ý\n`, '# Chuẩn hoá\n- ý', ''), false); // bài cũ chưa có dấu
   console.log('normalizeStale ok');
 }
+
+// 0.6.90 Xoá toàn bộ nội dung bài học: chỉ file Soạn bài của đúng bài đó.
+{
+  const { lessonCleanup, lessonHeading } = await import('../src/modules/lesson-builder.js');
+  const session = { semester: { name: 'Học kì V' }, course: { id: 'c', name: 'Vận động trị liệu' }, lecturerName: 'ThS. Giảng Viên Thảo', label: 'B1', date: '2026-02-12' };
+  const lesson = lessonHeading({ courseName: 'Vận động trị liệu', lecturerName: 'ThS. Giảng Viên Thảo', number: 1, tag: 'LT', tagNumber: 1, periods: 4, title: 'Vận động trị liệu' }).lesson;
+  const { files, folders, docKeys, key } = lessonCleanup(session, 0, lesson);
+  const lecturerDir = folders[0].replace(/^\.soan-bai\//, '').replace(/\/[^/]+$/, '');
+  const name = folders[0].split('/').pop(); // tên bài đã bỏ ký tự cấm (":" …)
+  assert.ok(folders[0].startsWith('.soan-bai/') && name.includes('Vận động trị liệu'), folders[0]);
+  assert.ok(files.includes(`${folders[0]}/1. Nội dung.md`));
+  assert.ok(files.includes(`${folders[0]}/4. Bộ câu hỏi.md`));
+  assert.ok(files.includes(`${lecturerDir}/${name}.md`)); // file Chuẩn hoá thấy trong Obsidian
+  assert.ok(files.includes(`${lecturerDir}/${name} (Tổng quan cũ).md`));
+  // Mọi file đều .md, nằm trong thư mục riêng của bài hoặc mang đúng tên bài — không đụng bài khác cùng giảng viên.
+  for (const file of files) {
+    assert.ok(file.endsWith('.md'), file);
+    assert.ok(folders.some(dir => file.startsWith(`${dir}/`)) || file.startsWith(`${lecturerDir}/${name}`), file);
+    assert.ok(file.includes(name), file);
+  }
+  for (const dir of folders) assert.ok(dir.endsWith(name), dir);
+  assert.ok(docKeys.length >= 2 && docKeys.every(Boolean));
+  assert.ok(key.endsWith(name));
+  console.log('lessonCleanup ok');
+}

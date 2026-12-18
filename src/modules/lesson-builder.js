@@ -1043,3 +1043,14 @@ export function contentMark(md) {
 }
 // Chuẩn hoá cần chạy lại: đã có Chuẩn hoá, có dấu Nội dung lúc chuẩn hoá (bài chuẩn hoá trước 0.6.90 không có dấu thì thôi) và Nội dung đã khác.
 export const normalizeStale = (extract, normalize, mark) => hasContent(normalize) && !!mark && contentMark(extract) !== mark;
+// Nút "Xoá toàn bộ nội dung bài học" (0.6.90, anh chốt "xoá là xoá hết"): mọi file Soạn bài của MỘT bài trong kho Obsidian
+//   (thư mục ẩn .soan-bai/<bài>/, file Chuẩn hoá thấy được, Tổng quan cũ, cả chỗ cũ trước 0.6.62), thư mục để dọn nếu trống,
+//   mã Google Docs của bài và mã nhớ trên máy. Chỉ là file mang tên các bước trong thư mục riêng của bài — không bao giờ cả thư mục GV/học phần.
+export function lessonCleanup(session, lessonIndex = 0, lessonName = '') {
+  const key = oldLessonFolder(session, lessonIndex, lessonName);
+  const folders = [...new Set([lessonFolder(session, lessonIndex, lessonName), midLessonFolder(session, lessonName), key].filter(Boolean))];
+  const folder = folders[0];
+  const files = [...new Set([...folders.flatMap(dir => lessonFiles().map(name => `${dir}/${name}`)), stageFile(folder, 'normalize'), oldOverviewFile(folder)])];
+  const docKeys = [...new Set([lessonDocKeyOf(key), ...STAGES.map(stage => stageDocKey(key, stage.id))])];
+  return { key, files, folders, docKeys };
+}
