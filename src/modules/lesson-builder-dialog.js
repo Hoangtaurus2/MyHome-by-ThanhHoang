@@ -108,6 +108,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   document.addEventListener('mousedown', onDown);
   document.addEventListener('mouseup', onUp);
   let editTimer = 0;
+  let keeping = false; // đang vẽ lại mà giữ khung bài soạn cũ: bỏ qua focusout
   let live = null; // khung Nội dung / Chuẩn hoá đang sửa liền mạch (0.6.85): bản gốc lúc vẽ + hẹn lưu
   const saveEdit = async () => {
     clearTimeout(editTimer); editTimer = 0;
@@ -176,11 +177,14 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     await saveDeckTag(deckId, key, editor.uid);
     state.savedTags[which] = key;
   };
+  // Sửa được Nội dung / Chuẩn hoá cả khi Claude đang chạy bước khác (0.6.86); chỉ khoá đúng bước Claude đang ghi,
+  //   hoặc mọi bước khi đang làm việc chung (mở, đọc lại, Nhập/Dán, cất bản cũ).
+  const canEdit = id => ['extract', 'normalize'].includes(id) && has(id) && !(state.busy && (!state.running || state.running === id));
   const mdStage = id => {
     const empty = { extract: 'Chưa có nội dung. Bấm "Nhập" để chọn file md trong Tải về hoặc "Dán" để dán chữ đã copy, rồi bấm "Soạn bài" để chạy tiếp các bước sau.', normalize: 'Chưa chuẩn hoá. Bấm "Soạn bài".' }[id];
     // Chuẩn hoá sửa thẳng trong app (0.6.62 cho Dàn ý, 0.6.77 chuyển sang Chuẩn hoá): bấm đôi vào chữ → khung chữ md mở đúng chỗ đó; ngừng gõ 1 giây là tự lưu Obsidian; Esc thì xong và cập nhật Docs.
     if (state.editing === id) return `<textarea class="lesson-md lesson-md-edit" data-lesson-edit="${id}" spellcheck="false" aria-label="Sửa ${escapeHtml(label(id))}">${escapeHtml(state.md[id])}</textarea>`;
-    const bar = has(id) && ['extract', 'normalize'].includes(id) && !state.busy ? fmtBar() : '';
+    const bar = canEdit(id) ? fmtBar() : '';
     if (id === 'normalize') return `${tagRow('practice')}${mdView(id, empty)}${bar}`;
     return `${mdView(id, empty)}${bar}`;
   };
@@ -198,7 +202,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const fmtBar = () => `<div class="lesson-fmt" role="toolbar" aria-label="Định dạng" data-lesson-fmt>${FMT.map(item => `<button type="button" class="lesson-fmt-btn" data-fmt="${item.key}" title="${item.tip}" aria-label="${item.tip}" aria-pressed="false">${item.label}</button>`).join('')}</div>`;
   const mdView = (id, empty) => {
     if (!has(id)) return `<div class="lesson-md md-view" data-lesson-md><p class="lesson-empty">${escapeHtml(empty)}</p></div>`;
-    const edit = ['extract', 'normalize'].includes(id) && !state.busy ? ` data-live="${id}" contenteditable="plaintext-only" spellcheck="false" title="Bấm vào chữ để sửa, tự lưu Obsidian"` : '';
+    const edit = canEdit(id) ? ` data-live="${id}" contenteditable="plaintext-only" spellcheck="false" title="Bấm vào chữ để sửa, tự lưu Obsidian"` : '';
     return `<div class="lesson-md md-view" data-lesson-md${edit}>${edit ? liveHtml(state.md[id]) : markdownHtml(state.md[id])}</div>`;
   };
   // Nút Mode: chọn model Claude cho bước đang xem (Chuẩn hoá, Bộ câu hỏi).
@@ -289,6 +293,12 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const draw = () => {
     liveSave();
     const id = STAGES[state.stage].id;
+    // Đang gõ trong khung bài soạn mà hộp vẽ lại (Claude đang chạy bước khác báo tiến độ): giữ nguyên khung cũ, dấu nháy, vùng chọn.
+    const liveOld = panel.querySelector('[data-live]');
+    const selection = document.getSelection();
+    const keep = liveOld && document.activeElement === liveOld && liveOld.dataset.live === id && canEdit(id)
+      ? { box: liveOld, top: liveOld.scrollTop, range: selection.rangeCount && liveOld.contains(selection.anchorNode) ? [selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset] : null } : null;
+    keeping = !!keep;
     const scroll = { work: panel.querySelector('.lesson-qa-work')?.scrollTop || 0, source: panel.querySelector('.lesson-qa-text')?.scrollTop || 0, md: panel.querySelector('[data-lesson-md]')?.scrollTop || 0, body: panel.querySelector('.lesson-body')?.scrollTop || 0 };
     // Đang gõ trong một thẻ mà chương sau tạo xong (vẽ lại): giữ con trỏ ở đúng ô, đúng vị trí.
     const typing = document.activeElement?.closest?.('.lesson-qa-card') && document.activeElement.matches('textarea[data-qa-field]') ? document.activeElement : null;
@@ -305,8 +315,16 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     // Vẽ lại không làm nhảy vị trí đang cuộn của hai bên.
     const work = panel.querySelector('.lesson-qa-work'); if (work) work.scrollTop = scroll.work;
     const source = panel.querySelector('.lesson-qa-text'); if (source) source.scrollTop = scroll.source;
+    const fresh = keep && panel.querySelector('[data-live]');
+    if (fresh) {
+      fresh.replaceWith(keep.box);
+      keep.box.focus({ preventScroll: true });
+      if (keep.range) document.getSelection().setBaseAndExtent(...keep.range);
+    }
+    keeping = false;
     const mdBox = panel.querySelector('[data-lesson-md]'); if (mdBox) mdBox.scrollTop = scroll.md;
-    liveRemember();
+    if (!fresh) liveRemember(); // khung cũ giữ nguyên bản gốc lúc vẽ (live) để dựng md tiếp cho đúng
+    fmtState();
     const bodyBox = panel.querySelector('.lesson-body'); if (bodyBox) bodyBox.scrollTop = scroll.body;
     const newEdit = panel.querySelector('[data-lesson-edit]');
     if (newEdit && editCaret) { newEdit.scrollTop = editCaret.top; if (editCaret.focused) { newEdit.focus({ preventScroll: true }); newEdit.setSelectionRange(editCaret.start, editCaret.end); } }
@@ -1070,7 +1088,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   // Bấm ra ngoài khung: lưu ngay, vẽ lại riêng khung cho gọn (khối mới có số dòng thật). Rời cửa sổ thì chỉ lưu, giữ dấu nháy.
   panel.addEventListener('focusout', event => {
     const box = event.target.closest?.('[data-live]');
-    if (!box || box.contains(event.relatedTarget)) return;
+    if (keeping || !box || box.contains(event.relatedTarget)) return;
     liveSave();
     if (!document.hasFocus()) return;
     box.innerHTML = liveHtml(state.md[box.dataset.live]);

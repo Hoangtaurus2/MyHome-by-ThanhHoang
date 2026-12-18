@@ -11,6 +11,9 @@ export const CHANGELOG = [
       added: [
         'Soạn bài – bước Nội dung và Chuẩn hoá: thanh định dạng nằm dưới khung bài soạn, gồm In đậm, In nghiêng, Tiêu đề 1/2/3, Chấm tròn, Thụt vào, Lùi ra. Nút sáng theo chỗ đang đứng; phím tắt ⌘B, ⌘I, Tab, Shift+Tab. Đổi xong tự lưu Obsidian.',
       ],
+      improved: [
+        'Soạn bài – khi Claude đang chạy một bước (vd Chuẩn hoá), anh vẫn sửa được Nội dung; chỉ khoá đúng bước Claude đang ghi. Đang gõ mà hộp báo tiến độ thì dấu nháy vẫn giữ nguyên chỗ.',
+      ],
     },
   },
   {
