@@ -9,6 +9,7 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       added: [
+        'Soạn bài – thanh định dạng: H1 = chương (I, II, III), H2 = mục (A, B, C), H3 = phần (1, 2, 3); tên bài đã có sẵn nên không cần nút.',
         'Soạn bài – khung Nội dung và Chuẩn hoá: ⌘Z hoàn tác, ⇧⌘Z (hoặc ⌘Y) làm lại; mỗi bước là một lần bấm nút, Tab, Enter hoặc một đợt gõ chữ (tối đa 100 bước). Hoàn tác xong tự lưu Obsidian.',
       ],
       fixed: [

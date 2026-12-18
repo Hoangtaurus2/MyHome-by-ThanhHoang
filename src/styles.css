@@ -1529,8 +1529,10 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .md-view h1, .md-view h2, .md-view h3, .md-view h4, .md-view h5, .md-view h6 { font-family: var(--sans); line-height: 1.35; }
 .md-view h1 { font-size: 20px; font-weight: 750; margin: 4px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .md-view h2 { font-size: 17px; font-weight: 700; color: var(--terracotta); margin: 22px 0 6px; }
-.md-view h3 { font-size: 15px; font-weight: 600; color: var(--ink); margin: 12px 0 4px; }
-.md-view h4, .md-view h5, .md-view h6 { font-size: 14px; font-weight: 600; color: #4a4b45; margin: 10px 0 2px; }
+/* Thanh định dạng (0.6.87): ## chương = H1, ### mục = H2, #### phần = H3 — phần vẫn to hơn thân bài để nhận ra là tiêu đề. */
+.md-view h3 { font-size: 16px; font-weight: 700; color: var(--ink); margin: 14px 0 4px; }
+.md-view h4 { font-size: 15px; font-weight: 600; color: #6a5a4e; margin: 10px 0 2px; }
+.md-view h5, .md-view h6 { font-size: 14px; font-weight: 600; color: #4a4b45; margin: 10px 0 2px; }
 .md-view .md-meta { font-size: 12px; color: var(--muted); margin: 0; }
 .md-view p { margin: 2px 0; }
 .md-view ul, .md-view ol { margin: 2px 0; padding-left: 22px; }

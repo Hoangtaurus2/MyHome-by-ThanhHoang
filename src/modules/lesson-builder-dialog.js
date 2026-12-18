@@ -192,9 +192,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const FMT = [
     { key: 'bold', label: '<b>B</b>', tip: 'In đậm (⌘B)' },
     { key: 'italic', label: '<i>I</i>', tip: 'In nghiêng (⌘I)' },
-    { key: 'h1', label: 'H1', tip: 'Tiêu đề 1' },
-    { key: 'h2', label: 'H2', tip: 'Tiêu đề 2' },
-    { key: 'h3', label: 'H3', tip: 'Tiêu đề 3' },
+    // Tên bài (#) đã có sẵn nên không có nút; H1 = chương I, II (##), H2 = mục A, B (###), H3 = phần 1, 2 (####) — anh chốt 2026-12-18.
+    { key: 'h2', label: 'H1', tip: 'H1 · Chương (I, II, III)' },
+    { key: 'h3', label: 'H2', tip: 'H2 · Mục (A, B, C)' },
+    { key: 'h4', label: 'H3', tip: 'H3 · Phần (1, 2, 3)' },
     { key: 'bullet', label: '•', tip: 'Chấm tròn (gạch đầu dòng)' },
     { key: 'outdent', label: '⇤', tip: 'Lùi ra (Shift+Tab)' },
     { key: 'indent', label: '⇥', tip: 'Thụt vào (Tab)' },
@@ -989,7 +990,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (!bar) return;
     const at = fmtRange();
     const el = at && elOf(at.range.startContainer), block = at && blockOf(at.range.startContainer);
-    const on = { bold: !!el?.closest('strong, b'), italic: !!el?.closest('em, i'), h1: block?.tagName === 'H1', h2: block?.tagName === 'H2', h3: block?.tagName === 'H3', bullet: block?.tagName === 'LI' && block.parentElement?.tagName === 'UL' };
+    const on = { bold: !!el?.closest('strong, b'), italic: !!el?.closest('em, i'), h2: block?.tagName === 'H2', h3: block?.tagName === 'H3', h4: block?.tagName === 'H4', bullet: block?.tagName === 'LI' && block.parentElement?.tagName === 'UL' };
     bar.querySelectorAll('[data-fmt]').forEach(button => button.setAttribute('aria-pressed', String(!!on[button.dataset.fmt])));
   };
   document.addEventListener('selectionchange', fmtState);

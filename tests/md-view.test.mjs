@@ -98,6 +98,8 @@ import { formatLine, indentUnit, bulletMark } from '../src/modules/md-view.js';
   assert.equal(f('Đoạn', 'outdent'), 'Đoạn');
   assert.equal(f('\t- Con', 'outdent'), '- Con');
   assert.equal(f('* ', 'h1'), '# ');
+  assert.equal(f('Phần một', 'h4'), '#### Phần một'); // nút H3 = phần 1, 2, 3
+  assert.equal(f('#### Phần', 'h4'), 'Phần');
   assert.equal(indentUnit('- a\n    - b'), '    ');
   assert.equal(indentUnit('- a\n  - b\n    - c'), '  ');
   assert.equal(bulletMark('* a\n* b\n- c'), '*');
