@@ -221,7 +221,6 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     { key: 'bullet', label: '•', tip: 'Chấm tròn (gạch đầu dòng)' },
     { key: 'outdent', label: '⇤', tip: 'Lùi ra (Shift+Tab)' },
     { key: 'indent', label: '⇥', tip: 'Thụt vào (Tab)' },
-    { key: 'unred', label: '<span class="lesson-fmt-unred">Bỏ đỏ</span>', tip: 'Bỏ chữ đỏ (ghi chú của Claude) ở dòng hoặc vùng đang chọn, khi anh đã kiểm xong' },
   ];
   const fmtBar = () => `<div class="lesson-fmt" role="toolbar" aria-label="Định dạng" data-lesson-fmt>${FMT.map(item => `<button type="button" class="lesson-fmt-btn" data-fmt="${item.key}" title="${item.tip}" aria-label="${item.tip}" aria-pressed="false">${item.label}</button>`).join('')}</div>`;
   const mdView = (id, empty) => {
@@ -1146,15 +1145,6 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const fmtApply = kind => {
     const at = fmtRange();
     if (!at) return;
-    if (kind === 'unred') { // 0.6.91: gỡ chữ đỏ ở dòng đang đứng (hoặc mọi chữ đỏ trong vùng bôi đen), chữ giữ nguyên
-      const before = snapshot(at.box);
-      const block = blockOf(at.range.startContainer);
-      const reds = [...at.box.querySelectorAll('.md-red')].filter(el => (at.range.collapsed ? block && ownText(block).contains(el) : at.range.intersectsNode(el)));
-      if (!reds.length) return;
-      reds.forEach(el => el.replaceWith(...el.childNodes));
-      undoPush(before); live.dirty = true; liveLater();
-      return;
-    }
     if (kind === 'bold' || kind === 'italic') {
       const before = snapshot(at.box);
       if (fmtInline(at, kind === 'bold' ? 'strong' : 'em')) { undoPush(before); live.dirty = true; liveLater(); fmtState(); }

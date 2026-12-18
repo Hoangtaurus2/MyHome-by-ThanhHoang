@@ -585,12 +585,15 @@ export function lineKey(text) {
   return `k${hash.toString(16).padStart(8, '0')}`;
 }
 // Các dòng hiển thị của nguồn: bỏ dòng trống, ghi chú ẩn, mục Cần lưu tâm (không có kiến thức để hỏi).
+// 0.6.91: dòng ghi chú của Claude khi Chuẩn hoá = cả dòng chữ đỏ "- <font color=…>(Cần kiểm tra: …)</font>". Anh kiểm, sửa xong tự xoá.
+export const NOTE_LINE = /^\s*(?:[-+*]\s+|\d+[.)]\s+)?<font\b[^>]*>[\s\S]*<\/font>\s*$/i;
 export function sourceLines(markdown) {
   const out = [];
   let skip = false;
   // Ghi chú ẩn bỏ đi nhưng giữ số dòng, để mỗi dòng hiển thị biết vị trí (row) của nó trong file md (sửa thẳng rồi ghi lại đúng chỗ).
   const rows = String(markdown || '').replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, match => match.replace(/[^\n]/g, '')).split('\n');
   for (const [row, raw] of rows.entries()) {
+    if (NOTE_LINE.test(raw)) continue; // dòng ghi chú đỏ của Claude (0.6.91): để anh kiểm, không đưa vào tạo câu hỏi
     const text = lineText(raw);
     if (!text.trim() || /^- Thời gian soạn:/.test(text.trim())) continue;
     const heading = text.match(/^(#{1,6})\s+(.*)$/);

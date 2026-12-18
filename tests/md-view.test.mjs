@@ -164,9 +164,11 @@ console.log('formatLine ok');
   assert.match(html(line), /<span class="md-red">\(bổ sung: cần kiểm lại số liệu <span class="md-math/);
   assert.doesNotMatch(html(line), /&lt;font/);
   assert.match(inl('a <font color="#c0392b">b</font>', { live: [] }), /a <span class="md-red">b<\/span>/);
-  // Bộ câu hỏi: bỏ thẻ màu, giữ chữ.
+  // Bộ câu hỏi: chữ đỏ giữa dòng thì bỏ thẻ màu, giữ chữ; cả dòng ghi chú đỏ thì bỏ hẳn dòng.
   assert.ok(sourceLines(line).some(item => /Cơ tim \(bổ sung: cần kiểm lại số liệu \$x\^2\$\) co bóp/.test(item.text)));
   assert.ok(!sourceLines(line).some(item => /font/.test(item.text)));
+  const noted = sourceLines(`## I. A\n- Ý chính\n- ${redWrap('(Cần kiểm tra: số liệu 70%)')}\n    - ${redWrap('Ghi chú: thuật ngữ')}\n- Ý sau`).map(item => item.text);
+  assert.deepEqual(noted, ['## I. A', '- Ý chính', '- Ý sau']);
   // Docs: chữ đỏ.
   assert.match(docHtml(`# Bài\n${line}`), /<span style="color:#c0392b">\(bổ sung/);
   assert.equal(RED, '#c0392b');
