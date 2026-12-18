@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.87',
     date: '2026-12-18',
     title: 'Soạn bài: ⌘Z hoàn tác, sửa thanh định dạng đổi nhầm dòng',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Soạn bài – thanh định dạng: H1 = chương (I, II, III), H2 = mục (A, B, C), H3 = phần (1, 2, 3); tên bài đã có sẵn nên không cần nút.',
