@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.90',
     date: '2026-12-18',
     title: 'Soạn bài: sửa Nội dung thì chuẩn hoá lại; Xoá toàn bộ bài học xoá cả file Soạn bài',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Soạn bài: file Chuẩn hoá chỉ còn "# " và dòng trống (sau khi xoá hết chữ) bị coi là đã chuẩn hoá nên bấm Soạn bài không chạy lại. Nay file rỗng như vậy tính là chưa có, Soạn bài chuẩn hoá luôn.',
