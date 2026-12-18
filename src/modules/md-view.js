@@ -96,7 +96,12 @@ export function markdownHtml(markdown) {
   const closeTo = indent => { while (stack.length && stack[stack.length - 1].indent >= indent) out.push(`</li></${stack.pop().kind}>`); };
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
-    if (!line.trim()) { closeTo(0); continue; }
+    if (!line.trim()) { // dòng trống giữa hai dòng gạch đầu (danh sách "thưa") không cắt danh sách, để thụt lề vẫn lồng đúng cấp
+      let next = index + 1;
+      while (next < lines.length && !lines[next].trim()) next += 1;
+      if (!(stack.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[next] || ''))) closeTo(0);
+      continue;
+    }
     if (/^\s*\$\$\s*$/.test(line)) { // khối $$ nhiều dòng
       const body = [];
       index += 1;
@@ -151,3 +156,26 @@ export function markdownHtml(markdown) {
   closeTo(0);
   return out.join('\n');
 }
+
+// Thanh định dạng Soạn bài (0.6.86): đổi kiểu một dòng md. kind: h1…h3 (bấm lại cùng cấp thì về chữ thường), bullet (bật/tắt chấm tròn),
+//   indent / outdent (thụt vào / lùi ra một cấp; đoạn thường thụt vào thành gạch đầu, gạch đầu ngoài cùng lùi ra thành chữ thường).
+//   unit: khoảng thụt lề của file (indentUnit), mark: dấu gạch đầu của file (bulletMark). Dòng đánh số đổi kiểu thì giữ số trong chữ.
+const LINE = /^(\s*)(#{1,6}\s+|(?:[-*+]|\d+[.)])\s+)?(.*)$/;
+export function formatLine(line, kind, unit = '  ', mark = '-') {
+  const [, indent, marker = '', rest] = String(line).match(LINE);
+  const heading = /^#/.test(marker) ? marker.trim().length : 0;
+  const bullet = /^[-*+]/.test(marker), numbered = /^\d/.test(marker);
+  const text = numbered ? `${marker}${rest}` : rest; // "1. Định nghĩa" thành tiêu đề vẫn giữ "1."
+  if (/^h[1-6]$/.test(kind)) { const level = Number(kind[1]); return heading === level ? rest : `${'#'.repeat(level)} ${text}`; }
+  if (kind === 'bullet') return bullet ? rest : `${bullet || numbered ? indent : ''}${mark} ${heading ? rest : text.replace(/^\d+[.)]\s+/, '')}`;
+  if (kind === 'indent') return bullet || numbered ? `${indent}${unit}${marker}${rest}` : heading ? line : `${mark} ${rest}`;
+  if (kind === 'outdent') {
+    if (!(bullet || numbered)) return line;
+    return indent ? `${indent.replace(/\t/g, unit).slice(unit.length)}${marker}${rest}` : rest;
+  }
+  return line;
+}
+// Khoảng thụt lề một cấp của file: 4 dấu cách nếu file chỉ thụt 4, còn lại 2.
+export const indentUnit = md => (!/^ {2}(?:[-*+]|\d+[.)])\s/m.test(md) && /^ {4}(?:[-*+]|\d+[.)])\s/m.test(md) ? '    ' : '  ');
+// Dấu gạch đầu file hay dùng ("*" hoặc "-").
+export const bulletMark = md => ((md.match(/^\s*\*\s/gm) || []).length > (md.match(/^\s*-\s/gm) || []).length ? '*' : '-');

@@ -71,3 +71,37 @@ import { mdFromEdit } from '../src/modules/md-view.js';
 // Khung xem sửa được: công thức riêng dòng vẫn là chip giữ chữ gốc, chữ nghiêng vẽ như khi xem.
 assert.match(markdownHtml('Có $$E=mc^2$$ và *nghiêng*'), /<span class="md-math is-display" contenteditable="false" data-raw="\$\$E=mc\^2\$\$">[\s\S]*<em>nghiêng<\/em>/);
 console.log('md live ok');
+
+// 0.6.86/0.6.87: thanh định dạng đổi kiểu dòng md.
+import { formatLine, indentUnit, bulletMark } from '../src/modules/md-view.js';
+{
+  const f = formatLine;
+  assert.equal(f('Đoạn thường', 'h1'), '# Đoạn thường');
+  assert.equal(f('# Tiêu đề', 'h1'), 'Tiêu đề'); // bấm lại cùng cấp → chữ thường
+  assert.equal(f('# Tiêu đề', 'h2'), '## Tiêu đề');
+  assert.equal(f('### 1.1. Nguyên lý', 'h2'), '## 1.1. Nguyên lý');
+  assert.equal(f('1. Định nghĩa', 'h1'), '# 1. Định nghĩa'); // dòng số giữ số
+  assert.equal(f('  - Con', 'h3'), '### Con');
+  assert.equal(f('- Giảng viên: A', 'h2'), '## Giảng viên: A');
+  assert.equal(f('Đoạn', 'bullet'), '- Đoạn');
+  assert.equal(f('Đoạn', 'bullet', '  ', '*'), '* Đoạn');
+  assert.equal(f('  - Con', 'bullet'), 'Con');
+  assert.equal(f('  2. Số', 'bullet'), '  - Số');
+  assert.equal(f('## Tiêu đề', 'bullet'), '- Tiêu đề');
+  assert.equal(f('- Cha', 'indent'), '  - Cha');
+  assert.equal(f('- Cha', 'indent', '    '), '    - Cha');
+  assert.equal(f('1. Số', 'indent'), '  1. Số');
+  assert.equal(f('Đoạn', 'indent'), '- Đoạn');
+  assert.equal(f('## T', 'indent'), '## T');
+  assert.equal(f('    - Con', 'outdent'), '  - Con');
+  assert.equal(f('- Cha', 'outdent'), 'Cha');
+  assert.equal(f('Đoạn', 'outdent'), 'Đoạn');
+  assert.equal(f('\t- Con', 'outdent'), '- Con');
+  assert.equal(f('* ', 'h1'), '# ');
+  assert.equal(indentUnit('- a\n    - b'), '    ');
+  assert.equal(indentUnit('- a\n  - b\n    - c'), '  ');
+  assert.equal(bulletMark('* a\n* b\n- c'), '*');
+}
+// Danh sách "thưa" (dòng trống giữa các gạch đầu) vẫn lồng đúng cấp.
+assert.match(markdownHtml('- Cha\n\n  - Con\n\n- Cha hai'), /<li data-line="0">[^]*<ul>\n<li data-line="2">[^]*<\/ul>\n<\/li>\n<li data-line="4">/);
+console.log('formatLine ok');

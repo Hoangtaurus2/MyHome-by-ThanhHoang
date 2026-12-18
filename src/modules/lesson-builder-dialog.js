@@ -5,7 +5,7 @@
 // bấm là Claude soạn câu trắc nghiệm (không tạo thẻ lật), đủ phủ hết các ý, kèm hướng dẫn; đoạn đó mờ đi.
 // Phải chỉ có câu hỏi: trên cùng là nút "+ Thẻ lật", "+ Thẻ trắc nghiệm" để anh tự thêm thẻ trống và tự soạn; anh sửa rồi Lưu từng câu vào Phòng học.
 import { escapeHtml } from './access-policy.js';
-import { inlineHtml, rawText, markdownHtml, mdFromEdit } from './md-view.js';
+import { inlineHtml, rawText, markdownHtml, mdFromEdit, formatLine, indentUnit, bulletMark } from './md-view.js';
 import { icon } from '../components/icons.js';
 import { askConfirm } from './ask-confirm.js';
 import { LEVELS, cardLabel, setLabelLevel, explainParts, composeExplain } from './anki-view.js';
@@ -829,6 +829,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (liveBox) {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); liveBox.blur(); return; }
       if (event.key === 'Enter' && !event.isComposing && !event.metaKey && !event.ctrlKey) { event.preventDefault(); liveEnter(liveBox); }
+      const undoKey = (event.metaKey || event.ctrlKey) && !event.altKey && !event.isComposing && event.key.toLowerCase();
+      if (undoKey === 'z' || undoKey === 'y') { event.preventDefault(); undoStep(undoKey === 'y' || event.shiftKey); return; }
       if (event.key === 'Tab' && !event.isComposing) { event.preventDefault(); fmtApply(event.shiftKey ? 'outdent' : 'indent'); }
       const letter = (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase();
       if (letter === 'b' || letter === 'i') { event.preventDefault(); fmtApply(letter === 'b' ? 'bold' : 'italic'); }
@@ -904,7 +906,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     }
     for (const key of live.base.keys()) if (key.startsWith('l') && !seen.has(key)) rows[Number(key.slice(1))][0].text = null;
     const lines = [...head, ...rows.flat()].filter(row => row.text !== null);
-    return { md: lines.map(row => row.text).join('\n'), lineOf: new Map(lines.filter(row => row.el).map((row, at) => [row.el, at])) };
+    return { md: lines.map(row => row.text).join('\n'), lineOf: new Map(lines.map((row, at) => [row.el, at]).filter(([el]) => el)) }; // số dòng tính trên cả file (kể cả dòng trống)
   };
   const liveMd = box => liveBuild(box).md;
   const liveSave = () => {
@@ -923,6 +925,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const liveEnter = box => {
     const selection = document.getSelection();
     if (!selection?.rangeCount) return;
+    undoPush(snapshot(box));
     const range = selection.getRangeAt(0);
     range.deleteContents();
     const start = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
@@ -992,12 +995,12 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   document.addEventListener('selectionchange', fmtState);
   // Đậm / nghiêng: bọc vùng bôi đen (không bôi đen thì cả từ tại dấu nháy); đang đậm/nghiêng thì gỡ.
   const fmtInline = (at, tag) => {
-    const { range, selection } = at;
-    const start = blockOf(range.startContainer);
-    if (!start || start !== blockOf(range.endContainer)) return false; // chỉ trong một khối
-    const wrap = elOf(range.startContainer).closest(tag === 'strong' ? 'strong, b' : 'em, i');
-    if (wrap && start.contains(wrap)) { wrap.replaceWith(...wrap.childNodes); return true; }
-    if (range.collapsed) {
+    const { box, range, selection } = at;
+    const match = tag === 'strong' ? 'strong, b' : 'em, i';
+    const unwrap = el => el.replaceWith(...el.childNodes);
+    const wrap = elOf(range.startContainer).closest(match);
+    if (wrap && box.contains(wrap) && (range.collapsed || wrap.contains(range.endContainer))) { unwrap(wrap); return true; } // đang đậm/nghiêng: gỡ
+    if (range.collapsed) { // không bôi đen: lấy cả từ tại dấu nháy
       const node = range.startContainer;
       if (node.nodeType !== 3) return false;
       const text = node.nodeValue, at0 = range.startOffset;
@@ -1007,23 +1010,27 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       if (from === to) return false;
       range.setStart(node, from); range.setEnd(node, to);
     }
-    const el = document.createElement(tag);
-    el.append(range.extractContents());
-    range.insertNode(el);
-    const pick = document.createRange(); pick.selectNodeContents(el);
+    // Bôi đen qua nhiều dòng: bọc riêng phần chữ của từng dòng (md không cho ** vắt qua dòng).
+    const parts = liveBlocks(box).filter(el => range.intersectsNode(ownText(el))).map(el => {
+      const part = document.createRange(), own = ownText(el);
+      part.selectNodeContents(own);
+      if (own.contains(range.startContainer)) part.setStart(range.startContainer, range.startOffset);
+      if (own.contains(range.endContainer)) part.setEnd(range.endContainer, range.endOffset);
+      return part;
+    }).filter(part => part.toString().trim());
+    if (!parts.length) return false;
+    const made = parts.map(part => {
+      const el = document.createElement(tag);
+      const body = part.extractContents();
+      body.querySelectorAll?.(match).forEach(unwrap); // không lồng ** trong **
+      el.append(body);
+      part.insertNode(el);
+      return el;
+    });
+    const pick = document.createRange();
+    pick.setStart(made[0], 0); pick.setEnd(made.at(-1), made.at(-1).childNodes.length);
     selection.removeAllRanges(); selection.addRange(pick);
     return true;
-  };
-  // Đổi kiểu một dòng md: tiêu đề cấp n, chấm tròn, thụt vào / lùi ra.
-  const fmtLine = (line, kind, unit) => {
-    const [, indent, marker = '', rest] = line.match(/^(\s*)(#{1,6}\s+|(?:[-*+]|\d+[.)])\s+)?(.*)$/);
-    const heading = /^#/.test(marker) ? marker.trim().length : 0;
-    const listed = marker && !heading;
-    if (/^h\d$/.test(kind)) { const level = Number(kind[1]); return heading === level ? rest : `${'#'.repeat(level)} ${rest}`; }
-    if (kind === 'bullet') return /^[-*+]/.test(marker) ? rest : `${listed ? indent : ''}- ${rest}`;
-    if (kind === 'indent') return listed ? `${indent}${unit}${marker}${rest}` : heading ? line : `- ${rest}`;
-    if (kind === 'outdent') return listed ? (indent ? `${indent.slice(Math.min(unit.length, indent.length))}${marker}${rest}` : rest) : line;
-    return line;
   };
   // Vị trí dấu nháy tính bằng số ký tự chữ của khối (bỏ chip công thức/link và danh sách con), để đặt lại sau khi vẽ lại.
   const textNodes = block => {
@@ -1032,8 +1039,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     for (let node = walker.nextNode(); node; node = walker.nextNode()) { const skip = node.parentElement.closest('[data-raw], ul, ol'); if (!skip || !own.contains(skip)) out.push(node); }
     return out;
   };
+  // Số mục ẩn ("1.1. ") của tiêu đề cấp ≥3 cũng tính vào vị trí, để đổi cấp (số hiện ra / ẩn đi) dấu nháy vẫn đứng đúng chữ.
+  const hiddenLen = block => ownText(block).querySelector?.(':scope > [hidden][data-raw]')?.dataset.raw.length || 0;
   const caretOffset = (block, range) => {
-    let total = 0;
+    let total = hiddenLen(block);
     for (const node of textNodes(block)) {
       if (node === range.startContainer) return total + range.startOffset;
       if (range.comparePoint(node, node.nodeValue.length) >= 0) break;
@@ -1044,7 +1053,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const placeCaret = (block, offset) => {
     const caret = document.createRange();
     caret.selectNodeContents(ownText(block)); caret.collapse(true);
-    let left = offset;
+    let left = Math.max(0, offset - hiddenLen(block));
     for (const node of textNodes(block)) {
       caret.setStart(node, Math.min(left, node.nodeValue.length)); caret.collapse(true);
       if (left <= node.nodeValue.length) break;
@@ -1056,7 +1065,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const at = fmtRange();
     if (!at) return;
     if (kind === 'bold' || kind === 'italic') {
-      if (fmtInline(at, kind === 'bold' ? 'strong' : 'em')) { live.dirty = true; liveLater(); fmtState(); }
+      const before = snapshot(at.box);
+      if (fmtInline(at, kind === 'bold' ? 'strong' : 'em')) { undoPush(before); live.dirty = true; liveLater(); fmtState(); }
       return;
     }
     const { box, range } = at;
@@ -1066,21 +1076,72 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const offset = first && !first.dataset.cell ? caretOffset(first, range) : 0;
     const { md, lineOf } = liveBuild(box);
     const lines = md.split('\n');
-    const unit = /^ {2}(?:[-*+]|\d+[.)])\s/m.test(md) || !/^ {4}(?:[-*+]|\d+[.)])\s/m.test(md) ? '  ' : '    ';
-    for (const el of targets) { const at0 = lineOf.get(el); if (at0 !== undefined) lines[at0] = fmtLine(lines[at0], kind, unit); }
-    const id = live.id, next = lines.join('\n'), firstLine = lineOf.get(first ?? targets[0]);
+    const unit = indentUnit(md), mark = bulletMark(md);
+    for (const el of targets) { const at0 = lineOf.get(el); if (at0 !== undefined) lines[at0] = formatLine(lines[at0], kind, unit, mark); }
+    const next = lines.join('\n');
+    if (next === md) return;
+    undoPush({ md, line: lineOf.get(first ?? targets[0]), offset });
+    liveShow(box, next, lineOf.get(first ?? targets[0]), offset);
+  };
+  // Ghi md mới cho khung (lưu Obsidian), vẽ lại khung, đặt dấu nháy ở dòng line, ký tự offset.
+  const liveShow = (box, md, line, offset) => {
+    const id = live.id;
     clearTimeout(live.timer); live.dirty = false;
-    if (next !== state.md[id]) {
-      state.md[id] = next;
-      vaultWrite(state.vault, stageFile(folder, id), next).then(() => { stageDirty.add(id); }).catch(error => { warn(`Chưa lưu được Obsidian: ${error?.message || error}`); draw(); });
+    if (md !== state.md[id]) {
+      state.md[id] = md;
+      vaultWrite(state.vault, stageFile(folder, id), md).then(() => { stageDirty.add(id); }).catch(error => { warn(`Chưa lưu được Obsidian: ${error?.message || error}`); draw(); });
     }
-    box.innerHTML = liveHtml(next);
+    box.innerHTML = liveHtml(md);
     liveRemember();
-    const block = firstLine === undefined ? null : box.querySelector(`li[data-line="${firstLine}"], h1[data-line="${firstLine}"], h2[data-line="${firstLine}"], h3[data-line="${firstLine}"], h4[data-line="${firstLine}"], h5[data-line="${firstLine}"], h6[data-line="${firstLine}"], p[data-line="${firstLine}"]`);
     box.focus({ preventScroll: true });
+    const block = blockAtLine(box, line);
     if (block) placeCaret(block, offset);
     fmtState();
   };
+  const blockAtLine = (box, line) => (line === undefined ? null : box.querySelector(['li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'].map(tag => `${tag}[data-line="${line}"]`).join(', ')));
+  // ⌘Z / ⇧⌘Z (0.6.87): hoàn tác riêng của khung (trình duyệt không hoàn tác được vì khung bị vẽ lại). Mỗi bước = bản md + chỗ dấu nháy.
+  //   Chụp trước mỗi lần bấm nút, Tab, Enter; gõ chữ gom thành từng đợt (ngừng 1 giây hoặc sang dòng khác là đợt mới). Tối đa 100 bước mỗi bước soạn.
+  const history = {};
+  let burst = null;
+  const stacks = () => (history[live.id] ||= { undo: [], redo: [] });
+  const snapshot = box => {
+    const { md, lineOf } = liveBuild(box);
+    const selection = document.getSelection();
+    const range = selection.rangeCount && box.contains(selection.anchorNode) ? selection.getRangeAt(0) : null;
+    const block = range && blockOf(range.startContainer);
+    return { md, line: block ? lineOf.get(block) : undefined, offset: block && !block.dataset.cell ? caretOffset(block, range) : 0 };
+  };
+  const undoPush = snap => {
+    const stack = stacks();
+    if (stack.undo.at(-1)?.md === snap.md) return;
+    stack.undo.push(snap); if (stack.undo.length > 100) stack.undo.shift();
+    stack.redo.length = 0; burst = null;
+  };
+  const undoStep = redo => {
+    const box = panel.querySelector('[data-live]');
+    if (!box || !live) return;
+    const stack = stacks(), from = redo ? stack.redo : stack.undo, to = redo ? stack.undo : stack.redo;
+    const current = snapshot(box);
+    while (from.length && from.at(-1).md === current.md) from.pop(); // bước không đổi gì thì bỏ qua
+    const target = from.pop();
+    if (!target) return;
+    to.push(current); burst = null;
+    liveShow(box, target.md, target.line, target.offset);
+  };
+  // Trước khi gõ / xoá: đầu mỗi đợt gõ thì chụp lại bản trước.
+  panel.addEventListener('beforeinput', event => {
+    const box = event.target.closest?.('[data-live]');
+    if (!box || !live) return;
+    if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo') { event.preventDefault(); undoStep(event.inputType === 'historyRedo'); return; }
+    const selection = document.getSelection();
+    const block = selection.rangeCount ? blockOf(selection.getRangeAt(0).startContainer) : null;
+    const now = Date.now();
+    if (!burst || burst.block !== block || now - burst.time > 1000 || !/^insertText|^insertComposition/.test(event.inputType) !== burst.deleting) {
+      undoPush(snapshot(box));
+      burst = { block, deleting: !/^insertText|^insertComposition/.test(event.inputType) };
+    }
+    burst.time = now;
+  });
   panel.addEventListener('mousedown', event => { if (event.target.closest?.('[data-fmt]')) event.preventDefault(); }); // giữ vùng chọn trong khung
   panel.addEventListener('click', event => { const button = event.target.closest?.('[data-fmt]'); if (button) fmtApply(button.dataset.fmt); });
   panel.addEventListener('compositionstart', event => { if (live && event.target.closest?.('[data-live]')) live.composing = true; });

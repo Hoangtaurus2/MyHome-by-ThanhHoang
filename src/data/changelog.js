@@ -3,6 +3,21 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.87',
+    date: '2026-12-18',
+    title: 'Soạn bài: ⌘Z hoàn tác, sửa thanh định dạng đổi nhầm dòng',
+    status: 'local',
+    changes: {
+      added: [
+        'Soạn bài – khung Nội dung và Chuẩn hoá: ⌘Z hoàn tác, ⇧⌘Z (hoặc ⌘Y) làm lại; mỗi bước là một lần bấm nút, Tab, Enter hoặc một đợt gõ chữ (tối đa 100 bước). Hoàn tác xong tự lưu Obsidian.',
+      ],
+      fixed: [
+        'Soạn bài – thanh định dạng: bài có dòng trống thì các nút H1/H2/H3, chấm tròn, Tab đổi nhầm sang dòng khác (thường là dòng trống phía trên). Nay đổi đúng dòng đang đứng, dấu nháy giữ đúng chỗ.',
+        'Soạn bài – in đậm/nghiêng khi bôi đen qua nhiều dòng; dòng đánh số thành tiêu đề vẫn giữ số; Tab/chấm tròn dùng đúng kiểu gạch đầu (* hoặc -) và thụt lề của file; danh sách có dòng trống xen giữa vẫn hiện lồng cấp đúng.',
+      ],
+    },
+  },
+  {
     version: '0.6.86',
     date: '2026-12-18',
     title: 'Soạn bài: thanh định dạng dưới khung bài soạn',
