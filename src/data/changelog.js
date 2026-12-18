@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.91',
     date: '2026-12-18',
     title: 'Soạn bài: bỏ giải thích tự tạo, ghi chú Chuẩn hoá chữ đỏ, nút theo bước, công thức trong Bộ câu hỏi',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Bộ câu hỏi: Claude không tạo phần Giải thích nữa (trước đây app chép cả mục, có khi cả chương), chỉ ghi Nhãn mức câu hỏi; ô Giải thích để trống, anh cần thì tự thêm. Áp dụng cả khi anh tự sửa Prompt. Thẻ cũ giữ nguyên.',
