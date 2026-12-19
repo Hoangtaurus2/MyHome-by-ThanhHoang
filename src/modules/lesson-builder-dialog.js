@@ -79,17 +79,52 @@ async function readyVault() {
 
 // 0.6.93: chuyển file Soạn bài trong kho từ chỗ tên cũ sang chỗ tên mới (không ghi đè).
 //   'moved' = đã chuyển (số file), 'none' = chỗ cũ không có bài, 'conflict' = chỗ mới đã có bài (giữ cả hai, không chuyển).
+const hasBuildAt = async (vault, dir) => { for (const stage of STAGES) if (hasContent(await vaultRead(vault, stageFile(dir, stage.id)).catch(() => ''))) return true; return false; };
 async function moveBuild(vault, item) {
-  const hasAt = async dir => { for (const stage of STAGES) if (hasContent(await vaultRead(vault, stageFile(dir, stage.id)).catch(() => ''))) return true; return false; };
-  if (!(await hasAt(item.from))) return { status: 'none', moved: 0 };
-  if (await hasAt(item.to)) return { status: 'conflict', moved: 0 };
+  if (!(await hasBuildAt(vault, item.from))) return { status: 'none', moved: 0 };
+  if (await hasBuildAt(vault, item.to)) return { status: 'conflict', moved: 0 };
   let moved = 0;
   for (const [from, to] of item.moves) if (await vaultRename(vault, from, to).catch(() => false)) moved += 1;
   await vaultPrune(vault, item.from).catch(() => 0);
   return { status: 'moved', moved };
 }
-// 0.6.93 (anh chốt: app là chính): lưu tên bài ở Thư viện (kể cả từ chưa có tên sang có tên) thì ngay lúc đó đổi theo:
-//   file Soạn bài trong Obsidian, dữ liệu nhớ trên máy (bộ câu hỏi soạn dở, thời gian, Docs) và tên Google Docs (giữ đúng Docs cũ).
+// 0.6.93 (anh chốt): tên bài trong app (tên bài, số buổi, loại tiết) khác chỗ đang lưu bài soạn thì KHÔNG tự đổi:
+//   app hiện nút "Có thay đổi" (Thư viện + hộp Soạn bài), anh xem rồi bấm Cập nhật. Chưa cập nhật thì Soạn bài mở bài theo tên cũ.
+//   Tên cũ: tên nhớ lần mở/cập nhật trước (theo mã bộ thẻ), bài chưa từng nhớ thì đoán phần trước ": " (lúc chưa nhập tên bài).
+//   Trả về null (không lệch) hoặc { oldName, newName, conflict, lines: [[mục, cũ, mới]] }.
+export async function lessonRenameCheck({ session, lessonIndex = 0, newName = '', deckId = '' }) {
+  if (!newName) return null;
+  const place = readPlace(deckId);
+  const names = (place ? [place] : [bareLessonName(newName)]).filter(name => name && name !== newName);
+  if (!names.length) return null;
+  let vault;
+  try { vault = await readyVault(); } catch { return null; }
+  for (const oldName of names) {
+    const item = renameMoves(session, lessonIndex, oldName, newName);
+    if (!item.moves.length || !(await hasBuildAt(vault, item.from))) continue;
+    const lines = [['File bài trong Obsidian', stageFile(item.from, 'normalize').split('/').pop(), stageFile(item.to, 'normalize').split('/').pop()],
+      ['Thư mục các bước (.soan-bai)', item.from.split('/').pop(), item.to.split('/').pop()]];
+    const docs = readDocs(item.oldKey);
+    if (docs.lesson || docs.outline) lines.push(['Tên Google Docs', docs.title || lessonDocTitle(session, oldName), lessonDocTitle(session, newName)]);
+    if (localStorage.getItem(QA_KEY(item.oldKey))) lines.push(['Bộ câu hỏi đang soạn', 'đi theo bài', '']);
+    return { oldName, newName, conflict: await hasBuildAt(vault, item.to), lines };
+  }
+  savePlace(deckId, newName); // không còn bài ở tên cũ: nhớ tên mới, lần sau khỏi tìm lại
+  return null;
+}
+// Hộp xem thay đổi: Cập nhật → đổi thật (true); Để sau → giữ nguyên (false).
+export async function showLessonChange(change, { session, lessonIndex = 0, deckId = '', driveUrl = '' }) {
+  const list = change.lines.map(([what, from, to]) => (to ? `• ${what}:\n   ${from}\n   → ${to}` : `• ${what}: ${from}`)).join('\n');
+  if (change.conflict) {
+    await askConfirm(`Tên bài đã đổi thành "${change.newName}", nhưng chỗ theo tên mới đã có một bài soạn khác. App không ghi đè, giữ cả hai.\nBài theo tên cũ "${change.oldName}" vẫn mở bình thường. Anh kiểm tra trong Obsidian, xoá bản không dùng rồi mở lại.\n\n${list}`, { ok: 'Đã hiểu', cancel: 'Đóng' });
+    return false;
+  }
+  if (!(await askConfirm(`Tên bài đã đổi. Bấm Cập nhật để đổi theo tên mới:\n\n${list}`, { ok: 'Cập nhật', cancel: 'Để sau' }))) return false;
+  await renameLessonBuild({ session, lessonIndex, oldName: change.oldName, newName: change.newName, deckId, driveUrl });
+  return true;
+}
+// Cập nhật (anh bấm ở hộp "Có thay đổi") (kể cả từ chưa có tên sang có tên) thì ngay lúc đó đổi theo:
+//   đổi file Soạn bài trong Obsidian, dữ liệu nhớ trên máy (bộ câu hỏi soạn dở, thời gian, Docs) và tên Google Docs (giữ đúng Docs cũ).
 //   Docs lỗi (mạng…) thì lần mở Soạn bài tới tự đổi lại (tên Docs đã nhớ khác tên mới). Trả về câu báo cho anh ('' = không có gì).
 export async function renameLessonBuild({ session, lessonIndex = 0, oldName = '', newName = '', deckId = '', driveUrl = '' }) {
   const item = renameMoves(session, lessonIndex, oldName, newName);
@@ -134,16 +169,17 @@ export async function clearLessonBuild({ session, lessonIndex = 0, lessonName = 
   return { removed, docs, docsFailed };
 }
 
-export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, driveUrl = '', docsKey = '', docsUrl = '', heading, deck, editor, icons = {}, redo = false }) {
+export async function openLessonBuilder(args) {
+  const { session, lessonIndex = 0, slideUrl, driveUrl = '', docsKey = '', docsUrl = '', heading, deck, editor, icons = {}, redo = false } = args;
   document.querySelector('[data-lesson-builder]')?.remove();
-  const folder = lessonFolder(session, lessonIndex, heading.lesson);
+  // 0.6.93: tên bài đổi mà chưa cập nhật → hỏi trước; Để sau thì mở bài theo tên cũ (không hiện trống), nút "Có thay đổi" ở đầu hộp.
+  let change = await lessonRenameCheck({ session, lessonIndex, newName: heading.lesson, deckId: deck.deckId });
+  if (change && await showLessonChange(change, { session, lessonIndex, deckId: deck.deckId, driveUrl })) change = null;
+  const place = change ? change.oldName : heading.lesson;
+  const folder = lessonFolder(session, lessonIndex, place);
   // Mã của bài giữ theo thư mục cũ: Docs đã tạo, thời gian soạn, câu hỏi đang làm vẫn nhận ra sau khi chuyển thư mục.
-  const key = oldLessonFolder(session, lessonIndex, heading.lesson);
-  const lessonName = heading.lesson || deck.label;
-  // 0.6.93: tên bài vừa đổi (kể cả lúc trước chưa nhập tên bài) → các chỗ của tên cũ để chuyển sang (dữ liệu máy chuyển ngay, file chuyển khi kho sẵn sàng).
-  const renamed = [readPlace(deck.deckId), bareLessonName(heading.lesson)].filter((name, index, list) => name && name !== heading.lesson && list.indexOf(name) === index)
-    .map(name => ({ name, ...renameMoves(session, lessonIndex, name, heading.lesson) })).filter(item => item.moves.length);
-  for (const item of renamed) moveLocal(item.oldKey, item.newKey);
+  const key = oldLessonFolder(session, lessonIndex, place);
+  const lessonName = place || deck.label;
   const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(key), times: readTimes(key), stepStartedAt: 0, docsUrl, qa: readQa(key), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, deckCards: null, editing: '', editSaved: '',
     // Tag bộ thẻ khi nạp (0.6.76): main = bộ thẻ của bài (Bộ câu hỏi), practice = bộ "<bài>. Ôn luyện". Bộ đã có tag thì hiện sẵn tag đó,
     // chưa có thì gợi ý Củng cố / Lượng giá; saved = tag đang lưu (null = chưa đọc).
@@ -436,7 +472,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const editCaret = editBox ? { start: editBox.selectionStart, end: editBox.selectionEnd, top: editBox.scrollTop, focused: document.activeElement === editBox } : null;
     const caret = typing ? { p: typing.dataset.qaP, i: typing.dataset.qaI, field: typing.dataset.qaField, k: typing.dataset.qaK, start: typing.selectionStart, end: typing.selectionEnd } : null;
     // Ba cụm: "Soạn bài: tên bài" · các bước · nút. Cửa sổ hẹp thì cả cụm xuống hàng, không tách lẻ.
-    panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml([heading.course, heading.lecturer, lessonName].filter(Boolean).join(' / '))}"><span class="lesson-headline-kind">Soạn bài:</span> <strong class="lesson-zoom">${escapeHtml(shortName)}</strong></h2>${flow()}<div class="lesson-tools">${stageLinks()}${toolbar()}<button type="button" data-lesson-close aria-label="Đóng">×</button></div></header>
+    panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml([heading.course, heading.lecturer, lessonName].filter(Boolean).join(' / '))}"><span class="lesson-headline-kind">Soạn bài:</span> <strong class="lesson-zoom">${escapeHtml(shortName)}</strong></h2>${flow()}<div class="lesson-tools">${stageLinks()}${toolbar()}${change ? '<button type="button" class="change-pill" data-lesson-change title="Tên bài đã đổi: bấm để xem và cập nhật">Có thay đổi</button>' : ''}<button type="button" data-lesson-close aria-label="Đóng">×</button></div></header>
       <div class="lesson-body${id === 'cards' ? ' is-qa' : ''}">${id === 'cards' ? cardStage() : mdStage(id)}</div>
       ${state.busy && !state.qaRunning ? `<p class="lesson-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</p>` : ''}
       ${state.error ? `<p class="anki-form-error" role="alert">${escapeHtml(state.error)}</p>` : ''}`;
@@ -496,14 +532,6 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   const sync = async () => {
     for (const stage of STAGES) state.md[stage.id] = (await vaultRead(state.vault, stageFile(folder, stage.id))) || '';
     state.picked.clear();
-  };
-  // 0.6.93: tên bài đổi → chuyển file Soạn bài từ chỗ tên cũ sang chỗ tên mới (không ghi đè). Chỗ mới đã có bài soạn thì giữ, báo anh chỗ bản cũ.
-  const follow = async () => {
-    for (const item of renamed) {
-      const { status, moved } = await moveBuild(state.vault, item);
-      if (status === 'conflict') addNotice(`Bài còn một bản soạn ở tên cũ "${item.name}" (file "${stageFile(item.from, 'normalize')}" trong Obsidian). App giữ bản theo tên mới, không ghi đè.`);
-      if (moved) addNotice(`Đã chuyển ${moved} file Soạn bài từ tên cũ "${item.name}" sang tên bài mới.`);
-    }
   };
   // Bài soạn trước 0.5.96: đổi tên file theo thứ tự mới, sửa link trong file dàn ý trỏ sang tên mới của file Chuẩn hoá.
   const migrate = async () => {
@@ -884,6 +912,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       state.stage = stageIndex(id);
       if (kind === 'obsidian') { work('Đang mở Obsidian…', () => vaultOpen(state.vault, stageFile(folder, id))); return; }
       if (kind === 'docs') { work('Đang mở Google Docs…', () => openStageDoc(id)); return; }
+    }
+    if (target.matches('[data-lesson-change]')) {
+      work('Đang xem thay đổi…', async () => { if (await showLessonChange(change, { session, lessonIndex, deckId: deck.deckId, driveUrl })) openLessonBuilder(args); });
+      return;
     }
     // Cập nhật từ Obsidian: đọc lại 4 file, lưu lại Google Docs của các bước đã có.
     if (target.matches('[data-lesson-sync]')) { work('Đang cập nhật từ Obsidian…', async () => { await sync(); for (const stage of STAGES) await pushDoc(stage.id); addNotice('Đã đọc lại từ Obsidian và cập nhật Google Docs.'); }); return; }
@@ -1357,9 +1389,8 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   draw();
   await work('Đang mở…', async () => {
     state.vault = await readyVault();
-    await follow();
     await migrate();
-    savePlace(deck.deckId, heading.lesson);
+    savePlace(deck.deckId, place);
     rememberDeckFile(deck.deckId, flashcardFile(folder)); // khung sửa bộ thẻ vẫn đồng bộ với file "4. Flashcard" cũ
     await sync();
     await loadDeckCards();

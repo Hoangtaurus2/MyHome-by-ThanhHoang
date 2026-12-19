@@ -215,13 +215,17 @@ assert.equal(tidyOutline('# Bài – Tổng quan\n### I. Mục\n- a\n        - b
   console.log('renameMoves ok');
 }
 
-// 0.6.93: lưu tên bài ở Thư viện thì đổi luôn bài soạn (không chờ mở Soạn bài).
+// 0.6.93 (anh chốt): đổi tên bài không tự đổi file; hiện nút "Có thay đổi", anh bấm Cập nhật mới đổi; chưa cập nhật thì mở bài theo tên cũ.
 {
   const { readFileSync } = await import('node:fs');
   const library = readFileSync(new URL('../src/modules/library.js', import.meta.url), 'utf8');
   const dialog = readFileSync(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
-  assert.match(dialog, /export async function renameLessonBuild\(/);
-  assert.match(library, /const builds = lessonBuildsOf\(input\);/);
-  assert.equal((library.match(/renameLessonBuilds\(builds, saved, input\)/g) || []).length, 2);
-  console.log('rename on save ok');
+  assert.match(dialog, /export async function lessonRenameCheck\(/);
+  assert.match(dialog, /export async function showLessonChange\(/);
+  assert.match(dialog, /ok: 'Cập nhật', cancel: 'Để sau'/);
+  assert.match(dialog, /const place = change \? change\.oldName : heading\.lesson;/);
+  assert.doesNotMatch(library, /renameLessonBuilds/);
+  assert.match(library, /data-lesson-change/);
+  assert.match(library, /markLessonChanges\(\);/);
+  console.log('change pill ok');
 }

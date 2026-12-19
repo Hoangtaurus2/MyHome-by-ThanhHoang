@@ -980,6 +980,7 @@ export function mountLibrary(root, account) {
     });
     autosizeTitles();
     scrollToFocus();
+    markLessonChanges();
   };
   const autosizeTitle = field => { field.style.height = 'auto'; field.style.height = `${field.scrollHeight + 2}px`; };
   const autosizeTitles = () => driveEditorRoot?.querySelectorAll('textarea[data-session-title]').forEach(autosizeTitle);
@@ -1026,26 +1027,34 @@ export function mountLibrary(root, account) {
     return { semester, session: { semester, course: courseById(semester, data.course), lecturerName: data.lecturer, label: data.label, date: data.date } };
   };
   const buildHeading = (data, title) => lessonHeading({ courseName: courseById(buildSession(data).semester, data.course)?.name, lecturerName: data.lecturer, number: Number(data.number) || 0, tag: data.tag, tagNumber: Number(data.tagNumber) || 0, start: data.start, end: data.end, periods: Number(data.periods) || 0, title });
-  // 0.6.93 (app là chính): lưu tên bài ở Thư viện thì đổi luôn bài soạn theo tên mới (file Obsidian, dữ liệu trên máy, tên Google Docs).
-  //   Chụp các nút Soạn của buổi trước khi lưu (lưu xong danh sách vẽ lại). Chỉ ở app (web không có Obsidian; lần mở Soạn bài ở app cũng tự chuyển).
-  const lessonBuildsOf = input => (isTauriApp() ? [...(input.closest('.lecturer-session-lessons')?.querySelectorAll('[data-lesson-build]') || [])].map(button => ({ ...button.dataset })) : []);
-  const renameLessonBuilds = async (builds, saved, input) => {
-    if (!builds.length) return;
-    const lines = lessonLines(saved);
-    const { renameLessonBuild } = await import('./lesson-builder-dialog.js');
-    for (const data of builds) {
-      const oldName = buildHeading(data, data.lessonTitle).lesson;
-      const newName = buildHeading(data, (lines[Number(data.lessonIndex) || 0] || '').trim()).lesson;
-      if (oldName === newName) continue;
-      const anchor = () => (input.isConnected ? input : driveEditorRoot?.querySelector(`[data-lesson-build][data-course="${CSS.escape(data.course)}"][data-slug="${CSS.escape(data.slug)}"]`) || input);
-      try {
-        const note = await renameLessonBuild({ session: buildSession(data).session, lessonIndex: Number(data.lessonIndex) || 0, oldName, newName, deckId: deckIdFor(data.course, data.lecturerId, data.slug), driveUrl: data.drive });
-        if (note) sessionToast(anchor(), note);
-      } catch (error) {
-        console.warn('Đổi tên bài soạn', error);
-        sessionToast(anchor(), `Đã lưu tên bài, nhưng chưa đổi được bài soạn trong Obsidian (${error?.message || error}). Mở Soạn bài của bài này, app sẽ tự chuyển.`);
-      }
+  // 0.6.93 (anh chốt): tên bài (tên, số buổi, loại tiết) khác chỗ đang lưu bài soạn thì hiện nút "Có thay đổi" cạnh nút Soạn.
+  //   Bấm: hộp xem thay đổi, Cập nhật mới đổi file Obsidian / tên Docs. Chỉ ở app (web không có Obsidian).
+  const changeArgs = data => ({ session: buildSession(data).session, lessonIndex: Number(data.lessonIndex) || 0, newName: buildHeading(data, data.lessonTitle).lesson, deckId: deckIdFor(data.course, data.lecturerId, data.slug), driveUrl: data.drive });
+  let changeRun = 0;
+  const markLessonChanges = async () => {
+    if (!isTauriApp() || !isAdmin()) return;
+    const run = ++changeRun;
+    const { lessonRenameCheck } = await import('./lesson-builder-dialog.js');
+    for (const button of [...(driveEditorRoot?.querySelectorAll('[data-lesson-build]') || [])]) {
+      if (run !== changeRun) return;
+      const change = await lessonRenameCheck(changeArgs(button.dataset)).catch(() => null);
+      if (!change || !button.isConnected || button.previousElementSibling?.matches('[data-lesson-change]')) continue;
+      button.insertAdjacentHTML('beforebegin', '<button type="button" class="change-pill" data-lesson-change title="Tên bài đã đổi: bấm để xem và cập nhật bài soạn (Obsidian, Google Docs)">Có thay đổi</button>');
     }
+  };
+  const openLessonChange = async pill => {
+    const build = pill.nextElementSibling;
+    if (!build?.matches('[data-lesson-build]')) return;
+    pill.disabled = true;
+    try {
+      const { lessonRenameCheck, showLessonChange } = await import('./lesson-builder-dialog.js');
+      const args = changeArgs(build.dataset);
+      const change = await lessonRenameCheck(args);
+      if (!change) { pill.remove(); return; }
+      if (await showLessonChange(change, args)) { pill.remove(); sessionToast(build, 'Đã cập nhật bài soạn theo tên mới.'); }
+    } catch (error) {
+      sessionToast(pill, `Chưa cập nhật được: ${error?.message || error}`);
+    } finally { pill.disabled = false; }
   };
   const openLessonBuild = async (button, { redo = false } = {}) => {
     if (!isTauriApp()) { sessionToast(button, 'Soạn bài chỉ sử dụng được ở app.'); return; }
@@ -1365,7 +1374,6 @@ export function mountLibrary(root, account) {
   };
   const saveSessionTitle = async (input, value) => {
     const key = input.dataset.sessionTitle;
-    const builds = lessonBuildsOf(input);
     const plan = input.dataset.planKey;
     if (plan && isRootAdmin) {
       const saved = await saveAdminPlanTitle(plan, key, value);
@@ -1373,13 +1381,11 @@ export function mountLibrary(root, account) {
       sessionView.adminPlans = { ...sessionView.adminPlans, [plan]: { ...current, titles: { ...(current.titles || {}), [key]: saved } } };
       await publishNow(plan);
       syncDeckTitles(input, saved);
-      renameLessonBuilds(builds, saved, input);
       return saved;
     }
     if (sessionsUid) {
       const saved = await saveLessonTitle(sessionsUid, key, value);
       sessionView.titles = { ...sessionView.titles, [key]: saved };
-      renameLessonBuilds(builds, saved, input);
       return saved;
     }
     return value;
@@ -1605,6 +1611,8 @@ export function mountLibrary(root, account) {
         import('./lecture-recorder.js').then(({ openLectureRecorder }) => openLectureRecorder({ lessonKey: data.lectureRecord, title: data.recordTitle, driveUrl: data.recordUrl }), error => sessionToast(record, error?.message || 'Không mở được trình ghi âm.'));
         return;
       }
+      const change = event.target.closest('[data-lesson-change]');
+      if (change) { openLessonChange(change); return; }
       const build = event.target.closest('[data-lesson-build]');
       if (build) { openLessonBuild(build); return; }
       const obsidian = event.target.closest('[data-obsidian-session]');

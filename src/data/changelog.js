@@ -9,8 +9,8 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       fixed: [
-        'Soạn bài: thư mục và file "<bài>.md" trong Obsidian đặt theo tên bài, nên khi anh nhập tên bài (lúc trước để trống) hoặc đổi tên, mở lại Soạn bài thấy trống. Nay app tự chuyển file Soạn bài từ tên cũ sang tên mới, giữ bộ câu hỏi đang soạn và đúng Google Docs cũ (tự đổi tên Docs theo tên mới). Chỗ tên mới đã có bài soạn thì không ghi đè, báo anh chỗ bản cũ.',
-        'Soạn bài (anh chốt: app là chính): lưu tên bài ở Thư viện là app đổi ngay tên file Soạn bài trong Obsidian và tên Google Docs, không cần mở Soạn bài. Google Docs chưa đổi được (mất mạng…) thì lần mở Soạn bài tới app tự đổi.',
+        'Soạn bài: thư mục và file "<bài>.md" trong Obsidian đặt theo tên bài, nên khi anh nhập tên bài (lúc trước để trống) hoặc đổi tên, mở lại Soạn bài thấy trống. Nay chưa cập nhật thì Soạn bài vẫn mở bài theo tên cũ; Cập nhật thì chuyển file sang tên mới, giữ bộ câu hỏi đang soạn và đúng Google Docs cũ (đổi tên Docs). Chỗ tên mới đã có bài soạn khác thì không ghi đè, báo anh.',
+        'Soạn bài: tên bài (tên, số buổi, loại tiết) đổi mà bài soạn còn theo tên cũ thì hiện nút "Có thay đổi" cạnh nút Soạn ở Thư viện và trong hộp Soạn bài. Bấm vào xem từng thay đổi (file Obsidian, thư mục các bước, tên Google Docs, bộ câu hỏi đang soạn), bấm Cập nhật thì app mới đổi; Để sau thì giữ nguyên, Soạn bài vẫn mở bài theo tên cũ.',
       ],
     },
   },

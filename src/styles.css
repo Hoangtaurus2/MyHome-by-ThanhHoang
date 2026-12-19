@@ -2435,3 +2435,8 @@ body.practice-zoomed .app-header { display: none; }
 .lecturer-session-meta > .session-tag-line, .lecturer-session-meta > .session-tag { margin-top: 3px; }
 .lecturer-session-periods { color: #c0662f; font-weight: 600; }
 .lecturer-session-weekday { font-weight: 600; }
+
+/* 0.6.93: nút "Có thay đổi" (tên bài đổi, chưa cập nhật bài soạn) cạnh nút Soạn ở Thư viện và trong hộp Soạn bài */
+.change-pill { flex: none; align-self: center; padding: 4px 10px; border: 1px solid var(--terracotta); border-radius: 999px; background: #fff4ec; color: var(--terracotta); font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.change-pill:hover { background: var(--terracotta); color: #fff; }
+.change-pill:disabled { opacity: .6; cursor: wait; }
