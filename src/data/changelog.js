@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.92',
+    date: '2026-12-19',
+    title: 'Soạn bài: Bộ câu hỏi tạo theo chương → phần, giải thích là đúng phần đó, khung trái như Chuẩn hoá',
+    status: 'local',
+    changes: {
+      improved: [
+        'Tạo câu hỏi cả bài: lần lượt từng chương (##), trong chương chia theo phần (###) từ trên xuống. Claude chỉ ghi câu thuộc phần nào (vài chữ); app chép nguyên phần đó làm Giải thích (không tốn token, chỉ một phần, không cả chương). Câu xếp theo thứ tự trong bài.',
+        'Bộ câu hỏi: khung trái hiện bài Chuẩn hoá đúng như ở bước Chuẩn hoá (bảng, tiêu đề, danh sách), ghi rõ "Nguồn: Chuẩn hoá · tên file"; vẫn bôi đen một đoạn để tạo câu hỏi riêng. Sửa bài ở bước Chuẩn hoá.',
+        'Bấm vào một câu: khung trái cuộn tới và tô phần nguồn của câu đó. Đang tạo chương nào thì tiêu đề chương đó nằm đầu khung trái.',
+        'Sang bước Bộ câu hỏi thì tự đọc lại file Chuẩn hoá (vừa sửa trong Obsidian cũng thấy ngay).',
+      ],
+    },
+  },
+  {
     version: '0.6.91',
     date: '2026-12-18',
     title: 'Soạn bài: bỏ giải thích tự tạo, ghi chú Chuẩn hoá chữ đỏ, nút theo bước, công thức trong Bộ câu hỏi',

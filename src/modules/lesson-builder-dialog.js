@@ -15,7 +15,7 @@ import { DECK_TAGS, deckTag } from './deck-flags.js';
 import { deckIdFor } from './anki-cards.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, applySourceEdits, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale, lessonCleanup } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, splitParts, partPassage, partText, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale, lessonCleanup } from './lesson-builder.js';
 import { driveFindDoc, driveSaveDoc, driveTrashDoc, vaultRemove, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultPrune, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Bộ câu hỏi Sonnet (khoá v2 để bỏ lựa chọn cũ).
@@ -81,7 +81,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   // Mã của bài giữ theo thư mục cũ: Docs đã tạo, thời gian soạn, câu hỏi đang làm vẫn nhận ra sau khi chuyển thư mục.
   const key = oldLessonFolder(session, lessonIndex, heading.lesson);
   const lessonName = heading.lesson || deck.label;
-  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(key), times: readTimes(key), stepStartedAt: 0, docsUrl, qa: readQa(key), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, drafts: {}, deckCards: null, editing: '', editSaved: '',
+  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(key), times: readTimes(key), stepStartedAt: 0, docsUrl, qa: readQa(key), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, deckCards: null, editing: '', editSaved: '',
     // Tag bộ thẻ khi nạp (0.6.76): main = bộ thẻ của bài (Bộ câu hỏi), practice = bộ "<bài>. Ôn luyện". Bộ đã có tag thì hiện sẵn tag đó,
     // chưa có thì gợi ý Củng cố / Lượng giá; saved = tag đang lưu (null = chưa đọc).
     tags: { main: 'cung-co', practice: 'luong-gia' }, savedTags: null };
@@ -95,9 +95,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (!float) return;
     float.hidden = !state.float;
     // Chừa chỗ dưới dòng cuối của đoạn cho nút, các dòng sau tự lùi xuống (không bị nút che).
-    panel.querySelectorAll('.lesson-qa-line.has-float').forEach(line => line.classList.remove('has-float'));
+    panel.querySelectorAll('[data-qa-lines] .has-float').forEach(line => line.classList.remove('has-float'));
     if (!state.float) return;
-    panel.querySelector(`[data-qa-line="${state.float.line}"]`)?.classList.add('has-float');
+    const last = sourceBlocks(panel.querySelector('[data-qa-lines]')).find(el => blockRows(el).includes(state.float.line));
+    (last?.closest('li, p, h1, h2, h3, h4, h5, h6, .md-table, .md-block') || last)?.classList.add('has-float');
     float.style.top = `${state.float.top}px`;
     // Không tràn ra ngoài khung nguồn (khi hiện thêm đồng hồ thì nút dài ra).
     const room = float.parentElement.clientWidth - float.offsetWidth - 4;
@@ -114,12 +115,15 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const node = range && (range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement);
     const lines = node?.closest('[data-qa-lines]');
     if (!range || selection.isCollapsed || !lines || !selection.toString().trim()) { if (state.float) { state.float = null; state.selection = null; placeFloat(); } return; }
-    const touched = [...lines.querySelectorAll('[data-qa-line]')].filter(line => range.intersectsNode(line));
-    state.selection = { source: state.qa.source, lines: touched.map(line => Number(line.dataset.qaLine)), text: rawText(range.cloneContents()).trim() };
+    // 0.6.92: khung trái vẽ như Chuẩn hoá; mỗi khối mang data-line (số dòng md) → đổi ra các dòng nguồn (sourceLines) bị chạm.
+    const touched = sourceBlocks(lines).filter(el => range.intersectsNode(el));
+    const rows = new Set(touched.flatMap(blockRows));
+    const picked = sourceLines(state.md[state.qa.source]).flatMap((line, index) => (rows.has(line.row) ? [index] : []));
+    state.selection = { source: state.qa.source, lines: picked, text: rawText(range.cloneContents()).trim() };
     // Nút nằm ngay dưới dòng cuối của đoạn được chọn (không đè lên chữ của đoạn).
     const box = lines.getBoundingClientRect(), rect = range.getBoundingClientRect();
     const bottom = touched.length ? touched[touched.length - 1].getBoundingClientRect().bottom : rect.bottom;
-    state.float = { top: Math.round(bottom - box.top + lines.scrollTop + 4), left: Math.round(Math.max(0, rect.left - box.left)), line: touched.length ? Number(touched[touched.length - 1].dataset.qaLine) : -1 };
+    state.float = { top: Math.round(bottom - box.top + lines.scrollTop + 4), left: Math.round(Math.max(0, rect.left - box.left)), line: touched.length ? Math.max(...blockRows(touched[touched.length - 1])) : -1 };
     placeFloat();
   };
   const onDown = event => { if (event.target.closest?.('[data-qa-lines]') && !event.target.closest('[data-qa-float]')) selecting = true; };
@@ -154,8 +158,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (state.busy && !(await askConfirm('Đang chạy. Đóng luôn?', { ok: 'Đóng' }))) return;
     // Câu đang lưu dở vẫn chạy tiếp; xong thì cập nhật Google Docs của bước Bộ câu hỏi một lần.
     saveQueue.then(() => (docsDirty ? pushDoc('cards') : null)).catch(() => {});
-    // Chỉnh sửa bên nguồn chưa Lưu thì tự lưu; file nào đã sửa thì cập nhật Google Docs của bước đó.
-    for (const source of Object.keys(state.drafts)) await saveSource(source).catch(error => console.warn('Lưu chỉnh sửa', error));
+    // File nào đã sửa thì cập nhật Google Docs của bước đó.
     for (const source of stageDirty) pushDoc(source).catch(() => {});
     document.removeEventListener('selectionchange', onSelection);
     document.removeEventListener('selectionchange', fmtState);
@@ -278,40 +281,73 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       const four = card.choices.slice(0, 4);
       const parts = explainParts(card.explanation, four);
       const choices = four.map((choice, at) => `<label class="lesson-qa-choice${card.correct === at ? ' is-correct' : ''}"><input type="radio" name="qa-${pid}-${index}" data-qa-field="correct" data-qa-p="${pid}" data-qa-i="${index}" value="${at}"${card.correct === at ? ' checked' : ''} aria-label="Đáp án đúng"><textarea rows="1" spellcheck="false" data-qa-field="choice" data-qa-k="${at}" data-qa-p="${pid}" data-qa-i="${index}" placeholder="Lựa chọn ${at + 1}"${mathHide(choice)}>${escapeHtml(choice)}</textarea>${mathView(choice)}</label>`).join('');
-      return `<li class="lesson-qa-card">${head}${qaField(pid, index, 'question', card.question, { extra: ' aria-label="Câu hỏi" placeholder="Câu hỏi"' })}<div class="lesson-qa-choices" title="Chấm xanh = đáp án đúng">${choices}</div>${qaField(pid, index, 'explanation', parts.rest, { extra: ' aria-label="Giải thích" placeholder="Giải thích (anh tự thêm nếu cần)"' })}</li>`;
+      return `<li class="lesson-qa-card" data-qa-card="${pid}" data-qa-i="${index}">${head}${qaField(pid, index, 'question', card.question, { extra: ' aria-label="Câu hỏi" placeholder="Câu hỏi"' })}<div class="lesson-qa-choices" title="Chấm xanh = đáp án đúng">${choices}</div>${qaField(pid, index, 'explanation', parts.rest, { extra: ' aria-label="Giải thích" placeholder="Giải thích (anh tự thêm nếu cần)"' })}</li>`;
     }
-    return `<li class="lesson-qa-card">${head}${qaField(pid, index, 'front', card.front, { extra: ' aria-label="Mặt trước" placeholder="Mặt trước"' })}${qaField(pid, index, 'back', card.back, { rows: 3, extra: ' aria-label="Mặt sau" placeholder="Mặt sau"' })}</li>`;
+    return `<li class="lesson-qa-card" data-qa-card="${pid}" data-qa-i="${index}">${head}${qaField(pid, index, 'front', card.front, { extra: ' aria-label="Mặt trước" placeholder="Mặt trước"' })}${qaField(pid, index, 'back', card.back, { rows: 3, extra: ' aria-label="Mặt sau" placeholder="Mặt sau"' })}</li>`;
   };
   // Khung chỉnh prompt: chỉ phần "Yêu cầu"; thông tin bài, đoạn, ý chính và dạng JSON app tự ghép (sửa không làm hỏng việc đọc kết quả).
   const promptBox = () => `<div class="lesson-qa-prompt-box"><p class="lesson-qa-prompt-note">Phần "Yêu cầu" khi Claude tạo câu hỏi từ đoạn anh bôi đen. Thông tin bài, đoạn, ý chính và dạng kết quả (JSON) app tự ghép thêm.${readRules() ? ' Đang dùng bản anh chỉnh.' : ' Đang dùng bản mặc định.'}</p><textarea spellcheck="false" data-qa-prompt-text aria-label="Yêu cầu khi tạo câu hỏi">${escapeHtml(state.prompt)}</textarea><div class="lesson-qa-prompt-format" title="App tự ghép phần này vào cuối, không sửa được"><span>App tự ghép vào cuối (chỉ để xem):</span><pre>${escapeHtml(QUESTION_FORMAT)}</pre></div><div class="lesson-qa-prompt-btns"><button type="button" class="outline-btn" data-qa-prompt-reset>Về mặc định</button><button type="button" class="outline-btn" data-qa-prompt-close>Đóng</button><button type="button" class="primary-btn" data-qa-prompt-save>Lưu</button></div></div>`;
+  // 0.6.92 khung nguồn vẽ bằng markdownHtml: khối = tiêu đề, đoạn, dòng gạch đầu (chữ của dòng), bảng / công thức (cả khối nhiều dòng).
+  const sourceBlocks = box => (box ? [...box.querySelectorAll('h1[data-line], h2[data-line], h3[data-line], h4[data-line], h5[data-line], h6[data-line], p[data-line], .md-li-text[data-line], .md-table[data-line], .md-block[data-line]')] : []);
+  const blockRows = el => { const start = Number(el.dataset.line), end = el.dataset.end !== undefined ? Number(el.dataset.end) : start; return Array.from({ length: Math.max(1, end - start + 1) }, (_, at) => start + at); };
+  // Dòng md đầu tiên của một đoạn đã tạo câu hỏi (đoạn cũ chỉ có mã dòng → tìm lại theo mã).
+  const rowFinder = lines => { const byKey = new Map(); for (const line of lines) if (!byKey.has(line.key)) byKey.set(line.key, line.row); return passage => (passage ? passage.rowStart ?? passage.keys?.map(key => byKey.get(key)).find(row => row !== undefined) : undefined); };
+  // Sau khi vẽ: dòng của đoạn đang tạo to lên, dòng đã có câu hỏi mờ đi; câu đang xem thì tô phần nguồn của nó.
+  const markSource = () => {
+    const box = panel.querySelector('[data-qa-lines]');
+    if (!box) return;
+    const keyOf = new Map(sourceLines(state.md[state.qa.source]).map(line => [line.row, line.key]));
+    const saved = savedSet(), active = activeSet();
+    const look = state.look ? new Set(state.look.rows) : null;
+    for (const el of sourceBlocks(box)) {
+      const rows = blockRows(el), keys = rows.map(row => keyOf.get(row)).filter(Boolean);
+      const on = keys.some(key => active.has(key));
+      el.classList.toggle('is-active', on);
+      el.classList.toggle('is-used', !on && keys.some(key => saved.has(key)));
+      el.classList.toggle('is-look', !!look && rows.some(row => look.has(row)));
+    }
+  };
+  // Cuộn khung nguồn để dòng md "row" nằm ở đầu khung (đang tạo chương nào thì chương đó ở trên; xem câu nào thì tới phần của câu đó).
+  const scrollSource = row => {
+    const box = panel.querySelector('[data-qa-lines]');
+    const el = sourceBlocks(box).find(block => blockRows(block).includes(row)) || sourceBlocks(box).find(block => Number(block.dataset.line) >= row);
+    if (el) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - 4;
+  };
+  // Xem một câu: tô + cuộn tới phần nguồn (câu cũ không có vị trí thì tới đoạn/chương đã tạo ra nó).
+  const lookAt = (pid, index) => {
+    const passage = findPassage(pid), item = passage?.items?.[index];
+    if (!item) return;
+    let rows = item.src?.rows ? Array.from({ length: item.src.rows[1] - item.src.rows[0] + 1 }, (_, at) => item.src.rows[0] + at) : null;
+    if (!rows) { const keys = new Set(passage.keys || []); rows = sourceLines(state.md[state.qa.source]).filter(line => keys.has(line.key)).map(line => line.row); }
+    if (!rows.length) return;
+    state.look = { rows };
+    markSource();
+    scrollSource(rows[0]);
+  };
   const cardStage = () => {
     const source = state.qa.source;
     const lines = sourceLines(state.md[source]);
-    const saved = savedSet(), active = activeSet();
-    const lineState = key => active.has(key) ? ' is-active' : saved.has(key) ? ' is-used' : '';
     // 0.6.77: bỏ thanh tab nguồn (chỉ còn Chuẩn hoá); nút "Tạo câu hỏi" soạn cả bài (bỏ phần giới thiệu, Ôn luyện, tài liệu tham khảo).
     const wholeStatus = state.qaRunning && state.qaWhole ? `<span class="lesson-qa-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</span>` : '';
     const makeAll = `<button type="button" class="primary-btn" data-qa-make-all title="Claude tạo câu trắc nghiệm cho cả bài Chuẩn hoá, lần lượt từng mục chính"${state.busy || !lines.length ? ' disabled' : ''}>Tạo câu hỏi</button>${wholeStatus}`;
-    // Đang sửa dở (chưa Lưu) thì vẽ theo bản nháp: dòng gốc giữ chỉ số, dòng mới thêm cùng thụt lề với dòng trước.
-    const draft = state.drafts[source];
-    let indent = 0;
-    const text = draft ? draft.map(entry => {
-      const line = Number.isInteger(entry.line) ? lines[entry.line] : null;
-      if (line) indent = line.indent;
-      return line ? `<p class="lesson-qa-line${line.level ? ` is-h${Math.min(line.level, 4)}` : ''}${lineState(line.key)}" style="--indent:${line.indent}" data-qa-line="${entry.line}">${inlineHtml(entry.text, { editable: true })}</p>` : `<p class="lesson-qa-line" style="--indent:${indent}">${inlineHtml(entry.text, { editable: true })}</p>`;
-    }).join('') : lines.length ? lines.map((line, index) => `<p class="lesson-qa-line${line.level ? ` is-h${Math.min(line.level, 4)}` : ''}${lineState(line.key)}" style="--indent:${line.indent}" data-qa-line="${index}">${inlineHtml(line.text.replace(/^#{1,6}\s+/, ''), { editable: true })}</p>`).join('')
-      : `<p class="lesson-empty">Chưa có ${escapeHtml(QUESTION_SOURCES.find(item => item.id === source).label)}. Bấm "Soạn bài" để chạy các bước trước.</p>`;
+    // 0.6.92: khung trái vẽ đúng như khung Chuẩn hoá (bảng, tiêu đề, danh sách); chỉ xem, sửa ở bước Chuẩn hoá. Dòng đã/đang có câu hỏi đánh dấu sau khi vẽ (markSource).
+    const text = lines.length ? markdownHtml(state.md[source])
+      : `<p class="lesson-empty">Chưa có ${escapeHtml(QUESTION_SOURCES.find(item => item.id === source).label)}. Ở bước Nội dung bấm "Chuẩn hoá" trước.</p>`;
     // Bên phải chỉ có câu hỏi: thẻ anh tự thêm ở trên cùng (mới nhất trước), rồi thẻ lật, rồi trắc nghiệm; mỗi câu một khung.
     const entries = state.qa.passages.flatMap(passage => (passage.items || []).map((item, index) => ({ pid: passage.id, index, item })));
     const manual = entries.filter(entry => entry.pid === MANUAL_PASSAGE);
     const rest = entries.filter(entry => entry.pid !== MANUAL_PASSAGE);
-    const sorted = [...manual, ...rest.filter(entry => entry.item.card.type !== 'mcq'), ...rest.filter(entry => entry.item.card.type === 'mcq')];
+    // 0.6.92: câu xếp theo vị trí nguồn trong bài (chương → phần → thứ tự Claude trả); câu chưa biết vị trí đứng sau, giữ thứ tự cũ.
+    const rowOf = rowFinder(lines);
+    const at = entry => entry.item.src?.rows?.[0] ?? rowOf(findPassage(entry.pid)) ?? Infinity;
+    const mcqs = rest.filter(entry => entry.item.card.type === 'mcq').map((entry, order) => ({ entry, order })).sort((x, y) => at(x.entry) - at(y.entry) || x.order - y.order).map(({ entry }) => entry);
+    const sorted = [...manual, ...rest.filter(entry => entry.item.card.type !== 'mcq'), ...mcqs];
     const unsaved = entries.filter(entry => entry.pid !== state.qaRunning).length;
     const add = `<div class="lesson-qa-add"><button type="button" class="outline-btn" data-qa-add="flip">+ Thẻ lật</button><button type="button" class="outline-btn" data-qa-add="mcq">+ Thẻ trắc nghiệm</button>${unsaved ? `<button type="button" class="primary-btn lesson-qa-save-all" data-qa-save-all title="Lưu một lần mọi thẻ đang hiện (bỏ qua thẻ chưa đủ)">Lưu tất cả (${unsaved})</button>` : ''}</div>`;
     const work = tagRow('main') + add + (sorted.length ? `<ol class="lesson-qa-cards">${sorted.map(entry => qaCard(entry.pid, entry.index, entry.item)).join('')}</ol>` : `<p class="lesson-empty">Bấm "Tạo câu hỏi" ở bên trái để Claude soạn câu trắc nghiệm cho cả bài, hoặc bôi đen một đoạn để soạn riêng đoạn đó. Muốn tự soạn thì bấm "+ Thẻ lật" hoặc "+ Thẻ trắc nghiệm".</p>`);
     const float = `<div class="lesson-qa-float" contenteditable="false" data-qa-float${state.float ? ` style="top:${state.float.top}px;left:${state.float.left}px"` : ' hidden'}><button type="button" class="primary-btn" data-qa-make${state.busy ? ' disabled' : ''}>Tạo câu hỏi</button>${state.qaRunning && !state.qaWhole ? `<span class="lesson-qa-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</span>` : ''}</div>`;
     return `<div class="lesson-qa" style="--qa-left:${state.qaLeft}%">
-      <section class="lesson-qa-source"><div class="lesson-qa-head">${makeAll}<button type="button" class="primary-btn lesson-qa-source-save" data-qa-source-save title="Lưu chỉnh sửa vào file Obsidian (⌘S)"${draft ? '' : ' hidden'}>Lưu</button><button type="button" class="lesson-qa-prompt" data-qa-prompt title="Chỉnh prompt tạo câu hỏi" aria-label="Chỉnh prompt tạo câu hỏi">${icon('settings', 15)}<span>Prompt</span></button></div>${state.prompt === null ? `<div class="lesson-qa-text" data-qa-lines${lines.length || draft ? ' contenteditable="plaintext-only" spellcheck="false"' : ''}>${text}${float}</div>` : promptBox()}</section>
+      <section class="lesson-qa-source"><div class="lesson-qa-head">${makeAll}<button type="button" class="lesson-qa-prompt" data-qa-prompt title="Chỉnh prompt tạo câu hỏi" aria-label="Chỉnh prompt tạo câu hỏi">${icon('settings', 15)}<span>Prompt</span></button></div><p class="lesson-qa-from" title="${escapeHtml(stageFile(folder, source))}">Nguồn: Chuẩn hoá · ${escapeHtml(stageFile(folder, source).split('/').pop())}</p>${state.prompt === null ? `<div class="lesson-qa-text md-view" data-qa-lines>${text}${float}</div>` : promptBox()}</section>
       <div class="lesson-qa-split" data-qa-split role="separator" aria-orientation="vertical" aria-label="Kéo để chỉnh độ rộng hai bên" title="Kéo sang trái/phải để chỉnh độ rộng"></div>
       <section class="lesson-qa-work">${work}</section>
     </div>`;
@@ -342,6 +378,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       ${state.busy && !state.qaRunning ? `<p class="lesson-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</p>` : ''}
       ${state.error ? `<p class="anki-form-error" role="alert">${escapeHtml(state.error)}</p>` : ''}`;
     fitAll();
+    markSource();
     placeFloat();
     // Vẽ lại không làm nhảy vị trí đang cuộn của hai bên.
     const work = panel.querySelector('.lesson-qa-work'); if (work) work.scrollTop = scroll.work;
@@ -527,45 +564,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   // Tạo câu hỏi từ vùng bôi đen (nút nổi "Tạo câu hỏi" = trắc nghiệm; "+ Thẻ lật" / "+ Thẻ trắc nghiệm" khi đang bôi đen).
   // Các dòng chạm vùng chọn là đoạn (chữ to lên khi đang/vừa tạo, mờ khi đã Lưu); chữ bôi đen là ý chính.
   // Vùng chọn có từ 2 chương thì soạn lần lượt từng chương, xong chương nào hiện câu chương đó; lỗi chương nào ghi lại rồi chạy tiếp.
-  // Sửa thẳng bên nguồn: đọc các dòng đang hiện (bỏ nút nổi) → bản nháp; khác file thì hiện nút Lưu (không vẽ lại khi đang gõ).
-  const readEntries = box => {
-    const out = [], seen = new Set();
-    for (const node of box.childNodes) {
-      if (node.nodeType === 1 && node.matches('[data-qa-float]')) continue;
-      const value = rawText(node);
-      if (node.nodeType !== 1 && !String(value).trim()) continue;
-      let line = node.nodeType === 1 && node.dataset.qaLine !== undefined ? Number(node.dataset.qaLine) : null;
-      if (line !== null && seen.has(line)) line = null;
-      if (line !== null) seen.add(line);
-      String(value ?? '').replace(/\n$/, '').split('\n').forEach((part, at) => out.push({ line: at ? null : line, text: part }));
-    }
-    return out;
-  };
-  const noteEdit = box => {
-    const source = state.qa.source;
-    const entries = readEntries(box);
-    if (applySourceEdits(state.md[source], entries) === String(state.md[source] || '').replace(/\r/g, '')) delete state.drafts[source];
-    else state.drafts[source] = entries;
-    const save = panel.querySelector('[data-qa-source-save]');
-    if (save) save.hidden = !state.drafts[source];
-  };
   const stageDirty = new Set();
-  const saveSource = async (source = state.qa.source) => {
-    const entries = state.drafts[source];
-    if (!entries) return;
-    const next = applySourceEdits(state.md[source], entries);
-    await vaultWrite(state.vault, stageFile(folder, source), next);
-    state.md[source] = next;
-    delete state.drafts[source];
-    stageDirty.add(source); // Google Docs của bước cập nhật một lần khi đóng hộp
-    state.selection = null; state.float = null;
-  };
   const hasSelection = () => state.selection?.source === state.qa.source && state.selection.lines?.length > 0;
   const makeQuestions = async (type = 'mcq', { whole = false } = {}) => {
-    if (state.drafts[state.qa.source]) {
-      try { await saveSource(); } catch (error) { state.error = `Chưa lưu được chỉnh sửa: ${error?.message || error}`; draw(); return; }
-      if (!whole) { state.error = 'Đã lưu chỉnh sửa. Bôi đen lại đoạn cần tạo câu hỏi.'; draw(); return; }
-    }
     const picked = !whole && hasSelection() ? state.selection.lines : [];
     const all = sourceLines(state.md[state.qa.source]);
     const lines = whole ? wholeLessonLines(all) : all.filter((_, index) => picked.includes(index));
@@ -581,22 +582,37 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const label = type === 'flip' ? 'thẻ lật' : 'câu trắc nghiệm';
     await work('Đang tạo…', async () => { // tên model đã hiện ở hàng trên
       for (const [at, chapter] of chapters.entries()) {
-        const passage = { id: `p${Date.now().toString(36)}${at}`, source: state.qa.source, lines: chapter.lines.map(line => line.text), keys: chapter.lines.map(line => line.key), focus, items: [] };
+        const passage = { id: `p${Date.now().toString(36)}${at}`, source: state.qa.source, lines: chapter.lines.map(line => line.text), keys: chapter.lines.map(line => line.key), rowStart: chapter.lines[0]?.row, focus, items: [] };
+        const parts = splitParts(chapter.lines, all); // 0.6.92: chương chia theo phần (###), Claude ghi mỗi câu thuộc phần nào
         state.qa.passages.push(passage);
         state.qaRunning = passage.id; // dòng "Đang tạo… · 00:09" hiện ngay cạnh nút, các dòng của chương này to lên
         state.busy = chapters.length > 1 ? `Đang tạo… chương ${at + 1}/${chapters.length}` : 'Đang tạo…';
         draw();
+        // Đang tạo chương nào thì tiêu đề chương đó nằm đầu khung trái (anh nhìn biết đang tới đâu).
+        if (chapters.length > 1) scrollSource((chapter.lines.find(line => line.level) || chapter.lines[0]).row);
         const where = chapters.length > 1 ? `Chương "${chapter.title}": ` : '';
         try {
-          const args = { info, passage: passage.lines.join('\n'), focus, chapters: chapters.length > 1 ? titles : [], current: chapter.title };
+          const args = { info, passage: partPassage(parts), focus, chapters: chapters.length > 1 ? titles : [], current: chapter.title };
           const raw = await lessonClaude(type === 'flip' ? flipQuestionsPrompt(args) : questionsPrompt({ ...args, rules: readRules() }), model);
           let items;
           try { items = parseQuestions(raw); } catch (error) {
             await vaultWrite(state.vault, `${folder}/Lỗi Bộ câu hỏi.md`, raw).catch(() => {});
             throw new Error(`${error.message} Kết quả thô lưu ở file "Lỗi Bộ câu hỏi" trong thư mục bài.`);
           }
-          // 0.6.91: không tạo giải thích (Claude chỉ ghi dòng Nhãn), ô Giải thích để trống, anh tự thêm khi cần.
-          passage.items = items.filter(item => item.card.type === type).map(item => shuffleChoices(item));
+          // 0.6.92: Claude không viết giải thích; app chép nguyên phần (###) chứa câu làm Giải thích và nhớ vị trí nguồn (trỏ lại khi xem câu).
+          //   Mã phần sai/thiếu: chương chỉ có một phần thì lấy phần đó, không thì để trống (vẫn trỏ được về chương).
+          const named = parts.filter(part => part.id);
+          const order = new Map(named.map((part, index) => [part.id, index]));
+          passage.items = items.filter(item => item.card.type === type)
+            .map(item => ({ item, part: named.find(part => part.id === item.part) || (named.length === 1 ? named[0] : null) }))
+            .map((entry, index) => ({ ...entry, index })).sort((x, y) => (order.get(x.part?.id) ?? Infinity) - (order.get(y.part?.id) ?? Infinity) || x.index - y.index)
+            .map(({ item, part }) => {
+              const next = shuffleChoices(item);
+              if (!part) return next;
+              const label = String(next.card.explanation || '').trim();
+              const src = { chapter: chapter.title, part: part.id, title: part.title, rows: [part.lines[0].row, part.lines[part.lines.length - 1].row] };
+              return { ...next, card: next.card.type === 'mcq' ? { ...next.card, explanation: [label, partText(part)].filter(Boolean).join('\n') } : next.card, src };
+            });
           if (!passage.items.length) throw new Error(`Claude không trả về ${label} nào.`);
         } catch (error) { warn(`${where}${error?.message || 'Lỗi không rõ.'}`); }
         // Lỗi, không ra câu nào thì bỏ đoạn đó (dòng nguồn hết nổi).
@@ -785,7 +801,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       if (state.editing) finishEdit();
       state.stage = Number(target.dataset.lessonStep); state.error = ''; state.modeOpen = false; draw();
       // Mở Bộ câu hỏi: đọc lại bộ thẻ (anh có thể vừa xoá/sửa thẻ ở Anki) để số và dòng mờ đúng.
-      if (STAGES[state.stage].id === 'cards') loadDeckCards().then(() => { if (STAGES[state.stage].id === 'cards') draw(); });
+      if (STAGES[state.stage].id === 'cards') {
+        loadDeckCards().then(() => { if (STAGES[state.stage].id === 'cards') draw(); });
+        reloadSource().then(changed => { if (changed && STAGES[state.stage].id === 'cards') draw(); }); // 0.6.92: anh vừa sửa trong Obsidian cũng thấy ngay
+      }
       return;
     }
     if (target.matches('[data-ring]')) {
@@ -802,7 +821,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     if (target.matches('[data-lesson-paste]')) { work('Đang dán nội dung…', () => useText(lessonPasteText, 'paste')); return; }
     if (target.matches('[data-lesson-all]')) {
       const at = STAGES[state.stage].id;
-      if (at === 'normalize') { state.stage = stageIndex('cards'); state.selection = null; state.float = null; draw(); makeQuestions('mcq', { whole: true }); return; }
+      if (at === 'normalize') { state.stage = stageIndex('cards'); state.selection = null; state.float = null; draw(); reloadSource().then(() => makeQuestions('mcq', { whole: true })); return; }
       work(at === 'extract' ? 'Đang chuẩn hoá…' : 'Đang soạn bài…', () => runAll({ force: at === 'extract' }), { timed: true });
       return;
     }
@@ -821,7 +840,6 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       panel.querySelector(`[data-qa-p="${MANUAL_PASSAGE}"][data-qa-i="0"][data-qa-field]:not([type=radio])`)?.focus();
       return;
     }
-    if (target.matches('[data-qa-source-save]')) { saveSource().then(draw, error => { state.error = `Chưa lưu được chỉnh sửa: ${error?.message || error}`; draw(); }); return; }
     if (target.matches('[data-qa-prompt]')) { state.prompt = state.prompt === null ? (readRules() || DEFAULT_QUESTION_RULES) : null; state.float = null; draw(); return; }
     if (target.matches('[data-qa-prompt-close]')) { state.prompt = null; draw(); return; }
     if (target.matches('[data-qa-prompt-reset]')) { state.prompt = DEFAULT_QUESTION_RULES; draw(); return; }
@@ -878,37 +896,6 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       return;
     }
     if (event.key === 'Escape' && state.editing) { event.preventDefault(); event.stopPropagation(); finishEdit(); return; }
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's' && state.drafts[state.qa.source]) {
-      event.preventDefault();
-      saveSource().then(draw, error => { state.error = `Chưa lưu được chỉnh sửa: ${error?.message || error}`; draw(); });
-      return;
-    }
-    const box = event.target.closest?.('[data-qa-lines]');
-    if (!box || event.key !== 'Enter' || event.isComposing) return;
-    // Enter: tách dòng tại con trỏ thành dòng mới cùng thụt lề (dòng gạch đầu dòng thì dòng mới cũng có "- ").
-    event.preventDefault();
-    const selection = document.getSelection();
-    if (!selection?.rangeCount) return;
-    const range = selection.getRangeAt(0);
-    range.deleteContents();
-    const start = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
-    const line = start?.closest('.lesson-qa-line');
-    if (!line || !box.contains(line)) return;
-    const rest = document.createRange();
-    rest.setStart(range.startContainer, range.startOffset);
-    rest.setEnd(line, line.childNodes.length);
-    const tail = rawText(rest.extractContents());
-    const next = document.createElement('p');
-    next.className = 'lesson-qa-line';
-    next.style.setProperty('--indent', line.style.getPropertyValue('--indent') || '0');
-    const bullet = /^- /.test(rawText(line)) && !/^- /.test(tail) ? '- ' : '';
-    next.textContent = `${bullet}${tail}`;
-    line.after(next);
-    const caret = document.createRange();
-    caret.setStart(next.firstChild || next, bullet.length);
-    caret.collapse(true);
-    selection.removeAllRanges(); selection.addRange(caret);
-    noteEdit(box);
   });
   // 0.6.85: khung Nội dung / Chuẩn hoá sửa liền mạch như Google Docs — bấm một lần vào đâu cũng có dấu nháy, sửa qua nhiều dòng.
   //   Không vẽ lại khi đang gõ (giữ dấu nháy): md luôn dựng lại từ bản gốc lúc vẽ + chữ từng khối trên khung.
@@ -957,6 +944,16 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     return { md: lines.map(row => row.text).join('\n'), lineOf: new Map(lines.map((row, at) => [row.el, at]).filter(([el]) => el)) }; // số dòng tính trên cả file (kể cả dòng trống)
   };
   const liveMd = box => liveBuild(box).md;
+  // 0.6.92: sang bước Bộ câu hỏi thì đọc lại file Chuẩn hoá (anh có thể vừa sửa trong Obsidian). Đợi lưu xong chỗ vừa sửa trên khung trước.
+  let saving = Promise.resolve();
+  const reloadSource = async () => {
+    await saving.catch(() => {});
+    if (!state.vault || state.editing || live?.dirty) return false;
+    const text = await vaultRead(state.vault, stageFile(folder, state.qa.source)).catch(() => null);
+    if (text === null || text === undefined || text === state.md[state.qa.source]) return false;
+    state.md[state.qa.source] = text;
+    return true;
+  };
   const liveSave = () => {
     const box = panel.querySelector('[data-live]');
     if (!live?.dirty || !box || box.dataset.live !== live.id) return Promise.resolve();
@@ -966,7 +963,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     state.md[id] = md;
     const status = panel.querySelector('[data-node-status="normalize"]'); // sửa Nội dung: Chuẩn hoá hiện "Cần chạy lại" ngay (0.6.90)
     if (status) status.textContent = nodeStatus('normalize');
-    return vaultWrite(state.vault, stageFile(folder, id), md)
+    return (saving = vaultWrite(state.vault, stageFile(folder, id), md))
       .then(() => { stageDirty.add(id); }) // Google Docs cập nhật một lần khi đóng hộp
       .catch(error => { warn(`Chưa lưu được Obsidian: ${error?.message || error}`); draw(); });
   };
@@ -1232,6 +1229,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   };
   panel.addEventListener('click', event => { const view = event.target.closest?.('[data-qa-math]'); if (view && !event.target.closest('a')) { event.preventDefault(); openMath(view); } }); // preventDefault: lựa chọn nằm trong <label>, không cho bấm nhầm sang nút đáp án
   panel.addEventListener('keydown', event => { if ((event.key === 'Enter' || event.key === ' ') && event.target.matches?.('[data-qa-math]')) { event.preventDefault(); openMath(event.target); } });
+  // 0.6.92: bấm vào một câu (hoặc vào ô của câu) thì khung trái cuộn tới và tô phần nguồn của câu đó.
+  panel.addEventListener('focusin', event => { const card = event.target.closest?.('[data-qa-card]'); if (card) lookAt(card.dataset.qaCard, Number(card.dataset.qaI)); });
+  panel.addEventListener('click', event => { const card = event.target.closest?.('[data-qa-card]'); if (card && !event.target.closest('button')) lookAt(card.dataset.qaCard, Number(card.dataset.qaI)); });
   panel.addEventListener('focusout', event => {
     // Rời ô câu hỏi có công thức: ẩn ô chữ, vẽ lại công thức.
     if (event.target.matches?.('textarea[data-qa-field]') && hasMath(event.target.value)) {
@@ -1257,7 +1257,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
       editTimer = setTimeout(() => saveEdit().catch(error => { state.editSaved = `Chưa lưu được: ${error?.message || error}`; const box = panel.querySelector('[data-lesson-edit-status]'); if (box) box.textContent = state.editSaved; }), 1000);
       return;
     }
-    if (event.target.matches?.('[data-qa-lines]')) { noteEdit(event.target); return; } if (event.target.matches('[data-qa-prompt-text]')) { state.prompt = event.target.value; return; } if (event.target.matches('[data-qa-field]')) { editField(event.target); if (event.target.matches('textarea')) fit(event.target); } });
+    if (event.target.matches('[data-qa-prompt-text]')) { state.prompt = event.target.value; return; } if (event.target.matches('[data-qa-field]')) { editField(event.target); if (event.target.matches('textarea')) fit(event.target); } });
   panel.addEventListener('change', event => {
     if (event.target.matches('[data-qa-field]')) {
       editField(event.target);

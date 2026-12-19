@@ -607,75 +607,19 @@ export function sourceLines(markdown) {
 // Chữ của dòng để hiện ra (bỏ dấu tiêu đề, giữ gạch đầu dòng).
 export const shownLine = line => line.text.replace(/^#{1,6}\s+/, '').replace(/\*\*(.+?)\*\*/g, '$1');
 
-// Sửa thẳng bên nguồn (0.6.11): anh sửa chữ hiện ra của một dòng → ghi vào dòng md gốc, chỉ thay đúng đoạn chữ đã đổi
-// (giữ thụt lề, dấu #, gạch đầu dòng, chữ đậm, link Obsidian, (Slide …) nếu chỗ sửa không chạm vào chúng).
-const countOf = (text, part) => (part ? text.split(part).length - 1 : 0);
-export function editLine(raw, before, after) {
-  const old = String(before), neu = String(after);
-  if (old === neu) return raw;
-  let head = 0;
-  while (head < old.length && head < neu.length && old[head] === neu[head]) head += 1;
-  let tail = 0;
-  while (tail < old.length - head && tail < neu.length - head && old[old.length - 1 - tail] === neu[neu.length - 1 - tail]) tail += 1;
-  const oldMid = old.slice(head, old.length - tail), newMid = neu.slice(head, neu.length - tail);
-  if (oldMid && countOf(raw, oldMid) === 1) return raw.replace(oldMid, () => newMid);
-  if (!oldMid) {
-    for (let size = Math.min(head, 24); size > 0; size -= 1) {
-      const mark = old.slice(head - size, head);
-      if (countOf(raw, mark) === 1) { const at = raw.indexOf(mark) + mark.length; return raw.slice(0, at) + newMid + raw.slice(at); }
-    }
-    for (let size = Math.min(old.length - head, 24); size > 0; size -= 1) {
-      const mark = old.slice(head, head + size);
-      if (countOf(raw, mark) === 1) { const at = raw.indexOf(mark); return raw.slice(0, at) + newMid + raw.slice(at); }
-    }
-  }
-  // Không dò được chỗ sửa: ghi lại cả dòng bằng chữ mới, giữ thụt lề, dấu tiêu đề và (Slide …) ở cuối.
-  const [, space = '', marks = ''] = raw.match(/^(\s*)(#{1,6}\s+)?/) || [];
-  const span = raw.match(/\s*<span[^>]*>[\s\S]*?<\/span>\s*$/)?.[0] || '';
-  return `${space}${marks}${neu.trim()}${span}`;
-}
-// Ghi lại cả file sau khi sửa: entries là các dòng đang hiện theo thứ tự, { line: chỉ số dòng nguồn (null = dòng mới), text }.
-// Dòng nguồn không còn (hoặc bị xoá hết chữ) thì bỏ khỏi file; dòng mới chèn sau dòng đứng trước nó, cùng thụt lề.
-// Phần không hiện ra (ghi chú ẩn, thời gian soạn, mục Cần lưu tâm, dòng trống) giữ nguyên.
-export function applySourceEdits(markdown, entries) {
-  const text = String(markdown || '').replace(/\r/g, '');
-  const rows = text.split('\n');
-  const lines = sourceLines(text);
-  const out = rows.map(raw => [raw]);
-  const kept = new Set();
-  const before = [];
-  let anchor = -1; // dòng md của dòng nguồn đứng ngay trước; -1 = chưa gặp dòng nguồn nào
-  for (const entry of entries || []) {
-    const value = String(entry.text ?? '').replace(/\u00a0/g, ' ').replace(/\s+$/, '');
-    const line = Number.isInteger(entry.line) && !kept.has(entry.line) ? lines[entry.line] : null;
-    if (line) {
-      anchor = line.row;
-      if (!value.trim()) continue;
-      kept.add(entry.line);
-      out[line.row][0] = editLine(rows[line.row], shownLine(line), value);
-      continue;
-    }
-    if (!value.trim()) continue;
-    const near = rows[anchor >= 0 ? anchor : lines[0]?.row] || '';
-    const added = `${/^\s*#{1,6}\s/.test(near) ? '' : near.match(/^\s*/)[0]}${value.trim()}`;
-    if (anchor < 0) before.push(added); else out[anchor].push(added);
-  }
-  lines.forEach((line, index) => { if (!kept.has(index)) out[line.row].shift(); });
-  if (before.length) {
-    if (lines.length) out[lines[0].row].unshift(...before); else out.push(before);
-  }
-  return out.flat().join('\n');
-}
 
 // Phần "Yêu cầu" của lời nhắc tạo câu hỏi: anh tự chỉnh được ở nút Prompt (nhớ trên máy). App tự ghép thông tin bài, đoạn, ý chính và dạng JSON.
 // Dòng định dạng kết quả, app luôn tự ghép vào cuối (khung Prompt hiện chữ xám để anh xem, không sửa được).
 // 0.6.91 (anh chốt): không tạo giải thích nữa, anh cần thì tự thêm. Claude chỉ ghi dòng Nhãn (app dùng cho chip mức câu hỏi và lọc khi học).
 //   Phần này luôn đi cuối lời nhắc nên áp dụng cả khi anh đã sửa Yêu cầu riêng.
 export const EXPLANATION_RULE = `explanation chỉ ghi đúng một dòng "Nhãn: <Nhận biết | Thông hiểu | Vận dụng> · <tên dạng câu>" (vd "Nhãn: Nhận biết · Đảo chiều"). Không viết giải thích, nguồn hay căn cứ.`;
+// 0.6.92: đoạn bài có mã phần [P1], [P2]…; mỗi câu ghi "part" để app gắn đúng phần làm giải thích và trỏ về nguồn.
+export const PART_RULE = 'Đoạn bài chia thành các phần, mỗi phần mở đầu bằng mã riêng một dòng như [P1], [P2]. Soạn lần lượt từng phần từ trên xuống; mỗi câu ghi "part" là mã của phần chứa kiến thức của câu (vd "P1"), mỗi câu một mã.';
 export const QUESTION_FORMAT = `${EXPLANATION_RULE}
+${PART_RULE}
 
 Chỉ trả về MỘT JSON đúng dạng sau, không giải thích, không bọc trong \`\`\`:
-{"cards":[{"type":"mcq","question":"…","choices":["…","…","…","…"],"correct":0,"explanation":"…"}]}`;
+{"cards":[{"type":"mcq","part":"P1","question":"…","choices":["…","…","…","…"],"correct":0,"explanation":"…"}]}`;
 export const DEFAULT_QUESTION_RULES = `VAI TRÒ & MỤC TIÊU
 Bạn là chuyên gia thiết kế đề thi y sinh, giải phẫu, sinh lý và khoa học sức khỏe. Chuyển nội dung bài học được cung cấp thành câu trắc nghiệm 4 lựa chọn, đúng 1 đáp án đúng, để học sâu, nhớ lâu, chống học vẹt: cùng một đơn vị kiến thức được hỏi từ nhiều góc, phân tầng từ nhận diện mặt chữ đến xử lý chuỗi cơ chế và vận dụng lâm sàng.
 
@@ -821,6 +765,22 @@ export function splitChapters(lines, all = lines) {
   }
   return chapters;
 }
+// 0.6.92: chia chương thành các PHẦN (tiêu đề ngay dưới mức chương, thường là "###"). Đoạn ngay dưới "##" trước "###" đầu tiên là một phần riêng;
+//   "####" trở xuống thuộc phần chứa nó. Mỗi phần { id: 'P1', title, lines }; phần chỉ có dòng tiêu đề (không có chữ) không có mã.
+export function splitParts(lines, all = lines) {
+  const level = (chapterLevel(all) || 2) + 1;
+  const parts = [];
+  for (const line of Array.isArray(lines) ? lines : []) {
+    if (!parts.length || (line.level && line.level <= level)) parts.push({ title: line.level ? shownLine(line) : '', lines: [] });
+    parts[parts.length - 1].lines.push(line);
+  }
+  let count = 0;
+  return parts.map(part => ({ ...part, id: part.lines.some(line => !line.level) ? `P${++count}` : '' }));
+}
+// Đoạn gửi Claude: mỗi phần có mã "[P1]" ở dòng riêng ngay trước phần đó, để Claude ghi mỗi câu thuộc phần nào.
+export const partPassage = parts => parts.flatMap(part => [...(part.id ? [`[${part.id}]`] : []), ...part.lines.map(line => line.text)]).join('\n');
+// Giải thích của câu = toàn bộ chữ của đúng phần đó trong bài (app tự chép, không tốn token): tiêu đề bỏ dấu #, giữ thụt lề danh sách.
+export const partText = part => part.lines.map(line => (line.level ? shownLine(line) : `${'  '.repeat(Math.max(0, line.indent - 1))}${line.text}`)).join('\n').trim();
 
 // Đọc câu hỏi Claude trả về → [{ card, aid: { guide, hints } }] (thẻ không hợp lệ thì bỏ).
 // Anh không dùng chữ đậm trong câu hỏi: bỏ dấu **…** / __…__ nếu Claude lỡ thêm.
@@ -842,10 +802,10 @@ export function parseQuestions(text) {
       const choices = (Array.isArray(item.choices) ? item.choices : []).map(plainBold).slice(0, MCQ_CHOICES - 1);
       const card = normalizeCard({ id: newId(), type: 'mcq', question: plainBold(item.question), choices, correct: Number(item.correct) || 0, explanation: plainHeadings(plainBold(item.explanation)) });
       const hints = choices.map((_, index) => String(item.hints?.[index] ?? '').trim().slice(0, 80));
-      if (!validateCard(card)) out.push({ card, aid: { guide, hints } });
+      if (!validateCard(card)) out.push({ card, aid: { guide, hints }, part: String(item.part || '').trim().replace(/^\[|\]$/g, '').toUpperCase() });
     } else {
       const card = normalizeCard({ id: newId(), type: 'flip', front: plainBold(item?.front), back: plainBold(item?.back) });
-      if (!validateCard(card)) out.push({ card, aid: { guide, hints: [] } });
+      if (!validateCard(card)) out.push({ card, aid: { guide, hints: [] }, part: String(item?.part || '').trim().replace(/^\[|\]$/g, '').toUpperCase() });
     }
   }
   if (!out.length) throw new Error('Claude không trả về câu hỏi hợp lệ nào.');

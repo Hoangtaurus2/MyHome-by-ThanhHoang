@@ -216,28 +216,31 @@ assert.match(QUESTION_FORMAT, /^explanation chỉ ghi đúng một dòng[\s\S]*\
   assert.match(explanationText('Khái niệm: cơ\n- "X": đúng'), /<span class="explain-detail">- &quot;X&quot;: đúng<\/span>/);
 }
 
-// Sửa thẳng bên nguồn (0.6.11): chỉ thay đúng chữ đã sửa, giữ tiền tố, chữ đậm, link, (Slide …), phần ẩn.
+// Khung nguồn (0.6.92 chỉ xem, sửa ở bước Chuẩn hoá): dòng nguồn giữ số dòng md (row) để trỏ đúng khối đã vẽ.
 {
-  const { applySourceEdits, editLine } = await import('../src/modules/lesson-builder.js');
   const md = '# Bài\n- Thời gian soạn: 10:00\n<!-- ẩn\nhai dòng -->\n## I. Đại cương <span class="s">(Slide 2)</span>\n- **[[K/2. Chuẩn hoá#I. A|Neuron]]**: tế bào\n  - Sợi trục\n\n## Cần lưu tâm\n- [ ] Hỏi thầy';
-  const shown = sourceLines(md);
-  assert.deepEqual(shown.map(line => line.row), [0, 4, 5, 6]);
-  const entries = shown.map((line, index) => ({ line: index, text: shownLine(line) }));
-  assert.equal(applySourceEdits(md, entries), md);
-  entries[1].text = 'I. Đại cương về cơ';
-  entries[2].text = '- Neuron: tế bào thần kinh';
-  entries.splice(4, 0, { line: null, text: '- Sợi nhánh' });
-  const out = applySourceEdits(md, entries);
-  assert.match(out, /\n## I\. Đại cương về cơ <span class="s">\(Slide 2\)<\/span>\n/);
-  assert.match(out, /\n- \*\*\[\[K\/2\. Chuẩn hoá#I\. A\|Neuron\]\]\*\*: tế bào thần kinh\n {2}- Sợi trục\n {2}- Sợi nhánh\n/);
-  assert.match(out, /<!-- ẩn\nhai dòng -->/);
-  assert.match(out, /## Cần lưu tâm\n- \[ \] Hỏi thầy$/);
-  // Xoá một dòng (hoặc xoá hết chữ của dòng) thì bỏ dòng đó khỏi file.
-  assert.doesNotMatch(applySourceEdits(md, entries.filter(entry => entry.line !== 3)), /Sợi trục/);
-  assert.doesNotMatch(applySourceEdits(md, entries.map(entry => (entry.line === 3 ? { ...entry, text: ' ' } : entry))), /Sợi trục/);
-  // Không dò được chỗ sửa thì ghi lại cả dòng, giữ thụt lề và dấu tiêu đề.
-  assert.equal(editLine('  ### A **x** a', 'A x a', 'B y'), '  ### B y');
-  assert.equal(editLine('- **Cơ**: co rút', '- Cơ: co rút', '- Cơ: co rút mạnh'), '- **Cơ**: co rút mạnh');
+  assert.deepEqual(sourceLines(md).map(line => line.row), [0, 4, 5, 6]);
+}
+
+// 0.6.92 Tạo câu hỏi theo chương → phần (###): mã phần [Pn] gửi Claude, giải thích = nguyên phần (app chép), không cả chương.
+{
+  const { splitParts, partPassage, partText, parseQuestions, QUESTION_FORMAT, questionsPrompt } = await import('../src/modules/lesson-builder.js');
+  const md = '# Bài\n## I. A\nDẫn chương\n### 1. Một\n- ý 1\n    - ý con\n#### a. Nhỏ\n- ý 2\n### 2. Hai\n- ý 3\n## II. B\n### 1. Ba\n- ý 4';
+  const all = sourceLines(md);
+  const chapter = all.slice(1, 10); // ## I. A … - ý 3
+  const parts = splitParts(chapter, all);
+  assert.deepEqual(parts.map(part => [part.id, part.title, part.lines.length]), [['P1', 'I. A', 2], ['P2', '1. Một', 5], ['P3', '2. Hai', 2]]);
+  assert.equal(partPassage(parts), '[P1]\n## I. A\nDẫn chương\n[P2]\n### 1. Một\n- ý 1\n- ý con\n#### a. Nhỏ\n- ý 2\n[P3]\n### 2. Hai\n- ý 3');
+  assert.equal(partText(parts[1]), '1. Một\n- ý 1\n  - ý con\na. Nhỏ\n- ý 2');
+  assert.doesNotMatch(partText(parts[1]), /ý 3|Dẫn chương/); // chỉ một phần
+  // ## rồi ### ngay: phần chỉ có tiêu đề chương không có mã.
+  const second = splitParts(all.slice(10), all);
+  assert.deepEqual(second.map(part => part.id), ['', 'P1']);
+  const items = parseQuestions('{"cards":[{"type":"mcq","part":"[p2]","question":"Q?","choices":["a","b","c","d"],"correct":0,"explanation":"Nhãn: Nhận biết · Hỏi thẳng"}]}');
+  assert.equal(items[0].part, 'P2');
+  assert.match(QUESTION_FORMAT, /"part":"P1"/);
+  assert.match(questionsPrompt({ passage: 'x', rules: 'Riêng' }), /mỗi câu ghi "part"/);
+  console.log('parts ok');
 }
 
 // Mức câu hỏi (0.6.13): nhãn ở dòng đầu Giải thích, lọc khi học, mở dần theo lần học.
