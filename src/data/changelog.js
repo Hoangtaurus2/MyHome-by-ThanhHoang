@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.93',
     date: '2026-12-19',
     title: 'Soạn bài: nhập hoặc đổi tên bài không còn mất bài đã soạn',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Soạn bài: thư mục và file "<bài>.md" trong Obsidian đặt theo tên bài, nên khi anh nhập tên bài (lúc trước để trống) hoặc đổi tên, mở lại Soạn bài thấy trống. Nay chưa cập nhật thì Soạn bài vẫn mở bài theo tên cũ; Cập nhật thì chuyển file sang tên mới, giữ bộ câu hỏi đang soạn và đúng Google Docs cũ (đổi tên Docs). Chỗ tên mới đã có bài soạn khác thì không ghi đè, báo anh.',
