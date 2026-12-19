@@ -248,18 +248,11 @@ assert.equal(tidyOutline('# Bài – Tổng quan\n### I. Mục\n- a\n        - b
   console.log('fast drop ok');
 }
 
-// 0.6.96: hai chỗ đều có bài → anh chọn giữ bản nào, bản kia cất vào ".soan-bai/_Bản cũ" (không xoá); chỗ mới chỉ có file trống thì cất đi rồi chuyển.
+// 0.6.96 (anh chốt): bài đang mở trong app là bản đúng; Cập nhật đè lên file cũ ở tên mới (vào Thùng rác Drive), không hỏi, không cất bản phụ.
 {
   const { readFileSync } = await import('node:fs');
   const dialog = readFileSync(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
-  assert.match(dialog, /export const ARCHIVE_ROOT = `\$\{WORK_ROOT\}\/_Bản cũ`;/);
-  assert.match(dialog, /\[`Giữ bản tên cũ\$\{tag\(old, fresh\)\}`, `Giữ bản tên mới\$\{tag\(fresh, old\)\}`, 'Để sau'\]/);
-  assert.match(dialog, /await archiveFiles\(vault, item\.moves\.map\(\(\[, to\]\) => to\), `\$\{item\.to\.split\('\/'\)\.pop\(\)\} \(trống\)`\);/);
-  assert.doesNotMatch(dialog, /ok: 'Đã hiểu', cancel: 'Đóng'/);
-  assert.doesNotMatch(dialog, /vaultRemove\(vault, file\)\) kept/); // cất, không xoá
-  const ask = readFileSync(new URL('../src/modules/ask-confirm.js', import.meta.url), 'utf8');
-  assert.match(ask, /export function askChoice\(message, options\)/);
-  const rust = readFileSync(new URL('../src-tauri/src/lib.rs', import.meta.url), 'utf8');
-  assert.match(rust, /vault::vault_modified,/);
-  console.log('keep choice ok');
+  assert.match(dialog, /await removeFiles\(vault, item\.moves\.map\(\(\[, to\]\) => to\)\);/);
+  assert.doesNotMatch(dialog, /_Bản cũ|askChoice|ok: 'Đã hiểu'|status: 'conflict'/);
+  console.log('app copy wins ok');
 }

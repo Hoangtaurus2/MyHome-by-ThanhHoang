@@ -18,7 +18,6 @@ export const vaultRead = (vault, file) => call('vault_read', { vault, file });
 export const vaultCreate = (vault, file, content) => call('vault_create', { vault, file, content });
 export const vaultWrite = (vault, file, content) => call('vault_write', { vault, file, content });
 export const vaultRename = (vault, from, to) => call('vault_rename', { vault, from, to });
-export const vaultModified = (vault, file) => call('vault_modified', { vault, file });
 export const vaultPrune = (vault, dir) => call('vault_prune', { vault, dir });
 export const vaultRemove = (vault, file) => call('vault_remove', { vault, file });
 export const vaultOpen = (vault, file, page = null) => call('vault_open', { vault, file, page });

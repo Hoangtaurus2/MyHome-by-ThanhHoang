@@ -2440,5 +2440,3 @@ body.practice-zoomed .app-header { display: none; }
 .change-pill { flex: none; align-self: center; padding: 4px 10px; border: 1px solid var(--terracotta); border-radius: 999px; background: #fff4ec; color: var(--terracotta); font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .change-pill:hover { background: var(--terracotta); color: #fff; }
 .change-pill:disabled { opacity: .6; cursor: wait; }
-/* 0.6.96: hộp chọn nhiều nút (giữ bản soạn nào): nút xuống hàng khi dài */
-.ask-choice { flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
