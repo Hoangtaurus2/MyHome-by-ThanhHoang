@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.93',
+    date: '2026-12-19',
+    title: 'Soạn bài: nhập hoặc đổi tên bài không còn mất bài đã soạn',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Soạn bài: thư mục và file "<bài>.md" trong Obsidian đặt theo tên bài, nên khi anh nhập tên bài (lúc trước để trống) hoặc đổi tên, mở lại Soạn bài thấy trống. Nay app tự chuyển file Soạn bài từ tên cũ sang tên mới, giữ bộ câu hỏi đang soạn và đúng Google Docs cũ (tự đổi tên Docs theo tên mới). Chỗ tên mới đã có bài soạn thì không ghi đè, báo anh chỗ bản cũ.',
+      ],
+    },
+  },
+  {
     version: '0.6.92',
     date: '2026-12-19',
     title: 'Soạn bài: Bộ câu hỏi tạo theo chương → phần, giải thích là đúng phần đó, khung trái như Chuẩn hoá',

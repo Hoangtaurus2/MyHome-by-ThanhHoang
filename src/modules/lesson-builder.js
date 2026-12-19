@@ -980,6 +980,16 @@ export const normalizeStale = (extract, normalize, mark) => hasContent(normalize
 // Nút "Xoá toàn bộ nội dung bài học" (0.6.90, anh chốt "xoá là xoá hết"): mọi file Soạn bài của MỘT bài trong kho Obsidian
 //   (thư mục ẩn .soan-bai/<bài>/, file Chuẩn hoá thấy được, Tổng quan cũ, cả chỗ cũ trước 0.6.62), thư mục để dọn nếu trống,
 //   mã Google Docs của bài và mã nhớ trên máy. Chỉ là file mang tên các bước trong thư mục riêng của bài — không bao giờ cả thư mục GV/học phần.
+// 0.6.93: tên bài đổi (kể cả từ chưa có tên sang có tên) thì thư mục Soạn bài, file "<bài>.md" và mã bài (Docs, dữ liệu máy) đổi theo.
+//   Các cặp [chỗ cũ, chỗ mới] để chuyển file Soạn bài sang tên mới; mã cũ/mới để chuyển dữ liệu nhớ trên máy. Tên giống nhau thì không có gì.
+//   Tên bài cũ có thể đoán: phần trước ": " (lúc chưa nhập tên bài, "B1 – LT1 (4 tiết)").
+export const bareLessonName = name => String(name || '').split(': ')[0].trim();
+export function renameMoves(session, lessonIndex = 0, oldName = '', newName = '') {
+  const from = lessonFolder(session, lessonIndex, oldName), to = lessonFolder(session, lessonIndex, newName);
+  if (from === to) return { from, to, moves: [], oldKey: '', newKey: '' };
+  const moves = [...lessonFiles().map(name => [`${from}/${name}`, `${to}/${name}`]), [stageFile(from, 'normalize'), stageFile(to, 'normalize')], [oldOverviewFile(from), oldOverviewFile(to)]];
+  return { from, to, moves: moves.filter(([source, target], index) => source !== target && moves.findIndex(([other]) => other === source) === index), oldKey: oldLessonFolder(session, lessonIndex, oldName), newKey: oldLessonFolder(session, lessonIndex, newName) };
+}
 export function lessonCleanup(session, lessonIndex = 0, lessonName = '') {
   const key = oldLessonFolder(session, lessonIndex, lessonName);
   const folders = [...new Set([lessonFolder(session, lessonIndex, lessonName), midLessonFolder(session, lessonName), key].filter(Boolean))];

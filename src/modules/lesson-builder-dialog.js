@@ -15,7 +15,7 @@ import { DECK_TAGS, deckTag } from './deck-flags.js';
 import { deckIdFor } from './anki-cards.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, splitParts, partPassage, partText, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale, lessonCleanup } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, splitParts, bareLessonName, renameMoves, partPassage, partText, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale, lessonCleanup } from './lesson-builder.js';
 import { driveFindDoc, driveSaveDoc, driveTrashDoc, vaultRemove, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultPrune, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Bộ câu hỏi Sonnet (khoá v2 để bỏ lựa chọn cũ).
@@ -36,6 +36,24 @@ const saveMark = (folder, mark) => { try { localStorage.setItem(MARK_KEY(folder)
 const saveDocs = (folder, docs) => { try { localStorage.setItem(DOCS_KEY(folder), JSON.stringify(docs)); } catch { /* bỏ qua */ } };
 // Bộ câu hỏi đang soạn dở (các đoạn đã chọn, câu hỏi chưa lưu), nhớ trên máy này để đóng mở lại không mất.
 const QA_KEY = folder => `myhome-lesson-questions:${folder}`;
+// 0.6.93: nhớ tên bài lần mở trước của mỗi bộ thẻ (mã bộ thẻ không đổi khi đổi tên bài) để biết tên vừa đổi.
+const PLACE_KEY = deckId => `myhome-lesson-place:${deckId}`;
+const readPlace = deckId => { try { return deckId ? localStorage.getItem(PLACE_KEY(deckId)) || '' : ''; } catch { return ''; } };
+const savePlace = (deckId, name) => { try { if (deckId) localStorage.setItem(PLACE_KEY(deckId), name); } catch { /* bỏ qua */ } };
+// Chuyển dữ liệu nhớ trên máy (Docs, thời gian, bộ câu hỏi soạn dở, dấu Chuẩn hoá) từ mã tên cũ sang mã tên mới; mã mới đã có thì giữ.
+//   Docs giữ đúng Google Docs cũ (mã Docs cũ lưu kèm), lần lưu tới tự đổi tên Docs theo tên bài mới.
+function moveLocal(oldKey, newKey) {
+  if (!oldKey || oldKey === newKey) return;
+  for (const make of [DOCS_KEY, TIMES_KEY, QA_KEY, MARK_KEY]) {
+    try {
+      let value = localStorage.getItem(make(oldKey));
+      if (value === null || localStorage.getItem(make(newKey)) !== null) continue;
+      if (make === DOCS_KEY) { const docs = JSON.parse(value || '{}') || {}; docs.docKey = docs.docKey || lessonDocKeyOf(oldKey); value = JSON.stringify(docs); }
+      localStorage.setItem(make(newKey), value);
+      localStorage.removeItem(make(oldKey));
+    } catch { /* bỏ qua */ }
+  }
+}
 const readQa = folder => {
   try {
     const value = JSON.parse(localStorage.getItem(QA_KEY(folder)) || '{}') || {};
@@ -63,6 +81,8 @@ async function readyVault() {
 //   cho Google Docs của bài vào Thùng rác Drive, quên dữ liệu Soạn bài nhớ trên máy. Mở lại Soạn bài là bài trắng. Trả số file / Docs đã xoá.
 export async function clearLessonBuild({ session, lessonIndex = 0, lessonName = '' }) {
   const { key, files, folders, docKeys } = lessonCleanup(session, lessonIndex, lessonName);
+  const kept = readDocs(key).docKey; // 0.6.93: bài đổi tên vẫn dùng Docs cũ
+  if (kept && !docKeys.includes(kept)) docKeys.push(kept);
   const vault = await vaultPath();
   let removed = 0, docs = 0;
   if (await vaultCheck(vault)) {
@@ -81,6 +101,10 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   // Mã của bài giữ theo thư mục cũ: Docs đã tạo, thời gian soạn, câu hỏi đang làm vẫn nhận ra sau khi chuyển thư mục.
   const key = oldLessonFolder(session, lessonIndex, heading.lesson);
   const lessonName = heading.lesson || deck.label;
+  // 0.6.93: tên bài vừa đổi (kể cả lúc trước chưa nhập tên bài) → các chỗ của tên cũ để chuyển sang (dữ liệu máy chuyển ngay, file chuyển khi kho sẵn sàng).
+  const renamed = [readPlace(deck.deckId), bareLessonName(heading.lesson)].filter((name, index, list) => name && name !== heading.lesson && list.indexOf(name) === index)
+    .map(name => ({ name, ...renameMoves(session, lessonIndex, name, heading.lesson) })).filter(item => item.moves.length);
+  for (const item of renamed) moveLocal(item.oldKey, item.newKey);
   const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(key), times: readTimes(key), stepStartedAt: 0, docsUrl, qa: readQa(key), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, deckCards: null, editing: '', editSaved: '',
     // Tag bộ thẻ khi nạp (0.6.76): main = bộ thẻ của bài (Bộ câu hỏi), practice = bộ "<bài>. Ôn luyện". Bộ đã có tag thì hiện sẵn tag đó,
     // chưa có thì gợi ý Củng cố / Lượng giá; saved = tag đang lưu (null = chưa đọc).
@@ -434,6 +458,18 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     for (const stage of STAGES) state.md[stage.id] = (await vaultRead(state.vault, stageFile(folder, stage.id))) || '';
     state.picked.clear();
   };
+  // 0.6.93: tên bài đổi → chuyển file Soạn bài từ chỗ tên cũ sang chỗ tên mới (không ghi đè). Chỗ mới đã có bài soạn thì giữ, báo anh chỗ bản cũ.
+  const follow = async () => {
+    const hasAt = async dir => { for (const stage of STAGES) if (hasContent(await vaultRead(state.vault, stageFile(dir, stage.id)).catch(() => ''))) return true; return false; };
+    for (const item of renamed) {
+      if (!(await hasAt(item.from))) continue;
+      if (await hasAt(item.to)) { addNotice(`Bài còn một bản soạn ở tên cũ "${item.name}" (file "${stageFile(item.from, 'normalize')}" trong Obsidian). App giữ bản theo tên mới, không ghi đè.`); continue; }
+      let moved = 0;
+      for (const [from, to] of item.moves) if (await vaultRename(state.vault, from, to).catch(() => false)) moved += 1;
+      await vaultPrune(state.vault, item.from).catch(() => 0);
+      if (moved) addNotice(`Đã chuyển ${moved} file Soạn bài từ tên cũ "${item.name}" sang tên bài mới.`);
+    }
+  };
   // Bài soạn trước 0.5.96: đổi tên file theo thứ tự mới, sửa link trong file dàn ý trỏ sang tên mới của file Chuẩn hoá.
   const migrate = async () => {
     // 0.6.64: bài ở chỗ cũ ("…/Docs/Buổi N/<bài>/" trước 0.6.62, "…/<giảng viên>/<bài>/" của 0.6.62) → Dàn ý thành file "<bài>.md"
@@ -471,7 +507,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
     const before = state.busy;
     say(`Đang lưu Google Docs (${label(id)})…`);
     try {
-      const url = await driveSaveDoc(parent, lessonDocTitle(session, lessonName), lessonDocKeyOf(key), docHtml(text));
+      const url = await driveSaveDoc(parent, lessonDocTitle(session, lessonName), state.docs.docKey || lessonDocKeyOf(key), docHtml(text));
       state.docs.lesson = url;
       saveDocs(key, state.docs);
       addNotice(await linkDoc(url));
@@ -775,7 +811,7 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   };
   const openStageDoc = async () => {
     let url = state.docs.lesson || state.docs.outline; // Docs Tổng quan cũ cùng mã, nay là Docs bài Chuẩn hoá
-    if (!url) url = await driveFindDoc(lessonDocKeyOf(key));
+    if (!url) url = await driveFindDoc(state.docs.docKey || lessonDocKeyOf(key));
     if (!url) throw new Error('Bài chưa có Google Docs. Bấm "Cập nhật từ Obsidian" để tạo.');
     state.docs.lesson = url;
     saveDocs(key, state.docs);
@@ -1286,7 +1322,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   draw();
   await work('Đang mở…', async () => {
     state.vault = await readyVault();
+    await follow();
     await migrate();
+    savePlace(deck.deckId, heading.lesson);
     rememberDeckFile(deck.deckId, flashcardFile(folder)); // khung sửa bộ thẻ vẫn đồng bộ với file "4. Flashcard" cũ
     await sync();
     await loadDeckCards();

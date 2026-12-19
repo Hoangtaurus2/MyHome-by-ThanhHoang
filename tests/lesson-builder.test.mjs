@@ -195,3 +195,22 @@ assert.equal(tidyOutline('# Bài – Tổng quan\n### I. Mục\n- a\n        - b
   assert.ok(key.endsWith(name));
   console.log('lessonCleanup ok');
 }
+
+// 0.6.93: đổi tên bài (kể cả từ chưa có tên) → chuyển file Soạn bài từ chỗ tên cũ sang chỗ tên mới.
+{
+  const { renameMoves, bareLessonName, lessonFolder, stageFile } = await import('../src/modules/lesson-builder.js');
+  const session = { semester: { name: 'Học kì V' }, course: { name: 'Chẩn đoán hình ảnh' }, lecturerName: 'TS. Giảng Viên Đoàn', label: 'Buổi 1', date: '2026-12-19' };
+  assert.equal(bareLessonName('B1 – LT1 (4 tiết): Đại cương về Chẩn đoán hình ảnh'), 'B1 – LT1 (4 tiết)');
+  assert.equal(bareLessonName('B1 – LT1 (4 tiết)'), 'B1 – LT1 (4 tiết)');
+  const plan = renameMoves(session, 0, 'B1 – LT1 (4 tiết)', 'B1 – LT1 (4 tiết): Đại cương về Chẩn đoán hình ảnh');
+  assert.equal(plan.from, lessonFolder(session, 0, 'B1 – LT1 (4 tiết)'));
+  assert.equal(plan.to, lessonFolder(session, 0, 'B1 – LT1 (4 tiết): Đại cương về Chẩn đoán hình ảnh'));
+  assert.match(plan.to, /B1 – LT1 \(4 tiết\) Đại cương về Chẩn đoán hình ảnh$/);
+  const pairs = new Map(plan.moves);
+  assert.equal(pairs.get(`${plan.from}/1. Nội dung.md`), `${plan.to}/1. Nội dung.md`);
+  assert.equal(pairs.get(stageFile(plan.from, 'normalize')), stageFile(plan.to, 'normalize')); // file "<bài>.md" thấy trong Obsidian
+  assert.match(stageFile(plan.to, 'normalize'), /TS\. Giảng Viên Đoàn\/B1 – LT1 \(4 tiết\) Đại cương về Chẩn đoán hình ảnh\.md$/);
+  assert.notEqual(plan.oldKey, plan.newKey);
+  assert.equal(renameMoves(session, 0, 'X', 'X').moves.length, 0);
+  console.log('renameMoves ok');
+}
