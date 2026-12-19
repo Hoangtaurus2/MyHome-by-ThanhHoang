@@ -7,16 +7,16 @@
 import { escapeHtml } from './access-policy.js';
 import { inlineHtml, rawText, markdownHtml, mdFromEdit, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem, goneSpanLines, hasMath } from './md-view.js';
 import { icon } from '../components/icons.js';
-import { askConfirm } from './ask-confirm.js';
+import { askConfirm, askChoice } from './ask-confirm.js';
 import { LEVELS, cardLabel, setLabelLevel, explainParts, composeExplain, mathText } from './anki-view.js';
 import { normalizeCard, validateCard, CARD_TYPE_LABELS } from './anki-cards.js';
 import { loadDeckForEdit, loadDeckTags, saveCardAids, saveDeck, saveDeckTag } from './anki-store.js';
 import { DECK_TAGS, deckTag } from './deck-flags.js';
 import { deckIdFor } from './anki-cards.js';
 import { updateDriveLinks } from './cloud-store.js';
-import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, splitParts, bareLessonName, renameMoves, partPassage, partText, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale, lessonCleanup } from './lesson-builder.js';
-import { driveFindDoc, driveSaveDoc, driveTrashDoc, vaultRemove, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultPrune, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
+import { semesterFolder, safeName } from './obsidian-vault.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, splitParts, bareLessonName, renameMoves, partPassage, partText, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale, lessonCleanup, WORK_ROOT } from './lesson-builder.js';
+import { driveFindDoc, driveSaveDoc, driveTrashDoc, vaultRemove, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultPrune, vaultRead, vaultRename, vaultWrite, vaultModified } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Bộ câu hỏi Sonnet (khoá v2 để bỏ lựa chọn cũ).
 const MODEL_KEY = stageId => `myhome-lesson-model-v2-${stageId}`;
@@ -80,9 +80,25 @@ async function readyVault() {
 // 0.6.93: chuyển file Soạn bài trong kho từ chỗ tên cũ sang chỗ tên mới (không ghi đè).
 //   'moved' = đã chuyển (số file), 'none' = chỗ cũ không có bài, 'conflict' = chỗ mới đã có bài (giữ cả hai, không chuyển).
 const hasBuildAt = async (vault, dir) => { for (const stage of STAGES) if (hasContent(await vaultRead(vault, stageFile(dir, stage.id)).catch(() => ''))) return true; return false; };
+// 0.6.96: bản không giữ (hoặc file trống chắn chỗ) không xoá mà cất vào ".soan-bai/_Bản cũ/<ngày giờ> <bài>/" trong kho.
+export const ARCHIVE_ROOT = `${WORK_ROOT}/_Bản cũ`;
+const stampNow = () => { const d = new Date(), two = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}`; };
+async function archiveFiles(vault, files, name) {
+  const dir = `${ARCHIVE_ROOT}/${stampNow()} ${safeName(name)}`;
+  let kept = 0;
+  for (const file of files) if ((await vaultRead(vault, file).catch(() => null)) !== null && await vaultRename(vault, file, `${dir}/${file.split('/').pop()}`).catch(() => false)) kept += 1;
+  return kept;
+}
+// Giờ sửa mới nhất và số dòng có chữ của một bản soạn (để anh chọn giữ bản nào).
+async function buildInfo(vault, files, normalize) {
+  const times = await Promise.all(files.map(file => vaultModified(vault, file).catch(() => null)));
+  const text = (await vaultRead(vault, normalize).catch(() => '')) || '';
+  return { time: Math.max(0, ...times.filter(Boolean)), lines: text.split('\n').filter(line => line.trim()).length };
+}
 async function moveBuild(vault, item) {
   if (!(await hasBuildAt(vault, item.from))) return { status: 'none', moved: 0 };
   if (await hasBuildAt(vault, item.to)) return { status: 'conflict', moved: 0 };
+  await archiveFiles(vault, item.moves.map(([, to]) => to), `${item.to.split('/').pop()} (trống)`); // chỗ mới chỉ có file trống: cất đi rồi chuyển
   let moved = 0;
   for (const [from, to] of item.moves) if (await vaultRename(vault, from, to).catch(() => false)) moved += 1;
   await vaultPrune(vault, item.from).catch(() => 0);
@@ -107,7 +123,10 @@ export async function lessonRenameCheck({ session, lessonIndex = 0, newName = ''
     const docs = readDocs(item.oldKey);
     if (docs.lesson || docs.outline) lines.push(['Tên Google Docs', docs.title || lessonDocTitle(session, oldName), lessonDocTitle(session, newName)]);
     if (localStorage.getItem(QA_KEY(item.oldKey))) lines.push(['Bộ câu hỏi đang soạn', 'đi theo bài', '']);
-    return { oldName, newName, conflict: await hasBuildAt(vault, item.to), lines };
+    if (!(await hasBuildAt(vault, item.to))) return { oldName, newName, conflict: null, lines };
+    const files = side => item.moves.map(pair => pair[side]);
+    const [old, fresh] = await Promise.all([buildInfo(vault, files(0), stageFile(item.from, 'normalize')), buildInfo(vault, files(1), stageFile(item.to, 'normalize'))]);
+    return { oldName, newName, conflict: { old, new: fresh, oldFile: stageFile(item.from, 'normalize').split('/').pop(), newFile: stageFile(item.to, 'normalize').split('/').pop() }, lines };
   }
   savePlace(deckId, newName); // không còn bài ở tên cũ: nhớ tên mới, lần sau khỏi tìm lại
   return null;
@@ -116,8 +135,14 @@ export async function lessonRenameCheck({ session, lessonIndex = 0, newName = ''
 export async function showLessonChange(change, { session, lessonIndex = 0, deckId = '', driveUrl = '' }) {
   const list = change.lines.map(([what, from, to]) => (to ? `• ${what}:\n   ${from}\n   → ${to}` : `• ${what}: ${from}`)).join('\n');
   if (change.conflict) {
-    await askConfirm(`Tên bài đã đổi thành "${change.newName}", nhưng chỗ theo tên mới đã có một bài soạn khác. App không ghi đè, giữ cả hai.\nBài theo tên cũ "${change.oldName}" vẫn mở bình thường. Anh kiểm tra trong Obsidian, xoá bản không dùng rồi mở lại.\n\n${list}`, { ok: 'Đã hiểu', cancel: 'Đóng' });
-    return false;
+    const { old, new: fresh, oldFile, newFile } = change.conflict;
+    const when = time => (time ? new Date(time).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : 'không rõ');
+    const tag = (a, b) => (a.time > b.time ? ' (mới hơn)' : '');
+    const pick = await askChoice(`Bài này đang có 2 bản soạn trong Obsidian, anh chọn giữ bản nào. Bản không giữ app cất vào thư mục ".soan-bai/_Bản cũ" trong Obsidian (không xoá).\n\n• Bản theo tên cũ: ${oldFile}\n   sửa lần cuối ${when(old.time)}, ${old.lines} dòng${tag(old, fresh)}\n• Bản theo tên mới: ${newFile}\n   sửa lần cuối ${when(fresh.time)}, ${fresh.lines} dòng${tag(fresh, old)}\n\nBản được giữ sẽ mang tên mới "${change.newName}".`,
+      [`Giữ bản tên cũ${tag(old, fresh)}`, `Giữ bản tên mới${tag(fresh, old)}`, 'Để sau']);
+    if (pick !== 0 && pick !== 1) return false;
+    await renameLessonBuild({ session, lessonIndex, oldName: change.oldName, newName: change.newName, deckId, driveUrl, keep: pick === 0 ? 'old' : 'new' });
+    return true;
   }
   if (!(await askConfirm(`Đẩy thay đổi trong app lên Obsidian và Google Docs:\n\n${list}`, { ok: 'Cập nhật', cancel: 'Để sau' }))) return false;
   await renameLessonBuild({ session, lessonIndex, oldName: change.oldName, newName: change.newName, deckId, driveUrl });
@@ -126,11 +151,14 @@ export async function showLessonChange(change, { session, lessonIndex = 0, deckI
 // Cập nhật (anh bấm ở hộp "Có thay đổi") (kể cả từ chưa có tên sang có tên) thì ngay lúc đó đổi theo:
 //   đổi file Soạn bài trong Obsidian, dữ liệu nhớ trên máy (bộ câu hỏi soạn dở, thời gian, Docs) và tên Google Docs (giữ đúng Docs cũ).
 //   Docs lỗi (mạng…) thì lần mở Soạn bài tới tự đổi lại (tên Docs đã nhớ khác tên mới). Trả về câu báo cho anh ('' = không có gì).
-export async function renameLessonBuild({ session, lessonIndex = 0, oldName = '', newName = '', deckId = '', driveUrl = '' }) {
+//   keep (0.6.96, khi hai chỗ đều có bài): 'old' = giữ bản tên cũ (cất bản tên mới rồi chuyển), 'new' = giữ bản tên mới (cất bản tên cũ).
+export async function renameLessonBuild({ session, lessonIndex = 0, oldName = '', newName = '', deckId = '', driveUrl = '', keep = '' }) {
   const item = renameMoves(session, lessonIndex, oldName, newName);
   if (!item.moves.length) return '';
   const vault = await readyVault();
-  const result = await moveBuild(vault, item);
+  if (keep === 'old') await archiveFiles(vault, item.moves.map(([, to]) => to), `${newName} (bản không giữ)`);
+  if (keep === 'new') { await archiveFiles(vault, item.moves.map(([from]) => from), `${oldName} (bản không giữ)`); await vaultPrune(vault, item.from).catch(() => 0); }
+  const result = keep === 'new' ? { status: 'kept', moved: 0 } : await moveBuild(vault, item);
   if (result.status === 'conflict') return `Tên mới đã có bài soạn riêng, app giữ cả hai, không ghi đè. Bản theo tên cũ "${oldName}" vẫn còn trong Obsidian.`;
   moveLocal(item.oldKey, item.newKey);
   savePlace(deckId, newName);

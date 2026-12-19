@@ -86,6 +86,16 @@ pub fn vault_read(vault: String, file: String) -> Result<Option<String>, String>
   }
 }
 
+// 0.6.96: giờ sửa lần cuối của một ghi chú (mili giây từ 1970), không có file thì None. Để anh chọn giữ bản soạn nào khi trùng.
+#[tauri::command(async)]
+pub fn vault_modified(vault: String, file: String) -> Result<Option<u64>, String> {
+  match fs::metadata(note_path(&vault, &file)?) {
+    Ok(meta) => Ok(meta.modified().ok().and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok()).map(|age| age.as_millis() as u64)),
+    Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+    Err(error) => Err(error.to_string()),
+  }
+}
+
 // Không ghi đè: file đã có thì giữ nguyên và trả về false.
 #[tauri::command(async)]
 pub fn vault_create(vault: String, file: String, content: String) -> Result<bool, String> {

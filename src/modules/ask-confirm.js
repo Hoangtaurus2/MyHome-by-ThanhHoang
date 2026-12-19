@@ -19,3 +19,21 @@ export function askConfirm(message, { ok = 'Đồng ý', cancel = 'Huỷ' } = {}
     box.querySelector('[data-ask-yes]').focus();
   });
 }
+
+// 0.6.96: hộp hỏi chọn một trong vài việc (vd giữ bản soạn nào). Trả về Promise<số thứ tự nút>, -1 khi bấm ra ngoài / Esc.
+//   Nút cuối là nút phụ (viền), các nút trước là nút chính.
+export function askChoice(message, options) {
+  return new Promise(resolve => {
+    const buttons = options.map((label, at) => `<button type="button" class="${at === options.length - 1 ? 'outline-btn' : 'primary-btn'}" data-ask-choice="${at}">${escapeHtml(label)}</button>`).join('');
+    document.body.insertAdjacentHTML('beforeend', `<div class="admin-dialog-backdrop ask-confirm" style="z-index:1000" data-ask-confirm><section class="admin-dialog" role="alertdialog" aria-modal="true"><p>${escapeHtml(message).replace(/\n/g, '<br>')}</p><footer class="ask-choice">${buttons}</footer></section></div>`);
+    const box = document.body.lastElementChild;
+    const done = answer => { box.remove(); document.removeEventListener('keydown', onKey, true); resolve(answer); };
+    const onKey = event => { if (event.key === 'Escape') { event.stopPropagation(); done(-1); } };
+    document.addEventListener('keydown', onKey, true);
+    box.addEventListener('click', event => {
+      const button = event.target.closest('[data-ask-choice]');
+      if (button) done(Number(button.dataset.askChoice));
+      else if (event.target === box) done(-1);
+    });
+  });
+}

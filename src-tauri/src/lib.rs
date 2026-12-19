@@ -46,6 +46,7 @@ pub fn run() {
       vault::vault_create,
       vault::vault_write,
       vault::vault_rename,
+      vault::vault_modified,
       vault::vault_prune,
       vault::vault_remove,
       vault::vault_open,

@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.96',
+    date: '2026-12-20',
+    title: 'Soạn bài: bài có 2 bản thì anh chọn giữ bản nào',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Bấm Cập nhật tên bài mà Obsidian đã có một bản soạn khác ở tên mới (vd bài cũ từ hồi bài còn tên, sau mất tên nên soạn sang chỗ khác): hộp không còn chỉ báo "không ghi đè" với hai nút Đóng / Đã hiểu như nhau. Nay hộp ghi giờ sửa lần cuối và số dòng của mỗi bản, đánh dấu bản mới hơn, anh bấm "Giữ bản tên cũ" hoặc "Giữ bản tên mới" (hoặc Để sau). Bản không giữ được cất vào thư mục ".soan-bai/_Bản cũ" trong Obsidian, không xoá.',
+        'Chỗ tên mới chỉ có file trống (chưa soạn gì): app cất file trống đó đi rồi chuyển bài sang bình thường, không hỏi.',
+      ],
+    },
+  },
+  {
     version: '0.6.95',
     date: '2026-12-19',
     title: 'Soạn bài: nút "Có thay đổi" đổi tên thành "Cập nhật"',
