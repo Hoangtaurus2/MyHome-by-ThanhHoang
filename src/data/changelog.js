@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.96',
     date: '2026-12-20',
     title: 'Soạn bài: Cập nhật tên bài luôn giữ bài đang soạn trong app',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Bấm Cập nhật tên bài mà ở tên mới còn một file bài cũ bỏ lại từ trước (vd bản 16/12 hồi bài còn tên): trước đây app báo "không ghi đè" và kẹt. Nay bài đang soạn trong app là bản đúng: app chuyển bài sang tên mới, đè lên file cũ đó (file cũ vào Thùng rác Drive), không hỏi chọn, không tạo bản phụ.',
