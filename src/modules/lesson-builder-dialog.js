@@ -89,7 +89,7 @@ async function moveBuild(vault, item) {
   return { status: 'moved', moved };
 }
 // 0.6.93 (anh chốt): tên bài trong app (tên bài, số buổi, loại tiết) khác chỗ đang lưu bài soạn thì KHÔNG tự đổi:
-//   app hiện nút "Có thay đổi" (Thư viện + hộp Soạn bài), anh xem rồi bấm Cập nhật. Chưa cập nhật thì Soạn bài mở bài theo tên cũ.
+//   app hiện nút "Cập nhật" (0.6.95: app là chính, Obsidian/Docs chỉ là nơi lưu; Thư viện + hộp Soạn bài), anh xem rồi bấm Cập nhật. Chưa cập nhật thì Soạn bài mở bài theo tên cũ.
 //   Tên cũ: tên nhớ lần mở/cập nhật trước (theo mã bộ thẻ), bài chưa từng nhớ thì đoán phần trước ": " (lúc chưa nhập tên bài).
 //   Trả về null (không lệch) hoặc { oldName, newName, conflict, lines: [[mục, cũ, mới]] }.
 export async function lessonRenameCheck({ session, lessonIndex = 0, newName = '', deckId = '' }) {
@@ -119,7 +119,7 @@ export async function showLessonChange(change, { session, lessonIndex = 0, deckI
     await askConfirm(`Tên bài đã đổi thành "${change.newName}", nhưng chỗ theo tên mới đã có một bài soạn khác. App không ghi đè, giữ cả hai.\nBài theo tên cũ "${change.oldName}" vẫn mở bình thường. Anh kiểm tra trong Obsidian, xoá bản không dùng rồi mở lại.\n\n${list}`, { ok: 'Đã hiểu', cancel: 'Đóng' });
     return false;
   }
-  if (!(await askConfirm(`Tên bài đã đổi. Bấm Cập nhật để đổi theo tên mới:\n\n${list}`, { ok: 'Cập nhật', cancel: 'Để sau' }))) return false;
+  if (!(await askConfirm(`Đẩy thay đổi trong app lên Obsidian và Google Docs:\n\n${list}`, { ok: 'Cập nhật', cancel: 'Để sau' }))) return false;
   await renameLessonBuild({ session, lessonIndex, oldName: change.oldName, newName: change.newName, deckId, driveUrl });
   return true;
 }
@@ -472,7 +472,7 @@ export async function openLessonBuilder(args) {
     const editCaret = editBox ? { start: editBox.selectionStart, end: editBox.selectionEnd, top: editBox.scrollTop, focused: document.activeElement === editBox } : null;
     const caret = typing ? { p: typing.dataset.qaP, i: typing.dataset.qaI, field: typing.dataset.qaField, k: typing.dataset.qaK, start: typing.selectionStart, end: typing.selectionEnd } : null;
     // Ba cụm: "Soạn bài: tên bài" · các bước · nút. Cửa sổ hẹp thì cả cụm xuống hàng, không tách lẻ.
-    panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml([heading.course, heading.lecturer, lessonName].filter(Boolean).join(' / '))}"><span class="lesson-headline-kind">Soạn bài:</span> <strong class="lesson-zoom">${escapeHtml(shortName)}</strong></h2>${flow()}<div class="lesson-tools">${stageLinks()}${toolbar()}${change ? '<button type="button" class="change-pill" data-lesson-change title="Tên bài đã đổi: bấm để xem và cập nhật">Có thay đổi</button>' : ''}<button type="button" data-lesson-close aria-label="Đóng">×</button></div></header>
+    panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml([heading.course, heading.lecturer, lessonName].filter(Boolean).join(' / '))}"><span class="lesson-headline-kind">Soạn bài:</span> <strong class="lesson-zoom">${escapeHtml(shortName)}</strong></h2>${flow()}<div class="lesson-tools">${stageLinks()}${toolbar()}${change ? '<button type="button" class="change-pill" data-lesson-change title="Tên bài trong app đã đổi: bấm để đẩy thay đổi lên Obsidian và Google Docs">Cập nhật</button>' : ''}<button type="button" data-lesson-close aria-label="Đóng">×</button></div></header>
       <div class="lesson-body${id === 'cards' ? ' is-qa' : ''}">${id === 'cards' ? cardStage() : mdStage(id)}</div>
       ${state.busy && !state.qaRunning ? `<p class="lesson-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</p>` : ''}
       ${state.error ? `<p class="anki-form-error" role="alert">${escapeHtml(state.error)}</p>` : ''}`;

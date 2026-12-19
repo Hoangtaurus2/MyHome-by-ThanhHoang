@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.95',
+    date: '2026-12-19',
+    title: 'Soạn bài: nút "Có thay đổi" đổi tên thành "Cập nhật"',
+    status: 'local',
+    changes: {
+      changed: [
+        'Thư viện và hộp Soạn bài: nút "Có thay đổi" nay là "Cập nhật" (anh chốt: thao tác ở app là chính, Obsidian và Google Docs chỉ là nơi lưu file). Bấm Cập nhật hiện danh sách thay đổi sẽ đẩy lên Obsidian / Google Docs, bấm Cập nhật lần nữa để đẩy.',
+      ],
+    },
+  },
+  {
     version: '0.6.94',
     date: '2026-12-19',
     title: 'Bộ câu hỏi: bấm Bỏ / Lưu không còn giật',

@@ -1039,7 +1039,7 @@ export function mountLibrary(root, account) {
       if (run !== changeRun) return;
       const change = await lessonRenameCheck(changeArgs(button.dataset)).catch(() => null);
       if (!change || !button.isConnected || button.previousElementSibling?.matches('[data-lesson-change]')) continue;
-      button.insertAdjacentHTML('beforebegin', '<button type="button" class="change-pill" data-lesson-change title="Tên bài đã đổi: bấm để xem và cập nhật bài soạn (Obsidian, Google Docs)">Có thay đổi</button>');
+      button.insertAdjacentHTML('beforebegin', '<button type="button" class="change-pill" data-lesson-change title="Tên bài trong app đã đổi: bấm để đẩy thay đổi lên Obsidian và Google Docs">Cập nhật</button>');
     }
   };
   const openLessonChange = async pill => {

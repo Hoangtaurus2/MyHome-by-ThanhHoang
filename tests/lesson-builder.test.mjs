@@ -227,6 +227,7 @@ assert.equal(tidyOutline('# Bài – Tổng quan\n### I. Mục\n- a\n        - b
   assert.doesNotMatch(library, /renameLessonBuilds/);
   assert.match(library, /data-lesson-change/);
   assert.match(library, /markLessonChanges\(\);/);
+  assert.match(library, /bấm để đẩy thay đổi lên Obsidian và Google Docs">Cập nhật<\/button>/); // 0.6.95: nút tên "Cập nhật"
   console.log('change pill ok');
 }
 
