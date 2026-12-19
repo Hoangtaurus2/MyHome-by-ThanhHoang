@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.94',
     date: '2026-12-19',
     title: 'Bộ câu hỏi: bấm Bỏ / Lưu không còn giật',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Bộ câu hỏi: bộ nhiều câu (~170) bấm Bỏ hay Lưu một câu bị giật, chờ lâu. Nguyên nhân: mỗi lần bấm app vẽ lại cả bộ và chỉnh cao từng ô một (~1.000 ô, mỗi ô bắt trình duyệt dàn trang lại). Nay Bỏ/Lưu chỉ gỡ đúng thẻ đó (~30 ms), vẽ lại cả bộ cũng nhanh (~140 ms với ~320 câu).',
