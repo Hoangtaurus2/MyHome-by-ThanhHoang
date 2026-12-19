@@ -1021,19 +1021,44 @@ export function mountLibrary(root, account) {
       sessionToast(button, error?.message || 'Không mở được Obsidian.');
     } finally { button.disabled = false; }
   };
+  const buildSession = data => {
+    const semester = libraryData.find(item => courseById(item, data.course));
+    return { semester, session: { semester, course: courseById(semester, data.course), lecturerName: data.lecturer, label: data.label, date: data.date } };
+  };
+  const buildHeading = (data, title) => lessonHeading({ courseName: courseById(buildSession(data).semester, data.course)?.name, lecturerName: data.lecturer, number: Number(data.number) || 0, tag: data.tag, tagNumber: Number(data.tagNumber) || 0, start: data.start, end: data.end, periods: Number(data.periods) || 0, title });
+  // 0.6.93 (app là chính): lưu tên bài ở Thư viện thì đổi luôn bài soạn theo tên mới (file Obsidian, dữ liệu trên máy, tên Google Docs).
+  //   Chụp các nút Soạn của buổi trước khi lưu (lưu xong danh sách vẽ lại). Chỉ ở app (web không có Obsidian; lần mở Soạn bài ở app cũng tự chuyển).
+  const lessonBuildsOf = input => (isTauriApp() ? [...(input.closest('.lecturer-session-lessons')?.querySelectorAll('[data-lesson-build]') || [])].map(button => ({ ...button.dataset })) : []);
+  const renameLessonBuilds = async (builds, saved, input) => {
+    if (!builds.length) return;
+    const lines = lessonLines(saved);
+    const { renameLessonBuild } = await import('./lesson-builder-dialog.js');
+    for (const data of builds) {
+      const oldName = buildHeading(data, data.lessonTitle).lesson;
+      const newName = buildHeading(data, (lines[Number(data.lessonIndex) || 0] || '').trim()).lesson;
+      if (oldName === newName) continue;
+      const anchor = () => (input.isConnected ? input : driveEditorRoot?.querySelector(`[data-lesson-build][data-course="${CSS.escape(data.course)}"][data-slug="${CSS.escape(data.slug)}"]`) || input);
+      try {
+        const note = await renameLessonBuild({ session: buildSession(data).session, lessonIndex: Number(data.lessonIndex) || 0, oldName, newName, deckId: deckIdFor(data.course, data.lecturerId, data.slug), driveUrl: data.drive });
+        if (note) sessionToast(anchor(), note);
+      } catch (error) {
+        console.warn('Đổi tên bài soạn', error);
+        sessionToast(anchor(), `Đã lưu tên bài, nhưng chưa đổi được bài soạn trong Obsidian (${error?.message || error}). Mở Soạn bài của bài này, app sẽ tự chuyển.`);
+      }
+    }
+  };
   const openLessonBuild = async (button, { redo = false } = {}) => {
     if (!isTauriApp()) { sessionToast(button, 'Soạn bài chỉ sử dụng được ở app.'); return; }
     const data = button.dataset;
-    const semester = libraryData.find(item => courseById(item, data.course));
     button.disabled = true;
     try {
-      const session = { semester, course: courseById(semester, data.course), lecturerName: data.lecturer, label: data.label, date: data.date };
+      const { semester, session } = buildSession(data);
       const { openLessonBuilder } = await import('./lesson-builder-dialog.js');
       await openLessonBuilder({
         session,
         lessonIndex: Number(data.lessonIndex) || 0, slideUrl: data.slide, driveUrl: data.drive, docsKey: data.docsKey || '', docsUrl: data.docsUrl || '',
         icons: { obsidian: SESSION_ICONS.obsidian, drive: SESSION_ICONS.drive, slide: SESSION_ICONS.slide, docs: SESSION_ICONS.docs },
-        heading: lessonHeading({ courseName: courseById(semester, data.course)?.name, lecturerName: data.lecturer, number: Number(data.number) || 0, tag: data.tag, tagNumber: Number(data.tagNumber) || 0, start: data.start, end: data.end, periods: Number(data.periods) || 0, title: data.lessonTitle }),
+        heading: buildHeading(data, data.lessonTitle),
         deck: { deckId: deckIdFor(data.course, data.lecturerId, data.slug), courseId: data.course, lecturerId: data.lecturerId, slug: data.slug, number: data.number, date: data.date, title: data.lessonTitle, label: data.deckLabel },
         editor: { uid: account?.uid || '', name: account?.displayName || '', role: previewRole() },
         redo
@@ -1340,6 +1365,7 @@ export function mountLibrary(root, account) {
   };
   const saveSessionTitle = async (input, value) => {
     const key = input.dataset.sessionTitle;
+    const builds = lessonBuildsOf(input);
     const plan = input.dataset.planKey;
     if (plan && isRootAdmin) {
       const saved = await saveAdminPlanTitle(plan, key, value);
@@ -1347,11 +1373,13 @@ export function mountLibrary(root, account) {
       sessionView.adminPlans = { ...sessionView.adminPlans, [plan]: { ...current, titles: { ...(current.titles || {}), [key]: saved } } };
       await publishNow(plan);
       syncDeckTitles(input, saved);
+      renameLessonBuilds(builds, saved, input);
       return saved;
     }
     if (sessionsUid) {
       const saved = await saveLessonTitle(sessionsUid, key, value);
       sessionView.titles = { ...sessionView.titles, [key]: saved };
+      renameLessonBuilds(builds, saved, input);
       return saved;
     }
     return value;

@@ -214,3 +214,14 @@ assert.equal(tidyOutline('# Bài – Tổng quan\n### I. Mục\n- a\n        - b
   assert.equal(renameMoves(session, 0, 'X', 'X').moves.length, 0);
   console.log('renameMoves ok');
 }
+
+// 0.6.93: lưu tên bài ở Thư viện thì đổi luôn bài soạn (không chờ mở Soạn bài).
+{
+  const { readFileSync } = await import('node:fs');
+  const library = readFileSync(new URL('../src/modules/library.js', import.meta.url), 'utf8');
+  const dialog = readFileSync(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
+  assert.match(dialog, /export async function renameLessonBuild\(/);
+  assert.match(library, /const builds = lessonBuildsOf\(input\);/);
+  assert.equal((library.match(/renameLessonBuilds\(builds, saved, input\)/g) || []).length, 2);
+  console.log('rename on save ok');
+}

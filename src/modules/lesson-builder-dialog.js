@@ -77,6 +77,45 @@ async function readyVault() {
   return vault;
 }
 
+// 0.6.93: chuyển file Soạn bài trong kho từ chỗ tên cũ sang chỗ tên mới (không ghi đè).
+//   'moved' = đã chuyển (số file), 'none' = chỗ cũ không có bài, 'conflict' = chỗ mới đã có bài (giữ cả hai, không chuyển).
+async function moveBuild(vault, item) {
+  const hasAt = async dir => { for (const stage of STAGES) if (hasContent(await vaultRead(vault, stageFile(dir, stage.id)).catch(() => ''))) return true; return false; };
+  if (!(await hasAt(item.from))) return { status: 'none', moved: 0 };
+  if (await hasAt(item.to)) return { status: 'conflict', moved: 0 };
+  let moved = 0;
+  for (const [from, to] of item.moves) if (await vaultRename(vault, from, to).catch(() => false)) moved += 1;
+  await vaultPrune(vault, item.from).catch(() => 0);
+  return { status: 'moved', moved };
+}
+// 0.6.93 (anh chốt: app là chính): lưu tên bài ở Thư viện (kể cả từ chưa có tên sang có tên) thì ngay lúc đó đổi theo:
+//   file Soạn bài trong Obsidian, dữ liệu nhớ trên máy (bộ câu hỏi soạn dở, thời gian, Docs) và tên Google Docs (giữ đúng Docs cũ).
+//   Docs lỗi (mạng…) thì lần mở Soạn bài tới tự đổi lại (tên Docs đã nhớ khác tên mới). Trả về câu báo cho anh ('' = không có gì).
+export async function renameLessonBuild({ session, lessonIndex = 0, oldName = '', newName = '', deckId = '', driveUrl = '' }) {
+  const item = renameMoves(session, lessonIndex, oldName, newName);
+  if (!item.moves.length) return '';
+  const vault = await readyVault();
+  const result = await moveBuild(vault, item);
+  if (result.status === 'conflict') return `Tên mới đã có bài soạn riêng, app giữ cả hai, không ghi đè. Bản theo tên cũ "${oldName}" vẫn còn trong Obsidian.`;
+  moveLocal(item.oldKey, item.newKey);
+  savePlace(deckId, newName);
+  const docs = readDocs(item.newKey);
+  const parent = driveFolderId(driveUrl);
+  let docNote = '';
+  if ((docs.lesson || docs.outline) && parent) {
+    const text = await vaultRead(vault, stageFile(item.to, 'normalize')).catch(() => '');
+    const title = lessonDocTitle(session, newName);
+    if (docs.title !== title && hasContent(text)) {
+      try {
+        await driveSaveDoc(parent, title, docs.docKey || lessonDocKeyOf(item.oldKey), docHtml(text));
+        saveDocs(item.newKey, { ...docs, title });
+        docNote = ', đổi tên Google Docs';
+      } catch { docNote = ' (Google Docs chưa đổi được tên, lần mở Soạn bài tới app tự đổi)'; }
+    }
+  }
+  return result.status === 'moved' ? `Đã đổi tên bài soạn trong Obsidian (${result.moved} file)${docNote}.` : (docNote ? `Đã${docNote.slice(1)}.` : '');
+}
+
 // Nút "Xoá toàn bộ nội dung bài học" ở Thư viện (0.6.90): xoá mọi file Soạn bài của bài trong kho Obsidian (kho trên Drive → vào Thùng rác Drive),
 //   cho Google Docs của bài vào Thùng rác Drive, quên dữ liệu Soạn bài nhớ trên máy. Mở lại Soạn bài là bài trắng. Trả số file / Docs đã xoá.
 export async function clearLessonBuild({ session, lessonIndex = 0, lessonName = '' }) {
@@ -460,13 +499,9 @@ export async function openLessonBuilder({ session, lessonIndex = 0, slideUrl, dr
   };
   // 0.6.93: tên bài đổi → chuyển file Soạn bài từ chỗ tên cũ sang chỗ tên mới (không ghi đè). Chỗ mới đã có bài soạn thì giữ, báo anh chỗ bản cũ.
   const follow = async () => {
-    const hasAt = async dir => { for (const stage of STAGES) if (hasContent(await vaultRead(state.vault, stageFile(dir, stage.id)).catch(() => ''))) return true; return false; };
     for (const item of renamed) {
-      if (!(await hasAt(item.from))) continue;
-      if (await hasAt(item.to)) { addNotice(`Bài còn một bản soạn ở tên cũ "${item.name}" (file "${stageFile(item.from, 'normalize')}" trong Obsidian). App giữ bản theo tên mới, không ghi đè.`); continue; }
-      let moved = 0;
-      for (const [from, to] of item.moves) if (await vaultRename(state.vault, from, to).catch(() => false)) moved += 1;
-      await vaultPrune(state.vault, item.from).catch(() => 0);
+      const { status, moved } = await moveBuild(state.vault, item);
+      if (status === 'conflict') addNotice(`Bài còn một bản soạn ở tên cũ "${item.name}" (file "${stageFile(item.from, 'normalize')}" trong Obsidian). App giữ bản theo tên mới, không ghi đè.`);
       if (moved) addNotice(`Đã chuyển ${moved} file Soạn bài từ tên cũ "${item.name}" sang tên bài mới.`);
     }
   };
