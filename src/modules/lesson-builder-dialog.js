@@ -505,7 +505,13 @@ export async function openLessonBuilder(args) {
   };
   // Ô câu hỏi, lựa chọn, giải thích tự cao vừa đủ nội dung (không phải kéo, không bị khuất chữ).
   const fit = box => { box.style.height = 'auto'; box.style.height = `${box.scrollHeight + 2}px`; };
-  const fitAll = () => panel.querySelectorAll('.lesson-qa-card textarea').forEach(fit);
+  // 0.6.94: gom đọc/ghi chiều cao (trước đây mỗi ô bắt trình duyệt dàn trang lại một lần: ~1.000 ô = rất giật khi bộ có ~170 câu).
+  const fitAll = () => {
+    const boxes = [...panel.querySelectorAll('.lesson-qa-card textarea')].filter(box => !box.hidden);
+    for (const box of boxes) box.style.height = 'auto';
+    const heights = boxes.map(box => box.scrollHeight);
+    boxes.forEach((box, at) => { box.style.height = `${heights[at] + 2}px`; });
+  };
   const say = text => { state.busy = text; draw(); };
   const warn = text => { state.error = [state.error, text].filter(Boolean).join(' '); };
   const work = async (message, task, { timed = false } = {}) => {
@@ -660,6 +666,24 @@ export async function openLessonBuilder(args) {
   // ---- Bộ câu hỏi ----
   const findPassage = id => state.qa.passages.find(passage => passage.id === id);
   const keepQa = () => saveQa(key, state.qa);
+  // 0.6.94: Bỏ / Lưu một câu chỉ gỡ đúng thẻ đó (không vẽ lại cả ~170 thẻ và khung nguồn): đánh lại số các thẻ sau cùng đoạn,
+  //   sửa số trên nút "Lưu tất cả", tô lại khung nguồn. Hết thẻ hoặc đang báo lỗi thì vẽ lại cả hộp như cũ.
+  const dropCard = (pid, index) => {
+    const list = panel.querySelector('.lesson-qa-cards');
+    const node = list?.querySelector(`[data-qa-card="${CSS.escape(pid)}"][data-qa-i="${index}"]`);
+    if (!node || state.error || list.children.length <= 1) { draw(); return; }
+    node.remove();
+    for (const card of list.querySelectorAll(`[data-qa-card="${CSS.escape(pid)}"]`)) {
+      const at = Number(card.dataset.qaI);
+      if (at <= index) continue;
+      for (const el of [card, ...card.querySelectorAll('[data-qa-i]')]) el.dataset.qaI = String(at - 1);
+      card.querySelectorAll('input[type=radio]').forEach(radio => { radio.name = `qa-${pid}-${at - 1}`; });
+    }
+    const all = panel.querySelector('[data-qa-save-all]');
+    const left = state.qa.passages.filter(passage => passage.id !== state.qaRunning).reduce((sum, passage) => sum + (passage.items?.length || 0), 0);
+    if (all) { if (left) all.textContent = `Lưu tất cả (${left})`; else all.remove(); }
+    markSource();
+  };
   // Tạo câu hỏi từ vùng bôi đen (nút nổi "Tạo câu hỏi" = trắc nghiệm; "+ Thẻ lật" / "+ Thẻ trắc nghiệm" khi đang bôi đen).
   // Các dòng chạm vùng chọn là đoạn (chữ to lên khi đang/vừa tạo, mờ khi đã Lưu); chữ bôi đen là ý chính.
   // Vùng chọn có từ 2 chương thì soạn lần lượt từng chương, xong chương nào hiện câu chương đó; lỗi chương nào ghi lại rồi chạy tiếp.
@@ -828,7 +852,7 @@ export async function openLessonBuilder(args) {
     passage.items.splice(index, 1);
     const emptied = !passage.items.length;
     if (emptied) state.qa.passages = state.qa.passages.filter(entry => entry !== passage);
-    keepQa(); draw();
+    keepQa(); dropCard(id, index);
     saveQueue = saveQueue.then(async () => {
       try {
         const current = await loadDeckForEdit(deck.deckId);
@@ -967,7 +991,7 @@ export async function openLessonBuilder(args) {
       passage?.items?.splice(Number(target.dataset.qaI), 1);
       // Bỏ hết câu thì đoạn cũng đóng (dòng nguồn hết mờ nếu chưa lưu câu nào của đoạn).
       if (passage && !passage.items.length) state.qa.passages = state.qa.passages.filter(item => item.id !== passage.id);
-      keepQa(); draw();
+      keepQa(); dropCard(target.dataset.qaRemoveCard, Number(target.dataset.qaI));
       return;
     }
   });

@@ -229,3 +229,20 @@ assert.equal(tidyOutline('# Bài – Tổng quan\n### I. Mục\n- a\n        - b
   assert.match(library, /markLessonChanges\(\);/);
   console.log('change pill ok');
 }
+
+// 0.6.94: ghi chú "(Cần kiểm tra: …)" không vào câu hỏi / giải thích; Bỏ/Lưu một câu không vẽ lại cả bộ, ô tự cao gom đọc/ghi.
+{
+  const { NOTE_PLAIN, sourceLines } = await import('../src/modules/lesson-builder.js');
+  assert.ok(NOTE_PLAIN.test('  - (Cần kiểm tra: cộng theo các đoạn được 32–34 đốt.)'));
+  assert.ok(NOTE_PLAIN.test('(Bổ sung: x)'));
+  assert.ok(!NOTE_PLAIN.test('- Số lượng: 33 đốt (7 cổ)'));
+  const lines = sourceLines('# Bài\n## I. A\n- Số lượng: 33 đốt\n  - (Cần kiểm tra: cộng được 32–34 đốt.)\n- Độ cong sinh lý');
+  assert.ok(!lines.some(line => /Cần kiểm tra/.test(line.text)));
+  assert.ok(lines.some(line => /Độ cong/.test(line.text)));
+  const { readFileSync } = await import('node:fs');
+  const dialog = readFileSync(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
+  assert.match(dialog, /keepQa\(\); dropCard\(target\.dataset\.qaRemoveCard/);
+  assert.match(dialog, /keepQa\(\); dropCard\(id, index\);/);
+  assert.match(dialog, /const heights = boxes\.map\(box => box\.scrollHeight\);/);
+  console.log('fast drop ok');
+}
