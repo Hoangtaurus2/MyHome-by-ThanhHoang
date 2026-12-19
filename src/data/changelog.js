@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.92',
     date: '2026-12-19',
     title: 'Soạn bài: Bộ câu hỏi tạo theo chương → phần, giải thích là đúng phần đó, khung trái như Chuẩn hoá',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Tạo câu hỏi cả bài: lần lượt từng chương (##), trong chương chia theo phần (###) từ trên xuống. Claude chỉ ghi câu thuộc phần nào (vài chữ); app chép nguyên phần đó làm Giải thích (không tốn token, chỉ một phần, không cả chương). Câu xếp theo thứ tự trong bài.',
