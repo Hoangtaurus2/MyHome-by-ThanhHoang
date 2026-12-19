@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.95',
     date: '2026-12-19',
     title: 'Soạn bài: nút "Có thay đổi" đổi tên thành "Cập nhật"',
-    status: 'local',
+    status: 'production',
     changes: {
       changed: [
         'Thư viện và hộp Soạn bài: nút "Có thay đổi" nay là "Cập nhật" (anh chốt: thao tác ở app là chính, Obsidian và Google Docs chỉ là nơi lưu file). Bấm Cập nhật hiện danh sách thay đổi sẽ đẩy lên Obsidian / Google Docs, bấm Cập nhật lần nữa để đẩy.',
