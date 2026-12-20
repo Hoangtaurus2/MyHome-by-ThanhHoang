@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.0',
     date: '2026-12-20',
     title: 'Google Docs bài Chuẩn hoá trình bày giống trong app',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Google Docs bài Chuẩn hoá trình bày giống khung Chuẩn hoá trong app: font Inter, chương màu nâu, mục bỏ số đầu, gạch đầu dòng lồng đúng cấp, 3 dòng Học phần / Giảng viên / Thời gian soạn chữ nhỏ xám, khoảng cách giữa các phần hợp lý.',
