@@ -148,8 +148,9 @@ function lessonResources(item, { links = {}, ankiIndex = {} } = {}) {
   const meta = ankiIndex[deckId];
   return { courseId, lecturerId: lecturer.id, urls, deckId, ankiReady: Boolean(meta?.cards) && meta.status === 'published' };
 }
-function resourceStripHtml(item, res) {
-  return `<span class="session-resource-strip lr-resources">${SESSION_RESOURCES.map(resource => {
+function resourceStripHtml(item, res, star = '') {
+  // Ngôi sao ngày quan trọng đứng đầu dãy, cách 1 ô icon rồi tới Slide · Photo · Audio · Doc · Anki.
+  return `<span class="session-resource-strip lr-resources">${star ? `${star}<span class="lr-gap" aria-hidden="true"></span>` : ''}${SESSION_RESOURCES.map(resource => {
     const name = SESSION_RESOURCE_LABELS[resource];
     const tone = `session-resource is-${resource}`;
     if (resource === 'anki') return `<button type="button" class="${tone} ${res.ankiReady ? 'is-active' : 'is-empty'}" data-lr="anki" data-lr-deck="${escapeHtml(res.deckId)}" title="Anki" aria-label="Anki ${escapeHtml(item.subject)}">${SESSION_ICONS.anki}</button>`;
@@ -201,7 +202,7 @@ function agendaHtml({ iso, todayIso, now, lessons, extras = [], hiddenLessons = 
       + `<p class="lr-line">${link('type', escapeHtml(typeLabel), 'Bấm: mở buổi trong Thư viện · Chuột phải: sửa hình thức')}${titleHtml}</p>`
       + `<p class="lr-line">${item.teacher ? `<span>${link('teacher', escapeHtml(item.teacher), 'Bấm: mở giảng viên trong Thư viện · Chuột phải: sửa')}${count(order?.teacher)}</span>` : ''}${mark}</p>`;
     const data = `data-lr-edit="${escapeHtml(item.editKey || lessonEditKey(item))}" data-lr-title-key="${escapeHtml(key)}" data-lr-subject="${escapeHtml(item.subject)}" data-lr-teacher="${escapeHtml(item.teacher || '')}" data-lr-date="${escapeHtml(item.date || '')}"${item.conflict ? ' data-lr-locked' : ''}`;
-    return `<div class="day-lesson lr-card ${lessonKind(item)} ${current ? 'is-current' : ''} ${item.cancelled ? 'is-cancelled' : ''} ${item.hidden ? 'is-hidden' : ''}" ${data}><div class="lr-side">${side}</div><div class="lr-main">${main}</div>${stars ? `<div class="lr-star">${star}</div>` : ''}${resourceStripHtml(item, res)}</div>`;
+    return `<div class="day-lesson lr-card ${lessonKind(item)} ${current ? 'is-current' : ''} ${item.cancelled ? 'is-cancelled' : ''} ${item.hidden ? 'is-hidden' : ''}" ${data}><div class="lr-side">${side}</div><div class="lr-main">${main}</div>${resourceStripHtml(item, res, stars ? star : '')}</div>`;
   }).join('');
   const empty = eventsMode ? 'Không có sự kiện trong ngày này.' : 'Không có lịch học trong ngày này.';
   const hint = member && stars && !lessons.length && !dayLessons.length ? '<p class="agenda-empty">Chưa có lịch HIU. Bấm “Cập nhật lịch HIU” để tải file timetable.json.</p>' : '';

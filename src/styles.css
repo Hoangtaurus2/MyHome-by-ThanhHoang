@@ -2443,7 +2443,7 @@ body.practice-zoomed .app-header { display: none; }
 
 /* Thẻ buổi học Phòng khách (0.6.97): trái Tiết · giờ · phòng, phải học phần · hình thức + tên bài · giảng viên, dưới 5 icon.
    Chuột trái = mở, chuột phải (nhấn giữ trên điện thoại) = sửa chi tiết đó. */
-.day-lesson.lr-card { grid-template-columns: 150px minmax(0, 1fr) auto; row-gap: 12px; }
+.day-lesson.lr-card { grid-template-columns: 150px minmax(0, 1fr); row-gap: 12px; }
 .lr-side { display: grid; align-content: start; justify-items: start; gap: 6px; font-size: 13px; }
 .lr-side .lr-strong { font-weight: 700; }
 .lr-main h4 { margin: 0 0 6px; }
@@ -2452,13 +2452,15 @@ body.practice-zoomed .app-header { display: none; }
 .lr-item { -webkit-touch-callout: none; user-select: none; }
 .lr-title { color: var(--ink); white-space: pre-line; text-decoration: none; opacity: .85; }
 .lr-title.is-placeholder { color: var(--muted); font-style: italic; opacity: .55; }
-.lr-star { align-self: start; }
-.lr-resources { grid-column: 1 / -1; gap: 8px; padding-top: 0; }
-.lr-resources .session-resource { width: 36px; height: 36px; border-radius: 11px; -webkit-touch-callout: none; }
-.lr-resources .session-resource .session-icon { width: 22px; height: 22px; }
+/* 0.6.98: sao lên đầu dãy icon, cách 1 ô; icon to hơn 20% (36 → 43px). */
+.lr-resources { grid-column: 1 / -1; align-items: center; gap: 8px; padding-top: 0; }
+.lr-resources .session-resource { width: 43px; height: 43px; border-radius: 13px; -webkit-touch-callout: none; }
+.lr-resources .session-resource .session-icon { width: 26px; height: 26px; }
+.lr-resources .lesson-star { width: 43px; height: 43px; flex: none; }
+.lr-resources .lesson-star svg { width: 26px; height: 26px; }
+.lr-gap { width: 43px; height: 43px; flex: none; }
 @media (max-width: 640px) {
-  .day-lesson.lr-card { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+  .day-lesson.lr-card { grid-template-columns: minmax(0, 1fr); gap: 8px 12px; }
   .lr-side { grid-column: 1; display: flex; flex-wrap: wrap; gap: 4px 14px; }
   .lr-main { grid-column: 1 / -1; grid-row: 2; }
-  .lr-star { grid-column: 2; grid-row: 1; }
 }

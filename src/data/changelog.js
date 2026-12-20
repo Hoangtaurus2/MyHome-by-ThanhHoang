@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.98',
+    date: '2026-12-20',
+    title: 'Phòng khách: ngôi sao ngày quan trọng vào hàng icon, icon to hơn',
+    status: 'local',
+    changes: {
+      improved: [
+        'Phòng khách: ngôi sao đánh dấu ngày quan trọng chuyển xuống hàng icon (Sao · cách 1 ô · Slide · Photo · Audio · Doc · Anki), icon to hơn 20%.',
+      ],
+    },
+  },
+  {
     version: '0.6.97',
     date: '2026-12-20',
     title: 'Phòng khách: bấm trái để mở, bấm phải để sửa từng chi tiết buổi học',
