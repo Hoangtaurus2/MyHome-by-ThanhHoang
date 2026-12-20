@@ -15,7 +15,7 @@ import { DECK_TAGS, deckTag } from './deck-flags.js';
 import { deckIdFor } from './anki-cards.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, splitParts, bareLessonName, renameMoves, partPassage, partText, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale, lessonCleanup, WORK_ROOT } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, docEditUrl, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, splitParts, bareLessonName, renameMoves, partPassage, partText, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale, lessonCleanup, WORK_ROOT } from './lesson-builder.js';
 import { driveFindDoc, driveSaveDoc, driveTrashDoc, vaultRemove, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultPrune, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Bộ câu hỏi Sonnet (khoá v2 để bỏ lựa chọn cũ).
@@ -166,6 +166,29 @@ export async function clearLessonBuild({ session, lessonIndex = 0, lessonName = 
   for (const docKey of docKeys) docs += await driveTrashDoc(docKey).catch(() => { docsFailed = true; return 0; });
   for (const name of [DOCS_KEY(key), TIMES_KEY(key), QA_KEY(key), MARK_KEY(key)]) { try { localStorage.removeItem(name); } catch { /* bỏ qua */ } }
   return { removed, docs, docsFailed };
+}
+
+// 0.6.99: bài có file Chuẩn hoá thì icon Doc của bài luôn trỏ Google Docs bài Chuẩn hoá (anh chốt; trước đây anh tự chèn link).
+//   Chưa có Docs → tạo; tên Docs khác quy tắc "HK V. Học phần. Bài" → đổi tên (cập nhật lại nội dung); icon Doc trỏ link khác → thay.
+//   Chạy khi mở Soạn bài và khi mở danh sách buổi của giảng viên ở Thư viện (app Mac, Admin). Trả true nếu có ghi gì lên Drive/icon.
+export async function ensureLessonDoc({ session, lessonIndex = 0, lessonName = '', place = lessonName, driveUrl = '', docsKey = '', docsUrl = '', vault = '', text = null }) {
+  const key = oldLessonFolder(session, lessonIndex, place);
+  const docs = readDocs(key);
+  const title = lessonDocTitle(session, lessonName);
+  const known = docs.lesson || docs.outline || '';
+  const linked = Boolean(googleDocId(known)) && googleDocId(known) === googleDocId(docsUrl);
+  if (known && docs.title === title && (linked || !docsKey)) return false;
+  const parent = driveFolderId(driveUrl);
+  if (!parent) return false;
+  if (text === null) {
+    const where = vault || await vaultPath();
+    text = await vaultRead(where, stageFile(lessonFolder(session, lessonIndex, place), 'normalize')).catch(() => '');
+  }
+  if (!hasContent(text)) return false;
+  const url = known && docs.title === title ? known : await driveSaveDoc(parent, title, docs.docKey || lessonDocKeyOf(key), docHtml(text));
+  saveDocs(key, { ...docs, lesson: url, title });
+  if (docsKey && googleDocId(url) !== googleDocId(docsUrl)) await updateDriveLinks(links => ({ ...links, [docsKey]: docEditUrl(url) }));
+  return true;
 }
 
 export async function openLessonBuilder(args) {
@@ -577,19 +600,21 @@ export async function openLessonBuilder(args) {
     try {
       const url = await driveSaveDoc(parent, lessonDocTitle(session, lessonName), state.docs.docKey || lessonDocKeyOf(key), docHtml(text));
       state.docs.lesson = url;
+      state.docs.title = lessonDocTitle(session, lessonName);
       saveDocs(key, state.docs);
       addNotice(await linkDoc(url));
     } catch (error) { warn(`Chưa lưu được Google Docs (${label(id)}): ${error?.message || error}`); }
     say(before);
   };
-  // Docs của bài (Chuẩn hoá) gán vào icon Doc của bài (Thư viện); icon Obsidian mở file Chuẩn hoá. Icon đang trỏ Docs khác thì hỏi trước khi thay.
+  // Docs của bài (Chuẩn hoá) gán vào icon Doc của bài (Thư viện, Phòng khách); icon Obsidian mở file Chuẩn hoá.
+  //   0.6.99: icon đang trỏ link khác (link anh chèn tay trước đây) thì thay luôn, không hỏi.
   const linkDoc = async url => {
     if (!docsKey || !url) return '';
     if (googleDocId(url) && googleDocId(url) === googleDocId(state.docsUrl)) return '';
-    if (state.docsUrl && !(await askConfirm('Icon Doc của bài đang gán một link khác. Thay bằng Google Docs bài Chuẩn hoá vừa lưu?', { ok: 'Thay link' }))) return 'Giữ link Doc cũ ở icon Doc của bài.';
-    await updateDriveLinks(links => ({ ...links, [docsKey]: url }));
-    state.docsUrl = url;
-    return 'Đã gán Google Docs bài Chuẩn hoá vào icon Doc của bài.';
+    const replaced = Boolean(state.docsUrl);
+    await updateDriveLinks(links => ({ ...links, [docsKey]: docEditUrl(url) }));
+    state.docsUrl = docEditUrl(url);
+    return replaced ? 'Đã thay link icon Doc của bài bằng Google Docs bài Chuẩn hoá.' : 'Đã gán Google Docs bài Chuẩn hoá vào icon Doc của bài.';
   };
   const ask = (auto, id, message, ok) => (auto || !has(id) ? true : askConfirm(message, { ok }));
 
@@ -1418,11 +1443,9 @@ export async function openLessonBuilder(args) {
     await sync();
     await loadDeckCards();
     await loadTags();
-    // Docs đã tạo trước 0.6.62 mang tên cũ: đổi sang tên có đủ đường đi (Học kì - Học phần - Tài liệu - Bài) một lần, chạy ngầm.
-    const title = lessonDocTitle(session, lessonName);
-    if (state.docs.title !== title && (state.docs.lesson || state.docs.outline)) {
-      pushDoc('normalize').then(() => { state.docs.title = title; saveDocs(key, state.docs); }).catch(() => {});
-    } else if (state.docs.title !== title) { state.docs.title = title; saveDocs(key, state.docs); }
+    // 0.6.99: có Chuẩn hoá mà chưa có Docs / Docs mang tên theo quy tắc cũ / icon Doc chưa trỏ Docs → làm ngay, chạy ngầm.
+    ensureLessonDoc({ session, lessonIndex, lessonName, place, driveUrl, docsKey, docsUrl: state.docsUrl, vault: state.vault, text: state.md.normalize || '' })
+      .then(changed => { if (!changed) return; state.docs = readDocs(key); state.docsUrl = docEditUrl(state.docs.lesson); }).catch(() => {});
     state.qa.source = 'normalize';
     state.stage = Math.max(0, [...STAGES].map(stage => stage.id).findLastIndex(id => has(id) || (id === 'cards' && state.qa.passages.length)));
   });

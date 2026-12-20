@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { validateCard } from '../src/modules/anki-cards.js';
-import { stampTime, NORMALIZE_SKILL, NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractMarkdown, lessonFolder, oldLessonFolder, midLessonFolder, oldOverviewFile, overviewMoves, lessonFiles, plainLinks, lessonDocTitle, stageDocName, normalizePrompt, practiceCards, practiceTitle, practiceSlug, splitPractice, tidyOutline, parseCards, stageFile } from '../src/modules/lesson-builder.js';
+import { stampTime, NORMALIZE_SKILL, NOTICE_HEADING, STAGES, cardsFromMarkdown, cardsToMarkdown, stripFence, sessionTimeLabel, bareLessonTitle, lessonHeading, periodCount, cardsPrompt, extractMarkdown, lessonFolder, oldLessonFolder, midLessonFolder, oldOverviewFile, overviewMoves, lessonFiles, plainLinks, lessonDocTitle, docEditUrl, stageDocName, normalizePrompt, practiceCards, practiceTitle, practiceSlug, splitPractice, tidyOutline, parseCards, stageFile } from '../src/modules/lesson-builder.js';
 
 // 0.6.77: ba bước Nội dung → Chuẩn hoá → Bộ câu hỏi (bỏ hẳn bước Tổng quan).
 assert.deepEqual(STAGES.map(stage => stage.id), ['extract', 'normalize', 'cards']);
@@ -28,7 +28,13 @@ assert.ok(lessonFiles().includes('3. Dàn ý.md'));
 assert.equal(midLessonFolder(session, 'B1 – LT1 (5 tiết): Cảm giác'), named.replace('.soan-bai/', ''));
 assert.equal(plainLinks('- [[a/b/2. Chuẩn hoá#I. Mục|Mục lớn]] và [[x/y#z]]'), '- Mục lớn và z');
 assert.equal(oldLessonFolder(session, 0, 'B1 – LT1 (5 tiết): Cảm giác'), folder.replace(/Soạn bài$/, 'B1 – LT1 (5 tiết) Cảm giác'));
-assert.equal(stageDocName(lessonDocTitle(session, 'B1 – LT1 (5 tiết): Cảm giác'), 'normalize'), 'Học kì IV - Giải phẫu chức năng - ThS. Giảng Viên Nhật - B1 – LT1 (5 tiết) Cảm giác - 2. Chuẩn hoá');
+// 0.6.99: tên Docs "[Học kì]. [Học phần]. [tên bài]", tên bài bỏ "B1 – LT1 (n tiết)"; bài chưa có tên thì giữ chuỗi đó.
+assert.equal(lessonDocTitle(session, 'B1 – LT1 (5 tiết): Cảm giác'), 'HK IV. Giải phẫu chức năng. Cảm giác');
+assert.equal(lessonDocTitle(session, 'B1 – LT1 (4 tiết) X quang cột sống'), 'HK IV. Giải phẫu chức năng. X quang cột sống');
+assert.equal(lessonDocTitle(session, 'B2 – LT2 (4 tiết)'), 'HK IV. Giải phẫu chức năng. B2 – LT2 (4 tiết)');
+assert.equal(docEditUrl('https://docs.google.com/document/d/1ab-C_d/edit?usp=drivesdk'), 'https://docs.google.com/document/d/1ab-C_d/edit');
+assert.equal(docEditUrl('https://drive.google.com/file/d/xyz/view'), 'https://drive.google.com/file/d/xyz/view');
+assert.equal(stageDocName(lessonDocTitle(session, 'B1 – LT1 (5 tiết): Cảm giác'), 'normalize'), 'HK IV. Giải phẫu chức năng. Cảm giác - 2. Chuẩn hoá');
 assert.deepEqual(STAGES.map(stage => stageFile(folder, stage.id).split('/').pop()), ['1. Nội dung.md', '2. Chuẩn hoá.md', '4. Bộ câu hỏi.md']);
 assert.deepEqual(STAGES.map(stage => stage.label), ['Nội dung', 'Chuẩn hoá', 'Bộ câu hỏi']);
 

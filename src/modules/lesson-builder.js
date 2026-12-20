@@ -234,9 +234,15 @@ export const stageDocKey = (folder, stageId) => lessonDocKey(stageId === 'normal
 // Từ 0.6.64 mỗi bài chỉ một Google Docs. 0.6.77: Docs đó là bài Chuẩn hoá nhưng giữ mã của Docs Tổng quan cũ để cập nhật đúng Docs đã có.
 export const lessonDocKeyOf = folder => stageDocKey(folder, 'outline');
 export const stageDocName = (lesson, stageId) => `${lesson} - ${stageIndex(stageId) + 1}. ${STAGES[stageIndex(stageId)].label}`;
-// Docs không có cây thư mục nên tên file mang cả đường đi (0.6.62, anh chốt). Từ 0.6.64 chỉ còn Docs Dàn ý, tên đúng bằng chuỗi này:
-// "Học kì V - Chẩn đoán hình ảnh - Tài liệu chuẩn đoán hình ảnh 2026 - B1 1. Đại cương".
-export const lessonDocTitle = (session, lessonName) => [semesterFolder(session.semester), safeName(session.course?.name), safeName(session.lecturerName), safeName(lessonName)].join(' - ');
+// Tên Google Docs bài Chuẩn hoá (0.6.99, anh chốt): "[Học kì]. [Học phần]. [tên bài]", vd "HK V. Chẩn đoán hình ảnh. Đại cương về Chẩn đoán hình ảnh".
+//   Tên bài thuần: bỏ "B1 – LT1 (4 tiết)" đứng trước; bài chưa có tên thì giữ nguyên chuỗi đó. (Trước 0.6.99: "Học kì V - HP - Giảng viên - Bài".)
+export const docLessonName = name => {
+  const text = String(name || '').trim();
+  const at = text.indexOf(': ');
+  const bare = at >= 0 ? text.slice(at + 2) : text.replace(/^B\d+(?:\s*[–-]\s*[\p{L}]+\d*)?(?:\s*\(\d+\s*tiết\))?\s*/u, '');
+  return bare.trim() || text;
+};
+export const lessonDocTitle = (session, lessonName) => [semesterFolder(session.semester).replace(/^Học kì /, 'HK '), safeName(session.course?.name), safeName(docLessonName(lessonName))].join('. ');
 // Các file của một bài, để chuyển từ thư mục cũ sang thư mục mới.
 export const lessonFiles = () => [...STAGES.flatMap(stage => [stage.file, stage.old]).filter(Boolean), ...OUTLINE_FILES, FLASHCARD_FILE, FLASHCARD_OLD, 'Soạn bài.md', 'Lỗi Bộ câu hỏi.md'];
 
@@ -261,6 +267,8 @@ export function flipCardsForVault(cards) {
 }
 // Mã file Google Docs trong link (để biết icon Doc đã trỏ đúng Docs này chưa).
 export const googleDocId = value => String(value || '').match(/\/document\/d\/([\w-]+)/)?.[1] || '';
+// Link gắn vào icon Doc: dạng gọn https://docs.google.com/document/d/<mã>/edit (0.6.99).
+export const docEditUrl = value => (googleDocId(value) ? `https://docs.google.com/document/d/${googleDocId(value)}/edit` : String(value || ''));
 
 const TAG_SHORT = { theory: 'LT', practical: 'TH', online: 'TT', test: 'KT', exam: 'Thi' };
 export { periodCount };

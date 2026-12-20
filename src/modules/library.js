@@ -444,7 +444,7 @@ function lessonBuilderButton(item, { courseId, lecturer, label, where, lessonInd
   const title = lessonTitle || (lessonIndex === 0 ? item.title || '' : '');
   const links = driveLinks();
   // Sáng khi bài đã soạn (có Google Docs của bài), chưa soạn thì viền đứt như nút trống.
-  return `<button type="button" class="session-resource is-build ${links[docsKey] ? 'is-active' : 'is-empty'}" data-lesson-build data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-lecturer-id="${escapeAttribute(lecturer.id)}" data-label="${escapeAttribute(sessionLabel(item))}" data-deck-label="${escapeAttribute(label)}" data-date="${escapeAttribute(item.date || '')}" data-number="${escapeAttribute(String(item.number || ''))}" data-tag="${escapeAttribute(item.tag || '')}" data-tag-number="${escapeAttribute(String(item.tagNumber || ''))}" data-start="${escapeAttribute(item.start || '')}" data-end="${escapeAttribute(item.end || '')}" data-periods="${escapeAttribute(String(item.periods || ''))}" data-title="${escapeAttribute(item.title || '')}" data-lesson-title="${escapeAttribute(title)}" data-slug="${escapeAttribute(lessonSlug(item, lessonIndex))}" data-slide="${escapeAttribute(slideUrl)}" data-docs-key="${escapeAttribute(docsKey)}" data-docs-url="${escapeAttribute(links[docsKey] || '')}" data-lesson-index="${lessonIndex}" data-drive="${escapeAttribute(links[lecturerResourceKey(courseId, lecturer.id, 'sources')] || links[lecturerDriveKey(courseId, lecturer.id)] || '')}" title="Soạn" aria-label="${escapeAttribute(tip)}">${SESSION_ICONS.build}</button>`;
+  return `<button type="button" class="session-resource is-build ${links[docsKey] ? 'is-active' : 'is-empty'}" data-lesson-build data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-lecturer-id="${escapeAttribute(lecturer.id)}" data-label="${escapeAttribute(sessionLabel(item))}" data-deck-label="${escapeAttribute(label)}" data-date="${escapeAttribute(item.date || '')}" data-number="${escapeAttribute(String(item.number || ''))}" data-tag="${escapeAttribute(item.tag || '')}" data-tag-number="${escapeAttribute(String(item.tagNumber || ''))}" data-start="${escapeAttribute(item.start || '')}" data-end="${escapeAttribute(item.end || '')}" data-periods="${escapeAttribute(String(item.periods || ''))}" data-title="${escapeAttribute(item.title || '')}" data-lesson-title="${escapeAttribute(title)}" data-slug="${escapeAttribute(lessonSlug(item, lessonIndex))}" data-slide="${escapeAttribute(slideUrl)}" data-docs-key="${escapeAttribute(docsKey)}" data-docs-url="${escapeAttribute(links[docsKey] || '')}" data-lesson-index="${lessonIndex}" data-drive="${escapeAttribute(links[lecturerResourceKey(courseId, lecturer.id, 'sources')] || links[lecturerDriveKey(courseId, lecturer.id)] || links[LIBRARY_DRIVE_KEY] || '')}" title="Soạn" aria-label="${escapeAttribute(tip)}">${SESSION_ICONS.build}</button>`;
 }
 
 // Nút Anki của một bài: Admin/Mod mở trình soạn bộ thẻ; Member mở Phòng học để học bộ thẻ đã đăng.
@@ -1011,10 +1011,16 @@ export function mountLibrary(root, account) {
   const markLessonChanges = async () => {
     if (!isTauriApp() || !isAdmin()) return;
     const run = ++changeRun;
-    const { lessonRenameCheck } = await import('./lesson-builder-dialog.js');
+    const { lessonRenameCheck, ensureLessonDoc } = await import('./lesson-builder-dialog.js');
     for (const button of [...(driveEditorRoot?.querySelectorAll('[data-lesson-build]') || [])]) {
       if (run !== changeRun) return;
-      const change = await lessonRenameCheck(changeArgs(button.dataset)).catch(() => null);
+      const args = changeArgs(button.dataset);
+      const change = await lessonRenameCheck(args).catch(() => null);
+      // 0.6.99: bài không lệch tên mà có Chuẩn hoá → tạo / đổi tên Docs theo quy tắc mới, gắn vào icon Doc (chạy ngầm, một bài một lúc).
+      if (!change && args.newName) {
+        await ensureLessonDoc({ session: args.session, lessonIndex: args.lessonIndex, lessonName: args.newName, driveUrl: args.driveUrl, docsKey: button.dataset.docsKey, docsUrl: button.dataset.docsUrl }).catch(() => false);
+        continue;
+      }
       if (!change || !button.isConnected || button.previousElementSibling?.matches('[data-lesson-change]')) continue;
       button.insertAdjacentHTML('beforebegin', '<button type="button" class="change-pill" data-lesson-change title="Tên bài trong app đã đổi: bấm để đẩy thay đổi lên Obsidian và Google Docs">Cập nhật</button>');
     }
