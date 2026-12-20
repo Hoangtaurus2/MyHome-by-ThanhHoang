@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.6.99',
     date: '2026-12-20',
     title: 'Icon Docs tự mở Google Docs bài Chuẩn hoá',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Bài nào đã có Chuẩn hoá thì icon Docs (Thư viện và thẻ buổi học Phòng khách) tự trỏ Google Docs chứa nội dung Chuẩn hoá, không phải chèn link tay nữa; link chèn tay cũ được thay. App Mac tự làm khi mở Soạn bài hoặc mở danh sách buổi của giảng viên ở Thư viện.',
