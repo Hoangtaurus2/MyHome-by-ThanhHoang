@@ -119,48 +119,85 @@ function docInline(text) {
     .replace(/\u0001(\d+)\u0001/g, (_, index) => maths[Number(index)])
     .replace(/\u0002/g, '<span style="color:#c0392b">').replace(/\u0003/g, '</span>');
 }
-// Liền mạch như trong md: đoạn và danh sách không có khoảng cách; chỉ tiêu đề có khoảng trống phía trên.
-const HEADING_GAP = { 1: 0, 2: 4, 3: 10, 4: 6 };
+// 0.7.0 (anh chốt): Google Docs trông giống khung Chuẩn hoá trong app — font Inter, chương (##) màu nâu, mục (### trở xuống) bỏ số/chữ đầu,
+//   danh sách lồng đúng cấp theo thụt lề md, 3 dòng Học phần / Giảng viên / Thời gian soạn chữ nhỏ xám, khoảng cách bằng lề (không chèn dòng trống).
+// Đổi cách dựng Docs thì tăng số này: Docs của mọi bài tự dựng lại ở lần app mở tới (ensureLessonDoc).
+export const DOC_FORMAT = 2;
+const DOC_FONT = "font-family:Inter,Arial,sans-serif;line-height:1.15";
+const DOC_HEADING = {
+  1: 'font-size:20pt;font-weight:700;color:#252722;margin:0 0 6pt',
+  2: 'font-size:16pt;font-weight:700;color:#ae6248;margin:18pt 0 6pt',
+  3: 'font-size:13pt;font-weight:700;color:#252722;margin:12pt 0 4pt',
+  4: 'font-size:11.5pt;font-weight:700;color:#6a5a4e;margin:10pt 0 3pt'
+};
+const DOC_TEXT = `${DOC_FONT};font-size:11pt;color:#252722`;
+const DOC_P = `${DOC_TEXT};margin:0 0 6pt`;
+const DOC_LI = `${DOC_TEXT};margin:0 0 2pt`;
+const DOC_META = `${DOC_FONT};font-size:10pt;color:#77776f;margin:0`;
+const DOC_META_LINE = /^\s*(?:[-*+]\s+)?((?:\*\*)?(?:Học phần|Giảng viên|Thời gian soạn|Tài liệu)(?:\*\*)?\s*:.*)$/;
+const DOC_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
 const tableCells = line => line.trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
 export function docHtml(markdown) {
   // Docs không hiểu link Obsidian [[đích|nhãn]] và ghi chú ẩn <!-- -->: chỉ giữ chữ.
   const clean = String(markdown || '').replace(/<!--[\s\S]*?-->/g, '').replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, target, label) => label || target.split('/').pop().replace(/#/g, ' › '));
   const lines = clean.replace(/\r/g, '').split('\n');
   const out = [];
-  let list = '';
-  const closeList = () => { if (list) { out.push(`</${list}>`); list = ''; } };
+  const stack = []; // danh sách đang mở: { kind, indent }
+  const closeTo = indent => { while (stack.length && stack[stack.length - 1].indent >= indent) out.push(`</li></${stack.pop().kind}>`); };
+  let afterMeta = false; // hết các dòng thông tin đầu bài thì chừa một khoảng trước nội dung
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
-    if (!line.trim()) { closeList(); continue; }
+    if (afterMeta && line.trim() && !DOC_META_LINE.test(line)) { out.push(`<p style="${DOC_META};font-size:6pt">&nbsp;</p>`); afterMeta = false; }
+    if (!line.trim()) { // dòng trống giữa hai gạch đầu không cắt danh sách (để lồng đúng cấp)
+      let next = index + 1;
+      while (next < lines.length && !lines[next].trim()) next += 1;
+      if (!(stack.length && DOC_ITEM.test(lines[next] || '') && !DOC_META_LINE.test(lines[next] || ''))) closeTo(0);
+      continue;
+    }
     const heading = line.match(/^(#{1,6})\s+(.*)$/);
-    if (heading) { closeList(); const level = heading[1].length;
-      // Mục lớn (##) cách mục trước đúng số dòng trống như trong md (skill để 4 dòng): chèn dòng trống thật.
-      if (level === 2 && out.length) { let blank = 0; while (blank < index && !lines[index - 1 - blank].trim()) blank += 1; for (let n = 0; n < Math.min(blank, 4); n += 1) out.push('<p style="margin:0">&nbsp;</p>'); }
-      out.push(`<h${level} style="margin:${HEADING_GAP[level] ?? 6}pt 0 2pt">${docInline(heading[2])}</h${level}>`); continue; }
+    if (heading) {
+      closeTo(0);
+      const level = Math.min(heading[1].length, 4);
+      // Như app: mục trong chủ đề (### trở xuống) bỏ "A.", "1.", "1.1." đầu (file Obsidian giữ nguyên).
+      const text = heading[1].length >= 3 ? heading[2].replace(/^(?:[A-Za-zĐđ]|\d+(?:\.\d+)*)[.)]\s+/, '') : heading[2];
+      out.push(`<h${level} style="${DOC_FONT};${DOC_HEADING[level]}">${docInline(text)}</h${level}>`);
+      continue;
+    }
     // Bảng: các dòng bắt đầu bằng "|"; dòng "|---|---|" chỉ để ngăn tiêu đề.
     if (/^\s*\|/.test(line)) {
-      closeList();
+      closeTo(0);
       const rows = [];
       while (index < lines.length && /^\s*\|/.test(lines[index])) { rows.push(lines[index]); index += 1; }
       index -= 1;
       const body = rows.filter(row => !/^\s*\|?\s*:?-{2,}/.test(row));
       const hasHead = rows.length > 1 && /^\s*\|?\s*:?-{2,}/.test(rows[1]);
-      out.push(`<table style="border-collapse:collapse">${body.map((row, at) => `<tr>${tableCells(row).map(cell => { const tag = hasHead && at === 0 ? 'th' : 'td'; return `<${tag} style="border:1px solid #bbb;padding:4px 8px;vertical-align:top">${docInline(cell)}</${tag}>`; }).join('')}</tr>`).join('')}</table>`);
+      out.push(`<table style="border-collapse:collapse;margin:4pt 0 8pt">${body.map((row, at) => `<tr>${tableCells(row).map(cell => { const tag = hasHead && at === 0 ? 'th' : 'td'; return `<${tag} style="${DOC_FONT};font-size:10.5pt;border:1px solid #bbb;padding:4px 8px;vertical-align:top${tag === 'th' ? ';background:#f3f1ea' : ''}">${docInline(cell)}</${tag}>`; }).join('')}</tr>`).join('')}</table>`);
       continue;
     }
-    const bullet = line.match(/^\s*[-*+]\s+(.*)$/);
-    const number = line.match(/^\s*\d+[.)]\s+(.*)$/);
-    if (bullet || number) {
-      const kind = bullet ? 'ul' : 'ol';
-      if (list !== kind) { closeList(); out.push(`<${kind} style="margin:0;padding-left:24pt">`); list = kind; }
-      out.push(`<li style="margin:0">${docInline((bullet || number)[1])}</li>`);
+    // Dòng thông tin đầu bài: chữ nhỏ xám, không chấm đầu dòng.
+    const meta = line.match(DOC_META_LINE);
+    if (meta) { closeTo(0); out.push(`<p style="${DOC_META}">${docInline(meta[1])}</p>`); afterMeta = true; continue; }
+    const item = line.match(DOC_ITEM);
+    if (item) {
+      const indent = item[1].replace(/\t/g, '    ').length;
+      const kind = /\d/.test(item[2]) ? 'ol' : 'ul';
+      const top = stack[stack.length - 1];
+      if (top && top.indent > indent) closeTo(indent + 1);
+      const same = stack[stack.length - 1];
+      if (same && same.indent === indent && same.kind === kind) out.push('</li>');
+      else {
+        if (same && same.indent === indent) out.push(`</li></${stack.pop().kind}>`);
+        out.push(`<${kind} style="margin:0 0 4pt;padding-left:22pt"${kind === 'ol' ? ` start="${parseInt(item[2], 10)}"` : ''}>`);
+        stack.push({ kind, indent });
+      }
+      out.push(`<li style="${DOC_LI}">${docInline(item[3])}`);
       continue;
     }
-    closeList();
-    out.push(`<p style="margin:0">${docInline(line)}</p>`);
+    closeTo(0);
+    out.push(`<p style="${DOC_P}">${docInline(line.trim())}</p>`);
   }
-  closeList();
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${out.join('\n')}</body></html>`;
+  closeTo(0);
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="${DOC_TEXT}">${out.join('')}</body></html>`;
 }
 export const APP_ONLY = 'Chỉ sử dụng được ở app.';
 export const NOTICE_HEADING = 'Cần lưu tâm';

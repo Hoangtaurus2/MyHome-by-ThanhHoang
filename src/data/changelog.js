@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.0',
+    date: '2026-12-20',
+    title: 'Google Docs bài Chuẩn hoá trình bày giống trong app',
+    status: 'local',
+    changes: {
+      improved: [
+        'Google Docs bài Chuẩn hoá trình bày giống khung Chuẩn hoá trong app: font Inter, chương màu nâu, mục bỏ số đầu, gạch đầu dòng lồng đúng cấp, 3 dòng Học phần / Giảng viên / Thời gian soạn chữ nhỏ xám, khoảng cách giữa các phần hợp lý.',
+        'Docs của các bài đã có tự dựng lại theo cách mới ở lần app Mac mở bài (mở Soạn bài hoặc danh sách buổi của giảng viên ở Thư viện).',
+      ],
+    },
+  },
+  {
     version: '0.6.99',
     date: '2026-12-20',
     title: 'Icon Docs tự mở Google Docs bài Chuẩn hoá',

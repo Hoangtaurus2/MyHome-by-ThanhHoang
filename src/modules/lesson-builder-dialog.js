@@ -15,7 +15,7 @@ import { DECK_TAGS, deckTag } from './deck-flags.js';
 import { deckIdFor } from './anki-cards.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, docEditUrl, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, splitParts, bareLessonName, renameMoves, partPassage, partText, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale, lessonCleanup, WORK_ROOT } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, docEditUrl, DOC_FORMAT, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, splitParts, bareLessonName, renameMoves, partPassage, partText, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale, lessonCleanup, WORK_ROOT } from './lesson-builder.js';
 import { driveFindDoc, driveSaveDoc, driveTrashDoc, vaultRemove, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultPrune, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Bộ câu hỏi Sonnet (khoá v2 để bỏ lựa chọn cũ).
@@ -142,7 +142,7 @@ export async function renameLessonBuild({ session, lessonIndex = 0, oldName = ''
     if (docs.title !== title && hasContent(text)) {
       try {
         await driveSaveDoc(parent, title, docs.docKey || lessonDocKeyOf(item.oldKey), docHtml(text));
-        saveDocs(item.newKey, { ...docs, title });
+        saveDocs(item.newKey, { ...docs, title, format: DOC_FORMAT });
         docNote = ', đổi tên Google Docs';
       } catch { docNote = ' (Google Docs chưa đổi được tên, lần mở Soạn bài tới app tự đổi)'; }
     }
@@ -177,7 +177,8 @@ export async function ensureLessonDoc({ session, lessonIndex = 0, lessonName = '
   const title = lessonDocTitle(session, lessonName);
   const known = docs.lesson || docs.outline || '';
   const linked = Boolean(googleDocId(known)) && googleDocId(known) === googleDocId(docsUrl);
-  if (known && docs.title === title && (linked || !docsKey)) return false;
+  const fresh = docs.title === title && docs.format === DOC_FORMAT; // 0.7.0: Docs dựng theo cách cũ thì dựng lại
+  if (known && fresh && (linked || !docsKey)) return false;
   const parent = driveFolderId(driveUrl);
   if (!parent) return false;
   if (text === null) {
@@ -185,8 +186,8 @@ export async function ensureLessonDoc({ session, lessonIndex = 0, lessonName = '
     text = await vaultRead(where, stageFile(lessonFolder(session, lessonIndex, place), 'normalize')).catch(() => '');
   }
   if (!hasContent(text)) return false;
-  const url = known && docs.title === title ? known : await driveSaveDoc(parent, title, docs.docKey || lessonDocKeyOf(key), docHtml(text));
-  saveDocs(key, { ...docs, lesson: url, title });
+  const url = known && fresh ? known : await driveSaveDoc(parent, title, docs.docKey || lessonDocKeyOf(key), docHtml(text));
+  saveDocs(key, { ...docs, lesson: url, title, format: DOC_FORMAT });
   if (docsKey && googleDocId(url) !== googleDocId(docsUrl)) await updateDriveLinks(links => ({ ...links, [docsKey]: docEditUrl(url) }));
   return true;
 }
@@ -601,6 +602,7 @@ export async function openLessonBuilder(args) {
       const url = await driveSaveDoc(parent, lessonDocTitle(session, lessonName), state.docs.docKey || lessonDocKeyOf(key), docHtml(text));
       state.docs.lesson = url;
       state.docs.title = lessonDocTitle(session, lessonName);
+      state.docs.format = DOC_FORMAT;
       saveDocs(key, state.docs);
       addNotice(await linkDoc(url));
     } catch (error) { warn(`Chưa lưu được Google Docs (${label(id)}): ${error?.message || error}`); }
