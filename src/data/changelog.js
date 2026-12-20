@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.6.97',
+    date: '2026-12-20',
+    title: 'Phòng khách: bấm trái để mở, bấm phải để sửa từng chi tiết buổi học',
+    status: 'production',
+    changes: {
+      improved: [
+        'Thẻ buổi học xếp lại: bên trái Tiết (vd 7 - 10), giờ, Phòng (CS1); bên phải Học phần (số buổi), Hình thức + Tên bài, Giảng viên (số buổi); dưới là 5 icon Slide · Photo · Audio · Doc · Anki của buổi đó.',
+        'Bấm chuột trái: học phần, giảng viên, tiết, giờ, phòng mở buổi trong Thư viện; tên bài mở Docs của bài (chưa có Docs thì mở Thư viện); icon mở Slide/Photo/Audio/Doc, Anki vào Phòng học học bộ thẻ.',
+        'Bấm chuột phải (điện thoại: nhấn giữ 0,6 giây): sửa ngay chi tiết đó (giờ, phòng, hình thức, học phần, giảng viên trong hộp Sửa buổi học; tên bài trong hộp Tên bài học). Bỏ nút cờ lê.',
+      ],
+    },
+  },
+  {
     version: '0.6.96',
     date: '2026-12-20',
     title: 'Soạn bài: Cập nhật tên bài luôn giữ bài đang soạn trong app',

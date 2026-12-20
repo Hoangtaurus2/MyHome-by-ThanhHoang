@@ -2440,3 +2440,25 @@ body.practice-zoomed .app-header { display: none; }
 .change-pill { flex: none; align-self: center; padding: 4px 10px; border: 1px solid var(--terracotta); border-radius: 999px; background: #fff4ec; color: var(--terracotta); font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .change-pill:hover { background: var(--terracotta); color: #fff; }
 .change-pill:disabled { opacity: .6; cursor: wait; }
+
+/* Thẻ buổi học Phòng khách (0.6.97): trái Tiết · giờ · phòng, phải học phần · hình thức + tên bài · giảng viên, dưới 5 icon.
+   Chuột trái = mở, chuột phải (nhấn giữ trên điện thoại) = sửa chi tiết đó. */
+.day-lesson.lr-card { grid-template-columns: 150px minmax(0, 1fr) auto; row-gap: 12px; }
+.lr-side { display: grid; align-content: start; justify-items: start; gap: 6px; font-size: 13px; }
+.lr-side .lr-strong { font-weight: 700; }
+.lr-main h4 { margin: 0 0 6px; }
+.lr-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 28px; margin: 0 0 6px; color: var(--muted); font-size: 13px; }
+.lr-line:last-child { margin-bottom: 0; }
+.lr-item { -webkit-touch-callout: none; user-select: none; }
+.lr-title { color: var(--ink); white-space: pre-line; text-decoration: none; opacity: .85; }
+.lr-title.is-placeholder { color: var(--muted); font-style: italic; opacity: .55; }
+.lr-star { align-self: start; }
+.lr-resources { grid-column: 1 / -1; gap: 8px; padding-top: 0; }
+.lr-resources .session-resource { width: 36px; height: 36px; border-radius: 11px; -webkit-touch-callout: none; }
+.lr-resources .session-resource .session-icon { width: 22px; height: 22px; }
+@media (max-width: 640px) {
+  .day-lesson.lr-card { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+  .lr-side { grid-column: 1; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .lr-main { grid-column: 1 / -1; grid-row: 2; }
+  .lr-star { grid-column: 2; grid-row: 1; }
+}

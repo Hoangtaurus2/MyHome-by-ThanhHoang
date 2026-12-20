@@ -103,7 +103,8 @@ assert.match(living, /const NO_TIMETABLE = 'Lịch học chỉ hỗ trợ tài k
 assert.match(living, /if \(!member\) \{ if \(showPersonal\) showStatus\(NO_TIMETABLE, false\)/, 'User/Guest vào được tab Lịch học (trống) kèm dòng nhắc');
 assert.match(living, /if \(member\) try \{ localStorage\.setItem\(MODE_KEY/, 'không nhớ tab Lịch học cho User/Guest');
 assert.match(living, /cancelled: 'Tạm ngưng', custom: 'Học thêm' \}/, 'Học thêm nằm sau Tạm ngưng');
-assert.match(living, /<\/div>\$\{wrench\}<\/div>`/, 'cờ lê buổi học nằm mép phải');
+assert.match(living, /agendaBox\?\.addEventListener\('contextmenu'/, 'chuột phải vào chi tiết buổi học là sửa (thay cờ lê, 0.6.97)');
+assert.match(living, /data-lr="\$\{field\}"/, 'từng chi tiết buổi học bấm được');
 assert.match(living, /const events = showPersonal \? \[\] : \[\.\.\.vnHolidays\(view\.year - 1\)[^\n]*view\.customEvents/, 'Sự kiện = ngày lễ lớn + sự kiện Admin thêm; Lịch học không có sự kiện');
 assert.match(living, /const shownLessons = showPersonal \? myLessons : \[\];/, 'Event không hiện lịch học');
 // Sửa buổi HIU: giữ bản sửa khi TKB như cũ; HIU đổi/bỏ buổi thì báo để chọn.
@@ -126,7 +127,7 @@ assert.match(living, /const shownLessons = showPersonal \? myLessons : \[\];/, '
   assert.equal(out.lessons[0].hidden, true, 'buổi ẩn vẫn trả về để hiện lại được');
   assert.deepEqual(upcomingDeadlines(out.lessons.filter(item => !item.hidden), '2026-10-19'), []);
 }
-assert.match(living, /data-edit-lesson=/, 'buổi học có nút cờ lê');
+assert.match(living, /data-lr-edit=/, 'buổi học sửa được bằng chuột phải');
 assert.match(living, /data-conflict-keep=[\s\S]*data-conflict-drop=/, 'báo khi HIU thay đổi để chọn');
 assert.equal(scanAgoText('2026-10-17T03:00:00', new Date('2026-10-19T11:00:00')), '17.10.2026 (2 ngày trước)');
 assert.equal(scanAgoText('2026-10-15T12:01:00', new Date('2026-10-19T11:40:00')), '15.10.2026 (4 ngày trước)', 'đếm theo ngày lịch');

@@ -93,6 +93,8 @@ export function parseHiuTimetable(data) {
         type: ['exam', 'official_exam'].includes(lesson.lessonType) ? 'exam' : ['theory', 'practical', 'online'].includes(lesson.lessonType) ? lesson.lessonType : 'theory',
         cancelled,
         periods: hiuPeriods(lesson.tietStart, lesson.tietEnd),
+        periodStart: Number(lesson.tietStart) > 0 ? Number(lesson.tietStart) : 0,
+        classCode: String(lesson.classCode || '').trim(),
         session: ['morning', 'afternoon', 'evening'].includes(lesson.session) ? lesson.session : ''
       });
     }
@@ -276,7 +278,12 @@ export function applyLessonEdits(lessons, edits = {}) {
     const match = claimed.get(item);
     if (!match) result.push(item);
     else if (match.changed) result.push({ ...item, conflict: true, editKey: match.key });
-    else result.push({ ...item, ...pickLesson(match.edit.value), session: match.edit.value.start === item.start ? item.session : undefined, edited: true, hidden: Boolean(match.edit.hidden), editKey: match.key, titleKey: lessonTitleKey(item) });
+    else {
+      // Anh sửa giờ thì tiết HIU cũ không còn đúng: bỏ để web tính lại theo giờ mới.
+      const sameTime = match.edit.value.start === item.start && match.edit.value.end === item.end;
+      const timing = sameTime ? {} : { periods: 0, periodStart: 0 };
+      result.push({ ...item, ...timing, ...pickLesson(match.edit.value), session: match.edit.value.start === item.start ? item.session : undefined, edited: true, hidden: Boolean(match.edit.hidden), editKey: match.key, titleKey: lessonTitleKey(item) });
+    }
   }
   result.sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`));
   return { lessons: result, conflicts };

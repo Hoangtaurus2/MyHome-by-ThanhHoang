@@ -29,10 +29,13 @@ import {
   upcomingDeadlines,
   vnHolidays
 } from './calendar-data.js';
-import { addCommonEvent, removeCommonEvent, removeCustomItem, saveCustomItem, saveDeadlineEdit, saveLessonEdit, savePersonalTimetable, setLessonStarred, subscribeCommonEvents, subscribeCustomItems, subscribeDeadlineEdits, subscribeLessonEdits, subscribeLessonTitles, subscribePersonalTimetable, subscribeStarredLessons } from './calendar-store.js';
+import { addCommonEvent, removeCommonEvent, removeCustomItem, saveCustomItem, saveDeadlineEdit, saveLessonEdit, saveLessonTitle, savePersonalTimetable, setLessonStarred, subscribeCommonEvents, subscribeCustomItems, subscribeDeadlineEdits, subscribeLessonEdits, subscribeLessonTitles, subscribePersonalTimetable, subscribeStarredLessons } from './calendar-store.js';
 import { findAdminMemberUid, subscribePublicPlans } from './lesson-plans.js';
 import { testAccountName } from './account-display.js';
-import { lessonTitleKey, periodCount } from './library-link.js';
+import { findLibraryCourse, isSameLecturer, lessonLines, lessonTitleKey, periodCount } from './library-link.js';
+import { libraryData } from './curriculum-store.js';
+import { SESSION_RESOURCES, SESSION_RESOURCE_LABELS, lessonSlug, sessionResourceKey } from './library-resource-access.js';
+import { SESSION_ICONS, chipToast } from './session-icons.js';
 import { PENDING_EVENT, PROGRESS_EVENT, clearPendingHiuImport, readPendingHiuImport } from './hiu-import.js';
 import { buildHiuBookmarklet, hiuTargetOrigin } from '../hiu/bookmarklet.js';
 import { removeNote, saveNote, subscribeNotes } from './notes-store.js';
@@ -118,7 +121,45 @@ const minutesOf = time => { const [h, m] = String(time || '').split(':').map(Num
 
 const STAR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/></svg>';
 
-function agendaHtml({ iso, todayIso, now, lessons, extras = [], hiddenLessons = [], events, member, admin, titles = {}, starred = {}, stars = true, eventsMode = false }) {
+// Thẻ buổi học (anh vẽ 2026-12-20): trái Tiết · giờ · phòng, phải học phần · hình thức + tên bài · giảng viên, dưới là 5 icon.
+//   Chuột trái (chạm) = mở, chuột phải (nhấn giữ 0,6 giây trên điện thoại) = sửa chi tiết đó.
+// Tiết bắt đầu: lịch HIU mới có sẵn (periodStart); lịch cũ ước theo giờ (07:30 = tiết 1, 13:50 = tiết 7).
+const periodStartOf = item => {
+  if (Number(item.periodStart) > 0) return Number(item.periodStart);
+  const start = minutesOf(item.start);
+  if (start === null) return 0;
+  return start < 12 * 60 ? Math.max(1, 1 + Math.round((start - 450) / 54)) : Math.max(6, 7 + Math.round((start - 830) / 55));
+};
+const periodText = item => {
+  const first = periodStartOf(item);
+  const count = periodCount(item.start, item.end, item.periods);
+  if (!first) return '';
+  return count > 1 ? `Tiết: ${first} - ${first + count - 1}` : `Tiết: ${first}`;
+};
+const shortRoom = room => String(room || '').replace(/c[ơo]\s*s[ởo]\s*(\d+)/giu, 'CS$1');
+// Học phần + giảng viên trong Thư viện → khoá link tài nguyên của buổi (bài đầu tiên của buổi).
+function lessonResources(item, { links = {}, ankiIndex = {} } = {}) {
+  const found = findLibraryCourse(libraryData, item.subject);
+  const lecturer = found?.course.lecturers?.find(entry => isSameLecturer(entry.name, item.teacher));
+  if (!found || !lecturer) return { courseId: found?.course.id || '', lecturerId: '', urls: {}, deckId: '', ankiReady: false };
+  const courseId = found.course.id;
+  const urls = Object.fromEntries(SESSION_RESOURCES.filter(resource => resource !== 'anki').map(resource => [resource, links[sessionResourceKey(courseId, lecturer.id, item, resource)] || '']));
+  const deckId = `${courseId}__${lecturer.id}__${lessonSlug(item)}`;
+  const meta = ankiIndex[deckId];
+  return { courseId, lecturerId: lecturer.id, urls, deckId, ankiReady: Boolean(meta?.cards) && meta.status === 'published' };
+}
+function resourceStripHtml(item, res) {
+  return `<span class="session-resource-strip lr-resources">${SESSION_RESOURCES.map(resource => {
+    const name = SESSION_RESOURCE_LABELS[resource];
+    const tone = `session-resource is-${resource}`;
+    if (resource === 'anki') return `<button type="button" class="${tone} ${res.ankiReady ? 'is-active' : 'is-empty'}" data-lr="anki" data-lr-deck="${escapeHtml(res.deckId)}" title="Anki" aria-label="Anki ${escapeHtml(item.subject)}">${SESSION_ICONS.anki}</button>`;
+    const url = res.urls[resource];
+    if (url) return `<a class="${tone} is-active" data-lr="${resource}" href="${escapeHtml(url)}"${resource === 'slide' ? ' data-local-file' : ''} target="_blank" rel="noopener noreferrer" title="${name}" aria-label="Mở ${name} ${escapeHtml(item.subject)}">${SESSION_ICONS[resource]}</a>`;
+    return `<button type="button" class="${tone} is-empty" data-lr="${resource}" title="${name}" aria-label="${name}: chưa có">${SESSION_ICONS[resource]}</button>`;
+  }).join('')}</span>`;
+}
+
+function agendaHtml({ iso, todayIso, now, lessons, extras = [], hiddenLessons = [], events, member, admin, titles = {}, starred = {}, stars = true, eventsMode = false, resources = {} }) {
   const dayEvents = events.filter(item => item.date === iso);
   const eventRows = dayEvents.map(item => `<div class="agenda-event ${item.kind || 'custom'}"><span>${escapeHtml(item.title)}</span>${admin && item.id ? `<button type="button" class="agenda-remove" data-remove-event="${escapeHtml(item.id)}" aria-label="Xóa sự kiện ${escapeHtml(item.title)}">×</button>` : ''}</div>`).join('');
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
@@ -135,20 +176,32 @@ function agendaHtml({ iso, todayIso, now, lessons, extras = [], hiddenLessons = 
     if (item.custom) {
       const meta = [LESSON_TYPE_LABELS[item.type], item.room, item.teacher].filter(Boolean).map(value => `<span>${escapeHtml(value)}</span>`).join('');
       const editButton = `<button type="button" class="lesson-edit" data-edit-custom="${escapeHtml(item.id)}" aria-label="Sửa ${escapeHtml(item.subject)}" title="Sửa / xoá">${icon('wrench', 15)}</button>`;
-      return `<div class="day-lesson ${lessonKind(item)} ${current ? 'is-current' : ''}"><div class="day-lesson-side"><span class="day-lesson-time">${escapeHtml(time)}</span></div><div><h4>${escapeHtml(item.subject)}</h4><p class="day-lesson-meta">${meta}</p>${item.note ? `<p class="day-lesson-title">${escapeHtml(item.note)}</p>` : ''}</div>${editButton}</div>`;
+      return `<div class="day-lesson ${lessonKind(item)} ${current ? 'is-current' : ''}" data-lr-custom="${escapeHtml(item.id)}"><div class="day-lesson-side"><span class="day-lesson-time">${escapeHtml(time)}</span></div><div><h4>${escapeHtml(item.subject)}</h4><p class="day-lesson-meta">${meta}</p>${item.note ? `<p class="day-lesson-title">${escapeHtml(item.note)}</p>` : ''}</div>${editButton}</div>`;
     }
-    const meta = [
-      `<span>${escapeHtml(item.cancelled ? 'Tạm ngưng' : LESSON_TYPE_LABELS[item.type])}</span>`,
-      item.room ? `<span>${escapeHtml(item.room)}</span>` : '',
-      item.teacher ? `<span><button type="button" class="lesson-link" data-open-course="${escapeHtml(item.subject)}" data-open-teacher="${escapeHtml(item.teacher)}" title="Mở giảng viên trong Thư viện">${escapeHtml(item.teacher)}</button>${count(order?.teacher)}</span>` : ''
-    ].join('');
     const key = item.titleKey || lessonTitleKey(item);
     const title = titles[key] || '';
     const mark = item.conflict ? '<span class="lesson-flag is-conflict">HIU đã đổi, xem thông báo phía trên</span>' : item.hidden ? '<span class="lesson-flag">Đã ẩn</span>' : item.edited ? '<span class="lesson-flag">Đã sửa</span>' : '';
-    const wrench = stars && !item.conflict ? `<button type="button" class="lesson-edit" data-edit-lesson="${escapeHtml(item.editKey || lessonEditKey(item))}" aria-label="Sửa buổi ${escapeHtml(item.subject)}" title="Sửa buổi học">${icon('wrench', 15)}</button>` : '';
     const on = Boolean(starred[key]);
     const star = `<button type="button" class="lesson-star${on ? ' is-on' : ''}" data-star-lesson="${escapeHtml(key)}" aria-pressed="${on}" aria-label="${on ? 'Bỏ đánh dấu ngày quan trọng' : 'Đánh dấu ngày quan trọng'}" title="${on ? 'Bỏ đánh dấu' : 'Đánh dấu ngày quan trọng'}">${STAR_ICON}</button>`;
-    return `<div class="day-lesson ${lessonKind(item)} ${current ? 'is-current' : ''} ${item.cancelled ? 'is-cancelled' : ''} ${item.hidden ? 'is-hidden' : ''}"><div class="day-lesson-side"><span class="day-lesson-time">${escapeHtml(time)}</span>${stars ? star : ''}</div><div><h4><button type="button" class="lesson-link" data-open-course="${escapeHtml(item.subject)}" title="Mở học phần trong Thư viện">${escapeHtml(item.subject)}</button>${count(order?.course)}</h4><p class="day-lesson-meta">${meta}${mark}</p>${title ? `<p class="day-lesson-title">${escapeHtml(title)}</p>` : ''}</div>${wrench}</div>`;
+    const res = lessonResources(item, resources);
+    const docsUrl = res.urls.docs || '';
+    const link = (field, text, tip, extra = '') => `<button type="button" class="lesson-link lr-item${extra}" data-lr="${field}" title="${tip}">${text}</button>`;
+    const periodsLabel = periodText(item);
+    const side = [
+      periodsLabel ? link('periods', escapeHtml(periodsLabel), 'Bấm: mở buổi trong Thư viện · Chuột phải: sửa giờ', ' lr-strong') : '',
+      link('time', escapeHtml([item.start, item.end].filter(Boolean).join(' - ') || '--:--'), 'Bấm: mở buổi trong Thư viện · Chuột phải: sửa giờ'),
+      item.room ? link('room', `Phòng: ${escapeHtml(shortRoom(item.room))}`, 'Bấm: mở buổi trong Thư viện · Chuột phải: sửa phòng') : ''
+    ].join('');
+    const titleText = lessonLines(title).filter(Boolean).join('\n');
+    const titleHtml = titleText
+      ? (docsUrl ? `<a class="lesson-link lr-item lr-title" data-lr="title" href="${escapeHtml(docsUrl)}" target="_blank" rel="noopener noreferrer" title="Bấm: mở Docs bài học · Chuột phải: sửa tên bài">${escapeHtml(titleText)}</a>` : link('title', escapeHtml(titleText), 'Bấm: mở bài trong Thư viện · Chuột phải: sửa tên bài', ' lr-title'))
+      : stars ? link('title', 'Tên bài học', 'Chuột phải: thêm tên bài', ' lr-title is-placeholder') : '';
+    const typeLabel = item.cancelled ? 'Tạm ngưng' : LESSON_TYPE_LABELS[item.type];
+    const main = `<h4>${link('course', escapeHtml(item.subject), 'Bấm: mở học phần trong Thư viện · Chuột phải: sửa')}${count(order?.course)}</h4>`
+      + `<p class="lr-line">${link('type', escapeHtml(typeLabel), 'Bấm: mở buổi trong Thư viện · Chuột phải: sửa hình thức')}${titleHtml}</p>`
+      + `<p class="lr-line">${item.teacher ? `<span>${link('teacher', escapeHtml(item.teacher), 'Bấm: mở giảng viên trong Thư viện · Chuột phải: sửa')}${count(order?.teacher)}</span>` : ''}${mark}</p>`;
+    const data = `data-lr-edit="${escapeHtml(item.editKey || lessonEditKey(item))}" data-lr-title-key="${escapeHtml(key)}" data-lr-subject="${escapeHtml(item.subject)}" data-lr-teacher="${escapeHtml(item.teacher || '')}" data-lr-date="${escapeHtml(item.date || '')}"${item.conflict ? ' data-lr-locked' : ''}`;
+    return `<div class="day-lesson lr-card ${lessonKind(item)} ${current ? 'is-current' : ''} ${item.cancelled ? 'is-cancelled' : ''} ${item.hidden ? 'is-hidden' : ''}" ${data}><div class="lr-side">${side}</div><div class="lr-main">${main}</div>${stars ? `<div class="lr-star">${star}</div>` : ''}${resourceStripHtml(item, res)}</div>`;
   }).join('');
   const empty = eventsMode ? 'Không có sự kiện trong ngày này.' : 'Không có lịch học trong ngày này.';
   const hint = member && stars && !lessons.length && !dayLessons.length ? '<p class="agenda-empty">Chưa có lịch HIU. Bấm “Cập nhật lịch HIU” để tải file timetable.json.</p>' : '';
@@ -487,7 +540,7 @@ export function mountLivingRoom(root, account = null) {
 
   const now = new Date();
   const todayIso = toIsoDate(now);
-  const view = { drlMarks: {}, drlExtra: {}, drlScanAt: '', drlShowHidden: false, drlUpdating: false, selectedIso: todayIso, year: now.getFullYear(), month: now.getMonth(), lessons: [], custom: [], deadlineEdits: {}, lessonEdits: {}, scannedAt: '', customEvents: [], personalTitles: {}, publicPlans: {}, starred: {}, drl: { items: [], fetchedAt: '', error: '' } };
+  const view = { drlMarks: {}, drlExtra: {}, drlScanAt: '', drlShowHidden: false, drlUpdating: false, selectedIso: todayIso, year: now.getFullYear(), month: now.getMonth(), lessons: [], custom: [], deadlineEdits: {}, lessonEdits: {}, scannedAt: '', customEvents: [], personalTitles: {}, publicPlans: {}, libLinks: {}, ankiIndex: {}, starred: {}, drl: { items: [], fetchedAt: '', error: '' } };
   // Tên bài: tên riêng Member đã gõ, nếu chưa có thì lấy tên Admin đã đăng.
   const lessonTitles = () => {
     const titles = {};
@@ -557,7 +610,7 @@ export function mountLivingRoom(root, account = null) {
     showLeaderboard(!showPersonal);
     if (!showPersonal) root.querySelector('[data-drl-list]').innerHTML = drlListHtml({ ...view.drl, items: drlItems }, todayIso, { iso: view.selectedIso, hasDayEvents: events.some(item => item.date === view.selectedIso), marks: drlMarks, canMark: true, showHidden: view.drlShowHidden, admin, leaving: drlLeaving });
     root.querySelector('[data-agenda-date]').innerHTML = dateRow(fromIsoDate(view.selectedIso), view.selectedIso);
-    root.querySelector('[data-agenda]').innerHTML = agendaHtml({ iso: view.selectedIso, todayIso, now, lessons: shownLessons, extras: showPersonal ? view.custom : [], hiddenLessons: showPersonal ? allMine.filter(item => item.hidden) : [], events, member: hasLessons, admin, titles: lessonTitles(), starred: view.starred, stars: showPersonal, eventsMode: !showPersonal });
+    root.querySelector('[data-agenda]').innerHTML = agendaHtml({ iso: view.selectedIso, todayIso, now, lessons: shownLessons, extras: showPersonal ? view.custom : [], hiddenLessons: showPersonal ? allMine.filter(item => item.hidden) : [], events, member: hasLessons, admin, titles: lessonTitles(), starred: view.starred, stars: showPersonal, eventsMode: !showPersonal, resources: { links: view.libLinks, ankiIndex: view.ankiIndex } });
     root.querySelector('[data-month-label]').textContent = `${MONTH_NAMES[view.month]}, ${view.year}`;
     const grid = root.querySelector('[data-calendar-grid]');
     grid.innerHTML = calendarHtml({ year: view.year, month: view.month, selectedIso: view.selectedIso, todayIso, events, lessons: showPersonal ? [...shownLessons, ...view.custom] : shownLessons, member: hasLessons, starredDays: showPersonal ? starredDays(myLessons) : new Set(), drlDays: showPersonal ? new Set() : drlEventDays(drlItems, { marks: drlMarks }) });
@@ -742,7 +795,7 @@ export function mountLivingRoom(root, account = null) {
     () => removeCustomItem(account.uid, item.id)
   );
   // Sửa một buổi HIU: lưu base (buổi HIU lúc sửa) + value (bản anh sửa).
-  const openLessonDialog = key => {
+  const openLessonDialog = (key, focus = '') => {
     const saved = view.lessonEdits[key];
     const base = saved?.base || pickLesson(view.lessons.find(item => lessonEditKey(item) === key));
     if (!base?.date) return;
@@ -754,7 +807,80 @@ export function mountLivingRoom(root, account = null) {
       () => saveLessonEdit(account.uid, key, { base, value: pickLesson(shown), hidden: true, detached: Boolean(saved?.detached) }),
       () => saveLessonEdit(account.uid, key, null)
     );
+    if (focus) editor?.querySelector(`[name="${focus}"]`)?.focus();
   };
+  // Tên bài của buổi (Phòng khách, chuột phải): lưu vào tên bài riêng của tài khoản, mỗi dòng một bài.
+  const openTitleDialog = card => {
+    const key = card.dataset.lrTitleKey;
+    const current = lessonTitles()[key] || '';
+    const dateLabel = card.dataset.lrDate ? formatFullVietnameseDate(fromIsoDate(card.dataset.lrDate)) : '';
+    openEditor(`<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="title-dialog-title" data-title-dialog>
+    <form class="drive-editor-panel" data-title-form>
+      <header><div><h2 id="title-dialog-title">Tên bài học</h2><p>${escapeHtml([card.dataset.lrSubject, dateLabel].filter(Boolean).join(', '))}</p></div><button type="button" data-close-dialog aria-label="Đóng">×</button></header>
+      <textarea class="note-editor" name="text" rows="4" maxlength="600" placeholder="Mỗi dòng một bài" aria-label="Tên bài học">${escapeHtml(current)}</textarea>
+      <p class="drive-editor-error" data-dialog-error role="alert"></p>
+      <footer><span></span><div><button type="button" class="outline-btn" data-close-dialog>Huỷ</button><button type="submit" class="primary-btn">Lưu</button></div></footer>
+    </form></div>`, async values => {
+      const saved = await saveLessonTitle(account.uid, key, values.text || '');
+      view.personalTitles = { ...view.personalTitles, [key]: saved };
+      draw();
+    });
+  };
+  // Bấm trái / phải vào từng chi tiết của thẻ buổi học (gắn một lần vào khung agenda, khung chỉ thay nội dung khi vẽ lại).
+  const agendaBox = root.querySelector('[data-agenda]');
+  const EDIT_FIELD = { periods: 'start', time: 'start', room: 'room', type: 'type', course: 'subject', teacher: 'teacher' };
+  const openInLibrary = (card, field) => {
+    requestLibraryCourse({ subject: card.dataset.lrSubject, teacher: field === 'course' ? '' : card.dataset.lrTeacher || '' });
+    document.querySelector('[data-route="library"]')?.click();
+  };
+  const accessItem = (target, event) => {
+    const card = target.closest('[data-lr-edit]');
+    const field = target.dataset.lr;
+    if (!card) return;
+    if (field === 'anki') {
+      if (!target.classList.contains('is-active')) { chipToast(event, 'Buổi này chưa có bộ thẻ'); return; }
+      import('./study-room.js').then(({ requestStudyNode, studyNodeForDeck }) => { requestStudyNode(studyNodeForDeck(target.dataset.lrDeck)); location.hash = '#study-room'; });
+      return;
+    }
+    if (SESSION_RESOURCES.includes(field)) { chipToast(event, `Buổi này chưa có ${SESSION_RESOURCE_LABELS[field]}`); return; }
+    openInLibrary(card, field);
+  };
+  const editItem = (target, event) => {
+    const custom = target.closest('[data-lr-custom]');
+    if (custom) { const item = view.custom.find(entry => entry.id === custom.dataset.lrCustom); if (item) openCustomDialog(item); return; }
+    const card = target.closest('[data-lr-edit]');
+    if (!card) return;
+    const field = target.closest('[data-lr]')?.dataset.lr || '';
+    if (!personal() || !member) { chipToast(event, 'Chỉ tài khoản Member sửa được'); return; }
+    if ('lrLocked' in card.dataset) { chipToast(event, 'HIU đã đổi buổi này, anh chọn ở thông báo phía trên trước'); return; }
+    if (field === 'title') { openTitleDialog(card); return; }
+    if (SESSION_RESOURCES.includes(field)) { chipToast(event, `Link ${SESSION_RESOURCE_LABELS[field]} do Admin sửa trong Thư viện`); return; }
+    openLessonDialog(card.dataset.lrEdit, EDIT_FIELD[field] || '');
+  };
+  let suppressClick = false;
+  agendaBox?.addEventListener('click', event => {
+    if (suppressClick) { suppressClick = false; event.preventDefault(); event.stopPropagation(); return; }
+    const target = event.target.closest('[data-lr]');
+    if (!target || target.tagName === 'A') return; // link thật (Slide, Docs…): để trình duyệt/app mở
+    event.preventDefault();
+    accessItem(target, event);
+  }, true);
+  agendaBox?.addEventListener('contextmenu', event => {
+    if (!event.target.closest('[data-lr], [data-lr-custom]')) return;
+    if (event.target.closest('.lesson-star')) return;
+    event.preventDefault();
+    editItem(event.target, event);
+  });
+  // Điện thoại: nhấn giữ 0,6 giây = chuột phải.
+  let holdTimer = 0;
+  const cancelHold = () => clearTimeout(holdTimer);
+  agendaBox?.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse' || !event.target.closest('[data-lr], [data-lr-custom]') || event.target.closest('.lesson-star')) return;
+    cancelHold();
+    const { target, clientX, clientY } = event;
+    holdTimer = setTimeout(() => { suppressClick = true; setTimeout(() => { suppressClick = false; }, 800); editItem(target, { clientX, clientY }); }, 600);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave', 'pointermove'].forEach(type => agendaBox?.addEventListener(type, event => { if (type !== 'pointermove' || Math.abs(event.movementX) + Math.abs(event.movementY) > 6) cancelHold(); }));
   // Giữ bản anh sửa: HIU đổi → lấy buổi HIU mới làm base; HIU bỏ buổi → giữ bản sửa như một buổi riêng (detached).
   const resolveConflict = async (key, keepMine) => {
     const conflict = effective().conflicts.find(item => item.key === key);
@@ -937,11 +1063,18 @@ export function mountLivingRoom(root, account = null) {
   const stopDeadlineEdits = member ? subscribeDeadlineEdits(account.uid, edits => { view.deadlineEdits = edits; draw(); }, () => {}) : () => {};
   const stopStarred = member ? subscribeStarredLessons(account.uid, keys => { view.starred = keys; draw(); }, () => {}) : () => {};
   const stopPlans = subscribePublicPlans(plans => { view.publicPlans = plans; draw(); }, () => {});
+  // Link Slide/Photo/Audio/Doc + mục lục bộ thẻ Anki cho 5 icon của thẻ buổi học (kênh nghe chung với Thư viện/Phòng học, không đọc thêm khi đã mở).
+  const linkStops = [];
+  const stopLinks = () => linkStops.splice(0).forEach(stop => stop());
+  if (member) {
+    import('./cloud-store.js').then(({ subscribeSharedLibrary }) => { if (!unmounted) linkStops.push(subscribeSharedLibrary(previewRole(), library => { view.libLinks = library?.driveLinks || {}; draw(); }, () => {})); });
+    import('./anki-store.js').then(({ subscribeAnkiIndex }) => { if (!unmounted) linkStops.push(subscribeAnkiIndex(index => { view.ankiIndex = index; draw(); }, () => {})); });
+  }
   // Admin: giờ quét lấy từ lịch HIU của tài khoản Member thử nghiệm.
   let stopMemberScan = () => {};
   if (admin) findAdminMemberUid(account.uid, testAccountName(account, 'member')).then(uid => {
     if (!uid || unmounted) return;
     stopMemberScan = subscribePersonalTimetable(uid, data => { view.scannedAt = data?.scrapedAt || data?.updatedAt?.toDate?.() || ''; draw(); }, () => {});
   }).catch(() => {});
-  return () => { drlLeaving.forEach(entry => entry.timers.forEach(clearTimeout)); stopDrlMarks(); stopEvents(); stopTimetable(); stopTitles(); stopStarred(); stopPlans(); stopCustom(); stopDeadlineEdits(); stopLessonEdits(); stopNotes(); unmounted = true; stopMemberScan(); closeDialog(); closeEditor(); window.removeEventListener(PENDING_EVENT, drawPending); window.removeEventListener(PROGRESS_EVENT, onProgress); window.removeEventListener('resize', onResize); clearTimeout(fitTimer); };
+  return () => { drlLeaving.forEach(entry => entry.timers.forEach(clearTimeout)); stopLinks(); cancelHold(); stopDrlMarks(); stopEvents(); stopTimetable(); stopTitles(); stopStarred(); stopPlans(); stopCustom(); stopDeadlineEdits(); stopLessonEdits(); stopNotes(); unmounted = true; stopMemberScan(); closeDialog(); closeEditor(); window.removeEventListener(PENDING_EVENT, drawPending); window.removeEventListener(PROGRESS_EVENT, onProgress); window.removeEventListener('resize', onResize); clearTimeout(fitTimer); };
 }
