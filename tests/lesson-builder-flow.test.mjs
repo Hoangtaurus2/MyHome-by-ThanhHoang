@@ -60,6 +60,16 @@ const dialog = readFileSync(new URL('../src/modules/lesson-builder-dialog.js', i
 assert.match(dialog, /kind: 'obsidian'[\s\S]*kind: 'docs'/);
 assert.doesNotMatch(dialog, /kind: '(?:slide|run)'/);
 assert.match(dialog, /data-ring-stage[\s\S]*\$\{slide\}<\/span>/); // icon Slide nằm ngay sau Obsidian · Docs
+// 0.7.1: ↻ Cập nhật đứng đầu hàng (trước Obsidian), không còn trong thanh công cụ; sáng khi có sửa chưa đẩy Docs.
+assert.match(dialog, /lesson-stage-links">\$\{sync\}\$\{RING\.map/);
+assert.doesNotMatch(dialog.slice(dialog.indexOf('const toolbar = '), dialog.indexOf('const toolbar = ') + 1500), /data-lesson-sync/);
+assert.match(dialog, /const isDirty = \(\) => Boolean\(stageDirty\.size \|\| live\?\.dirty\)/);
+assert.match(dialog, /const liveLater = \(\) => \{ if \(!live\) return; markDirty\(\);/);
+// Bấm ↻: lưu chữ đang sửa → đọc lại Obsidian → dựng lại Docs; Docs lỗi thì vẫn sáng.
+{
+  const handler = dialog.slice(dialog.indexOf("if (target.matches('[data-lesson-sync]'))"), dialog.indexOf("if (target.matches('[data-lesson-sync]'))") + 700);
+  assert.match(handler, /await liveSave\(\)[\s\S]*await sync\(\)[\s\S]*stageDirty\.clear\(\)[\s\S]*pushDoc\(stage\.id\)\) === false\) stageDirty\.add[\s\S]*markDirty\(\)/);
+}
 assert.match(dialog, /class="primary-btn" data-lesson-all\$\{busy\}[^>]*>\$\{mainButton\(stage\.id\)\.label\}</);
 // 0.6.91: nút chính theo bước — Nội dung "Chuẩn hoá", Chuẩn hoá "Tạo câu hỏi", Bộ câu hỏi "Soạn bài".
 assert.match(dialog, /extract: \{ label: 'Chuẩn hoá'/);

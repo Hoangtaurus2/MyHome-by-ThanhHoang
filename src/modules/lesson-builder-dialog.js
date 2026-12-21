@@ -261,7 +261,7 @@ export async function openLessonBuilder(args) {
     const id = state.editing;
     if (!id) return;
     await vaultWrite(state.vault, stageFile(folder, id), state.md[id]);
-    stageDirty.add(id);
+    dirtyAdd(id);
     state.editSaved = 'Đã lưu Obsidian';
     const line = panel.querySelector('[data-lesson-edit-status]'); if (line) line.textContent = state.editSaved;
   };
@@ -362,7 +362,10 @@ export async function openLessonBuilder(args) {
   const stageLinks = () => {
     const stage = STAGES[state.stage];
     const slide = `<button type="button" class="lesson-ring-btn is-slide" data-lesson-slide${slideUrl ? ' title="Mở Slide của bài"' : ' disabled title="Bài này chưa gán link Slide"'} aria-label="Slide">${icons.slide || '▭'}</button>`;
-    return `<span class="lesson-stage-links">${RING.map(item => `<button type="button" class="lesson-ring-btn is-${item.kind}" data-ring="${item.kind}" data-ring-stage="${stage.id}" title="${escapeHtml(item.tip)}" aria-label="${item.name} · ${stage.label}"${has(stage.id) && stage.id === 'normalize' ? '' : ' disabled'}>${item.icon()}</button>`).join('')}${slide}</span>`;
+    // 0.7.1 (anh chốt): ↻ đứng trước Obsidian; sáng lên khi có sửa chưa cập nhật lên Google Docs. Bấm: lưu Obsidian + cập nhật Docs.
+    const dirty = isDirty();
+    const sync = `<button type="button" class="lesson-ring-btn is-sync${dirty ? ' is-dirty' : ''}" data-lesson-sync${state.busy ? ' disabled' : ''} title="${dirty ? 'Có thay đổi chưa cập nhật: bấm để lưu Obsidian và cập nhật Google Docs' : 'Cập nhật: đọc lại file Obsidian và cập nhật Google Docs'}" aria-label="Cập nhật Obsidian và Google Docs">${icon('refresh', 18)}</button>`;
+    return `<span class="lesson-stage-links">${sync}${RING.map(item => `<button type="button" class="lesson-ring-btn is-${item.kind}" data-ring="${item.kind}" data-ring-stage="${stage.id}" title="${escapeHtml(item.tip)}" aria-label="${item.name} · ${stage.label}"${has(stage.id) && stage.id === 'normalize' ? '' : ' disabled'}>${item.icon()}</button>`).join('')}${slide}</span>`;
   };
   // Nút chính theo bước (0.6.91, anh chốt): Nội dung → "Chuẩn hoá", Chuẩn hoá → "Tạo câu hỏi", Bộ câu hỏi giữ "Soạn bài".
   const mainButton = id => ({
@@ -372,11 +375,11 @@ export async function openLessonBuilder(args) {
   const toolbar = () => {
     const stage = STAGES[state.stage];
     const busy = state.busy || state.editing ? ' disabled' : ''; // đang sửa Chuẩn hoá thì chưa cho chạy lại / đọc lại (tránh ghi đè chữ đang gõ)
-    // Cùng hàng với tiêu đề: tên model (bấm để đổi), icon Cập nhật từ Obsidian, nút Soạn bài.
+    // Cùng hàng với tiêu đề: tên model (bấm để đổi), nút Soạn bài. (0.7.1: icon ↻ Cập nhật chuyển sang trái icon Obsidian.)
     // Bước Nội dung: Nhập (chọn file md/txt trong Tải về) hoặc Dán (chữ đang copy).
     const sources = `<button type="button" class="outline-btn" data-lesson-import${busy} title="Chọn file md hoặc txt trong thư mục Tải về làm nội dung">Nhập</button><button type="button" class="outline-btn" data-lesson-paste${busy} title="Dán chữ anh đã copy làm nội dung">Dán</button>`;
     const edit = state.editing === 'normalize' && stage.id === 'normalize' ? `<span class="lesson-edit-status"><span data-lesson-edit-status>${escapeHtml(state.editSaved)}</span> · Esc để xong</span>` : '';
-    return `<div class="lesson-toolbar">${edit}${stage.id === 'extract' ? sources : modePicker(stage.id)}<button type="button" class="lesson-ring-btn" data-lesson-sync${busy} title="Cập nhật từ Obsidian: đọc lại file đã sửa và cập nhật Google Docs của các bước" aria-label="Cập nhật từ Obsidian">${icon('refresh', 18)}</button><button type="button" class="primary-btn" data-lesson-all${busy} title="${escapeHtml(mainButton(stage.id).tip)}">${mainButton(stage.id).label}</button></div>`;
+    return `<div class="lesson-toolbar">${edit}${stage.id === 'extract' ? sources : modePicker(stage.id)}<button type="button" class="primary-btn" data-lesson-all${busy} title="${escapeHtml(mainButton(stage.id).tip)}">${mainButton(stage.id).label}</button></div>`;
   };
   // Bước Bộ câu hỏi: trái là nguồn, phải là các câu hỏi đang soạn.
   // Dòng nguồn: mờ = đã Lưu xong; zoom nhẹ = đoạn đang tạo hoặc vừa tạo còn câu chưa lưu (ưu tiên hơn mờ); bình thường = chưa tạo tới.
@@ -598,6 +601,7 @@ export async function openLessonBuilder(args) {
     if (!parent) { if (!state.error.includes('link thư mục Drive')) warn('Chưa lưu được Google Docs: giảng viên chưa có link thư mục Drive (bấm bút chì cạnh Drive để gán).'); return; }
     const before = state.busy;
     say(`Đang lưu Google Docs (${label(id)})…`);
+    let ok = false;
     try {
       const url = await driveSaveDoc(parent, lessonDocTitle(session, lessonName), state.docs.docKey || lessonDocKeyOf(key), docHtml(text));
       state.docs.lesson = url;
@@ -605,8 +609,10 @@ export async function openLessonBuilder(args) {
       state.docs.format = DOC_FORMAT;
       saveDocs(key, state.docs);
       addNotice(await linkDoc(url));
+      ok = true;
     } catch (error) { warn(`Chưa lưu được Google Docs (${label(id)}): ${error?.message || error}`); }
     say(before);
+    return ok;
   };
   // Docs của bài (Chuẩn hoá) gán vào icon Doc của bài (Thư viện, Phòng khách); icon Obsidian mở file Chuẩn hoá.
   //   0.6.99: icon đang trỏ link khác (link anh chèn tay trước đây) thì thay luôn, không hỏi.
@@ -714,6 +720,10 @@ export async function openLessonBuilder(args) {
   // Các dòng chạm vùng chọn là đoạn (chữ to lên khi đang/vừa tạo, mờ khi đã Lưu); chữ bôi đen là ý chính.
   // Vùng chọn có từ 2 chương thì soạn lần lượt từng chương, xong chương nào hiện câu chương đó; lỗi chương nào ghi lại rồi chạy tiếp.
   const stageDirty = new Set();
+  // ↻ sáng khi có chữ đã sửa mà Google Docs chưa cập nhật (đang gõ dở hoặc đã lưu Obsidian nhưng chưa đẩy Docs).
+  const isDirty = () => Boolean(stageDirty.size || live?.dirty);
+  const markDirty = () => { const button = panel.querySelector('[data-lesson-sync]'); if (button) button.classList.toggle('is-dirty', isDirty()); };
+  const dirtyAdd = id => { stageDirty.add(id); markDirty(); };
   const hasSelection = () => state.selection?.source === state.qa.source && state.selection.lines?.length > 0;
   const makeQuestions = async (type = 'mcq', { whole = false } = {}) => {
     const picked = !whole && hasSelection() ? state.selection.lines : [];
@@ -968,7 +978,20 @@ export async function openLessonBuilder(args) {
       return;
     }
     // Cập nhật từ Obsidian: đọc lại 4 file, lưu lại Google Docs của các bước đã có.
-    if (target.matches('[data-lesson-sync]')) { work('Đang cập nhật từ Obsidian…', async () => { await sync(); for (const stage of STAGES) await pushDoc(stage.id); addNotice('Đã đọc lại từ Obsidian và cập nhật Google Docs.'); }); return; }
+    // ↻ Cập nhật (0.7.1): lưu chữ đang sửa vào Obsidian, đọc lại file Obsidian (anh có thể sửa bên đó), dựng lại Google Docs; xong thì tắt sáng.
+    if (target.matches('[data-lesson-sync]')) {
+      work('Đang cập nhật Obsidian và Google Docs…', async () => {
+        await liveSave(); await saving;
+        if (state.editing) await finishEdit();
+        await sync();
+        stageDirty.clear();
+        // Docs lỗi (mạng, chưa đăng nhập Drive…) thì ↻ vẫn sáng để anh bấm lại.
+        for (const stage of STAGES) if ((await pushDoc(stage.id)) === false) stageDirty.add(stage.id);
+        markDirty();
+        addNotice('Đã lưu Obsidian và cập nhật Google Docs.');
+      });
+      return;
+    }
     if (target.matches('[data-lesson-slide]')) { openDriveFile(slideUrl).catch(() => {}); return; }
     if (target.matches('[data-lesson-import]')) { work('Đang mở thư mục Tải về…', () => useText(lessonImportFile, 'import')); return; }
     if (target.matches('[data-lesson-paste]')) { work('Đang dán nội dung…', () => useText(lessonPasteText, 'paste')); return; }
@@ -1117,10 +1140,10 @@ export async function openLessonBuilder(args) {
     const status = panel.querySelector('[data-node-status="normalize"]'); // sửa Nội dung: Chuẩn hoá hiện "Cần chạy lại" ngay (0.6.90)
     if (status) status.textContent = nodeStatus('normalize');
     return (saving = vaultWrite(state.vault, stageFile(folder, id), md))
-      .then(() => { stageDirty.add(id); }) // Google Docs cập nhật một lần khi đóng hộp
+      .then(() => { dirtyAdd(id); }) // Google Docs cập nhật một lần khi đóng hộp
       .catch(error => { warn(`Chưa lưu được Obsidian: ${error?.message || error}`); draw(); });
   };
-  const liveLater = () => { if (!live) return; clearTimeout(live.timer); live.timer = setTimeout(() => { if (live && !live.composing) liveSave(); }, 1000); };
+  const liveLater = () => { if (!live) return; markDirty(); clearTimeout(live.timer); live.timer = setTimeout(() => { if (live && !live.composing) liveSave(); }, 1000); };
   // Enter: tách khối tại dấu nháy. Ô bảng thì không tách.
   //   0.6.88 dòng gạch đầu/số (giống Google Docs): dòng mới CÙNG CẤP ngay dưới (các dòng con thuộc dòng mới), số +1; dòng rỗng thì lùi ra một cấp
   //   (cấp ngoài cùng thành đoạn thường). Đổi thẳng trên md rồi vẽ lại như thanh định dạng. Đoạn / tiêu đề → đoạn mới ngay dưới.
@@ -1316,7 +1339,7 @@ export async function openLessonBuilder(args) {
     clearTimeout(live.timer); live.dirty = false;
     if (md !== state.md[id]) {
       state.md[id] = md;
-      vaultWrite(state.vault, stageFile(folder, id), md).then(() => { stageDirty.add(id); }).catch(error => { warn(`Chưa lưu được Obsidian: ${error?.message || error}`); draw(); });
+      vaultWrite(state.vault, stageFile(folder, id), md).then(() => { dirtyAdd(id); }).catch(error => { warn(`Chưa lưu được Obsidian: ${error?.message || error}`); draw(); });
     }
     box.innerHTML = liveHtml(md);
     liveRemember();

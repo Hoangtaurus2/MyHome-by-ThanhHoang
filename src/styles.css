@@ -1509,6 +1509,10 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-ring-btn.is-obsidian { color: #7c5ed6; }
 .lesson-ring-btn.is-docs { color: #3d7be0; }
 .lesson-ring-btn.is-slide { color: #e8930c; }
+/* 0.7.1: ↻ Cập nhật đứng trước Obsidian; có sửa chưa cập nhật lên Google Docs thì sáng màu + chấm báo. */
+.lesson-ring-btn.is-sync { position: relative; color: var(--muted); }
+.lesson-ring-btn.is-sync.is-dirty { color: var(--terracotta); border-color: var(--terracotta); background: #fff4ec; box-shadow: 0 0 0 3px rgba(174, 98, 72, .15); }
+.lesson-ring-btn.is-sync.is-dirty::after { content: ''; position: absolute; top: 1px; right: 1px; width: 8px; height: 8px; border-radius: 50%; background: var(--terracotta); border: 1.5px solid var(--white); }
 .lesson-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1; overflow: auto; }
 /* Bộ câu hỏi: hai bên cuộn riêng; cuộn bên câu hỏi thì bên nguồn đứng yên. */
 .lesson-body.is-qa { overflow: hidden; }

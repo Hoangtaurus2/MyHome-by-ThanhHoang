@@ -3,6 +3,22 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.1',
+    date: '2026-12-21',
+    title: 'Soạn bài: nút ↻ Cập nhật sáng khi có sửa, bấm là lưu Obsidian và Google Docs',
+    status: 'local',
+    changes: {
+      improved: [
+        'Nút ↻ Cập nhật chuyển ra đầu hàng, bên trái icon Obsidian: ↻ · Obsidian · Docs · Slide · model · nút chính.',
+        'Sửa Chuẩn hoá (hoặc Nội dung) trong app thì nút ↻ sáng màu, có chấm báo, cho tới khi Google Docs đã cập nhật.',
+        'Bấm ↻: lưu chữ đang sửa vào Obsidian, đọc lại file Obsidian, dựng lại Google Docs bài Chuẩn hoá; xong thì tắt sáng. Docs lỗi thì nút vẫn sáng để bấm lại.',
+      ],
+      fixed: [
+        'Sửa Chuẩn hoá xong mà chưa đóng hộp Soạn bài thì Google Docs vẫn là bản cũ (Docs chỉ cập nhật lúc đóng hộp). Nay bấm ↻ là cập nhật ngay; đóng hộp vẫn tự cập nhật như trước.',
+      ],
+    },
+  },
+  {
     version: '0.7.0',
     date: '2026-12-20',
     title: 'Google Docs bài Chuẩn hoá trình bày giống trong app',
