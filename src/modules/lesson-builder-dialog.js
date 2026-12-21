@@ -704,11 +704,18 @@ export async function openLessonBuilder(args) {
   const keepQa = () => saveQa(key, state.qa);
   // 0.6.94: Bỏ / Lưu một câu chỉ gỡ đúng thẻ đó (không vẽ lại cả ~170 thẻ và khung nguồn): đánh lại số các thẻ sau cùng đoạn,
   //   sửa số trên nút "Lưu tất cả", tô lại khung nguồn. Hết thẻ hoặc đang báo lỗi thì vẽ lại cả hộp như cũ.
+  let qaGap = -1; // chỗ câu vừa Lưu / Bỏ trong danh sách (-1 = không có)
   const dropCard = (pid, index) => {
     const list = panel.querySelector('.lesson-qa-cards');
     const node = list?.querySelector(`[data-qa-card="${CSS.escape(pid)}"][data-qa-i="${index}"]`);
     if (!node || state.error || list.children.length <= 1) { draw(); return; }
+    // 0.7.3: giữ chỗ câu vừa Lưu / Bỏ để phím ↓ đi tiếp câu ngay sau nó (giờ mang số của câu vừa rời), ↑ về câu ngay trước;
+    //   câu vừa rời là câu cuối thì chọn luôn câu liền trước.
+    const cards = [...list.children], at = cards.indexOf(node);
+    cards.forEach(card => card.classList.remove('is-picked'));
     node.remove();
+    qaGap = at < cards.length - 1 ? at : -1;
+    if (qaGap < 0 && cards[at - 1]) cards[at - 1].classList.add('is-picked');
     for (const card of list.querySelectorAll(`[data-qa-card="${CSS.escape(pid)}"]`)) {
       const at = Number(card.dataset.qaI);
       if (at <= index) continue;
@@ -1431,6 +1438,7 @@ export async function openLessonBuilder(args) {
   // 0.7.2 (anh chốt): tab Câu hỏi — phím ↓ chọn câu tiếp theo, ↑ câu trước: tô câu đang chọn, cuộn tới giữa khung, khung trái tô phần nguồn.
   //   Đang gõ trong ô chữ / đang mở hộp khác thì phím mũi tên làm việc bình thường.
   const pickCard = (card, scroll = true) => {
+    qaGap = -1;
     panel.querySelectorAll('.lesson-qa-card.is-picked').forEach(el => el.classList.remove('is-picked'));
     card.classList.add('is-picked');
     if (scroll) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -1443,7 +1451,9 @@ export async function openLessonBuilder(args) {
     const cards = [...panel.querySelectorAll('.lesson-qa-cards > .lesson-qa-card')];
     if (!cards.length) return;
     const current = cards.findIndex(card => card.classList.contains('is-picked'));
-    const next = current < 0 ? (event.key === 'ArrowDown' ? 0 : cards.length - 1) : Math.max(0, Math.min(cards.length - 1, current + (event.key === 'ArrowDown' ? 1 : -1)));
+    const down = event.key === 'ArrowDown';
+    const next = current < 0 && qaGap >= 0 ? Math.max(0, Math.min(cards.length - 1, down ? qaGap : qaGap - 1))
+      : current < 0 ? (down ? 0 : cards.length - 1) : Math.max(0, Math.min(cards.length - 1, current + (event.key === 'ArrowDown' ? 1 : -1)));
     event.preventDefault();
     pickCard(cards[next]);
     lookAt(cards[next].dataset.qaCard, Number(cards[next].dataset.qaI));

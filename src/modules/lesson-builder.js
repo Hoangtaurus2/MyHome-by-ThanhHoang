@@ -2,6 +2,7 @@
 // Không phụ thuộc Firebase/Tauri để kiểm thử được.
 import { MCQ_CHOICES, newId, normalizeCard, validateCard } from './anki-cards.js';
 import { aidDocId, cardHash } from './card-guide.js';
+import { splitNumbered } from './anki-view.js';
 import { cardLanguage } from './card-tools.js';
 import { lessonLines, periodCount } from './library-link.js';
 import { safeName, semesterFolder, sessionNotePath } from './obsidian-vault.js';
@@ -693,7 +694,7 @@ II. MA TRẬN DẠNG CÂU THEO 3 BẬC
 BẬC 1 – NHẬN BIẾT (ghi nhớ chính xác dữ kiện và thứ tự)
 1.1 Hỏi thẳng: định nghĩa, vị trí, thành phần, chức năng ("Nhục tiết là đoạn tơ cơ nằm giữa hai cấu trúc nào?").
 1.2 Đảo chiều: cho mô tả, hỏi tên thuật ngữ ("Đoạn tơ cơ nằm giữa hai đĩa Z được gọi là gì?").
-1.3 Liệt kê tổ hợp: dùng khi nội dung có từ 3 đặc điểm trở lên. 4 mệnh đề (1)–(4), mỗi mệnh đề là câu trọn vẹn nhắc lại chủ ngữ (vd "(1) Cơ tim chỉ có ở tim"); lựa chọn là tổ hợp viết rõ như "(1), (2) và (3)".
+1.3 Liệt kê tổ hợp: dùng khi nội dung có từ 3 đặc điểm trở lên. 4 mệnh đề (1)–(4), mỗi mệnh đề là câu trọn vẹn nhắc lại chủ ngữ (vd "(1) Cơ tim chỉ có ở tim"); lựa chọn là tổ hợp viết rõ như "(1), (2) và (3)". Trong câu hỏi, xuống dòng trước mỗi mệnh đề "(n)": dòng đầu là câu hỏi, rồi mỗi mệnh đề một dòng.
 1.4 So sánh / phân biệt bề mặt: hỏi đặc điểm của đối tượng A, phương án nhiễu lấy từ đối tượng B, C cùng nhóm ("Đặc điểm nào sau đây là của cơ xương?").
 1.5 Điền khuyết: trích một câu chuẩn trong bài, thay từ khoá bằng "…"; 4 lựa chọn cùng từ loại.
 1.6 Con số / mốc: tỉ lệ, kích thước, ngưỡng, thời gian, mốc giải phẫu; giữ nguyên đơn vị trong bài.
@@ -834,7 +835,7 @@ export const partText = part => part.lines.map(line => (line.level ? shownLine(l
 export const plainBold = value => String(value ?? '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').trim();
 // Câu hỏi soạn dở từ bản trước (còn dấu **) cũng được bỏ chữ đậm khi mở lại.
 export const plainCard = card => (card?.type === 'mcq'
-  ? { ...card, question: plainBold(card.question), choices: (card.choices || []).map(plainBold), explanation: plainBold(card.explanation) }
+  ? { ...card, question: splitNumbered(plainBold(card.question)), choices: (card.choices || []).map(plainBold), explanation: plainBold(card.explanation) }
   : { ...card, front: plainBold(card?.front), back: plainBold(card?.back) });
 export function parseQuestions(text) {
   const raw = stripFence(text);
@@ -847,7 +848,7 @@ export function parseQuestions(text) {
     const guide = String(item?.guide || '').trim().slice(0, 12000);
     if (item?.type === 'mcq') {
       const choices = (Array.isArray(item.choices) ? item.choices : []).map(plainBold).slice(0, MCQ_CHOICES - 1);
-      const card = normalizeCard({ id: newId(), type: 'mcq', question: plainBold(item.question), choices, correct: Number(item.correct) || 0, explanation: plainHeadings(plainBold(item.explanation)) });
+      const card = normalizeCard({ id: newId(), type: 'mcq', question: splitNumbered(plainBold(item.question)), choices, correct: Number(item.correct) || 0, explanation: plainHeadings(plainBold(item.explanation)) });
       const hints = choices.map((_, index) => String(item.hints?.[index] ?? '').trim().slice(0, 80));
       if (!validateCard(card)) out.push({ card, aid: { guide, hints }, part: String(item.part || '').trim().replace(/^\[|\]$/g, '').toUpperCase() });
     } else {

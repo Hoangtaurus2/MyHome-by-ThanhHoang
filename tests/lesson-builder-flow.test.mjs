@@ -111,3 +111,27 @@ console.log('lesson-builder-flow: ok');
   assert.equal((study.match(/explainOpen: false/g) || []).length, 2);
 }
 console.log('lesson-builder-flow 0.7.2: ok');
+
+// 0.7.3: câu liệt kê tổ hợp xuống dòng từng mệnh đề; Lưu / Bỏ câu giữ chỗ cho phím ↑ ↓.
+{
+  const { splitNumbered } = await import('../src/modules/anki-view.js');
+  const { plainCard, parseQuestions } = await import('../src/modules/lesson-builder.js');
+  const flat = 'PROM giảm thiểu các biến chứng nào sau đây? (1) Thoái hóa sụn khớp. (2) Hình thành dính. (3) Co rút. (4) Tăng sức mạnh cơ.';
+  const lines = 'PROM giảm thiểu các biến chứng nào sau đây?\n(1) Thoái hóa sụn khớp.\n(2) Hình thành dính.\n(3) Co rút.\n(4) Tăng sức mạnh cơ.';
+  assert.equal(splitNumbered(flat), lines);
+  assert.equal(splitNumbered(lines), lines);
+  assert.equal(splitNumbered('(1), (2) và (3)'), '(1), (2) và (3)');
+  assert.equal(splitNumbered('Nhóm (1) là gì?'), 'Nhóm (1) là gì?');
+  assert.equal(plainCard({ type: 'mcq', question: flat, choices: ['a', 'b'], explanation: '' }).question, lines);
+  const parsed = parseQuestions(JSON.stringify({ cards: [{ type: 'mcq', question: flat, choices: ['(1), (2) và (3)', '(1), (3) và (4)', '(2), (3) và (4)', '(1), (2) và (4)'], correct: 0, explanation: 'x' }] }));
+  assert.equal(parsed[0].card.question, lines);
+  const { readFileSync: read } = await import('node:fs');
+  const dialogSrc = read(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
+  const study = read(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
+  const rules = read(new URL('../src/modules/lesson-builder.js', import.meta.url), 'utf8');
+  assert.match(study, /richText\(splitNumbered\(text\('question'\)\)\)/);
+  assert.match(rules, /xuống dòng trước mỗi mệnh đề "\(n\)"/);
+  assert.match(dialogSrc, /qaGap = at < cards\.length - 1 \? at : -1;/);
+  assert.match(dialogSrc, /current < 0 && qaGap >= 0 \? Math\.max\(0, Math\.min\(cards\.length - 1, down \? qaGap : qaGap - 1\)\)/);
+}
+console.log('lesson-builder-flow 0.7.3: ok');

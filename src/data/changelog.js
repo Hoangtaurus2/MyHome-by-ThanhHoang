@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.3',
+    date: '2026-12-21',
+    title: 'Câu liệt kê tổ hợp xuống dòng từng mệnh đề; phím ↓ đi tiếp sau câu vừa Lưu',
+    status: 'local',
+    changes: {
+      improved: [
+        'Câu trắc nghiệm liệt kê tổ hợp "… sau đây? (1) … (2) …" viết ngang nay tự xuống dòng: dòng câu hỏi, rồi mỗi mệnh đề (1), (2)… một dòng. Áp dụng cho câu Claude mới tạo, câu đang soạn trong tab Câu hỏi (Lưu là lưu bản đã xuống dòng) và thẻ đã nạp ở Phòng học. Lựa chọn kiểu "(1), (2) và (3)" giữ nguyên.',
+      ],
+      fixed: [
+        'Tab Câu hỏi: Lưu hoặc Bỏ một câu xong, bấm ↓ không còn nhảy về câu 1 mà hiện câu ngay sau câu vừa lưu, ↑ hiện câu ngay trước; câu vừa lưu là câu cuối thì chọn câu liền trước.',
+      ],
+    },
+  },
+  {
     version: '0.7.2',
     date: '2026-12-21',
     title: 'Soạn bài: bước "Câu hỏi" có số thứ tự và phím ↑ ↓; Phòng học thu gọn khung hướng dẫn',

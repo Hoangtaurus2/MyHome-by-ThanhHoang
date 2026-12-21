@@ -21,6 +21,13 @@ export function mathText(value) {
   }
   return html + plainHtml(text.slice(last));
 }
+// 0.7.3 (anh chốt): câu liệt kê tổ hợp viết ngang "… sau đây? (1) A. (2) B. (3) C." → mỗi mệnh đề một dòng.
+//   Chỉ khi có từ hai mệnh đề "(n) chữ" trở lên; "(1), (2) và (3)" (có dấu phẩy) không đụng tới.
+const NUMBERED = /[ \t]+(?=\(\d{1,2}\)[ \t]+[^\s,])/g;
+export const splitNumbered = value => {
+  const text = String(value ?? '');
+  return (text.match(NUMBERED) || []).length >= 2 ? text.replace(NUMBERED, '\n') : text;
+};
 export const richText = value => (value ? `<span class="rich-text">${mathText(value)}</span>` : '');
 // Giải thích của câu trắc nghiệm (Soạn bài 0.6.12): các dòng nhận xét "(1) ✓", "(4) ✗ đây là mô thần kinh" (câu tổ hợp)
 // hoặc ""lựa chọn" ✗ lý do" (câu thường) được tách ra để hiện dưới các lựa chọn khi lật; phần còn lại là định nghĩa trong bài.

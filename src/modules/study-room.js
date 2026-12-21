@@ -7,7 +7,7 @@ import { PREVIEW_ITEMS, applyCardEdits, cardItems, cardPreview, applyCardFields,
 import { RATINGS, answerItem, buildQueue, countDeck, dateKey as ankiDateKey, isDueLearning, nextQueueItem, previewIntervals } from './anki-scheduler.js';
 // Firebase nạp khi mở Phòng học (để phần vẽ kiểm thử được không cần Firebase).
 const store = () => import('./anki-store.js');
-import { LEVELS, activeLevels, cardLabel, cardLevel, escapeText, explanationText, filterByLevel, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
+import { LEVELS, activeLevels, cardLabel, splitNumbered, cardLevel, escapeText, explanationText, filterByLevel, hydrateImages, imageTag, occlusionStage, richText } from './anki-view.js';
 import { attachRichFields, fitTextareas, formatToolbar } from './anki-format.js';
 import { clipboardImageFile, compressImage } from './anki-image.js';
 import { icon } from '../components/icons.js';
@@ -589,7 +589,7 @@ function cardView() {
     // 0.6.18: nhãn mức độ nằm trong khung Giải thích (lật thẻ không đẩy câu hỏi xuống); bỏ ✓/✗ cạnh lựa chọn.
     const levelTag = label ? `<span class="study-level-tag is-${label.level || 'other'}">${escapeText(label.text)}</span>` : '';
     const explainBody = card.explanation ? tr?.explanation ?? explanationText(text('explanation')) : '';
-    body = `<div class="study-question">${tr?.question ?? richText(text('question'))}</div>${tr?.note || ''}${imageTag(card.image, 'Ảnh câu hỏi')}
+    body = `<div class="study-question">${tr?.question ?? richText(splitNumbered(text('question')))}</div>${tr?.note || ''}${imageTag(card.image, 'Ảnh câu hỏi')}
       <ol class="study-choices">${current.order.map((choice, position) => {
         const classes = ['study-choice'];
         if (revealed && choice === card.correct) classes.push('is-correct');
