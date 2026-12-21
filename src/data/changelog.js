@@ -12,6 +12,7 @@ export const CHANGELOG = [
         'Nút ↻ Cập nhật chuyển ra đầu hàng, bên trái icon Obsidian: ↻ · Obsidian · Docs · Slide · model · nút chính.',
         'Sửa Chuẩn hoá (hoặc Nội dung) trong app thì nút ↻ sáng màu, có chấm báo, cho tới khi Google Docs đã cập nhật.',
         'Bấm ↻: lưu chữ đang sửa vào Obsidian, đọc lại file Obsidian, dựng lại Google Docs bài Chuẩn hoá; xong thì tắt sáng. Docs lỗi thì nút vẫn sáng để bấm lại.',
+        'Google Docs tự lưu: nút ↻ đang sáng mà anh ngừng gõ 5 giây thì app tự cập nhật Docs rồi tắt sáng (gõ tiếp thì đếm lại). Lỗi mạng thì nút vẫn sáng, lần gõ sau hoặc bấm ↻ sẽ thử lại.',
       ],
       fixed: [
         'Sửa Chuẩn hoá xong mà chưa đóng hộp Soạn bài thì Google Docs vẫn là bản cũ (Docs chỉ cập nhật lúc đóng hộp). Nay bấm ↻ là cập nhật ngay; đóng hộp vẫn tự cập nhật như trước.',

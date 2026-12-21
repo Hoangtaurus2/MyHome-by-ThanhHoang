@@ -281,7 +281,8 @@ export async function openLessonBuilder(args) {
     // Câu đang lưu dở vẫn chạy tiếp; xong thì cập nhật Google Docs của bước Bộ câu hỏi một lần.
     saveQueue.then(() => (docsDirty ? pushDoc('cards') : null)).catch(() => {});
     // File nào đã sửa thì cập nhật Google Docs của bước đó.
-    for (const source of stageDirty) pushDoc(source).catch(() => {});
+    clearTimeout(docTimer);
+    Promise.resolve(docRun).then(() => { for (const source of stageDirty) pushDoc(source, { quiet: true }).catch(() => {}); stageDirty.clear(); });
     document.removeEventListener('selectionchange', onSelection);
     document.removeEventListener('selectionchange', fmtState);
     document.removeEventListener('mousedown', onDown);
@@ -593,14 +594,15 @@ export async function openLessonBuilder(args) {
     }
   };
   // Mỗi bước lưu thành một Google Docs trong thư mục Docs của giảng viên trên Drive. Lỗi Drive không làm hỏng việc chính.
-  const pushDoc = async id => {
+  // quiet (tự lưu Docs 0.7.1): không vẽ lại hộp (đang gõ không bị mất dấu nháy), lỗi thì im lặng — nút ↻ vẫn sáng.
+  const pushDoc = async (id, { quiet = false } = {}) => {
     if (id !== 'normalize') return; // 0.6.64: mỗi bài một Google Docs (xem trên điện thoại); 0.6.77: Docs đó là bài Chuẩn hoá
     const text = state.md[id];
     if (!text?.trim()) return;
     const parent = driveFolderId(driveUrl);
-    if (!parent) { if (!state.error.includes('link thư mục Drive')) warn('Chưa lưu được Google Docs: giảng viên chưa có link thư mục Drive (bấm bút chì cạnh Drive để gán).'); return; }
+    if (!parent) { if (!quiet && !state.error.includes('link thư mục Drive')) warn('Chưa lưu được Google Docs: giảng viên chưa có link thư mục Drive (bấm bút chì cạnh Drive để gán).'); return; }
     const before = state.busy;
-    say(`Đang lưu Google Docs (${label(id)})…`);
+    if (!quiet) say(`Đang lưu Google Docs (${label(id)})…`);
     let ok = false;
     try {
       const url = await driveSaveDoc(parent, lessonDocTitle(session, lessonName), state.docs.docKey || lessonDocKeyOf(key), docHtml(text));
@@ -608,10 +610,11 @@ export async function openLessonBuilder(args) {
       state.docs.title = lessonDocTitle(session, lessonName);
       state.docs.format = DOC_FORMAT;
       saveDocs(key, state.docs);
-      addNotice(await linkDoc(url));
+      const linked = await linkDoc(url);
+      if (!quiet) addNotice(linked);
       ok = true;
-    } catch (error) { warn(`Chưa lưu được Google Docs (${label(id)}): ${error?.message || error}`); }
-    say(before);
+    } catch (error) { if (!quiet) warn(`Chưa lưu được Google Docs (${label(id)}): ${error?.message || error}`); }
+    if (!quiet) say(before);
     return ok;
   };
   // Docs của bài (Chuẩn hoá) gán vào icon Doc của bài (Thư viện, Phòng khách); icon Obsidian mở file Chuẩn hoá.
@@ -723,7 +726,22 @@ export async function openLessonBuilder(args) {
   // ↻ sáng khi có chữ đã sửa mà Google Docs chưa cập nhật (đang gõ dở hoặc đã lưu Obsidian nhưng chưa đẩy Docs).
   const isDirty = () => Boolean(stageDirty.size || live?.dirty);
   const markDirty = () => { const button = panel.querySelector('[data-lesson-sync]'); if (button) button.classList.toggle('is-dirty', isDirty()); };
-  const dirtyAdd = id => { stageDirty.add(id); markDirty(); };
+  // Tự lưu Docs (0.7.1, anh chốt): nút sáng mà anh ngừng gõ 5 giây thì app tự dựng lại Google Docs, xong tắt sáng.
+  //   Gõ tiếp thì đếm lại; không chạy hai lượt chồng nhau (đang chạy thì xong lượt đó rồi hẹn lượt mới); lỗi thì vẫn sáng, thử lại lần gõ sau / bấm ↻.
+  let docTimer = 0, docRun = null;
+  const autoDoc = () => {
+    clearTimeout(docTimer);
+    docTimer = setTimeout(async () => {
+      if (!stageDirty.size) return;
+      if (live?.dirty || state.busy || docRun) { autoDoc(); return; } // đang gõ dở / đang chạy việc khác: hẹn lại
+      const ids = [...stageDirty];
+      stageDirty.clear();
+      docRun = (async () => { for (const id of ids) if ((await pushDoc(id, { quiet: true })) === false) stageDirty.add(id); })();
+      try { await docRun; } finally { docRun = null; }
+      markDirty();
+    }, 5000);
+  };
+  const dirtyAdd = id => { stageDirty.add(id); markDirty(); autoDoc(); };
   const hasSelection = () => state.selection?.source === state.qa.source && state.selection.lines?.length > 0;
   const makeQuestions = async (type = 'mcq', { whole = false } = {}) => {
     const picked = !whole && hasSelection() ? state.selection.lines : [];
@@ -981,7 +999,8 @@ export async function openLessonBuilder(args) {
     // ↻ Cập nhật (0.7.1): lưu chữ đang sửa vào Obsidian, đọc lại file Obsidian (anh có thể sửa bên đó), dựng lại Google Docs; xong thì tắt sáng.
     if (target.matches('[data-lesson-sync]')) {
       work('Đang cập nhật Obsidian và Google Docs…', async () => {
-        await liveSave(); await saving;
+        clearTimeout(docTimer);
+        await liveSave(); await saving; await docRun; clearTimeout(docTimer);
         if (state.editing) await finishEdit();
         await sync();
         stageDirty.clear();
@@ -1143,7 +1162,7 @@ export async function openLessonBuilder(args) {
       .then(() => { dirtyAdd(id); }) // Google Docs cập nhật một lần khi đóng hộp
       .catch(error => { warn(`Chưa lưu được Obsidian: ${error?.message || error}`); draw(); });
   };
-  const liveLater = () => { if (!live) return; markDirty(); clearTimeout(live.timer); live.timer = setTimeout(() => { if (live && !live.composing) liveSave(); }, 1000); };
+  const liveLater = () => { if (!live) return; markDirty(); if (stageDirty.size) autoDoc(); clearTimeout(live.timer); live.timer = setTimeout(() => { if (live && !live.composing) liveSave(); }, 1000); };
   // Enter: tách khối tại dấu nháy. Ô bảng thì không tách.
   //   0.6.88 dòng gạch đầu/số (giống Google Docs): dòng mới CÙNG CẤP ngay dưới (các dòng con thuộc dòng mới), số +1; dòng rỗng thì lùi ra một cấp
   //   (cấp ngoài cùng thành đoạn thường). Đổi thẳng trên md rồi vẽ lại như thanh định dạng. Đoạn / tiêu đề → đoạn mới ngay dưới.

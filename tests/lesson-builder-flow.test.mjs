@@ -65,6 +65,15 @@ assert.match(dialog, /lesson-stage-links">\$\{sync\}\$\{RING\.map/);
 assert.doesNotMatch(dialog.slice(dialog.indexOf('const toolbar = '), dialog.indexOf('const toolbar = ') + 1500), /data-lesson-sync/);
 assert.match(dialog, /const isDirty = \(\) => Boolean\(stageDirty\.size \|\| live\?\.dirty\)/);
 assert.match(dialog, /const liveLater = \(\) => \{ if \(!live\) return; markDirty\(\);/);
+// Tự lưu Docs: ngừng gõ 5 giây thì dựng lại Docs (không vẽ lại hộp), không chạy chồng, lỗi thì vẫn sáng.
+{
+  const auto = dialog.slice(dialog.indexOf('const autoDoc = () => {'), dialog.indexOf('const dirtyAdd = '));
+  assert.match(auto, /\}, 5000\)/);
+  assert.match(auto, /if \(live\?\.dirty \|\| state\.busy \|\| docRun\) \{ autoDoc\(\); return; \}/);
+  assert.match(auto, /pushDoc\(id, \{ quiet: true \}\)\) === false\) stageDirty\.add\(id\)/);
+  assert.match(dialog, /const dirtyAdd = id => \{ stageDirty\.add\(id\); markDirty\(\); autoDoc\(\); \};/);
+  assert.match(dialog, /if \(!quiet\) say\(`Đang lưu Google Docs/);
+}
 // Bấm ↻: lưu chữ đang sửa → đọc lại Obsidian → dựng lại Docs; Docs lỗi thì vẫn sáng.
 {
   const handler = dialog.slice(dialog.indexOf("if (target.matches('[data-lesson-sync]'))"), dialog.indexOf("if (target.matches('[data-lesson-sync]'))") + 700);
