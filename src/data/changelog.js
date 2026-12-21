@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.2',
     date: '2026-12-21',
     title: 'Soạn bài: bước "Câu hỏi" có số thứ tự và phím ↑ ↓; Phòng học thu gọn khung hướng dẫn',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Hộp Soạn bài: bước "Bộ câu hỏi" đổi tên thành "Câu hỏi".',
@@ -20,7 +20,7 @@ export const CHANGELOG = [
     version: '0.7.1',
     date: '2026-12-21',
     title: 'Soạn bài: nút ↻ Cập nhật sáng khi có sửa, bấm là lưu Obsidian và Google Docs',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Nút ↻ Cập nhật chuyển ra đầu hàng, bên trái icon Obsidian: ↻ · Obsidian · Docs · Slide · model · nút chính.',
