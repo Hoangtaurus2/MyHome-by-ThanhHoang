@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.3',
     date: '2026-12-21',
     title: 'Câu liệt kê tổ hợp xuống dòng từng mệnh đề; phím ↓ đi tiếp sau câu vừa Lưu',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Câu trắc nghiệm liệt kê tổ hợp "… sau đây? (1) … (2) …" viết ngang nay tự xuống dòng: dòng câu hỏi, rồi mỗi mệnh đề (1), (2)… một dòng. Áp dụng cho câu Claude mới tạo, câu đang soạn trong tab Câu hỏi (Lưu là lưu bản đã xuống dòng) và thẻ đã nạp ở Phòng học. Lựa chọn kiểu "(1), (2) và (3)" giữ nguyên.',
