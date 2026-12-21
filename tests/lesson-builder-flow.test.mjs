@@ -95,3 +95,19 @@ assert.match(dialog, /const work = tagRow\('main'\) \+ add/);
 assert.match(dialog.slice(dialog.indexOf('const savePractice'), dialog.indexOf('const runNormalize')), /keepTag\('practice'\)/);
 assert.match(dialog, /if \(saved\[which\]\) state\.tags\[which\] = saved\[which\]/);
 console.log('lesson-builder-flow: ok');
+
+// 0.7.2: số thứ tự câu chỉ hiện (đếm bằng CSS), phím ↑ ↓ chọn câu; Phòng học thu gọn khung hướng dẫn.
+{
+  const { readFileSync: read } = await import('node:fs');
+  const dialogSrc = read(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
+  const css = read(new URL('../src/styles.css', import.meta.url), 'utf8');
+  const study = read(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
+  assert.match(dialogSrc, /<span class="lesson-qa-no" aria-hidden="true"><\/span><span class="lesson-qa-kind/);
+  assert.match(css, /\.lesson-qa-no::before \{ content: counter\(qa-no\); \}/);
+  assert.match(dialogSrc, /event\.key !== 'ArrowDown' && event\.key !== 'ArrowUp'/);
+  assert.match(dialogSrc, /input, textarea, select/);
+  assert.match(dialogSrc, /document\.removeEventListener\('keydown', onArrow\)/);
+  assert.match(study, /<details class="study-explain-fold"\$\{open \? ' open' : ''\} data-explain-fold><summary><span class="study-explain-hint">Hướng dẫn\$\{open \? '' : ' \(bấm để mở\)'\}/);
+  assert.equal((study.match(/explainOpen: false/g) || []).length, 2);
+}
+console.log('lesson-builder-flow 0.7.2: ok');

@@ -13,7 +13,7 @@ import { safeName, semesterFolder, sessionNotePath } from './obsidian-vault.js';
 export const STAGES = [
   { id: 'extract', label: 'Nội dung', file: '1. Nội dung.md', old: '1. File → md.md' },
   { id: 'normalize', label: 'Chuẩn hoá', file: '2. Chuẩn hoá.md', old: '2. Chuẩn hoá md.md' },
-  { id: 'cards', label: 'Bộ câu hỏi', file: '4. Bộ câu hỏi.md', old: '' }
+  { id: 'cards', label: 'Câu hỏi', file: '4. Bộ câu hỏi.md', old: '' } // 0.7.2: tên bước "Câu hỏi" (file giữ tên cũ)
 ];
 export const FLASHCARD_FILE = '4. Flashcard.md';
 const FLASHCARD_OLD = '3. Md → Anki.md';

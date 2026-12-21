@@ -557,6 +557,13 @@ const cardTag = (deckId, back) => {
   const tag = deckTag(anki.tags, deckId);
   return tag ? `<span class="study-back-tag">${back}<span class="deck-tag is-${tag.key}" title="${escapeText(tag.hint)}">${tag.label}</span></span>` : back;
 };
+// 0.7.2 (anh chốt): khung hướng dẫn dưới đáp án mặc định thu gọn thành một thanh nhỏ chữ xám mờ
+//   "Hướng dẫn (bấm để mở)" · nhãn thẻ bên phải; bấm thì mở / thu. Mỗi thẻ mới lại thu gọn (nhớ theo thẻ đang học, không lưu).
+function explainFold(current, levelTag, inner) {
+  const open = Boolean(current.explainOpen);
+  return `<details class="study-explain-fold"${open ? ' open' : ''} data-explain-fold><summary><span class="study-explain-hint">Hướng dẫn${open ? '' : ' (bấm để mở)'}</span>${levelTag}</summary><div class="study-explanation">${inner}</div></details>`;
+}
+
 function cardView() {
   const session = anki.session;
   const current = session.current;
@@ -589,7 +596,7 @@ function cardView() {
         if (revealed && choice === current.chosen && !correct) classes.push('is-wrong');
         return `<li><button type="button" class="${classes.join(' ')}" data-mcq-choice="${choice}"${revealed ? ' disabled' : ''}>${tr?.choices[choice] ? `<span class="tr-choice-line"><span>${richText(card.choices[choice])}</span>${tr.choices[choice]}</span>` : `<span>${richText(card.choices[choice])}</span>`}</button></li>`;
       }).join('')}</ol>
-      ${revealed ? `${picked ? `<p class="study-verdict ${correct ? 'is-correct' : 'is-wrong'}">${correct ? 'Chính xác!' : 'Chưa đúng, đáp án đúng tô xanh.'}</p>` : ''}${levelTag || explainBody || explanationImage ? `<div class="study-explanation">${levelTag}${explainBody}${explanationImage}</div>` : ''}` : ''}${guideHtml}`;
+      ${revealed ? `${picked ? `<p class="study-verdict ${correct ? 'is-correct' : 'is-wrong'}">${correct ? 'Chính xác!' : 'Chưa đúng, đáp án đúng tô xanh.'}</p>` : ''}${explainBody || explanationImage ? explainFold(current, levelTag, `${explainBody}${explanationImage}`) : levelTag ? `<div class="study-explanation">${levelTag}</div>` : ''}` : ''}${guideHtml}`;
   } else if (card.type === 'occlusion') {
     body = `${card.title ? `<div class="study-question">${richText(card.title)}</div>` : ''}${occlusionStage(card, { target: mask.id, revealed })}
       ${revealed ? `<p class="study-answer-line">${escapeText(mask.label)}</p>` : ''}`;
@@ -720,7 +727,7 @@ function presentNext() {
       // Câu hỏi mới: tắt Dịch và Hướng dẫn, anh muốn xem thì bấm lại.
       anki.showTranslate = false;
       anki.showGuide = false;
-      session.current = { ...entry, resolved, revealed: false, chosen: -1, order: resolved.card.type === 'mcq' ? choiceOrder(resolved.card, Math.random, seen) : [], shownAt: Date.now() };
+      session.current = { ...entry, resolved, revealed: false, explainOpen: false, chosen: -1, order: resolved.card.type === 'mcq' ? choiceOrder(resolved.card, Math.random, seen) : [], shownAt: Date.now() };
       prefetchImages(session);
       return true;
     }
@@ -789,7 +796,7 @@ function undoAnswer() {
   anki.showTranslate = false;
   anki.showGuide = false;
   session.notice = '';
-  session.current = { ...current, revealed: false, chosen: -1, shownAt: Date.now() };
+  session.current = { ...current, revealed: false, explainOpen: false, chosen: -1, shownAt: Date.now() };
   return true;
 }
 
@@ -1529,6 +1536,14 @@ export function mountStudyRoom(root, account) {
   // Điện thoại: chạm vào ô cũng hiện gợi ý.
   root.addEventListener('pointerdown', onHeatHover);
   root.addEventListener('click', onClick);
+  // Mở / thu khung hướng dẫn: nhớ cho thẻ đang học (vẽ lại thẻ vẫn giữ), đổi chữ gợi ý.
+  root.addEventListener('toggle', event => {
+    const fold = event.target;
+    if (!fold.matches?.('[data-explain-fold]') || !anki.session?.current) return;
+    anki.session.current.explainOpen = fold.open;
+    const hint = fold.querySelector('.study-explain-hint');
+    if (hint) hint.textContent = fold.open ? 'Hướng dẫn' : 'Hướng dẫn (bấm để mở)';
+  }, true);
   root.addEventListener('pointerdown', onToolDown, true);
   // Dán ảnh vào ô Câu hỏi / Giải thích khi Sửa thẻ: nén (≤ ~200 KB) rồi lưu vào ankiImages, thẻ chỉ giữ mã ảnh.
   const setEditImage = (name, id, status = '') => {

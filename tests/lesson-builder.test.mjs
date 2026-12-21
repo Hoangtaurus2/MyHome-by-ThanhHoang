@@ -36,7 +36,7 @@ assert.equal(docEditUrl('https://docs.google.com/document/d/1ab-C_d/edit?usp=dri
 assert.equal(docEditUrl('https://drive.google.com/file/d/xyz/view'), 'https://drive.google.com/file/d/xyz/view');
 assert.equal(stageDocName(lessonDocTitle(session, 'B1 – LT1 (5 tiết): Cảm giác'), 'normalize'), 'HK IV. Giải phẫu chức năng. Cảm giác - 2. Chuẩn hoá');
 assert.deepEqual(STAGES.map(stage => stageFile(folder, stage.id).split('/').pop()), ['1. Nội dung.md', '2. Chuẩn hoá.md', '4. Bộ câu hỏi.md']);
-assert.deepEqual(STAGES.map(stage => stage.label), ['Nội dung', 'Chuẩn hoá', 'Bộ câu hỏi']);
+assert.deepEqual(STAGES.map(stage => stage.label), ['Nội dung', 'Chuẩn hoá', 'Câu hỏi']);
 
 // Thẻ chặng 3 lưu ra md rồi đọc lại được.
 const back = cardsFromMarkdown(cardsToMarkdown([{ front: 'Cơ thẳng bụng, NU-BT-TK-CN?', back: '- NU: Xương mu\n- BT: Sụn sườn 5-7' }, { front: 'Thành bụng gồm những cơ nào?', back: '- Thẳng bụng' }]));

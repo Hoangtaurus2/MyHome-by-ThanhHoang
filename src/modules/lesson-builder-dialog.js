@@ -287,6 +287,7 @@ export async function openLessonBuilder(args) {
     document.removeEventListener('selectionchange', fmtState);
     document.removeEventListener('mousedown', onDown);
     document.removeEventListener('mouseup', onUp);
+    document.removeEventListener('keydown', onArrow);
     root.remove();
     if (!document.querySelector('.drive-editor')) document.body.classList.remove('modal-open');
   };
@@ -401,7 +402,7 @@ export async function openLessonBuilder(args) {
     // Trắc nghiệm: chip mức câu hỏi (dòng "Nhãn:" đầu ô Giải thích), bấm để đổi Nhận biết → Thông hiểu → Vận dụng.
     const label = card.type === 'mcq' ? cardLabel(card.explanation) : null;
     const level = card.type === 'mcq' ? `<button type="button" class="lesson-qa-level is-${label?.level || 'other'}" data-qa-level="${pid}" data-qa-i="${index}" title="Bấm để đổi mức câu hỏi">${escapeHtml(label?.text || 'Gắn nhãn')}</button>` : '';
-    const head = `<div class="lesson-qa-card-head"><span><span class="lesson-qa-kind is-${card.type}">${CARD_TYPE_LABELS[card.type]}</span>${level}</span>${buttons}</div>`;
+    const head = `<div class="lesson-qa-card-head"><span><span class="lesson-qa-no" aria-hidden="true"></span><span class="lesson-qa-kind is-${card.type}">${CARD_TYPE_LABELS[card.type]}</span>${level}</span>${buttons}</div>`;
     if (card.type === 'mcq') {
       // 0.6.18: bỏ nhận xét từng lựa chọn; ô Giải thích chỉ hiện định nghĩa (dòng Nhãn ở chip, nhận xét cũ ẩn đi nhưng vẫn giữ trong dữ liệu).
       const four = card.choices.slice(0, 4);
@@ -1426,7 +1427,28 @@ export async function openLessonBuilder(args) {
   panel.addEventListener('keydown', event => { if ((event.key === 'Enter' || event.key === ' ') && event.target.matches?.('[data-qa-math]')) { event.preventDefault(); openMath(event.target); } });
   // 0.6.92: bấm vào một câu (hoặc vào ô của câu) thì khung trái cuộn tới và tô phần nguồn của câu đó.
   panel.addEventListener('focusin', event => { const card = event.target.closest?.('[data-qa-card]'); if (card) lookAt(card.dataset.qaCard, Number(card.dataset.qaI)); });
-  panel.addEventListener('click', event => { const card = event.target.closest?.('[data-qa-card]'); if (card && !event.target.closest('button')) lookAt(card.dataset.qaCard, Number(card.dataset.qaI)); });
+  panel.addEventListener('click', event => { const card = event.target.closest?.('[data-qa-card]'); if (card && !event.target.closest('button')) { pickCard(card, false); lookAt(card.dataset.qaCard, Number(card.dataset.qaI)); } });
+  // 0.7.2 (anh chốt): tab Câu hỏi — phím ↓ chọn câu tiếp theo, ↑ câu trước: tô câu đang chọn, cuộn tới giữa khung, khung trái tô phần nguồn.
+  //   Đang gõ trong ô chữ / đang mở hộp khác thì phím mũi tên làm việc bình thường.
+  const pickCard = (card, scroll = true) => {
+    panel.querySelectorAll('.lesson-qa-card.is-picked').forEach(el => el.classList.remove('is-picked'));
+    card.classList.add('is-picked');
+    if (scroll) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
+  const onArrow = event => {
+    if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (STAGES[state.stage]?.id !== 'cards' || !root.isConnected || document.querySelector('[data-ask-confirm]')) return;
+    const at = document.activeElement;
+    if (at?.matches?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]') || at?.isContentEditable) return;
+    const cards = [...panel.querySelectorAll('.lesson-qa-cards > .lesson-qa-card')];
+    if (!cards.length) return;
+    const current = cards.findIndex(card => card.classList.contains('is-picked'));
+    const next = current < 0 ? (event.key === 'ArrowDown' ? 0 : cards.length - 1) : Math.max(0, Math.min(cards.length - 1, current + (event.key === 'ArrowDown' ? 1 : -1)));
+    event.preventDefault();
+    pickCard(cards[next]);
+    lookAt(cards[next].dataset.qaCard, Number(cards[next].dataset.qaI));
+  };
+  document.addEventListener('keydown', onArrow);
   panel.addEventListener('focusout', event => {
     // Rời ô câu hỏi có công thức: ẩn ô chữ, vẽ lại công thức.
     if (event.target.matches?.('textarea[data-qa-field]') && hasMath(event.target.value)) {

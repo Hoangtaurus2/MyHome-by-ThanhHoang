@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.2',
+    date: '2026-12-21',
+    title: 'Soạn bài: bước "Câu hỏi" có số thứ tự và phím ↑ ↓; Phòng học thu gọn khung hướng dẫn',
+    status: 'local',
+    changes: {
+      improved: [
+        'Hộp Soạn bài: bước "Bộ câu hỏi" đổi tên thành "Câu hỏi".',
+        'Tab Câu hỏi: mỗi câu có số thứ tự nhỏ trước nhãn loại thẻ để anh định vị (chỉ hiện, không lưu vào đâu; Bỏ / Lưu câu thì số tự đánh lại).',
+        'Tab Câu hỏi: phím ↓ chọn câu tiếp theo, ↑ quay lại câu trước — câu được tô viền, cuộn ra giữa, khung trái tô phần nguồn. Đang gõ trong ô chữ thì phím mũi tên vẫn như thường.',
+        'Phòng học: khung hướng dẫn dưới đáp án mặc định thu gọn thành một thanh nhỏ chữ xám mờ "Hướng dẫn (bấm để mở)" kèm nhãn thẻ; bấm để mở / thu. Mỗi thẻ mới lại thu gọn.',
+      ],
+    },
+  },
+  {
     version: '0.7.1',
     date: '2026-12-21',
     title: 'Soạn bài: nút ↻ Cập nhật sáng khi có sửa, bấm là lưu Obsidian và Google Docs',

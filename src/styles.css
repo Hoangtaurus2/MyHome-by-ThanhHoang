@@ -1625,6 +1625,12 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-qa-kind { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .lesson-qa-kind.is-flip { color: #3f7a3a; background: #e9f0e4; }
 .lesson-qa-kind.is-mcq { color: #9a7413; background: #fbf1d6; }
+/* 0.7.2: số thứ tự câu (chỉ để định vị, đếm bằng CSS nên Bỏ / Lưu câu là tự đánh lại, không lưu đi đâu); câu đang chọn bằng phím ↑ ↓. */
+.lesson-qa-cards { counter-reset: qa-no; }
+.lesson-qa-cards > .lesson-qa-card { counter-increment: qa-no; }
+.lesson-qa-no::before { content: counter(qa-no); }
+.lesson-qa-no { display: inline-block; min-width: 22px; margin-right: 6px; padding: 2px 6px; border-radius: 999px; background: #f3f1ea; color: var(--muted); font-size: 11px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.lesson-qa-card.is-picked { border-color: var(--terracotta); box-shadow: 0 0 0 3px rgba(174, 98, 72, .14); }
 .lesson-qa-card label, .lesson-qa-choices { display: grid; gap: 3px; color: var(--muted); font-size: 11px; font-weight: 650; }
 .lesson-qa-card textarea { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 400; resize: vertical; }
 .lesson-qa-card label.lesson-qa-choice { display: flex; align-items: center; gap: 6px; }
@@ -1985,6 +1991,14 @@ button.deck-tag:hover { border-color: color-mix(in srgb, var(--tone) 40%, transp
 .study-level-tag, .lesson-qa-level { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .02em; }
 /* 0.6.19: nhãn nằm ở góc trên bên phải khung Giải thích, chữ giải thích bắt đầu từ trên cùng như cũ. */
 .study-explanation .study-level-tag { float: right; margin: 0 0 6px 12px; }
+/* 0.7.2: khung hướng dẫn thu gọn thành thanh nhỏ chữ xám mờ, bấm để mở. */
+.study-explain-fold { margin-top: 10px; text-align: left; }
+.study-explain-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 14px; border-radius: 12px; background: var(--paper-2); color: var(--muted); font-size: 13px; opacity: .7; cursor: pointer; list-style: none; transition: opacity .15s ease; }
+.study-explain-fold > summary::-webkit-details-marker { display: none; }
+.study-explain-fold > summary:hover, .study-explain-fold[open] > summary { opacity: 1; }
+.study-explain-fold > summary .study-level-tag { opacity: .8; }
+.study-explain-fold[open] > summary { border-radius: 12px 12px 0 0; }
+.study-explain-fold > .study-explanation { margin-top: 0; border-radius: 0 0 14px 14px; }
 .study-level-tag.is-nb, .lesson-qa-level.is-nb { color: #3f6f8f; background: #e4eef5; }
 .study-level-tag.is-th, .lesson-qa-level.is-th { color: #9a7413; background: #fbf1d6; }
 .study-level-tag.is-vd, .lesson-qa-level.is-vd { color: #8f4a3a; background: #f6e3dc; }
