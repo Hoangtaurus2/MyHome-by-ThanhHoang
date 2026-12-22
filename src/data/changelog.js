@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.6',
     date: '2026-12-22',
     title: 'Theo dõi ĐRL: sự kiện xếp theo thứ tự tick Đã tham gia',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Khung Điểm rèn luyện: trong mỗi mục, sự kiện tick "Đã tham gia" sau thì nằm dưới. Các dấu tick cũ (chưa lưu giờ tick) nằm trên, theo ngày sự kiện.',
