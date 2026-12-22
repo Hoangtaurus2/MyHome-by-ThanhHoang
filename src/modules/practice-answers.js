@@ -20,10 +20,13 @@ export const isBlocked = id => blocked.has(id);
 
 let caller = null; // thay được khi kiểm thử
 export function setAnswerCaller(fn) { caller = fn; }
+// Hết hạn mức mỗi ngày (máy chủ trả resource-exhausted, reason 'day'): lỗi có limit = true để màn làm bài báo "mai học tiếp", không báo lỗi mạng.
+export const LIMIT_MESSAGE = 'Hôm nay đã luyện quá nhiều câu, mai học tiếp nhé.';
+export const isDayLimit = error => /resource-exhausted/.test(String(error?.code || '')) && error?.details?.reason === 'day';
 async function callServer(ids) {
   if (caller) return caller(ids);
   const [{ httpsCallable }, { functions }] = await Promise.all([import('firebase/functions'), import('../firebase.js')]);
-  return (await httpsCallable(functions, 'practiceAnswers')({ ids })).data;
+  try { return (await httpsCallable(functions, 'practiceAnswers')({ ids })).data; } catch (error) { throw Object.assign(error, { limit: isDayLimit(error) }); }
 }
 
 async function ask(ids) {

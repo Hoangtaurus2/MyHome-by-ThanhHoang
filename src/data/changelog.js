@@ -24,6 +24,7 @@ export const CHANGELOG = [
       fixed: [
         'Thi đấu: dữ liệu phòng không còn chứa sẵn đáp án đúng, đáp án chỉ gửi ra lúc hiện kết quả.',
         'Phòng tập: gói câu hỏi công khai không còn kèm đáp án. Web hỏi đáp án ở máy chủ trước vài câu nên bấm vẫn chấm ngay; mạng lỗi thì báo và cho thử lại, không chấm sai. Câu đang có trong một ván thi đấu thì không ai khác lấy được đáp án cho tới khi ván kết thúc.',
+        'Phòng tập: mỗi tài khoản làm tối đa 1500 câu mỗi ngày (tính cả câu ở phòng thi đấu mình mở), Khách 2000 câu mỗi địa chỉ mạng; Admin không giới hạn. Hết thì báo "Hôm nay đã luyện quá nhiều câu, mai học tiếp nhé."',
         'Học quá nhanh bị khoá 24 giờ: các thẻ học hợp lệ trước đó được lưu xong rồi mới khoá.',
       ],
       removed: [

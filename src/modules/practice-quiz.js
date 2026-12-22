@@ -10,7 +10,7 @@ import { loadPracticeIndex, loadPracticePacks, practiceImageSrc, prefetchPractic
 import { auth } from '../firebase.js';
 import { minutesText } from './practice-time.js';
 import { openPracticeProposal } from './practice-proposals.js';
-import { AHEAD, answerIndex, isBlocked, knownAnswer, prefetchAhead, resolveAnswer } from './practice-answers.js';
+import { AHEAD, LIMIT_MESSAGE, answerIndex, isBlocked, knownAnswer, prefetchAhead, resolveAnswer } from './practice-answers.js';
 
 // Chế độ (anh dặn 2026-12-10): Bắt đầu = không đếm giờ, chọn sai thì bấm lại đến khi đúng; Luyện tập = 15 giây mỗi câu
 // (trước là 10); Thi đấu = nhiều người chung một bộ đề qua mã QR.
@@ -150,7 +150,8 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null, { clock = 
       // Không hiện giải thích khi chọn sai (anh dặn 2026-12-06): màn hình không bị nhảy.
       // Tên thẻ nguồn (câu Netter) ở trên câu hỏi, anh dặn 2026-12-09.
       // Mạng lỗi lúc chấm: báo rõ và cho thử lại, không chấm sai.
-      const retry = run.failed ? `<p class="practice-level-title" role="alert">Chưa kiểm tra được đáp án (mạng lỗi). <button type="button" class="text-btn" data-quiz-retry>Thử lại</button></p>` : '';
+      const retry = !run.failed ? '' : run.failed.limit ? `<p class="practice-level-title" role="alert">${LIMIT_MESSAGE}</p>`
+        : `<p class="practice-level-title" role="alert">Chưa kiểm tra được đáp án (mạng lỗi). <button type="button" class="text-btn" data-quiz-retry>Thử lại</button></p>`;
       body = `${title ? `<p class="practice-quiz-title">${escapeHtml(title)}</p>` : ''}<p class="practice-quiz-question">${lines(card.question)}</p><div class="practice-choices${bilingual ? ' is-bilingual' : ''}">${choices}</div>${retry}`;
     } else {
       const after = run.flipped
@@ -179,10 +180,11 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null, { clock = 
     if (run.correct < 0) {
       run.checking = true; paint();
       let result = null;
-      try { result = await resolveAnswer(run.list[run.at].id); } catch { result = null; }
+      let limit = false;
+      try { result = await resolveAnswer(run.list[run.at].id); } catch (error) { result = null; limit = Boolean(error?.limit); }
       if (run !== mine || !box.isConnected) return;
       run.checking = false;
-      if (!result) { run.failed = { choice }; paint(); return; }
+      if (!result) { run.failed = { choice, limit }; paint(); return; }
       if (result.blocked) { dropCurrent(); return; }
       run.correct = answerIndex(run.list[run.at].card, result.text);
       if (run.correct < 0) { dropCurrent(); return; }

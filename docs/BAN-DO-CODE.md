@@ -379,14 +379,14 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Dùng ở: practice-room.js
 
 **src/modules/practice-answers.js**: Đáp án Phòng tập phía web (0.7.4): gói câu hỏi công khai không có đáp án, web hỏi Cloud Function practiceAnswers mỗi lần tối đa 5 câu, hỏi trước vài câu kế tiếp (lúc…
-- Export: ANSWER_BATCH, AHEAD, answerIndex, rememberAnswers, knownAnswer, isBlocked, setAnswerCaller, prefetchAnswers, prefetchAhead, resolveAnswer, resetAnswers
-- Dùng ở: practice-quiz.js, practice-store.js
+- Export: ANSWER_BATCH, AHEAD, answerIndex, rememberAnswers, knownAnswer, isBlocked, setAnswerCaller, LIMIT_MESSAGE, isDayLimit, prefetchAnswers, prefetchAhead, resolveAnswer, resetAnswers
+- Dùng ở: practice-battle.js, practice-quiz.js, practice-store.js
 - Test: practice-answers
 
 **src/modules/practice-battle.js**: Thi đấu ở Phòng tập (anh chốt 2026-12-10). Luật chơi + cấu trúc dữ liệu: battle-rules.js.
 - Export: hostBattle, mountBattleJoin
 - Dùng ở: main.js, practice-quiz.js
-- Test: battle-rules
+- Test: battle-rules, practice-answers
 
 **src/modules/practice-math.js**: Phòng tập: tính nhẩm phép cộng và phép trừ, mỗi phép 13 cấp (Lv 0–12). Đề sinh ngẫu nhiên và chấm bằng code, không gọi AI.
 - Export: MAX_LEVEL, SECONDS_PER_QUESTION, OPERATIONS, STREAK_TO_MOVE, carryCount, LEVELS, SUB_LEVELS, SUB_TITLES, levelTitle, questionKey, mulCarryCount, MUL_LEVELS, DIV_TITLES, secondsFor, makeQuestion, questionText, isCorrect, nextProgress

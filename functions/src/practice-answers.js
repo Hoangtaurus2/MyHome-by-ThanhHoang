@@ -3,7 +3,9 @@
 //     Câu đang có trong một ván thi đấu chưa xong (battleLocks) thì từ chối (blocked) để người chơi không tra được bằng cửa sổ khác.
 //   battleAnswers({ code }): chỉ chủ phòng đang có thật; trả đáp án cả ván và khoá các câu đó 15 phút (gọi lại lúc Bắt đầu thì gia hạn).
 //   battleLocks/{mã phòng} = { ids, hostUid, until, createdAt } — chỉ máy chủ đọc/ghi. Phòng xong hoặc bị xoá thì lần kiểm sau tự bỏ khoá.
-// Giới hạn tốc độ và tổng mỗi ngày nằm trong bộ nhớ (hàm chạy 1 máy): theo uid, Khách theo mã băm IP (cả lớp chung wifi nên rộng rãi).
+// Giới hạn tốc độ và tổng mỗi ngày nằm trong bộ nhớ (hàm chạy 1 máy): theo uid, Khách theo mã băm IP. Admin không giới hạn.
+//   Tổng mỗi ngày (anh chốt 2026-12-22): 1500 câu mỗi tài khoản, tính chung câu lấy qua phòng thi đấu; 2000 câu mỗi địa chỉ mạng của Khách
+//   (nhỏ hơn cả kho ~5.500 câu, nên một tài khoản không lấy hết đáp án trong một ngày).
 import { answerText } from './practice-pack-strip.js';
 
 export const ANSWER_IDS_MAX = 5;
@@ -12,10 +14,10 @@ export const LOCK_MS = 15 * 60_000;
 export const ROOM_MAX_AGE_MS = 24 * 3_600_000;
 export const CACHE_MS = 10 * 60_000;
 export const LOCK_CACHE_MS = 5_000;
-// Số câu mỗi phút / mỗi ngày. Người học nhanh nhất ~1 câu/giây (60 câu/phút); cả ngân hàng hiện ~5.500 câu.
+// Số câu mỗi phút / mỗi ngày. Người học nhanh nhất ~1 câu/giây (60 câu/phút); web hỏi trước 5 câu nên số tính hơn số làm vài câu mỗi lượt.
 export const ANSWER_LIMITS = {
-  user: { minute: 150, day: 6000 },
-  ip: { minute: 1500, day: 60000 },
+  user: { minute: 150, day: 1500 },
+  ip: { minute: 1500, day: 2000 },
   battle: { minute: 20, day: 200 } // lượt gọi battleAnswers của một chủ phòng
 };
 
@@ -25,10 +27,11 @@ export const validBattleCode = code => typeof code === 'string' && /^[A-Z0-9]{6}
 const vnDay = ms => new Date(ms + 7 * 3_600_000).toISOString().slice(0, 10);
 const millis = value => (value?.toMillis ? value.toMillis() : value instanceof Date ? value.getTime() : Number(value) || 0);
 
-// Đếm theo khoá: amount câu; vượt mức phút hoặc ngày thì trả false (không trừ).
+// Đếm theo khoá: amount câu; vượt mức phút hoặc ngày thì trả false (không trừ), lý do ở limiter.reason ('minute' | 'day').
 export function createLimiter(limits = ANSWER_LIMITS, now = () => Date.now()) {
   const buckets = new Map();
   return {
+    reason: '',
     take(key, kind, amount = 1) {
       const limit = limits[kind];
       const at = now();
@@ -37,7 +40,9 @@ export function createLimiter(limits = ANSWER_LIMITS, now = () => Date.now()) {
       const bucket = buckets.get(key) || { minute, perMinute: 0, day, perDay: 0 };
       if (bucket.minute !== minute) { bucket.minute = minute; bucket.perMinute = 0; }
       if (bucket.day !== day) { bucket.day = day; bucket.perDay = 0; }
-      if (bucket.perMinute + amount > limit.minute || bucket.perDay + amount > limit.day) { buckets.set(key, bucket); return false; }
+      if (bucket.perDay + amount > limit.day) { buckets.set(key, bucket); this.reason = 'day'; return false; }
+      if (bucket.perMinute + amount > limit.minute) { buckets.set(key, bucket); this.reason = 'minute'; return false; }
+      this.reason = '';
       bucket.perMinute += amount; bucket.perDay += amount;
       buckets.set(key, bucket);
       if (buckets.size > 20_000) buckets.delete(buckets.keys().next().value);
@@ -105,12 +110,14 @@ export function createAnswerService({ db, now = () => Date.now() }) {
       return { answers: open.length ? await answersOf(open) : {}, blocked };
     },
     // Trả { error } khi không được (mã lỗi để index.js đổi thành HttpsError).
-    async battleAnswers(uid, code) {
+    // allow(số câu): trừ vào hạn mức mỗi ngày của chủ phòng (chung với practiceAnswers); false thì không khoá, không trả đáp án.
+    async battleAnswers(uid, code, allow = () => true) {
       const snapshot = await db.doc(`battles/${code}`).get();
       const room = snapshot.exists ? snapshot.data() : null;
       if (!room || room.hostUid !== uid) return { error: 'permission-denied' };
       if (room.status === 'done' || millis(room.createdAt) < now() - ROOM_MAX_AGE_MS) return { error: 'failed-precondition' };
       const ids = [...new Set((room.questions || []).map(item => item?.id).filter(validQuestionId))].slice(0, BATTLE_IDS_MAX);
+      if (!allow(ids.length)) return { error: 'resource-exhausted' };
       await db.doc(`battleLocks/${code}`).set({ ids, hostUid: uid, until: new Date(now() + LOCK_MS), createdAt: new Date(now()) });
       noteLock(code, ids);
       return { answers: ids.length ? await answersOf(ids) : {} };

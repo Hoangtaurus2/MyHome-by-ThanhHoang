@@ -53,8 +53,8 @@ Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. C
 | Thi đấu: vào chơi bằng QR (chỉ khai tên) | ✓ | ✓ | ✓ | ✓ | ✓ (không tính giờ Phòng tập) |
 | Phòng tập: đọc bản đủ đáp án (`practiceQuestions`, `practiceAdminPacks`) | ✓ | ✗ | ✗ | ✗ | ✗ |
 | Phòng tập: gói câu hỏi công khai `practicePacks` (không có đáp án, từ 0.7.4) | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Phòng tập: hỏi đáp án qua Cloud Function `practiceAnswers` (≤ 5 câu/lần; câu đang trong ván thi đấu bị từ chối) | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Thi đấu: lấy đáp án cả ván `battleAnswers` | chủ phòng | chủ phòng | chủ phòng | chủ phòng | ✗ |
+| Phòng tập: hỏi đáp án qua Cloud Function `practiceAnswers` (≤ 5 câu/lần; câu đang trong ván thi đấu bị từ chối) | không giới hạn | 1500 câu/ngày | 1500 câu/ngày | 1500 câu/ngày | 2000 câu/ngày mỗi địa chỉ mạng |
+| Thi đấu: lấy đáp án cả ván `battleAnswers` (Mod/Member/User: số câu trừ chung vào 1500 câu/ngày) | chủ phòng | chủ phòng | chủ phòng | chủ phòng | ✗ |
 | Lịch học cá nhân (TKB HIU) ở Phòng khách | lịch Admin | ✓ | ✓ | ✗ | ✗ |
 | Đặt tên bài, tag buổi học | ✓ | đề xuất tag | ✗ | ✗ | ✗ |
 | Gửi tài nguyên (Đóng góp) | ✓ | ✓ | ✓ | chỉ khi được cấp quyền riêng | ✗ |
@@ -63,7 +63,7 @@ Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. C
 | Tạo tài khoản con và đăng nhập thay | ✓ (Mod, Member, User) | ✗ | ✗ | ✗ | ✗ |
 | Nút Obsidian, Soạn bài (app Mac) | ✓ | ✗ | ✗ | ✗ | ✗ |
 
-Hạn mức của User và Guest tính theo ngày (sang ngày mới tính lại) và chỉ chặn ở web.
+Hạn mức của User và Guest tính theo ngày (sang ngày mới tính lại) và chỉ chặn ở web. Riêng số câu hỏi đáp án Phòng tập do Cloud Function đếm (trong bộ nhớ máy chủ, `functions/src/practice-answers.js`), hết thì web báo "Hôm nay đã luyện quá nhiều câu, mai học tiếp nhé."
 
 **Giữ lửa (User, Member)**, từ 10/12/2026: trong ngày đạt 1 trong 3 mục tiêu là giữ lửa: học/ôn 50 thẻ, hoặc 20 phút học ở Phòng học, hoặc 20 phút luyện tập ở Phòng tập. Giữ lửa thì +1, bỏ ngày thì −1. Từ 0.7.4 số lửa gốc do máy chủ ghi mỗi đêm, chủ tài khoản không tự ghi được. Quà Admin tặng thêm thẻ cho User: 🐝 +100, 🦉 +200, 📚 +300, 🎓 +400, 🥇 +500 thẻ/ngày.
 

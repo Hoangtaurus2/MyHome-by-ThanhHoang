@@ -221,11 +221,26 @@ const visitorKey = request => {
   return `ip:${createHash('sha256').update(`myhome-practice:${ip}`).digest('hex').slice(0, 20)}`;
 };
 
+// Admin không giới hạn: vai đọc từ hồ sơ, nhớ 10 phút trong máy.
+const roles = new Map();
+async function isAdminUid(uid) {
+  const saved = roles.get(uid);
+  if (saved && saved.at > Date.now() - 10 * 60_000) return saved.admin;
+  const data = (await db.doc(`users/${uid}`).get()).data();
+  const admin = data?.role === 'admin' && data?.status === 'active';
+  roles.set(uid, { admin, at: Date.now() });
+  if (roles.size > 5000) roles.delete(roles.keys().next().value);
+  return admin;
+}
+const battleCounted = new Set(); // phòng đã trừ hạn mức (uid:mã phòng)
+// Hết hạn mức: details.reason = 'day' (hết câu hôm nay, web báo mai học tiếp) hoặc 'minute' (hỏi dồn, thử lại sau).
+const limitError = reason => new HttpsError('resource-exhausted', reason === 'day' ? 'Hôm nay đã luyện quá nhiều câu.' : 'Đang hỏi đáp án quá nhanh. Thử lại sau ít phút.', { reason });
+
 export const practiceAnswers = onCall(answerOptions, async request => {
   const ids = request.data?.ids;
   if (!validIds(ids)) throw new HttpsError('invalid-argument', 'Danh sách câu không hợp lệ.');
   const uid = request.auth?.uid;
-  if (!limiter.take(uid ? `u:${uid}` : visitorKey(request), uid ? 'user' : 'ip', ids.length)) throw new HttpsError('resource-exhausted', 'Đang hỏi đáp án quá nhanh. Thử lại sau ít phút.');
+  if (!(uid && await isAdminUid(uid)) && !limiter.take(uid ? `u:${uid}` : visitorKey(request), uid ? 'user' : 'ip', ids.length)) throw limitError(limiter.reason);
   return answers.practiceAnswers(ids);
 });
 
@@ -233,8 +248,18 @@ export const battleAnswers = onCall(answerOptions, async request => {
   const uid = requireAuth(request);
   const code = request.data?.code;
   if (!validBattleCode(code)) throw new HttpsError('invalid-argument', 'Mã phòng không hợp lệ.');
-  if (!limiter.take(`b:${uid}`, 'battle')) throw new HttpsError('resource-exhausted', 'Thao tác quá nhanh. Thử lại sau.');
-  const result = await answers.battleAnswers(uid, code);
+  const admin = await isAdminUid(uid);
+  if (!admin && !limiter.take(`b:${uid}`, 'battle')) throw limitError(limiter.reason);
+  // Câu lấy qua phòng thi đấu trừ chung vào hạn mức mỗi ngày của tài khoản.
+  const key = `${uid}:${code}`;
+  const result = await answers.battleAnswers(uid, code, count => {
+    if (admin || battleCounted.has(key)) return true; // bấm Bắt đầu gọi lại cùng phòng: không tính lần nữa
+    if (!limiter.take(`u:${uid}`, 'user', count)) return false;
+    battleCounted.add(key);
+    if (battleCounted.size > 5000) battleCounted.delete(battleCounted.values().next().value);
+    return true;
+  });
+  if (result.error === 'resource-exhausted') throw limitError(limiter.reason || 'day');
   if (result.error) throw new HttpsError(result.error, 'Chỉ chủ phòng đang mở mới lấy được đáp án.');
   return result;
 });

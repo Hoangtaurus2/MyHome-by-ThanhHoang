@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { ANSWER_LIMITS, LOCK_MS, createAnswerService, createLimiter, validBattleCode, validIds } from '../functions/src/practice-answers.js';
 import { stripOldPracticePacks } from '../functions/src/practice-pack-job.js';
 import { PACK_FORMAT } from '../functions/src/practice-pack-strip.js';
-import { answerIndex, isBlocked, knownAnswer, prefetchAhead, prefetchAnswers, rememberAnswers, resetAnswers, resolveAnswer, setAnswerCaller } from '../src/modules/practice-answers.js';
+import { LIMIT_MESSAGE, answerIndex, isBlocked, isDayLimit, knownAnswer, prefetchAhead, prefetchAnswers, rememberAnswers, resetAnswers, resolveAnswer, setAnswerCaller } from '../src/modules/practice-answers.js';
 
 // Kho giả kiểu firebase-admin, đếm số lượt đọc.
 function fakeDb(files) {
@@ -89,26 +89,46 @@ assert.equal(validBattleCode('abc'), false);
   assert.deepEqual((await other.practiceAnswers(['pq_2'])).blocked, []);
 }
 
-// Giới hạn: người học nhanh nhất (1 câu/giây, cả ngày) không chạm; hỏi dồn thì bị chặn; sang phút / ngày mới tính lại.
+// Giới hạn: 1500 câu mỗi tài khoản mỗi ngày, 2000 câu mỗi địa chỉ mạng của Khách (nhỏ hơn kho ~5.500 câu); hỏi dồn bị chặn theo phút.
 {
+  assert.deepEqual([ANSWER_LIMITS.user.day, ANSWER_LIMITS.ip.day], [1500, 2000]);
   let now = Date.parse('2026-12-22T01:00:00Z');
   const limiter = createLimiter(ANSWER_LIMITS, () => now);
-  for (let minute = 0; minute < 90; minute += 1) {
+  // Người học nhanh (1 câu/giây) làm 1500 câu trong 25 phút: đủ, câu thứ 1501 bị chặn vì hết ngày.
+  for (let minute = 0; minute < 25; minute += 1) {
     for (let call = 0; call < 12; call += 1) assert.equal(limiter.take('u:hoc', 'user', 5), true, `phút ${minute}`);
     now += 60_000;
   }
+  assert.equal(limiter.take('u:hoc', 'user', 1), false);
+  assert.equal(limiter.reason, 'day');
   for (let call = 0; call < 30; call += 1) limiter.take('u:dao', 'user', 5);
   assert.equal(limiter.take('u:dao', 'user', 5), false);
+  assert.equal(limiter.reason, 'minute');
   now += 60_000;
   assert.equal(limiter.take('u:dao', 'user', 5), true);
-  // Cả lớp 60 bạn chung một wifi (Khách): mỗi bạn 12 lượt/phút vẫn qua.
-  for (let call = 0; call < 60 * 12; call += 1) assert.equal(limiter.take('ip:lop', 'ip', 2), true);
-  // Tổng mỗi ngày.
-  const day = createLimiter({ user: { minute: 1e9, day: 10 } }, () => now);
-  assert.equal(day.take('u:x', 'user', 10), true);
-  assert.equal(day.take('u:x', 'user', 1), false);
+  assert.equal(limiter.reason, '');
+  // Khách chung một wifi: 2000 câu mỗi ngày cho cả địa chỉ.
+  for (let call = 0; call < 400; call += 1) { if (call === 200) now += 60_000; assert.equal(limiter.take('ip:lop', 'ip', 5), true); }
+  assert.equal(limiter.take('ip:lop', 'ip', 1), false);
+  assert.equal(limiter.reason, 'day');
+  // Sang ngày mới (giờ VN) tính lại.
   now += 24 * 3_600_000;
-  assert.equal(day.take('u:x', 'user', 1), true);
+  assert.equal(limiter.take('u:hoc', 'user', 5), true);
+  assert.equal(limiter.take('ip:lop', 'ip', 5), true);
+}
+
+// Phòng thi đấu trừ chung hạn mức: hết hạn mức thì không khoá câu, không trả đáp án.
+{
+  const files = { 'battles/HOST01': { hostUid: 'h1', status: 'lobby', createdAt: new Date(), questions: [{ id: 'pq_a' }, { id: 'pq_b' }] }, 'practiceQuestions/pq_a': question(0), 'practiceQuestions/pq_b': question(1) };
+  const db = fakeDb(files);
+  const service = createAnswerService({ db });
+  let asked = 0;
+  assert.deepEqual(await service.battleAnswers('h1', 'HOST01', count => { asked = count; return false; }), { error: 'resource-exhausted' });
+  assert.equal(asked, 2);
+  assert.equal(files['battleLocks/HOST01'], undefined);
+  const ok = await service.battleAnswers('h1', 'HOST01', () => true);
+  assert.deepEqual(ok.answers, { pq_a: 'Trán', pq_b: 'Đỉnh' });
+  assert.ok(files['battleLocks/HOST01']);
 }
 
 // Lịch đêm: gói cũ (còn đáp án) → gói công khai + bản Admin; chạy lại không ghi gì; ghi số KB vào mục lục.
@@ -166,6 +186,20 @@ assert.equal(validBattleCode('abc'), false);
   const list = Array.from({ length: 30 }, (_, n) => `pq_q${n}`);
   for (let at = 0; at < 30; at += 1) { prefetchAhead(list.slice(at, at + 15)); await resolveAnswer(list[at]); }
   assert.deepEqual(calls.map(ids => ids.length), [5, 5, 5, 5, 5, 5]);
+  // Dừng giữa chừng (làm 12 câu của 40): số câu bị tính hơn số câu làm không quá 1 lượt hỏi trước (≤ 5 câu + 3 câu nhìn trước).
+  for (const stop of [1, 7, 12, 23]) {
+    calls.length = 0;
+    const more = Array.from({ length: 40 }, (_, n) => `pq_s${stop}x${n}`);
+    for (let at = 0; at < stop; at += 1) { prefetchAhead(more.slice(at, at + 15)); await resolveAnswer(more[at]); }
+    const counted = calls.reduce((sum, ids) => sum + ids.length, 0);
+    assert.ok(counted >= stop && counted - stop <= 8, `làm ${stop} câu, bị tính ${counted}`);
+  }
+  // Hết hạn mức mỗi ngày: lỗi có limit = true (màn làm bài báo mai học tiếp, không báo lỗi mạng).
+  setAnswerCaller(async () => { throw Object.assign(new Error('x'), { code: 'functions/resource-exhausted', details: { reason: 'day' }, limit: true }); });
+  await assert.rejects(resolveAnswer('pq_limit'), error => error.limit === true);
+  assert.equal(isDayLimit({ code: 'functions/resource-exhausted', details: { reason: 'day' } }), true);
+  assert.equal(isDayLimit({ code: 'functions/resource-exhausted', details: { reason: 'minute' } }), false);
+  assert.equal(isDayLimit({ code: 'functions/unavailable' }), false);
   setAnswerCaller(null);
 }
 
@@ -175,6 +209,13 @@ assert.doesNotMatch(quiz, /card\.correct/);
 assert.match(quiz, /prefetchAhead\(run\.list\.slice\(0, AHEAD\)/);
 assert.match(quiz, /prefetchAhead\(run\.list\.slice\(at, at \+ AHEAD\)/);
 assert.match(quiz, /data-quiz-retry/);
+assert.match(LIMIT_MESSAGE, /Hôm nay đã luyện quá nhiều câu, mai học tiếp/);
+assert.match(quiz, /run\.failed\.limit \? `<p class="practice-level-title" role="alert">\$\{LIMIT_MESSAGE\}<\/p>`/);
+assert.match(quiz, /limit = Boolean\(error\?\.limit\)/);
+assert.match(readFileSync(new URL('../src/modules/practice-battle.js', import.meta.url), 'utf8'), /isDayLimit\(error\) \? LIMIT_MESSAGE/);
+const fnIndex = readFileSync(new URL('../functions/index.js', import.meta.url), 'utf8');
+assert.match(fnIndex, /if \(!\(uid && await isAdminUid\(uid\)\) && !limiter\.take/);
+assert.match(fnIndex, /limiter\.take\(`u:\$\{uid\}`, 'user', count\)/);
 assert.match(quiz, /if \(result\.blocked\) \{ dropCurrent\(\); return; \}/);
 // Hàm máy chủ: bắt buộc App Check, battleAnswers cần đăng nhập, lịch đêm có bước bỏ đáp án.
 const functions = readFileSync(new URL('../functions/index.js', import.meta.url), 'utf8');

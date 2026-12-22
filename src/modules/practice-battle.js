@@ -9,6 +9,7 @@ import { collection, deleteDoc, doc, getDoc, onSnapshot, serverTimestamp, setDoc
 import { shuffled, splitBilingual } from './practice-questions.js';
 import { practiceImageSrc, prefetchPracticeImages } from './practice-store.js';
 import { isTauriApp } from './tauri-app.js';
+import { LIMIT_MESSAGE, isDayLimit } from './practice-answers.js';
 import { BATTLE_REVEAL_MS, BATTLE_SECONDS, allAnswered, battleBoard, battleCode, battleQuestions, cleanName, playerId, publicQuestions, withAnswers } from './battle-rules.js';
 
 // Đáp án cả ván (0.7.4): chỉ chủ phòng gọi được; máy chủ khoá các câu này 15 phút để người chơi không tra bằng cửa sổ khác.
@@ -55,7 +56,7 @@ export async function hostBattle(box, { topic, label, items, clockBox = null, sc
   await setDoc(roomRef, { hostUid: uid, status: 'lobby', topic, label, questions: publicQuestions(draft), current: -1, startedAt: null, answer: null, board: [], createdAt: serverTimestamp() });
   let questions;
   try { questions = withAnswers(draft, await roomAnswers(code)); }
-  catch (error) { await deleteDoc(roomRef).catch(() => {}); throw new Error('chưa lấy được đáp án, kiểm tra mạng rồi thử lại', { cause: error }); }
+  catch (error) { await deleteDoc(roomRef).catch(() => {}); throw new Error(isDayLimit(error) ? LIMIT_MESSAGE : 'chưa lấy được đáp án, kiểm tra mạng rồi thử lại', { cause: error }); }
 
   let players = [];
   let at = -1, phase = 'lobby', deadline = 0, timer = 0, revealTimer = 0, stopped = false;
