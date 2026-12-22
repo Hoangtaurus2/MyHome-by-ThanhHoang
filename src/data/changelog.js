@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.5',
     date: '2026-12-22',
     title: 'Phòng khách: nhóm sự kiện đã thu gọn giữ nguyên khi tick',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Phòng khách › Sự kiện: thu gọn nhóm "Sắp diễn ra" (hoặc nhóm khác) rồi tick ô ở sự kiện thì nhóm đó không còn tự sổ xuống.',
