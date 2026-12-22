@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.7',
     date: '2026-12-22',
     title: 'Phòng tập: thêm khối Vận động và Hình ảnh, Giải phẫu chức năng gọn thành Chức năng',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Phòng tập: khối "Giải phẫu chức năng" gọn tên thành "Chức năng" (hỏi từng cơ: nguyên ủy, bám tận, thần kinh, chức năng); 4 vùng và câu hỏi cũ giữ nguyên.',
