@@ -5,10 +5,11 @@ export const CHANGELOG = [
   {
     version: '0.7.4',
     date: '2026-12-22',
-    title: 'Đề xuất sửa câu hỏi Phòng tập, chống giả lửa, dọn code cũ',
+    title: 'Đề xuất sửa câu hỏi Phòng tập, chống gian lận bảng xếp hạng, gói câu hỏi không kèm đáp án, chỉ nhận Gmail',
     status: 'local',
     changes: {
       added: [
+        'Admin thấy cảnh báo trong Cài đặt Phòng tập khi gói câu hỏi của một chương lớn hơn 800 KB (tối đa 1.024 KB).',
         'Phòng tập: tài khoản đã đăng nhập (User, Member, Mod) thấy bút chì ở câu đang làm để đề xuất sửa câu hỏi, lựa chọn hoặc đáp án đúng. Đang sửa thì đồng hồ dừng. Admin mở "đề xuất sửa câu hỏi chờ duyệt" ở màn chọn bài, bấm duyệt thì câu được sửa ngay.',
       ],
       improved: [
@@ -16,10 +17,13 @@ export const CHANGELOG = [
         'Lửa do máy chủ tính mỗi đêm từ lịch học, web không tự ghi số lửa được nữa. Mỗi ngày lửa tăng nhiều nhất 1.',
         'App Mac chỉ chạy code đóng gói sẵn trong app (bật lớp bảo vệ CSP).',
         'Soạn bài dùng Opus 5.6 và Sonnet 5.6.',
+        'Chỉ nhận đăng kí bằng tài khoản Gmail (@gmail.com). Email khác báo "My Home chỉ hỗ trợ đăng nhập bằng tài khoản Gmail". Tài khoản đã có và tài khoản con không ảnh hưởng.',
+        'Bảng xếp hạng và lửa lấy số thẻ, số phút từ bản ghi có máy chủ kiểm giờ: mỗi lần ghi không tăng quá thời gian thật đã trôi, tối đa 16 giờ mỗi ngày, nên không tự sửa số được nữa. Học 2 máy, học qua nửa đêm, tắt máy đột ngột vẫn được tính.',
         'Phòng thi đấu cũ hơn 1 ngày tự xoá mỗi đêm. Tài khoản bị tạm ngưng không mở được phòng.',
       ],
       fixed: [
         'Thi đấu: dữ liệu phòng không còn chứa sẵn đáp án đúng, đáp án chỉ gửi ra lúc hiện kết quả.',
+        'Phòng tập: gói câu hỏi công khai không còn kèm đáp án. Web hỏi đáp án ở máy chủ trước vài câu nên bấm vẫn chấm ngay; mạng lỗi thì báo và cho thử lại, không chấm sai. Câu đang có trong một ván thi đấu thì không ai khác lấy được đáp án cho tới khi ván kết thúc.',
         'Học quá nhanh bị khoá 24 giờ: các thẻ học hợp lệ trước đó được lưu xong rồi mới khoá.',
       ],
       removed: [

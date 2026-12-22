@@ -32,7 +32,7 @@ export function dayKept(entry, day = RULE2_START) {
 export const fireCardLimit = fire => BASE_CARDS + STEP_CARDS * Math.max(0, Math.floor(Number(fire) || 0));
 
 const pad = value => String(value).padStart(2, '0');
-const isDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+export const isDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 export const nextDay = day => { const [y, m, d] = day.split('-').map(Number); const date = new Date(Date.UTC(y, m - 1, d + 1)); return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`; };
 export const previousDay = day => { const [y, m, d] = day.split('-').map(Number); const date = new Date(Date.UTC(y, m - 1, d - 1)); return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`; };
 
@@ -79,6 +79,26 @@ export function advanceAnchor({ snapshot = null, days = {}, penaltyDay = '', sin
   // Mỗi ngày lửa chỉ tăng 1, nên số lửa không thể lớn hơn số ngày đã qua từ FIRE_START.
   const fire = Math.min(start.fire, daysBetween(FIRE_START, day));
   return rollFire(applyPenalty({ ...start, fire, day }, penaltyDay, until), days, until);
+}
+
+// ---------- Số liệu học có giới hạn theo giờ máy chủ (studyProof, 0.7.4, anh chốt 2026-12-22) ----------
+// users/{uid}/studyProof/{ngày giờ VN} = { cards, studySec, practiceSec, at }. Web gửi tổng hôm nay (src/modules/study-proof.js);
+// luật Firestore cho tăng (studySec + practiceSec) mỗi lần không quá thời gian thật từ lần ghi trước (tối đa PROOF_STEP_SECONDS),
+// tính chung cho hôm nay + hôm qua, nên số trên bảng không vượt được thời gian thật đã trôi qua.
+// Từ ngày systemConfig/studyProof.since (lần chạy đêm đầu tiên sau khi deploy tự ghi = ngày kế tiếp), bảng xếp hạng và lửa lấy số ở đây;
+// trước ngày đó vẫn dùng ankiActivity. Lịch sử học cá nhân luôn dùng ankiActivity.
+export const PROOF_STEP_SECONDS = 1200;
+export const PROOF_TOLERANCE_SECONDS = 5;
+export const PROOF_DAY_SECONDS = 16 * 3600;
+const proofNumber = value => Math.max(0, Math.floor(Number(value) || 0));
+// Một tài liệu studyProof → một ngày của lịch học (cùng dạng ankiActivity để dùng chung dayKept, boardEntry).
+export const proofEntry = proof => ({ cards: proofNumber(proof?.cards), room: { proof: proofNumber(proof?.studySec) }, practice: { proof: proofNumber(proof?.practiceSec) } });
+// Ngày từ `since` trở đi lấy từ studyProof (không có tài liệu = chưa học), ngày trước đó giữ ankiActivity.
+export function mergeProofDays(days = {}, proofs = {}, since = '') {
+  if (!isDay(since)) return days;
+  const out = Object.fromEntries(Object.entries(days).filter(([day]) => day < since));
+  for (const [day, proof] of Object.entries(proofs)) if (isDay(day) && day >= since) out[day] = proofEntry(proof);
+  return out;
 }
 
 // ---------- Bảng xếp hạng (anh chốt 2026-12-10) ----------

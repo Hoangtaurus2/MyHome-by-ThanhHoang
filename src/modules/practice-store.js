@@ -3,6 +3,8 @@
 // title (tuỳ chọn): tên thẻ nguồn, vd "Các lỗ ở nền sọ: Nhìn từ trên xuống" (câu Netter), hiện cạnh nhãn Trắc nghiệm.
 // Từ 0.6.51 (anh chốt 2026-12-09) học và trang Admin đọc câu qua GÓI THEO CHƯƠNG (practice-packs.js) thay vì từng câu:
 //   mở Phòng tập đọc mục lục 1 lượt, gói đã nhớ trên máy và chưa đổi thì không đọc lại.
+// Từ 0.7.4 gói người học đọc (practicePacks) không có đáp án; Admin đọc bản đủ ở practiceAdminPacks; mỗi lần sửa ghi cả hai.
+//   practiceQuestions chỉ Admin đọc. Người học hỏi đáp án qua practice-answers.js (Cloud Function practiceAnswers).
 // Ảnh: ảnh mới và ảnh đã chuyển nằm ở Firebase Storage practice/<mã ảnh> (webp ≤ 1600px), xem bằng địa chỉ thẳng,
 //   không tốn lượt đọc; ảnh chưa chuyển vẫn đọc ở ankiImages như cũ.
 import { collection, deleteDoc, doc, getDoc, getDocs, limit, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from './firestore-metered.js';
@@ -12,10 +14,13 @@ import { cacheGet, cacheSet } from './anki-cache.js';
 import { cardImage, topicKeys } from './practice-questions.js';
 import { applyProposal } from './practice-proposals.js';
 import { buildPacks, packEntry, packIdOf, packItems, packSummary, topicPacks } from './practice-packs.js';
+import { PACK_FORMAT, isPublicPack, publicQuestions } from '../../functions/src/practice-pack-strip.js';
+import { rememberAnswers } from './practice-answers.js';
 
 const indexRef = () => doc(db, 'shared', 'practiceIndex');
 const packRef = packId => doc(db, 'practicePacks', packId);
-const packKey = packId => `practice-pack:${firebaseProjectId || 'local'}:${packId}`;
+const adminPackRef = packId => doc(db, 'practiceAdminPacks', packId);
+const packKey = (packId, admin = false) => `practice-${admin ? 'admin-' : ''}pack:${firebaseProjectId || 'local'}:${packId}`;
 let index = null; // mục lục, đọc một lần mỗi phiên (Admin sửa thì đọc lại)
 
 export async function loadPracticeIndex({ fresh = false } = {}) {
@@ -27,41 +32,52 @@ export async function loadPracticeIndex({ fresh = false } = {}) {
 }
 
 // Gói máy đã nhớ (IndexedDB) mà cùng phiên bản với mục lục thì dùng luôn, không đọc Firebase.
-async function loadPack(packId, version) {
-  const key = packKey(packId);
+// Gói nhớ từ bản cũ không có format: đó là gói còn đáp án (đúng như lúc tải về), vẫn dùng được.
+async function loadPack(packId, version, admin = false) {
+  const key = packKey(packId, admin);
   const cached = await cacheGet(key);
   if (cached && version && cached.version === version) return cached;
-  const snapshot = await getDoc(packRef(packId));
-  const value = { version: snapshot.data()?.version || version || 0, questions: snapshot.data()?.questions || {} };
+  let data = (await getDoc(admin ? adminPackRef(packId) : packRef(packId))).data();
+  // Admin: gói cũ chưa có bản đủ đáp án (trước lần chạy đêm đầu tiên) thì gói công khai cũ chính là bản đủ.
+  if (admin && !data) { const old = (await getDoc(packRef(packId))).data(); data = old && !isPublicPack(old) ? old : null; }
+  const value = { version: data?.version || version || 0, ...(isPublicPack(data) ? { format: PACK_FORMAT } : {}), questions: data?.questions || {} };
   await cacheSet(key, value);
   return value;
 }
 
-// Câu của các gói đã chọn (bộ + chương), chỉ các mục thuộc topic.
-export async function loadPracticePacks(topic, packIds) {
+// Câu của các gói đã chọn (bộ + chương), chỉ các mục thuộc topic. Gói cũ còn đáp án thì nhớ luôn đáp án (khỏi hỏi máy chủ).
+export async function loadPracticePacks(topic, packIds, { admin = false } = {}) {
   const current = await loadPracticeIndex();
   const keys = topicKeys(topic);
-  const packs = await Promise.all(packIds.map(packId => loadPack(packId, current.packs[packId]?.version)));
-  return packs.flatMap(packItems).filter(item => keys.includes(item.topic));
+  const packs = await Promise.all(packIds.map(packId => loadPack(packId, current.packs[packId]?.version, admin)));
+  const items = packs.flatMap(packItems).filter(item => keys.includes(item.topic));
+  rememberAnswers(items);
+  return items;
 }
 
-// Trang Admin: mọi câu của mục (kể cả câu ẩn), đọc qua gói.
+// Trang Admin: mọi câu của mục (kể cả câu ẩn), đọc qua bản đủ đáp án.
 export async function loadPracticeQuestions(topic, { fresh = false } = {}) {
   const current = await loadPracticeIndex({ fresh });
-  return loadPracticePacks(topic, topicPacks(current, topic, '', [], { all: true }));
+  return loadPracticePacks(topic, topicPacks(current, topic, '', [], { all: true }), { admin: true });
 }
 
-// Sửa một gói trong một lần ghi: đọc gói + mục lục, sửa danh sách câu, ghi lại gói và dòng mục lục của gói.
+// Sửa một gói trong một lần ghi: đọc bản đủ + mục lục, sửa danh sách câu, ghi lại bản đủ, gói công khai (bỏ đáp án) và dòng mục lục.
 async function changePack(packId, mutate) {
   const version = Date.now();
   await runTransaction(db, async transaction => {
+    const adminSnapshot = await transaction.get(adminPackRef(packId));
     const packSnapshot = await transaction.get(packRef(packId));
     const indexSnapshot = await transaction.get(indexRef());
-    const questions = { ...(packSnapshot.data()?.questions || {}) };
+    const old = packSnapshot.data();
+    if (!adminSnapshot.exists() && old && isPublicPack(old)) throw new Error('gói câu hỏi thiếu bản đủ đáp án. Bấm "Đóng gói lại câu hỏi" rồi thử lại');
+    const questions = { ...((adminSnapshot.exists() ? adminSnapshot.data() : old)?.questions || {}) };
     mutate(questions);
     const packs = { ...(indexSnapshot.data()?.packs || {}) };
-    if (Object.keys(questions).length) { transaction.set(packRef(packId), { version, questions }); packs[packId] = packSummary(questions, version); }
-    else { transaction.delete(packRef(packId)); delete packs[packId]; }
+    if (Object.keys(questions).length) {
+      transaction.set(adminPackRef(packId), { version, questions });
+      transaction.set(packRef(packId), { version, format: PACK_FORMAT, questions: publicQuestions(questions) });
+      packs[packId] = packSummary(questions, version);
+    } else { transaction.delete(adminPackRef(packId)); transaction.delete(packRef(packId)); delete packs[packId]; }
     if (indexSnapshot.exists()) transaction.update(indexRef(), { packs, updatedAt: serverTimestamp() });
     else transaction.set(indexRef(), { packs, images: {}, updatedAt: serverTimestamp() });
   });
@@ -114,6 +130,7 @@ export async function reviewPracticeProposal(proposal, approve, uid) {
     const question = (await getDoc(doc(db, 'practiceQuestions', proposal.questionId))).data();
     if (!question) fail('Câu này không còn trong Phòng tập.');
     const card = applyProposal(question.card, proposal.proposed);
+    if (!card) fail('Câu đã được sửa sau khi gửi đề xuất, không ghép được. Bỏ đề xuất này.');
     const error = validateCard(card);
     if (error) fail(error);
     await updatePracticeQuestion(proposal.questionId, question.topic, card);
@@ -228,10 +245,11 @@ export async function rebuildPracticePacks(onProgress = () => {}) {
   const version = Date.now();
   const summary = {};
   for (const [packId, pack] of Object.entries(packs)) {
-    await setDoc(packRef(packId), { version, questions: pack.questions });
+    await setDoc(adminPackRef(packId), { version, questions: pack.questions });
+    await setDoc(packRef(packId), { version, format: PACK_FORMAT, questions: publicQuestions(pack.questions) });
     summary[packId] = packSummary(pack.questions, version);
   }
-  for (const packId of oldPacks) if (!packs[packId]) await deleteDoc(packRef(packId));
+  for (const packId of oldPacks) if (!packs[packId]) { await deleteDoc(packRef(packId)); await deleteDoc(adminPackRef(packId)); }
   const images = (await loadPracticeIndex({ fresh: true })).images;
   await setDoc(indexRef(), { packs: summary, images, updatedAt: serverTimestamp() });
   index = null;

@@ -13,7 +13,7 @@ import {
   warmUpSignIn
 } from '../firebase.js';
 import { ensureUserProfile, getUserProfile } from './user-store.js';
-import { normalizeProfile } from './access-policy.js';
+import { escapeHtml, normalizeProfile } from './access-policy.js';
 import { findOrCreateTestChild, requestManagedToken } from './managed-accounts.js';
 import { testAccountName } from './account-display.js';
 import { googleIdTokenFromApp, isTauriApp } from './tauri-app.js';
@@ -27,6 +27,14 @@ const ACTIVE_TYPE_KEY = uid => `myhome-active-account-type:${uid}`;
 const readActiveType = uid => { try { return localStorage.getItem(ACTIVE_TYPE_KEY(uid)) || ''; } catch { return ''; } };
 const writeActiveType = (uid, role) => { try { if (!role || role === 'admin') localStorage.removeItem(ACTIVE_TYPE_KEY(uid)); else localStorage.setItem(ACTIVE_TYPE_KEY(uid), role); } catch { /* bỏ qua */ } };
 let restoreAttempted = false;
+// Câu báo hiện ở màn đăng nhập sau khi bị đăng xuất (vd tài khoản không phải Gmail), giữ qua lần vẽ lại trang.
+let loginNotice = '';
+const refuseNonGmail = async error => {
+  if (error?.code !== 'myhome/gmail-only') return false;
+  loginNotice = error.message;
+  await signOut(auth).catch(() => {});
+  return true;
+};
 let stopObserver = null;
 let sessionListener = () => {};
 
@@ -81,6 +89,7 @@ function observeCurrentAuth() {
       }
     } catch (error) {
       session = null;
+      if (await refuseNonGmail(error)) return; // onAuthStateChanged sẽ báo đăng xuất và vẽ lại màn đăng nhập kèm câu báo
       sessionListener(null, error);
     }
   });
@@ -101,7 +110,7 @@ export async function authenticate() {
   if (isTauriApp()) {
     const credential = GoogleAuthProvider.credential(await googleIdTokenFromApp());
     const { user } = await signInWithCredential(auth, credential);
-    session = rememberRoot(accountFrom(user, await ensureUserProfile(user)));
+    session = rememberRoot(accountFrom(user, await ensureUserProfile(user).catch(async error => { await refuseNonGmail(error); throw error; })));
     return session;
   }
   const provider = new GoogleAuthProvider();
@@ -118,7 +127,7 @@ export async function authenticate() {
     }
     throw error;
   }
-  session = rememberRoot(accountFrom(result.user, await ensureUserProfile(result.user)));
+  session = rememberRoot(accountFrom(result.user, await ensureUserProfile(result.user).catch(async error => { await refuseNonGmail(error); throw error; })));
   return session;
 }
 
@@ -189,7 +198,7 @@ export function renderLogin() {
       </section>
       <section class="login-panel"><div class="login-card">
         <div class="login-actions"><button class="primary-btn login-submit" type="button" data-google-login>Tiếp tục với Google</button><button class="outline-btn login-submit" type="button" data-guest-visit>Ghé thăm chút thôi</button></div>
-        <p id="login-message" class="login-message" role="status" aria-live="polite"></p>
+        <p id="login-message" class="login-message" role="status" aria-live="polite">${escapeHtml(loginNotice)}</p>
         <p class="preview-note">Đăng kí bằng Google là dùng được ngay với tài khoản User.</p>
       </div></section>
     </main>`;
@@ -222,6 +231,7 @@ export function mountLogin(options = {}) {
   button?.addEventListener('click', async () => {
     button.disabled = true;
     message.textContent = '';
+    loginNotice = '';
     try { await authenticate(); } catch (error) { message.textContent = error.message || 'Không thể đăng nhập bằng Google. Vui lòng thử lại.'; } finally { button.disabled = false; }
   });
 }

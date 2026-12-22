@@ -4,12 +4,18 @@
 // Lượt đọc: người chơi nghe 1 mục phòng (~2 lượt mỗi câu), chủ phòng nghe danh sách người chơi (1 lượt mỗi lần có người chọn).
 import { escapeHtml } from './access-policy.js';
 import { CHOICE_LETTERS } from './anki-cards.js';
-import { auth, db } from '../firebase.js';
-import { collection, doc, getDoc, onSnapshot, serverTimestamp, setDoc, updateDoc } from './firestore-metered.js';
+import { auth, db, functions } from '../firebase.js';
+import { collection, deleteDoc, doc, getDoc, onSnapshot, serverTimestamp, setDoc, updateDoc } from './firestore-metered.js';
 import { shuffled, splitBilingual } from './practice-questions.js';
 import { practiceImageSrc, prefetchPracticeImages } from './practice-store.js';
 import { isTauriApp } from './tauri-app.js';
-import { BATTLE_REVEAL_MS, BATTLE_SECONDS, allAnswered, battleBoard, battleCode, battleQuestions, cleanName, playerId, publicQuestions } from './battle-rules.js';
+import { BATTLE_REVEAL_MS, BATTLE_SECONDS, allAnswered, battleBoard, battleCode, battleQuestions, cleanName, playerId, publicQuestions, withAnswers } from './battle-rules.js';
+
+// Đáp án cả ván (0.7.4): chỉ chủ phòng gọi được; máy chủ khoá các câu này 15 phút để người chơi không tra bằng cửa sổ khác.
+async function roomAnswers(code) {
+  const { httpsCallable } = await import('firebase/functions');
+  return (await httpsCallable(functions, 'battleAnswers')({ code })).data?.answers || {};
+}
 
 const PRODUCTION_URL = 'https://thanhhoang.web.app/';
 const joinUrl = code => `${isTauriApp() ? PRODUCTION_URL : `${location.origin}${location.pathname}`}#battle/${code}`;
@@ -43,10 +49,13 @@ const boardHtml = (board, { limit = board.length, mine = '' } = {}) => board.len
 export async function hostBattle(box, { topic, label, items, clockBox = null, scoreBox = null, onExit = () => {} }) {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('Cần đăng nhập để mở phòng thi đấu.');
-  const questions = battleQuestions(shuffled(items));
+  const draft = battleQuestions(shuffled(items));
   const code = battleCode();
   const roomRef = doc(db, 'battles', code);
-  await setDoc(roomRef, { hostUid: uid, status: 'lobby', topic, label, questions: publicQuestions(questions), current: -1, startedAt: null, answer: null, board: [], createdAt: serverTimestamp() });
+  await setDoc(roomRef, { hostUid: uid, status: 'lobby', topic, label, questions: publicQuestions(draft), current: -1, startedAt: null, answer: null, board: [], createdAt: serverTimestamp() });
+  let questions;
+  try { questions = withAnswers(draft, await roomAnswers(code)); }
+  catch (error) { await deleteDoc(roomRef).catch(() => {}); throw new Error('chưa lấy được đáp án, kiểm tra mạng rồi thử lại', { cause: error }); }
 
   let players = [];
   let at = -1, phase = 'lobby', deadline = 0, timer = 0, revealTimer = 0, stopped = false;
@@ -85,7 +94,8 @@ export async function hostBattle(box, { topic, label, items, clockBox = null, sc
     </div>
     <button type="button" class="practice-ready" data-battle-go${players.length ? '' : ' disabled'}>Bắt đầu</button>
     <button type="button" class="outline-btn practice-repick" data-battle-cancel>Huỷ phòng</button>`;
-    box.querySelector('[data-battle-go]').addEventListener('click', () => ask(0));
+    // Bắt đầu: gọi lại battleAnswers để gia hạn khoá câu thêm 15 phút tính từ lúc này (phòng chờ có thể lâu).
+    box.querySelector('[data-battle-go]').addEventListener('click', () => { roomAnswers(code).catch(() => {}); ask(0); });
     box.querySelector('[data-battle-cancel]').addEventListener('click', async () => { stop(); await updateDoc(roomRef, { status: 'done' }).catch(() => {}); onExit(); });
   }
   const answered = () => players.filter(player => player.answers?.[String(at)]).length;

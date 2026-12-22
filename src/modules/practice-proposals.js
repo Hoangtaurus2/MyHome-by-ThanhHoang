@@ -1,5 +1,7 @@
 // Đề xuất sửa câu hỏi Phòng tập (0.7.4, anh chốt 2026-12-22): User, Member, Mod gửi đề xuất ngay trong lúc làm bài; chỉ Admin duyệt.
-//   practiceProposals/{uid__mã câu} = { uid, name, questionId, topic, title, proposed: { question, choices, correct }, note, status, createdAt }.
+//   practiceProposals/{uid__mã câu} = { uid, name, questionId, topic, title, proposed: { question, choices, correct, seen }, note, status, createdAt }.
+//   Từ 0.7.4 người gửi không biết đáp án và thứ tự gốc (gói không có đáp án, lựa chọn đã xếp lại): choices theo thứ tự trong gói,
+//   seen = các lựa chọn như lúc người gửi thấy (để Admin ghép về đúng ô gốc theo chữ), correct = −1 là giữ đáp án cũ.
 //   Mỗi người một đề xuất cho mỗi câu (gửi lại thì thay bản cũ). Duyệt: phần chữ + đáp án của câu đổi theo đề xuất, ảnh và mục giữ nguyên.
 // Phần tính toán ở đầu file không phụ thuộc Firebase để kiểm thử được.
 import { escapeHtml } from './access-policy.js';
@@ -9,20 +11,35 @@ export const PROPOSER_ROLES = ['user', 'member', 'mod'];
 export const canProposePractice = role => PROPOSER_ROLES.includes(role);
 export const NOTE_MAX = 300;
 
-// Nội dung điền trong hộp → { proposed, note, error }. choices theo thứ tự đang hiện (order: chỗ gốc của từng lựa chọn);
-// answer '' = giữ đáp án cũ, để hộp không làm lộ đáp án của câu chưa trả lời.
+// Nội dung điền trong hộp → { proposed, note, error }. card: câu như trong gói (không biết đáp án); choices theo thứ tự đang hiện
+// (order: chỗ của từng lựa chọn trong card.choices); answer '' = giữ đáp án cũ (−1), để hộp không làm lộ đáp án của câu chưa trả lời.
 export function buildProposal(card, order, { question, choices, answer = '', note = '' }) {
   const base = normalizeCard(card);
   const next = [...base.choices];
   order.forEach((index, at) => { next[index] = String(choices[at] ?? ''); });
-  const merged = normalizeCard({ ...base, question, choices: next, correct: answer === '' ? base.correct : order[Number(answer)] });
-  const proposed = { question: merged.question, choices: merged.choices, correct: merged.correct };
+  const correct = answer === '' ? -1 : order[Number(answer)];
+  const draft = normalizeCard({ ...base, question, choices: next });
+  // Kiểm tra lúc giữ đáp án cũ: tạm coi đáp án là lựa chọn đầu còn chữ (đáp án thật Admin ghép lúc duyệt).
+  const check = normalizeCard({ ...draft, correct: correct >= 0 ? correct : Math.max(0, draft.choices.findIndex(Boolean)) });
+  const proposed = { question: draft.question, choices: draft.choices, correct, seen: base.choices };
   const text = String(note || '').trim().slice(0, NOTE_MAX);
-  const error = validateCard(merged) || (!cardChanges(base, merged).length && !text ? 'Bạn chưa sửa gì. Sửa nội dung hoặc ghi chú cho Admin.' : '');
+  const changed = draft.question !== base.question || draft.choices.some((value, at) => value !== base.choices[at]) || correct >= 0;
+  const error = validateCard(check) || (!changed && !text ? 'Bạn chưa sửa gì. Sửa nội dung hoặc ghi chú cho Admin.' : '');
   return { proposed, note: text, error };
 }
-// Câu sau khi duyệt: chỉ chữ và đáp án lấy từ đề xuất.
-export const applyProposal = (card, proposed) => normalizeCard({ ...card, question: proposed?.question, choices: proposed?.choices, correct: proposed?.correct });
+// Câu sau khi duyệt: chỉ chữ và đáp án lấy từ đề xuất, ghép về ô gốc theo chữ người gửi đã thấy (seen).
+// Trả null nếu câu đã đổi sau khi gửi đề xuất (không ghép được).
+export function applyProposal(card, proposed) {
+  const base = normalizeCard(card);
+  if (!Array.isArray(proposed?.seen)) return normalizeCard({ ...card, question: proposed?.question, choices: proposed?.choices, correct: proposed?.correct });
+  const where = proposed.seen.map(value => (value ? base.choices.indexOf(String(value)) : -1));
+  if (proposed.seen.some((value, at) => value && where[at] < 0)) return null;
+  const choices = [...base.choices];
+  proposed.seen.forEach((value, at) => { if (value) choices[where[at]] = String(proposed.choices?.[at] ?? ''); });
+  const correct = Number(proposed.correct) === -1 ? base.correct : where[Number(proposed.correct)];
+  if (!(correct >= 0)) return null;
+  return normalizeCard({ ...card, question: proposed.question, choices, correct });
+}
 
 export function proposalFormHtml({ card, title = '' }, order) {
   const choices = order.map((index, at) => `<label>Lựa chọn ${CHOICE_LETTERS[at]}<input name="choice${at}" maxlength="500" value="${escapeHtml(card.choices[index])}"></label>`).join('');
@@ -44,7 +61,9 @@ export function proposalItemHtml(item) {
   const note = item.note ? `<p class="practice-proposal-note">Ghi chú: ${escapeHtml(item.note)}</p>` : '';
   const id = escapeHtml(item.id);
   if (!item.card) return `<li class="proposal-item" data-proposal-item="${id}">${head}<p class="practice-proposal-note">Câu này không còn trong Phòng tập.</p>${note}<div class="proposal-actions"><button type="button" class="outline-btn" data-proposal-reject="${id}">Bỏ đề xuất</button></div></li>`;
-  const changes = cardChanges(item.card, applyProposal(item.card, item.proposed));
+  const applied = applyProposal(item.card, item.proposed);
+  if (!applied) return `<li class="proposal-item" data-proposal-item="${id}">${head}<p class="practice-proposal-note">Câu đã được sửa sau khi gửi đề xuất, không ghép được.</p>${note}<div class="proposal-actions"><button type="button" class="outline-btn" data-proposal-reject="${id}">Bỏ đề xuất</button></div></li>`;
+  const changes = cardChanges(item.card, applied);
   const list = changes.map(change => `<li><b>${escapeHtml(change.label)}</b><del>${escapeHtml(change.from || '(trống)')}</del><ins>${escapeHtml(change.to || '(trống)')}</ins></li>`).join('');
   const body = `${item.title ? `<p class="practice-proposal-question">${escapeHtml(item.card.question)}</p>` : ''}${item.card.image ? `<div class="practice-proposal-image" data-proposal-image="${escapeHtml(item.card.image)}"></div>` : ''}${list ? `<ul class="proposal-changes">${list}</ul>` : ''}${note}`;
   const actions = changes.length

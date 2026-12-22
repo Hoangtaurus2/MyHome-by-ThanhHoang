@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BATTLE_SIZE, allAnswered, answerPoints, battleBoard, battleCode, battleQuestions, cleanName, isBattleCode, playerId, publicQuestions } from '../src/modules/battle-rules.js';
+import { BATTLE_SIZE, allAnswered, answerPoints, battleBoard, battleCode, battleQuestions, cleanName, isBattleCode, playerId, publicQuestions, withAnswers } from '../src/modules/battle-rules.js';
 
 // Điểm = số giây còn lại lúc bấm đúng (ví dụ của anh: bấm lúc đồng hồ chỉ 8 → 8 điểm, chỉ 2 → 2 điểm); sai = 0.
 assert.equal(answerPoints(1500, true), 9);
@@ -22,19 +22,24 @@ assert.equal(cleanName('x'.repeat(50)).length, 30);
 
 // Mỗi trận 20 câu; lựa chọn xáo sẵn, đáp án đúng theo thứ tự mới.
 const card = n => ({ type: 'mcq', question: `Câu ${n}?`, choices: ['A', 'B', 'C', 'D'], correct: 2, image: `img_${n}xxxx` });
-const items = Array.from({ length: 30 }, (_, n) => ({ card: card(n), title: `T${n}` }));
-const questions = battleQuestions(items);
+const items = Array.from({ length: 30 }, (_, n) => ({ id: `pq_n${n}`, card: card(n), title: `T${n}` }));
+// Gói không có đáp án (0.7.4): đáp án cả ván do chủ phòng hỏi battleAnswers, ghép theo chữ.
+const draft = battleQuestions(items);
+assert.ok(draft.every(item => !('correct' in item) && item.id.startsWith('pq_n')));
+const questions = withAnswers(draft, Object.fromEntries(items.map(item => [item.id, 'C'])));
 assert.equal(questions.length, BATTLE_SIZE);
 for (const item of questions) {
   assert.equal(item.choices[item.correct], 'C');
   assert.equal(item.choices.length, 4);
 }
+assert.equal(withAnswers(draft.slice(0, 1), {})[0].correct, -1);
 assert.equal(questions[3].image, 'img_3xxxx');
 
 // Phòng ai có mã cũng đọc được nên câu đưa lên phòng không kèm đáp án (0.7.4).
 assert.ok(publicQuestions(questions).every(item => !('correct' in item) && item.choices.length === 4));
 const battle = readFileSync(new URL('../src/modules/practice-battle.js', import.meta.url), 'utf8');
-assert.match(battle, /questions: publicQuestions\(questions\)/);
+assert.match(battle, /questions: publicQuestions\(draft\)/);
+assert.match(battle, /withAnswers\(draft, await roomAnswers\(code\)\)/);
 assert.match(battle, /answer: questions\[at\]\.correct, board/);
 
 // Phòng cũ quá 1 ngày bị xoá cả người chơi bên trong.

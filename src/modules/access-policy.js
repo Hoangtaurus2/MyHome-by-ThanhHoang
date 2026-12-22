@@ -109,6 +109,10 @@ export function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 }
 
+// Chỉ nhận tài khoản Gmail khi đăng kí mới (0.7.4, anh chốt 2026-12-22). Tài khoản con do máy chủ tạo và hồ sơ đã có không bị ảnh hưởng.
+export const GMAIL_ONLY_MESSAGE = 'My Home chỉ hỗ trợ đăng nhập bằng tài khoản Gmail (@gmail.com).';
+export const isGmailAddress = email => /^[^@\s]+@gmail\.com$/i.test(String(email || '').trim());
+
 export function createProfileFromGoogleUser(user) {
   return {
     uid: user.uid,

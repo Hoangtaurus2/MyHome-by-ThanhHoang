@@ -127,7 +127,7 @@ assert.match(rules, /request\.resource\.data\.email == resource\.data\.email/);
 assert.match(rules, /request\.resource\.data\.createdAt == resource\.data\.createdAt/);
 assert.match(rules, /request\.resource\.data\.diff\(resource\.data\)\.affectedKeys\(\)\.hasOnly\(\['role', 'status', 'updatedAt'\]\)/);
 assert.match(rules, /match \/privateData\/\{document=\*\*\} \{\s*allow read, write: if ownsActiveProfile\(uid\) \|\| isAdmin\(\);/s);
-assert.match(rules, /match \/\{subcollection\}\/\{document=\*\*\} \{\s*allow read: if ownsActiveProfile\(uid\) \|\| isAdmin\(\);[^}]*allow write: if isAdmin\(\) \|\| \(ownsActiveProfile\(uid\) && !\(subcollection in \['gifts', 'guard', 'ankiStats'\]\)/s);
+assert.match(rules, /match \/\{subcollection\}\/\{document=\*\*\} \{\s*allow read: if ownsActiveProfile\(uid\) \|\| isAdmin\(\);[^}]*allow write: if isAdmin\(\) \|\| \(ownsActiveProfile\(uid\) && !\(subcollection in \['gifts', 'guard', 'ankiStats', 'studyProof'\]\)/s);
 const publicResources = readFileSync(new URL('../src/modules/public-resources.js', import.meta.url), 'utf8');
 assert.match(publicResources, /where\('visibility', '==', 'public'\)/);
 assert.match(publicResources, /data-public-login/);

@@ -13,7 +13,7 @@ Có 2 tầng chặn quyền. Khi sửa quyền, phải sửa **cả hai tầng**
 | Admin | Email gốc `your-admin@gmail.com`, hoặc Admin khác cấp | Không tự hạ quyền được tài khoản gốc |
 | Mod | Admin nâng vai | Thêm, sửa, ẩn thẻ và duyệt đề xuất. **Không xoá.** |
 | Member | Admin nâng vai | Dùng không giới hạn, có lịch cá nhân |
-| User | Đăng kí Google là có ngay (trạng thái active, không cần duyệt) | Chỉ mở Slide; 200 + 20 × lửa thẻ mỗi ngày (+ quà); 50 tra cứu, 10 lần hỏi AI, 30 phút Phòng tập mỗi ngày |
+| User | Đăng kí bằng tài khoản Gmail (@gmail.com) là có ngay (trạng thái active, không cần duyệt). Từ 0.7.4 chỉ nhận Gmail, email khác bị chặn cả ở web lẫn luật `users` create | Chỉ mở Slide; 200 + 20 × lửa thẻ mỗi ngày (+ quà); 50 tra cứu, 10 lần hỏi AI, 30 phút Phòng tập mỗi ngày |
 | Guest | Bấm "Khách" ở màn đăng nhập (không có tài khoản) | Chỉ xem; học thử 20 câu đầu mỗi bài; 10 phút Phòng tập mỗi ngày |
 
 Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. Chỉ tài khoản `active` mới được đọc dữ liệu cần đăng nhập. Chỉ Admin được sửa hồ sơ (vai, trạng thái), nên không ai tự nâng vai được.
@@ -51,6 +51,10 @@ Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. C
 | Phòng tập: duyệt đề xuất sửa câu hỏi | ✓ | ✗ | ✗ | ✗ | ✗ |
 | Thi đấu: mở phòng (hiện QR) | ✓ | ✓ | ✓ | ✓ | ✗ (phải đăng nhập) |
 | Thi đấu: vào chơi bằng QR (chỉ khai tên) | ✓ | ✓ | ✓ | ✓ | ✓ (không tính giờ Phòng tập) |
+| Phòng tập: đọc bản đủ đáp án (`practiceQuestions`, `practiceAdminPacks`) | ✓ | ✗ | ✗ | ✗ | ✗ |
+| Phòng tập: gói câu hỏi công khai `practicePacks` (không có đáp án, từ 0.7.4) | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Phòng tập: hỏi đáp án qua Cloud Function `practiceAnswers` (≤ 5 câu/lần; câu đang trong ván thi đấu bị từ chối) | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Thi đấu: lấy đáp án cả ván `battleAnswers` | chủ phòng | chủ phòng | chủ phòng | chủ phòng | ✗ |
 | Lịch học cá nhân (TKB HIU) ở Phòng khách | lịch Admin | ✓ | ✓ | ✗ | ✗ |
 | Đặt tên bài, tag buổi học | ✓ | đề xuất tag | ✗ | ✗ | ✗ |
 | Gửi tài nguyên (Đóng góp) | ✓ | ✓ | ✓ | chỉ khi được cấp quyền riêng | ✗ |
@@ -65,6 +69,8 @@ Hạn mức của User và Guest tính theo ngày (sang ngày mới tính lại)
 
 **Bảng xếp hạng**: Cloud Function `nightlyLeaderboard` tính lúc 0:05 mỗi đêm (giờ Việt Nam) cho ngày hôm trước, ghi `shared/leaderboard`. User và Member chung một bảng, mỗi hạng mục 10 người: Tập trung (số thẻ học), Kỉ luật (số phút luyện tập), Bền bỉ (số lửa). Tên hiện tên lót + tên.
 
+**Chống sửa số thẻ/phút (từ 0.7.4)**: bảng xếp hạng và lửa lấy số từ `users/{uid}/studyProof/{ngày VN}` (từ ngày `systemConfig/studyProof.since`, đêm đầu chạy sẽ đặt là ngày hôm sau; trước đó vẫn dùng `ankiActivity`). Luật chỉ cho ghi ngày hôm nay/hôm qua, mỗi lần tăng giây học không quá thời gian thật đã trôi từ lần ghi trước (tối đa 1200 giây, dùng chung cho hôm qua và hôm nay), tối đa 16 giờ/ngày, số thẻ ≤ số giây học, không giảm, không xoá, tài khoản đang bị khoá không ghi được. Lịch sử học cá nhân vẫn đọc `ankiActivity`.
+
 **Chống gian lận học thẻ (User, Member)**: lật hoặc chọn đáp án dưới 0,5 giây thì thẻ không được tính. 10 thẻ nhanh liên tiếp = 1 lần vi phạm. Lần 1 nhắc nhở, lần 2 cảnh cáo, lần 3 Tập trung/Kỉ luật/Bền bỉ về 0 (lửa về 0, hôm nay không tính), lần 4 khoá tài khoản 24 giờ. Số lần vi phạm xoá vào thứ Hai. Lúc bị khoá, tầng cơ sở dữ liệu chặn ghi tiến độ học và lịch học; chủ tài khoản không tự gỡ khoá hay giảm số lần được. Admin gỡ khoá bằng cách xoá `users/{uid}/guard/strikes`.
 
 ## 3. Sửa quyền ở đâu
@@ -77,9 +83,9 @@ Hạn mức của User và Guest tính theo ngày (sang ngày mới tính lại)
 | Giới hạn Phòng tập (Guest 10 phút, User 30 phút) | `PRACTICE_LIMITS` trong `src/modules/practice-time.js` | không có (chỉ chặn trên web) |
 | Chống gian lận học thẻ | `src/modules/study-guard.js` (`MIN_ANSWER_MS`, `FAST_STREAK`), gắn ở `checkSpeed` trong `study-room.js` | `match /guard/{docId}`, `studyLocked()` |
 | Số lửa gốc | `src/modules/study-fire.js` (chỉ tính để hiện), `functions/src/fire-rules.js` + `leaderboard-job.js` (máy chủ ghi) | `match /ankiStats/{docId}` (chặn `fire`) |
-| Câu hỏi Phòng tập, đề xuất sửa câu | `src/modules/practice-admin.js` (Admin), `PROPOSER_ROLES` trong `src/modules/practice-proposals.js` | `match /practiceQuestions`, `match /practicePacks`, `match /shared/practiceIndex`, `match /practiceProposals`; ảnh: `storage.rules` |
-| Thi đấu | `src/modules/practice-battle.js`, `battle-rules.js` | `match /battles/{code}` (mở phòng cần `isActive()`) |
-| Bảng xếp hạng | `src/modules/leaderboard.js` (giao diện), `functions/src/leaderboard-job.js` + `nightlyLeaderboard` trong `functions/index.js` | `match /shared/leaderboard` |
+| Câu hỏi Phòng tập, đề xuất sửa câu | `src/modules/practice-admin.js` (Admin), `PROPOSER_ROLES` trong `src/modules/practice-proposals.js` | `match /practiceQuestions`, `match /practiceAdminPacks`, `match /practicePacks`, `match /shared/practiceIndex`, `match /practiceProposals`; ảnh: `storage.rules` |
+| Thi đấu | `src/modules/practice-battle.js`, `battle-rules.js` | `match /battles/{code}` (mở phòng cần `isActive()`); khoá đáp án `battleLocks` chỉ máy chủ ghi; `practiceAnswers`, `battleAnswers` trong `functions/index.js` + `functions/src/practice-answers.js` |
+| Bảng xếp hạng | `src/modules/leaderboard.js` (giao diện), `functions/src/leaderboard-job.js` + `nightlyLeaderboard` trong `functions/index.js` | `match /shared/leaderboard`, `match /studyProof/{day}` (trong `users/{uid}`) |
 | User chỉ mở Slide | `canOpenLibraryLink`, `USER_RESOURCES` trong `src/modules/library-resource-access.js` | không có |
 | Đếm thẻ User, báo khi bắt đầu, nút AI | `src/modules/study-room.js` (`startSession`, `startNotice`, `useTrial(…'ai'…)`, `GUEST_*_MESSAGE`) | không có |
 | Loại tài nguyên bị chặn, câu báo | `src/modules/library-resource-access.js` (`FULL_ACCESS_ROLES`, `canUseLibraryResource`, `resourceDeniedMessage`); Guest bị chặn mọi link: `guardGuest` trong `mountLibrary` (`library.js`) | `shared/libraryPrivate`, `shared/libraryMember` (cần `isActive()`) |

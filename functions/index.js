@@ -1,11 +1,15 @@
-// Cloud Functions: tài khoản con (tạo, chuyển, khoá) và việc chạy mỗi đêm (bảng xếp hạng, mốc lửa, dọn phòng thi đấu).
+// Cloud Functions: tài khoản con (tạo, chuyển, khoá), đáp án Phòng tập (practiceAnswers, battleAnswers) và việc chạy mỗi đêm
+// (bảng xếp hạng, mốc lửa, dọn phòng thi đấu, bỏ đáp án khỏi gói câu hỏi cũ).
+import { createHash } from 'node:crypto';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { deleteOldBattles } from './src/battle-cleanup.js';
-import { buildLeaderboard } from './src/leaderboard-job.js';
+import { buildLeaderboard, ensureStudyProofStart } from './src/leaderboard-job.js';
+import { createAnswerService, createLimiter, validBattleCode, validIds } from './src/practice-answers.js';
+import { stripOldPracticePacks } from './src/practice-pack-job.js';
 import {
   canCreateManagedChild,
   canIssueManagedToken,
@@ -206,10 +210,42 @@ export const disableManagedAccount = onCall(callableOptions, async request => {
   }
 });
 
+// ---------- Đáp án Phòng tập (0.7.4) ----------
+// Một máy, nhiều yêu cầu cùng lúc (cả lớp làm bài): bộ nhớ tạm đáp án và bộ đếm giới hạn dùng chung trong máy đó.
+const answerOptions = { ...callableOptions, memory: '512MiB', cpu: 1, concurrency: 40, timeoutSeconds: 15 };
+const answers = createAnswerService({ db });
+const limiter = createLimiter();
+// Khách không có tài khoản: đếm theo mã băm của địa chỉ IP (không lưu IP).
+const visitorKey = request => {
+  const ip = String(request.rawRequest?.headers?.['x-forwarded-for'] || request.rawRequest?.ip || '').split(',')[0].trim();
+  return `ip:${createHash('sha256').update(`myhome-practice:${ip}`).digest('hex').slice(0, 20)}`;
+};
+
+export const practiceAnswers = onCall(answerOptions, async request => {
+  const ids = request.data?.ids;
+  if (!validIds(ids)) throw new HttpsError('invalid-argument', 'Danh sách câu không hợp lệ.');
+  const uid = request.auth?.uid;
+  if (!limiter.take(uid ? `u:${uid}` : visitorKey(request), uid ? 'user' : 'ip', ids.length)) throw new HttpsError('resource-exhausted', 'Đang hỏi đáp án quá nhanh. Thử lại sau ít phút.');
+  return answers.practiceAnswers(ids);
+});
+
+export const battleAnswers = onCall(answerOptions, async request => {
+  const uid = requireAuth(request);
+  const code = request.data?.code;
+  if (!validBattleCode(code)) throw new HttpsError('invalid-argument', 'Mã phòng không hợp lệ.');
+  if (!limiter.take(`b:${uid}`, 'battle')) throw new HttpsError('resource-exhausted', 'Thao tác quá nhanh. Thử lại sau.');
+  const result = await answers.battleAnswers(uid, code);
+  if (result.error) throw new HttpsError(result.error, 'Chỉ chủ phòng đang mở mới lấy được đáp án.');
+  return result;
+});
+
 // Bảng xếp hạng (Phòng khách → Sự kiện): mỗi ngày 0:05 giờ Việt Nam tính cho ngày hôm qua, ghi vào shared/leaderboard.
+// Từ 0.7.4 số thẻ / số phút lấy từ users/{uid}/studyProof (giới hạn theo giờ máy chủ); lần chạy đầu tiên ghi ngày bắt đầu áp dụng.
 export const nightlyLeaderboard = onSchedule({ schedule: '5 0 * * *', timeZone: 'Asia/Ho_Chi_Minh', region: 'asia-southeast1', memory: '256MiB', timeoutSeconds: 300, maxInstances: 1, retryCount: 1 }, async () => {
-  const board = await buildLeaderboard(db);
+  const since = await ensureStudyProofStart(db);
+  const board = await buildLeaderboard(db, new Date(), { since });
   await db.doc('shared/leaderboard').set({ ...board, updatedAt: FieldValue.serverTimestamp() });
   // Dọn hỏng thì đêm sau dọn lại, không ảnh hưởng bảng xếp hạng.
   await deleteOldBattles(db).catch(error => console.error('deleteOldBattles', error));
+  await stripOldPracticePacks(db).catch(error => console.error('stripOldPracticePacks', error));
 });

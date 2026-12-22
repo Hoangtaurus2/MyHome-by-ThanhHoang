@@ -690,6 +690,8 @@ async function flush() {
     await Promise.all(Object.entries(pending).map(([group, changes]) => saveProgress(uid, group, changes)));
     if (Object.keys(activity).length) {
       await addActivity(uid, activity);
+      // Số thẻ cho Bảng xếp hạng / lửa (studyProof, tự giãn 10 phút một lần; trang đang ẩn thì gửi ngay).
+      import('./study-proof.js').then(module => module.syncStudyProof(uid, { force: document.visibilityState === 'hidden' })).catch(() => {});
       anki.activity = { ...(anki.activity || {}) };
       for (const [date, entry] of Object.entries(activity)) {
         const current = anki.activity[date] || {};
@@ -1474,11 +1476,14 @@ export function mountStudyRoom(root, account) {
   let away = false;
   const leftForAi = now => { if (!away && counting && now - aiAt <= 10_000) { timer.leaveForAi(now); away = true; } return away; };
   const comeBack = () => { if (!away || document.visibilityState !== 'visible') return; away = false; timer.activity(Date.now()); lastActivity = Date.now(); syncClock(); };
-  const saveTime = async () => {
+  const saveTime = async (force = false) => {
     const days = timer.unsaved();
     if (saving || !Object.keys(days).length) return;
     saving = true;
-    try { await (await store()).saveStudyTime(uid, days); timer.markSaved(days, Date.now()); }
+    try {
+      await (await store()).saveStudyTime(uid, days); timer.markSaved(days, Date.now());
+      import('./study-proof.js').then(module => module.syncStudyProof(uid, { force })).catch(() => {});
+    }
     catch { retryAt = Date.now() + 60_000; /* mạng lỗi: số vẫn nằm trên máy, lần sau ghi lại */ }
     finally { saving = false; }
   };
@@ -1515,7 +1520,7 @@ export function mountStudyRoom(root, account) {
   const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'touchmove', 'wheel', 'keydown'];
   const onBlur = () => { if (timer) leftForAi(Date.now()); };
   const onFocus = () => { if (timer) comeBack(); };
-  const onLeave = () => { if (!timer) return; stopClock(); saveTime(); };
+  const onLeave = () => { if (!timer) return; stopClock(); saveTime(true); };
   const clockInterval = timer ? setInterval(() => syncClock(), 1000) : 0;
   if (timer) ACTIVITY_EVENTS.forEach(type => document.addEventListener(type, onActivity, { capture: true, passive: true }));
   const onHeatHover = event => {

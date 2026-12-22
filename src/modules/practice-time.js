@@ -61,13 +61,13 @@ export function createPracticeClock({ uid = '', role = 'guest', storage = browse
   const read = () => readPractice(uid, storage);
   const used = (now = Date.now()) => usedToday(read(), savedEntry(dayOf(now)), now);
   const left = (now = Date.now()) => Math.max(0, limit - used(now));
-  const flush = (now = Date.now()) => {
+  const flush = (now = Date.now(), final = false) => {
     if (!uid || !save) return;
     const state = read();
     const unsaved = Object.fromEntries(Object.entries(state.days).filter(([day, seconds]) => seconds && state.saved[day] !== seconds));
     if (!Object.keys(unsaved).length) return;
     lastSave = now;
-    Promise.resolve(save(state.dev, unsaved)).then(() => {
+    Promise.resolve(save(state.dev, unsaved, final)).then(() => {
       const latest = read();
       const saved = { ...latest.saved, ...unsaved };
       const oldest = dayOf(now - KEEP_DAYS * 86_400_000);
@@ -103,15 +103,18 @@ export function createPracticeClock({ uid = '', role = 'guest', storage = browse
     if (!timer) return;
     clearInterval(timer); timer = 0; onLimit = null;
     if (typeof document !== 'undefined') EVENTS.forEach(name => document.removeEventListener(name, activity));
-    flush();
+    flush(Date.now(), true); // dừng/rời Phòng tập: gửi luôn số phút cho Bảng xếp hạng
   }
   return { start, stop, left, used, limited: Number.isFinite(limit), flush, running: () => Boolean(timer), message: () => practiceLimitMessage(role) };
 }
 
 // Lưu giờ luyện tập lên tài khoản: days.{ngày}.practice.{mã máy} = giây (ghi đè).
-export async function savePracticeTime(uid, dev, days) {
+export async function savePracticeTime(uid, dev, days, final = false) {
   const [{ doc, setDoc, serverTimestamp }, { db }] = await Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
   const byYear = {};
   for (const [day, seconds] of Object.entries(days)) (byYear[day.slice(0, 4)] ||= {})[day] = { practice: { [dev]: seconds } };
   await Promise.all(Object.entries(byYear).map(([year, values]) => setDoc(doc(db, 'users', uid, 'ankiActivity', year), { days: values, updatedAt: serverTimestamp() }, { merge: true })));
+  // Số phút cho Bảng xếp hạng / lửa (studyProof, 0.7.4): tự giãn 10 phút một lần; dừng/rời Phòng tập hoặc trang đang ẩn thì gửi ngay.
+  const { syncStudyProof } = await import('./study-proof.js');
+  syncStudyProof(uid, { force: final || (typeof document !== 'undefined' && document.visibilityState === 'hidden') });
 }

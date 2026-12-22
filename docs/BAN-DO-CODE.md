@@ -25,11 +25,12 @@
 | Sửa thẻ, đề xuất và duyệt thẻ, lưu bộ thẻ | `anki-editor.js`, `anki-store.js`, `anki-format.js`, `anki-image.js` |
 | Nút Copy, Dịch, Đọc, Hướng dẫn, hỏi AI ở thẻ | `card-tools.js`, `card-guide.js`, `ai-ask.js`, `chrome-extension/background.js` |
 | Giữ lửa, quà | `study-fire.js`, `functions/src/fire-rules.js`, `critters.js` |
-| Bảng xếp hạng | `functions/src/leaderboard-job.js`, `functions/src/fire-rules.js`, `leaderboard.js` |
+| Bảng xếp hạng | `functions/src/leaderboard-job.js`, `functions/src/fire-rules.js`, `study-proof.js`, `leaderboard.js` |
 | Chống gian lận, khoá 24 giờ | `study-guard.js`, `study-room.js` |
 | Giờ học, lịch sử học | `study-time.js`, `study-today.js`, `account-menu.js` |
 | Phòng tập: chọn bài, làm bài, tính nhẩm | `practice-room.js`, `practice-quiz.js`, `practice-math.js` |
-| Phòng tập: soạn câu hỏi (Admin), gói câu hỏi | `practice-admin.js`, `practice-store.js`, `practice-packs.js`, `practice-questions.js` |
+| Phòng tập: soạn câu hỏi (Admin), gói câu hỏi | `practice-admin.js`, `practice-store.js`, `practice-packs.js`, `functions/src/practice-pack-strip.js`, `practice-questions.js` |
+| Phòng tập: đáp án qua máy chủ (gói không có đáp án) | `practice-answers.js`, `functions/src/practice-answers.js`, `functions/src/practice-pack-job.js`, `functions/index.js` |
 | Phòng tập: đề xuất sửa câu và duyệt | `practice-proposals.js`, `practice-store.js` |
 | Thi đấu | `practice-battle.js`, `battle-rules.js`, `functions/src/battle-cleanup.js` |
 | Tra cứu ⌘K | `search-palette.js`, `card-search.js`, `src-tauri/src/search.rs` |
@@ -69,7 +70,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/firebase.js**: Khởi tạo Firebase (Auth, Firestore, Storage, App Check), phiên tài khoản con / Guest, chế độ emulator.
 - Export: signInResolver, onAppCheckFailure, AUTH_REDIRECT_KEY, warmUpSignIn, rootFirestore, auth, db, functions, activateManagedFirebaseSession, activateGuestFirebaseSession, isGuestFirebaseSession, returnToParentFirebaseSession, clearManagedFirebaseSessions, managedSessionDepth, storageObjectUrl, currentStorage, isLocalEmulator, firebaseProjectId
-- Dùng ở: main.js, admin-users.js, anki-store.js, auth.js, backup-dialog.js, calendar-store.js, card-guide.js, cloud-store.js và 23 file khác
+- Dùng ở: main.js, admin-users.js, anki-store.js, auth.js, backup-dialog.js, calendar-store.js, card-guide.js, cloud-store.js và 25 file khác
 - Test: account-switcher, guest-visit-speed, local-emulator, managed-accounts, page-speed
 
 **src/hiu/bookmarklet.js**: Tạo nút dấu trang "Lấy lịch HIU": bọc collector.js (nguyên văn) và gắn địa chỉ My Home sẽ nhận lịch.
@@ -81,14 +82,14 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: hiu-collector
 
 **src/main.js**: Khung app: thanh đầu trang, chuyển trang, menu Tài khoản, mục Thông tin, thông báo lỗi chung.
-- Test: account-menu, account-switcher, app-info, auth-multi-account, calendar-data, data-backup, guest-visit-speed, library-semester-summary và 9 file khác
+- Test: account-menu, account-switcher, app-info, auth-multi-account, calendar-data, data-backup, guest-visit-speed, library-semester-summary và 10 file khác
 
 ### Phân hệ (src/modules)
 
 **src/modules/access-policy.js**: Luật vai trò và quyền dùng chung (Admin, Mod, Member, User): ai làm được gì, hồ sơ mới khi đăng kí Google, escapeHtml.
-- Export: ROLES, STATUSES, ACCOUNT_TYPES, TITLE_CODES, TITLE_OPTIONS, PERMISSIONS, SCOPE_TYPES, BOOTSTRAP_EMAIL, hasActivePermission, grantApplies, canContributeResources, canManageResource, normalizeProfile, isActiveMember, isAdmin, canManageUser, canChangeUserRoleOrStatus, canReadSharedResource, canUpdateSharedResource, escapeHtml, createProfileFromGoogleUser
+- Export: ROLES, STATUSES, ACCOUNT_TYPES, TITLE_CODES, TITLE_OPTIONS, PERMISSIONS, SCOPE_TYPES, BOOTSTRAP_EMAIL, hasActivePermission, grantApplies, canContributeResources, canManageResource, normalizeProfile, isActiveMember, isAdmin, canManageUser, canChangeUserRoleOrStatus, canReadSharedResource, canUpdateSharedResource, escapeHtml, GMAIL_ONLY_MESSAGE, isGmailAddress, createProfileFromGoogleUser
 - Dùng ở: main.js, account-menu.js, admin-users.js, app-info.js, ask-confirm.js, auth.js, backup-dialog.js, leaderboard.js và 16 file khác
-- Test: access-grants, admin-users-dashboard, managed-accounts-emulator.integration, user-database-environments
+- Test: access-grants, admin-users-dashboard, gmail-only, managed-accounts-emulator.integration, user-database-environments
 
 **src/modules/account-display.js**: Cách hiển thị tài khoản trong menu: chữ trên avatar và dòng "Loại · mail".
 - Export: ACCOUNT_TYPE_ORDER, ACCOUNT_TYPE_LABELS, accountInitial, testAccountName, accountSubtitle
@@ -166,7 +167,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 **src/modules/auth.js**: Đăng nhập, đăng xuất, chuyển sang tài khoản con và màn hình đăng nhập.
 - Export: getSession, onSessionChanged, authenticate, switchManagedAccount, returnToParentAccount, hasParentSession, getRootAccount, switchToAccountType, endSession, renderLogin, renderAccountStatus, mountLogin
 - Dùng ở: main.js, admin-users.js, resource-submissions.js
-- Test: account-switcher, auth-multi-account, firebase-cloud, guest-visit-speed, local-emulator, tauri-app, user-database-environments
+- Test: account-switcher, auth-multi-account, firebase-cloud, gmail-only, guest-visit-speed, local-emulator, tauri-app, user-database-environments
 
 **src/modules/backup-dialog.js**: Hộp thoại Sao lưu / Khôi phục dữ liệu (Admin gốc).
 - Export: openBackupDialog
@@ -178,7 +179,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: account-menu, data-backup, study-time
 
 **src/modules/battle-rules.js**: Thi đấu ở Phòng tập (anh chốt 2026-12-10): luật chơi, không phụ thuộc Firebase để kiểm thử được.
-- Export: BATTLE_SIZE, BATTLE_SECONDS, BATTLE_REVEAL_MS, NAME_MAX, battleCode, isBattleCode, playerId, cleanName, answerPoints, battleQuestions, publicQuestions, battleBoard, allAnswered
+- Export: BATTLE_SIZE, BATTLE_SECONDS, BATTLE_REVEAL_MS, NAME_MAX, battleCode, isBattleCode, playerId, cleanName, answerPoints, battleQuestions, withAnswers, publicQuestions, battleBoard, allAnswered
 - Dùng ở: practice-battle.js, practice-quiz.js
 - Test: battle-rules
 
@@ -274,7 +275,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/firestore-metered.js**: Firestore có đếm lượt đọc: dùng thay 'firebase/firestore' trong app (mọi hàm khác giữ nguyên). Chỉ đếm dữ liệu lấy từ máy chủ; dữ liệu từ bộ nhớ trên máy không tính.
 - Export: getDoc, getDocs, onSnapshot, runTransaction
-- Dùng ở: admin-users.js, anki-store.js, calendar-store.js, card-guide.js, cloud-store.js, curriculum-store.js, data-backup.js, drl-events-store.js và 15 file khác
+- Dùng ở: admin-users.js, anki-store.js, calendar-store.js, card-guide.js, cloud-store.js, curriculum-store.js, data-backup.js, drl-events-store.js và 16 file khác
 
 **src/modules/greeting.js**: Ngày tháng tiếng Việt và tên gọi theo tài khoản đang dùng.
 - Export: formatVietnameseDate, formatFullVietnameseDate, formatShortVietnameseDate, greetingName, givenName
@@ -377,6 +378,11 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Export: openPracticeAdmin
 - Dùng ở: practice-room.js
 
+**src/modules/practice-answers.js**: Đáp án Phòng tập phía web (0.7.4): gói câu hỏi công khai không có đáp án, web hỏi Cloud Function practiceAnswers mỗi lần tối đa 5 câu, hỏi trước vài câu kế tiếp (lúc…
+- Export: ANSWER_BATCH, AHEAD, answerIndex, rememberAnswers, knownAnswer, isBlocked, setAnswerCaller, prefetchAnswers, prefetchAhead, resolveAnswer, resetAnswers
+- Dùng ở: practice-quiz.js, practice-store.js
+- Test: practice-answers
+
 **src/modules/practice-battle.js**: Thi đấu ở Phòng tập (anh chốt 2026-12-10). Luật chơi + cấu trúc dữ liệu: battle-rules.js.
 - Export: hostBattle, mountBattleJoin
 - Dùng ở: main.js, practice-quiz.js
@@ -388,8 +394,8 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: practice-math
 
 **src/modules/practice-packs.js**: Gói câu hỏi Phòng tập theo chương (anh chốt 2026-12-09): giảm lượt đọc Firebase.
-- Export: packIdOf, packSource, compactCard, packEntry, packItems, packSummary, buildPacks, topicChapters, topicImages, topicPacks, aheadImages
-- Dùng ở: practice-quiz.js, practice-room.js, practice-store.js
+- Export: packIdOf, packSource, compactCard, packEntry, packItems, packSummary, buildPacks, topicChapters, topicImages, topicPacks, aheadImages, packLabel, bigPackNotes
+- Dùng ở: practice-admin.js, practice-quiz.js, practice-room.js, practice-store.js
 - Test: practice-packs
 
 **src/modules/practice-proposals.js**: Đề xuất sửa câu hỏi Phòng tập (0.7.4, anh chốt 2026-12-22): User, Member, Mod gửi đề xuất ngay trong lúc làm bài; chỉ Admin duyệt.
@@ -405,7 +411,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 **src/modules/practice-quiz.js**: Làm bài ở các mục Giải phẫu, Sinh lý… của Phòng tập: câu hỏi Admin đã lưu (thẻ lật + trắc nghiệm), xáo thứ tự. Ai cũng học được (anh chốt 2026-12-06).
 - Export: QUIZ_MODES, QUIZ_SECONDS, RIGHT_PAUSE, WRONG_PAUSE, mountTopicQuiz
 - Dùng ở: practice-room.js
-- Test: practice-time, typography
+- Test: practice-answers, practice-time, typography
 
 **src/modules/practice-room.js**: Phòng tập: giao diện game tính nhẩm. Luật sinh đề / chấm / lên xuống cấp ở practice-math.js.
 - Export: renderPracticeRoom, mountPracticeRoom
@@ -419,7 +425,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 **src/modules/practice-time.js**: Giờ luyện tập ở Phòng tập (0.6.53, anh chốt 2026-12-10): - Chỉ đếm khi đang làm bài (có câu hỏi trên màn hình, kể cả Tính nhẩm) và trang đang hiện;
 - Export: PRACTICE_LIMITS, PRACTICE_IDLE_MS, PRACTICE_SAVE_MS, practiceLimit, minutesText, practiceLimitMessage, readPractice, withLocalPractice, usedToday, createPracticeClock, savePracticeTime
 - Dùng ở: practice-quiz.js, practice-room.js, study-fire.js
-- Test: practice-time
+- Test: practice-time, study-proof
 
 **src/modules/presence.js**: Đếm người online và số người đã truy cập (kể cả Guest chưa đăng nhập), hiện ở menu Tài khoản › Thông tin.
 - Export: ONLINE_WINDOW_MS, VISITOR_ID_PATTERN, visitorId, isNewVisit, startPresence, loadPresenceCounts
@@ -478,10 +484,15 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Dùng ở: main.js, study-fire.js, study-room.js
 - Test: study-guard
 
+**src/modules/study-proof.js**: Số liệu học gửi cho Bảng xếp hạng và lửa (0.7.4, anh chốt 2026-12-22): users/{uid}/studyProof/{ngày giờ VN} = { cards, studySec, practiceSec, at }.
+- Export: PROOF_SYNC_MS, PROOF_FORCE_MS, vnDayOf, proofTarget, planProof, syncStudyProof
+- Dùng ở: main.js, practice-time.js, study-room.js
+- Test: study-proof
+
 **src/modules/study-room.js**: Phòng học: cây bộ thẻ, màn học thẻ, lịch học (ô vuông theo ngày), lưu tiến độ, hạn mức User.
 - Export: buildStudyTree, HIDDEN_GROUP, defaultOpenIds, treeOpenIds, STUDY_TREE, ACTIVITY_LEVELS, ACTIVITY_NAMES, activityLevel, heatLegend, buildActivityDays, todaySummary, recordStudyActivity, limitBreakdown, canResetDeck, canViewDeckOverview, canHideCards, canDeleteCards, completionLine, renderStudyRoom, requestStudyNode, studyNodeForDeck, studyNodeForLecturer, mountStudyRoom
 - Dùng ở: main.js, library.js, living-room.js, search-palette.js
-- Test: account-menu, anki-cards, card-hiding, deck-settings, lesson-builder-flow, role-preview, search-palette, study-fire và 3 file khác
+- Test: account-menu, anki-cards, card-hiding, deck-settings, lesson-builder-flow, role-preview, search-palette, study-fire và 4 file khác
 
 **src/modules/study-time.js**: Giờ ngồi học ở Phòng học (0.5.81). Luật anh Hoàng chốt ngày 2026-11-22: - Chỉ đếm khi màn hình thẻ học (trắc nghiệm, lật, che ảnh) đang mở và trang đang hiện;
 - Export: IDLE_MS, IDLE_CREDIT_MS, SAVE_EVERY_MS, dayOf, creditMs, awayCreditMs, addSpan, studySeconds, studyTotals, clockText, createStudyTime, withLocalTime
@@ -515,13 +526,13 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 **src/modules/user-store.js**: Hồ sơ tài khoản users/{uid} trên Firestore: tạo lần đầu khi đăng nhập và đọc lại.
 - Export: ensureUserProfile, getUserProfile
 - Dùng ở: auth.js
-- Test: managed-accounts-emulator.integration, user-database-environments
+- Test: gmail-only, managed-accounts-emulator.integration, user-database-environments
 
 ### Cloud Functions
 
-**functions/index.js**: Cloud Functions: tài khoản con (tạo, chuyển, khoá) và việc chạy mỗi đêm (bảng xếp hạng, mốc lửa, dọn phòng thi đấu).
-- Export: createManagedAccount, issueManagedAccountToken, disableManagedAccount, nightlyLeaderboard
-- Test: admin-users-dashboard, leaderboard, local-emulator, managed-accounts
+**functions/index.js**: Cloud Functions: tài khoản con (tạo, chuyển, khoá), đáp án Phòng tập (practiceAnswers, battleAnswers) và việc chạy mỗi đêm (bảng xếp hạng, mốc lửa, dọn phòng thi đấu,…
+- Export: createManagedAccount, issueManagedAccountToken, disableManagedAccount, practiceAnswers, battleAnswers, nightlyLeaderboard
+- Test: admin-users-dashboard, leaderboard, local-emulator, managed-accounts, practice-answers
 
 **functions/src/battle-cleanup.js**: Dọn phòng thi đấu cũ (0.7.4): xoá phòng mở quá 1 ngày cùng danh sách người chơi bên trong. Chạy kèm lịch đêm nightlyLeaderboard.
 - Export: BATTLE_KEEP_MS, BATTLE_BATCH, deleteOldBattles
@@ -529,19 +540,34 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: battle-rules
 
 **functions/src/fire-rules.js**: Luật giữ lửa và bảng xếp hạng, dùng chung cho web (src/modules/study-fire.js) và Cloud Functions (bảng xếp hạng hằng đêm).
-- Export: FIRE_START, RULE2_START, OLD_KEEP_CARDS, OLD_KEEP_SECONDS, KEEP_CARDS, KEEP_STUDY_SECONDS, KEEP_PRACTICE_SECONDS, BASE_CARDS, STEP_CARDS, roomSeconds, practiceSeconds, entryCards, dayKept, fireCardLimit, nextDay, previousDay, cleanSnapshot, keptOn, rollFire, applyPenalty, ANCHOR_LAG, advanceAnchor, BOARD_SIZE, BOARD_ROLES, boardName, boardEntry, buildBoard
-- Dùng ở: study-fire.js, functions/src/leaderboard-job.js
-- Test: leaderboard
+- Export: FIRE_START, RULE2_START, OLD_KEEP_CARDS, OLD_KEEP_SECONDS, KEEP_CARDS, KEEP_STUDY_SECONDS, KEEP_PRACTICE_SECONDS, BASE_CARDS, STEP_CARDS, roomSeconds, practiceSeconds, entryCards, dayKept, fireCardLimit, isDay, nextDay, previousDay, cleanSnapshot, keptOn, rollFire, applyPenalty, ANCHOR_LAG, advanceAnchor, PROOF_STEP_SECONDS, PROOF_TOLERANCE_SECONDS, PROOF_DAY_SECONDS, proofEntry, mergeProofDays, BOARD_SIZE, BOARD_ROLES, boardName, boardEntry, buildBoard
+- Dùng ở: study-fire.js, study-proof.js, functions/src/leaderboard-job.js
+- Test: leaderboard, study-proof
 
 **functions/src/leaderboard-job.js**: Bảng xếp hạng hằng đêm (0.6.53): đọc lịch học của User/Member, ghi 1 tài liệu shared/leaderboard. Cùng lúc ghi mốc lửa users/{uid}/ankiStats/fire của từng người…
-- Export: vnToday, buildLeaderboard
+- Export: vnToday, ensureStudyProofStart, buildLeaderboard
 - Dùng ở: functions/index.js
-- Test: leaderboard
+- Test: leaderboard, study-proof
 
 **functions/src/managed-account-policy.js**: Luật tài khoản con: vai nào tạo được vai nào, kiểm tra tên và mã yêu cầu.
 - Export: MANAGED_ROLE_CHILDREN, MAX_MANAGED_DEPTH, allowedManagedChildRoles, canCreateManagedChild, canIssueManagedToken, normalizeManagedDisplayName, validateRequestId
 - Dùng ở: functions/index.js
 - Test: managed-accounts
+
+**functions/src/practice-answers.js**: Đáp án Phòng tập qua máy chủ (0.7.4, anh chốt 2026-12-22): gói câu hỏi công khai không còn đáp án, web hỏi đáp án vài câu một lần.
+- Export: ANSWER_IDS_MAX, BATTLE_IDS_MAX, LOCK_MS, ROOM_MAX_AGE_MS, CACHE_MS, LOCK_CACHE_MS, ANSWER_LIMITS, validQuestionId, validIds, validBattleCode, createLimiter, createAnswerService
+- Dùng ở: functions/index.js
+- Test: practice-answers
+
+**functions/src/practice-pack-job.js**: Lịch đêm (0.7.4): đổi gói câu hỏi Phòng tập cũ (còn đáp án) sang gói công khai không đáp án + bản đủ đáp án cho Admin, và ghi số KB của từng gói vào mục lục (Admin thấy…
+- Export: stripOldPracticePacks
+- Dùng ở: functions/index.js
+- Test: practice-answers
+
+**functions/src/practice-pack-strip.js**: Gói câu hỏi Phòng tập không kèm đáp án (0.7.4, anh chốt 2026-12-22). Dùng chung cho web (practice-packs.js) và Cloud Functions (lịch đêm bỏ đáp án khỏi gói cũ).
+- Export: PACK_FORMAT, PACK_WARN_KB, PACK_MAX_KB, hashText, canonicalChoices, publicEntry, publicQuestions, isPublicPack, answerText, valueSize, docSize, docKb
+- Dùng ở: practice-packs.js, practice-store.js, functions/src/practice-answers.js, functions/src/practice-pack-job.js
+- Test: practice-answers, practice-packs
 
 ### App Mac (Rust)
 

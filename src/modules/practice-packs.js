@@ -1,5 +1,7 @@
 // Gói câu hỏi Phòng tập theo chương (anh chốt 2026-12-09): giảm lượt đọc Firebase.
-//   practicePacks/{packId} = { version, questions: { [mã câu]: { topic, title?, hidden?, card } } }
+//   practiceAdminPacks/{packId} = { version, questions: { [mã câu]: { topic, title?, hidden?, card } } } — đủ đáp án, chỉ Admin (0.7.4).
+//   practicePacks/{packId} = bản công khai không có đáp án, lựa chọn xếp lại (functions/src/practice-pack-strip.js). Gói cũ chưa có
+//     format thì vẫn còn đáp án: web đọc được (item.answer), lịch đêm tự đổi.
 //     packId: bộ + chương ("netter1", "grays8"); câu không thuộc bộ nào gom theo mục ("t-anatomy").
 //   shared/practiceIndex = { packs: { [packId]: { version, topics, total } }, images: { [mã ảnh]: 1 } } (xem packSummary)
 //     images: ảnh đã nằm ở Storage (practice/<mã ảnh>), ảnh chưa có thì vẫn đọc ở ankiImages như cũ.
@@ -7,7 +9,8 @@
 // practiceQuestions/{id} vẫn là bản gốc từng câu (Admin sửa, sao lưu); mỗi lần sửa thì gói của câu đó cập nhật theo.
 // Không phụ thuộc Firebase để kiểm thử được.
 import { normalizeCard } from './anki-cards.js';
-import { PRACTICE_DECKS, cardImage, isAnatomyTopic, questionSource, topicKeys } from './practice-questions.js';
+import { PRACTICE_DECKS, PRACTICE_TOPICS, cardImage, chapterName, isAnatomyTopic, questionSource, topicKeys } from './practice-questions.js';
+import { PACK_MAX_KB, PACK_WARN_KB, answerText, docKb, isPublicPack } from '../../functions/src/practice-pack-strip.js';
 
 export const packIdOf = (id, topic) => {
   const source = questionSource(id);
@@ -35,10 +38,16 @@ export const packEntry = item => ({
   ...(item.hidden === true ? { hidden: true } : {}),
   card: compactCard(item.card)
 });
-// Gói đọc về → danh sách câu như practiceQuestions: [{ id, topic, title, hidden, card }].
-export const packItems = pack => Object.entries(pack?.questions || {}).map(([id, entry]) => ({
-  id, topic: String(entry?.topic || ''), title: String(entry?.title || ''), hidden: entry?.hidden === true, card: normalizeCard(entry?.card)
-}));
+// Gói đọc về → danh sách câu như practiceQuestions: [{ id, topic, title, hidden, card, answer }].
+// answer: chữ của đáp án đúng nếu gói có đáp án (bản Admin, gói cũ); gói công khai thì '' (hỏi practiceAnswers),
+// lúc đó card.correct chỉ là số mặc định, không dùng.
+export const packItems = pack => {
+  const hasAnswers = !isPublicPack(pack);
+  return Object.entries(pack?.questions || {}).map(([id, entry]) => {
+    const card = normalizeCard(entry?.card);
+    return { id, topic: String(entry?.topic || ''), title: String(entry?.title || ''), hidden: entry?.hidden === true, card, answer: hasAnswers ? answerText(card) : '' };
+  });
+};
 
 // Câu ra khi làm bài: không ẩn, trắc nghiệm; Giải phẫu thì phải có ảnh (giống quizItems).
 const playable = entry => entry && entry.hidden !== true && entry.card?.type === 'mcq' && (!isAnatomyTopic(entry.topic) || Boolean(cardImage(entry.card)));
@@ -55,7 +64,8 @@ export function packSummary(questions = {}, version = 0) {
     if (image) (seen[entry.topic] ||= new Set()).add(image);
   }
   const images = Object.fromEntries(Object.entries(seen).map(([topic, set]) => [topic, set.size]));
-  return { version, topics, total, images };
+  // kb: cỡ ước lượng của bản đủ đáp án (bản lớn hơn), Admin thấy dòng nhắc khi gần chạm 1 MB (0.7.4).
+  return { version, topics, total, images, kb: docKb('practiceAdminPacks/xxxxxxxxxx', { version, questions }) };
 }
 
 // Danh sách câu (đọc từ practiceQuestions) → { packId: { questions } }.
@@ -117,4 +127,19 @@ export function aheadImages(list, at, ahead = 2) {
     if (image && !out.includes(image)) out.push(image);
   }
   return out;
+}
+
+// Gói lớn cần nhắc Admin (0.7.4, mục 11): một tài liệu Firestore tối đa 1 MiB, gói vượt mức thì không lưu được câu mới vào chương đó.
+// Trả về các dòng nhắc "Gray's · chương 8. Đầu và cổ: khoảng 850 KB / tối đa 1.024 KB", gói lớn trước.
+const kbText = value => Number(value).toLocaleString('vi-VN');
+export function packLabel(packId) {
+  const { deck, chapter } = packSource(packId);
+  if (deck !== 'other') return `${PRACTICE_DECKS[deck].name} · chương ${chapter}. ${chapterName(deck, chapter)}`;
+  const topic = String(packId).replace(/^t-/, '');
+  return `Mục ${PRACTICE_TOPICS[topic] || topic}`;
+}
+export function bigPackNotes(index, warnKb = PACK_WARN_KB) {
+  return Object.entries(index?.packs || {}).map(([packId, pack]) => ({ packId, kb: Number(pack?.kb) || 0 }))
+    .filter(item => item.kb > warnKb).sort((a, b) => b.kb - a.kb)
+    .map(item => `${packLabel(item.packId)}: khoảng ${kbText(item.kb)} KB / tối đa ${kbText(PACK_MAX_KB)} KB`);
 }

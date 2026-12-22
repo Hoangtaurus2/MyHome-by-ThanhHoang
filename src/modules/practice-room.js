@@ -129,7 +129,7 @@ export function mountPracticeRoom(root, account) {
     timeBox.classList.toggle('is-paused', !clock.running());
     timeBox.textContent = `${clock.running() ? '' : '‖ '}${clockText(used * 1000)}${limit}`;
   };
-  const clock = createPracticeClock({ uid, role, save: uid ? (dev, days) => savePracticeTime(uid, dev, days) : null, savedEntry: day => fireDayEntry(day, uid), onTick: () => { if (++ticks % 30 === 0) paintFire(); } });
+  const clock = createPracticeClock({ uid, role, save: uid ? (dev, days, final) => savePracticeTime(uid, dev, days, final) : null, savedEntry: day => fireDayEntry(day, uid), onTick: () => { if (++ticks % 30 === 0) paintFire(); } });
   const timePainter = setInterval(paintTime, 1000);
   paintTime();
   const showLimit = message => { els.feedback.textContent = message; els.feedback.className = 'practice-feedback is-wrong'; };

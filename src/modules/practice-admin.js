@@ -8,7 +8,8 @@ import { SHARP_IMAGE, compressImage } from './anki-image.js';
 import { CHOICE_LETTERS, normalizeCard, validateCard } from './anki-cards.js';
 import { ACCEPT_FILES, DEFAULT_PROMPT, PRACTICE_TOPICS, PROMPT_PLACEHOLDERS, cardImage, fileExtension, fileKind, isAnatomyTopic, parsePracticeQuestions, pastedFile, practicePrompt, withImage } from './practice-questions.js';
 import { DEFAULT_MODEL, MODELS } from './lesson-builder.js';
-import { deletePracticeQuestion, loadPracticeQuestions, practiceImageSrc, rebuildPracticePacks, savePracticeQuestion, setPracticeHidden, updatePracticeQuestion, uploadPracticeImage } from './practice-store.js';
+import { bigPackNotes } from './practice-packs.js';
+import { deletePracticeQuestion, loadPracticeIndex, loadPracticeQuestions, practiceImageSrc, rebuildPracticePacks, savePracticeQuestion, setPracticeHidden, updatePracticeQuestion, uploadPracticeImage } from './practice-store.js';
 import { isTauriApp, practiceClaude, practiceImage } from './tauri-app.js';
 
 // Model Claude: anh chọn ở cạnh nút Tạo câu hỏi, máy nhớ lần chọn gần nhất.
@@ -153,11 +154,22 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
           <details class="practice-admin-saved" data-practice-admin-saved><summary>Câu đã lưu</summary><div data-practice-admin-saved-list></div></details>
           <!-- Gói câu hỏi theo chương + ảnh ở Storage (0.6.51): chạy một lần khi chuyển sang cách mới, hoặc khi số câu lúc học bị lệch. -->
           <p class="practice-admin-muted practice-admin-repack"><button type="button" class="outline-btn" data-practice-admin-repack>Đóng gói lại câu hỏi</button><span data-practice-admin-repack-status>Gom câu theo chương và chuyển ảnh sang Storage để học tốn ít lượt đọc.</span></p>
+          <!-- Gói gần chạm giới hạn 1 MB của một tài liệu Firestore (0.7.4): nhắc Admin, chưa tự tách. -->
+          <div class="practice-admin-muted practice-admin-big" data-practice-admin-big role="status" hidden></div>
         </div>
       </div>
     </section>
   </div>`);
   const root = document.body.lastElementChild;
+  // Gói lớn (số KB ghi trong mục lục khi lưu câu, Đóng gói lại, hoặc lịch đêm).
+  const showBigPacks = () => loadPracticeIndex({ fresh: true }).then(index => {
+    const box = root.querySelector('[data-practice-admin-big]');
+    const notes = bigPackNotes(index);
+    if (!box) return;
+    box.hidden = !notes.length;
+    box.innerHTML = notes.length ? `<p>Gói câu hỏi sắp chạm giới hạn 1 MB, nên tách chương:</p><ul>${notes.map(note => `<li>${escapeHtml(note)}</li>`).join('')}</ul>` : '';
+  }).catch(() => {});
+  showBigPacks();
   const $ = name => root.querySelector(`[data-practice-admin-${name}]`);
   // Esc = nút × (anh dặn 2026-12-07). Hộp hỏi xác nhận (Xoá…) đang mở thì Esc chỉ đóng hộp đó.
   const onKey = event => {
@@ -376,7 +388,7 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
     try {
       const result = await rebuildPracticePacks(text => { status.textContent = text; });
       status.textContent = `Xong: ${result.questions} câu, ${result.packs} gói, chuyển ${result.moved} ảnh${result.missing ? `, ${result.missing} ảnh không tìm thấy` : ''}${result.failed ? `, ${result.failed} ảnh chưa chuyển được (bấm lại sau)` : ''}.`;
-      await paintSaved(); onSaved();
+      await paintSaved(); onSaved(); showBigPacks();
     } catch (error) { status.textContent = `Chưa xong: ${error?.message || 'lỗi không rõ'} (bấm lại để làm tiếp, ảnh đã chuyển không chuyển lại).`; }
     button.disabled = false;
   });

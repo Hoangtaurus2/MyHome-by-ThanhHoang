@@ -392,6 +392,11 @@ onSessionChanged(nextAccount => {
   account = nextAccount;
   watchPersonalCourseOrder(rootDb, account?.status === 'active' && account?.role === 'member' ? account.uid : '');
   renderApp();
+  // Bảng xếp hạng / lửa (studyProof, 0.7.4): lúc mở app gửi bù phần học còn thiếu (máy rời trang đột ngột, mất mạng).
+  if (account?.status === 'active' && ['user', 'member'].includes(account.role)) {
+    const uid = account.uid;
+    whenIdle(() => import('./modules/study-proof.js').then(module => module.syncStudyProof(uid, { touch: true })).catch(() => {}));
+  }
   if (!curriculumSeedChecked && account?.role === 'admin' && account.status === 'active' && !hasParentSession()) {
     curriculumSeedChecked = true;
     ensureCurriculumSeeded(rootDb, account.uid).catch(() => { curriculumSeedChecked = false; });

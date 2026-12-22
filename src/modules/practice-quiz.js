@@ -10,10 +10,13 @@ import { loadPracticeIndex, loadPracticePacks, practiceImageSrc, prefetchPractic
 import { auth } from '../firebase.js';
 import { minutesText } from './practice-time.js';
 import { openPracticeProposal } from './practice-proposals.js';
+import { AHEAD, answerIndex, isBlocked, knownAnswer, prefetchAhead, resolveAnswer } from './practice-answers.js';
 
 // Chế độ (anh dặn 2026-12-10): Bắt đầu = không đếm giờ, chọn sai thì bấm lại đến khi đúng; Luyện tập = 15 giây mỗi câu
 // (trước là 10); Thi đấu = nhiều người chung một bộ đề qua mã QR.
 // Luyện tập: chọn đúng hiện xanh 1,5 giây; chọn sai hoặc hết giờ hiện đỏ + đáp án đúng 2 giây; rồi tự qua câu.
+// Từ 0.7.4 gói câu hỏi không có đáp án: run.correct = vị trí đáp án đúng (−1 khi chưa biết), lấy qua practice-answers.js;
+// hỏi trước (mỗi lần 5 câu kế tiếp chưa có đáp án) nên bấm vẫn chấm ngay. Câu bị khoá (đang thi đấu) thì bỏ, lấy câu sau.
 export const QUIZ_MODES = [{ id: 'learn', label: 'Bắt đầu' }, { id: 'practice', label: 'Luyện tập' }, { id: 'battle', label: 'Thi đấu' }];
 export const QUIZ_SECONDS = 15;
 export const RIGHT_PAUSE = 1500;
@@ -137,8 +140,8 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null, { clock = 
       const choices = run.order.map((index, at) => {
         // Chế độ Bắt đầu: lựa chọn sai đã bấm thì đỏ và khoá, các lựa chọn khác vẫn bấm được đến khi chọn đúng.
         const tried = run.tried?.includes(index);
-        const state = run.answered === null ? (tried ? ' is-wrong' : '') : index === card.correct ? ' is-right' : index === run.answered ? ' is-wrong' : '';
-        const locked = run.answered !== null || tried;
+        const state = run.answered === null ? (tried ? ' is-wrong' : '') : index === run.correct ? ' is-right' : index === run.answered ? ' is-wrong' : '';
+        const locked = run.answered !== null || tried || run.checking;
         const text = bilingual
           ? `<span class="practice-choice-vi">${escapeHtml(parts[at].vi)}</span><span class="practice-choice-en">(${escapeHtml(parts[at].en)})</span>`
           : `<span>${escapeHtml(card.choices[index])}</span>`;
@@ -146,7 +149,9 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null, { clock = 
       }).join('');
       // Không hiện giải thích khi chọn sai (anh dặn 2026-12-06): màn hình không bị nhảy.
       // Tên thẻ nguồn (câu Netter) ở trên câu hỏi, anh dặn 2026-12-09.
-      body = `${title ? `<p class="practice-quiz-title">${escapeHtml(title)}</p>` : ''}<p class="practice-quiz-question">${lines(card.question)}</p><div class="practice-choices${bilingual ? ' is-bilingual' : ''}">${choices}</div>`;
+      // Mạng lỗi lúc chấm: báo rõ và cho thử lại, không chấm sai.
+      const retry = run.failed ? `<p class="practice-level-title" role="alert">Chưa kiểm tra được đáp án (mạng lỗi). <button type="button" class="text-btn" data-quiz-retry>Thử lại</button></p>` : '';
+      body = `${title ? `<p class="practice-quiz-title">${escapeHtml(title)}</p>` : ''}<p class="practice-quiz-question">${lines(card.question)}</p><div class="practice-choices${bilingual ? ' is-bilingual' : ''}">${choices}</div>${retry}`;
     } else {
       const after = run.flipped
         ? `<p class="practice-quiz-back">${lines(card.back)}</p><div class="practice-quiz-grade"><button type="button" class="outline-btn" data-quiz-grade="0">Chưa nhớ</button><button type="button" class="primary-btn" data-quiz-grade="1">Nhớ rồi</button></div>`
@@ -162,27 +167,55 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null, { clock = 
     loadImage(image, ticket);
     // Tải sẵn ảnh 2 câu kế tiếp (anh dặn 2026-12-09), không tải cả chương.
     prefetchPracticeImages(aheadImages(run.list, run.at + 1, 1));
-    box.querySelectorAll('[data-quiz-choice]').forEach(button => button.addEventListener('click', () => {
-      stopClock();
-      const choice = Number(button.dataset.quizChoice);
-      const ok = choice === card.correct;
-      if (run.mode === 'learn') {
-        // Sai lần đầu thì tính câu sai một lần; đúng ngay lần đầu mới tính đúng.
-        if (!ok) { if (!run.tried.length) run.wrong += 1; run.tried.push(choice); paint(); return; }
-        if (!run.tried.length) run.right += 1;
-        run.answered = choice; paint(); nextAfter(true); return;
-      }
-      run.answered = choice;
-      run[ok ? 'right' : 'wrong'] += 1;
-      paint();
-      nextAfter(ok);
-    }));
+    box.querySelectorAll('[data-quiz-choice]').forEach(button => button.addEventListener('click', () => { stopClock(); grade(Number(button.dataset.quizChoice)); }));
+    box.querySelector('[data-quiz-retry]')?.addEventListener('click', () => { const choice = run.failed.choice; run.failed = null; grade(choice); });
     box.querySelector('[data-quiz-flip]')?.addEventListener('click', () => { stopClock(); run.flipped = true; paint(); });
     box.querySelectorAll('[data-quiz-grade]').forEach(button => button.addEventListener('click', () => { run[button.dataset.quizGrade === '1' ? 'right' : 'wrong'] += 1; advance(); }));
   };
+  // Đáp án câu đang hiện: đã biết thì chấm ngay; chưa thì chờ máy chủ (thường đã hỏi trước xong).
+  // choice = −1: hết giờ (tính sai, chỉ cần biết đáp án để tô xanh).
+  async function grade(choice) {
+    const mine = run;
+    if (run.correct < 0) {
+      run.checking = true; paint();
+      let result = null;
+      try { result = await resolveAnswer(run.list[run.at].id); } catch { result = null; }
+      if (run !== mine || !box.isConnected) return;
+      run.checking = false;
+      if (!result) { run.failed = { choice }; paint(); return; }
+      if (result.blocked) { dropCurrent(); return; }
+      run.correct = answerIndex(run.list[run.at].card, result.text);
+      if (run.correct < 0) { dropCurrent(); return; }
+    }
+    if (choice < 0) { run.answered = -1; run.wrong += 1; paint(); nextAfter(false); return; }
+    judge(choice);
+  }
+  function judge(choice) {
+    const ok = choice === run.correct;
+    if (run.mode === 'learn') {
+      // Sai lần đầu thì tính câu sai một lần; đúng ngay lần đầu mới tính đúng.
+      if (!ok) { if (!run.tried.length) run.wrong += 1; run.tried.push(choice); paint(); return; }
+      if (!run.tried.length) run.right += 1;
+      run.answered = choice; paint(); nextAfter(true); return;
+    }
+    run.answered = choice;
+    run[ok ? 'right' : 'wrong'] += 1;
+    paint();
+    nextAfter(ok);
+  }
+  // Câu bị khoá (đang có trong ván thi đấu) hoặc đã bị xoá: bỏ khỏi lượt này, hiện câu kế tiếp, không báo lỗi.
+  function dropCurrent() {
+    run.list.splice(run.at, 1);
+    if (run.at < run.list.length) setQuestion(run.at); else if (run.list.length) finishView(); else idle();
+  }
   const setQuestion = at => {
-    run.at = at; run.answered = null; run.flipped = false; run.tried = [];
+    // Bỏ luôn các câu đã biết là bị khoá.
+    while (at < run.list.length && isBlocked(run.list[at].id)) run.list.splice(at, 1);
+    if (at >= run.list.length) { if (run.list.length) finishView(); else idle(); return; }
+    run.at = at; run.answered = null; run.flipped = false; run.tried = []; run.checking = false; run.failed = null;
     run.order = run.list[at].card.type === 'mcq' ? choiceOrder(run.list[at].card) : [];
+    run.correct = answerIndex(run.list[at].card, knownAnswer(run.list[at].id));
+    prefetchAhead(run.list.slice(at, at + AHEAD).map(item => item.id));
     paint();
     startClock();
   };
@@ -191,7 +224,7 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null, { clock = 
     stopClock(); paintClock();
     if (!run) return;
     const { card } = run.list[run.at];
-    if (card.type === 'mcq') { if (run.answered !== null) return; run.answered = -1; run.wrong += 1; paint(); nextAfter(false); return; }
+    if (card.type === 'mcq') { if (run.answered !== null || run.checking) return; run.failed = null; grade(-1); return; }
     if (run.flipped) return;
     run.wrong += 1;
     advance();
@@ -221,8 +254,9 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null, { clock = 
     }
     if (clock && !clock.start(limitHit)) { limitHit(clock.message()); return; }
     run = { list: shuffled(list), at: 0, right: 0, wrong: 0, mode: currentMode() };
-    // Trong lúc đếm ngược tải sẵn ảnh 3 câu đầu.
+    // Trong lúc đếm ngược tải sẵn ảnh 3 câu đầu và hỏi trước đáp án vài câu đầu.
     prefetchPracticeImages(aheadImages(run.list, 0));
+    prefetchAhead(run.list.slice(0, AHEAD).map(item => item.id));
     let left = 5;
     box.innerHTML = `<p class="practice-question">${left}</p>`;
     countdown = setInterval(() => {

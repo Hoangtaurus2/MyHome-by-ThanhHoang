@@ -8,6 +8,9 @@ service cloud.firestore {
         && request.auth.token.email_verified == true
         && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
+    function signsUpWithGmail() {
+      return verifiedGoogle() && request.auth.token.email.lower().matches('^[^@]+@gmail[.]com$');
+    }
     function isBootstrapAdmin() {
       return verifiedGoogle()
         && request.auth.token.email == 'your-admin@gmail.com';
@@ -210,7 +213,8 @@ service cloud.firestore {
     match /users/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
-      allow create: if signedIn() && request.auth.uid == uid && validProfile()
+      // Đăng kí mới chỉ nhận tài khoản Google Gmail (0.7.4). Tài khoản con do Cloud Functions tạo (Admin SDK) không đi qua luật này.
+      allow create: if signedIn() && request.auth.uid == uid && validProfile() && signsUpWithGmail()
         && ((isBootstrapAdmin() && !exists(/databases/$(database)/documents/users/$(uid))
           && request.resource.data.role == 'admin' && request.resource.data.status == 'active')
           || (!isBootstrapAdmin() && request.resource.data.role == 'user' && request.resource.data.status == 'active'));
@@ -227,7 +231,8 @@ service cloud.firestore {
         // guard (chống gian lận học thẻ, 0.6.53) có luật riêng bên dưới.
         // ankiStats (có mốc lửa do máy chủ ghi) cũng có luật riêng bên dưới.
         // Đang bị khoá 24 giờ thì không ghi được tiến độ học và lịch học.
-        allow write: if isAdmin() || (ownsActiveProfile(uid) && !(subcollection in ['gifts', 'guard', 'ankiStats'])
+        // studyProof (số liệu cho Bảng xếp hạng, 0.7.4) cũng có luật riêng bên dưới.
+        allow write: if isAdmin() || (ownsActiveProfile(uid) && !(subcollection in ['gifts', 'guard', 'ankiStats', 'studyProof'])
           && !(subcollection in ['ankiProgress', 'ankiActivity'] && studyLocked(uid)));
       }
       // Chống gian lận học thẻ (src/modules/study-guard.js): users/{uid}/guard/strikes.
@@ -240,6 +245,51 @@ service cloud.firestore {
             : request.resource.data.week > resource.data.week)
           && keepsLock(resource.data, request.resource.data)
           && keepsPenalty(resource.data, request.resource.data);
+      }
+      // Số liệu học cho Bảng xếp hạng và lửa (0.7.4, src/modules/study-proof.js, functions/src/fire-rules.js):
+      //   users/{uid}/studyProof/{ngày giờ VN} = { cards, studySec, practiceSec, at }. Chỉ ghi ngày hôm nay hoặc hôm qua theo giờ máy chủ
+      //   (hôm qua để máy mất mạng gửi bù), số không giảm, không xoá. Phần tăng (studySec + practiceSec) của hôm nay + hôm qua cộng lại
+      //   không quá thời gian thật từ lần ghi trước (lấy lần ghi muộn nhất của 2 ngày), tối đa 1200 giây mỗi lần, dung sai 5 giây.
+      //   Thẻ không quá số giây ngồi học; mỗi ngày tối đa 16 giờ. Đang bị khoá 24 giờ thì không ghi được.
+      match /studyProof/{day} {
+        function vnDate(t) {
+          let v = t + duration.value(7, 'h');
+          return string(v.year()) + '-' + (v.month() < 10 ? '0' : '') + string(v.month()) + '-' + (v.day() < 10 ? '0' : '') + string(v.day());
+        }
+        function spent(data) { return data.studySec + data.practiceSec; }
+        function validProof(data) {
+          return data.keys().hasOnly(['cards', 'studySec', 'practiceSec', 'at']) && data.keys().hasAll(['cards', 'studySec', 'practiceSec', 'at'])
+            && data.cards is int && data.studySec is int && data.practiceSec is int
+            && data.cards >= 0 && data.studySec >= 0 && data.practiceSec >= 0
+            && data.cards <= data.studySec && spent(data) <= 57600
+            && data.at == request.time;
+        }
+        function grows(before, after) {
+          return before == null || (after.cards >= before.cards && after.studySec >= before.studySec && after.practiceSec >= before.practiceSec);
+        }
+        // Phần tăng của ngày này + ngày kia (hôm nay/hôm qua) không quá thời gian từ lần ghi muộn nhất của 2 ngày (tối đa 1200 giây).
+        function withinBudget(other) {
+          let path = /databases/$(database)/documents/users/$(uid)/studyProof/$(other);
+          let had = exists(path);
+          let has = existsAfter(path);
+          let otherBefore = had ? get(path).data : null;
+          let mine = resource == null ? 1200 : (request.time - resource.data.at).seconds();
+          let theirs = had ? (request.time - otherBefore.at).seconds() : 1200;
+          let elapsed = mine < theirs ? mine : theirs;
+          let budget = (elapsed < 1200 ? elapsed : 1200) + 5;
+          let increase = spent(request.resource.data) - (resource == null ? 0 : spent(resource.data))
+            + (has ? spent(getAfter(path).data) : 0) - (had ? spent(otherBefore) : 0);
+          return increase <= budget;
+        }
+        function proofWrite(today, yesterday) {
+          return (day == today || day == yesterday)
+            && validProof(request.resource.data)
+            && grows(resource == null ? null : resource.data, request.resource.data)
+            && withinBudget(day == today ? yesterday : today);
+        }
+        allow create, update: if ownsActiveProfile(uid) && !studyLocked(uid)
+          && proofWrite(vnDate(request.time), vnDate(request.time - duration.value(1, 'd')));
+        allow delete: if false;
       }
       // Mốc lửa (ankiStats/fire) chỉ máy chủ ghi (0.7.4, functions/src/leaderboard-job.js); các mục khác (completions) chủ tài khoản ghi.
       match /ankiStats/{docId} {
@@ -607,8 +657,13 @@ service cloud.firestore {
     }
 
     // Gói câu hỏi Phòng tập theo chương + mục lục (0.6.51, src/modules/practice-packs.js): ai cũng đọc, chỉ Admin ghi (0.7.4: Mod và người dùng gửi đề xuất, xem practiceProposals).
+    // Từ 0.7.4 gói công khai không có đáp án (functions/src/practice-pack-strip.js); bản đủ đáp án ở practiceAdminPacks, chỉ Admin.
     match /practicePacks/{packId} {
       allow read: if true;
+      allow write: if isAdmin() && packId.matches('[a-z]+[0-9]+|t-[a-z-]+');
+    }
+    match /practiceAdminPacks/{packId} {
+      allow read: if isAdmin();
       allow write: if isAdmin() && packId.matches('[a-z]+[0-9]+|t-[a-z-]+');
     }
     // Mục lục Sách dịch (0.6.66, src/modules/translated-books.js): ai cũng đọc (Khách thấy tên kệ, sách, chương); chỉ Admin ghi.
@@ -624,9 +679,10 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Câu hỏi Phòng tập (Giải phẫu, Sinh lý…): ai cũng đọc và học được; chỉ Admin thêm, sửa, ẩn, xoá (0.7.4).
+    // Câu hỏi Phòng tập (Giải phẫu, Sinh lý…), bản gốc có đáp án: chỉ Admin đọc, thêm, sửa, ẩn, xoá (0.7.4).
+    // Người học đọc gói practicePacks (không có đáp án) và hỏi đáp án qua Cloud Function practiceAnswers.
     match /practiceQuestions/{questionId} {
-      allow read: if true;
+      allow read: if isAdmin();
       allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly(['topic', 'card', 'createdBy', 'createdAt', 'title', 'hidden'])
         && (!('hidden' in request.resource.data) || request.resource.data.hidden is bool)
@@ -648,10 +704,11 @@ service cloud.firestore {
         && data.topic is string && data.topic.size() <= 40
         && data.title is string && data.title.size() <= 120
         && data.note is string && data.note.size() <= 300
-        && data.proposed.keys().hasOnly(['question', 'choices', 'correct'])
+        && data.proposed.keys().hasOnly(['question', 'choices', 'correct', 'seen'])
         && data.proposed.question is string && data.proposed.question.size() <= 5000
         && data.proposed.choices is list && data.proposed.choices.size() <= 5 && data.proposed.choices.join('').size() <= 2500
-        && data.proposed.correct is int && data.proposed.correct >= 0 && data.proposed.correct <= 4;
+        && (!('seen' in data.proposed) || (data.proposed.seen is list && data.proposed.seen.size() <= 5 && data.proposed.seen.join('').size() <= 2500))
+        && data.proposed.correct is int && data.proposed.correct >= -1 && data.proposed.correct <= 4;
     }
     match /practiceProposals/{proposalId} {
       allow get: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
@@ -663,7 +720,8 @@ service cloud.firestore {
     }
 
     // Thi đấu Phòng tập (0.6.52, src/modules/battle-rules.js): phòng ai có mã cũng đọc được (người chơi quét QR, không cần đăng nhập);
-    // chỉ tài khoản đang hoạt động mở phòng, chỉ chủ phòng điều khiển. Phòng không chứa sẵn đáp án: answer chỉ ghi lúc hiện đáp án (0.7.4). Người chơi khai tên lúc phòng đang chờ,
+    // chỉ tài khoản đang hoạt động mở phòng, chỉ chủ phòng điều khiển. Phòng không chứa sẵn đáp án: answer chỉ ghi lúc hiện đáp án (0.7.4).
+    // Chủ phòng lấy đáp án qua Cloud Function battleAnswers; battleLocks (khoá câu đang thi) chỉ máy chủ đọc/ghi (luật cuối file chặn hết). Người chơi khai tên lúc phòng đang chờ,
     // mỗi câu chỉ thêm đúng một lựa chọn cho câu đang hỏi, giờ bấm do máy chủ ghi, trễ quá 12 giây thì không nhận.
     match /battles/{code} {
       function validRoom(data) {

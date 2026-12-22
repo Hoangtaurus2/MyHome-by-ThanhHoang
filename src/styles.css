@@ -2253,6 +2253,9 @@ body.practice-zoomed .app-header { display: none; }
 
 /* Cài đặt Phòng tập: nút Đóng gói lại câu hỏi (0.6.51) */
 .practice-admin-repack { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.practice-admin-big { margin-top: 10px; color: var(--terracotta); }
+.practice-admin-big p { margin: 0; }
+.practice-admin-big ul { margin: 4px 0 0; padding-left: 18px; }
 
 /* Phòng tập: nhãn nhỏ trên các hàng Chế độ / Tác giả / Bộ thẻ (0.6.52) */
 .practice-pick-label { margin: 4px 0 -4px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }

@@ -85,9 +85,17 @@ try {
   await assertFails(getDoc(doc(auth('user-suspended'), 'shared/libraryPrivate')));
 
   // Đăng kí bằng Google: tự tạo hồ sơ User đang hoạt động; không tự cho mình làm Member.
-  const signUp = (uid, role, status) => ({ uid, email: `${uid}@example.com`, displayName: uid, photoURL: '', role, status, accountType: 'personal', titleCode: 'student', title: 'Sinh viên', createdAt: stamp, updatedAt: stamp, approvedAt: null, approvedBy: null, lastLoginAt: null, lastActiveAt: null, schemaVersion: 2 });
-  await assertSucceeds(setDoc(doc(auth('new-google'), 'users/new-google'), signUp('new-google', 'user', 'active')));
-  await assertFails(setDoc(doc(auth('new-member'), 'users/new-member'), signUp('new-member', 'member', 'active')));
+  const signUp = (uid, role, status, email = `${uid}@gmail.com`) => ({ uid, email, displayName: uid, photoURL: '', role, status, accountType: 'personal', titleCode: 'student', title: 'Sinh viên', createdAt: stamp, updatedAt: stamp, approvedAt: null, approvedBy: null, lastLoginAt: null, lastActiveAt: null, schemaVersion: 2 });
+  await assertSucceeds(setDoc(doc(auth('new-google', 'new-google@gmail.com'), 'users/new-google'), signUp('new-google', 'user', 'active')));
+  await assertFails(setDoc(doc(auth('new-member', 'new-member@gmail.com'), 'users/new-member'), signUp('new-member', 'member', 'active')));
+  // Chỉ nhận Gmail (0.7.4): email khác, email chưa xác minh, đăng nhập không qua Google đều bị chặn; hoa thường không sao.
+  await assertFails(setDoc(doc(auth('school-1', 'school-1@hiu.vn'), 'users/school-1'), signUp('school-1', 'user', 'active', 'school-1@hiu.vn')));
+  await assertFails(setDoc(doc(auth('fake-1', 'fake-1@gmail.com.vn'), 'users/fake-1'), signUp('fake-1', 'user', 'active', 'fake-1@gmail.com.vn')));
+  await assertSucceeds(setDoc(doc(auth('caps-1', 'Caps-1@GMAIL.com'), 'users/caps-1'), signUp('caps-1', 'user', 'active', 'Caps-1@GMAIL.com')));
+  const unverified = env.authenticatedContext('unv-1', { email: 'unv-1@gmail.com', email_verified: false, firebase: { sign_in_provider: 'google.com' } }).firestore();
+  await assertFails(setDoc(doc(unverified, 'users/unv-1'), signUp('unv-1', 'user', 'active')));
+  const password = env.authenticatedContext('pw-1', { email: 'pw-1@gmail.com', email_verified: true, firebase: { sign_in_provider: 'password' } }).firestore();
+  await assertFails(setDoc(doc(password, 'users/pw-1'), signUp('pw-1', 'user', 'active')));
   await seed('users/member-1', profile('member-1', 'member'));
   // Audio/Docs/Anki (shared/libraryMember): tài khoản active đọc (User giới hạn số link mở thử ở web); Guest, tài khoản bị khóa bị chặn.
   await seed('shared/libraryMember', { driveLinks: { 'course:x:lecturer:y:resource:audio': 'hidden' } });
@@ -256,8 +264,25 @@ try {
   await assertFails(setDoc(doc(auth('member-1'), 'practicePacks/netter1'), { version: 2, questions: {} }));
   await assertFails(setDoc(doc(auth('member-1'), 'shared/practiceIndex'), { packs: {} }));
   await assertFails(setDoc(doc(auth('member-1'), 'practiceQuestions/pq_member'), practice));
-  await assertSucceeds(getDoc(doc(guest(), 'practiceQuestions/pq_1')));
-  await assertSucceeds(getDocs(query(collection(auth('user-active'), 'practiceQuestions'), where('topic', 'in', ['anatomy', 'bone']))));
+  // 0.7.4: bản gốc có đáp án và gói đủ đáp án chỉ Admin đọc; gói công khai ai cũng đọc.
+  await assertFails(getDoc(doc(guest(), 'practiceQuestions/pq_1')));
+  await assertFails(getDoc(doc(auth('member-1'), 'practiceQuestions/pq_1')));
+  await assertFails(getDocs(query(collection(auth('user-active'), 'practiceQuestions'), where('topic', 'in', ['anatomy', 'bone']))));
+  await assertSucceeds(getDoc(doc(adminDb, 'practiceQuestions/pq_1')));
+  await assertSucceeds(getDoc(doc(guest(), 'practicePacks/netter1')));
+  await assertSucceeds(setDoc(doc(adminDb, 'practiceAdminPacks/netter1'), { version: 1, questions: {} }));
+  await assertFails(setDoc(doc(auth('mod-1'), 'practiceAdminPacks/netter1'), { version: 1, questions: {} }));
+  await assertFails(getDoc(doc(guest(), 'practiceAdminPacks/netter1')));
+  await assertFails(getDoc(doc(auth('member-1'), 'practiceAdminPacks/netter1')));
+  await assertSucceeds(getDoc(doc(adminDb, 'practiceAdminPacks/netter1')));
+  // Khoá câu đang thi chỉ máy chủ đọc/ghi.
+  await seed('battleLocks/ABC234', { ids: ['pq_1'], hostUid: 'user-active', until: stamp });
+  await assertFails(getDoc(doc(auth('user-active'), 'battleLocks/ABC234')));
+  await assertFails(deleteDoc(doc(adminDb, 'battleLocks/ABC234')));
+  // Đề xuất kiểu mới: giữ đáp án (correct −1) kèm seen.
+  await assertSucceeds(setDoc(editDoc(auth('user-active'), 'user-active'), edit('user-active', { proposed: { question: 'Q', choices: ['a', 'b', 'c', 'd', ''], correct: -1, seen: ['a', 'b', 'c', 'd', ''] } })));
+  await assertFails(setDoc(editDoc(auth('user-active'), 'user-active'), edit('user-active', { proposed: { question: 'Q', choices: ['a'], correct: -2 } })));
+  await assertFails(setDoc(editDoc(auth('user-active'), 'user-active'), edit('user-active', { proposed: { question: 'Q', choices: ['a'], correct: 0, seen: 'abc' } })));
   await assertFails(deleteDoc(doc(auth('member-1'), 'practiceQuestions/pq_1')));
   await assertFails(deleteDoc(doc(auth('mod-1'), 'practiceQuestions/pq_titled')));
   await assertSucceeds(deleteDoc(doc(adminDb, 'practiceQuestions/pq_1')));
@@ -417,6 +442,58 @@ try {
   await assertSucceeds(getDoc(strikes(auth('user-active'))));
   await assertSucceeds(deleteDoc(strikes(auth('admin-1'))));
   await assertSucceeds(setDoc(doc(auth('user-active'), 'users/user-active/ankiActivity/2026'), { days: { '2026-12-10': { cards: 2 } } }, { merge: true }));
+  // Số liệu học cho Bảng xếp hạng (studyProof, 0.7.4): chỉ hôm nay/hôm qua theo giờ VN, tăng không quá thời gian thật, không xoá.
+  {
+    const vnDay = ms => new Date(ms + 7 * 3_600_000).toISOString().slice(0, 10);
+    const today = vnDay(Date.now()), yesterday = vnDay(Date.now() - 86_400_000), old = vnDay(Date.now() - 2 * 86_400_000), tomorrow = vnDay(Date.now() + 86_400_000);
+    const proof = (db, day, uid = 'user-active') => doc(db, `users/${uid}/studyProof/${day}`);
+    const value = (studySec, practiceSec = 0, cards = 0) => ({ cards, studySec, practiceSec, at: serverTimestamp() });
+    const me = auth('user-active');
+    await assertFails(setDoc(proof(me, old), value(10)));
+    await assertFails(setDoc(proof(me, tomorrow), value(10)));
+    await assertFails(setDoc(proof(me, today), value(1300)));
+    await assertFails(setDoc(proof(me, today), { ...value(100), at: Timestamp.fromMillis(Date.now()) }));
+    await assertFails(setDoc(proof(me, today), value(100, 0, 101)));
+    await assertFails(setDoc(proof(me, today), { ...value(100), extra: 1 }));
+    await assertFails(setDoc(proof(auth('member-1'), today, 'user-active'), value(10)));
+    await assertFails(setDoc(proof(guest(), today), value(10)));
+    // Lần đầu: tối đa 20 phút.
+    await assertSucceeds(setDoc(proof(me, today), value(1200, 0, 50)));
+    // Ngay sau đó: không tăng thêm được (chỉ vài giây dung sai), kể cả ghi sang hôm qua cùng lúc.
+    await assertFails(setDoc(proof(me, today), value(1260, 0, 50)));
+    await assertFails(setDoc(proof(me, yesterday), value(600)));
+    const pair = writeBatch(me);
+    pair.set(proof(me, today), value(1201, 0, 50));
+    pair.set(proof(me, yesterday), value(0, 600));
+    await assertFails(pair.commit());
+    // Thêm thẻ (không thêm giây) thì được; không giảm số; không xoá.
+    await assertSucceeds(setDoc(proof(me, today), value(1200, 0, 60)));
+    await assertFails(setDoc(proof(me, today), value(1200, 0, 59)));
+    await assertFails(setDoc(proof(me, today), value(1100, 100, 60)));
+    await assertFails(deleteDoc(proof(me, today)));
+    await assertSucceeds(getDoc(proof(me, today)));
+    // Lần ghi trước cách đây 10 phút: tăng được tối đa ~10 phút, chia cho cả 2 ngày.
+    await seed(`users/user-active/studyProof/${today}`, { cards: 60, studySec: 1200, practiceSec: 0, at: Timestamp.fromMillis(Date.now() - 600_000) });
+    const ok = writeBatch(me);
+    ok.set(proof(me, today), value(1500, 0, 60));
+    ok.set(proof(me, yesterday), value(0, 290));
+    await assertSucceeds(ok.commit());
+    await seed(`users/user-active/studyProof/${today}`, { cards: 60, studySec: 1500, practiceSec: 0, at: Timestamp.fromMillis(Date.now() - 600_000) });
+    await seed(`users/user-active/studyProof/${yesterday}`, { cards: 0, studySec: 0, practiceSec: 290, at: Timestamp.fromMillis(Date.now() - 600_000) });
+    await assertFails(setDoc(proof(me, today), value(1500, 700, 60)));
+    await assertSucceeds(setDoc(proof(me, today), value(1500, 595, 60)));
+    // Mỗi ngày tối đa 16 giờ.
+    await seed(`users/user-active/studyProof/${today}`, { cards: 0, studySec: 57000, practiceSec: 0, at: Timestamp.fromMillis(Date.now() - 3_600_000) });
+    await seed(`users/user-active/studyProof/${yesterday}`, { cards: 0, studySec: 0, practiceSec: 290, at: Timestamp.fromMillis(Date.now() - 3_600_000) });
+    await assertFails(setDoc(proof(me, today), value(57700)));
+    await assertSucceeds(setDoc(proof(me, today), value(57600)));
+    // Đang bị khoá 24 giờ thì không ghi được.
+    await seed('users/user-active/guard/strikes', { week: '2026-12-07', count: 4, lockedUntil: Timestamp.fromMillis(Date.now() + 86_400_000), penaltyDay: null });
+    await seed(`users/user-active/studyProof/${today}`, { cards: 0, studySec: 0, practiceSec: 0, at: Timestamp.fromMillis(Date.now() - 3_600_000) });
+    await assertFails(setDoc(proof(me, today), value(60)));
+    await env.withSecurityRulesDisabled(context => deleteDoc(doc(context.firestore(), 'users/user-active/guard/strikes')));
+    await assertSucceeds(setDoc(proof(me, today), value(60)));
+  }
   // Tag bộ thẻ (shared/deckFlags.tags, 0.6.76): Admin, Mod ghi; Mod chỉ đổi trường tags; Admin lưu cờ không xoá tags.
   const deckFlags = db => doc(db, 'shared/deckFlags');
   await assertSucceeds(setDoc(deckFlags(auth('mod-lib')), { tags: { d1: 'cung-co' }, updatedAt: serverTimestamp(), updatedBy: 'mod-lib' }, { merge: true }));

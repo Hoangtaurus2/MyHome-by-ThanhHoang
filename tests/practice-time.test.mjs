@@ -28,10 +28,20 @@ assert.equal(guest.left(), 0);
 assert.equal(guest.start(() => {}), false);
 const member = createPracticeClock({ uid: 'u1', role: 'member', storage });
 assert.equal(member.limited, false);
+// Lưu định kỳ (flush) không ép gửi studyProof; dừng/rời Phòng tập (stop) thì ép gửi ngay (final = true).
+{
+  const calls = [];
+  const clock = createPracticeClock({ uid: 'u1', role: 'member', storage, save: (dev, days, final) => { calls.push(final); } });
+  clock.flush();
+  clock.start(() => {});
+  storage.setItem('myhome-practice-time-u1', JSON.stringify({ dev: 'pA', days: { [today]: 400 }, saved: {} }));
+  clock.stop();
+  assert.deepEqual(calls, [false, true]);
+}
 
 // Gắn vào Phòng tập: Tính nhẩm và câu hỏi chủ đề đếm giờ; Thi đấu không tính.
 const room = readFileSync(new URL('../src/modules/practice-room.js', import.meta.url), 'utf8');
-assert.match(room, /createPracticeClock\(\{ uid, role, save:/);
+assert.match(room, /createPracticeClock\(\{ uid, role, save: uid \? \(dev, days, final\) => savePracticeTime\(uid, dev, days, final\)/);
 assert.match(room, /if \(!clock\.start\(onLimit\)\) \{ showLimit\(clock\.message\(\)\); return; \}/);
 const quiz = readFileSync(new URL('../src/modules/practice-quiz.js', import.meta.url), 'utf8');
 assert.match(quiz, /if \(clock && !clock\.start\(limitHit\)\)/);
