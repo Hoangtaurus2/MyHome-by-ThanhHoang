@@ -23,7 +23,7 @@ assert.equal(cleanName('x'.repeat(50)).length, 30);
 // Mỗi trận 20 câu; lựa chọn xáo sẵn, đáp án đúng theo thứ tự mới.
 const card = n => ({ type: 'mcq', question: `Câu ${n}?`, choices: ['A', 'B', 'C', 'D'], correct: 2, image: `img_${n}xxxx` });
 const items = Array.from({ length: 30 }, (_, n) => ({ id: `pq_n${n}`, card: card(n), title: `T${n}` }));
-// Gói không có đáp án (0.7.4): đáp án cả ván do chủ phòng hỏi battleAnswers, ghép theo chữ.
+// Gói không có đáp án (0.7.4): đáp án cả ván do chủ phòng hỏi practiceAnswers({ battle }), ghép theo chữ.
 const draft = battleQuestions(items);
 assert.ok(draft.every(item => !('correct' in item) && item.id.startsWith('pq_n')));
 const questions = withAnswers(draft, Object.fromEntries(items.map(item => [item.id, 'C'])));

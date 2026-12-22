@@ -1,7 +1,7 @@
 // Đáp án Phòng tập qua máy chủ (0.7.4, anh chốt 2026-12-22): gói câu hỏi công khai không còn đáp án, web hỏi đáp án vài câu một lần.
 //   practiceAnswers({ ids }): tối đa 5 câu, ai cũng gọi được (kể cả Khách), trả { answers: { mã câu: chữ đáp án đúng }, blocked: [mã câu] }.
 //     Câu đang có trong một ván thi đấu chưa xong (battleLocks) thì từ chối (blocked) để người chơi không tra được bằng cửa sổ khác.
-//   battleAnswers({ code }): chỉ chủ phòng đang có thật; trả đáp án cả ván và khoá các câu đó 15 phút (gọi lại lúc Bắt đầu thì gia hạn).
+//   practiceAnswers({ battle: mã phòng }) (cùng một hàm để dùng chung bộ đếm): chỉ chủ phòng đang có thật; trả đáp án cả ván và khoá các câu đó 15 phút (gọi lại lúc Bắt đầu thì gia hạn).
 //   battleLocks/{mã phòng} = { ids, hostUid, until, createdAt } — chỉ máy chủ đọc/ghi. Phòng xong hoặc bị xoá thì lần kiểm sau tự bỏ khoá.
 // Giới hạn tốc độ và tổng mỗi ngày nằm trong bộ nhớ (hàm chạy 1 máy): theo uid, Khách theo mã băm IP. Admin không giới hạn.
 //   Tổng mỗi ngày (anh chốt 2026-12-22): 1500 câu mỗi tài khoản, tính chung câu lấy qua phòng thi đấu; 2000 câu mỗi địa chỉ mạng của Khách
@@ -18,7 +18,7 @@ export const LOCK_CACHE_MS = 5_000;
 export const ANSWER_LIMITS = {
   user: { minute: 150, day: 1500 },
   ip: { minute: 1500, day: 2000 },
-  battle: { minute: 20, day: 200 } // lượt gọi battleAnswers của một chủ phòng
+  battle: { minute: 20, day: 200 } // lượt chủ phòng hỏi đáp án cả ván
 };
 
 export const validQuestionId = id => typeof id === 'string' && /^pq_[A-Za-z0-9_-]{1,60}$/.test(id);

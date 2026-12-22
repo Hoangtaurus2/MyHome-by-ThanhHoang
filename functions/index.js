@@ -1,4 +1,4 @@
-// Cloud Functions: tài khoản con (tạo, chuyển, khoá), đáp án Phòng tập (practiceAnswers, battleAnswers) và việc chạy mỗi đêm
+// Cloud Functions: tài khoản con (tạo, chuyển, khoá), đáp án Phòng tập (practiceAnswers, cả phần đáp án phòng thi đấu) và việc chạy mỗi đêm
 // (bảng xếp hạng, mốc lửa, dọn phòng thi đấu, bỏ đáp án khỏi gói câu hỏi cũ).
 import { createHash } from 'node:crypto';
 import { initializeApp } from 'firebase-admin/app';
@@ -236,7 +236,10 @@ const battleCounted = new Set(); // phòng đã trừ hạn mức (uid:mã phòn
 // Hết hạn mức: details.reason = 'day' (hết câu hôm nay, web báo mai học tiếp) hoặc 'minute' (hỏi dồn, thử lại sau).
 const limitError = reason => new HttpsError('resource-exhausted', reason === 'day' ? 'Hôm nay đã luyện quá nhiều câu.' : 'Đang hỏi đáp án quá nhanh. Thử lại sau ít phút.', { reason });
 
+// Một hàm cho cả hai việc để bộ đếm hạn mức (trong bộ nhớ, 1 máy) dùng chung:
+//   { ids }: đáp án tối đa 5 câu (ai cũng gọi, kể cả Khách) · { battle: mã phòng }: chủ phòng lấy đáp án cả ván và khoá các câu đó.
 export const practiceAnswers = onCall(answerOptions, async request => {
+  if (request.data?.battle !== undefined) return battleAnswers(request);
   const ids = request.data?.ids;
   if (!validIds(ids)) throw new HttpsError('invalid-argument', 'Danh sách câu không hợp lệ.');
   const uid = request.auth?.uid;
@@ -244,9 +247,9 @@ export const practiceAnswers = onCall(answerOptions, async request => {
   return answers.practiceAnswers(ids);
 });
 
-export const battleAnswers = onCall(answerOptions, async request => {
+async function battleAnswers(request) {
   const uid = requireAuth(request);
-  const code = request.data?.code;
+  const code = request.data?.battle;
   if (!validBattleCode(code)) throw new HttpsError('invalid-argument', 'Mã phòng không hợp lệ.');
   const admin = await isAdminUid(uid);
   if (!admin && !limiter.take(`b:${uid}`, 'battle')) throw limitError(limiter.reason);
@@ -262,7 +265,7 @@ export const battleAnswers = onCall(answerOptions, async request => {
   if (result.error === 'resource-exhausted') throw limitError(limiter.reason || 'day');
   if (result.error) throw new HttpsError(result.error, 'Chỉ chủ phòng đang mở mới lấy được đáp án.');
   return result;
-});
+}
 
 // Bảng xếp hạng (Phòng khách → Sự kiện): mỗi ngày 0:05 giờ Việt Nam tính cho ngày hôm qua, ghi vào shared/leaderboard.
 // Từ 0.7.4 số thẻ / số phút lấy từ users/{uid}/studyProof (giới hạn theo giờ máy chủ); lần chạy đầu tiên ghi ngày bắt đầu áp dụng.

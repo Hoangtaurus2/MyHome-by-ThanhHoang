@@ -54,7 +54,7 @@ Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. C
 | Phòng tập: đọc bản đủ đáp án (`practiceQuestions`, `practiceAdminPacks`) | ✓ | ✗ | ✗ | ✗ | ✗ |
 | Phòng tập: gói câu hỏi công khai `practicePacks` (không có đáp án, từ 0.7.4) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Phòng tập: hỏi đáp án qua Cloud Function `practiceAnswers` (≤ 5 câu/lần; câu đang trong ván thi đấu bị từ chối) | không giới hạn | 1500 câu/ngày | 1500 câu/ngày | 1500 câu/ngày | 2000 câu/ngày mỗi địa chỉ mạng |
-| Thi đấu: lấy đáp án cả ván `battleAnswers` (Mod/Member/User: số câu trừ chung vào 1500 câu/ngày) | chủ phòng | chủ phòng | chủ phòng | chủ phòng | ✗ |
+| Thi đấu: lấy đáp án cả ván `practiceAnswers({ battle })` (Mod/Member/User: số câu trừ chung vào 1500 câu/ngày) | chủ phòng | chủ phòng | chủ phòng | chủ phòng | ✗ |
 | Lịch học cá nhân (TKB HIU) ở Phòng khách | lịch Admin | ✓ | ✓ | ✗ | ✗ |
 | Đặt tên bài, tag buổi học | ✓ | đề xuất tag | ✗ | ✗ | ✗ |
 | Gửi tài nguyên (Đóng góp) | ✓ | ✓ | ✓ | chỉ khi được cấp quyền riêng | ✗ |
@@ -84,7 +84,7 @@ Hạn mức của User và Guest tính theo ngày (sang ngày mới tính lại)
 | Chống gian lận học thẻ | `src/modules/study-guard.js` (`MIN_ANSWER_MS`, `FAST_STREAK`), gắn ở `checkSpeed` trong `study-room.js` | `match /guard/{docId}`, `studyLocked()` |
 | Số lửa gốc | `src/modules/study-fire.js` (chỉ tính để hiện), `functions/src/fire-rules.js` + `leaderboard-job.js` (máy chủ ghi) | `match /ankiStats/{docId}` (chặn `fire`) |
 | Câu hỏi Phòng tập, đề xuất sửa câu | `src/modules/practice-admin.js` (Admin), `PROPOSER_ROLES` trong `src/modules/practice-proposals.js` | `match /practiceQuestions`, `match /practiceAdminPacks`, `match /practicePacks`, `match /shared/practiceIndex`, `match /practiceProposals`; ảnh: `storage.rules` |
-| Thi đấu | `src/modules/practice-battle.js`, `battle-rules.js` | `match /battles/{code}` (mở phòng cần `isActive()`); khoá đáp án `battleLocks` chỉ máy chủ ghi; `practiceAnswers`, `battleAnswers` trong `functions/index.js` + `functions/src/practice-answers.js` |
+| Thi đấu | `src/modules/practice-battle.js`, `battle-rules.js` | `match /battles/{code}` (mở phòng cần `isActive()`); khoá đáp án `battleLocks` chỉ máy chủ ghi; `practiceAnswers` (cả phần thi đấu) trong `functions/index.js` + `functions/src/practice-answers.js` |
 | Bảng xếp hạng | `src/modules/leaderboard.js` (giao diện), `functions/src/leaderboard-job.js` + `nightlyLeaderboard` trong `functions/index.js` | `match /shared/leaderboard`, `match /studyProof/{day}` (trong `users/{uid}`) |
 | User chỉ mở Slide | `canOpenLibraryLink`, `USER_RESOURCES` trong `src/modules/library-resource-access.js` | không có |
 | Đếm thẻ User, báo khi bắt đầu, nút AI | `src/modules/study-room.js` (`startSession`, `startNotice`, `useTrial(…'ai'…)`, `GUEST_*_MESSAGE`) | không có |

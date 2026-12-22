@@ -15,7 +15,7 @@ import { BATTLE_REVEAL_MS, BATTLE_SECONDS, allAnswered, battleBoard, battleCode,
 // Đáp án cả ván (0.7.4): chỉ chủ phòng gọi được; máy chủ khoá các câu này 15 phút để người chơi không tra bằng cửa sổ khác.
 async function roomAnswers(code) {
   const { httpsCallable } = await import('firebase/functions');
-  return (await httpsCallable(functions, 'battleAnswers')({ code })).data?.answers || {};
+  return (await httpsCallable(functions, 'practiceAnswers')({ battle: code })).data?.answers || {};
 }
 
 const PRODUCTION_URL = 'https://thanhhoang.web.app/';
@@ -95,7 +95,7 @@ export async function hostBattle(box, { topic, label, items, clockBox = null, sc
     </div>
     <button type="button" class="practice-ready" data-battle-go${players.length ? '' : ' disabled'}>Bắt đầu</button>
     <button type="button" class="outline-btn practice-repick" data-battle-cancel>Huỷ phòng</button>`;
-    // Bắt đầu: gọi lại battleAnswers để gia hạn khoá câu thêm 15 phút tính từ lúc này (phòng chờ có thể lâu).
+    // Bắt đầu: gọi lại practiceAnswers({ battle }) để gia hạn khoá câu thêm 15 phút tính từ lúc này (phòng chờ có thể lâu).
     box.querySelector('[data-battle-go]').addEventListener('click', () => { roomAnswers(code).catch(() => {}); ask(0); });
     box.querySelector('[data-battle-cancel]').addEventListener('click', async () => { stop(); await updateDoc(roomRef, { status: 'done' }).catch(() => {}); onExit(); });
   }

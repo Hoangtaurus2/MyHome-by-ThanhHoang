@@ -530,8 +530,8 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 ### Cloud Functions
 
-**functions/index.js**: Cloud Functions: tài khoản con (tạo, chuyển, khoá), đáp án Phòng tập (practiceAnswers, battleAnswers) và việc chạy mỗi đêm (bảng xếp hạng, mốc lửa, dọn phòng thi đấu,…
-- Export: createManagedAccount, issueManagedAccountToken, disableManagedAccount, practiceAnswers, battleAnswers, nightlyLeaderboard
+**functions/index.js**: Cloud Functions: tài khoản con (tạo, chuyển, khoá), đáp án Phòng tập (practiceAnswers, cả phần đáp án phòng thi đấu) và việc chạy mỗi đêm (bảng xếp hạng, mốc lửa, dọn…
+- Export: createManagedAccount, issueManagedAccountToken, disableManagedAccount, practiceAnswers, nightlyLeaderboard
 - Test: admin-users-dashboard, leaderboard, local-emulator, managed-accounts, practice-answers
 
 **functions/src/battle-cleanup.js**: Dọn phòng thi đấu cũ (0.7.4): xoá phòng mở quá 1 ngày cùng danh sách người chơi bên trong. Chạy kèm lịch đêm nightlyLeaderboard.

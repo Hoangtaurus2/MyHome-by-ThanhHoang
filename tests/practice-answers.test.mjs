@@ -217,10 +217,13 @@ const fnIndex = readFileSync(new URL('../functions/index.js', import.meta.url), 
 assert.match(fnIndex, /if \(!\(uid && await isAdminUid\(uid\)\) && !limiter\.take/);
 assert.match(fnIndex, /limiter\.take\(`u:\$\{uid\}`, 'user', count\)/);
 assert.match(quiz, /if \(result\.blocked\) \{ dropCurrent\(\); return; \}/);
-// Hàm máy chủ: bắt buộc App Check, battleAnswers cần đăng nhập, lịch đêm có bước bỏ đáp án.
+// Hàm máy chủ: bắt buộc App Check, phần thi đấu cần đăng nhập, lịch đêm có bước bỏ đáp án.
 const functions = readFileSync(new URL('../functions/index.js', import.meta.url), 'utf8');
 assert.match(functions, /const answerOptions = \{ \.\.\.callableOptions,/);
 assert.match(functions, /export const practiceAnswers = onCall\(answerOptions/);
-assert.match(functions, /export const battleAnswers = onCall\(answerOptions, async request => \{\s*const uid = requireAuth\(request\);/);
+assert.match(functions, /if \(request\.data\?\.battle !== undefined\) return battleAnswers\(request\);/);
+assert.match(functions, /async function battleAnswers\(request\) \{\s*const uid = requireAuth\(request\);/);
+assert.doesNotMatch(functions, /export const battleAnswers/); // một hàm duy nhất: bộ đếm hạn mức dùng chung
+assert.match(readFileSync(new URL('../src/modules/practice-battle.js', import.meta.url), 'utf8'), /httpsCallable\(functions, 'practiceAnswers'\)\(\{ battle: code \}\)/);
 assert.match(functions, /await stripOldPracticePacks\(db\)/);
 console.log('PASS practice answers');
