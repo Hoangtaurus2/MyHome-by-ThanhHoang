@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.4',
     date: '2026-12-22',
     title: 'Đề xuất sửa câu hỏi Phòng tập, chống gian lận bảng xếp hạng, gói câu hỏi không kèm đáp án, chỉ nhận Gmail',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Admin thấy cảnh báo trong Cài đặt Phòng tập khi gói câu hỏi của một chương lớn hơn 800 KB (tối đa 1.024 KB).',
