@@ -485,7 +485,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: study-guard
 
 **src/modules/study-proof.js**: Số liệu học gửi cho Bảng xếp hạng và lửa (0.7.4, anh chốt 2026-12-22): users/{uid}/studyProof/{ngày giờ VN} = { cards, studySec, practiceSec, at }.
-- Export: PROOF_SYNC_MS, PROOF_FORCE_MS, vnDayOf, proofTarget, planProof, syncStudyProof
+- Export: PROOF_SYNC_MS, PROOF_FORCE_MS, vnDayOf, proofTarget, planProof, syncStudyProof, proofToday
 - Dùng ở: main.js, practice-time.js, study-room.js
 - Test: study-proof
 

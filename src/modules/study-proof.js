@@ -4,7 +4,7 @@
 // phần vượt thì để lần sau gửi tiếp. Thẻ không quá số giây ngồi học. Luật ở firestore.rules (match /studyProof), số chung ở functions/src/fire-rules.js.
 // Gọi ngay sau các chỗ đang lưu lịch học (giờ học 10 phút/lần, thẻ, giờ luyện tập, rời trang), tự giãn ra 10 phút một lần.
 // Phần tính toán (planProof) không phụ thuộc Firebase để kiểm thử được.
-import { PROOF_DAY_SECONDS, PROOF_STEP_SECONDS, entryCards, practiceSeconds, previousDay, roomSeconds } from '../../functions/src/fire-rules.js';
+import { PROOF_DAY_SECONDS, PROOF_STEP_SECONDS, entryCards, nextDay, practiceSeconds, previousDay, roomSeconds } from '../../functions/src/fire-rules.js';
 
 export const PROOF_SYNC_MS = 10 * 60_000;
 export const PROOF_FORCE_MS = 15_000; // rời trang: gửi ngay, nhưng không dày hơn 15 giây một lần
@@ -60,17 +60,21 @@ export function syncStudyProof(uid, { force = false, touch = false } = {}) {
   return job;
 }
 
+// Ngày "hôm nay" để ghi: theo giờ máy chủ ước lượng (luật kiểm theo giờ máy chủ), máy để sai giờ vẫn ghi được; chưa có thì theo giờ máy.
+export const proofToday = (deviceNow, serverNow) => vnDayOf(serverNow > 0 ? serverNow : deviceNow);
+
 async function writeProof(uid, touch) {
   const [{ doc, runTransaction, serverTimestamp, setDoc }, { db }] = await Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
-  const today = vnDayOf(Date.now());
-  const days = [previousDay(today), today];
-  const years = [...new Set(days.map(day => day.slice(0, 4)))];
-  if (touch) await setDoc(doc(db, 'users', uid, 'ankiActivity', today.slice(0, 4)), { updatedAt: serverTimestamp() }, { merge: true });
+  const deviceToday = vnDayOf(Date.now());
+  const years = [...new Set([previousDay(deviceToday), deviceToday, nextDay(deviceToday)].map(day => day.slice(0, 4)))];
+  if (touch) await setDoc(doc(db, 'users', uid, 'ankiActivity', deviceToday.slice(0, 4)), { updatedAt: serverTimestamp() }, { merge: true });
   await runTransaction(db, async transaction => {
-    const proofs = await Promise.all(days.map(day => transaction.get(doc(db, 'users', uid, 'studyProof', day))));
     const activity = await Promise.all(years.map(year => transaction.get(doc(db, 'users', uid, 'ankiActivity', year))));
     const all = Object.assign({}, ...activity.map(item => item.data()?.days || {}));
     const serverNow = Math.max(0, ...activity.map(item => millis(item.data()?.updatedAt)));
+    const today = proofToday(Date.now(), serverNow);
+    const days = [previousDay(today), today];
+    const proofs = await Promise.all(days.map(day => transaction.get(doc(db, 'users', uid, 'studyProof', day))));
     const saved = Object.fromEntries(proofs.map((item, index) => [days[index], item.exists() ? item.data() : null]).filter(([, value]) => value));
     const targets = Object.fromEntries(days.filter(day => all[day]).map(day => [day, proofTarget(all[day])]));
     const plan = planProof({ today, targets, saved, serverNow });

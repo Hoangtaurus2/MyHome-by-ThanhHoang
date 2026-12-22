@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PROOF_DAY_SECONDS, PROOF_STEP_SECONDS, PROOF_TOLERANCE_SECONDS, dayKept, mergeProofDays, proofEntry } from '../functions/src/fire-rules.js';
 import { buildLeaderboard, ensureStudyProofStart } from '../functions/src/leaderboard-job.js';
-import { planProof, proofTarget, vnDayOf } from '../src/modules/study-proof.js';
+import { planProof, proofTarget, proofToday, vnDayOf } from '../src/modules/study-proof.js';
 
 const MIN = 60_000;
 const at = text => Date.parse(`${text}+07:00`); // giờ Việt Nam
@@ -156,6 +156,14 @@ assert.deepEqual(mergeProofDays({ a: 1 }, {}, ''), { a: 1 });
   // Chưa tới ngày áp dụng thì vẫn như cũ.
   const before = await buildLeaderboard(db, new Date('2026-12-24T17:05:00Z'), { since: '2026-12-26' });
   assert.deepEqual(before.focus, [{ name: 'Văn An', value: 9999 }]);
+}
+
+// Ngày ghi theo giờ máy chủ: máy để nhanh 2 giờ lúc 23:00 (giờ VN) vẫn ghi vào hôm nay của máy chủ.
+{
+  const server = Date.parse('2026-12-24T16:00:00Z'); // 23:00 ngày 24/12 giờ VN
+  assert.equal(proofToday(server + 2 * 3_600_000, server), '2026-12-24');
+  assert.equal(vnDayOf(server + 2 * 3_600_000), '2026-12-25');
+  assert.equal(proofToday(server, 0), '2026-12-24');
 }
 
 // Các chỗ gửi: sau khi lưu giờ học / thẻ / giờ luyện tập, lúc mở app; luật có match riêng.

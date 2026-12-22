@@ -199,7 +199,7 @@ export function renderLogin() {
       <section class="login-panel"><div class="login-card">
         <div class="login-actions"><button class="primary-btn login-submit" type="button" data-google-login>Tiếp tục với Google</button><button class="outline-btn login-submit" type="button" data-guest-visit>Ghé thăm chút thôi</button></div>
         <p id="login-message" class="login-message" role="status" aria-live="polite">${escapeHtml(loginNotice)}</p>
-        <p class="preview-note">Đăng kí bằng Google là dùng được ngay với tài khoản User.</p>
+        <p class="preview-note">Đăng kí bằng tài khoản Gmail (@gmail.com) là dùng được ngay với tài khoản User.</p>
       </div></section>
     </main>`;
 }
