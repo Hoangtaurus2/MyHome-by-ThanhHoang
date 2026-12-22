@@ -7,7 +7,8 @@ assert.deepEqual(topicKeys('anatomy'), ['anatomy', 'bone', 'joint', 'muscle', 'n
 assert.deepEqual(topicKeys('bone'), ['bone']);
 assert.deepEqual(topicKeys('all'), []);
 assert.equal(topicFullLabel('bone'), 'Giải phẫu – Xương');
-assert.equal(topicFullLabel('physiology'), 'Sinh lý');
+assert.equal(topicFullLabel('anatomy'), 'Giải phẫu');
+assert.equal(topicFullLabel('physiology'), ''); // bỏ khỏi Phòng tập 0.7.8
 
 // File thả vào: JPG/PNG/GIF/SVG trình duyệt đọc; HEIC/RAW/PDF nhờ máy Mac đổi; file khác thì không nhận.
 assert.equal(fileKind('a.JPG'), 'browser');
@@ -22,7 +23,7 @@ assert.equal(fileKind('a.docx'), '');
 const imagePrompt = practicePrompt({ topic: 'bone', question: '', answer: 'Xương đòn', hasImage: true });
 assert.ok(imagePrompt.includes('Chỉ tạo câu trắc nghiệm') && !imagePrompt.includes('"flip"'));
 assert.ok(imagePrompt.includes('ảnh đính kèm') && imagePrompt.includes('"image": true') && imagePrompt.includes('Xương đòn') && imagePrompt.includes('Giải phẫu – Xương'));
-const textPrompt = practicePrompt({ topic: 'phys-blood', question: 'Hồng cầu sống bao lâu?', answer: '120 ngày', hasImage: false });
+const textPrompt = practicePrompt({ topic: 'nerve', question: 'Hồng cầu sống bao lâu?', answer: '120 ngày', hasImage: false });
 assert.ok(textPrompt.includes('<cau-hoi>\nHồng cầu sống bao lâu?\n</cau-hoi>') && !textPrompt.includes('ảnh đính kèm'));
 
 // Đọc kết quả: chỉ giữ trắc nghiệm hợp lệ (bỏ thẻ lật, bỏ câu thiếu lựa chọn), bỏ chữ đậm.
@@ -64,8 +65,8 @@ import { quizItems } from '../src/modules/practice-questions.js';
 const mcqImg = { card: { type: 'mcq', image: 'img_abcdef1' } }, mcqText = { card: { type: 'mcq', image: '' } }, flip = { card: { type: 'flip', frontImage: 'img_abcdef1' } };
 assert.deepEqual(quizItems([mcqImg, mcqText, flip], 'bone'), [mcqImg]);
 assert.deepEqual(quizItems([mcqImg, mcqText, flip], 'anatomy'), [mcqImg]);
-assert.deepEqual(quizItems([mcqImg, mcqText, flip], 'phys-blood'), [mcqImg, mcqText]);
-assert.deepEqual(quizItems([{ ...mcqImg, hidden: true }, mcqText], 'phys-blood'), [mcqText]); // bộ đã ẩn không ra khi làm bài
+assert.deepEqual(quizItems([mcqImg, mcqText, flip], 'khac'), [mcqImg, mcqText]);
+assert.deepEqual(quizItems([{ ...mcqImg, hidden: true }, mcqText], 'khac'), [mcqText]); // bộ đã ẩn không ra khi làm bài
 console.log('PASS practice quiz filter');
 
 // Ảnh Phòng tập nét hơn (0.6.46): cạnh dài 2000px, nhưng chuỗi ảnh vẫn dưới giới hạn 1.000.000 ký tự của luật ankiImages.

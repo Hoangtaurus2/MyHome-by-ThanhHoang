@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.8',
+    date: '2026-12-23',
+    title: 'Phòng tập chỉ còn Tính nhẩm và Giải phẫu; Cài đặt Phòng tập trong menu Admin',
+    status: 'local',
+    changes: {
+      added: [
+        'Menu Admin có mục "Cài đặt Phòng tập": mở thẳng danh sách câu đã lưu để sửa hoặc xoá câu.',
+      ],
+      removed: [
+        'Phòng tập bỏ 4 khối Chức năng, Vận động, Hình ảnh, Sinh lý; các môn này học ở Phòng học như bài thường.',
+      ],
+    },
+  },
+  {
     version: '0.7.7',
     date: '2026-12-22',
     title: 'Phòng tập: thêm khối Vận động và Hình ảnh, Giải phẫu chức năng gọn thành Chức năng',

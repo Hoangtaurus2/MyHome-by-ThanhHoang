@@ -119,7 +119,7 @@ function loadThumbs(list) {
 const topicOptions = current => Object.entries(PRACTICE_TOPICS).map(([key, label]) => `<option value="${key}"${key === current ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('');
 const kindLabel = card => (card.type === 'mcq' ? 'Trắc nghiệm' : 'Thẻ lật');
 
-export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
+export function openPracticeAdmin({ topic, uid = '', onSaved = () => {}, openSaved = false }) {
   document.querySelector('[data-practice-admin-dialog]')?.remove();
   const inApp = isTauriApp();
   // editing: câu đã lưu đang sửa { id, topic, card, imageId, newImage (ảnh mới chưa tải lên) }.
@@ -151,7 +151,7 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
           ${inApp ? '' : '<p class="admin-dialog-note">Tạo câu hỏi chỉ chạy trên app Mac (app gọi Claude ngay trên máy).</p>'}
           <p class="admin-dialog-error" data-practice-admin-error role="status"></p>
           <div data-practice-admin-items></div>
-          <details class="practice-admin-saved" data-practice-admin-saved><summary>Câu đã lưu</summary><div data-practice-admin-saved-list></div></details>
+          <details class="practice-admin-saved" data-practice-admin-saved${openSaved ? ' open' : ''}><summary>Câu đã lưu</summary><div data-practice-admin-saved-list></div></details>
           <!-- Gói câu hỏi theo chương + ảnh ở Storage (0.6.51): chạy một lần khi chuyển sang cách mới, hoặc khi số câu lúc học bị lệch. -->
           <p class="practice-admin-muted practice-admin-repack"><button type="button" class="outline-btn" data-practice-admin-repack>Đóng gói lại câu hỏi</button><span data-practice-admin-repack-status>Gom câu theo chương và chuyển ảnh sang Storage để học tốn ít lượt đọc.</span></p>
           <!-- Gói gần chạm giới hạn 1 MB của một tài liệu Firestore (0.7.4): nhắc Admin, chưa tự tách. -->

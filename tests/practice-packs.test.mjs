@@ -8,7 +8,7 @@ const mcq = (image = 'img_axxxx', extra = {}) => ({ type: 'mcq', question: 'Số
 // Gói theo bộ + chương; câu không thuộc bộ nào gom theo mục.
 assert.equal(packIdOf('pq_grays8x309n2', 'anatomy'), 'grays8');
 assert.equal(packIdOf('pq_netter1x5n1', 'anatomy'), 'netter1');
-assert.equal(packIdOf('pq_Ab3dEfGh12', 'physiology'), 't-physiology');
+assert.equal(packIdOf('pq_Ab3dEfGh12', 'nerve'), 't-nerve');
 assert.deepEqual(packSource('grays11'), { deck: 'grays', chapter: 11 });
 assert.deepEqual(packSource('t-anatomy'), { deck: 'other', chapter: 0 });
 
@@ -30,9 +30,9 @@ const packs = buildPacks([
   { id: 'pq_grays1x2n1', topic: 'anatomy', card: mcq('img_bxxxx'), hidden: true },
   { id: 'pq_grays2x1n1', topic: 'anatomy', card: mcq('img_cxxxx') },
   { id: 'pq_netter3x1n1', topic: 'anatomy', card: mcq('img_dxxxx') },
-  { id: 'pq_Xy12345678ab', topic: 'physiology', card: mcq('') }
+  { id: 'pq_Xy12345678ab', topic: 'nerve', card: mcq('img_nxxxx') }
 ]);
-assert.deepEqual(Object.keys(packs).sort(), ['grays1', 'grays2', 'netter3', 't-physiology']);
+assert.deepEqual(Object.keys(packs).sort(), ['grays1', 'grays2', 'netter3', 't-nerve']);
 const { kb, ...summary } = packSummary(packs.grays1.questions, 7);
 assert.deepEqual(summary, { version: 7, topics: { anatomy: 1 }, total: { anatomy: 3 }, images: { anatomy: 1 } });
 assert.equal(kb, 1);
@@ -40,17 +40,18 @@ assert.equal(kb, 1);
 const shared = buildPacks([1, 2, 3].map(n => ({ id: `pq_netter5x1n${n}`, topic: 'anatomy', card: mcq('img_sxxxx') })).concat([{ id: 'pq_netter5x2n1', topic: 'anatomy', card: mcq('img_txxxx') }]));
 assert.deepEqual(packSummary(shared.netter5.questions).images, { anatomy: 2 });
 const index = { packs: Object.fromEntries(Object.entries(packs).map(([id, pack]) => [id, packSummary(pack.questions, 1)])) };
-assert.deepEqual(topicChapters(index, 'anatomy'), { netter: { 3: 1 }, grays: { 1: 1, 2: 1 } });
-assert.deepEqual(Object.keys(topicChapters(index, 'anatomy')), ['netter', 'grays']);
-assert.deepEqual(topicChapters(index, 'physiology'), { other: { 0: 1 } });
+// Mục cha gồm cả câu ngoài bộ của mục con (Thần kinh, gói t-nerve).
+assert.deepEqual(topicChapters(index, 'anatomy'), { netter: { 3: 1 }, grays: { 1: 1, 2: 1 }, other: { 0: 1 } });
+assert.deepEqual(Object.keys(topicChapters(index, 'anatomy')), ['netter', 'grays', 'other']);
+assert.deepEqual(topicChapters(index, 'nerve'), { other: { 0: 1 } });
 assert.deepEqual(topicChapters(index, 'bone'), {});
-assert.deepEqual(topicImages(index, 'anatomy'), { netter: { 3: 1 }, grays: { 1: 1, 2: 1 } });
+assert.deepEqual(topicImages(index, 'anatomy'), { netter: { 3: 1 }, grays: { 1: 1, 2: 1 }, other: { 0: 1 } });
 assert.deepEqual(topicImages({ packs: { grays1: { version: 1, topics: { anatomy: 3 } } } }, 'anatomy'), {});
 // Gói cần tải: chỉ chương đã tick; Admin lấy mọi gói có câu của mục.
 assert.deepEqual(topicPacks(index, 'anatomy', 'grays', [2]), ['grays2']);
 assert.deepEqual(topicPacks(index, 'anatomy', 'grays', [1, 2]).sort(), ['grays1', 'grays2']);
-assert.deepEqual(topicPacks(index, 'physiology', 'other', []), ['t-physiology']);
-assert.deepEqual(topicPacks(index, 'anatomy', '', [], { all: true }).sort(), ['grays1', 'grays2', 'netter3']);
+assert.deepEqual(topicPacks(index, 'nerve', 'other', []), ['t-nerve']);
+assert.deepEqual(topicPacks(index, 'anatomy', '', [], { all: true }).sort(), ['grays1', 'grays2', 'netter3', 't-nerve']);
 
 // Ảnh tải trước: câu đang học + 2 câu kế tiếp, bỏ trùng.
 const list = ['img_1xxxx', 'img_1xxxx', 'img_2xxxx', 'img_3xxxx', 'img_4xxxx'].map(image => ({ card: mcq(image) }));
@@ -91,8 +92,8 @@ if (existsSync(real)) {
   const [old] = packItems({ version: 1, questions: { pq_grays1x1n1: full.pq_grays1x1n1 } });
   assert.equal(old.answer, 'A (a)');
   // Gói lớn: Admin thấy tên chương, số KB, mức tối đa 1.024 KB.
-  const notes = bigPackNotes({ packs: { grays8: { kb: 850 }, netter1: { kb: 300 }, 't-physiology': { kb: 900 } } });
-  assert.deepEqual(notes, ['Mục Sinh lý: khoảng 900 KB / tối đa 1.024 KB', "Gray's · chương 8. Đầu và cổ: khoảng 850 KB / tối đa 1.024 KB"]);
+  const notes = bigPackNotes({ packs: { grays8: { kb: 850 }, netter1: { kb: 300 }, 't-nerve': { kb: 900 } } });
+  assert.deepEqual(notes, ['Mục Thần kinh: khoảng 900 KB / tối đa 1.024 KB', "Gray's · chương 8. Đầu và cổ: khoảng 850 KB / tối đa 1.024 KB"]);
   assert.deepEqual(bigPackNotes({ packs: { grays8: { kb: 800 } } }), []);
   assert.equal(packLabel('netter1'), 'Netter · chương 1. Đầu và cổ');
   // Ước lượng kích thước theo cách Firestore tính: chữ UTF-8 + 1 byte, số 8 byte, tên trường cũng tính.

@@ -178,6 +178,8 @@ function renderApp() {
   const submissionAction = guestSession ? '' : '<button type="button" class="admin-entry" data-submission-area>Đóng góp tài liệu</button>';
   const adminAction = role === 'admin' ? '<button type="button" class="admin-entry" data-admin-area>Quản lý người dùng</button>' : '';
   const backupAction = role === 'admin' && canSwitchTypes ? '<button type="button" class="admin-entry" data-backup-area>Sao lưu dữ liệu</button>' : '';
+  // Cài đặt Phòng tập ngay trong menu Admin (anh dặn 2026-12-23): mở thẳng danh sách câu đã lưu để sửa / xoá.
+  const practiceAction = role === 'admin' ? '<button type="button" class="admin-entry" data-practice-settings-area>Cài đặt Phòng tập</button>' : '';
   // Theo tài khoản Admin gốc, không theo loại tài khoản đang xem (đang ở Member vẫn thấy).
   const obsidianAction = canSwitchTypes && isTauriApp() ? '<button type="button" class="admin-entry" data-obsidian-area>Kho Obsidian</button>' : '';
   // Thanh đầu trang chỉ còn 4 tab, luôn nằm trên cùng (cả máy tính lẫn điện thoại); tab Tài khoản mở cài đặt tài khoản.
@@ -187,7 +189,7 @@ function renderApp() {
   // Mở menu chỉ thấy tên + loại tài khoản; bấm vào đó mới hiện 3 mục Tài khoản · Lịch sử · Thông tin.
   const hasHistory = Boolean(account && !guestSession && account.uid);
   historyUid = hasHistory ? account.uid : '';
-  const accountBody = `${canSwitchTypes ? '' : accountInfoMarkup(viewingAccount)}${managedAccounts}${parentAction}${adminAction}${backupAction}${obsidianAction}${submissionAction}`;
+  const accountBody = `${canSwitchTypes ? '' : accountInfoMarkup(viewingAccount)}${managedAccounts}${parentAction}${adminAction}${practiceAction}${backupAction}${obsidianAction}${submissionAction}`;
   const sections = [
     hasHistory ? accountSection('history', 'Lịch sử', 'Đang tải…', '<p class="account-muted">Đang tải…</p>', openAccountSections.has('history')) : '',
     accountSection('info', 'Thông tin', `My Home <span data-build-label>${escapeHtml(buildLabel(changelog || []))}</span><br><span class="presence-lines" data-presence-line>${presenceLine(null)}</span>`, `<div data-latest-info>${changelog ? renderLatestInfo(changelog) : ''}</div>`, openAccountSections.has('info'))
@@ -314,6 +316,7 @@ function renderApp() {
   document.querySelector('[data-admin-area]')?.addEventListener('click', () => { setAccountMenu(false); navigate('admin'); });
   document.querySelector('[data-vault-search]')?.addEventListener('click', toggleSearch);
   document.querySelector('[data-obsidian-area]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/obsidian-dialog.js').then(({ openObsidianDialog }) => openObsidianDialog()); });
+  document.querySelector('[data-practice-settings-area]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/practice-admin.js').then(({ openPracticeAdmin }) => openPracticeAdmin({ topic: 'anatomy', uid: account?.uid || '', openSaved: true })); });
   document.querySelector('[data-backup-area]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/backup-dialog.js').then(({ openBackupDialog }) => openBackupDialog(getRootAccount())); });
   document.querySelector('[data-submission-area]')?.addEventListener('click', () => { setAccountMenu(false); navigate('submissions'); });
   document.querySelector('[data-guest-login]')?.addEventListener('click', () => { sessionStorage.removeItem(GUEST_VISIT_STORAGE_KEY); history.replaceState(null, '', location.pathname); renderApp(); });

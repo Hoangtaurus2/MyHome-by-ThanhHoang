@@ -376,7 +376,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/practice-admin.js**: Cài đặt Phòng tập (Admin): thả ảnh / dán chữ vào "Câu hỏi", dán "Đáp án", bấm Tạo câu hỏi → Claude soạn câu trắc nghiệm, anh Bỏ hoặc Lưu từng câu.
 - Export: openPracticeAdmin
-- Dùng ở: practice-room.js
+- Dùng ở: main.js, practice-room.js
 
 **src/modules/practice-answers.js**: Đáp án Phòng tập phía web (0.7.4): gói câu hỏi công khai không có đáp án, web hỏi Cloud Function practiceAnswers mỗi lần tối đa 5 câu, hỏi trước vài câu kế tiếp (lúc…
 - Export: ANSWER_BATCH, AHEAD, answerIndex, rememberAnswers, knownAnswer, isBlocked, setAnswerCaller, LIMIT_MESSAGE, isDayLimit, prefetchAnswers, prefetchAhead, resolveAnswer, resetAnswers
