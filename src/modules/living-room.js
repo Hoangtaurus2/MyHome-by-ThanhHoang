@@ -254,6 +254,8 @@ function drlItemHtml(item, { canMark = false, admin = false, leaving = null } = 
   return `<div class="${classes}"${leaveStyle}>${tile}<div class="drl-body"><h4>${name}</h4>${status}<div class="drl-chips">${chips}</div>${checks}</div></div>`;
 }
 // leaving: khoá → { start, fields: Map(ô → lúc tick) } — thẻ vừa tick ô làm ẩn, còn đang chạy hiệu ứng 4 giây.
+// Trạng thái đóng/mở 3 nhóm Sắp diễn ra / Đang diễn ra / Đã kết thúc trong phiên (tải lại trang về mặc định).
+const drlGroupOpen = new Map();
 function drlListHtml(drl, todayIso, { iso = todayIso, hasDayEvents = false, marks = null, canMark = false, showHidden = false, admin = false, leaving = new Map() } = {}) {
   if (!drl.fetchedAt) return `<p class="agenda-empty">${drl.error ? 'Chưa tải được sự kiện.' : 'Đang tải sự kiện…'}</p>`;
   const shown = list => (showHidden ? list : list.filter(item => !item.muted || leaving.has(item.key)));
@@ -271,10 +273,12 @@ function drlListHtml(drl, todayIso, { iso = todayIso, hasDayEvents = false, mark
   const toggle = hiddenCount ? `<button type="button" class="text-btn drl-show-hidden" data-drl-show-hidden>${showHidden ? 'Ẩn lại' : `Hiện ${hiddenCount} sự kiện đã ẩn`}</button>` : '';
   const review = admin ? drlNeedsFilling(drl.items) : [];
   const reviewHtml = review.length ? `<details class="drl-review" open><summary>Cần điền <small>${review.length}</small></summary><ul>${review.map(item => `<li><button type="button" class="drl-review-item" data-drl-fill="${escapeHtml(item.key)}"><b>${escapeHtml(item.title || 'Bài chưa có tên')}</b><span>${escapeHtml([item.club, item.postedAt ? dayMonth(item.postedAt) : '', item.note || 'thiếu thông tin'].filter(Boolean).join(', '))}</span></button></li>`).join('')}</ul></details>` : '';
-  const group = (title, list, open = true) => {
+  // Nhóm đã thu gọn/mở ra giữ nguyên khi danh sách vẽ lại (vd sau khi tick ô).
+  const group = (title, list, defaultOpen = true) => {
     const items = shown(list);
     const body = items.length ? items.map(card).join('') : '<p class="agenda-empty">Không có sự kiện.</p>';
-    return `<details class="drl-group"${open ? ' open' : ''}><summary>${title} <small>${items.length}</small></summary><div class="drl-list">${body}</div></details>`;
+    const open = drlGroupOpen.get(title) ?? defaultOpen;
+    return `<details class="drl-group" data-drl-group="${title}"${open ? ' open' : ''}><summary>${title} <small>${items.length}</small></summary><div class="drl-list">${body}</div></details>`;
   };
   return reviewHtml + group('Sắp diễn ra', sections.upcoming) + group('Đang diễn ra', sections.ongoing) + group('Đã kết thúc', sections.ended, false) + toggle;
 }
@@ -673,6 +677,7 @@ export function mountLivingRoom(root, account = null) {
       saveDrlPart(input.dataset.drlSemester, input.dataset.drlPart, value);
     }));
     root.querySelectorAll('[data-drl-clear]').forEach(button => button.addEventListener('click', () => saveDrlPart(button.dataset.drlSemester, button.dataset.drlClear, null)));
+    root.querySelectorAll('details[data-drl-group]').forEach(details => details.addEventListener('toggle', () => drlGroupOpen.set(details.dataset.drlGroup, details.open)));
     root.querySelectorAll('details[data-drl-open]').forEach(details => details.addEventListener('toggle', () => rememberDrlOpen(details.dataset.drlOpen, details.open)));
     root.querySelectorAll('[data-drl-edit]').forEach(button => button.addEventListener('click', () => {
       const group = drlGroups.get(button.dataset.drlEdit);
