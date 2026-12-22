@@ -27,7 +27,8 @@ console.log('PASS pages other than the living room load on demand');
 
 // Font Google không chặn vẽ trang; kết nối sẵn tới Firestore và App Check.
 const page = read('index.html');
-assert.match(page, /media="print" onload="this\.media='all'"/);
+assert.match(page, /media="print" data-web-font/);
+assert.match(read('src/main.js'), /webFont\.media = 'all'/);
 for (const host of ['firestore.googleapis.com', 'content-firebaseappcheck.googleapis.com', 'www.google.com']) assert.ok(page.includes(`rel="preconnect" href="https://${host}"`), host);
 console.log('PASS fonts do not block first paint; Firebase hosts preconnected');
 

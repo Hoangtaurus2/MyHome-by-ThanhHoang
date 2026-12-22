@@ -1,3 +1,4 @@
+// Luật Đóng góp tài nguyên: ai được gửi, dữ liệu gửi lên và kết quả duyệt.
 import { canContributeResources } from './access-policy.js';
 
 const DRIVE_URL = /^https:\/\/drive\.google\.com\//;

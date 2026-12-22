@@ -11,9 +11,9 @@ assert.equal(renameStageLinks('- **[[K/Bài/2. Chuẩn hoá md#I. A|A]]** và [[
 assert.equal(renameStageLinks('[[Ghi chú 2. Chuẩn hoá md khác]]'), '[[Ghi chú 2. Chuẩn hoá md khác]]');
 
 // Model mặc định: Chuẩn hoá Opus, còn lại Sonnet; anh chọn khác thì theo anh.
-assert.deepEqual(STAGE_MODELS, { normalize: 'claude-opus-5-5', cards: 'claude-sonnet-5-5' });
-assert.equal(stageModel('normalize'), 'claude-opus-5-5');
-assert.equal(stageModel('cards'), 'claude-sonnet-5-5');
+assert.deepEqual(STAGE_MODELS, { normalize: 'claude-opus-5-6', cards: 'claude-sonnet-5-6' });
+assert.equal(stageModel('normalize'), 'claude-opus-5-6');
+assert.equal(stageModel('cards'), 'claude-sonnet-5-6');
 assert.equal(stageModel('cards', 'claude-haiku-5-5'), 'claude-haiku-5-5');
 
 // Mỗi bước một Docs riêng; Chuẩn hoá giữ mã cũ để cập nhật đúng Docs đã có.

@@ -1,3 +1,4 @@
+// Luật tài khoản con: vai nào tạo được vai nào, kiểm tra tên và mã yêu cầu.
 export const MANAGED_ROLE_CHILDREN = Object.freeze({
   admin: Object.freeze(['mod', 'member', 'user']),
   // Chỉ Admin tạo tài khoản con (và chỉ Admin nâng vai User → Member → Mod).

@@ -9,7 +9,7 @@ import { collection, doc, getDoc, onSnapshot, serverTimestamp, setDoc, updateDoc
 import { shuffled, splitBilingual } from './practice-questions.js';
 import { practiceImageSrc, prefetchPracticeImages } from './practice-store.js';
 import { isTauriApp } from './tauri-app.js';
-import { BATTLE_REVEAL_MS, BATTLE_SECONDS, allAnswered, battleBoard, battleCode, battleQuestions, cleanName, playerId } from './battle-rules.js';
+import { BATTLE_REVEAL_MS, BATTLE_SECONDS, allAnswered, battleBoard, battleCode, battleQuestions, cleanName, playerId, publicQuestions } from './battle-rules.js';
 
 const PRODUCTION_URL = 'https://thanhhoang.web.app/';
 const joinUrl = code => `${isTauriApp() ? PRODUCTION_URL : `${location.origin}${location.pathname}`}#battle/${code}`;
@@ -46,7 +46,7 @@ export async function hostBattle(box, { topic, label, items, clockBox = null, sc
   const questions = battleQuestions(shuffled(items));
   const code = battleCode();
   const roomRef = doc(db, 'battles', code);
-  await setDoc(roomRef, { hostUid: uid, status: 'lobby', topic, label, questions, current: -1, startedAt: null, board: [], createdAt: serverTimestamp() });
+  await setDoc(roomRef, { hostUid: uid, status: 'lobby', topic, label, questions: publicQuestions(questions), current: -1, startedAt: null, answer: null, board: [], createdAt: serverTimestamp() });
 
   let players = [];
   let at = -1, phase = 'lobby', deadline = 0, timer = 0, revealTimer = 0, stopped = false;
@@ -102,7 +102,7 @@ export async function hostBattle(box, { topic, label, items, clockBox = null, sc
     fillImage(box, questions[at].image, () => phase === 'question' && !stopped);
     prefetchPracticeImages(questions.slice(at + 1, at + 3).map(item => item.image));
     // Không chờ máy chủ trả lời mới chạy đồng hồ: điểm tính theo giờ máy chủ, đồng hồ ở đây chỉ để nhìn.
-    updateDoc(roomRef, { status: 'question', current: at, startedAt: serverTimestamp() }).catch(() => {});
+    updateDoc(roomRef, { status: 'question', current: at, startedAt: serverTimestamp(), answer: null }).catch(() => {});
     deadline = Date.now() + BATTLE_SECONDS * 1000;
     clearInterval(timer);
     timer = setInterval(() => {
@@ -119,7 +119,7 @@ export async function hostBattle(box, { topic, label, items, clockBox = null, sc
     if (!startedAt[at]) startedAt[at] = (await getDoc(roomRef)).data()?.startedAt;
     const board = battleBoard(players, questions, startedAt, at);
     const last = at + 1 >= questions.length;
-    updateDoc(roomRef, { status: last ? 'done' : 'reveal', board }).catch(() => {});
+    updateDoc(roomRef, { status: last ? 'done' : 'reveal', answer: questions[at].correct, board }).catch(() => {});
     if (!alive()) return;
     if (last) { finish(board); return; }
     box.innerHTML = `${questionHtml(questions[at], { marks: { right: questions[at].correct } })}<p class="practice-pick-label">Bảng điểm</p>${boardHtml(board, { limit: 5 })}`;
@@ -196,9 +196,9 @@ export function mountBattleJoin(root, code) {
     if (!item) return;
     if (status === 'reveal') {
       setClock('');
-      const pick = picks[at];
-      body.innerHTML = `${questionHtml(item, { marks: { right: item.correct, wrong: pick !== undefined && pick !== item.correct ? pick : undefined } })}
-        <p class="practice-level-title">${pick === undefined ? 'Bạn chưa chọn câu này.' : pick === item.correct ? 'Đúng rồi!' : 'Chưa đúng.'}</p>${myLine}`;
+      const pick = picks[at]; const right = room.answer;
+      body.innerHTML = `${questionHtml(item, { marks: { right, wrong: pick !== undefined && pick !== right ? pick : undefined } })}
+        <p class="practice-level-title">${pick === undefined ? 'Bạn chưa chọn câu này.' : pick === right ? 'Đúng rồi!' : 'Chưa đúng.'}</p>${myLine}`;
       fillImage(body, item.image, () => room?.status === 'reveal' && room.current === at);
       return;
     }

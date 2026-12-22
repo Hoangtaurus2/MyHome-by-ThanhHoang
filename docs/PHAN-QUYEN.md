@@ -1,6 +1,6 @@
 # Phân quyền My Home
 
-Tài liệu này dùng để tra nhanh và sửa quyền của 5 vai. Tài liệu được cập nhật lần cuối ngày 2026-12-10, khi app ở bản 0.6.53.
+Tài liệu này dùng để tra nhanh và sửa quyền của 5 vai. Tài liệu được cập nhật lần cuối ngày 2026-12-22, khi app ở bản 0.7.4.
 
 Có 2 tầng chặn quyền. Khi sửa quyền, phải sửa **cả hai tầng**:
 - **Tầng cơ sở dữ liệu (`firestore.rules`):** đây mới là chỗ chặn thật. Người rành kỹ thuật cũng không vượt qua được.
@@ -46,7 +46,9 @@ Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. C
 | Lịch chung (Sự kiện) | xem, thêm, xoá | xem | xem | xem | xem |
 | Bảng xếp hạng (Phòng khách → Sự kiện) | xem | xem | xem, có tên trên bảng | xem, có tên trên bảng | xem (công khai) |
 | Phòng tập (Tính nhẩm, Giải phẫu…) | không giới hạn | không giới hạn | không giới hạn | 30 phút/ngày | 10 phút/ngày |
-| Phòng tập: soạn, sửa, ẩn câu hỏi | ✓ (xoá được) | ✓ (không xoá) | ✗ | ✗ | ✗ |
+| Phòng tập: soạn, sửa, ẩn, xoá câu hỏi | ✓ | ✗ (từ 0.7.4) | ✗ | ✗ | ✗ |
+| Phòng tập: đề xuất sửa câu hỏi (bút chì ở câu đang làm) | (sửa thẳng) | ✓ | ✓ | ✓ | ✗ |
+| Phòng tập: duyệt đề xuất sửa câu hỏi | ✓ | ✗ | ✗ | ✗ | ✗ |
 | Thi đấu: mở phòng (hiện QR) | ✓ | ✓ | ✓ | ✓ | ✗ (phải đăng nhập) |
 | Thi đấu: vào chơi bằng QR (chỉ khai tên) | ✓ | ✓ | ✓ | ✓ | ✓ (không tính giờ Phòng tập) |
 | Lịch học cá nhân (TKB HIU) ở Phòng khách | lịch Admin | ✓ | ✓ | ✗ | ✗ |
@@ -59,7 +61,7 @@ Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. C
 
 Hạn mức của User và Guest tính theo ngày (sang ngày mới tính lại) và chỉ chặn ở web.
 
-**Giữ lửa (User, Member)**, từ 10/12/2026: trong ngày đạt 1 trong 3 mục tiêu là giữ lửa: học/ôn 50 thẻ, hoặc 20 phút học ở Phòng học, hoặc 20 phút luyện tập ở Phòng tập. Giữ lửa thì +1, bỏ ngày thì −1. Quà Admin tặng thêm thẻ cho User: 🐝 +100, 🦉 +200, 📚 +300, 🎓 +400, 🥇 +500 thẻ/ngày.
+**Giữ lửa (User, Member)**, từ 10/12/2026: trong ngày đạt 1 trong 3 mục tiêu là giữ lửa: học/ôn 50 thẻ, hoặc 20 phút học ở Phòng học, hoặc 20 phút luyện tập ở Phòng tập. Giữ lửa thì +1, bỏ ngày thì −1. Từ 0.7.4 số lửa gốc do máy chủ ghi mỗi đêm, chủ tài khoản không tự ghi được. Quà Admin tặng thêm thẻ cho User: 🐝 +100, 🦉 +200, 📚 +300, 🎓 +400, 🥇 +500 thẻ/ngày.
 
 **Bảng xếp hạng**: Cloud Function `nightlyLeaderboard` tính lúc 0:05 mỗi đêm (giờ Việt Nam) cho ngày hôm trước, ghi `shared/leaderboard`. User và Member chung một bảng, mỗi hạng mục 10 người: Tập trung (số thẻ học), Kỉ luật (số phút luyện tập), Bền bỉ (số lửa). Tên hiện tên lót + tên.
 
@@ -74,6 +76,9 @@ Hạn mức của User và Guest tính theo ngày (sang ngày mới tính lại)
 | Hạn mức User (thẻ theo lửa, 50 tra cứu, 10 AI mỗi ngày) | `TRIAL_LIMITS` trong `src/modules/trial-usage.js`; luật lửa và số thẻ trong `functions/src/fire-rules.js` (dùng chung với bảng xếp hạng) | không có (chỉ chặn trên web) |
 | Giới hạn Phòng tập (Guest 10 phút, User 30 phút) | `PRACTICE_LIMITS` trong `src/modules/practice-time.js` | không có (chỉ chặn trên web) |
 | Chống gian lận học thẻ | `src/modules/study-guard.js` (`MIN_ANSWER_MS`, `FAST_STREAK`), gắn ở `checkSpeed` trong `study-room.js` | `match /guard/{docId}`, `studyLocked()` |
+| Số lửa gốc | `src/modules/study-fire.js` (chỉ tính để hiện), `functions/src/fire-rules.js` + `leaderboard-job.js` (máy chủ ghi) | `match /ankiStats/{docId}` (chặn `fire`) |
+| Câu hỏi Phòng tập, đề xuất sửa câu | `src/modules/practice-admin.js` (Admin), `PROPOSER_ROLES` trong `src/modules/practice-proposals.js` | `match /practiceQuestions`, `match /practicePacks`, `match /shared/practiceIndex`, `match /practiceProposals`; ảnh: `storage.rules` |
+| Thi đấu | `src/modules/practice-battle.js`, `battle-rules.js` | `match /battles/{code}` (mở phòng cần `isActive()`) |
 | Bảng xếp hạng | `src/modules/leaderboard.js` (giao diện), `functions/src/leaderboard-job.js` + `nightlyLeaderboard` trong `functions/index.js` | `match /shared/leaderboard` |
 | User chỉ mở Slide | `canOpenLibraryLink`, `USER_RESOURCES` trong `src/modules/library-resource-access.js` | không có |
 | Đếm thẻ User, báo khi bắt đầu, nút AI | `src/modules/study-room.js` (`startSession`, `startNotice`, `useTrial(…'ai'…)`, `GUEST_*_MESSAGE`) | không có |
@@ -89,7 +94,7 @@ Hạn mức của User và Guest tính theo ngày (sang ngày mới tính lại)
 | Vai đang xem (Guest hay thật) | `renderApp` trong `src/main.js` (`dataset.effectiveRole`) | không có |
 
 Lưu ý khi sửa:
-- Sửa Cloud Functions (tài khoản con, bảng xếp hạng) thì phải deploy thêm functions: `npm run deploy:production` KHÔNG deploy functions.
+- Sửa Cloud Functions (tài khoản con, bảng xếp hạng, lửa): lệnh phát hành `sao-luu/tools/phat-hanh.sh` tự deploy functions khi thư mục `functions/` có thay đổi (từ 0.7.4). Riêng `npm run deploy:production` vẫn KHÔNG deploy functions.
 - Sửa luật thì chạy `tests/firestore-rules.behavior.mjs` trên trình giả lập trước khi deploy.
 - Sửa số giới hạn thì sửa luôn câu thông báo và chú thích trong luật để hai tầng khớp nhau.
 - Thao tác mới nào của Mod trên dữ liệu chung cũng nên theo cách "ẩn thay vì xoá, có lưu lịch sử".

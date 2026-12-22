@@ -1,3 +1,4 @@
+// Khởi động app Mac: mở cửa sổ, đăng ký các lệnh Rust mà web gọi được.
 mod ai;
 mod drive;
 mod drl;
@@ -29,10 +30,6 @@ pub fn run() {
       drive::drive_save_doc,
       drive::drive_find_doc,
       drive::drive_trash_doc,
-      drl::drl_scan_page,
-      drl::drl_append_rows,
-      drl::drl_write_tab,
-      drl::drl_update_row,
       drl::drl_latest_export,
       drl::drl_open_scanner,
       lesson::lesson_claude,

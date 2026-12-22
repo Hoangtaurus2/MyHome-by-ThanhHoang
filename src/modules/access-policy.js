@@ -1,3 +1,4 @@
+// Luật vai trò và quyền dùng chung (Admin, Mod, Member, User): ai làm được gì, hồ sơ mới khi đăng kí Google, escapeHtml.
 export const ROLES = ['admin', 'mod', 'member', 'user'];
 export const STATUSES = ['pending', 'active', 'suspended', 'disabled'];
 export const ACCOUNT_TYPES = ['personal', 'contributor', 'staff'];

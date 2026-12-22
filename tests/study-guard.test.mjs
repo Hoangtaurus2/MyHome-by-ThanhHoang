@@ -35,7 +35,8 @@ assert.deepEqual([1, 2, 3, 4].map(count => strikeMessage(count).title), ['Nhắc
 // Phòng học: đo lúc lật/chọn; thẻ nhanh không cộng vào số thẻ; lần 3 về 0 lửa; lần 4 tải lại để hiện trang khoá.
 const study = readFileSync(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
 assert.match(study, /if \(!current\.fast\) anki\.pendingActivity\[today\]/);
-assert.match(study, /if \(count === 3\) await resetFire\(uid\)/);
+assert.match(study, /if \(count === 3\) resetFire\(uid\)/);
+assert.match(study, /flush\(\)\.then\(\(\) => recordStrike\(uid\)\)/, 'lưu tiến độ trước khi ghi vi phạm (lần 4 khoá ngay)');
 assert.match(study, /checkSpeed\(current\);\n    current\.chosen = choice;/);
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 assert.match(main, /guardLocked\(account\.uid\)\) \{ pageRoot\.innerHTML = lockedPageHtml/);

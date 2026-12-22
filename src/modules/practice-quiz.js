@@ -9,6 +9,7 @@ import { BATTLE_SIZE } from './battle-rules.js';
 import { loadPracticeIndex, loadPracticePacks, practiceImageSrc, prefetchPracticeImages } from './practice-store.js';
 import { auth } from '../firebase.js';
 import { minutesText } from './practice-time.js';
+import { openPracticeProposal } from './practice-proposals.js';
 
 // Chế độ (anh dặn 2026-12-10): Bắt đầu = không đếm giờ, chọn sai thì bấm lại đến khi đúng; Luyện tập = 15 giây mỗi câu
 // (trước là 10); Thi đấu = nhiều người chung một bộ đề qua mã QR.
@@ -20,8 +21,9 @@ export const WRONG_PAUSE = 2000;
 const lines = value => escapeHtml(value).replace(/\n/g, '<br>');
 
 // scoreBox: chỗ bộ đếm câu trên hàng tiêu đề (giữa tên mục và bánh răng), giống hàng Lv của Tính nhẩm; clockBox: đồng hồ đếm ngược bên phải.
+// proposeButton: nút bút chì "Đề xuất sửa câu này" (User, Member, Mod), chỉ hiện khi đang có câu trên màn hình.
 // clock: đồng hồ luyện tập (practice-time.js) — đếm giờ khi đang làm bài, hết giờ trong ngày thì dừng. Thi đấu không tính.
-export function mountTopicQuiz(box, scoreBox = null, clockBox = null, { clock = null } = {}) {
+export function mountTopicQuiz(box, scoreBox = null, clockBox = null, { clock = null, proposeButton = null } = {}) {
   let topic = '';
   let ticket = 0;
   let index = null; // mục lục gói câu hỏi (0.6.51): biết bộ, chương, số câu mà chưa phải tải câu
@@ -40,15 +42,28 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null, { clock = 
   const stopClock = () => { clearInterval(clockTimer); clearTimeout(timeout); };
   // Hiện kết quả một lúc rồi tự qua câu sau.
   const nextAfter = ok => { clearTimeout(moveOn); moveOn = setTimeout(advance, ok ? RIGHT_PAUSE : WRONG_PAUSE); };
-  const clearClock = () => { clock?.stop(); stopBattle?.(); stopBattle = null; stopClock(); clearTimeout(moveOn); clearInterval(countdown); if (clockBox) clockBox.textContent = ''; };
-  const startClock = () => {
+  const setPropose = on => { if (proposeButton) proposeButton.hidden = !on; };
+  const clearClock = () => { setPropose(false); clock?.stop(); stopBattle?.(); stopBattle = null; stopClock(); clearTimeout(moveOn); clearInterval(countdown); if (clockBox) clockBox.textContent = ''; };
+  const startClock = (ms = QUIZ_SECONDS * 1000) => {
     stopClock();
     if (run?.mode === 'learn') { if (clockBox) clockBox.textContent = ''; return; }
-    deadline = Date.now() + QUIZ_SECONDS * 1000;
+    deadline = Date.now() + ms;
     paintClock();
     clockTimer = setInterval(paintClock, 200);
-    timeout = setTimeout(timeUp, QUIZ_SECONDS * 1000);
+    timeout = setTimeout(timeUp, ms);
   };
+  // Đề xuất sửa câu đang hiện: dừng đồng hồ và chưa qua câu mới cho đến khi đóng hộp.
+  proposeButton?.addEventListener('click', async () => {
+    const mine = run;
+    if (!mine) return;
+    const left = Math.max(1000, deadline - Date.now());
+    const { answered } = mine;
+    stopClock(); clearTimeout(moveOn); clock?.stop();
+    await openPracticeProposal(mine.list[mine.at], mine.order);
+    if (run !== mine || !box.isConnected) return;
+    if (clock && !clock.start(limitHit)) { limitHit(clock.message()); return; }
+    if (answered !== null) advance(); else startClock(left);
+  });
   // Chọn Bộ thẻ → tick chương (anh dặn 2026-12-09): nhớ lựa chọn trên máy này; lần đầu chọn tất cả.
   const PICK_KEY = 'myhome.practicePick';
   const readPick = () => { try { return JSON.parse(localStorage.getItem(PICK_KEY)) || {}; } catch { return {}; } };
@@ -139,6 +154,7 @@ export function mountTopicQuiz(box, scoreBox = null, clockBox = null, { clock = 
       body = `<p class="practice-quiz-question">${lines(card.front)}</p>${after}`;
     }
     setScore(score());
+    setPropose(card.type === 'mcq');
     // Có ảnh: máy tính ảnh bên trái, câu hỏi bên phải; điện thoại ảnh trên, câu hỏi dưới (CSS theo bề rộng màn hình).
     box.innerHTML = image
       ? `<div class="practice-quiz-layout"><div class="practice-quiz-image" data-quiz-image></div><div class="practice-quiz-main">${body}</div></div>`

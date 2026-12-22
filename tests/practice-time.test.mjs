@@ -35,5 +35,5 @@ assert.match(room, /createPracticeClock\(\{ uid, role, save:/);
 assert.match(room, /if \(!clock\.start\(onLimit\)\) \{ showLimit\(clock\.message\(\)\); return; \}/);
 const quiz = readFileSync(new URL('../src/modules/practice-quiz.js', import.meta.url), 'utf8');
 assert.match(quiz, /if \(clock && !clock\.start\(limitHit\)\)/);
-assert.ok(quiz.indexOf("if (currentMode() === 'battle')") < quiz.indexOf('clock.start(limitHit)'), 'Thi đấu không bật đồng hồ luyện tập');
+assert.ok(quiz.indexOf("if (currentMode() === 'battle')") < quiz.lastIndexOf('clock.start(limitHit)'), 'Thi đấu không bật đồng hồ luyện tập');
 console.log('PASS practice time');

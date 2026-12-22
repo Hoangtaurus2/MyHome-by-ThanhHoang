@@ -231,18 +231,35 @@ try {
   await assertFails(setDoc(doc(adminDb, 'practiceQuestions/pq_long_title'), { ...practice, title: 'x'.repeat(121) }));
   await assertSucceeds(updateDoc(doc(adminDb, 'practiceQuestions/pq_titled'), { hidden: true }));
   await assertFails(updateDoc(doc(adminDb, 'practiceQuestions/pq_titled'), { hidden: 'yes' }));
-  // Mod soạn câu Phòng tập được từ 0.6.52 (anh dặn 2026-12-10).
-  await assertSucceeds(updateDoc(doc(auth('mod-1'), 'practiceQuestions/pq_titled'), { hidden: false }));
-  await assertSucceeds(setDoc(doc(auth('mod-1'), 'practiceQuestions/pq_mod'), practice));
-  await assertSucceeds(setDoc(doc(auth('mod-1'), 'practicePacks/netter1'), { version: 1, questions: {} }));
-  await assertSucceeds(setDoc(doc(auth('mod-1'), 'shared/practiceIndex'), { packs: {} }));
+  // 0.7.4 (anh chốt 2026-12-22): chỉ Admin ghi câu, gói, mục lục; mọi tài khoản đang hoạt động gửi đề xuất, Admin duyệt.
+  await assertFails(updateDoc(doc(auth('mod-1'), 'practiceQuestions/pq_titled'), { hidden: false }));
+  await assertFails(setDoc(doc(auth('mod-1'), 'practiceQuestions/pq_mod'), practice));
+  await assertFails(setDoc(doc(auth('mod-1'), 'practicePacks/netter1'), { version: 1, questions: {} }));
+  await assertFails(setDoc(doc(auth('mod-1'), 'shared/practiceIndex'), { packs: {} }));
+  await assertSucceeds(setDoc(doc(adminDb, 'practicePacks/netter1'), { version: 1, questions: {} }));
+  await assertSucceeds(setDoc(doc(adminDb, 'shared/practiceIndex'), { packs: {} }));
+  const edit = (uid, extra = {}) => ({ uid, name: uid, questionId: 'pq_titled', topic: 'bone', title: '', proposed: { question: 'Q', choices: ['a', 'b', 'c', 'd', ''], correct: 2 }, note: '', status: 'pending', createdAt: serverTimestamp(), ...extra });
+  const editDoc = (db, uid, question = 'pq_titled') => doc(db, `practiceProposals/${uid}__${question}`);
+  for (const uid of ['user-active', 'member-1', 'mod-1']) await assertSucceeds(setDoc(editDoc(auth(uid), uid), edit(uid)));
+  await assertSucceeds(setDoc(editDoc(auth('user-active'), 'user-active'), edit('user-active', { note: 'gửi lại' })));
+  await assertFails(setDoc(editDoc(guest(), 'x'), edit('x')));
+  await assertFails(setDoc(editDoc(auth('user-suspended'), 'user-suspended'), edit('user-suspended')));
+  await assertFails(setDoc(editDoc(auth('user-active'), 'member-1'), edit('member-1')));
+  await assertFails(setDoc(editDoc(auth('user-active'), 'user-active', 'pq_none'), edit('user-active', { questionId: 'pq_none' })));
+  await assertFails(setDoc(editDoc(auth('user-active'), 'user-active'), edit('user-active', { status: 'approved' })));
+  await assertFails(setDoc(editDoc(auth('user-active'), 'user-active'), edit('user-active', { proposed: { question: 'Q', choices: ['x'.repeat(2501)], correct: 0 } })));
+  await assertFails(getDocs(query(collection(auth('mod-1'), 'practiceProposals'), where('status', '==', 'pending'))));
+  await assertSucceeds(getDocs(query(collection(adminDb, 'practiceProposals'), where('status', '==', 'pending'))));
+  await assertFails(updateDoc(editDoc(auth('mod-1'), 'member-1'), { status: 'approved', reviewedBy: 'mod-1', reviewedAt: serverTimestamp() }));
+  await assertFails(updateDoc(editDoc(adminDb, 'member-1'), { proposed: {} }));
+  await assertSucceeds(updateDoc(editDoc(adminDb, 'member-1'), { status: 'approved', reviewedBy: 'bootstrap-admin', reviewedAt: serverTimestamp() }));
   await assertFails(setDoc(doc(auth('member-1'), 'practicePacks/netter1'), { version: 2, questions: {} }));
   await assertFails(setDoc(doc(auth('member-1'), 'shared/practiceIndex'), { packs: {} }));
   await assertFails(setDoc(doc(auth('member-1'), 'practiceQuestions/pq_member'), practice));
   await assertSucceeds(getDoc(doc(guest(), 'practiceQuestions/pq_1')));
   await assertSucceeds(getDocs(query(collection(auth('user-active'), 'practiceQuestions'), where('topic', 'in', ['anatomy', 'bone']))));
   await assertFails(deleteDoc(doc(auth('member-1'), 'practiceQuestions/pq_1')));
-  await assertFails(deleteDoc(doc(auth('mod-1'), 'practiceQuestions/pq_mod'))); // Mod không xoá
+  await assertFails(deleteDoc(doc(auth('mod-1'), 'practiceQuestions/pq_titled')));
   await assertSucceeds(deleteDoc(doc(adminDb, 'practiceQuestions/pq_1')));
   await assertFails(setDoc(doc(auth('member-1'), 'ankiDecks/member-write'), deck()));
   await assertSucceeds(setDoc(doc(auth('mod-1'), 'ankiDecks/mod-write'), deck('draft')));
@@ -351,9 +368,10 @@ try {
   await assertFails(setDoc(doc(auth('admin-1'), 'cardAids/c__l__s__card9'), { ...aid(), extra: 1 }));
   await assertFails(deleteDoc(doc(auth('admin-1'), 'cardAids/c__l__s__card9')));
   // Thi đấu Phòng tập (0.6.52): ai cũng đọc phòng; người chơi không đăng nhập khai tên lúc chờ, chỉ thêm lựa chọn cho câu đang hỏi.
-  const room = (uid, extra = {}) => ({ hostUid: uid, status: 'lobby', topic: 'anatomy', label: 'Netter', questions: [{ question: 'Q', choices: ['a', 'b'], correct: 1, image: '', title: '' }], current: -1, startedAt: null, board: [], createdAt: serverTimestamp(), ...extra });
+  const room = (uid, extra = {}) => ({ hostUid: uid, status: 'lobby', topic: 'anatomy', label: 'Netter', questions: [{ question: 'Q', choices: ['a', 'b'], image: '', title: '' }], current: -1, startedAt: null, answer: null, board: [], createdAt: serverTimestamp(), ...extra });
   await assertSucceeds(setDoc(doc(auth('user-active'), 'battles/ABC234'), room('user-active')));
   await assertFails(setDoc(doc(guest(), 'battles/ABC235'), room('x')));
+  await assertFails(setDoc(doc(auth('user-suspended'), 'battles/ABC237'), room('user-suspended'))); // tài khoản bị khoá không mở phòng
   await assertFails(setDoc(doc(auth('member-1'), 'battles/ABC236'), room('someone-else')));
   await assertFails(setDoc(doc(auth('member-1'), 'battles/abc'), room('member-1')));
   await assertSucceeds(getDoc(doc(guest(), 'battles/ABC234')));
@@ -375,6 +393,8 @@ try {
   await assertFails(updateDoc(player(guest()), { name: 'Đổi', 'answers.0': { choice: 1, at: serverTimestamp() } }));
   await assertSucceeds(updateDoc(player(guest()), { 'answers.0': { choice: 1, at: serverTimestamp() } }));
   await assertFails(updateDoc(player(guest()), { 'answers.0': { choice: 0, at: serverTimestamp() } })); // không đổi được lựa chọn
+  await assertSucceeds(updateDoc(doc(auth('user-active'), 'battles/ABC234'), { status: 'reveal', answer: 1, board: [] }));
+  await assertFails(updateDoc(doc(auth('user-active'), 'battles/ABC234'), { answer: 'b' }));
   // Chống gian lận học thẻ (0.6.53): không giảm số lần, không rút ngắn khoá; đang khoá thì không ghi tiến độ, lịch học.
   const strikes = db => doc(db, 'users/user-active/guard/strikes');
   await assertSucceeds(setDoc(strikes(auth('user-active')), { week: '2026-12-07', count: 1, lockedUntil: null, penaltyDay: null, updatedAt: serverTimestamp() }));
@@ -389,7 +409,11 @@ try {
   await assertFails(deleteDoc(strikes(auth('user-active'))));
   await assertFails(setDoc(doc(auth('user-active'), 'users/user-active/ankiActivity/2026'), { days: { '2026-12-10': { cards: 2 } } }, { merge: true }));
   await assertFails(setDoc(doc(auth('user-active'), 'users/user-active/ankiProgress/g'), { decks: {} }, { merge: true }));
-  await assertSucceeds(setDoc(doc(auth('user-active'), 'users/user-active/ankiStats/fire'), { fire: 0, day: '2026-12-10', penaltyDay: '2026-12-10' }));
+  // Mốc lửa chỉ máy chủ ghi (0.7.4); số lần học hết bộ thẻ (completions) chủ tài khoản vẫn ghi. Ngày phạt không bỏ được.
+  await assertFails(setDoc(doc(auth('user-active'), 'users/user-active/ankiStats/fire'), { fire: 99, day: '2026-12-10' }));
+  await assertSucceeds(setDoc(doc(auth('user-active'), 'users/user-active/ankiStats/completions'), { decks: {} }));
+  await assertFails(setDoc(doc(auth('member-1'), 'users/user-active/ankiStats/completions'), { decks: {} }));
+  await assertFails(setDoc(strikes(auth('user-active')), { week: '2026-12-07', count: 5, lockedUntil: Timestamp.fromMillis(until.toMillis() + 1000), penaltyDay: null }));
   await assertSucceeds(getDoc(strikes(auth('user-active'))));
   await assertSucceeds(deleteDoc(strikes(auth('admin-1'))));
   await assertSucceeds(setDoc(doc(auth('user-active'), 'users/user-active/ankiActivity/2026'), { days: { '2026-12-10': { cards: 2 } } }, { merge: true }));

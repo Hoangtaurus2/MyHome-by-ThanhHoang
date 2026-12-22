@@ -1,14 +1,11 @@
-// Quét ĐRL kiểu mới (anh chốt 2026-12-11): mỗi CLB một trang tính (tên = STT trong "Danh sách CLB").
-//   - Lần đầu lấy 20 bài đầu của trang (cả bài ghim). Các lần sau gặp 2 bài cũ liên tiếp thì dừng (tối đa 20 bài).
-//   - Bài cũ = trùng mã link bài, hoặc trùng giờ đăng tới từng giây.
-//   - Bài có key ĐRL (không phân biệt hoa thường, dấu) → Haiku điền điểm/tiêu chí/ngày; thiếu thì gắn cờ cần xem lại.
-//     Bài không có key ghi thẳng vào data của CLB, không tốn token.
+// Quét ĐRL: phần đọc bài trong trang CLB (tiện ích MyHome dùng, scripts/build-extension.mjs tạo ra chrome-extension/drl-page.js)
+// và phần nhận key ĐRL + nhờ Haiku điền điểm/tiêu chí/ngày (drl-import.js dùng khi anh bấm Cập nhật).
+//   - Gặp 2 bài cũ liên tiếp thì dừng cuộn. Bài cũ = trùng mã link bài, hoặc trùng giờ đăng tới từng giây.
+//   - Bài có key ĐRL (không phân biệt hoa thường, dấu) → Haiku; thiếu thông tin thì gắn cờ cần xem lại.
 // Hàm thuần để test (tests/drl-scan.test.mjs).
-import { currentSemesterLabel, parseCsv } from './drl-events.js';
+import { parseCsv } from './drl-events.js';
 
-export const CLUB_COLUMNS = ['Ngày quét', 'Ngày đăng', 'Bắt đầu', 'Kết thúc', 'Số điểm', 'Tiêu chí', 'Học kì', 'Ghim', 'Cờ', 'Đường link', 'Nội dung'];
 export const MAX_POSTS = 20;
-export const OLD_IN_A_ROW = 2;
 
 // Bỏ dấu, viết thường: "Điểm Rèn Luyện" → "diem ren luyen".
 export const foldText = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
@@ -25,22 +22,6 @@ export function postTime(seconds) {
   if (!Number.isFinite(seconds)) return '';
   const iso = new Date(seconds * 1000 + 7 * 3600e3).toISOString();
   return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} ${iso.slice(11, 19)}`;
-}
-// Mã bài trong link: 8 kí tự sau "pfbid", hoặc dãy số id (reel, video, permalink).
-export const postKey = link => { const p = String(link || '').match(/pfbid([0-9A-Za-z]{8})/); if (p) return p[1]; const id = String(link || '').match(/(?:reel|videos|posts|story_fbid=)\/?(\d{6,})/); return id ? id[1] : ''; };
-const isoOfVn = value => { const match = String(value || '').match(/^(\d{2})\/(\d{2})\/(\d{4})/); return match ? `${match[3]}-${match[2]}-${match[1]}` : ''; };
-
-// Học kì theo ngày diễn ra (không có thì theo ngày đăng): "HKII".
-export const semesterOf = iso => (iso ? currentSemesterLabel(iso).split(' ')[0] : '');
-
-// Bài đã có trong data của CLB: mã link + giờ đăng.
-export function knownPosts(rows) {
-  const [header = [], ...body] = rows;
-  const linkCol = header.indexOf('Đường link'); const timeCol = header.indexOf('Ngày đăng');
-  return {
-    links: [...new Set(body.map(row => postKey(row[linkCol])).filter(Boolean))],
-    times: [...new Set(body.map(row => String(row[timeCol] || '').trim()).filter(value => value.length >= 19))]
-  };
 }
 
 // Chạy cả trong trang Facebook (chèn bằng toString), nên chỉ dùng biến bên trong hàm.
@@ -65,18 +46,6 @@ export function scanOrder(posts, known, max = 20, oldInARow = 2) {
     fresh.push(post);
   }
   return { posts: ordered, fresh, done };
-}
-
-// Một dòng data của CLB. filled: kết quả Haiku (bài có key) hoặc null (bài không key).
-export function clubRow(post, scanIso, filled = null) {
-  const posted = postTime(post.t);
-  const start = filled?.start || ''; const end = filled?.end || start;
-  const semester = filled?.drl ? semesterOf(isoOfVn(start) || isoOfVn(posted)) : '';
-  return [
-    `${scanIso.slice(8, 10)}/${scanIso.slice(5, 7)}/${scanIso.slice(0, 4)}`, posted, start, end,
-    filled?.points || '', filled?.criterion || '', semester, post.pinned ? 'Ghim' : '',
-    filled?.flag || (filled && !filled.ok ? `Cần xem lại${filled.note ? `: ${filled.note}` : ''}` : ''), post.u, post.m || ''
-  ];
 }
 
 export function haikuPrompt(posts, todayIso) {
@@ -111,24 +80,7 @@ export function parseHaiku(text, count) {
   });
 }
 
-const clock = ms => { const s = Math.floor(ms / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
-export const scanningReport = (done, total, elapsedMs, fresh) => `Đang quét: ${done}/${total} CLB\nThời gian: ${clock(elapsedMs)}\nBài mới: ${fresh}`;
-// keyed: chưa bật Haiku thì chỉ báo số bài có key. stoppedAt: Facebook hạn chế, dừng ở CLB thứ mấy.
-export function doneReport({ clubs, total = clubs, elapsedMs, fresh, drl, review, keyed = null, stoppedAt = 0 }) {
-  const lines = [`Đã quét: ${clubs}${total !== clubs ? `/${total}` : ''} CLB`, `Thời gian: ${clock(elapsedMs)}`, `Bài mới: ${fresh}`];
-  if (keyed !== null) lines.push(`Bài có key ĐRL: ${keyed}`);
-  else lines.push(`Sự kiện có điểm rèn luyện: ${drl}`, `Cần xem lại: ${review}`);
-  if (stoppedAt) lines.push(`Facebook đang hạn chế: dừng ở CLB ${stoppedAt}, quét lại sau.`);
-  return lines.join('\n');
-}
-// Trang "yếu": không đọc được, hoặc đọc ra tối đa 1 bài. 2 trang yếu liên tiếp = Facebook đang hạn chế.
-export const WEAK_IN_A_ROW = 2;
-export const weakPage = result => !result || Boolean(result.error) || !(Number(result.seen) > 1);
-
-const RESULT_URL = 'https://myhome-drl.invalid/r?d=';
-// Script chạy trong trang CLB: đọc dữ liệu gốc của bài (không đọc chữ trên màn hình), cuộn tới khi scanOrder báo đủ.
-// Trả { posts: [{ u, t, m, pinned }] bài mới, login, blocked } hoặc { error }.
-// Phần đọc bài chạy trong trang CLB (dùng chung cho app Mac và tiện ích MyHome).
+// Phần đọc bài chạy trong trang CLB: đọc dữ liệu gốc của bài (không đọc chữ trên màn hình), cuộn tới khi scanOrder báo đủ.
 // Biến KNOWN, scanOrder, MAX (số bài tối đa), SCROLLS (số lần cuộn tối đa), scrollWait() (số ms nghỉ trước lần cuộn kế) do phần bọc ngoài cấp.
 // Trả { posts: [{ u, t, m, pinned }] bài mới, seen, login, visible (trang có đang hiện trên màn hình) } hoặc { blocked }.
 const PAGE_BODY = `if (/checkpoint/.test(location.pathname) || /tạm thời bị chặn|temporarily blocked/i.test(document.body.innerText.slice(0, 4000))) return { blocked: true };
@@ -156,21 +108,6 @@ let result = scanOrder(parse(), KNOWN, MAX);
 for (let i = 0; i < SCROLLS && !result.done; i++) { window.scrollTo(0, document.body.scrollHeight); await new Promise(r => setTimeout(r, scrollWait())); result = scanOrder(parse(), KNOWN, MAX); }
 const login = !result.posts.length && Boolean(document.querySelector('input[name="email"], input[name="pass"]'));
 return ({ login, seen: result.posts.length, visible: document.visibilityState === 'visible', posts: result.fresh.map(p => ({ u: p.u, t: p.t, m: String(p.m || '').slice(0, 4000), pinned: p.pinned })) });`;
-
-// App Mac: script trả kết quả bằng cách chuyển tới RESULT_URL (Rust chặn lại).
-export function clubPageScript(known) {
-  return `(async () => {
-const done = out => { location.href = ${JSON.stringify(RESULT_URL)} + encodeURIComponent(JSON.stringify(out)); };
-try {
-const KNOWN = ${JSON.stringify(known)};
-const scanOrder = ${scanOrder.toString()};
-const MAX = ${MAX_POSTS}; const SCROLLS = 20; const scrollWait = () => 1300;
-done(await (async () => {
-${PAGE_BODY}
-})());
-} catch (error) { done({ error: String(error && error.message || error) }); }
-})();`;
-}
 
 // Tiện ích MyHome (Cốc Cốc/Chrome): hàm chạy trong trang bằng chrome.scripting (world MAIN), trả kết quả trực tiếp.
 // scripts/build-extension.mjs ghi ra chrome-extension/drl-page.js.

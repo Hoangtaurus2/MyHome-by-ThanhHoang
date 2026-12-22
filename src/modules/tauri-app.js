@@ -28,13 +28,7 @@ export const lessonClaude = (prompt, model) => call('lesson_claude', { prompt, m
 // Phòng tập: Claude soạn câu hỏi từ chữ + ảnh (data URL); đổi HEIC/RAW/PDF sang JPEG (base64) bằng sips.
 export const practiceClaude = (prompt, images, model) => call('practice_claude', { prompt, images, model });
 export const practiceImage = (ext, data) => call('practice_image', { ext, data });
-// Quét sự kiện ĐRL: mở link Facebook trong cửa sổ riêng của app, chạy script, nhận kết quả (chuỗi JSON).
-export const drlScanPage = (url, script) => call('drl_scan_page', { url, script });
-export const drlAppendRows = rows => call('drl_append_rows', { rows });
-// Quét kiểu mới: ghi tiếp vào trang tính `tab` (chưa có thì tạo kèm hàng tiêu đề).
-export const drlWriteTab = (tab, header, rows) => call('drl_write_tab', { tab, header, rows });
-// Chỉnh sự kiện ĐRL: ghi các cột (tên cột → giá trị) vào mọi dòng có Link bài trong links.
-export const drlUpdateRow = (links, fields) => call('drl_update_row', { links, fields });
+// Sự kiện ĐRL: file JSON tiện ích MyHome xuất mới nhất trong Tải về; mở trang quét của tiện ích.
 export const drlLatestExport = () => call('drl_latest_export');
 export const drlOpenScanner = () => call('drl_open_scanner');
 export const openLink = url => call('open_link', { url });

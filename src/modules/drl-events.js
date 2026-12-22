@@ -1,6 +1,5 @@
-// Sự kiện điểm rèn luyện (ĐRL) đọc từ Google Sheet, trang tổng "Sự kiện ĐRL" (CSV công khai), không dùng Firestore.
-// Trang này do nút Cập nhật (app Mac) ghi khi bật phần Haiku điền bảng; chưa có trang thì lịch không có sự kiện ĐRL.
-// (Trang "Dữ liệu script" cũ đã xoá 2026-12-11 khi chuyển sang mỗi CLB một trang tính.)
+// Sự kiện điểm rèn luyện (ĐRL): gom bài trùng, xếp Sắp / Đang / Đã kết thúc, tính điểm phiếu ĐRL.
+// Dữ liệu lấy từ Firestore drlEvents (drl-events-store.js) từ 2026-12-11. Phần đọc CSV của Google Sheet cũ chỉ còn dùng trong test:
 // headers=1: bắt Google lấy đúng 1 dòng tiêu đề (không có thì Google tự gộp hơn chục dòng đầu vào tiêu đề, mất dữ liệu).
 // Cột: Ngày quét · CLB · Link bài · Ngày đăng · Nội dung · Số điểm · Tiêu chí · Bắt đầu · Kết thúc · Học kì (ngày dd/mm/yyyy).
 // Phần parse / gom / lọc là hàm thuần để test (tests/drl-events.test.mjs).

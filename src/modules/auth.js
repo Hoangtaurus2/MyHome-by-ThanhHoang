@@ -1,3 +1,4 @@
+// Đăng nhập, đăng xuất, chuyển sang tài khoản con và màn hình đăng nhập.
 import { GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
 import {
   activateGuestFirebaseSession,

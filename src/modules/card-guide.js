@@ -1,52 +1,14 @@
 // Nút Dịch và Hướng dẫn ở Phòng học: hiện ngay trên thẻ chính (0.5.70). Dịch: xen kẽ từng đoạn gốc–dịch, mỗi lựa chọn kèm bản dịch + gợi ý;
-// Hướng dẫn: khung ngay dưới các lựa chọn. Bản soạn sẵn lưu ở cardAids (Gemini/Claude soạn một lần), chưa có thì dịch bằng Google.
-// Chưa lật thẻ: guideContent không gửi đáp án cho Gemini. Đã lật: giải thích vì sao đúng.
-import { CHOICE_LETTERS } from './anki-cards.js';
+// Hướng dẫn: khung ngay dưới các lựa chọn. Bản soạn sẵn lưu ở cardAids (Claude soạn cùng bộ câu hỏi, bản cũ do Gemini), chưa có thì dịch bằng Google.
+// 0.7.4: bỏ hẳn phần gọi Gemini (khoá riêng từng tài khoản, hàm máy chủ cardGuide, geminiKey), không còn nút nào dùng.
 import { escapeText, richText } from './anki-view.js';
 import { assembleTranslation, cardLanguage, plainText, translationLayout } from './card-tools.js';
 
+// Ai dùng được nút Hướng dẫn: Member, Mod, Admin (nút Dịch thì mọi vai).
+export const GUIDE_ROLES = ['member', 'mod', 'admin'];
+export const canUseGuide = role => GUIDE_ROLES.includes(role);
+
 const mcqOrder = (current, card) => current.order?.length ? current.order : card.choices.map((_, index) => index).filter(index => card.choices[index]);
-
-// Nội dung gửi Gemini (không kèm đáp án khi chưa lật).
-export function guideContent(current) {
-  const { card, reverse } = current?.resolved || {};
-  if (!card || card.type === 'occlusion') return null;
-  const revealed = Boolean(current.revealed);
-  if (card.type === 'mcq') {
-    const order = mcqOrder(current, card);
-    const lines = ['Dạng câu: Trắc nghiệm', `Câu hỏi:\n${plainText(card.question)}`, 'Các phương án:', ...order.map((choice, position) => `${CHOICE_LETTERS[position]}. ${plainText(card.choices[choice])}`)];
-    if (revealed) {
-      lines.push(`Đáp án trên thẻ: ${CHOICE_LETTERS[order.indexOf(card.correct)]}`);
-      if (card.explanation) lines.push(`Giải thích trên thẻ: ${plainText(card.explanation)}`);
-    }
-    return { kind: 'mcq', revealed, content: lines.join('\n') };
-  }
-  const front = reverse ? card.back : card.front;
-  const back = reverse ? card.front : card.back;
-  const lines = ['Dạng câu: Thẻ lật (câu hỏi tự luận ngắn)', `Câu hỏi:\n${plainText(front)}`];
-  if (revealed) lines.push(`Câu trả lời trên thẻ:\n${plainText(back)}`);
-  return { kind: 'flip', revealed, content: lines.join('\n') };
-}
-
-// Gợi ý ngắn cho từng lựa chọn trắc nghiệm (Gemini), hiện cạnh bản dịch: "are trying → đang cố gắng (Thì: hiện tại tiếp diễn)".
-// Chỉ gửi câu hỏi + các lựa chọn, không gửi đáp án.
-export function hintsContent(current) {
-  const { card } = current?.resolved || {};
-  if (card?.type !== 'mcq') return null;
-  const order = mcqOrder(current, card);
-  const lines = [`Câu hỏi:\n${plainText(card.question)}`, 'Các phương án:', ...order.map((choice, position) => `${CHOICE_LETTERS[position]}. ${plainText(card.choices[choice])}`)];
-  return { kind: 'mcq', mode: 'hints', revealed: false, content: lines.join('\n'), count: order.length };
-}
-// Đọc JSON Gemini trả về; trả mảng gợi ý theo thứ tự đang hiện (thiếu thì để trống).
-export function parseHints(text, count) {
-  let list = [];
-  try {
-    const raw = String(text || '').replace(/^```(?:json)?\s*|\s*```$/g, '');
-    const data = JSON.parse(raw);
-    list = Array.isArray(data) ? data : Array.isArray(data?.hints) ? data.hints : [];
-  } catch { list = []; }
-  return Array.from({ length: count }, (_, index) => String(list[index] ?? '').replace(/^\(|\)$/g, '').trim().slice(0, 80));
-}
 
 // ---- Làm sẵn Dịch + Hướng dẫn (anh chốt 2026-11-17) ----
 // Mỗi thẻ MỘT lượt Gemini: bản dịch (chỉ thẻ tiếng Anh) + gợi ý từng lựa chọn + hướng dẫn có đáp án; máy chủ lưu ở cardAids.
@@ -62,25 +24,6 @@ export function cardHash(card, reverse = false) {
   return `h${hash.toString(16).padStart(8, '0')}`;
 }
 const filledOrder = card => (card.choices || []).map((_, index) => index).filter(index => card.choices[index]);
-// Nội dung gửi Gemini cho lượt làm sẵn: cả thẻ kèm đáp án; phương án theo thứ tự gốc (không theo thứ tự đang xáo).
-export function prepPayload({ deckId, card, reverse = false }) {
-  if (!card || card.type === 'occlusion') return null;
-  const lang = cardLanguage(card, reverse);
-  const pieces = lang === 'en' ? translationLayout(card).pieces : [];
-  const lines = [];
-  let choices = 0;
-  if (card.type === 'mcq') {
-    const order = filledOrder(card);
-    choices = order.length;
-    lines.push('Dạng thẻ: Trắc nghiệm', `Câu hỏi:\n${plainText(card.question)}`, 'Các phương án (gợi ý trả về đúng thứ tự này):', ...order.map(index => `- ${plainText(card.choices[index])}`), `Đáp án trên thẻ: "${plainText(card.choices[card.correct])}"`);
-    if (card.explanation) lines.push(`Giải thích trên thẻ: ${plainText(card.explanation)}`);
-  } else {
-    const [front, back] = reverse ? [card.back, card.front] : [card.front, card.back];
-    lines.push('Dạng thẻ: Thẻ lật (hỏi - đáp)', `Câu hỏi:\n${plainText(front)}`, `Câu trả lời trên thẻ:\n${plainText(back)}`);
-  }
-  if (pieces.length) lines.push(`Các câu cần dịch (${pieces.length} câu, JSON):`, JSON.stringify(pieces));
-  return { mode: 'prep', kind: card.type, revealed: true, content: lines.join('\n'), deckId, cardId: card.id, reverse, hash: cardHash(card, reverse), lang, pieces: pieces.length, choices };
-}
 // Bản đã lưu còn dùng được cho thẻ này không (thẻ chưa sửa).
 export const aidFits = (aid, card, reverse = false) => Boolean(aid?.guide) && aid.hash === cardHash(card, reverse);
 // Đổi bản đã lưu thành dữ liệu cho khung nổi: { translation, hints (theo chỉ số lựa chọn gốc), text, lang }.
@@ -96,31 +39,12 @@ export async function fetchAid(deckId, cardId, reverse = false) {
   const snapshot = await getDoc(doc(db, 'cardAids', aidDocId(deckId, cardId, reverse)));
   return snapshot.exists() ? snapshot.data() : null;
 }
-// Mọi bản đã lưu của một bộ thẻ (nút "Làm sẵn cho cả bộ" bỏ qua thẻ đã có).
-export async function fetchDeckAids(deckId) {
-  const [{ collection, getDocs, query, where }, { db }] = await Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
-  const snapshot = await getDocs(query(collection(db, 'cardAids'), where('deckId', '==', deckId)));
-  return new Map(snapshot.docs.map(item => [item.id, item.data()]));
-}
-export async function requestPrep(payload) {
-  const [{ httpsCallable }, { functions }] = await Promise.all([import('firebase/functions'), import('../firebase.js')]);
-  const result = await httpsCallable(functions, 'cardGuide', { timeout: 95_000 })(payload);
-  return result.data?.aid || null;
-}
-// Gemini giới hạn: { daily, retryAfter } do máy chủ gửi kèm lỗi resource-exhausted.
-export const geminiLimit = error => String(error?.code || '').replace('functions/', '') === 'resource-exhausted' && error?.details ? { daily: error.details.daily === true, retryAfter: Number(error.details.retryAfter) || 60 } : null;
-
-export async function requestGuide(payload) {
-  const [{ httpsCallable }, { functions }] = await Promise.all([import('firebase/functions'), import('../firebase.js')]);
-  const result = await httpsCallable(functions, 'cardGuide', { timeout: 95_000 })(payload);
-  return String(result.data?.text || '');
-}
 
 export function guideErrorMessage(error) {
   const code = String(error?.code || '').replace('functions/', '');
   if (code === 'unauthenticated') return 'Anh cần đăng nhập để xem hướng dẫn.';
   if (['resource-exhausted', 'permission-denied', 'failed-precondition'].includes(code)) return error.message;
-  if (code === 'deadline-exceeded') return 'Gemini trả lời quá lâu, anh bấm Thử lại.';
+  if (code === 'deadline-exceeded') return 'Máy chủ trả lời quá lâu, anh bấm Thử lại.';
   return `Chưa lấy được hướng dẫn${error?.message ? ` (${error.message})` : ''}. Anh bấm Thử lại.`;
 }
 

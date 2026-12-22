@@ -1,3 +1,4 @@
+// Trang Quản trị người dùng (Admin): danh sách tài khoản, đổi vai / trạng thái / chức danh, tặng quà, thống kê từng người.
 import {
   canChangeUserRoleOrStatus,
   escapeHtml,

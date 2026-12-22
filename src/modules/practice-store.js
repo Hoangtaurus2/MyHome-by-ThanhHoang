@@ -5,11 +5,12 @@
 //   mở Phòng tập đọc mục lục 1 lượt, gói đã nhớ trên máy và chưa đổi thì không đọc lại.
 // Ảnh: ảnh mới và ảnh đã chuyển nằm ở Firebase Storage practice/<mã ảnh> (webp ≤ 1600px), xem bằng địa chỉ thẳng,
 //   không tốn lượt đọc; ảnh chưa chuyển vẫn đọc ở ankiImages như cũ.
-import { collection, deleteDoc, doc, getDoc, getDocs, runTransaction, serverTimestamp, setDoc, updateDoc, writeBatch } from './firestore-metered.js';
-import { currentStorage, db, firebaseProjectId, storageObjectUrl } from '../firebase.js';
-import { newId, normalizeCard } from './anki-cards.js';
+import { collection, deleteDoc, doc, getDoc, getDocs, limit, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from './firestore-metered.js';
+import { auth, currentStorage, db, firebaseProjectId, storageObjectUrl } from '../firebase.js';
+import { newId, normalizeCard, validateCard } from './anki-cards.js';
 import { cacheGet, cacheSet } from './anki-cache.js';
 import { cardImage, topicKeys } from './practice-questions.js';
+import { applyProposal } from './practice-proposals.js';
 import { buildPacks, packEntry, packIdOf, packItems, packSummary, topicPacks } from './practice-packs.js';
 
 const indexRef = () => doc(db, 'shared', 'practiceIndex');
@@ -87,6 +88,37 @@ export async function updatePracticeQuestion(id, topic, card, fromTopic = topic)
 export async function deletePracticeQuestion(id, topic) {
   await deleteDoc(doc(db, 'practiceQuestions', id));
   await changePack(packIdOf(id, topic), questions => { delete questions[id]; });
+}
+
+// ---------- Đề xuất sửa câu (practice-proposals.js) ----------
+export async function sendPracticeProposal(item, { proposed, note }) {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Cần đăng nhập để gửi đề xuất.');
+  await setDoc(doc(db, 'practiceProposals', `${user.uid}__${item.id}`), {
+    uid: user.uid, name: String(user.displayName || 'Người dùng').slice(0, 120), questionId: item.id, topic: item.topic, title: String(item.title || '').slice(0, 120),
+    proposed, note, status: 'pending', createdAt: serverTimestamp()
+  });
+}
+// Admin: đề xuất đang chờ, cũ trước. withCards: kèm câu hiện tại để so sánh (câu đã xoá thì card rỗng).
+export async function loadPracticeProposals({ withCards = false } = {}) {
+  const snapshot = await getDocs(query(collection(db, 'practiceProposals'), where('status', '==', 'pending'), limit(100)));
+  const items = snapshot.docs.map(entry => ({ id: entry.id, ...entry.data() })).sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
+  if (!withCards) return items;
+  const ids = [...new Set(items.map(item => item.questionId))];
+  const cards = new Map(await Promise.all(ids.map(async id => { const question = (await getDoc(doc(db, 'practiceQuestions', id))).data(); return [id, question ? normalizeCard(question.card) : null]; })));
+  return items.map(item => ({ ...item, card: cards.get(item.questionId) }));
+}
+export async function reviewPracticeProposal(proposal, approve, uid) {
+  if (approve) {
+    const fail = text => { throw Object.assign(new Error(text), { userMessage: text }); };
+    const question = (await getDoc(doc(db, 'practiceQuestions', proposal.questionId))).data();
+    if (!question) fail('Câu này không còn trong Phòng tập.');
+    const card = applyProposal(question.card, proposal.proposed);
+    const error = validateCard(card);
+    if (error) fail(error);
+    await updatePracticeQuestion(proposal.questionId, question.topic, card);
+  }
+  await updateDoc(doc(db, 'practiceProposals', proposal.id), { status: approve ? 'approved' : 'rejected', reviewedBy: uid, reviewedAt: serverTimestamp() });
 }
 
 // Ẩn / hiện lại cả bộ câu (cùng tên thẻ): items = [{ id, topic }].

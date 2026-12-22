@@ -38,7 +38,12 @@ service cloud.firestore {
         && data.week is string && data.week.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
         && data.count is int && data.count >= 1 && data.count <= 1000
         && (data.get('lockedUntil', null) == null || data.lockedUntil is timestamp)
-        && (data.get('penaltyDay', null) == null || data.penaltyDay is string);
+        && (data.get('penaltyDay', null) == null || (data.penaltyDay is string && data.penaltyDay.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')));
+    }
+    // Ngày bị phạt (lửa về 0) không được bỏ hay lùi lại.
+    function keepsPenalty(before, after) {
+      return !(before.get('penaltyDay', null) is string)
+        || (after.get('penaltyDay', null) is string && after.penaltyDay >= before.penaltyDay);
     }
     // Đang khoá thì không được bỏ hay rút ngắn hạn khoá.
     function keepsLock(before, after) {
@@ -220,8 +225,9 @@ service cloud.firestore {
         allow read: if ownsActiveProfile(uid) || isAdmin();
         // Quà (gifts) chỉ Admin tặng: chủ tài khoản đọc được, không tự ghi.
         // guard (chống gian lận học thẻ, 0.6.53) có luật riêng bên dưới.
+        // ankiStats (có mốc lửa do máy chủ ghi) cũng có luật riêng bên dưới.
         // Đang bị khoá 24 giờ thì không ghi được tiến độ học và lịch học.
-        allow write: if isAdmin() || (ownsActiveProfile(uid) && !(subcollection in ['gifts', 'guard'])
+        allow write: if isAdmin() || (ownsActiveProfile(uid) && !(subcollection in ['gifts', 'guard', 'ankiStats'])
           && !(subcollection in ['ankiProgress', 'ankiActivity'] && studyLocked(uid)));
       }
       // Chống gian lận học thẻ (src/modules/study-guard.js): users/{uid}/guard/strikes.
@@ -232,7 +238,12 @@ service cloud.firestore {
           && (request.resource.data.week == resource.data.week
             ? request.resource.data.count >= resource.data.count
             : request.resource.data.week > resource.data.week)
-          && keepsLock(resource.data, request.resource.data);
+          && keepsLock(resource.data, request.resource.data)
+          && keepsPenalty(resource.data, request.resource.data);
+      }
+      // Mốc lửa (ankiStats/fire) chỉ máy chủ ghi (0.7.4, functions/src/leaderboard-job.js); các mục khác (completions) chủ tài khoản ghi.
+      match /ankiStats/{docId} {
+        allow write: if ownsActiveProfile(uid) && docId != 'fire';
       }
       // Mod từ chối đề xuất sửa thẻ: chỉ được bỏ bớt bản sửa riêng của Member, không thêm hay đổi bản nào.
       match /ankiCardEdits/{deckId} {
@@ -566,7 +577,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Bản làm sẵn Dịch + Hướng dẫn của từng thẻ (id = deckId__cardId[__r]). Hàm cardGuide (Gemini) ghi; Admin ghi bản Claude soạn
+    // Bản làm sẵn Dịch + Hướng dẫn của từng thẻ (id = deckId__cardId[__r]). Admin ghi bản Claude soạn
     // cùng câu hỏi ở Soạn bài › Bộ câu hỏi (0.6.3). Tài khoản đang hoạt động đọc được.
     function validCardAid(data, aidId) {
       return data.keys().hasOnly(['deckId', 'cardId', 'reverse', 'hash', 'lang', 'kind', 'translations', 'hints', 'guide', 'model', 'by', 'updatedAt'])
@@ -595,10 +606,10 @@ service cloud.firestore {
       allow read: if isAdmin();
     }
 
-    // Gói câu hỏi Phòng tập theo chương + mục lục (0.6.51, src/modules/practice-packs.js): ai cũng đọc, Admin và Mod ghi (Mod từ 0.6.52).
+    // Gói câu hỏi Phòng tập theo chương + mục lục (0.6.51, src/modules/practice-packs.js): ai cũng đọc, chỉ Admin ghi (0.7.4: Mod và người dùng gửi đề xuất, xem practiceProposals).
     match /practicePacks/{packId} {
       allow read: if true;
-      allow write: if (isAdmin() || isMod()) && packId.matches('[a-z]+[0-9]+|t-[a-z-]+');
+      allow write: if isAdmin() && packId.matches('[a-z]+[0-9]+|t-[a-z-]+');
     }
     // Mục lục Sách dịch (0.6.66, src/modules/translated-books.js): ai cũng đọc (Khách thấy tên kệ, sách, chương); chỉ Admin ghi.
     // File chương nằm ở Storage books/, quyền đọc file do storage.rules quyết.
@@ -610,13 +621,13 @@ service cloud.firestore {
     }
     match /shared/practiceIndex {
       allow read: if true;
-      allow write: if isAdmin() || isMod();
+      allow write: if isAdmin();
     }
 
-    // Câu hỏi Phòng tập (Giải phẫu, Sinh lý…): ai cũng đọc và học được; Admin và Mod thêm, sửa, ẩn (Mod từ 0.6.52); chỉ Admin xoá. Ảnh ở ankiImages.
+    // Câu hỏi Phòng tập (Giải phẫu, Sinh lý…): ai cũng đọc và học được; chỉ Admin thêm, sửa, ẩn, xoá (0.7.4).
     match /practiceQuestions/{questionId} {
       allow read: if true;
-      allow create, update: if (isAdmin() || isMod())
+      allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly(['topic', 'card', 'createdBy', 'createdAt', 'title', 'hidden'])
         && (!('hidden' in request.resource.data) || request.resource.data.hidden is bool)
         && (!('title' in request.resource.data) || (request.resource.data.title is string && request.resource.data.title.size() <= 120))
@@ -625,20 +636,47 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Đề xuất sửa câu Phòng tập (0.7.4, src/modules/practice-proposals.js): mọi tài khoản đang hoạt động gửi được, mỗi người một đề xuất
+    // cho mỗi câu (id = uid__mã câu, gửi lại thì thay bản cũ); chỉ Admin xem danh sách và duyệt.
+    function validPracticeProposal(proposalId, data) {
+      return data.keys().hasOnly(['uid', 'name', 'questionId', 'topic', 'title', 'proposed', 'note', 'status', 'createdAt'])
+        && data.uid == request.auth.uid && data.status == 'pending' && data.createdAt == request.time
+        && data.questionId is string && data.questionId.matches('pq_[A-Za-z0-9_-]{1,60}')
+        && proposalId == data.uid + '__' + data.questionId
+        && exists(/databases/$(database)/documents/practiceQuestions/$(data.questionId))
+        && data.name is string && data.name.size() <= 120
+        && data.topic is string && data.topic.size() <= 40
+        && data.title is string && data.title.size() <= 120
+        && data.note is string && data.note.size() <= 300
+        && data.proposed.keys().hasOnly(['question', 'choices', 'correct'])
+        && data.proposed.question is string && data.proposed.question.size() <= 5000
+        && data.proposed.choices is list && data.proposed.choices.size() <= 5 && data.proposed.choices.join('').size() <= 2500
+        && data.proposed.correct is int && data.proposed.correct >= 0 && data.proposed.correct <= 4;
+    }
+    match /practiceProposals/{proposalId} {
+      allow get: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow list, delete: if isAdmin();
+      allow create: if isActive() && validPracticeProposal(proposalId, request.resource.data);
+      allow update: if (isActive() && resource.data.uid == request.auth.uid && validPracticeProposal(proposalId, request.resource.data))
+        || (isAdmin() && request.resource.data.status in ['approved', 'rejected']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt']));
+    }
+
     // Thi đấu Phòng tập (0.6.52, src/modules/battle-rules.js): phòng ai có mã cũng đọc được (người chơi quét QR, không cần đăng nhập);
-    // chỉ tài khoản đăng nhập mở phòng, chỉ chủ phòng điều khiển. Người chơi khai tên lúc phòng đang chờ,
+    // chỉ tài khoản đang hoạt động mở phòng, chỉ chủ phòng điều khiển. Phòng không chứa sẵn đáp án: answer chỉ ghi lúc hiện đáp án (0.7.4). Người chơi khai tên lúc phòng đang chờ,
     // mỗi câu chỉ thêm đúng một lựa chọn cho câu đang hỏi, giờ bấm do máy chủ ghi, trễ quá 12 giây thì không nhận.
     match /battles/{code} {
       function validRoom(data) {
-        return data.keys().hasOnly(['hostUid', 'status', 'topic', 'label', 'questions', 'current', 'startedAt', 'board', 'createdAt'])
+        return data.keys().hasOnly(['hostUid', 'status', 'topic', 'label', 'questions', 'current', 'startedAt', 'answer', 'board', 'createdAt'])
           && data.hostUid == request.auth.uid
           && data.status in ['lobby', 'question', 'reveal', 'done']
           && data.questions is list && data.questions.size() <= 30
           && data.current is int
+          && (data.get('answer', null) == null || data.answer is int)
           && data.board is list && data.board.size() <= 200;
       }
       allow read: if true;
-      allow create: if signedIn() && code.matches('[A-Z0-9]{6}') && validRoom(request.resource.data) && request.resource.data.status == 'lobby';
+      allow create: if isActive() && code.matches('[A-Z0-9]{6}') && validRoom(request.resource.data) && request.resource.data.status == 'lobby';
       allow update: if signedIn() && resource.data.hostUid == request.auth.uid && validRoom(request.resource.data)
         && request.resource.data.questions == resource.data.questions;
       allow delete: if signedIn() && resource.data.hostUid == request.auth.uid;

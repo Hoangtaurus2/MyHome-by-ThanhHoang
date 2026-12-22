@@ -1,3 +1,4 @@
+// Khởi tạo Firebase (Auth, Firestore, Storage, App Check), phiên tài khoản con / Guest, chế độ emulator.
 import { deleteApp, getApp, getApps, initializeApp } from 'firebase/app';
 import { initializeAppCheck, onTokenChanged, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import {

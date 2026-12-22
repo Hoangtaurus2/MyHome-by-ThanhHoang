@@ -1,3 +1,4 @@
+// Khung app: thanh đầu trang, chuyển trang, menu Tài khoản, mục Thông tin, thông báo lỗi chung.
 import 'katex/dist/katex.min.css';
 import './styles.css';
 import { icon } from './components/icons.js';
@@ -213,7 +214,7 @@ function renderApp() {
       pageRoot.innerHTML = '<p class="page route-loading" role="status">Đang mở…</p>';
       try { Object.assign(route, await route.load()); } catch {
         // Thường do vừa phát hành bản mới (file code cũ không còn): tải lại trang để lấy bản mới.
-        if (ticket === navigationTicket) pageRoot.innerHTML = '<p class="page route-loading" role="alert">Không mở được trang. <button type="button" class="text-btn" onclick="location.reload()">Tải lại</button></p>';
+        if (ticket === navigationTicket) pageRoot.innerHTML = '<p class="page route-loading" role="alert">Không mở được trang. <button type="button" class="text-btn" data-reload-page>Tải lại</button></p>';
         return;
       }
       if (ticket !== navigationTicket || !pageRoot.isConnected) return;
@@ -362,9 +363,15 @@ if (typeof window !== 'undefined') window.addEventListener(READ_EVENT, () => { i
 // Đếm người online không cần cho lần vẽ đầu: lùi lại sau khi trang đã hiện.
 whenIdle(() => setTimeout(startPresence, 3000));
 
+// Font Google tải xong (index.html để media="print" cho khỏi chặn trang) thì áp dụng.
+const webFont = document.querySelector('link[data-web-font]');
+if (webFont) { const show = () => { webFont.media = 'all'; }; if (webFont.sheet) show(); else webFont.addEventListener('load', show, { once: true }); }
+// Nút "Tải lại" trong các thông báo lỗi.
+document.addEventListener('click', event => { if (event.target.closest?.('[data-reload-page]')) location.reload(); });
+
 onAppCheckFailure(() => {
   if (document.querySelector('.app-check-notice')) return;
-  document.body.insertAdjacentHTML('beforeend', '<p class="app-check-notice" role="alert">Không xác minh được trình duyệt nên chưa tải được dữ liệu. Anh/chị kiểm tra mạng, tắt tiện ích chặn quảng cáo hoặc chặn theo dõi cho trang này rồi <button type="button" class="text-btn" onclick="location.reload()">Tải lại</button></p>');
+  document.body.insertAdjacentHTML('beforeend', '<p class="app-check-notice" role="alert">Không xác minh được trình duyệt nên chưa tải được dữ liệu. Anh/chị kiểm tra mạng, tắt tiện ích chặn quảng cáo hoặc chặn theo dõi cho trang này rồi <button type="button" class="text-btn" data-reload-page>Tải lại</button></p>');
 });
 startHiuImportListener();
 // Đọc chương trình đào tạo bằng kết nối gốc (luôn tồn tại); vẽ lại Thư viện/Phòng học khi database thay đổi.

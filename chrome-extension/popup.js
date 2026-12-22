@@ -1,3 +1,4 @@
+// Menu nhỏ khi bấm biểu tượng tiện ích: Cập nhật TKB, Lấy bài viết mới, Sửa prompt, Thông tin.
 import { DEFAULT_PROMPTS } from './prompts.js';
 import { AUTHOR, EXT_CHANGELOG } from './info.js';
 

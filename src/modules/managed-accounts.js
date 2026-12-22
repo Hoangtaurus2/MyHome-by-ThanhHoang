@@ -1,3 +1,4 @@
+// Danh sách tài khoản con và chuyển nhanh sang tài khoản con (Admin).
 import { collection, getDocs, onSnapshot, query, where } from './firestore-metered.js';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../firebase.js';

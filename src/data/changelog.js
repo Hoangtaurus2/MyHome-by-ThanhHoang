@@ -3,6 +3,31 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.4',
+    date: '2026-12-22',
+    title: 'Đề xuất sửa câu hỏi Phòng tập, chống giả lửa, dọn code cũ',
+    status: 'local',
+    changes: {
+      added: [
+        'Phòng tập: tài khoản đã đăng nhập (User, Member, Mod) thấy bút chì ở câu đang làm để đề xuất sửa câu hỏi, lựa chọn hoặc đáp án đúng. Đang sửa thì đồng hồ dừng. Admin mở "đề xuất sửa câu hỏi chờ duyệt" ở màn chọn bài, bấm duyệt thì câu được sửa ngay.',
+      ],
+      improved: [
+        'Chỉ Admin sửa thẳng câu hỏi Phòng tập. Mod chuyển sang gửi đề xuất.',
+        'Lửa do máy chủ tính mỗi đêm từ lịch học, web không tự ghi số lửa được nữa. Mỗi ngày lửa tăng nhiều nhất 1.',
+        'App Mac chỉ chạy code đóng gói sẵn trong app (bật lớp bảo vệ CSP).',
+        'Soạn bài dùng Opus 5.6 và Sonnet 5.6.',
+        'Phòng thi đấu cũ hơn 1 ngày tự xoá mỗi đêm. Tài khoản bị tạm ngưng không mở được phòng.',
+      ],
+      fixed: [
+        'Thi đấu: dữ liệu phòng không còn chứa sẵn đáp án đúng, đáp án chỉ gửi ra lúc hiện kết quả.',
+        'Học quá nhanh bị khoá 24 giờ: các thẻ học hợp lệ trước đó được lưu xong rồi mới khoá.',
+      ],
+      removed: [
+        'Code cũ không còn dùng: khoá Gemini, đường ghi Google Sheet ĐRL, các file tạm.',
+      ],
+    },
+  },
+  {
     version: '0.7.3',
     date: '2026-12-21',
     title: 'Câu liệt kê tổ hợp xuống dòng từng mệnh đề; phím ↓ đi tiếp sau câu vừa Lưu',

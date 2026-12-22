@@ -1,3 +1,4 @@
+// Hồ sơ tài khoản users/{uid} trên Firestore: tạo lần đầu khi đăng nhập và đọc lại.
 import { doc, getDoc, runTransaction, serverTimestamp } from './firestore-metered.js';
 import { db } from '../firebase.js';
 import { createProfileFromGoogleUser } from './access-policy.js';

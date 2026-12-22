@@ -1,5 +1,6 @@
 // Thi đấu ở Phòng tập (anh chốt 2026-12-10): luật chơi, không phụ thuộc Firebase để kiểm thử được.
-//   battles/{mã phòng} = { hostUid, status, topic, label, questions, current, startedAt, board, createdAt }
+//   battles/{mã phòng} = { hostUid, status, topic, label, questions, current, startedAt, answer, board, createdAt }
+//     questions không có đáp án (ai có mã phòng cũng đọc được phòng); answer = đáp án câu vừa hỏi, chủ phòng chỉ ghi lúc 'reveal'.
 //     status: 'lobby' (chờ người vào) → 'question' (đang hỏi câu current) → 'reveal' (hiện đáp án + bảng điểm) → … → 'done'
 //   battles/{mã phòng}/players/{mã người chơi} = { name, joinedAt, answers: { "0": { choice, at } } }
 // Ai quét QR cũng vào được, chỉ cần khai tên; người mở phòng không chơi, chỉ hiện câu hỏi và bảng điểm.
@@ -44,6 +45,9 @@ export function battleQuestions(items, random = Math.random) {
     };
   });
 }
+
+// Bản đưa lên phòng: bỏ đáp án đúng, đáp án chỉ nằm ở máy chủ phòng.
+export const publicQuestions = questions => questions.map(({ correct, ...item }) => item);
 
 const millis = value => (value?.toMillis ? value.toMillis() : value instanceof Date ? value.getTime() : Number(value));
 // Điểm từng người sau các câu đã hỏi (đến hết câu upTo). startedAt: { [câu]: mốc bắt đầu câu đó }.

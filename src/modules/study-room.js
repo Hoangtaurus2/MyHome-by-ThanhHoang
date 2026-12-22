@@ -1,3 +1,4 @@
+// Phòng học: cây bộ thẻ, màn học thẻ, lịch học (ô vuông theo ngày), lưu tiến độ, hạn mức User.
 import { libraryData } from './curriculum-store.js';
 import { setStudyActivityProvider, unionDecks } from './study-today.js';
 import { clockText, createStudyTime, dayOf, studySeconds, withLocalTime } from './study-time.js';
@@ -13,8 +14,7 @@ import { clipboardImageFile, compressImage } from './anki-image.js';
 import { icon } from '../components/icons.js';
 import { DECK_TAGS, deckCounts, deckTag, effectiveFlags, hiddenRoots, parentTrail, setDeckTag, toggleFlag } from './deck-flags.js';
 import { aiButtons, askAi } from './ai-ask.js';
-import { aidDocId, aidFits, aidView, fetchAid, guideBox, guideErrorMessage, translatedParts } from './card-guide.js';
-import { canUseGeminiKey } from './gemini-key.js';
+import { aidDocId, aidFits, aidView, canUseGuide, fetchAid, guideBox, guideErrorMessage, translatedParts } from './card-guide.js';
 import { canSpeak, cardCopyText, cardLanguage, cardSpeechText, cardToolButtons, copyToClipboard, speak, stopSpeaking, translateCard } from './card-tools.js';
 import { BASE_CARDS, KEEP_RULE_TEXT, currentFire, ensureFire, fireCardLimit, noteFireToday, resetFire, showsFire } from './study-fire.js';
 import { createFastCounter, guardsRole, recordStrike, showStrikeNotice } from './study-guard.js';
@@ -575,7 +575,7 @@ function cardView() {
   const aidsOn = !editing && card.type !== 'occlusion';
   // Bật Dịch: chữ gốc xen kẽ chữ dịch ngay trên thẻ (translatedParts); bật Hướng dẫn: khung ngay dưới các lựa chọn.
   const tr = aidsOn && anki.showTranslate ? translatedParts(current) : null;
-  const guided = aidsOn && anki.showGuide && canUseGeminiKey(session.role);
+  const guided = aidsOn && anki.showGuide && canUseGuide(session.role);
   const guideHtml = guided ? guideBox(current) : '';
   let body = '';
   let suggested = 0;
@@ -619,7 +619,7 @@ function cardView() {
   // Nút Ẩn · Xoá · Sửa thẻ và dãy hỗ trợ + AI mặc định ẩn (study-peek): rê chuột / chạm vào chỗ đó thì hiện, bật bóng đèn thì hiện hết.
   const hideButton = !editing && canHideCards(session.role) ? '<button type="button" class="outline-btn study-bar-btn study-peek" data-card-hide data-tip="Ẩn thẻ này khỏi bộ thẻ của anh">Ẩn</button>' : '';
   const deleteButton = !editing && canDeleteCards(session.role) ? `<button type="button" class="outline-btn study-bar-btn study-peek" data-card-delete data-tip="${canEditAnki(session.role) ? 'Xoá thẻ khỏi bộ thẻ chung' : 'Xoá khỏi bộ thẻ của anh và gửi Admin, Mod duyệt'}">Xoá</button>` : '';
-  const aids = !editing && card.type !== 'occlusion' ? `<div class="study-peek">${aiButtons(cardToolButtons({ translated: anki.showTranslate, guided: anki.showGuide && canUseGeminiKey(session.role), speaking: anki.speaking, guide: canUseGeminiKey(session.role) }))}</div>` : '';
+  const aids = !editing && card.type !== 'occlusion' ? `<div class="study-peek">${aiButtons(cardToolButtons({ translated: anki.showTranslate, guided: anki.showGuide && canUseGuide(session.role), speaking: anki.speaking, guide: canUseGuide(session.role) }))}</div>` : '';
   const bulbTip = anki.bulb ? 'Tắt đèn: ẩn bớt các nút' : 'Bật đèn: hiện các nút ẩn và phím tắt';
   const bulbButton = editing ? '' : `<button type="button" class="study-bulb${anki.bulb ? ' is-on' : ''}" data-study-bulb aria-pressed="${anki.bulb}" aria-label="${bulbTip}" data-tip="${bulbTip}">${BULB_ICON}</button>`;
   const bulb = editing ? '' : `${aids}
@@ -1112,10 +1112,11 @@ export function mountStudyRoom(root, account) {
     current.fast = fast;
     if (!strike) return;
     const uid = anki.uid;
-    recordStrike(uid).then(async count => {
-      if (count === 3) await resetFire(uid).catch(() => {});
+    // Lưu phần đã học trước khi ghi vi phạm: lần thứ 4 là khoá ngay, sau đó máy chủ không nhận tiến độ nữa.
+    flush().then(() => recordStrike(uid)).then(async count => {
+      if (count === 3) resetFire(uid);
       await showStrikeNotice(count);
-      if (count >= 4) { await flush(); location.reload(); }
+      if (count >= 4) location.reload();
     }, () => {});
   };
   const choose = choice => {
@@ -1191,7 +1192,7 @@ export function mountStudyRoom(root, account) {
   };
   // Nút Dịch (mọi vai) và nút Hướng dẫn (Member+) là công tắc bật/tắt, hiện ngay trên thẻ; sang câu hỏi mới thì tự tắt (presentNext).
   const toggleAidPart = (session, part) => {
-    if (part === 'guide' && !canUseGeminiKey(session.role)) return;
+    if (part === 'guide' && !canUseGuide(session.role)) return;
     const flag = part === 'guide' ? 'showGuide' : 'showTranslate';
     anki[flag] = !anki[flag];
     rerender();
@@ -1200,7 +1201,7 @@ export function mountStudyRoom(root, account) {
     const session = anki.session;
     const current = session?.current;
     if (anki.view !== 'study' || !current || session.editing || current.resolved.card.type === 'occlusion') return;
-    if (anki.showTranslate || (anki.showGuide && canUseGeminiKey(session.role))) ensureAid(session, current);
+    if (anki.showTranslate || (anki.showGuide && canUseGuide(session.role))) ensureAid(session, current);
   };
   const reveal = () => { const current = anki.session?.current; if (current && !current.revealed) { checkSpeed(current); current.revealed = true; rerender(); } };
 

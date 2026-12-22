@@ -7,11 +7,12 @@
 //   - Lửa chỉ để tăng giới hạn thẻ, không liên quan việc lên Member.
 //   - Quà Admin tặng theo ngày: 🐝 Chăm chỉ +100 thẻ/ngày (ong bay ở Phòng học), 🦉 Cú đêm +200 thẻ/ngày (cú ở Thư viện), xem critters.js.
 //     users/{uid}/gifts/current { bee, owl, books, grad, gold: 'YYYY-MM-DD' } = ngày cuối còn quà; chỉ Admin ghi được (firestore.rules).
-// Lưu: users/{uid}/ankiStats/fire { fire, day } = lửa đầu ngày `day`. Mỗi ngày ghi tối đa 1 lần (khi sang ngày mới),
-// các ngày ở giữa tính lại từ lịch học users/{uid}/ankiActivity/{năm} (số thẻ days.{ngày}.cards, giờ ngồi học days.{ngày}.room).
+// Lưu: users/{uid}/ankiStats/fire { fire, day } = lửa đầu ngày `day`. Từ 0.7.4 chỉ máy chủ ghi, mỗi đêm một lần
+// (functions/src/leaderboard-job.js), để không ai tự sửa số lửa. Web chỉ đọc; các ngày từ đó đến nay tính lại từ lịch học users/{uid}/ankiActivity/{năm} (số thẻ days.{ngày}.cards, giờ ngồi học days.{ngày}.room).
 import { dayOf, studySeconds, withLocalTime } from './study-time.js';
 import { withLocalPractice } from './practice-time.js';
-import { BASE_CARDS, FIRE_START, KEEP_CARDS, KEEP_PRACTICE_SECONDS, KEEP_STUDY_SECONDS, STEP_CARDS, cleanSnapshot, dayKept, fireCardLimit, keptOn, nextDay, practiceSeconds, rollFire } from '../../functions/src/fire-rules.js';
+import { loadGuard } from './study-guard.js';
+import { BASE_CARDS, FIRE_START, KEEP_CARDS, KEEP_PRACTICE_SECONDS, KEEP_STUDY_SECONDS, STEP_CARDS, applyPenalty, cleanSnapshot, dayKept, fireCardLimit, keptOn, nextDay, practiceSeconds, rollFire } from '../../functions/src/fire-rules.js';
 
 export { BASE_CARDS, FIRE_START, KEEP_CARDS, KEEP_PRACTICE_SECONDS, KEEP_STUDY_SECONDS, STEP_CARDS, dayKept, fireCardLimit, nextDay, rollFire };
 export const FIRE_EVENT = 'myhome-fire';
@@ -65,14 +66,13 @@ export function currentFire(now = new Date()) {
 }
 // Số liệu đã lưu trên tài khoản của một ngày (Phòng tập cộng giờ luyện tập của các máy khác).
 export const fireDayEntry = (day, uid) => (uid && state.uid === uid && state.snapshot ? state.days[day] : null);
-// Vi phạm lần 3 (study-guard.js): lửa về 0 từ hôm nay.
-export async function resetFire(uid, now = new Date()) {
-  if (!uid) return;
+// Vi phạm lần 3 (study-guard.js): lửa về 0 từ hôm nay, hôm nay không được tính. Ngày phạt đã lưu ở guard/strikes.penaltyDay
+// (máy chủ và lần mở sau đọc từ đó), ở đây chỉ đổi số đang hiện.
+export function resetFire(uid, now = new Date()) {
+  if (!uid || state.uid !== uid || !state.snapshot) return;
   const today = dayOf(now.getTime());
-  const [{ doc, setDoc, serverTimestamp }, { db }] = await store();
-  // penaltyDay: hôm nay không được tính giữ lửa (fire-rules.js keptOn).
-  await setDoc(doc(db, 'users', uid, 'ankiStats', 'fire'), { fire: 0, day: today, penaltyDay: today, updatedAt: serverTimestamp() });
-  if (state.uid === uid && state.snapshot) { state.snapshot = { fire: 0, day: today, penaltyDay: today }; paintFire(); }
+  state.snapshot = { fire: 0, day: today, penaltyDay: today };
+  paintFire();
 }
 // Giới hạn thẻ hôm nay của User (chưa tải xong thì tạm 200).
 export const currentCardLimit = () => currentFire()?.limit ?? BASE_CARDS;
@@ -83,7 +83,7 @@ const mergeEntry = (a = {}, b = {}) => ({
   room: { ...(a?.room || {}), ...Object.fromEntries(Object.entries(b?.room || {}).map(([dev, s]) => [dev, Math.max(Number(s) || 0, Number(a?.room?.[dev]) || 0)])) }
 });
 
-// Tải lửa của tài khoản (một lần mỗi phiên): 1 lượt đọc bản lưu + lịch học các năm cần dùng; sang ngày mới thì ghi bản lưu 1 lần.
+// Tải lửa của tài khoản (một lần mỗi phiên): 1 lượt đọc mốc lửa + lịch học các năm cần dùng, không ghi gì.
 export function ensureFire(uid, role = state.role) {
   if (!uid) return Promise.resolve(null);
   if (state.uid !== uid) Object.assign(state, { uid, snapshot: null, days: {}, years: new Set(), gifts: {}, today: null, loading: null });
@@ -91,19 +91,17 @@ export function ensureFire(uid, role = state.role) {
   if (state.snapshot) { paintFire(); return Promise.resolve(currentFire()); }
   if (state.loading) return state.loading;
   state.loading = (async () => {
-    const [{ doc, getDoc, setDoc, serverTimestamp }, { db }] = await store();
-    const fireRef = doc(db, 'users', uid, 'ankiStats', 'fire');
-    const [fireDoc, giftDoc] = await Promise.all([getDoc(fireRef), getDoc(doc(db, 'users', uid, 'gifts', 'current')).catch(() => null)]);
-    const saved = cleanSnapshot(fireDoc.data());
+    const [{ doc, getDoc }, { db }] = await store();
+    const [fireDoc, giftDoc, guard] = await Promise.all([getDoc(doc(db, 'users', uid, 'ankiStats', 'fire')), getDoc(doc(db, 'users', uid, 'gifts', 'current')).catch(() => null), loadGuard(uid)]);
     const now = new Date();
     const today = dayOf(now.getTime());
+    const saved = applyPenalty(fireDoc.data(), guard?.penaltyDay, today);
     const years = [];
     for (let year = Number(saved.day.slice(0, 4)); year <= now.getFullYear(); year += 1) years.push(year);
     const docs = await Promise.all(years.map(year => getDoc(doc(db, 'users', uid, 'ankiActivity', String(year)))));
     const days = Object.assign({}, ...docs.map(snapshot => snapshot.data()?.days || {}));
     if (state.uid !== uid) return null;
     const rolled = rollFire(saved, withLocalPractice(uid, withLocalTime(uid, days, now.getTime()), now.getTime()), today);
-    if (rolled.day !== saved.day) setDoc(fireRef, { fire: rolled.fire, day: rolled.day, updatedAt: serverTimestamp() }).catch(() => {});
     Object.assign(state, { snapshot: rolled, days, years: new Set(years), gifts: giftDoc?.data() || {} });
     paintFire();
     return currentFire();

@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Kho Firebase Storage: ảnh Phòng tập practice/<mã ảnh> (0.6.51), sách dịch books/<mã chương>.html (0.6.66).
 // Ai cũng xem được, giống câu hỏi và ảnh Phòng tập trên Firestore trước đây (practiceQuestions, ankiImages đều đọc công khai).
-// Admin và Mod (hồ sơ users/{uid} đang hoạt động; Mod từ 0.6.52) được tải lên, chỉ Admin xoá; ảnh ≤ 1 MB.
+// Chỉ Admin (hồ sơ users/{uid} đang hoạt động) tải lên, xoá; ảnh ≤ 1 MB (0.7.4: Mod không còn tải lên).
 service firebase.storage {
   match /b/{bucket}/o {
     function isAdmin() {
@@ -10,15 +10,10 @@ service firebase.storage {
         && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.status == 'active'
         && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
-    function isEditor() {
-      return request.auth != null
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.status == 'active'
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['admin', 'mod'];
-    }
 
     match /practice/{imageId} {
       allow read: if imageId.matches('img_[A-Za-z0-9]+');
-      allow create, update: if isEditor()
+      allow create, update: if isAdmin()
         && imageId.matches('img_[A-Za-z0-9]+')
         && request.resource.size < 1024 * 1024
         && request.resource.contentType.matches('image/(webp|jpeg|png)');

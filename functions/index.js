@@ -1,11 +1,11 @@
+// Cloud Functions: tài khoản con (tạo, chuyển, khoá) và việc chạy mỗi đêm (bảng xếp hạng, mốc lửa, dọn phòng thi đấu).
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { deleteOldBattles } from './src/battle-cleanup.js';
 import { buildLeaderboard } from './src/leaderboard-job.js';
-import { normalizeWrite, writeTab } from './src/drl-sheet.js';
-import { PREP_SCHEMA, aidDocId, canUseGemini, guideInstruction, guideLimitFor, normalizeGeminiKey, normalizeGuideRequest, parsePrep } from './src/card-guide-prompt.js';
 import {
   canCreateManagedChild,
   canIssueManagedToken,
@@ -206,128 +206,10 @@ export const disableManagedAccount = onCall(callableOptions, async request => {
   }
 });
 
-// ---- Nút Dịch ở Phòng học: Gemini dạy cách làm câu hỏi ----
-// Mỗi tài khoản Member, Mod, Admin tự thêm khoá Gemini của mình (Tài khoản › Khoá Gemini); không có khoá thì không dùng được.
-// Khoá cất ở aiKeys/{uid} (luật Firestore chặn mọi đọc/ghi từ trang web), chỉ hàm máy chủ đọc; trang web chỉ biết 4 ký tự cuối.
-// gemini-flash-lite-latest trả lời trong vài giây; gemini-flash-latest đo ngày 2026-11-16 có lúc treo quá 90 giây nên chỉ dùng model khác làm dự phòng khi bản lite bận.
-const GEMINI_MODELS = (process.env.GEMINI_MODELS || 'gemini-flash-lite-latest,gemini-2.5-flash').split(',').map(item => item.trim()).filter(Boolean);
-const GEMINI_TIMEOUT_MS = 35_000;
-const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
-const vnDay = (now = new Date()) => new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
-const aiCallableOptions = { ...callableOptions, timeoutSeconds: 90, maxInstances: 3 };
-
-async function geminiActor(uid) {
-  const actor = await profile(uid);
-  if (actor.status !== 'active' || !canUseGemini(actor.role)) throw new HttpsError('permission-denied', 'Chỉ tài khoản Member, Mod, Admin dùng được Gemini.');
-  return actor;
-}
-
-export const geminiKey = onCall(aiCallableOptions, async request => {
-  const uid = requireAuth(request);
-  await geminiActor(uid);
-  const ref = db.doc(`aiKeys/${uid}`);
-  const action = String(request.data?.action || 'status');
-  if (action === 'remove') { await ref.delete(); return { hasKey: false }; }
-  if (action === 'save') {
-    const key = normalizeGeminiKey(request.data?.key);
-    if (!key) throw new HttpsError('invalid-argument', 'Khoá không đúng dạng. Anh copy lại nguyên khoá ở Google AI Studio.');
-    // Gọi thử Gemini để biết ngay khoá đúng hay sai.
-    const check = await fetch(`${GEMINI_BASE}/models?pageSize=1`, { headers: { 'x-goog-api-key': key } });
-    if (!check.ok) throw new HttpsError('invalid-argument', check.status === 429 ? 'Khoá đúng nhưng Gemini đang bận, anh lưu lại sau ít phút.' : 'Google báo khoá này không dùng được. Anh kiểm tra lại khoá.');
-    await ref.set({ key, last4: key.slice(-4), updatedAt: FieldValue.serverTimestamp() });
-    return { hasKey: true, last4: key.slice(-4) };
-  }
-  const saved = await ref.get();
-  return saved.exists ? { hasKey: true, last4: saved.data().last4 || '' } : { hasKey: false };
-});
-
-export const cardGuide = onCall(aiCallableOptions, async request => {
-  const uid = requireAuth(request);
-  const input = normalizeGuideRequest(request.data);
-  if (!input) throw new HttpsError('invalid-argument', 'Nội dung thẻ không hợp lệ.');
-  const actor = await geminiActor(uid);
-  const key = (await db.doc(`aiKeys/${uid}`).get()).data()?.key;
-  if (!key) throw new HttpsError('failed-precondition', 'Anh chưa thêm khoá Gemini. Vào Tài khoản › Khoá Gemini để thêm.');
-  // Khoá của chính người dùng nên chỉ chặn bấm dồn dập (giữ chi phí máy chủ thấp).
-  const usageRef = db.doc(`guideUsage/${uid}_${vnDay()}`);
-  const limit = guideLimitFor(actor.role);
-  await db.runTransaction(async tx => {
-    const used = Number((await tx.get(usageRef)).data()?.count || 0);
-    if (used >= limit) throw new HttpsError('resource-exhausted', `Hôm nay đã dùng hết ${limit} lượt hướng dẫn.`);
-    tx.set(usageRef, { uid, count: used + 1, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-  });
-  const body = JSON.stringify({
-    systemInstruction: { parts: [{ text: guideInstruction(input) }] },
-    contents: [{ role: 'user', parts: [{ text: input.content }] }],
-    generationConfig: input.mode === 'prep'
-      ? { temperature: 0.3, maxOutputTokens: 8192, responseMimeType: 'application/json', responseSchema: PREP_SCHEMA }
-      : input.mode === 'hints'
-      ? { temperature: 0.2, maxOutputTokens: 1024, responseMimeType: 'application/json' }
-      : { temperature: 0.4, maxOutputTokens: 4096 }
-  });
-  // Model đầu bận (503/429/500) hoặc quá 35 giây thì thử model sau.
-  let last = null;
-  const limits = [];
-  for (const model of GEMINI_MODELS) {
-    let response;
-    try {
-      response = await fetch(`${GEMINI_BASE}/models/${model}:generateContent`, { method: 'POST', signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS), headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body });
-    } catch (error) { last = { status: 'timeout', model }; console.error('Gemini timeout', model, String(error)); continue; }
-    const data = await response.json().catch(() => ({}));
-    if (response.ok) {
-      const text = (data.candidates?.[0]?.content?.parts || []).filter(part => !part.thought).map(part => part.text || '').join('').trim();
-      if (text && input.mode === 'prep') return savePrep(uid, input, text, data.modelVersion || model);
-      if (text) return { text, model: data.modelVersion || model };
-      last = { status: 'empty', model };
-      continue;
-    }
-    console.error('Gemini error', model, response.status, JSON.stringify(data).slice(0, 600));
-    if (response.status === 400 || response.status === 401 || response.status === 403) throw new HttpsError('failed-precondition', 'Khoá Gemini không còn dùng được. Vào Tài khoản › Khoá Gemini để thay khoá mới.');
-    last = { status: response.status, model, ...(response.status === 429 ? geminiQuota(data) : {}) };
-    if (response.status === 429) limits.push(last);
-  }
-  if (limits.length) {
-    // Mọi model đều hết lượt. Hết lượt theo NGÀY thì phải chờ sang ngày (giờ Mỹ), hết theo PHÚT thì chờ vài chục giây.
-    const daily = limits.every(item => item.daily);
-    const retryAfter = daily ? 0 : Math.max(5, Math.min(...limits.map(item => item.retryAfter || 60)));
-    throw new HttpsError('resource-exhausted', daily
-      ? 'Khoá Gemini của anh đã hết lượt miễn phí hôm nay (Google đặt lại lúc nửa đêm giờ Mỹ, khoảng 15 giờ chiều giờ Việt Nam).'
-      : `Gemini giới hạn số lượt mỗi phút của gói miễn phí, anh chờ khoảng ${retryAfter} giây rồi thử lại.`, { daily, retryAfter });
-  }
-  throw new HttpsError('unavailable', 'Gemini đang quá tải, anh bấm Thử lại sau ít giây.');
-});
-
-// Google trả 429 kèm chi tiết: QuotaFailure (quotaId có "PerDay" là hết lượt trong ngày) và RetryInfo (chờ bao lâu, vd "37s").
-function geminiQuota(data) {
-  const details = Array.isArray(data?.error?.details) ? data.error.details : [];
-  const ids = details.flatMap(item => (item.violations || []).map(violation => String(violation.quotaId || violation.quotaMetric || '')));
-  const delay = details.find(item => item.retryDelay)?.retryDelay;
-  const retryAfter = Math.ceil(Number.parseFloat(String(delay || '').replace(/s$/, '')) || 0);
-  return { daily: ids.some(id => /PerDay/i.test(id)), retryAfter, quota: ids.join(',') };
-}
-
-// Lưu bản làm sẵn để mọi người học thẻ này dùng lại (trang web chỉ được đọc, không được ghi: xem firestore.rules).
-async function savePrep(uid, input, text, model) {
-  const parsed = parsePrep(text, { pieces: input.pieces, choices: input.choices });
-  if (!parsed.guide) throw new HttpsError('unavailable', 'Gemini trả về thiếu phần hướng dẫn, anh bấm Thử lại.');
-  const aid = { deckId: input.deckId, cardId: input.cardId, reverse: input.reverse, hash: input.hash, lang: input.lang, kind: input.kind, ...parsed, model, by: uid };
-  await db.doc(`cardAids/${aidDocId(input.deckId, input.cardId, input.reverse)}`).set({ ...aid, updatedAt: FieldValue.serverTimestamp() });
-  return { aid, model };
-}
-
 // Bảng xếp hạng (Phòng khách → Sự kiện): mỗi ngày 0:05 giờ Việt Nam tính cho ngày hôm qua, ghi vào shared/leaderboard.
-// Quét ĐRL trên trình duyệt (tiện ích MyHome): web gửi các dòng, máy chủ ghi vào sheet ĐRL. Chỉ Admin.
-export const drlWriteTab = onCall({ ...callableOptions, timeoutSeconds: 60 }, async request => {
-  const uid = requireAuth(request);
-  const actor = await profile(uid);
-  if (actor.status !== 'active' || actor.role !== 'admin') throw new HttpsError('permission-denied', 'Chỉ Admin ghi được sheet ĐRL.');
-  const input = normalizeWrite(request.data);
-  if (!input) throw new HttpsError('invalid-argument', 'Dữ liệu ghi sheet không hợp lệ.');
-  try { return { written: await writeTab(input) }; }
-  catch (error) { throw new HttpsError('failed-precondition', String(error?.message || error)); }
-});
-
 export const nightlyLeaderboard = onSchedule({ schedule: '5 0 * * *', timeZone: 'Asia/Ho_Chi_Minh', region: 'asia-southeast1', memory: '256MiB', timeoutSeconds: 300, maxInstances: 1, retryCount: 1 }, async () => {
   const board = await buildLeaderboard(db);
   await db.doc('shared/leaderboard').set({ ...board, updatedAt: FieldValue.serverTimestamp() });
+  // Dọn hỏng thì đêm sau dọn lại, không ảnh hưởng bảng xếp hạng.
+  await deleteOldBattles(db).catch(error => console.error('deleteOldBattles', error));
 });

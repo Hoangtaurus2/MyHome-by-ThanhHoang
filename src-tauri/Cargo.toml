@@ -1,6 +1,6 @@
 [package]
 name = "myhome"
-version = "0.5.31"
+version = "0.0.0" # không dùng: số bản của app lấy từ package.json (tauri.conf.json)
 description = "A Tauri App"
 authors = ["you"]
 license = ""

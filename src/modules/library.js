@@ -1,3 +1,4 @@
+// Thư viện: học kỳ → học phần → giảng viên → buổi học, link Slide/Photo/Audio/Doc/Anki, sửa link (Admin).
 import { applyCourseOrderLocally, clearPersonalCourseOrder, libraryData, saveCourseOrder, saveTimetableLecturers, withTimetableLecturers } from './curriculum-store.js';
 import { canSortCourses, hasPersonalOrder, moveItem, sortsShared } from './course-order.js';
 import { semesterDateText } from './semester-calendar.js';

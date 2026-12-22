@@ -1,3 +1,4 @@
+// Giao diện Đóng góp tài nguyên: gửi link, theo dõi và duyệt (resourceSubmissions).
 import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where } from './firestore-metered.js';
 import { db } from '../firebase.js';
 import { canContributeResources, escapeHtml, grantApplies, hasActivePermission } from './access-policy.js';

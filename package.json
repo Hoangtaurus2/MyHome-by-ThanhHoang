@@ -1,7 +1,7 @@
 {
   "name": "my-home",
   "private": true,
-  "version": "0.7.3",
+  "version": "0.7.4",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --mode emulator",
@@ -11,6 +11,7 @@
     "app:dev": "tauri dev --config src-tauri/tauri.local.conf.json",
     "app:build": "tauri build",
     "preview": "vite preview --host 127.0.0.1",
+    "map": "node scripts/ban-do-code.mjs",
     "test": "for file in tests/*.test.mjs; do node \"$file\" || exit 1; done",
     "test:appcheck-emulator": "JAVA_HOME=/opt/homebrew/opt/openjdk@21 PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH firebase emulators:exec --project demo-my-home-appcheck --only functions,firestore --log-verbosity QUIET \"node tests/functions-appcheck-emulator.integration.mjs\"",
     "test:local-e2e": "JAVA_HOME=/opt/homebrew/opt/openjdk@21 PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH firebase emulators:exec --project demo-my-home-local --only auth,firestore,functions --log-verbosity QUIET \"node tests/managed-accounts-emulator.integration.mjs\"",

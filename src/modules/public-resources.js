@@ -1,3 +1,4 @@
+// Tài nguyên công khai đã duyệt (sharedResources): câu truy vấn và phần hiển thị.
 import { collection, getDocs, query, where } from './firestore-metered.js';
 import { db } from '../firebase.js';
 import { escapeHtml } from './access-policy.js';

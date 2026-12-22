@@ -25,13 +25,13 @@ export const AUTO_STAGES = STAGES.filter(stage => stage.id !== 'cards');
 export const stageIndex = id => STAGES.findIndex(stage => stage.id === id);
 // Model Claude cho bước Chuẩn hoá, Bộ câu hỏi (bước 1 anh tự Nhập/Dán md). App chỉ nhận đúng các id này.
 export const MODELS = [
-  { id: 'claude-opus-5-5', label: 'Opus 5.5', power: 'Mạnh nhất', speed: 'Chậm nhất, tốn hạn mức nhất', hint: 'Chuẩn hoá: bài khó, nhiều thuật ngữ, cần sắp xếp lại kỹ.' },
-  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', power: 'Mạnh', speed: 'Nhanh vừa, tốn vừa', hint: 'Bộ câu hỏi.' },
+  { id: 'claude-opus-5-6', label: 'Opus 5.6', power: 'Mạnh nhất', speed: 'Chậm nhất, tốn hạn mức nhất', hint: 'Chuẩn hoá: bài khó, nhiều thuật ngữ, cần sắp xếp lại kỹ.' },
+  { id: 'claude-sonnet-5-6', label: 'Sonnet 5.6', power: 'Mạnh', speed: 'Nhanh vừa, tốn vừa', hint: 'Bộ câu hỏi.' },
   { id: 'claude-haiku-5-5', label: 'Haiku 5.5', power: 'Nhẹ', speed: 'Nhanh nhất, rẻ nhất', hint: 'Bài ngắn, việc đơn giản. Soạn thẻ dễ sót ý.' }
 ];
-export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+export const DEFAULT_MODEL = 'claude-sonnet-5-6';
 // Anh chốt 2026-11-25: Chuẩn hoá dùng Opus, các bước còn lại dùng Sonnet.
-export const STAGE_MODELS = { normalize: 'claude-opus-5-5', cards: 'claude-sonnet-5-5' };
+export const STAGE_MODELS = { normalize: 'claude-opus-5-6', cards: 'claude-sonnet-5-6' };
 export const stageModel = (stageId, saved) => modelFor(saved || STAGE_MODELS[stageId]).id;
 export const modelFor = id => MODELS.find(model => model.id === id) || MODELS.find(model => model.id === DEFAULT_MODEL);
 // Google Docs của bài (chặng 2): thư mục Drive giảng viên lấy từ link Drive; mã bài cố định theo thư mục Soạn bài.

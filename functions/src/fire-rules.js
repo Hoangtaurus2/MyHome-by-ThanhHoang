@@ -57,6 +57,30 @@ export function rollFire(snapshot, days = {}, today) {
   return { fire, day: end, ...(saved.penaltyDay && saved.penaltyDay >= end ? { penaltyDay: saved.penaltyDay } : {}) };
 }
 
+// Vi phạm lần 3 (users/{uid}/guard/strikes.penaltyDay): lửa về 0 từ ngày bị phạt, ngày đó không tính.
+// Bản lưu đã đi qua ngày phạt thì phần phạt nằm sẵn trong số lửa, không tính lại.
+export function applyPenalty(snapshot, penaltyDay, today) {
+  const saved = cleanSnapshot(snapshot);
+  return isDay(penaltyDay) && penaltyDay >= saved.day && penaltyDay <= today ? { fire: 0, day: penaltyDay, penaltyDay } : saved;
+}
+
+// ---------- Mốc lửa do máy chủ ghi (0.7.4, anh chốt 2026-12-22) ----------
+// users/{uid}/ankiStats/fire { fire, day } = lửa đầu ngày `day`. Chỉ máy chủ ghi (leaderboard-job.js, mỗi đêm); web chỉ đọc rồi cộng tiếp.
+// Mốc luôn chậm ANCHOR_LAG ngày để lịch học gửi lên trễ (máy khác, mất mạng) vẫn được tính. Vì vậy sửa lịch học các ngày cũ hơn mốc không tăng được lửa.
+export const ANCHOR_LAG = 2;
+const daysBetween = (from, to) => Math.max(0, Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000));
+
+// since: ngày tạo tài khoản, chỉ dùng khi chưa có mốc nào.
+export function advanceAnchor({ snapshot = null, days = {}, penaltyDay = '', since = '' }, today) {
+  let until = today;
+  for (let step = 0; step < ANCHOR_LAG; step += 1) until = previousDay(until);
+  const start = cleanSnapshot(snapshot || { fire: 0, day: since });
+  const day = start.day > today ? today : start.day;
+  // Mỗi ngày lửa chỉ tăng 1, nên số lửa không thể lớn hơn số ngày đã qua từ FIRE_START.
+  const fire = Math.min(start.fire, daysBetween(FIRE_START, day));
+  return rollFire(applyPenalty({ ...start, fire, day }, penaltyDay, until), days, until);
+}
+
 // ---------- Bảng xếp hạng (anh chốt 2026-12-10) ----------
 // Tính mỗi ngày một lần sau nửa đêm cho ngày hôm trước; User và Member chung một bảng; mỗi hạng mục 10 người.
 //   Tập trung = số thẻ học hôm đó · Kỉ luật = số phút luyện tập hôm đó · Bền bỉ = số lửa (lửa đầu ngày hôm nay, đã gồm hôm qua).
@@ -78,7 +102,7 @@ export function boardEntry({ name, days = {}, snapshot = null, penaltyDay = '' }
     name: boardName(name),
     focus: penalized ? 0 : entryCards(entry),
     discipline: penalized ? 0 : Math.floor(practiceSeconds(entry) / 60),
-    endurance: rollFire(snapshot, days, today).fire
+    endurance: rollFire(applyPenalty(snapshot, penaltyDay, today), days, today).fire
   };
 }
 

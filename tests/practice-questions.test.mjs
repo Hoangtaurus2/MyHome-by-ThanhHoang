@@ -44,9 +44,9 @@ assert.equal(withImage(parsed[1].card, 'img_abc123').image, 'img_abc123');
 // Xáo lựa chọn: chỉ các ô có chữ, đủ cả.
 assert.deepEqual([...choiceOrder(parsed[1].card)].sort(), [0, 1, 2, 3]);
 
-// Admin và Mod mới thấy nút cài đặt (Mod từ 0.6.52), nút ẩn tới khi rê chuột; mục Giải phẫu… không còn chữ "Đang phát triển".
+// Chỉ Admin thấy nút cài đặt (0.7.4), nút ẩn tới khi rê chuột; mục Giải phẫu… không còn chữ "Đang phát triển".
 const room = readFileSync(new URL('../src/modules/practice-room.js', import.meta.url), 'utf8');
-assert.ok(room.includes("['admin', 'mod'].includes(currentEffectiveRole())") && room.includes('data-practice-settings'));
+assert.ok(room.includes("currentEffectiveRole() === 'admin' ? `<button type=\"button\" class=\"icon-btn practice-settings-btn\""));
 assert.ok(!room.includes('Đang phát triển.'));
 console.log('PASS practice questions');
 

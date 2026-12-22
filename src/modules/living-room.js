@@ -1,3 +1,4 @@
+// Phòng khách: lịch tháng, thẻ buổi học, Sự kiện và phiếu ĐRL, Deadline, Ghi chú.
 import { icon } from '../components/icons.js';
 import { currentEffectiveRole, isReadOnlyRole } from './role-preview.js';
 import { escapeHtml } from './access-policy.js';

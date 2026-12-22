@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BATTLE_SIZE, allAnswered, answerPoints, battleBoard, battleCode, battleQuestions, cleanName, isBattleCode, playerId } from '../src/modules/battle-rules.js';
+import { BATTLE_SIZE, allAnswered, answerPoints, battleBoard, battleCode, battleQuestions, cleanName, isBattleCode, playerId, publicQuestions } from '../src/modules/battle-rules.js';
 
 // Điểm = số giây còn lại lúc bấm đúng (ví dụ của anh: bấm lúc đồng hồ chỉ 8 → 8 điểm, chỉ 2 → 2 điểm); sai = 0.
 assert.equal(answerPoints(1500, true), 9);
@@ -30,6 +30,22 @@ for (const item of questions) {
   assert.equal(item.choices.length, 4);
 }
 assert.equal(questions[3].image, 'img_3xxxx');
+
+// Phòng ai có mã cũng đọc được nên câu đưa lên phòng không kèm đáp án (0.7.4).
+assert.ok(publicQuestions(questions).every(item => !('correct' in item) && item.choices.length === 4));
+const battle = readFileSync(new URL('../src/modules/practice-battle.js', import.meta.url), 'utf8');
+assert.match(battle, /questions: publicQuestions\(questions\)/);
+assert.match(battle, /answer: questions\[at\]\.correct, board/);
+
+// Phòng cũ quá 1 ngày bị xoá cả người chơi bên trong.
+{
+  const { deleteOldBattles } = await import('../functions/src/battle-cleanup.js');
+  const gone = []; let asked;
+  const db = { collection: name => ({ where: (field, op, date) => { asked = [name, field, op, date.toISOString()]; return { limit: () => ({ get: async () => ({ docs: [{ ref: 'r1' }, { ref: 'r2' }] }) }) }; } }), recursiveDelete: async ref => gone.push(ref) };
+  assert.equal(await deleteOldBattles(db, new Date('2026-12-22T17:05:00Z')), 2);
+  assert.deepEqual(asked, ['battles', 'createdAt', '<', '2026-12-21T17:05:00.000Z']);
+  assert.deepEqual(gone, ['r1', 'r2']);
+}
 
 // Bảng điểm: cộng các câu đúng theo giây sớm, câu sai/không trả lời không có điểm.
 const fixed = [{ correct: 0 }, { correct: 1 }, { correct: 2 }];

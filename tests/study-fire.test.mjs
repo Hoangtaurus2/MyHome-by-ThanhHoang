@@ -85,7 +85,10 @@ assert.match(critterSource, /bee: \{ route: 'living-room' \}, owl: \{ route: 'li
 assert.match(fireBadgeMarkup(gifted, 'user'), /🐝 Chăm chỉ \+100 thẻ đến 02\/12/);
 // Chỉ Admin ghi được quà; chủ tài khoản vẫn ghi các mục khác của mình.
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
-assert.match(rules, /allow write: if isAdmin\(\) \|\| \(ownsActiveProfile\(uid\) && !\(subcollection in \['gifts', 'guard'\]\)/);
+assert.match(rules, /allow write: if isAdmin\(\) \|\| \(ownsActiveProfile\(uid\) && !\(subcollection in \['gifts', 'guard', 'ankiStats'\]\)/);
+// Mốc lửa chỉ máy chủ ghi; web không ghi ankiStats/fire.
+assert.match(rules, /match \/ankiStats\/\{docId\} \{\s*allow write: if ownsActiveProfile\(uid\) && docId != 'fire';/);
+assert.doesNotMatch(readFileSync(new URL('../src/modules/study-fire.js', import.meta.url), 'utf8'), /setDoc/);
 const { giftDaysLeft, giftCells } = await import('../src/modules/study-fire.js');
 assert.equal(giftDaysLeft('2026-11-24', '2026-11-24'), 1);
 assert.equal(giftDaysLeft('2026-11-25', '2026-11-24'), 2);

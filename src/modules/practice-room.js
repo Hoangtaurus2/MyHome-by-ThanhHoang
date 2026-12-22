@@ -7,6 +7,7 @@ import { mountTopicQuiz } from './practice-quiz.js';
 import { topicChapters, topicImages } from './practice-packs.js';
 import { loadPracticeIndex } from './practice-store.js';
 import { currentEffectiveRole } from './role-preview.js';
+import { canProposePractice, openPracticeReview } from './practice-proposals.js';
 import { createPracticeClock, practiceLimit, savePracticeTime } from './practice-time.js';
 import { clockText } from './study-time.js';
 import { fireDayEntry, paintFire } from './study-fire.js';
@@ -52,13 +53,14 @@ export function renderPracticeRoom() {
            Bấm tên bài: phóng to bài tập đầy màn hình, khoá cuộn; bấm lại để thu về. -->
       <div class="practice-head">
         ${modeTabs('')}
+        ${currentEffectiveRole() === 'admin' ? '<button type="button" class="outline-btn practice-review-open" data-practice-review hidden></button>' : ''}
       </div>
       <div class="practice-anatomy" data-practice-anatomy hidden>
         <div class="practice-topic-head">
-          <!-- Tên bài ở giữa; bánh răng chỉ Admin/Mod thấy, ẩn tới khi rê chuột vào (anh dặn 2026-12-10). -->
+          <!-- Tên bài ở giữa; bánh răng chỉ Admin thấy (Mod đề xuất sửa như mọi người, từ 0.7.4), ẩn tới khi rê chuột vào (anh dặn 2026-12-10). -->
           <h2 class="practice-level practice-zoom" data-practice-anatomy-title data-practice-zoom role="button" tabindex="0" title="Bấm để phóng to / thu nhỏ">Giải phẫu</h2>
           <div class="practice-score" data-practice-topic-score></div>
-          <div class="practice-side">${['admin', 'mod'].includes(currentEffectiveRole()) ? `<button type="button" class="icon-btn practice-settings-btn" data-practice-settings aria-label="Cài đặt Phòng tập" title="Cài đặt: tạo câu hỏi">${icon('settings', 24)}</button>` : ''}<span class="practice-clock" data-practice-topic-clock aria-label="Số giây còn lại"></span></div>
+          <div class="practice-side">${canProposePractice(currentEffectiveRole()) ? `<button type="button" class="icon-btn practice-propose-btn" data-practice-propose aria-label="Đề xuất sửa câu này" title="Đề xuất sửa câu này" hidden>${icon('pencil', 18)}</button>` : ''}${currentEffectiveRole() === 'admin' ? `<button type="button" class="icon-btn practice-settings-btn" data-practice-settings aria-label="Cài đặt Phòng tập" title="Cài đặt: tạo câu hỏi">${icon('settings', 24)}</button>` : ''}<span class="practice-clock" data-practice-topic-clock aria-label="Số giây còn lại"></span></div>
         </div>
         <div class="practice-quiz" data-practice-quiz></div>
       </div>
@@ -256,7 +258,14 @@ export function mountPracticeRoom(root, account) {
   };
 
   // Giải phẫu, Sinh lý…: câu hỏi Admin tạo (practice-quiz.js); Admin bấm bánh răng để tạo thêm.
-  const quiz = mountTopicQuiz($('quiz'), $('topic-score'), $('topic-clock'), { clock });
+  const quiz = mountTopicQuiz($('quiz'), $('topic-score'), $('topic-clock'), { clock, proposeButton: $('propose') });
+  // Admin: số đề xuất sửa câu đang chờ duyệt, hiện ở màn chọn bài.
+  const reviewButton = $('review');
+  const paintReview = count => { reviewButton.hidden = !count; reviewButton.textContent = `${count} đề xuất sửa câu hỏi chờ duyệt`; };
+  if (reviewButton) {
+    import('./practice-store.js').then(module => module.loadPracticeProposals()).then(items => paintReview(items.length)).catch(() => {});
+    reviewButton.addEventListener('click', () => openPracticeReview({ uid: account?.uid || '', onChange: paintReview }));
+  }
   // Số hình, số câu cạnh khối Giải phẫu, Giải phẫu chức năng, Sinh lý (mục lục đã nhớ trên máy thì không đọc thêm).
   const sum = groups => Object.values(groups).reduce((total, chapters) => total + Object.values(chapters).reduce((a, b) => a + b, 0), 0);
   loadPracticeIndex().then(index => {
