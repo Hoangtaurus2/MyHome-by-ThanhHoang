@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.7',
+    date: '2026-12-22',
+    title: 'Phòng tập: khối Giải phẫu chức năng đổi tên thành Vận động',
+    status: 'local',
+    changes: {
+      improved: [
+        'Phòng tập: khối "Giải phẫu chức năng" giờ mang tên "Vận động" (ở màn chọn khối, Cài đặt và bảng câu hỏi). Câu hỏi và 4 vùng Đầu mặt cổ, Thân mình, Chi trên, Chi dưới giữ nguyên.',
+      ],
+    },
+  },
+  {
     version: '0.7.6',
     date: '2026-12-22',
     title: 'Theo dõi ĐRL: sự kiện xếp theo thứ tự tick Đã tham gia',

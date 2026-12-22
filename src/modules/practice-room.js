@@ -25,8 +25,8 @@ const OP_ICONS = { add: 'plus', sub: 'minus', mul: 'times', div: 'divide' };
 // Khối Sinh lý (anh chốt 4 phần 2026-12-04): Đại cương – Máu · Cơ quan tạng · Điều hoà · Thần kinh – Cơ. Cũng đang phát triển.
 const TOPICS = {
   anatomy: 'Giải phẫu', bone: 'Xương', joint: 'Khớp', muscle: 'Cơ', nerve: 'Thần kinh',
-  // Giải phẫu chức năng (anh dặn 2026-12-04): khối riêng, tách với Giải phẫu, chia theo vùng.
-  functional: 'Giải phẫu chức năng', 'fn-head': 'Đầu mặt cổ', 'fn-trunk': 'Thân mình', 'fn-upper': 'Chi trên', 'fn-lower': 'Chi dưới',
+  // Vận động, trước là Giải phẫu chức năng (anh dặn 2026-12-04, đổi tên 2026-12-22): khối riêng, tách với Giải phẫu, chia theo vùng.
+  functional: 'Vận động', 'fn-head': 'Đầu mặt cổ', 'fn-trunk': 'Thân mình', 'fn-upper': 'Chi trên', 'fn-lower': 'Chi dưới',
   physiology: 'Sinh lý', 'phys-blood': 'Đại cương – Máu', 'phys-organs': 'Cơ quan tạng', 'phys-regulation': 'Điều hoà (Nội tiết – Sinh sản)', 'phys-neuromuscle': 'Thần kinh – Cơ'
 };
 const TOPIC_GROUPS = [
@@ -266,7 +266,7 @@ export function mountPracticeRoom(root, account) {
     import('./practice-store.js').then(module => module.loadPracticeProposals()).then(items => paintReview(items.length)).catch(() => {});
     reviewButton.addEventListener('click', () => openPracticeReview({ uid: account?.uid || '', onChange: paintReview }));
   }
-  // Số hình, số câu cạnh khối Giải phẫu, Giải phẫu chức năng, Sinh lý (mục lục đã nhớ trên máy thì không đọc thêm).
+  // Số hình, số câu cạnh khối Giải phẫu, Vận động, Sinh lý (mục lục đã nhớ trên máy thì không đọc thêm).
   const sum = groups => Object.values(groups).reduce((total, chapters) => total + Object.values(chapters).reduce((a, b) => a + b, 0), 0);
   loadPracticeIndex().then(index => {
     for (const [top] of TOPIC_GROUPS) {
