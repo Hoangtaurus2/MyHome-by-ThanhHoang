@@ -9,7 +9,7 @@
 // practiceQuestions/{id} vẫn là bản gốc từng câu (Admin sửa, sao lưu); mỗi lần sửa thì gói của câu đó cập nhật theo.
 // Không phụ thuộc Firebase để kiểm thử được.
 import { normalizeCard } from './anki-cards.js';
-import { PRACTICE_DECKS, PRACTICE_TOPICS, cardImage, chapterName, isAnatomyTopic, questionSource, topicKeys } from './practice-questions.js';
+import { PRACTICE_DECKS, PRACTICE_TOPICS, cardImage, chapterName, isImageTopic, questionSource, topicKeys } from './practice-questions.js';
 import { PACK_MAX_KB, PACK_WARN_KB, answerText, docKb, isPublicPack } from '../../functions/src/practice-pack-strip.js';
 
 export const packIdOf = (id, topic) => {
@@ -50,7 +50,7 @@ export const packItems = pack => {
 };
 
 // Câu ra khi làm bài: không ẩn, trắc nghiệm; Giải phẫu thì phải có ảnh (giống quizItems).
-const playable = entry => entry && entry.hidden !== true && entry.card?.type === 'mcq' && (!isAnatomyTopic(entry.topic) || Boolean(cardImage(entry.card)));
+const playable = entry => entry && entry.hidden !== true && entry.card?.type === 'mcq' && (!isImageTopic(entry.topic) || Boolean(cardImage(entry.card)));
 // Dòng mục lục của một gói: topics = số câu làm bài được theo từng mục (hiện danh sách chương mà không phải tải gói),
 // total = số câu kể cả câu ẩn (trang Admin biết gói nào có câu của mục).
 // images = số hình khác nhau của các câu làm bài được, theo mục (màn chọn chương ghi "54 hình · 216 câu hỏi", anh dặn 2026-12-10).

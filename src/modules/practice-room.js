@@ -25,20 +25,34 @@ const OP_ICONS = { add: 'plus', sub: 'minus', mul: 'times', div: 'divide' };
 // Khối Sinh lý (anh chốt 4 phần 2026-12-04): Đại cương – Máu · Cơ quan tạng · Điều hoà · Thần kinh – Cơ. Cũng đang phát triển.
 const TOPICS = {
   anatomy: 'Giải phẫu', bone: 'Xương', joint: 'Khớp', muscle: 'Cơ', nerve: 'Thần kinh',
-  // Vận động, trước là Giải phẫu chức năng (anh dặn 2026-12-04, đổi tên 2026-12-22): khối riêng, tách với Giải phẫu, chia theo vùng.
-  functional: 'Vận động', 'fn-head': 'Đầu mặt cổ', 'fn-trunk': 'Thân mình', 'fn-upper': 'Chi trên', 'fn-lower': 'Chi dưới',
+  // Chức năng (Giải phẫu chức năng, anh dặn 2026-12-04, tên ngắn từ 2026-12-22): từng cơ, chia theo vùng.
+  // Vận động (Kinesiology) và Hình ảnh (chẩn đoán hình ảnh) thêm 2026-12-22: Vận động chia theo vùng khớp, Hình ảnh theo phương tiện.
+  functional: 'Chức năng', 'fn-head': 'Đầu mặt cổ', 'fn-trunk': 'Thân mình', 'fn-upper': 'Chi trên', 'fn-lower': 'Chi dưới',
+  kinesiology: 'Vận động', 'kin-upper': 'Chi trên', 'kin-lower': 'Chi dưới', 'kin-spine': 'Cột sống', 'kin-gait': 'Dáng đi',
+  imaging: 'Hình ảnh', 'img-xray': 'X quang', 'img-ct': 'CT', 'img-mri': 'MRI', 'img-us': 'Siêu âm',
   physiology: 'Sinh lý', 'phys-blood': 'Đại cương – Máu', 'phys-organs': 'Cơ quan tạng', 'phys-regulation': 'Điều hoà (Nội tiết – Sinh sản)', 'phys-neuromuscle': 'Thần kinh – Cơ'
 };
 const TOPIC_GROUPS = [
   ['anatomy', { bone: 'bone', joint: 'joint', muscle: 'muscle', nerve: 'nerve' }],
   ['functional', { 'fn-head': 'head', 'fn-trunk': 'trunk', 'fn-upper': 'arm', 'fn-lower': 'leg' }],
+  ['kinesiology', { 'kin-upper': 'kinElbow', 'kin-lower': 'kinKnee', 'kin-spine': 'kinSpine', 'kin-gait': 'kinGait' }],
+  ['imaging', { 'img-xray': 'xray', 'img-ct': 'ct', 'img-mri': 'mri', 'img-us': 'ultrasound' }],
   ['physiology', { 'phys-blood': 'blood', 'phys-organs': 'heart', 'phys-regulation': 'hormone', 'phys-neuromuscle': 'zap' }]
 ];
 const LABELS = { ...MODES, ...TOPICS };
 const isTopic = mode => mode in TOPICS;
 const modeButton = (mode, current, content) => `<button type="button" data-practice-mode="${mode}" class="${mode === current ? 'is-current' : ''}" aria-pressed="${mode === current}" aria-label="${LABELS[mode]}" title="${LABELS[mode]}">${content}</button>`;
 // Cạnh mỗi khối là thông tin (anh dặn 2026-12-10): Tính nhẩm = vô cực (đề sinh không hết); các mục câu hỏi = số hình, số câu (đọc ở mục lục gói).
-const modeInfo = top => `<div class="practice-mode-info" data-practice-info="${top}">${top === 'all' ? `<span class="practice-mode-infinity" title="Đề không giới hạn">${icon('infinity', 24)}</span>` : ''}</div>`;
+// Chữ mờ hướng dẫn nội dung mỗi khối (anh dặn 2026-12-22), nằm trên số hình, số câu.
+const MODE_HINTS = {
+  all: 'Cộng, trừ, nhân, chia nhẩm nhanh; đề sinh ngẫu nhiên, không hết.',
+  anatomy: 'Hình có đánh số (Netter, Gray\'s): gọi tên xương, khớp, cơ, thần kinh.',
+  functional: 'Từng cơ: nguyên ủy, bám tận, thần kinh chi phối, chức năng.',
+  kinesiology: 'Theo động tác: cơ chủ vận, trợ vận, đối vận, cố định; mặt phẳng và trục.',
+  imaging: 'Chẩn đoán hình ảnh: đọc phim X quang, CT, MRI, siêu âm có đánh số.',
+  physiology: 'Máu, cơ quan tạng, điều hoà nội tiết – sinh sản, thần kinh – cơ.'
+};
+const modeInfo = top => `<div class="practice-mode-info"><p class="practice-mode-hint">${MODE_HINTS[top] || ''}</p><div class="practice-mode-count" data-practice-info="${top}">${top === 'all' ? `<span class="practice-mode-infinity" title="Đề không giới hạn">${icon('infinity', 24)}</span>` : ''}</div></div>`;
 const modeTabs = current => `<div class="practice-mode-row"><div class="practice-modes" role="group" aria-label="Tính nhẩm">${modeButton('all', current, MODES.all)}<div class="practice-mode-ops">${Object.entries(OP_ICONS).map(([mode, name]) => modeButton(mode, current, icon(name, 18))).join('')}</div></div>${modeInfo('all')}</div>
         ${TOPIC_GROUPS.map(([top, subs]) => `<div class="practice-mode-row"><div class="practice-modes" role="group" aria-label="${TOPICS[top]}">${modeButton(top, current, TOPICS[top])}<div class="practice-mode-ops">${Object.entries(subs).map(([mode, name]) => modeButton(mode, current, icon(name, 19))).join('')}</div></div>${modeInfo(top)}</div>`).join('')}`;
 
@@ -266,7 +280,7 @@ export function mountPracticeRoom(root, account) {
     import('./practice-store.js').then(module => module.loadPracticeProposals()).then(items => paintReview(items.length)).catch(() => {});
     reviewButton.addEventListener('click', () => openPracticeReview({ uid: account?.uid || '', onChange: paintReview }));
   }
-  // Số hình, số câu cạnh khối Giải phẫu, Vận động, Sinh lý (mục lục đã nhớ trên máy thì không đọc thêm).
+  // Số hình, số câu cạnh khối Giải phẫu, Chức năng, Vận động, Hình ảnh, Sinh lý (mục lục đã nhớ trên máy thì không đọc thêm).
   const sum = groups => Object.values(groups).reduce((total, chapters) => total + Object.values(chapters).reduce((a, b) => a + b, 0), 0);
   loadPracticeIndex().then(index => {
     for (const [top] of TOPIC_GROUPS) {

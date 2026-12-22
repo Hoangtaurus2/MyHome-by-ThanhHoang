@@ -6,7 +6,7 @@ import { icon } from '../components/icons.js';
 import { askConfirm } from './ask-confirm.js';
 import { SHARP_IMAGE, compressImage } from './anki-image.js';
 import { CHOICE_LETTERS, normalizeCard, validateCard } from './anki-cards.js';
-import { ACCEPT_FILES, DEFAULT_PROMPT, PRACTICE_TOPICS, PROMPT_PLACEHOLDERS, cardImage, fileExtension, fileKind, isAnatomyTopic, parsePracticeQuestions, pastedFile, practicePrompt, withImage } from './practice-questions.js';
+import { ACCEPT_FILES, DEFAULT_PROMPT, PRACTICE_TOPICS, PROMPT_PLACEHOLDERS, cardImage, fileExtension, fileKind, isImageTopic, parsePracticeQuestions, pastedFile, practicePrompt, topicFullLabel, withImage } from './practice-questions.js';
 import { DEFAULT_MODEL, MODELS } from './lesson-builder.js';
 import { bigPackNotes } from './practice-packs.js';
 import { deletePracticeQuestion, loadPracticeIndex, loadPracticeQuestions, practiceImageSrc, rebuildPracticePacks, savePracticeQuestion, setPracticeHidden, updatePracticeQuestion, uploadPracticeImage } from './practice-store.js';
@@ -244,7 +244,7 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
       const card = normalizeCard({ ...edit.card, explanation: '' });
       const problem = validateCard(card);
       if (problem) { setError(problem); return; }
-      if (isAnatomyTopic(edit.topic) && !edit.imageId && !edit.newImage) { setError('Giải phẫu chỉ có câu kèm ảnh: thêm ảnh cho câu này.'); return; }
+      if (isImageTopic(edit.topic) && !edit.imageId && !edit.newImage) { setError(`${topicFullLabel(edit.topic)} chỉ có câu kèm ảnh: thêm ảnh cho câu này.`); return; }
       const button = event.currentTarget;
       button.disabled = true; setError('Đang lưu…');
       try {
@@ -348,7 +348,7 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
     const question = $('question').value.trim();
     const answer = $('answer').value.trim();
     if (!question && !state.image) { setError('Thả ảnh hoặc dán chữ vào ô Câu hỏi.'); return; }
-    if (isAnatomyTopic(state.topic) && !state.image) { setError('Giải phẫu chỉ có câu kèm ảnh: thả ảnh vào ô Câu hỏi.'); return; }
+    if (isImageTopic(state.topic) && !state.image) { setError(`${topicFullLabel(state.topic)} chỉ có câu kèm ảnh: thả ảnh vào ô Câu hỏi.`); return; }
     if (!answer) { setError('Dán câu trả lời vào ô Đáp án.'); return; }
     const button = event.currentTarget;
     button.disabled = true; button.textContent = 'Đang tạo…'; setError('');
@@ -356,7 +356,7 @@ export function openPracticeAdmin({ topic, uid = '', onSaved = () => {} }) {
       const prompt = practicePrompt({ topic: state.topic, question, answer, hasImage: Boolean(state.image), template: $('prompt').value });
       state.items = parsePracticeQuestions(await practiceClaude(prompt, state.image ? [state.image.dataUrl] : [], $('model').value));
       // Giải phẫu: câu nào cũng kèm ảnh.
-      if (isAnatomyTopic(state.topic)) state.items = state.items.map(item => ({ ...item, withImage: true }));
+      if (isImageTopic(state.topic)) state.items = state.items.map(item => ({ ...item, withImage: true }));
       paintItems();
     } catch (error) { setError(error?.message || 'Claude chưa tạo được câu hỏi.'); }
     button.disabled = false; button.textContent = 'Tạo câu hỏi';

@@ -7,17 +7,23 @@ import { plainBold } from './lesson-builder.js';
 // Mục có câu hỏi: mục cha (Giải phẫu…) gồm câu của chính nó và các mục con.
 export const PRACTICE_TOPICS = {
   anatomy: 'Giải phẫu', bone: 'Xương', joint: 'Khớp', muscle: 'Cơ', nerve: 'Thần kinh',
-  functional: 'Vận động', 'fn-head': 'Đầu mặt cổ', 'fn-trunk': 'Thân mình', 'fn-upper': 'Chi trên', 'fn-lower': 'Chi dưới',
+  functional: 'Chức năng', 'fn-head': 'Đầu mặt cổ', 'fn-trunk': 'Thân mình', 'fn-upper': 'Chi trên', 'fn-lower': 'Chi dưới',
+  kinesiology: 'Vận động', 'kin-upper': 'Chi trên', 'kin-lower': 'Chi dưới', 'kin-spine': 'Cột sống', 'kin-gait': 'Dáng đi',
+  imaging: 'Hình ảnh', 'img-xray': 'X quang', 'img-ct': 'CT', 'img-mri': 'MRI', 'img-us': 'Siêu âm',
   physiology: 'Sinh lý', 'phys-blood': 'Đại cương – Máu', 'phys-organs': 'Cơ quan tạng', 'phys-regulation': 'Điều hoà (Nội tiết – Sinh sản)', 'phys-neuromuscle': 'Thần kinh – Cơ'
 };
 export const TOPIC_CHILDREN = {
   anatomy: ['bone', 'joint', 'muscle', 'nerve'],
   functional: ['fn-head', 'fn-trunk', 'fn-upper', 'fn-lower'],
+  kinesiology: ['kin-upper', 'kin-lower', 'kin-spine', 'kin-gait'],
+  imaging: ['img-xray', 'img-ct', 'img-mri', 'img-us'],
   physiology: ['phys-blood', 'phys-organs', 'phys-regulation', 'phys-neuromuscle']
 };
 export const isPracticeTopic = topic => Object.hasOwn(PRACTICE_TOPICS, topic);
 // Giải phẫu (mục cha và Xương, Khớp, Cơ, Thần kinh): chỉ câu trắc nghiệm kèm ảnh (anh dặn 2026-12-06).
 export const isAnatomyTopic = topic => topic === 'anatomy' || TOPIC_CHILDREN.anatomy.includes(topic);
+// Hình ảnh (chẩn đoán hình ảnh, 0.7.7) cũng chỉ có câu kèm ảnh, như Giải phẫu.
+export const isImageTopic = topic => isAnatomyTopic(topic) || topic === 'imaging' || TOPIC_CHILDREN.imaging.includes(topic);
 export const topicKeys = topic => (isPracticeTopic(topic) ? [topic, ...(TOPIC_CHILDREN[topic] || [])] : []);
 // Tên đầy đủ để Claude biết môn: "Giải phẫu – Xương".
 export const topicFullLabel = topic => {
@@ -166,7 +172,7 @@ export const pickQuestions = (list, deck, chapters) => {
 export const cardImage = card => (card?.type === 'mcq' ? card.image : card?.frontImage) || '';
 
 // Câu đưa vào làm bài: bỏ bộ Admin đã ẩn; chỉ trắc nghiệm; Giải phẫu thì thêm điều kiện phải có ảnh.
-export const quizItems = (list, topic) => list.filter(item => !item.hidden && item.card?.type === 'mcq' && (!isAnatomyTopic(topic) || cardImage(item.card)));
+export const quizItems = (list, topic) => list.filter(item => !item.hidden && item.card?.type === 'mcq' && (!isImageTopic(topic) || cardImage(item.card)));
 
 export function shuffled(list, random = Math.random) {
   const out = [...list];

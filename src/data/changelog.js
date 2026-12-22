@@ -5,11 +5,16 @@ export const CHANGELOG = [
   {
     version: '0.7.7',
     date: '2026-12-22',
-    title: 'Phòng tập: khối Giải phẫu chức năng đổi tên thành Vận động',
+    title: 'Phòng tập: thêm khối Vận động và Hình ảnh, Giải phẫu chức năng gọn thành Chức năng',
     status: 'local',
     changes: {
       improved: [
-        'Phòng tập: khối "Giải phẫu chức năng" giờ mang tên "Vận động" (ở màn chọn khối, Cài đặt và bảng câu hỏi). Câu hỏi và 4 vùng Đầu mặt cổ, Thân mình, Chi trên, Chi dưới giữ nguyên.',
+        'Phòng tập: khối "Giải phẫu chức năng" gọn tên thành "Chức năng" (hỏi từng cơ: nguyên ủy, bám tận, thần kinh, chức năng); 4 vùng và câu hỏi cũ giữ nguyên.',
+      ],
+      added: [
+        'Phòng tập: khối Vận động (Chi trên, Chi dưới, Cột sống, Dáng đi), hỏi theo động tác: cơ chủ vận, trợ vận, đối vận, cố định.',
+        'Phòng tập: khối Hình ảnh cho chẩn đoán hình ảnh (X quang, CT, MRI, Siêu âm), chỉ có câu kèm ảnh như Giải phẫu.',
+        'Phòng tập: cạnh mỗi khối có dòng chữ mờ nói khối đó học gì.',
       ],
     },
   },

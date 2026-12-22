@@ -404,7 +404,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: practice-proposals
 
 **src/modules/practice-questions.js**: Câu hỏi Phòng tập (anh chốt 2026-12-06): Admin thả ảnh hoặc dán chữ vào "Câu hỏi", dán "Đáp án", Claude soạn nhiều câu, chỉ trắc nghiệm (0.6.43, trước đó có cả thẻ lật);
-- Export: PRACTICE_TOPICS, TOPIC_CHILDREN, isPracticeTopic, isAnatomyTopic, topicKeys, topicFullLabel, fileExtension, fileKind, pastedFile, ACCEPT_FILES, PRACTICE_FORMAT, PROMPT_PLACEHOLDERS, DEFAULT_PROMPT, practicePrompt, parsePracticeQuestions, withImage, splitBilingual, PRACTICE_DECKS, questionSource, chapterName, deckChapters, pickQuestions, cardImage, quizItems, shuffled, choiceOrder
+- Export: PRACTICE_TOPICS, TOPIC_CHILDREN, isPracticeTopic, isAnatomyTopic, isImageTopic, topicKeys, topicFullLabel, fileExtension, fileKind, pastedFile, ACCEPT_FILES, PRACTICE_FORMAT, PROMPT_PLACEHOLDERS, DEFAULT_PROMPT, practicePrompt, parsePracticeQuestions, withImage, splitBilingual, PRACTICE_DECKS, questionSource, chapterName, deckChapters, pickQuestions, cardImage, quizItems, shuffled, choiceOrder
 - Dùng ở: battle-rules.js, practice-admin.js, practice-battle.js, practice-packs.js, practice-quiz.js, practice-store.js
 - Test: practice-questions
 

@@ -20,11 +20,21 @@ export const icon = (name, size = 20) => {
     plus: '<path d="M12 5v14M5 12h14"/>',
     pencil: '<path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/><path d="m15 5 4 4"/>',
     minus: '<path d="M5 12h14"/>',
-    // Vận động (trước là Giải phẫu chức năng): cùng một hình người, vùng đang chọn nét đậm, phần còn lại mờ.
+    // Chức năng (Giải phẫu chức năng): cùng một hình người, vùng đang chọn nét đậm, phần còn lại mờ.
     head: '<g opacity=".4"><path d="M8 8.8h8l-.9 7H8.9z"/><path d="m8 9.2-3.4 5-.6 3.8"/><path d="m16 9.2 3.4 5 .6 3.8"/><path d="m9.6 16-.8 6.2"/><path d="m14.4 16 .8 6.2"/></g><g stroke-width="2.2"><circle cx="12" cy="4.4" r="2.9"/><path d="M12 7.3v1.5"/></g>',
     trunk: '<g opacity=".4"><circle cx="12" cy="4.4" r="2.9"/><path d="M12 7.3v1.5"/><path d="m8 9.2-3.4 5-.6 3.8"/><path d="m16 9.2 3.4 5 .6 3.8"/><path d="m9.6 16-.8 6.2"/><path d="m14.4 16 .8 6.2"/></g><g stroke-width="2.2"><path d="M8 8.8h8l-.9 7H8.9z"/></g>',
     arm: '<g opacity=".4"><circle cx="12" cy="4.4" r="2.9"/><path d="M12 7.3v1.5"/><path d="M8 8.8h8l-.9 7H8.9z"/><path d="m9.6 16-.8 6.2"/><path d="m14.4 16 .8 6.2"/></g><g stroke-width="2.2"><path d="m8 9.2-3.4 5-.6 3.8"/><path d="m16 9.2 3.4 5 .6 3.8"/></g>',
     leg: '<g opacity=".4"><circle cx="12" cy="4.4" r="2.9"/><path d="M12 7.3v1.5"/><path d="M8 8.8h8l-.9 7H8.9z"/><path d="m8 9.2-3.4 5-.6 3.8"/><path d="m16 9.2 3.4 5 .6 3.8"/></g><g stroke-width="2.2"><path d="m9.6 16-.8 6.2"/><path d="m14.4 16 .8 6.2"/></g>',
+    // Vận động (0.7.7): đoạn chi + khớp + mũi tên cung chuyển động (mờ); Dáng đi là người đang bước.
+    kinElbow: '<path d="M5 20 11 13"/><path d="M11 13 19 15"/><circle cx="11" cy="13" r="1.6"/><path d="M17.5 9.5A7 7 0 0 0 10 6" opacity=".55"/><path d="m10.5 3.8-.8 2.4 2.4.6" opacity=".55"/>',
+    kinKnee: '<path d="M9 3 12 12"/><path d="M12 12 9 21"/><circle cx="12" cy="12" r="1.6"/><path d="M8.5 19.5A8 8 0 0 0 19 14" opacity=".55"/><path d="m19.8 16.4-.6-2.5-2.4.8" opacity=".55"/>',
+    kinSpine: '<rect x="9" y="3" width="6" height="3.6" rx="1"/><rect x="8.5" y="8.6" width="7" height="3.6" rx="1"/><rect x="9" y="14.2" width="6" height="3.6" rx="1"/><path d="M12 19.8V21"/><path d="M19 5a9 9 0 0 1 0 12" opacity=".55"/><path d="m17 16.6 2 .6.6-2" opacity=".55"/>',
+    kinGait: '<circle cx="13" cy="3.6" r="1.9"/><path d="m12.5 6.5-1.5 6 3 3 1 5.5"/><path d="m11 12.5-2.5 3.5-3 1"/><path d="m12.3 7.5 3.7 2.5 2.5-.5"/><path d="m12 8-3 2-1 3"/><path d="M3 21h18" opacity=".45"/>',
+    // Hình ảnh (0.7.7): X quang = phim có xương sườn, CT = vòng máy + bàn, MRI = khối nam châm có lòng ống, Siêu âm = đầu dò + sóng quạt.
+    xray: '<rect x="4" y="2.5" width="16" height="19" rx="2"/><path d="M12 5.5v13"/><path d="M12 8c-2 0-4 .8-5 2M12 8c2 0 4 .8 5 2M12 11c-2 0-4 .8-5 2M12 11c2 0 4 .8 5 2M12 14c-1.6 0-3.2.6-4 1.6M12 14c1.6 0 3.2.6 4 1.6"/>',
+    ct: '<circle cx="12" cy="10.5" r="7.5"/><circle cx="12" cy="10.5" r="3.2"/><path d="M2.5 20.5h19M7 20.5l1.5-2.6M17 20.5l-1.5-2.6"/>',
+    mri: '<rect x="2.5" y="4" width="19" height="14" rx="3"/><circle cx="12" cy="11" r="4"/><path d="M5.5 7.5v7M18.5 7.5v7"/><path d="M7 21h10"/>',
+    ultrasound: '<path d="M9.5 3h5l-.6 6h-3.8z"/><path d="M10.5 9v1.5h3V9"/><path d="M7.5 14a6.5 6.5 0 0 0 9 0"/><path d="M5 16.8a10 10 0 0 0 14 0"/><path d="M3 19.6a13 13 0 0 0 18 0" opacity=".55"/>',
     blood: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
     heart: '<path d="M12 20s-7.5-4.6-8.8-9.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.8 3.6C19.5 15.4 12 20 12 20z"/>',
     hormone: '<path d="m12 3 7.8 4.5v9L12 21l-7.8-4.5v-9z"/><circle cx="12" cy="12" r="2.5"/>',
