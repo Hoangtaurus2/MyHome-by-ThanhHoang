@@ -1,5 +1,5 @@
 // Ô check sự kiện ĐRL của từng Member: users/{uid}/timetable/drlMarks
-//   { marks: { [khoá sự kiện]: { registered, joined, duplicate, hidden, title, points, criterion, semester, link, start, end, club } } }
+//   { marks: { [khoá sự kiện]: { registered, joined, duplicate, hidden, title, points, criterion, semester, link, start, end, club, joinedAt } } }
 // Bỏ hết ô check thì xoá hẳn khoá đó. Rules: chủ tài khoản đọc/ghi được (nhánh users/{uid}/{subcollection}).
 import { deleteField, doc, getDoc, serverTimestamp, setDoc } from './firestore-metered.js';
 import { listenDoc } from './live-listeners.js';

@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.6',
+    date: '2026-12-22',
+    title: 'Theo dõi ĐRL: sự kiện xếp theo thứ tự tick Đã tham gia',
+    status: 'local',
+    changes: {
+      improved: [
+        'Khung Điểm rèn luyện: trong mỗi mục, sự kiện tick "Đã tham gia" sau thì nằm dưới. Các dấu tick cũ (chưa lưu giờ tick) nằm trên, theo ngày sự kiện.',
+      ],
+    },
+  },
+  {
     version: '0.7.5',
     date: '2026-12-22',
     title: 'Phòng khách: nhóm sự kiện đã thu gọn giữ nguyên khi tick',

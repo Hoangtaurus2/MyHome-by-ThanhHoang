@@ -323,6 +323,11 @@ const criterionCode = value => { const match = String(value || '').match(/(\d+)/
 // events = sự kiện đọc từ sheet (bảng chính): dấu đã tham gia lấy thông tin mới nhất của sheet (điểm, tiêu chí, cách tính…),
 // sự kiện không còn trong sheet thì dùng ảnh chụp lưu kèm dấu.
 // Sự kiện kiểu "absent" (trừ điểm nếu KHÔNG tham gia): chưa tick "Đã tham gia" → tự trừ (missed); đã tick → 0 (excused).
+// Thứ tự trong mỗi tiêu chí (anh chốt 2026-12-22): tick "Đã tham gia" sau thì nằm dưới (joinedAt, từ 0.7.6).
+// Dấu tick cũ chưa có joinedAt: xếp lên trên, theo ngày bắt đầu sự kiện.
+const byJoinOrder = (a, b) => Boolean(a.joinedAt) - Boolean(b.joinedAt)
+  || (a.joinedAt && b.joinedAt ? a.joinedAt.localeCompare(b.joinedAt) : 0)
+  || (a.start || '').localeCompare(b.start || '');
 export function drlTracking(marks, { ensure = '', events = [] } = {}) {
   const groups = groupEvents(events);
   const current = new Map(groups.map(group => [drlEventKey(group), markSnapshot(group)]));
@@ -361,7 +366,7 @@ export function drlTracking(marks, { ensure = '', events = [] } = {}) {
     .map(semester => ({
       label: semester.label, total: semester.total,
       criteria: [...semester.criteria.values()].sort((a, b) => criterionOrder(a.criterion) - criterionOrder(b.criterion))
-        .map(entry => ({ ...entry, items: entry.items.sort((a, b) => (a.start || '').localeCompare(b.start || '')) }))
+        .map(entry => ({ ...entry, items: entry.items.sort(byJoinOrder) }))
     }));
 }
 

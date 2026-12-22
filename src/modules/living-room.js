@@ -735,8 +735,12 @@ export function mountLivingRoom(root, account = null) {
 
   const drlLeaving = new Map(); // khoá sự kiện → { start, fields, timers }: thẻ đang chạy hiệu ứng ẩn
   let lastDayClick = { iso: '', at: 0 };
-  const updateDrlMark = async (key, mark) => {
+  const updateDrlMark = async (key, input) => {
     const previous = view.drlMarks[key];
+    // Lưu giờ tick "Đã tham gia" để Theo dõi ĐRL xếp theo thứ tự làm (tick sau nằm dưới); bỏ tick thì xoá giờ.
+    const mark = { ...input };
+    if (!mark.joined) delete mark.joinedAt;
+    else if (!previous?.joined || !mark.joinedAt) mark.joinedAt = previous?.joined && previous.joinedAt ? previous.joinedAt : new Date().toISOString();
     const used = mark.registered || mark.joined || mark.duplicate || mark.hidden;
     const next = { ...view.drlMarks };
     if (used) next[key] = mark; else delete next[key];
