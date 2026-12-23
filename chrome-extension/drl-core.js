@@ -10,9 +10,17 @@ export const SPEEDS = {
   safe: { scrollMin: 1, scrollMax: 2.5, gapMin: 3, gapMax: 8 },
   fast: { scrollMin: 0.5, scrollMax: 1, gapMin: 0, gapMax: 2 }
 };
-export const DEFAULTS = { count: 5, ...SPEEDS.safe };
-// Quét có danh sách bài đã lưu (app gửi): tối đa bao nhiêu bài mỗi CLB.
+// count 0 = "Tới 2 bài cũ" (mặc định từ 1.5.0, anh chốt 2026-12-23): quét tới khi gặp 2 bài cũ liên tiếp, tối đa KNOWN_MAX bài.
+export const UNTIL_OLD = 0;
+export const DEFAULTS = { count: UNTIL_OLD, ...SPEEDS.safe };
+// Quét có danh sách bài đã lưu (app gửi hoặc tiện ích nhớ): tối đa bao nhiêu bài mỗi CLB.
 export const KNOWN_MAX = 20;
+// Tiện ích nhớ giờ đăng KEEP_KNOWN bài mới nhất mỗi CLB (drlKnown) để lần sau biết bài nào là cũ.
+export const KEEP_KNOWN = 8;
+// Gộp giờ đăng (giây) của bài vừa quét vào danh sách đã nhớ của 1 CLB: mới nhất trước, không trùng, giữ KEEP_KNOWN.
+export const rememberKnown = (times = [], posts = []) => [...new Set([...times, ...posts.map(post => post.time)].map(Number).filter(t => t > 0))].sort((a, b) => b - a).slice(0, KEEP_KNOWN);
+// Gộp 2 bảng { STT: [giờ đăng] } (app gửi + tiện ích nhớ).
+export const mergeKnown = (a, b) => { const out = { ...(a || {}) }; for (const [stt, times] of Object.entries(b || {})) out[stt] = rememberKnown(out[stt], times.map(time => ({ time }))); return out; };
 // ?known= (base64url của JSON { STT: [giờ đăng giây] }) → object; hỏng / không có → null (quét N bài như cũ).
 export function decodeKnown(value) {
   if (!value) return null;
@@ -30,7 +38,9 @@ export const speedOf = settings => Object.keys(SPEEDS).find(key => Object.entrie
 // Facebook hiện sẵn ~3 bài, mỗi lần cuộn thêm ~3 bài.
 export const scrollsFor = count => Math.max(0, Math.ceil((count - 3) / 3));
 const middle = (low, high) => (Math.max(0, low) + Math.max(low, high)) / 2;
+// "Tới 2 bài cũ": ước chừng như 8 bài mỗi CLB.
 export function estimateSeconds({ count, scrollMin, scrollMax, gapMin, gapMax }, clubs) {
+  if (count === UNTIL_OLD) count = 8;
   const perClub = 4 + 2.5 + 1.5 + scrollsFor(count) * middle(scrollMin, scrollMax);
   const gap = middle(gapMin, gapMax);
   return Math.round(clubs * perClub + Math.max(0, clubs - 1) * gap);

@@ -11,6 +11,7 @@
   "permissions": [
     "scripting",
     "storage",
+    "notifications",
     "activeTab"
   ],
   "host_permissions": [

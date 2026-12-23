@@ -1,13 +1,14 @@
 // Trang "Lấy bài viết mới" (menu MyHome › Lấy bài viết mới): trung tâm điều khiển quét.
 //   Quét      : mở lần lượt link từng CLB trong MỘT cửa sổ Facebook riêng (đăng nhập Facebook thật của trình duyệt),
-//               chạy scanClubPage trong trang (world MAIN), lấy N bài đầu (cả bài ghim) theo cài đặt.
+//               chạy scanClubPage trong trang (world MAIN). Mặc định "Tới 2 bài cũ" (dừng khi gặp 2 bài cũ liên tiếp, tối đa 20),
+//               hoặc N bài đầu (cả bài ghim). Xong tự xuất JSON vào Tải về và báo bằng thông báo của máy.
 //   Quét lại  : chỉ quét các CLB báo lỗi / chưa quét tới, gộp vào lần quét trước.
 //   Xuất      : lưu file JSON vào thư mục Tải về để app MyHome xử lý (quét xong cũng tự xuất).
 //   drl.html?auto=1 (app mở): tự quét tất cả CLB · An toàn. Có &known= (giờ đăng các bài app đã lưu của từng CLB)
 //               thì quét tới khi gặp 2 bài cũ liên tiếp (không tính bài ghim), tối đa 20 bài mỗi CLB; không có thì N bài như cài đặt.
 // Kết quả quét lần gần nhất lưu trong tiện ích (drlScan), mở lại trang vẫn còn.
 import { parseCsv, postTime, scanClubPage } from './drl-page.js';
-import { CLUB_CSV, DEFAULTS, KNOWN_MAX, SHEET_URL, SPEEDS, speedOf, clock, clubsFrom, decodeKnown, estimateSeconds, exportJson, fileName, lastScanReport, mergeScan, postsFrom, retryClubs, weakPage } from './drl-core.js';
+import { CLUB_CSV, DEFAULTS, KNOWN_MAX, UNTIL_OLD, mergeKnown, rememberKnown, SHEET_URL, SPEEDS, speedOf, clock, clubsFrom, decodeKnown, estimateSeconds, exportJson, fileName, lastScanReport, mergeScan, postsFrom, retryClubs, weakPage } from './drl-core.js';
 
 const $ = selector => document.querySelector(selector);
 const esc = value => String(value ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -17,16 +18,18 @@ let clubs = [];
 let skip = new Set(); // STT các CLB anh bỏ tick (không quét)
 const picked = () => clubs.filter(club => !skip.has(club.stt));
 let running = false; let stopAsked = false; let lastScan = null;
-let knownByClub = null; // { STT: [giờ đăng (giây)] } app gửi qua ?known=
+let knownByClub = null; // { STT: [giờ đăng (giây)] }: app gửi qua ?known= + tiện ích nhớ (drlKnown); null = quét N bài
+const untilOld = () => settings.count === UNTIL_OLD || Boolean(knownByClub);
 
 $('[data-sheet]').href = SHEET_URL;
 
 // ---- Tuỳ chọn (lưu trong tiện ích) ----
 async function loadSettings() {
   const { drlSettings2 } = await chrome.storage.local.get('drlSettings2');
-  settings = { ...DEFAULTS, ...(drlSettings2 || {}) };
+  // Mỗi lần mở trang: số bài về mặc định "Tới 2 bài cũ" (anh chốt 2026-12-23), tốc độ giữ như lần trước.
+  settings = { ...DEFAULTS, ...(drlSettings2 || {}), count: DEFAULTS.count };
   fillDelays();
-  if (![2, 5, 10].includes(settings.count)) $('[data-n-custom]').value = settings.count;
+  if (![UNTIL_OLD, 2, 5, 10].includes(settings.count)) $('[data-n-custom]').value = settings.count;
   paint();
 }
 const save = () => chrome.storage.local.set({ drlSettings2: settings });
@@ -38,13 +41,13 @@ function fillDelays() {
 }
 function paint() {
   for (const chip of document.querySelectorAll('[data-n]')) chip.classList.toggle('on', Number(chip.dataset.n) === settings.count);
-  $('.custom').classList.toggle('on', ![2, 5, 10].includes(settings.count));
+  $('.custom').classList.toggle('on', ![UNTIL_OLD, 2, 5, 10].includes(settings.count));
   const speed = speedOf(settings);
   for (const chip of document.querySelectorAll('[data-speed-key]')) chip.classList.toggle('on', chip.dataset.speedKey === speed);
   $('[data-speed-custom]').hidden = Boolean(speed);
   const count = clubs.length ? picked().length : 37;
   const total = estimateSeconds(settings, count);
-  $('[data-estimate]').textContent = `Thời gian ước tính: khoảng ${clock(total)} cho ${count} CLB (${settings.count} bài mỗi CLB).`;
+  $('[data-estimate]').textContent = `Thời gian ước tính: khoảng ${clock(total)} cho ${count} CLB (${settings.count === UNTIL_OLD ? 'tới khi gặp 2 bài cũ, tối đa 20 bài' : `${settings.count} bài`} mỗi CLB).`;
 }
 $('[data-count]').addEventListener('click', event => {
   const chip = event.target.closest('[data-n]'); if (!chip) return;
@@ -100,12 +103,19 @@ let scanTabId = null;
 // Facebook chỉ tải thêm bài khi trang đang hiện. 1.5.0: Cốc Cốc mở kèm công tắc --disable-features=MacWebContentsOcclusion
 // thì cửa sổ bị che vẫn tính là hiện, nên cửa sổ quét mở phía sau (không giành chuột, bàn phím); thu nhỏ xuống Dock thì vẫn bị ẩn.
 async function openScanWindow() {
-  const bounds = { left: screen.availLeft || 0, top: screen.availTop || 0, width: 400, height: screen.availHeight };
-  const win = await chrome.windows.create({ url: 'about:blank', focused: false, type: 'normal', ...bounds });
+  // Sát lề trái, hẹp nhất Cốc Cốc cho (200px; thử Facebook thật 2026-12-23 vẫn tải bài đều).
+  const bounds = { left: screen.availLeft || 0, top: screen.availTop || 0, width: 200, height: screen.availHeight };
+  // Cửa sổ kiểu popup (không thanh tab, thanh địa chỉ): cửa sổ thường của Cốc Cốc không cho hẹp dưới ~880px.
+  const win = await chrome.windows.create({ url: 'about:blank', focused: false, type: 'popup', ...bounds });
   scanTabId = win.tabs[0].id;
   // Cốc Cốc có lúc nới bề ngang khi tạo cửa sổ: đặt lại kích thước sau khi mở.
-  await sleep(300);
-  await chrome.windows.update(win.id, bounds).catch(() => {});
+  // Đặt lại vài lần tới khi khớp; kích thước thật ghi vào data-scan-window (để kiểm tra).
+  for (const wait of [300, 700, 1500]) {
+    await sleep(wait);
+    const now = await chrome.windows.update(win.id, bounds).catch(error => ({ error: String(error?.message || error) }));
+    document.documentElement.dataset.scanWindow = JSON.stringify({ want: bounds, got: now && { left: now.left, top: now.top, width: now.width, height: now.height, error: now.error } });
+    if (now && now.left === bounds.left && now.width === bounds.width) break;
+  }
 }
 // Chỉ bỏ thu nhỏ, không kéo lên trên các cửa sổ anh đang làm.
 const showScanWindow = async () => { const tab = await chrome.tabs.get(scanTabId).catch(() => null); if (tab) await chrome.windows.update(tab.windowId, { state: 'normal' }).catch(() => {}); };
@@ -131,8 +141,8 @@ async function scanOne(url, stt) {
   await sleep(2500);
   // Quá 90 giây coi như trang không trả lời.
   // Có danh sách bài đã lưu: dừng khi gặp 2 bài cũ liên tiếp, trần KNOWN_MAX bài; không có thì N bài như cài đặt.
-  const times = knownByClub ? (knownByClub[stt] || []).map(postTime) : [];
-  const options = { max: knownByClub ? KNOWN_MAX : settings.count, scrollMin: settings.scrollMin * 1000, scrollMax: settings.scrollMax * 1000 };
+  const times = untilOld() ? ((knownByClub || {})[stt] || []).map(postTime) : [];
+  const options = { max: untilOld() ? KNOWN_MAX : settings.count, scrollMin: settings.scrollMin * 1000, scrollMax: settings.scrollMax * 1000 };
   const run = chrome.scripting.executeScript({ target: { tabId: scanTabId }, world: 'MAIN', func: scanClubPage, args: [{ links: [], times }, options] });
   const [result] = await Promise.race([run, sleep(90000).then(() => [{ result: { error: 'Trang không trả lời.' } }])]);
   return result?.result || { error: 'Trang không trả kết quả.' };
@@ -163,6 +173,10 @@ async function runScan(list, retry = false) {
   if (running || !list.length) return;
   running = true; stopAsked = false; buttons();
   list.forEach(club => setStatus(clubs.indexOf(club), '<span class="muted">Sẵn sàng</span>'));
+  // Tới 2 bài cũ: giờ đăng các bài đã biết = app gửi (nếu có) + tiện ích nhớ từ các lần quét trước.
+  const { drlKnown } = await chrome.storage.local.get('drlKnown'); let known = drlKnown || {};
+  if (untilOld()) knownByClub = mergeKnown(knownByClub, known);
+  const limit = untilOld() ? KNOWN_MAX : settings.count;
   const startedAt = Date.now(); const scan = { scannedAt: new Date().toISOString(), options: { ...settings }, target: list.length, clubs: [] };
   let current = 0; let fresh = 0; let weak = 0; let stopNote = '';
   const tick = () => progress(`Đang ${retry ? 'quét lại' : 'quét'}: ${current}/${list.length} CLB\nThời gian: ${clock((Date.now() - startedAt) / 1000)}\nBài mới: ${fresh}`);
@@ -178,7 +192,7 @@ async function runScan(list, retry = false) {
       let result = null;
       try { result = await scanOne(club.url, club.stt); } catch (error) { result = { error: String(error?.message || error) }; }
       // Trang chỉ ra 1 bài: đưa cửa sổ quét lên trên (có thể đang bị che), chờ một chút rồi tải lại trang đó 1 lần.
-      if (!result?.login && !result?.blocked && weakPage(result, settings.count)) {
+      if (!result?.login && !result?.blocked && weakPage(result, limit)) {
         setStatus(index, '<span class="st-run">Thử lại</span>', true);
         await showScanWindow(); await sleep(8000 + Math.random() * 7000);
         try { result = await scanOne(club.url, club.stt); } catch (error) { result = { error: String(error?.message || error) }; }
@@ -187,10 +201,12 @@ async function runScan(list, retry = false) {
       if (result?.blocked) { setStatus(index, '<span class="st-bad">Facebook tạm chặn</span>'); stopNote = `Facebook báo tạm chặn ở CLB ${club.stt}. Dừng quét, lát nữa bấm Quét lại.`; break; }
       const item = { ...club, status: result?.error ? 'error' : 'ok', error: result?.error || '', posts: postsFrom(result) };
       scan.clubs.push(item);
+      // Nhớ giờ đăng các bài mới nhất của CLB cho lần quét sau (cả khi đang quét N bài).
+      if (item.status === 'ok' && item.posts.length) { known = { ...known, [club.stt]: rememberKnown(known[club.stt], item.posts) }; if (knownByClub) knownByClub[club.stt] = known[club.stt]; await chrome.storage.local.set({ drlKnown: known }); }
       fresh += item.posts.length;
       setStatus(index, clubStatus(item), false, item);
       // Facebook hạn chế: 2 trang liên tiếp không đọc được / ra quá ít bài → dừng ngay, báo anh.
-      if (weakPage(result, settings.count)) { weak += 1; if (weak >= 2) { stopNote = result?.visible === false ? `Cửa sổ quét bị thu nhỏ, hoặc Cốc Cốc chưa mở bằng biểu tượng "Cốc Cốc (quét ĐRL)" nên bị che là Facebook không tải bài: dừng ở CLB ${club.stt}. Mở Cốc Cốc bằng biểu tượng đó (hoặc để cửa sổ quét hiện) rồi bấm Quét lại.` : `Facebook đang hạn chế: dừng ở CLB ${club.stt}, lát nữa bấm Quét lại.`; break; } } else weak = 0;
+      if (weakPage(result, limit)) { weak += 1; if (weak >= 2) { stopNote = result?.visible === false ? `Cửa sổ quét bị thu nhỏ, hoặc Cốc Cốc chưa mở bằng biểu tượng "Cốc Cốc (quét ĐRL)" nên bị che là Facebook không tải bài: dừng ở CLB ${club.stt}. Mở Cốc Cốc bằng biểu tượng đó (hoặc để cửa sổ quét hiện) rồi bấm Quét lại.` : `Facebook đang hạn chế: dừng ở CLB ${club.stt}, lát nữa bấm Quét lại.`; break; } } else weak = 0;
     }
   } finally {
     clearInterval(timer);
@@ -206,6 +222,17 @@ async function runScan(list, retry = false) {
   buttons();
   // Quét xong tự xuất JSON vào Tải về (app MyHome tìm file mới nhất ở đó).
   if (lastScan.clubs.length) exportScan(lastScan);
+  announceDone(lastScan, stopNote);
+}
+
+// Báo xong: thông báo của máy + tên tab, để anh biết khi đang làm việc khác.
+function announceDone(scan, note) {
+  const posts = scan.clubs.reduce((sum, club) => sum + club.posts.length, 0);
+  const keyed = scan.clubs.reduce((sum, club) => sum + club.posts.filter(post => post.hasKey).length, 0);
+  const title = note ? 'Quét ĐRL đã dừng' : 'Quét ĐRL xong';
+  const message = `${scan.clubs.length}/${scan.target || clubs.length} CLB · ${posts} bài mới · ${keyed} bài có key ĐRL${scan.clubs.length ? ' · đã lưu file vào Tải về' : ''}${note ? `\n${note}` : ''}`;
+  document.title = `${note ? '⚠' : '✓'} ${title} · MyHome`;
+  try { chrome.notifications.create({ type: 'basic', iconUrl: 'icon128.png', title, message, priority: 2 }, () => void chrome.runtime.lastError); } catch {}
 }
 
 // ---- Xuất: file JSON vào thư mục Tải về (app MyHome xử lý) ----

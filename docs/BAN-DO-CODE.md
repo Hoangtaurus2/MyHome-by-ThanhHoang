@@ -614,7 +614,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: drl-scan
 
 **chrome-extension/drl-core.js**: Phần thuần (không gọi chrome.*) của trang "Lấy bài viết mới", để test bằng node (tests/drl-extension.test.mjs).
-- Export: SHEET_ID, SHEET_URL, CLUB_CSV, SPEEDS, DEFAULTS, KNOWN_MAX, decodeKnown, speedOf, scrollsFor, estimateSeconds, clock, clubsFrom, postsFrom, weakPage, fileName, vnTime, exportJson, STALE_MS, lastScanReport, mergeScan, retryClubs
+- Export: SHEET_ID, SHEET_URL, CLUB_CSV, SPEEDS, UNTIL_OLD, DEFAULTS, KNOWN_MAX, KEEP_KNOWN, rememberKnown, mergeKnown, decodeKnown, speedOf, scrollsFor, estimateSeconds, clock, clubsFrom, postsFrom, weakPage, fileName, vnTime, exportJson, STALE_MS, lastScanReport, mergeScan, retryClubs
 - Dùng ở: chrome-extension/drl.js
 - Test: drl-extension
 
