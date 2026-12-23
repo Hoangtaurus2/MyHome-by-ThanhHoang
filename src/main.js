@@ -19,14 +19,14 @@ import {
   getRootAccount,
   getSession,
   hasParentSession,
-  mountLogin,
   onSessionChanged,
   renderAccountStatus,
-  renderLogin,
   returnToParentAccount,
   switchManagedAccount,
-  switchToAccountType
+  switchToAccountType,
+  takeLoginNotice
 } from './modules/auth.js';
+import { closeGuestLogin, openGuestLogin } from './modules/guest-login.js';
 import { escapeHtml } from './modules/access-policy.js';
 import { debugMark } from './modules/debug-timing.js';
 import { buildLabel, renderLatestInfo } from './modules/app-info.js';
@@ -69,7 +69,6 @@ const baseRoutes = {
 const submissionsRoute = { label: 'Đóng góp', icon: 'book', load: () => import('./modules/resource-submissions.js').then(({ renderResourceSubmissions, mountResourceSubmissions }) => ({ render: renderResourceSubmissions, mount: mountResourceSubmissions })) };
 const adminRoute = { label: 'Quản trị', icon: 'users', load: () => import('./modules/admin-users.js').then(({ renderAdminUsers, mountAdminUsers }) => ({ render: renderAdminUsers, mount: mountAdminUsers })) };
 let navigationTicket = 0;
-const GUEST_VISIT_STORAGE_KEY = 'myhome-guest-visit';
 const app = document.querySelector('#app');
 if (isLocalEmulator) document.body.insertAdjacentHTML('afterbegin', '<span class="environment-badge environment-badge-fixed">LOCAL</span>');
 let account = getSession();
@@ -118,31 +117,24 @@ function loadChangelog() {
 }
 const whenIdle = callback => (self.requestIdleCallback ? requestIdleCallback(callback, { timeout: 3000 }) : setTimeout(callback, 1500));
 
+// Mục Thông tin trong hộp đăng nhập của Guest (giống mục Thông tin trong menu tài khoản).
+const guestInfoHtml = () => `<p class="account-muted">My Home <span data-build-label>${escapeHtml(buildLabel(changelog || []))}</span></p><div data-latest-info>${changelog ? renderLatestInfo(changelog) : ''}</div>`;
+let authChecked = false;
+
 function renderApp() {
   activeRouteCleanup?.(); activeRouteCleanup = null;
   // Thi đấu Phòng tập: người quét QR vào thẳng trang chơi, không cần đăng nhập (practice-battle.js).
   const battleRoom = location.hash.match(/^#battle\/([A-Z0-9]{6})$/)?.[1];
   if (battleRoom) {
-    document.body.classList.remove('auth-view');
     window.onhashchange = renderApp;
     import('./modules/practice-battle.js').then(({ mountBattleJoin }) => mountBattleJoin(app, battleRoom));
     return;
   }
-  const guestVisit = !account && sessionStorage.getItem(GUEST_VISIT_STORAGE_KEY) === 'true';
-  document.body.classList.toggle('auth-view', !account && !guestVisit);
-  if (!account && !guestVisit) {
-    resetManagedWatch();
-    app.innerHTML = renderLogin();
-    debugMark('hiện trang chào mừng');
-    mountLogin({ onGuestVisit: () => {
-      debugMark('bấm Ghé thăm', true);
-      sessionStorage.setItem(GUEST_VISIT_STORAGE_KEY, 'true');
-      renderApp();
-      debugMark('dựng xong Phòng khách');
-      requestAnimationFrame(() => debugMark('Phòng khách hiện lên màn hình'));
-    } });
-    return;
-  }
+  // 0.7.9 (anh chốt): chưa đăng nhập thì vào thẳng Phòng khách với vai Guest, không còn màn đăng nhập. Chờ Firebase báo phiên xong mới vẽ
+  //   (authChecked), để người đã đăng nhập không nháy qua giao diện Guest. Bấm nút Guest trên thanh đầu trang mới hiện hộp đăng nhập.
+  if (!authChecked) return;
+  const guestVisit = !account;
+  if (guestVisit) resetManagedWatch(); else closeGuestLogin();
   if (account && account.status !== 'active') {
     resetManagedWatch();
     app.innerHTML = renderAccountStatus(account);
@@ -184,7 +176,7 @@ function renderApp() {
   const obsidianAction = canSwitchTypes && isTauriApp() ? '<button type="button" class="admin-entry" data-obsidian-area>Kho Obsidian</button>' : '';
   // Thanh đầu trang chỉ còn 4 tab, luôn nằm trên cùng (cả máy tính lẫn điện thoại); tab Tài khoản mở cài đặt tài khoản.
   const accountTab = guestVisit
-    ? `<button type="button" data-guest-login>${icon('user', 19)}<span>Đăng nhập</span></button>`
+    ? `<button type="button" data-guest-login aria-label="Guest: đăng kí hoặc đăng nhập" aria-haspopup="dialog">${icon('user', 19)}<span>${ACCOUNT_TYPE_LABELS.guest}</span></button>`
     : `<button type="button" data-account-toggle aria-label="Tài khoản ${safeName}" aria-expanded="false">${icon('user', 19)}<span>${typeLabel}</span></button>${account && !guestSession ? (showsFire(role) ? '<span class="study-fire-slot" data-study-fire hidden></span>' : '<span class="read-meter" data-read-meter title="Dữ liệu hôm nay" hidden></span>') : ''}`;
   // Mở menu chỉ thấy tên + loại tài khoản; bấm vào đó mới hiện 3 mục Tài khoản · Lịch sử · Thông tin.
   const hasHistory = Boolean(account && !guestSession && account.uid);
@@ -319,8 +311,12 @@ function renderApp() {
   document.querySelector('[data-practice-settings-area]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/practice-admin.js').then(({ openPracticeAdmin }) => openPracticeAdmin({ topic: 'anatomy', uid: account?.uid || '', openSaved: true })); });
   document.querySelector('[data-backup-area]')?.addEventListener('click', () => { setAccountMenu(false); import('./modules/backup-dialog.js').then(({ openBackupDialog }) => openBackupDialog(getRootAccount())); });
   document.querySelector('[data-submission-area]')?.addEventListener('click', () => { setAccountMenu(false); navigate('submissions'); });
-  document.querySelector('[data-guest-login]')?.addEventListener('click', () => { sessionStorage.removeItem(GUEST_VISIT_STORAGE_KEY); history.replaceState(null, '', location.pathname); renderApp(); });
-  document.querySelector('[data-logout]')?.addEventListener('click', async () => { try { setAccountMenu(false); resetManagedWatch(); await endSession(); history.replaceState(null, '', location.pathname); } catch { popover.hidden = true; } });
+  document.querySelector('[data-guest-login]')?.addEventListener('click', () => openGuestLogin({ infoHtml: guestInfoHtml() }));
+  // Vừa bị đăng xuất vì email không phải Gmail (kể cả quay về từ đăng nhập chuyển trang trên iPhone): hiện lại hộp đăng nhập kèm câu báo.
+  const notice = guestVisit ? takeLoginNotice() : '';
+  if (notice && !document.querySelector('[data-guest-login-dialog]')) openGuestLogin({ notice, infoHtml: guestInfoHtml() });
+  // Rời nhà: về thẳng Phòng khách với vai Guest (đặt trang trước khi đăng xuất để lần vẽ lại mở đúng Phòng khách).
+  document.querySelector('[data-logout]')?.addEventListener('click', async () => { try { setAccountMenu(false); resetManagedWatch(); history.replaceState(null, '', `${location.pathname}#living-room`); await endSession(); } catch { popover.hidden = true; } });
   navigate(location.hash.slice(1), false);
   if (account && !guestSession && showsFire(role)) loadGuard(account.uid).then(() => { if (guardLocked(account.uid)) navigate(location.hash.slice(1), false); });
 }
@@ -393,6 +389,7 @@ onSessionChanged(nextAccount => {
   // Đổi tài khoản / đăng xuất: đóng các kênh dữ liệu của tài khoản cũ (kênh giữ suốt phiên, xem live-listeners.js).
   if ((nextAccount?.uid || '') !== listenerOwner) { flushReads(); closeAllListeners(); listenerOwner = nextAccount?.uid || ''; }
   account = nextAccount;
+  authChecked = true;
   watchPersonalCourseOrder(rootDb, account?.status === 'active' && account?.role === 'member' ? account.uid : '');
   renderApp();
   // Bảng xếp hạng / lửa (studyProof, 0.7.4): lúc mở app gửi bù phần học còn thiếu (máy rời trang đột ngột, mất mạng).

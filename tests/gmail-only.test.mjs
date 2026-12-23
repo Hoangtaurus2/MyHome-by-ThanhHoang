@@ -17,7 +17,10 @@ assert.ok(store.indexOf('if (existing.exists()) return existing.data();') < stor
 const auth = readFileSync(new URL('../src/modules/auth.js', import.meta.url), 'utf8');
 assert.match(auth, /myhome\/gmail-only/);
 assert.match(auth, /await signOut\(auth\)/);
-assert.match(auth, /\$\{escapeHtml\(loginNotice\)\}/);
+assert.match(auth, /export const takeLoginNotice = \(\) =>/);
+const mainSource = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+assert.match(mainSource, /const notice = guestVisit \? takeLoginNotice\(\) : '';\n\s*if \(notice && !document\.querySelector\('\[data-guest-login-dialog\]'\)\) openGuestLogin\(\{ notice, infoHtml: guestInfoHtml\(\) \}\);/);
+assert.match(readFileSync(new URL('../src/modules/guest-login.js', import.meta.url), 'utf8'), /Chỉ hỗ trợ tài khoản Gmail \(@gmail\.com\)\./);
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 assert.match(rules, /allow create: if signedIn\(\) && request\.auth\.uid == uid && validProfile\(\) && signsUpWithGmail\(\)/);
 assert.match(rules, /email\.lower\(\)\.matches\('\^\[\^@\]\+@gmail\[\.\]com\$'\)/);

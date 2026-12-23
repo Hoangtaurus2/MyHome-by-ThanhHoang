@@ -14,7 +14,7 @@ Có 2 tầng chặn quyền. Khi sửa quyền, phải sửa **cả hai tầng**
 | Mod | Admin nâng vai | Thêm, sửa, ẩn thẻ và duyệt đề xuất. **Không xoá.** |
 | Member | Admin nâng vai | Dùng không giới hạn, có lịch cá nhân |
 | User | Đăng kí bằng tài khoản Gmail (@gmail.com) là có ngay (trạng thái active, không cần duyệt). Từ 0.7.4 chỉ nhận Gmail, email khác bị chặn cả ở web lẫn luật `users` create | Chỉ mở Slide; 200 + 20 × lửa thẻ mỗi ngày (+ quà); 50 tra cứu, 10 lần hỏi AI, 30 phút Phòng tập mỗi ngày |
-| Guest | Bấm "Khách" ở màn đăng nhập (không có tài khoản) | Chỉ xem; học thử 20 câu đầu mỗi bài; 10 phút Phòng tập mỗi ngày |
+| Guest | Chưa đăng nhập: mở web (hoặc Rời nhà) là vào thẳng Phòng khách với vai Guest; bấm nút "Guest" trên thanh đầu trang mới hiện hộp "Đăng kí hoặc đăng nhập?" (`src/modules/guest-login.js`, từ 0.7.9) | Chỉ xem; học thử 20 câu đầu mỗi bài; 10 phút Phòng tập mỗi ngày |
 
 Trạng thái tài khoản gồm `pending`, `active`, `suspended`, `disabled`. Chỉ tài khoản `active` mới được đọc dữ liệu cần đăng nhập. Chỉ Admin được sửa hồ sơ (vai, trạng thái), nên không ai tự nâng vai được.
 

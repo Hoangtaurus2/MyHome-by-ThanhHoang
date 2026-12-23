@@ -12,7 +12,11 @@ assert.match(main, /data-managed-account/);
 assert.match(main, /data-return-parent/);
 assert.ok(!main.includes("users: { label: 'Người dùng'"));
 assert.match(main, /renderAdminUsers/);
-assert.match(main, /GUEST_VISIT_STORAGE_KEY/);
+// 0.7.9: chưa đăng nhập là Guest ngay (không còn cờ "Ghé thăm"), chờ Firebase báo phiên xong mới vẽ để không nháy giao diện Guest.
+assert.doesNotMatch(main, /GUEST_VISIT_STORAGE_KEY|renderLogin/);
+assert.match(main, /if \(!authChecked\) return;\n\s*const guestVisit = !account;/);
+assert.match(main, /account = nextAccount;\n\s*authChecked = true;/);
+assert.match(main, /data-guest-login aria-label="Guest: đăng kí hoặc đăng nhập" aria-haspopup="dialog">\$\{icon\('user', 19\)\}<span>\$\{ACCOUNT_TYPE_LABELS\.guest\}<\/span>/);
 assert.equal(isReadOnlyRole('guest'), true);
 assert.equal(isReadOnlyRole('member'), false);
 

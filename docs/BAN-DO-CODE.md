@@ -82,13 +82,13 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: hiu-collector
 
 **src/main.js**: Khung app: thanh đầu trang, chuyển trang, menu Tài khoản, mục Thông tin, thông báo lỗi chung.
-- Test: account-menu, account-switcher, app-info, auth-multi-account, calendar-data, data-backup, guest-visit-speed, library-semester-summary và 10 file khác
+- Test: account-menu, account-switcher, app-info, auth-multi-account, calendar-data, data-backup, gmail-only, guest-visit-speed và 11 file khác
 
 ### Phân hệ (src/modules)
 
 **src/modules/access-policy.js**: Luật vai trò và quyền dùng chung (Admin, Mod, Member, User): ai làm được gì, hồ sơ mới khi đăng kí Google, escapeHtml.
 - Export: ROLES, STATUSES, ACCOUNT_TYPES, TITLE_CODES, TITLE_OPTIONS, PERMISSIONS, SCOPE_TYPES, BOOTSTRAP_EMAIL, hasActivePermission, grantApplies, canContributeResources, canManageResource, normalizeProfile, isActiveMember, isAdmin, canManageUser, canChangeUserRoleOrStatus, canReadSharedResource, canUpdateSharedResource, escapeHtml, GMAIL_ONLY_MESSAGE, isGmailAddress, createProfileFromGoogleUser
-- Dùng ở: main.js, account-menu.js, admin-users.js, app-info.js, ask-confirm.js, auth.js, backup-dialog.js, leaderboard.js và 16 file khác
+- Dùng ở: main.js, account-menu.js, admin-users.js, app-info.js, ask-confirm.js, auth.js, backup-dialog.js, guest-login.js và 17 file khác
 - Test: access-grants, admin-users-dashboard, gmail-only, managed-accounts-emulator.integration, user-database-environments
 
 **src/modules/account-display.js**: Cách hiển thị tài khoản trong menu: chữ trên avatar và dòng "Loại · mail".
@@ -164,9 +164,9 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Export: askConfirm
 - Dùng ở: anki-editor.js, lecture-recorder.js, lesson-builder-dialog.js, practice-admin.js, study-room.js, translated-books.js
 
-**src/modules/auth.js**: Đăng nhập, đăng xuất, chuyển sang tài khoản con và màn hình đăng nhập.
-- Export: getSession, onSessionChanged, authenticate, switchManagedAccount, returnToParentAccount, hasParentSession, getRootAccount, switchToAccountType, endSession, renderLogin, renderAccountStatus, mountLogin
-- Dùng ở: main.js, admin-users.js, resource-submissions.js
+**src/modules/auth.js**: Đăng nhập, đăng xuất, chuyển sang tài khoản con. Chưa đăng nhập thì là Guest (hộp đăng nhập ở guest-login.js).
+- Export: takeLoginNotice, getSession, onSessionChanged, authenticate, switchManagedAccount, returnToParentAccount, hasParentSession, getRootAccount, switchToAccountType, endSession, renderAccountStatus
+- Dùng ở: main.js, admin-users.js, guest-login.js, resource-submissions.js
 - Test: account-switcher, auth-multi-account, firebase-cloud, gmail-only, guest-visit-speed, local-emulator, tauri-app, user-database-environments
 
 **src/modules/backup-dialog.js**: Hộp thoại Sao lưu / Khôi phục dữ liệu (Admin gốc).
@@ -281,6 +281,11 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Export: formatVietnameseDate, formatFullVietnameseDate, formatShortVietnameseDate, greetingName, givenName
 - Dùng ở: account-display.js, living-room.js
 - Test: living-room-greeting
+
+**src/modules/guest-login.js**: Hộp "Đăng kí hoặc đăng nhập?" (0.7.9): web mở ra là Phòng khách với vai Guest, chỉ khi bấm nút Guest trên thanh đầu trang mới hiện hộp này.
+- Export: GUEST_LOGIN_TITLE, GUEST_LOGIN_TEXT, GUEST_LOGIN_NOTE, closeGuestLogin, openGuestLogin
+- Dùng ở: main.js
+- Test: auth-multi-account, firebase-cloud, gmail-only
 
 **src/modules/hiu-import.js**: Nhận lịch HIU do nút "Lấy lịch HIU" gửi sang (window.postMessage) — chỉ chấp nhận từ student.hiu.vn.
 - Export: HIU_ORIGIN, PENDING_EVENT, PROGRESS_EVENT, readPendingHiuImport, clearPendingHiuImport, startHiuImportListener

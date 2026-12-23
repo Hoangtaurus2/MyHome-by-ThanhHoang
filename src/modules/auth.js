@@ -1,4 +1,4 @@
-// Đăng nhập, đăng xuất, chuyển sang tài khoản con và màn hình đăng nhập.
+// Đăng nhập, đăng xuất, chuyển sang tài khoản con. Chưa đăng nhập thì là Guest (hộp đăng nhập ở guest-login.js).
 import { GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
 import {
   activateGuestFirebaseSession,
@@ -13,7 +13,7 @@ import {
   warmUpSignIn
 } from '../firebase.js';
 import { ensureUserProfile, getUserProfile } from './user-store.js';
-import { escapeHtml, normalizeProfile } from './access-policy.js';
+import { normalizeProfile } from './access-policy.js';
 import { findOrCreateTestChild, requestManagedToken } from './managed-accounts.js';
 import { testAccountName } from './account-display.js';
 import { googleIdTokenFromApp, isTauriApp } from './tauri-app.js';
@@ -27,8 +27,9 @@ const ACTIVE_TYPE_KEY = uid => `myhome-active-account-type:${uid}`;
 const readActiveType = uid => { try { return localStorage.getItem(ACTIVE_TYPE_KEY(uid)) || ''; } catch { return ''; } };
 const writeActiveType = (uid, role) => { try { if (!role || role === 'admin') localStorage.removeItem(ACTIVE_TYPE_KEY(uid)); else localStorage.setItem(ACTIVE_TYPE_KEY(uid), role); } catch { /* bỏ qua */ } };
 let restoreAttempted = false;
-// Câu báo hiện ở màn đăng nhập sau khi bị đăng xuất (vd tài khoản không phải Gmail), giữ qua lần vẽ lại trang.
+// Câu báo sau khi bị đăng xuất (vd tài khoản không phải Gmail), giữ qua lần vẽ lại trang; main.js lấy ra hiện trong hộp đăng nhập.
 let loginNotice = '';
+export const takeLoginNotice = () => { const notice = loginNotice; loginNotice = ''; return notice; };
 const refuseNonGmail = async error => {
   if (error?.code !== 'myhome/gmail-only') return false;
   loginNotice = error.message;
@@ -89,7 +90,7 @@ function observeCurrentAuth() {
       }
     } catch (error) {
       session = null;
-      if (await refuseNonGmail(error)) return; // onAuthStateChanged sẽ báo đăng xuất và vẽ lại màn đăng nhập kèm câu báo
+      if (await refuseNonGmail(error)) return; // onAuthStateChanged sẽ báo đăng xuất, trang vẽ lại vai Guest kèm hộp đăng nhập có câu báo
       sessionListener(null, error);
     }
   });
@@ -189,21 +190,6 @@ export async function endSession() {
   observeCurrentAuth();
 }
 
-export function renderLogin() {
-  return `
-    <main class="login-page">
-      <section class="login-story" aria-label="Giới thiệu My Home">
-        <a class="login-brand" href="#" aria-label="My Home">My Home</a>
-        <div><span class="eyebrow">Chúng ta là một gia đình</span><h1>Chào mừng<br>trở về nhà.</h1></div>
-      </section>
-      <section class="login-panel"><div class="login-card">
-        <div class="login-actions"><button class="primary-btn login-submit" type="button" data-google-login>Tiếp tục với Google</button><button class="outline-btn login-submit" type="button" data-guest-visit>Ghé thăm chút thôi</button></div>
-        <p id="login-message" class="login-message" role="status" aria-live="polite">${escapeHtml(loginNotice)}</p>
-        <p class="preview-note">Đăng kí bằng tài khoản Gmail (@gmail.com) là dùng được ngay với tài khoản User.</p>
-      </div></section>
-    </main>`;
-}
-
 export function renderAccountStatus(account) {
   const suspended = account?.status === 'suspended';
   const disabled = account?.status === 'disabled';
@@ -214,24 +200,4 @@ export function renderAccountStatus(account) {
       ? 'Quản trị viên đã vô hiệu hóa tài khoản này. Vui lòng liên hệ để được hỗ trợ.'
       : 'Tài khoản của bạn đã đăng nhập thành công và đang chờ Quản trị viên kích hoạt.';
   return `<main class="access-status page"><section class="access-status-card"><span class="eyebrow">My Home</span><h1>${title}</h1><p>${message}</p><button class="primary-btn" data-logout>Rời nhà</button></section></main>`;
-}
-
-export function mountLogin(options = {}) {
-  const button = document.querySelector('[data-google-login]');
-  const message = document.querySelector('#login-message');
-  // Ghé thăm: đổi chữ nút ngay ("Đang mở…") và để trình duyệt vẽ xong rồi mới dựng Phòng khách,
-  // để người bấm thấy có phản hồi tức thì (iPhone trước đây đứng im vài giây).
-  const guest = document.querySelector('[data-guest-visit]');
-  guest?.addEventListener('click', () => {
-    if (guest.disabled) return;
-    guest.disabled = true;
-    guest.textContent = 'Đang mở…';
-    requestAnimationFrame(() => setTimeout(() => options.onGuestVisit?.(), 0));
-  });
-  button?.addEventListener('click', async () => {
-    button.disabled = true;
-    message.textContent = '';
-    loginNotice = '';
-    try { await authenticate(); } catch (error) { message.textContent = error.message || 'Không thể đăng nhập bằng Google. Vui lòng thử lại.'; } finally { button.disabled = false; }
-  });
 }

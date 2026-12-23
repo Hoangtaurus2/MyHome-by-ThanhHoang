@@ -3,10 +3,11 @@ import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-// Bấm "Ghé thăm": nút đổi chữ ngay rồi mới dựng Phòng khách.
+// 0.7.9: không còn bước bấm "Ghé thăm": chưa đăng nhập là vào thẳng Phòng khách; hộp đăng nhập chỉ hiện khi bấm nút Guest.
 const auth = read('src/modules/auth.js');
-assert.match(auth, /guest\.textContent = 'Đang mở…';\n\s*requestAnimationFrame\(\(\) => setTimeout\(\(\) => options\.onGuestVisit\?\.\(\), 0\)\);/);
-console.log('PASS guest button shows feedback before rendering');
+assert.doesNotMatch(read('src/main.js'), /renderLogin\(\)|data-guest-visit/);
+assert.match(read('src/main.js'), /\[data-guest-login\]'\)\?\.addEventListener\('click', \(\) => openGuestLogin\(/);
+console.log('PASS guests land in the living room without a welcome screen');
 
 // Khách mở lần đầu (chưa có bản lưu ĐRL): tải sheet ngay, không chờ Firestore.
 const living = read('src/modules/living-room.js');

@@ -9,10 +9,12 @@ assert.match(auth, /signInWithPopup/);
 assert.match(auth, /onAuthStateChanged/);
 assert.match(auth, /ensureUserProfile/);
 assert.match(auth, /Đang chờ phê duyệt/);
-assert.match(auth, /data-google-login/);
-assert.match(auth, /data-guest-visit>Ghé thăm chút thôi/);
-assert.match(auth, /mountLogin\(options = \{\}\)/);
-assert.match(auth, /options\.onGuestVisit/);
+// 0.7.9: không còn màn đăng nhập; Guest bấm nút trên thanh đầu trang mới hiện hộp đăng nhập (guest-login.js).
+const guestLogin = readFileSync(new URL('../src/modules/guest-login.js', import.meta.url), 'utf8');
+assert.match(guestLogin, /data-google-login>Tiếp tục bằng Google/);
+assert.match(guestLogin, /data-guest-later>Để sau/);
+assert.match(guestLogin, /await authenticate\(\)/);
+assert.doesNotMatch(auth, /renderLogin|mountLogin|data-guest-visit/);
 assert.ok(!auth.includes('PASSWORD_HASH'));
 assert.ok(!auth.includes('type="password"'));
 assert.ok(!auth.includes('myhome-session'));

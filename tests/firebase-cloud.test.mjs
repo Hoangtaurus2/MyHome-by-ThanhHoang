@@ -12,7 +12,7 @@ assert.ok(!auth.includes('type="password"'));
 assert.ok(!auth.includes('Người nhà mẫu'));
 assert.match(auth, /GoogleAuthProvider/);
 assert.match(auth, /ensureUserProfile/);
-assert.match(auth, /data-google-login/);
+assert.match(readFileSync(new URL('../src/modules/guest-login.js', import.meta.url), 'utf8'), /data-google-login/); // nút Google nằm trong hộp đăng nhập của Guest (0.7.9)
 assert.match(cloud, /doc\(db, 'shared', 'libraryPublic'\)/);
 assert.match(cloud, /doc\(db, 'shared', 'libraryPrivate'\)/);
 assert.match(cloud, /doc\(db, 'shared', 'library'\)/);

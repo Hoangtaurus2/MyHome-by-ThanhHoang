@@ -40,13 +40,10 @@ assert.match(html, /<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.co
 assert.doesNotMatch(css, /@import/);
 console.log('PASS fonts load from HTML with preconnect');
 
-// Ảnh nền đăng nhập lưu ngay trong web, bản nhỏ cho điện thoại.
-assert.doesNotMatch(css, /images\.unsplash\.com\/photo-1524758631624/);
-assert.match(css, /url\('\.\/assets\/login-story\.webp'\)/);
-assert.match(css, /url\('\.\/assets\/login-story-small\.webp'\)/);
-assert.ok(existsSync(new URL('../src/assets/login-story.webp', import.meta.url)));
-assert.ok(existsSync(new URL('../src/assets/login-story-small.webp', import.meta.url)));
-console.log('PASS login background is self-hosted');
+// 0.7.9: bỏ màn đăng nhập nên bỏ luôn ảnh nền đăng nhập (không còn tải ảnh lớn khi mở web).
+assert.doesNotMatch(css, /login-story/);
+assert.ok(!existsSync(new URL('../src/assets/login-story.webp', import.meta.url)));
+console.log('PASS no login background');
 
 // File có mã băm trong tên được nhớ 1 năm; index.html luôn hỏi lại để nhận bản mới ngay.
 const hosting = JSON.parse(read('firebase.json')).hosting;

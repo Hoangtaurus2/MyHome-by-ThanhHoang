@@ -5,9 +5,15 @@ export const CHANGELOG = [
   {
     version: '0.7.9',
     date: '2026-12-23',
-    title: 'Soạn bài: Enter và xoá dòng như Google Docs',
+    title: 'Mở web là vào thẳng Phòng khách; Soạn bài: Enter và xoá dòng như Google Docs',
     status: 'local',
     changes: {
+      improved: [
+        'Mở web (hoặc Rời nhà) là vào thẳng Phòng khách với vai Guest, không còn màn đăng nhập. Bấm nút "Guest" trên thanh đầu trang để đăng kí hoặc đăng nhập bằng Google (chỉ Gmail).',
+      ],
+      removed: [
+        'Bỏ màn chào "Tiếp tục với Google / Ghé thăm chút thôi" và ảnh nền của nó (mở web nhẹ hơn).',
+      ],
       fixed: [
         'Soạn bài (app Mac): Enter ở cuối một dòng gạch đầu rồi gõ chữ thì chữ chạy sang dòng dưới, để lại gạch đầu rỗng. Giờ chữ nằm đúng dòng mới.',
         'Soạn bài: Backspace ở đầu dòng gạch đầu lần đầu chỉ bỏ dấu chấm (dòng con thì lùi một cấp), lần sau mới nối lên dòng trên; không còn dính dòng hay để lại chấm rỗng.',
