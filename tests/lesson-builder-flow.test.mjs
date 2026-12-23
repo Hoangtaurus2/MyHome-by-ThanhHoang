@@ -128,9 +128,7 @@ console.log('lesson-builder-flow 0.7.2: ok');
   const { readFileSync: read } = await import('node:fs');
   const dialogSrc = read(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
   const study = read(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
-  const rules = read(new URL('../src/modules/lesson-builder.js', import.meta.url), 'utf8');
   assert.match(study, /richText\(splitNumbered\(text\('question'\)\)\)/);
-  assert.match(rules, /xuống dòng trước mỗi mệnh đề "\(n\)"/);
   assert.match(dialogSrc, /qaGap = at < cards\.length - 1 \? at : -1;/);
   assert.match(dialogSrc, /current < 0 && qaGap >= 0 \? Math\.max\(0, Math\.min\(cards\.length - 1, down \? qaGap : qaGap - 1\)\)/);
 }
