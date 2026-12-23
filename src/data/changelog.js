@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.12',
     date: '2026-12-23',
     title: 'Cập nhật sự kiện ĐRL: quét đủ bài, không ghi đè phần Admin đã sửa',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Bài ghi khoảng ngày ("từ 17/12 đến hết 25/12") mà Haiku để trống ngày bắt đầu: app tự lấy ngày đầu khoảng; prompt Haiku dặn rõ cách lấy ngày cho bài đăng ký / mở đơn.',
