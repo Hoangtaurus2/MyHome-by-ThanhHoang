@@ -37,7 +37,8 @@ assert.match(prompt, /bao quát toàn bộ ý chính/);
 assert.match(prompt, /từ tổng quát đến chi tiết/);
 assert.match(prompt, /đọc riêng vẫn đủ chủ ngữ, vị ngữ/);
 assert.match(prompt, /sai chính tả hoặc thuật ngữ chưa chuẩn thì sửa cho đúng/);
-assert.match(prompt, /Liệt kê tổ hợp: dùng khi nội dung có từ 3 đặc điểm trở lên/);
+assert.match(prompt, /1\.3 Liệt kê: dùng khi bài nêu một danh sách từ 3 mục trở lên/);
+assert.doesNotMatch(prompt, /Liệt kê tổ hợp/);
 assert.match(prompt, /Chỉ dùng kiến thức có trong nội dung được cung cấp/);
 assert.match(prompt, /tránh "Tất cả các phương án trên"/);
 assert.match(prompt, /explanation/);
@@ -193,7 +194,7 @@ assert.match(QUESTION_FORMAT, /^explanation chỉ ghi đúng một dòng[\s\S]*\
   assert.equal(flips[0].card.type, 'flip');
   // Giải thích: khái niệm + từng lựa chọn.
   assert.match(DEFAULT_QUESTION_RULES, /lân cận trong cùng bài/);
-  assert.match(DEFAULT_QUESTION_RULES, /mỗi mệnh đề là câu trọn vẹn nhắc lại chủ ngữ/);
+  assert.match(DEFAULT_QUESTION_RULES, /mỗi mục được để trống ít nhất một lần/);
   assert.match(DEFAULT_QUESTION_RULES, /chỉ một dòng Nhãn, không viết giải thích/);
 }
 
@@ -267,7 +268,7 @@ assert.match(QUESTION_FORMAT, /^explanation chỉ ghi đúng một dòng[\s\S]*\
   // Thẻ không nhãn luôn được học.
   assert.deepEqual(filterByLevel(['a', 'b', 'c', 'd'], { a: 'nb', b: 'th', c: 'vd' }, ['nb']), ['a', 'd']);
   assert.match(DEFAULT_QUESTION_RULES, /"Nhãn: Nhận biết · Đảo chiều"/);
-  for (const form of ['Hỏi thẳng', 'Đảo chiều', 'Liệt kê tổ hợp', 'So sánh / phân biệt bề mặt', 'Điền khuyết', 'Con số / mốc', 'Phân loại / xếp nhóm', 'Sắp xếp trình tự chuỗi', 'Mắt xích liền kề', 'Giải thích nguyên nhân', 'Mũi tên chuyển pha', 'Cơ chế phối hợp', 'Hệ quả trực tiếp', 'So sánh điểm cốt lõi', 'Diễn đạt lại', 'Tìm phát biểu chưa chính xác', 'Tình huống thực tế', 'Tình huống lâm sàng', 'Áp dụng số liệu', 'Đứt gãy chuỗi', 'Kết hợp đa khái niệm']) assert.ok(DEFAULT_QUESTION_RULES.includes(form), form);
+  for (const form of ['Hỏi thẳng', 'Đảo chiều', 'Liệt kê', 'So sánh / phân biệt bề mặt', 'Điền khuyết', 'Con số / mốc', 'Phân loại / xếp nhóm', 'Điền bước trong chuỗi', 'Mắt xích liền kề', 'Giải thích nguyên nhân', 'Mũi tên chuyển pha', 'Cơ chế phối hợp', 'Hệ quả trực tiếp', 'So sánh điểm cốt lõi', 'Diễn đạt lại', 'Tìm phát biểu chưa chính xác', 'Tình huống thực tế', 'Tình huống lâm sàng', 'Áp dụng số liệu', 'Đứt gãy chuỗi', 'Kết hợp đa khái niệm']) assert.ok(DEFAULT_QUESTION_RULES.includes(form), form);
 }
 
 // Số trên "Bộ câu hỏi (N)" và dòng mờ theo thẻ còn trong bộ thẻ (0.6.14).

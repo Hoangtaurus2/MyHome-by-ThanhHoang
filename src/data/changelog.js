@@ -5,8 +5,8 @@ export const CHANGELOG = [
   {
     version: '0.7.10',
     date: '2026-12-23',
-    title: 'Soạn bài: sửa bảng, thêm / xoá dòng và cột',
-    status: 'local',
+    title: 'Soạn bài: sửa bảng, thêm / xoá dòng và cột; câu hỏi giúp nhớ đủ danh sách',
+    status: 'production',
     changes: {
       added: [
         'Soạn bài: nút Bảng ở thanh định dạng phía dưới chèn bảng 3 × 3 ngay dưới dòng đang đứng.',
@@ -15,6 +15,11 @@ export const CHANGELOG = [
       improved: [
         'Trong ô bảng: Tab sang ô kế (ô cuối thì thêm dòng), Shift+Tab về ô trước, mũi tên lên / xuống đi giữa các hàng và ra khỏi bảng, Enter xuống dòng trong ô, dấu | gõ trong ô không làm vỡ bảng.',
         'Backspace / Delete và bôi đen nhiều ô không còn phá khung bảng hay gộp ô với dòng ngoài bảng.',
+        'Soạn bài, prompt Tạo câu hỏi: ý dạng danh sách (từ 3 mục) có 1 câu Liệt kê (lựa chọn là các danh sách đủ mục) rồi các câu điền khuyết, mỗi mục được để trống ít nhất một lần, để nhớ đúng và đủ.',
+        'Soạn bài, prompt Tạo câu hỏi: chuỗi bước (quy trình, cơ chế) hỏi bằng câu điền bước còn thiếu "A → … → C", mỗi bước được để trống ít nhất một lần.',
+      ],
+      removed: [
+        'Soạn bài, prompt Tạo câu hỏi: bỏ dạng Liệt kê tổ hợp "(1), (2) và (4)" và dạng Sắp xếp trình tự chọn thứ tự số. Đã Lưu prompt riêng thì bấm "Về mặc định" để dùng bản mới.',
       ],
     },
   },
