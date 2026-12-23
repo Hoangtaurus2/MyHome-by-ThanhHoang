@@ -688,7 +688,9 @@ export async function openLessonBuilder(args) {
     await write('normalize', `${stampTime(text.trim())}\n`);
     saveMark(key, from);
     await sync();
-    try { await savePractice(); } catch (error) { warn(`Chưa nạp được bộ Ôn luyện: ${error?.message || error}`); }
+    // 0.7.15: đề trắc nghiệm (toàn câu hỏi) không nạp bộ Ôn luyện nữa, vì "Tạo câu hỏi" đã chuyển các câu đó vào Bộ câu hỏi (nạp cả hai thì Phòng học ra gấp đôi).
+    if (isQuizLesson(state.md.normalize)) addNotice('Bài là đề trắc nghiệm: anh bấm "Tạo câu hỏi" để chuyển các câu sang Bộ câu hỏi (không tạo bộ Ôn luyện riêng).');
+    else try { await savePractice(); } catch (error) { warn(`Chưa nạp được bộ Ôn luyện: ${error?.message || error}`); }
     await pushDoc('normalize');
   };
   const RUNNERS = { extract: runExtract, normalize: runNormalize };

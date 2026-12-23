@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.15',
+    date: '2026-12-23',
+    title: 'Đề trắc nghiệm không bị nhân đôi ở Phòng học',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Soạn bài đề trắc nghiệm: Chuẩn hoá không tạo bộ "<bài>. Ôn luyện" nữa, các câu chỉ vào Bộ câu hỏi khi anh bấm "Tạo câu hỏi". Trước đây cùng một đề vào cả hai bộ nên Phòng học ra gấp đôi số câu.',
+      ],
+    },
+  },
+  {
     version: '0.7.14',
     date: '2026-12-23',
     title: 'Khung hẹp gọn gàng hơn, Soạn bài đề trắc nghiệm',
