@@ -256,6 +256,9 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .drl-review-item { display: grid; gap: 1px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .drl-review-item:hover { background: color-mix(in srgb, currentColor 6%, transparent); }
 .drl-review-item span { color: var(--muted); font-size: 12px; }
+.drl-review-links { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 8px 4px; }
+.drl-review-links a { color: var(--terracotta); font-size: 12px; font-weight: 600; text-decoration: none; }
+.drl-review-links a:hover { text-decoration: underline; }
 .drl-title-edit { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .drl-title-edit:hover { text-decoration: underline; }
 .drl-tracking { display: grid; gap: 14px; }

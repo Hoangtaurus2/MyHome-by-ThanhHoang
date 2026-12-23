@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.11',
+    date: '2026-12-23',
+    title: 'Sự kiện ĐRL: nhận ra một sự kiện do nhiều CLB cùng đăng',
+    status: 'local',
+    changes: {
+      improved: [
+        'Nút Cập nhật sự kiện ĐRL: bài cùng tên sự kiện, cùng ngày, cùng tiêu chí và số điểm với sự kiện đã có (kể cả do CLB khác đăng, kể cả tên viết chữ đậm kiểu 𝐆𝐈𝐀́𝐍𝐆 𝐒𝐈𝐍𝐇) là trùng, không tạo sự kiện mới.',
+        'Bài chưa chắc trùng (thiếu ngày / điểm / tiêu chí, ngày lệch vài hôm, tên gần giống) được Haiku đọc so với sự kiện đã có: trùng thì bỏ qua, khác thì lưu, chưa rõ thì lưu và đưa vào mục Cần điền với ghi chú "Nghi trùng" kèm link để anh xem.',
+        'Mục Cần điền: bài nghi trùng có link "Bài này" và "Bài nghi trùng" mở ở tab mới để so. Báo cáo sau khi Cập nhật có thêm số bài trùng CLB khác, Haiku xác nhận trùng, nghi trùng.',
+      ],
+    },
+  },
+  {
     version: '0.7.10',
     date: '2026-12-23',
     title: 'Soạn bài: sửa bảng, thêm / xoá dòng và cột; câu hỏi giúp nhớ đủ danh sách',

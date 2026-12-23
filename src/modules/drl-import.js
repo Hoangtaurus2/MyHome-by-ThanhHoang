@@ -4,10 +4,11 @@
 //   2. Script: LƯU MỌI BÀI trong file (cả bài không có key). So trùng bằng tiêu đề rồi nội dung (≥ 80% là trùng, không so link),
 //      với mọi bài đã quét + sự kiện đã có. Bài trùng mà đổi ngày/điểm = bài cập nhật.
 //   3. Haiku chỉ đọc bài có key ĐRL còn lại (bài mới + bài cập nhật): điền số điểm / tiêu chí / ngày; bài Haiku nói không phải ĐRL thì ghi trạng thái loại.
-//   4. Gộp lần cuối (cùng ngày, điểm, tiêu chí, tên gần giống sự kiện đã có), lưu sự kiện; bài cập nhật thành sự kiện mới gắn tag "Cập nhật".
-//      Thiếu thông tin → cờ "cần điền" để anh điền tay.
+//   4. So với sự kiện đã có / vừa thêm (nhiều CLB cùng đăng, anh chốt 2026-12-23, crossClubMatch): cùng tên + ngày + điểm + tiêu chí → trùng, bỏ qua.
+//      Không chắc (thiếu thông tin, ngày lệch…) → Haiku kiểm từng cặp: co → bỏ qua; khac → lưu; chua_ro / lỗi → lưu, cờ "cần điền" + note "Nghi trùng:" kèm link.
+//      Bài cập nhật thành sự kiện mới gắn tag "Cập nhật". Thiếu thông tin → cờ "cần điền" để anh điền tay.
 // Nơi lưu (store) truyền vào: { events(): sự kiện đã có, posts(): bài đã quét (bản gọn), save(events), savePosts(posts), markImported(name) }.
-import { drlEventKey, isoFromVnDate, isRepost, shortTitle, currentSemesterLabel } from './drl-events.js';
+import { crossClubMatch, drlEventKey, isoFromVnDate, shortTitle, currentSemesterLabel } from './drl-events.js';
 import { hasDrlKey, haikuPrompt, parseHaiku, postTime } from './drl-scan.js';
 import { compactPost, matchPost, POST_STATUS } from './drl-dedupe.js';
 
@@ -82,8 +83,43 @@ export async function fillWithHaiku(posts, todayIso, ask, onProgress = () => {})
   return out;
 }
 
+// Haiku kiểm các cặp nghi trùng (bài mới ↔ sự kiện đã có). pairs: [{ event, other }]. Trả [{ same: 'co'|'khac'|'chua_ro', reason }].
+const pairSide = item => ({ ten: item.title, clb: item.club, bat_dau: item.start, ket_thuc: item.end, diem: item.points, tieu_chi: item.criterion, noi_dung: String(item.content || '').slice(0, 1500) });
+export function samePrompt(pairs) {
+  return `Em giúp anh kiểm các cặp bài Facebook của CLB sinh viên HIU. Mỗi cặp gồm "moi" (bài vừa quét) và "da_co" (sự kiện điểm rèn luyện đã lưu, có thể do CLB khác đăng).
+Hai bài là cùng một sự kiện khi nói về cùng một hoạt động: cùng chương trình, cùng buổi / đợt, cùng thời gian và nơi tổ chức, dù CLB khác đăng lại hay viết lời khác.
+Với MỖI cặp trả 1 object {"i": số thứ tự cặp, "same": "co" khi chắc chắn cùng một hoạt động, "khac" khi là hai hoạt động riêng (khác buổi, khác đợt, khác nội dung), "chua_ro" khi bài chưa đủ thông tin để kết luận, "ly_do": một câu ngắn}.
+Trả về DUY NHẤT một mảng JSON.
+
+Các cặp:
+${JSON.stringify(pairs.map(({ event, other }, i) => ({ i, moi: pairSide(event), da_co: pairSide(other) })))}`;
+}
+export function parseSame(text, count) {
+  const start = text.indexOf('['); const end = text.lastIndexOf(']');
+  let items = [];
+  try { items = start >= 0 && end > start ? JSON.parse(text.slice(start, end + 1)) : []; } catch { items = []; }
+  return Array.from({ length: count }, (_, i) => {
+    const item = (Array.isArray(items) ? items : []).find(entry => Number(entry?.i) === i);
+    const same = ['co', 'khac'].includes(item?.same) ? item.same : 'chua_ro';
+    return { same, reason: String(item?.ly_do || (item ? '' : 'Haiku chưa đọc được')).trim() };
+  });
+}
+export async function checkSameWithHaiku(pairs, ask, onProgress = () => {}) {
+  const out = [];
+  for (let start = 0; start < pairs.length; start += HAIKU_BATCH) {
+    const batch = pairs.slice(start, start + HAIKU_BATCH);
+    onProgress(`Haiku đang kiểm bài nghi trùng: ${Math.min(start + HAIKU_BATCH, pairs.length)}/${pairs.length}`);
+    let text = '';
+    try { text = await ask(samePrompt(batch)); } catch { text = ''; }
+    out.push(...parseSame(text, batch.length));
+  }
+  return out;
+}
+// Ghi chú nghi trùng: tên, CLB, link từng sự kiện ứng viên.
+export const suspectNote = others => `Nghi trùng: ${others.map(other => [other.title || 'Sự kiện', other.club ? `(${other.club})` : '', other.link || ''].filter(Boolean).join(' ')).join(' · ')}`;
+
 const vnClock = ms => { const iso = new Date(ms + 7 * 3600e3).toISOString(); return `${iso.slice(11, 16)} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`; };
-export function importReport({ file, scannedAt = 0, total, duplicate, plain, keyed, updates, saved, updated = 0, review, dropped, merged = 0 }) {
+export function importReport({ file, scannedAt = 0, total, duplicate, plain, keyed, updates, saved, updated = 0, review, dropped, merged = 0, haikuSame = 0, suspects = 0 }) {
   return [
     `Đã nhập file: ${file}${scannedAt ? ` (quét lúc ${vnClock(scannedAt)})` : ''}`,
     `Bài trong file: ${total} · đã có: ${duplicate} · mới: ${total - duplicate}`,
@@ -92,7 +128,9 @@ export function importReport({ file, scannedAt = 0, total, duplicate, plain, key
     `Sự kiện ĐRL thêm vào: ${saved}${updated ? ` (${updated} sự kiện cập nhật)` : ''}`,
     `Cần điền: ${review}`,
     ...(dropped ? [`Haiku loại (không phải sự kiện ĐRL): ${dropped}`] : []),
-    ...(merged ? [`Gộp vào sự kiện đã có: ${merged}`] : [])
+    ...(merged ? [`Trùng sự kiện CLB khác (bỏ qua): ${merged}`] : []),
+    ...(haikuSame ? [`Haiku xác nhận trùng: ${haikuSame}`] : []),
+    ...(suspects ? [`Nghi trùng, anh cần xem: ${suspects}`] : [])
   ].join('\n');
 }
 
@@ -107,18 +145,39 @@ export async function importScanFile({ file, store, ask, today = new Date(), onP
   const items = sortPosts(posts, knownPosts, existing);
   const toHaiku = items.filter(item => item.kind !== 'duplicate' && item.post.hasKey);
   const filled = await fillWithHaiku(toHaiku.map(item => item.post), todayIso, ask, onProgress);
-  const seen = [...existing]; const events = []; let merged = 0; let dropped = 0;
+  const seen = [...existing]; const events = []; let merged = 0; let dropped = 0; let haikuSame = 0; let suspects = 0;
+  const pending = [];
+  const mergeInto = (item, other) => { item.compact.st = POST_STATUS.merged; item.compact.ev = other.key; };
+  const keep = (item, event) => { item.compact.st = event.updateOf ? POST_STATUS.update : POST_STATUS.event; item.compact.ev = event.key; events.push(event); seen.push(event); };
   filled.forEach(({ filled: result }, i) => {
     const item = toHaiku[i];
     if (!result.drl) { item.compact.st = POST_STATUS.dropped; dropped += 1; return; }
     const updateOf = item.kind === 'update' ? (item.of?.ev || '') : '';
     const event = eventOf(item.post, result, todayIso, updateOf);
-    // Gộp lần cuối: cùng ngày, điểm, tiêu chí, tên gần giống sự kiện đã có / vừa thêm → không tạo sự kiện mới.
-    const same = seen.find(other => isRepost(event, [other]));
-    if (same && event.start) { item.compact.st = POST_STATUS.merged; item.compact.ev = same.key; merged += 1; return; }
-    item.compact.st = updateOf ? POST_STATUS.update : POST_STATUS.event; item.compact.ev = event.key;
-    events.push(event); seen.push(event);
+    // Bài cập nhật đã có sự kiện gốc riêng → không so trùng nữa.
+    const match = updateOf ? { kind: 'none' } : crossClubMatch(event, seen);
+    if (match.kind === 'same') { mergeInto(item, match.of); merged += 1; return; }
+    if (match.kind === 'maybe') { pending.push({ item, event, candidates: match.candidates }); return; }
+    keep(item, event);
   });
+  // Cặp nghi trùng → Haiku kiểm (so với sự kiện đã có trước lần nhập này + bài đã giữ ở trên).
+  if (pending.length) {
+    const pairs = pending.flatMap(entry => entry.candidates.map(other => ({ event: entry.event, other })));
+    const answers = await checkSameWithHaiku(pairs, ask, onProgress);
+    let at = 0;
+    for (const entry of pending) {
+      const verdicts = entry.candidates.map(other => ({ other, ...answers[at++] }));
+      const yes = verdicts.find(verdict => verdict.same === 'co');
+      if (yes) { mergeInto(entry.item, yes.other); haikuSame += 1; continue; }
+      const unsure = verdicts.filter(verdict => verdict.same === 'chua_ro').map(verdict => verdict.other);
+      if (unsure.length) {
+        const note = [entry.event.note, suspectNote(unsure)].filter(Boolean).join(' · ');
+        Object.assign(entry.event, { needsReview: true, note });
+        suspects += 1;
+      }
+      keep(entry.item, entry.event);
+    }
+  }
   onProgress('Đang lưu…');
   if (events.length) await store.save(events);
   const fresh = items.filter(item => item.kind !== 'duplicate').map(item => item.compact);
@@ -131,7 +190,7 @@ export async function importScanFile({ file, store, ask, today = new Date(), onP
       plain: items.filter(item => item.kind !== 'duplicate' && !item.post.hasKey).length,
       keyed: toHaiku.length, updates: toHaiku.filter(item => item.kind === 'update').length,
       saved: events.length, updated: events.filter(event => event.updateOf).length,
-      review: events.filter(event => event.needsReview).length, dropped, merged
+      review: events.filter(event => event.needsReview).length, dropped, merged, haikuSame, suspects
     })
   };
 }

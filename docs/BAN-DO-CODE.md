@@ -256,12 +256,12 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Dùng ở: drl-events.js, living-room.js
 
 **src/modules/drl-events.js**: Sự kiện điểm rèn luyện (ĐRL): gom bài trùng, xếp Sắp / Đang / Đã kết thúc, tính điểm phiếu ĐRL. Dữ liệu lấy từ Firestore drlEvents (drl-events-store.js) từ 2026-12-11.
-- Export: DRL_SHEET_ID, DRL_DATA_SHEET, DRL_CLUB_SHEET, sheetCsvUrl, DRL_CSV_URL, parseCsv, isoFromVnDate, shortTitle, summaryText, pointsLabel, rowsToEvents, parseDrlCsv, isRepost, hasDrl, similarTitle, groupEvents, SOON_DAYS, daysUntil, withStatus, upcomingDrlEvents, EVENT_FIELDS, toItem, drlEventSections, drlNeedsFilling, drlEventsOn, drlEventsForDay, firstWords, drlEventDays, DRL_MARKS, phieuCode, drlEventKey, hiddenByMark, groupMark, markSnapshot, schoolYear, DRL_CRITERIA, drlRank, drlScore, currentSemesterLabel, drlTracking, readDrlCache, drlNeedsReload, loadDrlEvents
+- Export: DRL_SHEET_ID, DRL_DATA_SHEET, DRL_CLUB_SHEET, sheetCsvUrl, DRL_CSV_URL, parseCsv, isoFromVnDate, shortTitle, summaryText, pointsLabel, rowsToEvents, parseDrlCsv, isRepost, crossClubMatch, hasDrl, similarTitle, groupEvents, SOON_DAYS, daysUntil, withStatus, upcomingDrlEvents, EVENT_FIELDS, toItem, drlEventSections, drlNeedsFilling, drlEventsOn, drlEventsForDay, firstWords, drlEventDays, DRL_MARKS, phieuCode, drlEventKey, hiddenByMark, groupMark, markSnapshot, schoolYear, DRL_CRITERIA, drlRank, drlScore, currentSemesterLabel, drlTracking, readDrlCache, drlNeedsReload, loadDrlEvents
 - Dùng ở: drl-events-store.js, drl-import.js, drl-scan.js, living-room.js
 - Test: drl-events
 
 **src/modules/drl-import.js**: Nút "Cập nhật" sự kiện ĐRL trong app Mac (Admin). Anh chốt lại 2026-12-16: 1. Lấy file drl-….json mới nhất trong Tải về (tiện ích MyHome xuất).
-- Export: HAIKU, HAIKU_BATCH, WAIT_LIMIT_MS, WAIT_STEP_MS, FRESH_MS, filePosts, keyPosts, fileTime, sortPosts, eventOf, fillWithHaiku, importReport, importScanFile, updateFromExtension
+- Export: HAIKU, HAIKU_BATCH, WAIT_LIMIT_MS, WAIT_STEP_MS, FRESH_MS, filePosts, keyPosts, fileTime, sortPosts, eventOf, fillWithHaiku, samePrompt, parseSame, checkSameWithHaiku, suspectNote, importReport, importScanFile, updateFromExtension
 - Dùng ở: living-room.js
 
 **src/modules/drl-marks-store.js**: Ô check sự kiện ĐRL của từng Member: users/{uid}/timetable/drlMarks { marks: { [khoá sự kiện]: { registered, joined, duplicate, hidden, title, points, criterion,…

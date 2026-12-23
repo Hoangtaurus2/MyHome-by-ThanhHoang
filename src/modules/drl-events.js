@@ -102,6 +102,35 @@ export function isRepost(event, existing) {
   return existing.some(other => !differentCode(other, event) && other.start === event.start && other.end === event.end && samePoints(other.points, event.points) && other.criterion === event.criterion
     && sharedKeyWords(other, event) >= 2);
 }
+// So sự kiện nhiều CLB cùng đăng (anh chốt 2026-12-23), dùng khi nhập bài quét:
+//   • same: cùng tên + Bắt đầu, Kết thúc, Số điểm, Tiêu chí đều có và giống nhau → trùng, bỏ qua.
+//   • maybe: cùng tên nhưng thiếu ngày/điểm/tiêu chí, hoặc ngày lệch / chồng lấn (bắt đầu cách ≤ 3 ngày), hoặc khác điểm/tiêu chí;
+//     hoặc ngày, điểm, tiêu chí giống hết mà tên chỉ chung 1 từ khoá → nhờ Haiku kiểm.
+//   • none: còn lại. Hai mã phiếu khác nhau luôn là hai sự kiện.
+// Tên so bằng NFKD để chữ đậm trang trí (𝐆𝐈𝐀́𝐍𝐆) về chữ thường.
+const nameFold = value => fold(String(value || '').normalize('NFKD'));
+const nameOf = event => shortTitle(String(event.content || event.title || '').normalize('NFKD'));
+const nameKeyWords = event => new Set(nameFold(nameOf(event)).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(word => word.length > 1 && !/\d/.test(word) && !COMMON_WORDS.has(word)));
+const sharedNameKeyWords = (a, b) => { const words = nameKeyWords(a); return [...nameKeyWords(b)].filter(word => words.has(word)).length; };
+const dayMs = iso => Date.parse(`${iso}T00:00:00Z`);
+const datesNear = (a, b) => {
+  if (!a.start || !b.start) return true;
+  const overlap = a.start <= (b.end || b.start) && b.start <= (a.end || a.start);
+  return overlap || Math.abs(dayMs(a.start) - dayMs(b.start)) <= 3 * 86400000;
+};
+export function crossClubMatch(event, existing) {
+  const maybe = [];
+  const full = item => Boolean(item.start && item.end && String(item.points || '').trim() && item.criterion);
+  for (const other of existing) {
+    if (!other || other.key === event.key || differentCode(other, event)) continue;
+    const shared = sharedNameKeyWords(other, event);
+    const named = shared >= 2 || similarTitle(nameFold(nameOf(other)), nameFold(nameOf(event)));
+    const sameFacts = full(event) && full(other) && other.start === event.start && other.end === event.end && samePoints(other.points, event.points) && other.criterion === event.criterion;
+    if (named && sameFacts) return { kind: 'same', of: other };
+    if ((sameFacts && shared === 1) || (named && datesNear(event, other))) maybe.push(other);
+  }
+  return maybe.length ? { kind: 'maybe', candidates: maybe.slice(0, 3) } : { kind: 'none' };
+}
 // Bỏ qua (Admin đã xem, bài không ghi rõ): vẫn hiện ở lịch để Member tự quyết.
 export const hasDrl = item => Boolean(item.points || item.criterion || item.skipped);
 

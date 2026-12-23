@@ -272,7 +272,15 @@ function drlListHtml(drl, todayIso, { iso = todayIso, hasDayEvents = false, mark
   const hiddenCount = [...sections.upcoming, ...sections.ongoing, ...sections.ended].filter(item => item.muted).length;
   const toggle = hiddenCount ? `<button type="button" class="text-btn drl-show-hidden" data-drl-show-hidden>${showHidden ? 'Ẩn lại' : `Hiện ${hiddenCount} sự kiện đã ẩn`}</button>` : '';
   const review = admin ? drlNeedsFilling(drl.items) : [];
-  const reviewHtml = review.length ? `<details class="drl-review" open><summary>Cần điền <small>${review.length}</small></summary><ul>${review.map(item => `<li><button type="button" class="drl-review-item" data-drl-fill="${escapeHtml(item.key)}"><b>${escapeHtml(item.title || 'Bài chưa có tên')}</b><span>${escapeHtml([item.club, item.postedAt ? dayMonth(item.postedAt) : '', item.note || 'thiếu thông tin'].filter(Boolean).join(', '))}</span></button></li>`).join('')}</ul></details>` : '';
+  // Ghi chú "Nghi trùng:" có link bài nghi trùng: chữ trong nút bỏ link, link hiện riêng bên dưới (mở tab mới) kèm link bài này để so.
+  const reviewLinks = item => {
+    const links = String(item.note || '').match(/https?:\/\/\S+/g) || [];
+    if (!links.length) return '';
+    const own = safeLink(item.link) ? `<a href="${escapeHtml(safeLink(item.link))}" target="_blank" rel="noopener noreferrer">Bài này ↗</a>` : '';
+    return `<span class="drl-review-links">${own}${links.map((link, i) => `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Bài nghi trùng${links.length > 1 ? ` ${i + 1}` : ''} ↗</a>`).join('')}</span>`;
+  };
+  const reviewNote = item => String(item.note || '').replace(/\s*https?:\/\/\S+/g, '').trim() || 'thiếu thông tin';
+  const reviewHtml = review.length ? `<details class="drl-review" open><summary>Cần điền <small>${review.length}</small></summary><ul>${review.map(item => `<li><button type="button" class="drl-review-item" data-drl-fill="${escapeHtml(item.key)}"><b>${escapeHtml(item.title || 'Bài chưa có tên')}</b><span>${escapeHtml([item.club, item.postedAt ? dayMonth(item.postedAt) : '', reviewNote(item)].filter(Boolean).join(', '))}</span></button>${reviewLinks(item)}</li>`).join('')}</ul></details>` : '';
   // Nhóm đã thu gọn/mở ra giữ nguyên khi danh sách vẽ lại (vd sau khi tick ô).
   const group = (title, list, defaultOpen = true) => {
     const items = shown(list);
