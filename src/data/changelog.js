@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.8',
     date: '2026-12-23',
     title: 'Phòng tập chỉ còn Tính nhẩm và Giải phẫu; Cài đặt Phòng tập trong menu Admin',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Menu Admin có mục "Cài đặt Phòng tập": mở thẳng danh sách câu đã lưu để sửa hoặc xoá câu.',
