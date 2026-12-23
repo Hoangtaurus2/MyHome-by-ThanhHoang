@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- Trang thử khung sửa Soạn bài (chỉ chạy với npm run local / vite dev, không vào bản build): kho Obsidian giả trong bộ nhớ, không đụng bài thật. -->
+<html lang="vi"><head><meta charset="utf-8"><title>Thử Soạn bài</title><link rel="stylesheet" href="/src/styles.css"></head>
+<body>
+<script type="module">
+const SAMPLE = [
+  '# Bài thử',
+  '',
+  '## II. Vị thế giải phẫu',
+  '',
+  '### Tác động trọng lực và Trọng tâm',
+  '- Tất cả các cử động cơ bản đều được xét ở vị thế giải phẫu.',
+  '- Từ mặt phẳng xác định, xét cử động xảy ra theo 3 điều kiện:',
+  '  - Có trọng lực',
+  '  - Vô trọng lực',
+  '- **Trọng tâm và chân đế**:',
+  '  - Trọng tâm cơ thể: Center of Mass (CoM)',
+  '  - Chân đế: Base of support',
+  'trọng tâm là điểm cân bằng của cơ thể với trọng lực, ở vùng chậu hông, trước S2',
+  '',
+  '| Mặt phẳng | Tiếng Anh |',
+  '|---|---|',
+  '| Mặt phẳng ngang | Transverse plane |',
+  '',
+  '> **Hình:** Minh họa các cử động cơ bản.',
+  '- <font color="#c0392b">(Cần kiểm tra: ghi chú đỏ)</font>',
+  '- Công thức $a^2 + b^2$ trong dòng.'
+].join('\n');
+const files = new Map();
+window.__vault = files;
+window.__writes = [];
+window.__TAURI_INTERNALS__ = {
+  invoke: async (cmd, args) => {
+    if (cmd === 'vault_default_path') return '/kho-thu';
+    if (cmd === 'vault_check') return true;
+    if (cmd === 'vault_read') { if (files.has(args.file)) return files.get(args.file); if (/Nội dung|extract/i.test(args.file)) return SAMPLE; return ''; }
+    if (cmd === 'vault_write' || cmd === 'vault_create') { files.set(args.file, args.content); window.__writes.push(args.file); return true; }
+    if (cmd === 'vault_rename' || cmd === 'vault_prune' || cmd === 'vault_remove') return false;
+    if (/^drive_find/.test(cmd)) return null;
+    return null;
+  },
+  transformCallback: () => 0
+};
+const { openLessonBuilder } = await import('/src/modules/lesson-builder-dialog.js');
+window.__open = () => openLessonBuilder({
+  session: { semester: 'HK thử', courseName: 'Học phần thử', lecturerName: 'Giảng viên thử', notePath: 'Thử/Docs/a/b', sessions: [] },
+  lessonIndex: 0, heading: { course: 'Học phần thử', lecturer: 'Giảng viên thử', lesson: 'Bài thử' },
+  deck: { deckId: 'thu-deck', label: 'Bài thử', courseId: 'c', lecturerId: 'l', slug: 'thu', number: 1, title: 'Bài thử' },
+  editor: { uid: 'thu', name: 'Thử' }
+});
+window.__open();
+// Công cụ thử: đặt dấu nháy / vùng chọn theo chữ, đọc md đã lưu và các dòng trên khung.
+const textAt = (text, offset) => { const box = document.querySelector('[data-live]'); const w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const i = n.nodeValue.indexOf(text); if (i >= 0) return [n, i + offset]; } throw new Error('không thấy ' + text); };
+window.__caret = (text, offset = 0) => { const box = document.querySelector('[data-live]'); box.focus(); const r = document.createRange(); r.setStart(...textAt(text, offset)); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return 'ok'; };
+window.__select = (a, ao, b, bo) => { const box = document.querySelector('[data-live]'); box.focus(); const r = document.createRange(); r.setStart(...textAt(a, ao)); r.setEnd(...textAt(b, bo)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return 'ok'; };
+window.__md = () => { for (const [k, v] of files) if (/Nội dung|extract/i.test(k)) return v; return null; };
+window.__lines = () => [...document.querySelector('[data-live]').querySelectorAll('li, p, h1, h2, h3, h4')].map(e => e.tagName + ':' + [...(e.querySelector(':scope > .md-li-text') ? [e.querySelector(':scope > .md-li-text')] : [e])].map(x => x.textContent).join(''));
+</script>
+</body></html>

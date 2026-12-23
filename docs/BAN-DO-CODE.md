@@ -309,7 +309,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 **src/modules/lesson-builder-dialog.js**: Hộp thoại Soạn bài (Admin, app Mac): chuỗi 3 bước Nội dung → Chuẩn hoá → Bộ câu hỏi (0.6.77 bỏ hẳn bước Tổng quan). Mỗi bước là một file md trong kho Obsidian;
 - Export: lessonRenameCheck, showLessonChange, renameLessonBuild, clearLessonBuild, ensureLessonDoc, openLessonBuilder
 - Dùng ở: library.js
-- Test: lesson-admin-edit, lesson-builder-flow, lesson-builder, tauri-app
+- Test: lesson-admin-edit, lesson-builder-flow, lesson-builder, md-view, tauri-app
 
 **src/modules/lesson-builder.js**: Soạn bài (Admin, app Mac): slide → md → md chuẩn hoá → thẻ lật. Ba chặng, dừng cho anh duyệt sau mỗi chặng. Không phụ thuộc Firebase/Tauri để kiểm thử được.
 - Export: STAGES, FLASHCARD_FILE, OUTLINE_FILES, AUTO_STAGES, stageIndex, MODELS, DEFAULT_MODEL, STAGE_MODELS, stageModel, modelFor, driveFolderId, lessonDocKey, docMarkdown, texHtml, DOC_FORMAT, docHtml, APP_ONLY, NOTICE_HEADING, WORK_ROOT, lessonFolder, midLessonFolder, oldLessonFolder, cardsToMarkdown, cardsFromMarkdown, stageFile, oldOverviewFile, overviewMoves, redoMoves, plainLinks, oldStageFile, flashcardFile, oldFlashcardFile, renameStageLinks, stageDocKey, lessonDocKeyOf, stageDocName, docLessonName, lessonDocTitle, lessonFiles, rememberDeckFile, deckFile, mergeFlipCards, flipCardsForVault, googleDocId, docEditUrl, sessionTimeLabel, bareLessonTitle, lessonHeading, markSlides, extractMarkdown, stripImageCaptions, NORMALIZE_SKILL, skillBody, stampTime, normalizePrompt, splitPractice, practiceCards, PRACTICE_SUFFIX, practiceTitle, practiceSlug, documentHeadings, fixOutlineLinks, tidyOutline, CARDS_SKILL, CARD_BATCH, lessonSections, cardBatches, cardsBatchPrompt, parseBatchCards, flashcardMarkdown, flashcardProgress, cardsPrompt, stripFence, noticeItems, parseCards, QUESTION_SOURCES, lineKey, NOTE_LINE, NOTE_PLAIN, sourceLines, shownLine, EXPLANATION_RULE, PART_RULE, QUESTION_FORMAT, DEFAULT_QUESTION_RULES, questionsPrompt, DEFAULT_FLIP_RULES, FLIP_FORMAT, flipQuestionsPrompt, chapterLevel, wholeLessonLines, splitChapters, splitParts, partPassage, partText, plainBold, plainCard, parseQuestions, orderVerdicts, plainHeadings, shuffleChoices, questionAid, usedKeys, savedQuestionCount, MANUAL_PASSAGE, blankQuestion, onlyMcq, questionsSection, savedCardKeys, liveKeys, addQuestionsSection, filledChoices, fillQuestionPrompt, parseFill, hasContent, contentMark, normalizeStale, bareLessonName, renameMoves, lessonCleanup, periodCount
@@ -352,7 +352,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: account-switcher, role-permissions
 
 **src/modules/md-view.js**: Hiển thị markdown trong Soạn bài (0.6.61): công thức $...$ / $$...$$ vẽ bằng KaTeX, chữ đậm, nghiêng, tiêu đề, danh sách lồng, bảng.
-- Export: MATH, RED, RED_TAG, redWrap, hasMath, mathHtml, inlineHtml, rawText, mdFromEdit, markdownHtml, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem, goneSpanLines
+- Export: MATH, RED, RED_TAG, redWrap, hasMath, mathHtml, inlineHtml, rawText, mdFromEdit, markdownHtml, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem, linePrefix, backspaceAt, deleteForwardAt, joinLines, goneSpanLines
 - Dùng ở: anki-view.js, lesson-builder-dialog.js
 - Test: md-view
 

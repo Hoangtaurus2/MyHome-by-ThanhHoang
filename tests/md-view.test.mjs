@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { inlineHtml, markdownHtml, hasMath } from '../src/modules/md-view.js';
 
 // Công thức $…$ vẽ bằng KaTeX, không còn chữ thô "\times".
@@ -173,4 +174,53 @@ console.log('formatLine ok');
   assert.match(docHtml(`# Bài\n${line}`), /<span style="color:#c0392b">\(bổ sung/);
   assert.equal(RED, '#c0392b');
   console.log('chữ đỏ ok');
+}
+
+// 0.7.9 Soạn bài sửa như Google Docs: Backspace / Delete qua chỗ nối hai dòng, bôi đen nhiều dòng (anh báo "Enter cứ dính dấu chấm, xoá cũng dính dòng").
+{
+  const { backspaceAt, deleteForwardAt, joinLines, enterItem, linePrefix } = await import('../src/modules/md-view.js');
+  // Đúng ví dụ trong ảnh: "- **Trọng tâm và chân đế**:" có 2 dòng con, Enter giữa câu rồi Enter ở đầu dòng mới.
+  const photo = ['- **Trọng tâm và chân đế**:', '  - Trọng tâm cơ thể: Center of Mass (CoM)', '  - Chân đế: Base of support', 'trọng tâm là điểm cân bằng', '', '> **Hình:** Minh họa'].join('\n');
+  const split = enterItem(photo, 0, '**Trọng tâm**', '**và chân đế**:');
+  assert.deepEqual(split.split('\n').slice(0, 3), ['- **Trọng tâm**', '- **và chân đế**:', '  - Trọng tâm cơ thể: Center of Mass (CoM)']); // đúng MỘT dòng mới, con theo phần sau
+  const blank = enterItem(split, 1, '', '**và chân đế**:'); // Enter ở đầu dòng: một gạch rỗng phía trên (như Google Docs)
+  assert.deepEqual(blank.split('\n').slice(0, 3), ['- **Trọng tâm**', '- ', '- **và chân đế**:']);
+  // Backspace ở đầu gạch đầu: lần 1 bỏ dấu chấm tại chỗ (không dính lên dòng trên), lần 2 mới nối vào dòng trên.
+  const once = backspaceAt(blank, 2);
+  assert.equal(once.line, 2); assert.equal(once.md.split('\n')[2], '**và chân đế**:'); assert.equal(once.md.split('\n')[1], '- ');
+  const twice = backspaceAt(once.md, 2);
+  assert.equal(twice.line, 1); assert.deepEqual(twice.md.split('\n').slice(0, 3), ['- **Trọng tâm**', '- **và chân đế**:', '  - Trọng tâm cơ thể: Center of Mass (CoM)']);
+  // Gạch con: lùi một cấp trước.
+  assert.deepEqual(backspaceAt('- a\n  - b\n  - c', 2), { md: '- a\n  - b\n- c', line: 2 });
+  // Tiêu đề: thành chữ thường; đoạn thường: nối vào cuối dòng chữ phía trên (bỏ dòng trống giữa), đậm liền nhau gộp lại.
+  assert.deepEqual(backspaceAt('## Mục\nchữ', 0), { md: 'Mục\nchữ', line: 0 });
+  assert.deepEqual(backspaceAt('- **Trọng**\n\n**tâm** nữa', 2), { md: '- **Trọngtâm** nữa', line: 0 });
+  assert.equal(backspaceAt('| a | b |\n|---|---|\n| c | d |\nchữ', 3), null); // ngay dưới bảng: không nối vào ô bảng
+  assert.equal(backspaceAt('chữ đầu bài', 0), null);
+  // Delete ở cuối dòng: nối dòng dưới lên, bỏ dấu chấm / # của dòng dưới, không để lại "- " trong chữ.
+  assert.equal(deleteForwardAt('- Có trọng lực\n  - Vô trọng lực\n- c', 0), '- Có trọng lựcVô trọng lực\n- c');
+  assert.equal(deleteForwardAt('- **Trọng tâm**\n- \n- và', 0), '- **Trọng tâm**\n- và'); // nối gạch rỗng = bỏ gạch rỗng
+  assert.equal(deleteForwardAt('- \n- và', 0), '- và');
+  assert.equal(deleteForwardAt('chữ\n## Mục', 0), 'chữMục');
+  assert.equal(deleteForwardAt('chữ\n\n| a |', 0), null);
+  // Bôi đen nhiều dòng (qua nhiều cấp, qua tiêu đề): còn một dòng, không còn gạch rỗng; dòng con của dòng cuối giữ nguyên.
+  const many = ['### Tác động', '- Tất cả các cử động', '- Từ mặt phẳng:', '  - Có trọng lực', '  - Vô trọng lực', '- **Trọng tâm**'].join('\n');
+  assert.equal(joinLines(many, 1, 'Tất ', 3, ' trọng lực'), ['### Tác động', '- Tất trọng lực', '  - Vô trọng lực', '- **Trọng tâm**'].join('\n'));
+  assert.equal(joinLines(many, 0, 'Tác ', 1, 'cử động'), ['### Tác cử động', '- Từ mặt phẳng:', '  - Có trọng lực', '  - Vô trọng lực', '- **Trọng tâm**'].join('\n'));
+  assert.equal(joinLines(many, 1, 'Tất x', 3, ' trọng lực').split('\n')[1], '- Tất x trọng lực'); // gõ đè: giữ dấu cách sau chữ mới
+  assert.equal(joinLines(many, 3, 'a', 3, 'b'), null);
+  assert.equal(linePrefix('  - chữ'), '  - '); assert.equal(linePrefix('#### 1.1. Mục'), '#### '); assert.equal(linePrefix('> **Hình:**'), '');
+  // Dòng gạch / tiêu đề rỗng có <br> để WebKit (app Mac) đặt được dấu nháy, chữ gõ không chạy sang dòng dưới; đọc lại vẫn rỗng.
+  assert.match(markdownHtml('- a\n- '), /<li data-line="1"><span class="md-li-text" data-line="1"><br><\/span>/);
+  assert.match(markdownHtml('## '), /<h2 data-line="0"><br><\/h2>/);
+  console.log('backspace / delete / bôi đen ok');
+}
+// Khung sửa: Backspace / Delete / gõ đè / Enter trên vùng chọn nhiều dòng đều đi qua md (lesson-builder-dialog.js).
+{
+  const dialog = readFileSync(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
+  assert.match(dialog, /if \(event\.key === 'Enter' && !event\.isComposing && !event\.metaKey && !event\.ctrlKey\) \{ event\.preventDefault\(\); liveJoin\(liveBox\); liveEnter\(liveBox\); return; \}/);
+  assert.match(dialog, /if \(\(event\.key === 'Backspace' \|\| event\.key === 'Delete'\) && !event\.isComposing\) \{ if \(liveDelete\(liveBox, event\.key === 'Delete'\)\) event\.preventDefault\(\); return; \}/);
+  assert.match(dialog, /if \(liveJoin\(liveBox, event\.key\)\) event\.preventDefault\(\)/);
+  assert.match(dialog, /block\.tagName === 'LI' && !block\.parentElement\?\.closest\('li'\) && isEmptyPart\(tailEl\)\) \{ undoPush\(before\); itemToPara\(block\); return true; \}/);
+  console.log('khung sửa ok');
 }

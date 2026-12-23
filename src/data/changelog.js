@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.9',
+    date: '2026-12-23',
+    title: 'Soạn bài: Enter và xoá dòng như Google Docs',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Soạn bài (app Mac): Enter ở cuối một dòng gạch đầu rồi gõ chữ thì chữ chạy sang dòng dưới, để lại gạch đầu rỗng. Giờ chữ nằm đúng dòng mới.',
+        'Soạn bài: Backspace ở đầu dòng gạch đầu lần đầu chỉ bỏ dấu chấm (dòng con thì lùi một cấp), lần sau mới nối lên dòng trên; không còn dính dòng hay để lại chấm rỗng.',
+        'Soạn bài: Delete ở cuối dòng nối dòng dưới lên gọn gàng; bôi đen nhiều dòng rồi xoá, gõ đè hoặc Enter không còn để lại gạch đầu rỗng.',
+      ],
+    },
+  },
+  {
     version: '0.7.8',
     date: '2026-12-23',
     title: 'Phòng tập chỉ còn Tính nhẩm và Giải phẫu; Cài đặt Phòng tập trong menu Admin',

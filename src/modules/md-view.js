@@ -124,7 +124,7 @@ export function markdownHtml(markdown) {
       // Mục trong chủ đề (### trở xuống) chỉ hiện chữ: "A. Định nghĩa", "1. Khái niệm", "1.1. Nguyên lý" → bỏ số/chữ đầu (file giữ nguyên).
       const number = level >= 3 ? (heading[2].match(/^(?:[A-Za-zĐđ]|\d+(?:\.\d+)*)[.)]\s+/) || [''])[0] : '';
       const kept = number ? `<span hidden contenteditable="false" data-raw="${number.replace(/"/g, '&quot;')}"></span>` : ''; // số bỏ đi vẫn giữ khi ghi lại
-      out.push(`<h${level} data-line="${index}">${kept}${show(heading[2].slice(number.length))}</h${level}>`);
+      out.push(`<h${level} data-line="${index}">${kept}${show(heading[2].slice(number.length)) || '<br>'}</h${level}>`);
       continue;
     }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { closeTo(0); out.push(`<hr contenteditable="false" data-line="${index}" data-end="${index}">`); continue; }
@@ -154,7 +154,8 @@ export function markdownHtml(markdown) {
         out.push(kind === 'ol' ? `<ol start="${parseInt(item[2], 10)}">` : '<ul>');
         stack.push({ kind, indent });
       }
-      out.push(`<li data-line="${index}"><span class="md-li-text" data-line="${index}">${show(item[3])}</span>`);
+      // Dòng rỗng có <br>: WebKit (app Mac) không đặt được dấu nháy trong thẻ rỗng, chữ gõ vào sẽ chạy sang dòng dưới (0.7.9).
+      out.push(`<li data-line="${index}"><span class="md-li-text" data-line="${index}">${show(item[3]) || '<br>'}</span>`);
       continue;
     }
     closeTo(0);
@@ -213,6 +214,51 @@ export const enterEmptyItem = (md, at, unit = indentUnit(md)) => {
   lines[at] = formatLine(lines[at], 'outdent', unit);
   return lines.join('\n');
 };
+// Xoá qua chỗ nối hai dòng (0.7.9, giống Google Docs). Chỉ đổi dòng chữ: đoạn, tiêu đề, gạch đầu; gặp bảng, công thức $$, đường kẻ thì trả null.
+const PREFIX = /^(\s*(?:#{1,6}\s+|(?:[-*+]|\d+[.)])\s+)?)/;
+export const linePrefix = line => String(line ?? '').match(PREFIX)[1];
+const lineBody = line => String(line ?? '').slice(linePrefix(line).length);
+const isTextLine = line => Boolean(String(line ?? '').trim()) && !/^\s*\|/.test(line) && !/^\s*\$\$\s*$/.test(line) && !/^\s*([-*_])(\s*\1){2,}\s*$/.test(line);
+const ITEM = /^\s*(?:[-*+]|\d+[.)])(?:\s|$)/;
+// Nối chữ của dòng from vào cuối dòng to (to < from), bỏ các dòng từ to+1 tới from. Dòng con của dòng from giữ nguyên chỗ.
+// Hai đoạn đậm/nghiêng liền nhau sau khi nối thì gộp làm một ("**a****b**" → "**ab**").
+const tidyJoin = text => text.replace(/(\S)\*\*\*\*(?=\S)/g, '$1');
+const joinInto = (lines, to, from, text) => {
+  lines[to] = linePrefix(lines[to]) + tidyJoin(lineBody(lines[to]).replace(/\s+$/, '') + text);
+  lines.splice(to + 1, from - to);
+  return lines.join('\n');
+};
+// Backspace ở đầu dòng at. Gạch đầu: bỏ dấu chấm (cấp con thì lùi một cấp). Tiêu đề: thành chữ thường.
+//   Đoạn thường: nối vào cuối dòng chữ phía trên. Trả { md, line } (line = dòng chứa dấu nháy) hoặc null.
+export function backspaceAt(md, at, unit = indentUnit(md)) {
+  const lines = String(md).split('\n');
+  const line = lines[at];
+  if (line === undefined) return null;
+  if (ITEM.test(line)) { lines[at] = formatLine(line, 'outdent', unit); return { md: lines.join('\n'), line: at }; }
+  if (/^\s*#{1,6}\s/.test(line)) { lines[at] = lineBody(line); return { md: lines.join('\n'), line: at }; }
+  let to = at - 1;
+  while (to >= 0 && !lines[to].trim()) to -= 1;
+  if (to < 0 || !isTextLine(lines[to])) return null;
+  return { md: joinInto(lines, to, at, line.trim()), line: to };
+}
+// Delete ở cuối dòng at: nối dòng chữ kế tiếp vào (bỏ dấu chấm / # của dòng dưới).
+export function deleteForwardAt(md, at) {
+  const lines = String(md).split('\n');
+  if (lines[at] === undefined || !isTextLine(lines[at]) && lines[at].trim()) return null;
+  let from = at + 1;
+  while (from < lines.length && !lines[from].trim()) from += 1;
+  if (from >= lines.length || !isTextLine(lines[from])) return null;
+  return joinInto(lines, at, from, lineBody(lines[from]).trim());
+}
+// Bôi đen từ dòng a (giữ phần chữ head trước vùng chọn) tới dòng b (giữ phần chữ tail sau vùng chọn): còn một dòng a = head + tail,
+//   các dòng giữa bị bỏ (kể cả dòng trống, bảng nằm trọn trong vùng chọn). Dòng con của dòng b giữ nguyên.
+export function joinLines(md, a, head, b, tail) {
+  const lines = String(md).split('\n');
+  if (lines[a] === undefined || lines[b] === undefined || b <= a) return null;
+  lines[a] = linePrefix(lines[a]) + tidyJoin(/\s$/.test(head) ? head + tail.replace(/^\s+/, '') : head + tail); // chỗ nối chỉ giữ một dấu cách
+  lines.splice(a + 1, b - a);
+  return lines.join('\n');
+}
 // Khối bị xoá trên khung sửa (0.6.89): bảng, công thức $$, đường kẻ không phải dòng chữ nên phải tự bỏ dòng md của chúng, nếu không vẽ lại là hiện lại.
 //   spans: khối đã vẽ lúc bắt đầu sửa [{ start, end, table }]; present: Set dòng đầu của khối còn trên khung;
 //   cellRows: Map dòng hàng bảng → còn ô nào trên khung không. Hàng mất hết ô thì bỏ dòng; bảng mất hết hàng thì bỏ cả bảng (kể cả dòng kẻ |---|).

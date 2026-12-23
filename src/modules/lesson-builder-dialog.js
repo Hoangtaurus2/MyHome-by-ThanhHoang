@@ -5,7 +5,7 @@
 // bấm là Claude soạn câu trắc nghiệm (không tạo thẻ lật), đủ phủ hết các ý, kèm hướng dẫn; đoạn đó mờ đi.
 // Phải chỉ có câu hỏi: trên cùng là nút "+ Thẻ lật", "+ Thẻ trắc nghiệm" để anh tự thêm thẻ trống và tự soạn; anh sửa rồi Lưu từng câu vào Phòng học.
 import { escapeHtml } from './access-policy.js';
-import { inlineHtml, rawText, markdownHtml, mdFromEdit, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem, goneSpanLines, hasMath } from './md-view.js';
+import { inlineHtml, rawText, markdownHtml, mdFromEdit, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem, goneSpanLines, hasMath, backspaceAt, deleteForwardAt, joinLines } from './md-view.js';
 import { icon } from '../components/icons.js';
 import { askConfirm } from './ask-confirm.js';
 import { LEVELS, cardLabel, setLabelLevel, explainParts, composeExplain, mathText } from './anki-view.js';
@@ -1090,7 +1090,13 @@ export async function openLessonBuilder(args) {
     const liveBox = event.target.closest?.('[data-live]');
     if (liveBox) {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); liveBox.blur(); return; }
-      if (event.key === 'Enter' && !event.isComposing && !event.metaKey && !event.ctrlKey) { event.preventDefault(); liveEnter(liveBox); }
+      if (event.key === 'Enter' && !event.isComposing && !event.metaKey && !event.ctrlKey) { event.preventDefault(); liveJoin(liveBox); liveEnter(liveBox); return; }
+      // 0.7.9: Backspace / Delete qua chỗ nối hai dòng và bôi đen nhiều dòng tự làm trên md (trình duyệt làm thì dính dòng, để lại dấu chấm rỗng).
+      if ((event.key === 'Backspace' || event.key === 'Delete') && !event.isComposing) { if (liveDelete(liveBox, event.key === 'Delete')) event.preventDefault(); return; }
+      // Gõ chữ đè lên vùng bôi đen nhiều dòng: xoá vùng chọn trước, để trình duyệt gõ chữ vào chỗ nối.
+      //   Chữ thường: tự ghi luôn chữ vừa gõ (WebKit gõ vào chỗ hai dấu cách liền nhau thì nuốt mất một dấu). Bộ gõ (Telex đang soạn): chỉ xoá.
+      if (!event.metaKey && !event.ctrlKey && !event.altKey && event.key.length === 1 && event.keyCode !== 229 && !event.isComposing) { if (liveJoin(liveBox, event.key)) event.preventDefault(); return; }
+      if (!event.metaKey && !event.ctrlKey && (event.key === 'Process' || event.keyCode === 229)) liveJoin(liveBox);
       const undoKey = (event.metaKey || event.ctrlKey) && !event.altKey && !event.isComposing && event.key.toLowerCase();
       if (undoKey === 'z' || undoKey === 'y') { event.preventDefault(); undoStep(undoKey === 'y' || event.shiftKey); return; }
       if (event.key === 'Tab' && !event.isComposing) { event.preventDefault(); fmtApply(event.shiftKey ? 'outdent' : 'indent'); }
@@ -1171,6 +1177,84 @@ export async function openLessonBuilder(args) {
       .catch(error => { warn(`Chưa lưu được Obsidian: ${error?.message || error}`); draw(); });
   };
   const liveLater = () => { if (!live) return; markDirty(); if (stageDirty.size) autoDoc(); clearTimeout(live.timer); live.timer = setTimeout(() => { if (live && !live.composing) liveSave(); }, 1000); };
+  // Bản sao một đoạn của khung (từ điểm from tới điểm to) để đọc lại md của phần chữ đó.
+  const piece = (from, to) => { const part = document.createRange(); part.setStart(...from); part.setEnd(...to); const holder = document.createElement('div'); holder.append(part.cloneContents()); return holder; };
+  const chipIn = el => el.querySelector('[data-raw]:not([hidden])');
+  const subList = block => [...block.childNodes].findIndex(child => /^(UL|OL)$/.test(child.tagName));
+  const ownEnd = block => { const end = subList(block); return [block, end < 0 ? block.childNodes.length : end]; };
+  // Chữ md của phần đầu (trước dấu nháy) / phần sau (sau dấu nháy) của một khối, giữ khoảng trắng ở chỗ nối.
+  const mdPart = el => mdFromEdit(el).replace(/\s*\n\s*/g, ' ');
+  const isEmptyPart = el => { const shown = el.cloneNode(true); shown.querySelectorAll('[hidden]').forEach(node => node.remove()); return !liveText(shown) && !chipIn(shown); }; // số mục ẩn của tiêu đề không tính
+  const endOffset = block => hiddenLen(block) + textNodes(block).reduce((sum, node) => sum + node.nodeValue.length, 0);
+  // Dòng gạch đầu ngoài cùng → đoạn thường (rỗng) ngay chỗ đó; tách danh sách làm hai nếu còn dòng phía sau, dòng con giữ nguyên ngay dưới.
+  const itemToPara = block => {
+    const end = subList(block);
+    const list = block.parentElement, para = document.createElement('p');
+    para.dataset.newPrefix = ''; para.append(document.createElement('br'));
+    const after = [...list.children].slice([...list.children].indexOf(block) + 1);
+    const kids = end < 0 ? null : block.childNodes[end];
+    list.after(para);
+    if (kids) para.after(kids);
+    if (after.length) { const rest = document.createElement(list.tagName); rest.append(...after); (kids || para).after(rest); }
+    block.remove();
+    if (!list.children.length) list.remove();
+    const caret = document.createRange(); caret.setStart(para, 0); caret.collapse(true);
+    const selection = document.getSelection(); selection.removeAllRanges(); selection.addRange(caret);
+    live.dirty = true; liveLater();
+  };
+  // Vùng bôi đen qua nhiều dòng: còn một dòng = phần trước vùng chọn của dòng đầu + phần sau vùng chọn của dòng cuối (0.7.9).
+  //   Ô bảng ở hai đầu vùng chọn thì để trình duyệt làm như cũ. Trả true nếu đã xoá.
+  const liveJoin = (box, insert = '') => {
+    const selection = document.getSelection();
+    if (!selection?.rangeCount || selection.isCollapsed) return false;
+    const range = selection.getRangeAt(0);
+    const first = blockOf(range.startContainer), last = blockOf(range.endContainer);
+    if (!first || !last || first === last || !box.contains(first) || !box.contains(last) || first.dataset.cell || last.dataset.cell) return false;
+    const before = snapshot(box);
+    const { md, lineOf } = liveBuild(box);
+    const a = lineOf.get(first), b = lineOf.get(last);
+    if (a === undefined || b === undefined || b <= a) return false;
+    const head = mdPart(piece([first, 0], [range.startContainer, range.startOffset])).replace(/^\s+/, '');
+    const tail = mdPart(piece([range.endContainer, range.endOffset], ownEnd(last))).replace(/\s+$/, '');
+    const next = joinLines(md, a, head + insert, b, tail);
+    if (next === null) return false;
+    const offset = caretOffset(first, range) + insert.length;
+    undoPush(before);
+    liveShow(box, next, a, offset);
+    return true;
+  };
+  // Backspace ở đầu dòng / Delete ở cuối dòng (0.7.9, giống Google Docs). Trả true nếu đã tự làm (chặn trình duyệt).
+  //   Backspace đầu gạch đầu: bỏ dấu chấm thành dòng thường tại chỗ (cấp con lùi một cấp), lần nữa mới nối lên dòng trên.
+  //   Backspace đầu tiêu đề: thành chữ thường. Đầu đoạn: nối vào cuối dòng trên. Delete cuối dòng: nối dòng dưới lên (bỏ dấu chấm của nó).
+  const liveDelete = (box, forward) => {
+    if (liveJoin(box)) return true;
+    const selection = document.getSelection();
+    if (!selection?.rangeCount || !selection.isCollapsed) return false;
+    const range = selection.getRangeAt(0);
+    const block = blockOf(range.startContainer);
+    if (!block || !box.contains(block) || block.dataset.cell) return false;
+    const headEl = piece([block, 0], [range.startContainer, range.startOffset]);
+    const tailEl = piece([range.startContainer, range.startOffset], ownEnd(block));
+    if (forward ? !isEmptyPart(tailEl) : !isEmptyPart(headEl)) return false;
+    const before = snapshot(box);
+    const { md, lineOf } = liveBuild(box);
+    const line = lineOf.get(block);
+    if (line === undefined) return false;
+    const blocks = liveBlocks(box), at = blocks.indexOf(block), prev = blocks[at - 1];
+    if (forward) {
+      const next = deleteForwardAt(md, line);
+      if (next === null) return Boolean(blocks[at + 1]?.dataset.cell); // dòng dưới là bảng: không kéo ô bảng lên
+      undoPush(before); liveShow(box, next, line, endOffset(block));
+      return true;
+    }
+    if (block.tagName === 'LI' && !block.parentElement?.closest('li') && isEmptyPart(tailEl)) { undoPush(before); itemToPara(block); return true; }
+    const result = backspaceAt(md, line, indentUnit(md));
+    if (!result) return Boolean(prev?.dataset.cell); // ngay dưới bảng: không nối vào ô bảng; dưới công thức / đường kẻ thì để trình duyệt xoá khối đó
+    if (result.line !== line && (!prev || prev.dataset.cell)) return true; // đầu khung / ngay dưới bảng: không làm gì
+    undoPush(before);
+    liveShow(box, result.md, result.line, result.line === line ? 0 : endOffset(prev));
+    return true;
+  };
   // Enter: tách khối tại dấu nháy. Ô bảng thì không tách.
   //   0.6.88 dòng gạch đầu/số (giống Google Docs): dòng mới CÙNG CẤP ngay dưới (các dòng con thuộc dòng mới), số +1; dòng rỗng thì lùi ra một cấp
   //   (cấp ngoài cùng thành đoạn thường). Đổi thẳng trên md rồi vẽ lại như thanh định dạng. Đoạn / tiêu đề → đoạn mới ngay dưới.
@@ -1185,32 +1269,17 @@ export async function openLessonBuilder(args) {
     if (block.tagName === 'LI') {
       range.deleteContents();
       // Chữ của dòng tính trên cả li trừ danh sách con (chữ gõ vào dòng rỗng có khi nằm ngoài .md-li-text).
-      const piece = (from, to) => { const part = document.createRange(); part.setStart(...from); part.setEnd(...to); const holder = document.createElement('div'); holder.append(part.cloneContents()); return holder; };
-      const end = [...block.childNodes].findIndex(child => /^(UL|OL)$/.test(child.tagName));
       const headEl = piece([block, 0], [range.startContainer, range.startOffset]);
-      const tailEl = piece([range.startContainer, range.startOffset], [block, end < 0 ? block.childNodes.length : end]);
+      const tailEl = piece([range.startContainer, range.startOffset], ownEnd(block));
       const head = liveText(headEl), tail = liveText(tailEl);
-      const chip = el => el.querySelector('[data-raw]:not([hidden])');
       const { md, lineOf } = liveBuild(box);
       const line = lineOf.get(block);
       if (line === undefined) return;
-      if (!head && !tail && !chip(headEl) && !chip(tailEl)) { // dòng rỗng
+      if (isEmptyPart(headEl) && isEmptyPart(tailEl)) { // dòng rỗng
         const nested = block.parentElement?.closest('li');
-        if (nested) { undoPush(before); liveShow(box, enterEmptyItem(md, line, indentUnit(md)), line, 0); return; }
-        // Cấp ngoài cùng: thành đoạn thường ngay chỗ đó (tách danh sách làm hai nếu còn dòng phía sau).
         undoPush(before);
-        const list = block.parentElement, para = document.createElement('p');
-        para.dataset.newPrefix = ''; para.append(document.createElement('br'));
-        const after = [...list.children].slice([...list.children].indexOf(block) + 1);
-        const kids = end < 0 ? null : block.childNodes[end]; // dòng con của dòng rỗng giữ nguyên, nằm ngay dưới đoạn
-        list.after(para);
-        if (kids) para.after(kids);
-        if (after.length) { const rest = document.createElement(list.tagName); rest.append(...after); (kids || para).after(rest); }
-        block.remove();
-        if (!list.children.length) list.remove();
-        const caret = document.createRange(); caret.setStart(para, 0); caret.collapse(true);
-        selection.removeAllRanges(); selection.addRange(caret);
-        live.dirty = true; liveLater();
+        if (nested) { liveShow(box, enterEmptyItem(md, line, indentUnit(md)), line, 0); return; }
+        itemToPara(block); // cấp ngoài cùng: thành đoạn thường ngay chỗ đó
         return;
       }
       const next = enterItem(md, line, head, tail);
