@@ -262,3 +262,37 @@ assert.equal(tidyOutline('# Bài – Tổng quan\n### I. Mục\n- a\n        - b
   assert.doesNotMatch(dialog, /_Bản cũ|askChoice|ok: 'Đã hiểu'|status: 'conflict'/);
   console.log('app copy wins ok');
 }
+
+// 0.7.14: đề trắc nghiệm: dòng Lời giải → Giải thích, "A.." = đáp án em chọn, dòng ghi chú đỏ không vào thẻ mà báo câu cần kiểm tay.
+{
+  const { practiceItems, quizPassages, isQuizLesson, looksLikeQuiz, QUIZ_NOTE } = await import('../src/modules/lesson-builder.js');
+  const md = `# Ôn tập\n- Học phần: Chẩn đoán hình ảnh\n- Giảng viên: TS. Đoàn\n\n## Ôn luyện\n### Trắc nghiệm\nCâu 1. Tác dụng của tia X:\n- A. Hủy hoại tế bào\n- B. Gây đột biến gen\n- C. Rối loạn chuyển hoá\n- D. Cả 3 ý đều đúng\n- Đáp án: D\n- Lời giải: Tia X gây cả ba tác dụng sinh học.\n\nCâu 2. Ảnh X-quang ngực thế PA thì:\n- A. Xương bả vai nằm trong phế trường\n- B. Bên phải người đọc là bên trái bệnh nhân\n- C. Bên phải người đọc là bên phải bệnh nhân\n- D. Cả 3 ý đều sai\n- Đáp án: B..\n- Lời giải: Phim đọc như đối diện bệnh nhân.\n\nCâu 3. Hình mờ trên phim thể hiện:\n- A. Đậm độ khí\n- B. Đậm độ mỡ\n- C. Đậm độ mô mềm\n- D. Đậm độ kim loại\n- Đáp án: A\n- Lời giải: Vùng cản tia ít thì đen.\n- <font color="#c0392b">(Cần kiểm tra: nguồn ghi A nhưng hình mờ là vùng cản tia, nên C hoặc D mới đúng.)</font>\n`;
+  const items = practiceItems(md);
+  assert.equal(items.length, 3);
+  assert.deepEqual(items.map(item => item.number), [1, 2, 3]);
+  assert.equal(items[0].card.correct, 3);
+  assert.equal(items[0].card.explanation, 'Tia X gây cả ba tác dụng sinh học.');
+  assert.equal(items[1].card.choices[1], 'Bên phải người đọc là bên trái bệnh nhân..');
+  assert.deepEqual(items[0].check, []);
+  assert.equal(items[2].check.length, 1);
+  assert.match(items[2].check[0], /^Cần kiểm tra: nguồn ghi A/);
+  assert.doesNotMatch(items[2].card.explanation, /Cần kiểm tra/);
+  assert.equal(isQuizLesson(md), true);
+  assert.equal(isQuizLesson(`# Bài\n\n## I. Lượng giá\n- a\n\n${md.slice(md.indexOf('## Ôn luyện'))}`), false);
+  assert.equal(isQuizLesson('# Bài\n- Học phần: A'), false);
+  const passages = quizPassages(md);
+  assert.equal(passages.length, 3);
+  assert.match(passages[1].lines[0], /^Câu 2\./);
+  assert.equal(passages[1].lines.length, 7); // câu + 4 lựa chọn + đáp án + lời giải
+  assert.equal(passages[2].lines.length, 7); // dòng ghi chú đỏ không tính
+  assert.ok(passages.every(passage => passage.keys.length === passage.lines.length && Number.isInteger(passage.rowStart)));
+  // Thẻ lật: Lời giải nối vào mặt sau; bài cũ không có Lời giải vẫn đọc như trước.
+  const flip = practiceItems('# B\n## Ôn luyện\nCâu 1. Ba đặc tính?\n- Đáp án: Tin cậy, giá trị, nhạy..\n- Lời giải: Theo mục II.')[0].card;
+  assert.equal(flip.back, 'Tin cậy, giá trị, nhạy..\n\nLời giải: Theo mục II.');
+  // Nội dung trông như đề trắc nghiệm → prompt Chuẩn hoá có lời nhắc; bài giảng thường thì không.
+  const quiz = 'Câu 1. A?\nA. x\nB. y\nCâu 2. B?\nA. x\nB. y\nCâu 3. C?\nA. x\nB. y';
+  assert.equal(looksLikeQuiz(quiz), true);
+  assert.equal(looksLikeQuiz('# Bài\n- ý một\nCâu 1. hỏi gì'), false);
+  assert.ok(normalizePrompt('skill', quiz).includes(QUIZ_NOTE));
+  assert.ok(!normalizePrompt('skill', '# Bài\n- ý').includes(QUIZ_NOTE));
+}

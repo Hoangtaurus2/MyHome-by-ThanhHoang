@@ -15,7 +15,7 @@ import { DECK_TAGS, deckTag } from './deck-flags.js';
 import { deckIdFor } from './anki-cards.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, docEditUrl, DOC_FORMAT, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, practiceTitle, practiceSlug, plainCard, sourceLines, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, splitParts, bareLessonName, renameMoves, partPassage, partText, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale, lessonCleanup, WORK_ROOT } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, docEditUrl, DOC_FORMAT, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, quizPassages, isQuizLesson, practiceTitle, practiceSlug, plainCard, sourceLines, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, splitParts, bareLessonName, renameMoves, partPassage, partText, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale, lessonCleanup, WORK_ROOT } from './lesson-builder.js';
 import { driveFindDoc, driveSaveDoc, driveTrashDoc, vaultRemove, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultPrune, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Bộ câu hỏi Sonnet (khoá v2 để bỏ lựa chọn cũ).
@@ -385,7 +385,7 @@ export async function openLessonBuilder(args) {
   // Nút chính theo bước (0.6.91, anh chốt): Nội dung → "Chuẩn hoá", Chuẩn hoá → "Tạo câu hỏi", Bộ câu hỏi giữ "Soạn bài".
   const mainButton = id => ({
     extract: { label: 'Chuẩn hoá', tip: 'Chuẩn hoá bài từ Nội dung (chưa có Nội dung thì mở hộp Nhập)' },
-    normalize: { label: 'Tạo câu hỏi', tip: 'Claude tạo câu trắc nghiệm cho cả bài Chuẩn hoá, lần lượt từng mục chính' },
+    normalize: { label: 'Tạo câu hỏi', tip: isQuizLesson(state.md.normalize) ? 'Bài toàn câu hỏi: chuyển thẳng các câu đã chuẩn hoá sang Bộ câu hỏi, không cần Claude soạn' : 'Claude tạo câu trắc nghiệm cho cả bài Chuẩn hoá, lần lượt từng mục chính' },
   }[id] || { label: 'Soạn bài', tip: 'Chạy các bước còn thiếu: Nội dung (chưa có thì mở hộp Nhập) → Chuẩn hoá' });
   const toolbar = () => {
     const stage = STAGES[state.stage];
@@ -469,7 +469,8 @@ export async function openLessonBuilder(args) {
     const lines = sourceLines(state.md[source]);
     // 0.6.77: bỏ thanh tab nguồn (chỉ còn Chuẩn hoá); nút "Tạo câu hỏi" soạn cả bài (bỏ phần giới thiệu, Ôn luyện, tài liệu tham khảo).
     const wholeStatus = state.qaRunning && state.qaWhole ? `<span class="lesson-qa-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</span>` : '';
-    const makeAll = `<button type="button" class="primary-btn" data-qa-make-all title="Claude tạo câu trắc nghiệm cho cả bài Chuẩn hoá, lần lượt từng mục chính"${state.busy || !lines.length ? ' disabled' : ''}>Tạo câu hỏi</button>${wholeStatus}`;
+    const quiz = isQuizLesson(state.md.normalize);
+    const makeAll = `<button type="button" class="primary-btn" data-qa-make-all title="${quiz ? 'Bài toàn câu hỏi: chuyển thẳng các câu đã chuẩn hoá sang đây, không cần Claude soạn' : 'Claude tạo câu trắc nghiệm cho cả bài Chuẩn hoá, lần lượt từng mục chính'}"${state.busy || (!lines.length && !quiz) ? ' disabled' : ''}>Tạo câu hỏi</button>${wholeStatus}`;
     // 0.6.92: khung trái vẽ đúng như khung Chuẩn hoá (bảng, tiêu đề, danh sách); chỉ xem, sửa ở bước Chuẩn hoá. Dòng đã/đang có câu hỏi đánh dấu sau khi vẽ (markSource).
     const text = lines.length ? markdownHtml(state.md[source])
       : `<p class="lesson-empty">Chưa có ${escapeHtml(QUESTION_SOURCES.find(item => item.id === source).label)}. Ở bước Nội dung bấm "Chuẩn hoá" trước.</p>`;
@@ -513,7 +514,7 @@ export async function openLessonBuilder(args) {
     const editCaret = editBox ? { start: editBox.selectionStart, end: editBox.selectionEnd, top: editBox.scrollTop, focused: document.activeElement === editBox } : null;
     const caret = typing ? { p: typing.dataset.qaP, i: typing.dataset.qaI, field: typing.dataset.qaField, k: typing.dataset.qaK, start: typing.selectionStart, end: typing.selectionEnd } : null;
     // Ba cụm: "Soạn bài: tên bài" · các bước · nút. Cửa sổ hẹp thì cả cụm xuống hàng, không tách lẻ.
-    panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml([heading.course, heading.lecturer, lessonName].filter(Boolean).join(' / '))}"><span class="lesson-headline-kind">Soạn bài:</span> <strong class="lesson-zoom">${escapeHtml(shortName)}</strong></h2>${flow()}<div class="lesson-tools">${stageLinks()}${toolbar()}${change ? '<button type="button" class="change-pill" data-lesson-change title="Tên bài trong app đã đổi: bấm để đẩy thay đổi lên Obsidian và Google Docs">Cập nhật</button>' : ''}<button type="button" data-lesson-close aria-label="Đóng">×</button></div></header>
+    panel.innerHTML = `<header><h2 id="lesson-builder-title" class="lesson-headline" title="${escapeHtml([heading.course, heading.lecturer, lessonName].filter(Boolean).join(' / '))}"><span class="lesson-headline-kind">Soạn bài:</span> <strong class="lesson-zoom">${escapeHtml(shortName)}</strong></h2>${flow()}<div class="lesson-tools">${stageLinks()}${toolbar()}${change ? '<button type="button" class="change-pill" data-lesson-change title="Tên bài trong app đã đổi: bấm để đẩy thay đổi lên Obsidian và Google Docs">Cập nhật</button>' : ''}</div><button type="button" data-lesson-close aria-label="Đóng">×</button></header>
       <div class="lesson-body${id === 'cards' ? ' is-qa' : ''}">${id === 'cards' ? cardStage() : mdStage(id)}</div>
       ${state.busy && !state.qaRunning ? `<p class="lesson-status" role="status" aria-live="polite" data-lesson-status>${escapeHtml(statusText())}</p>` : ''}
       ${state.error ? `<p class="anki-form-error" role="alert">${escapeHtml(state.error)}</p>` : ''}`;
@@ -820,6 +821,22 @@ export async function openLessonBuilder(args) {
     }, { timed: true });
     state.qaRunning = ''; state.qaWhole = false; state.float = null; draw();
   };
+  // 0.7.14 (anh chốt): bài toàn câu hỏi (đề trắc nghiệm đã chuẩn hoá) thì "Tạo câu hỏi" chuyển thẳng các câu của mục Ôn luyện
+  //   sang Bộ câu hỏi, không gọi Claude. Câu đã có (đang chờ Lưu hoặc đã trong bộ thẻ) thì bỏ qua, bấm lại không bị trùng.
+  const makeQuiz = () => {
+    const have = new Set([...(state.deckCards || []), ...state.qa.passages.flatMap(passage => (passage.items || []).map(item => item.card.id))]);
+    const found = quizPassages(state.md.normalize);
+    const fresh = found.filter(entry => !have.has(entry.card.id));
+    state.selection = null; state.float = null; state.error = '';
+    if (!fresh.length) { addNotice(found.length ? 'Các câu của bài đã có trong Bộ câu hỏi.' : 'Mục Ôn luyện chưa đọc được câu nào (cần dạng "Câu 1." + "- Đáp án: …").'); draw(); return; }
+    fresh.forEach((entry, at) => state.qa.passages.push({ id: `q${Date.now().toString(36)}${at}`, source: state.qa.source, lines: entry.lines, keys: entry.keys, rowStart: entry.rowStart, focus: '', items: [{ card: entry.card, aid: { guide: '', hints: [] } }] }));
+    keepQa();
+    const check = fresh.filter(entry => entry.check.length).map(entry => entry.number);
+    const mine = fresh.filter(entry => (entry.card.type === 'mcq' ? entry.card.choices[entry.card.correct] : entry.card.back).trim().endsWith('..')).length;
+    addNotice(`Đã chuyển ${fresh.length} câu sang Bộ câu hỏi${mine ? `, ${mine} câu em tự chọn đáp án (dấu "..")` : ''}.${check.length ? ` Câu cần anh kiểm tay: ${check.join(', ')}.` : ''}`);
+    draw();
+  };
+  const makeAll = () => (isQuizLesson(state.md.normalize) ? makeQuiz() : makeQuestions('mcq', { whole: true }));
   // Nút "Tạo" trên một thẻ: anh ghi câu hỏi (mặt trước), Claude soạn lựa chọn/mặt sau + hướng dẫn. Chỉ khoá nút của thẻ đó.
   const fillCard = async (pid, index) => {
     const start = findPassage(pid)?.items?.[index];
@@ -1037,11 +1054,11 @@ export async function openLessonBuilder(args) {
     if (target.matches('[data-lesson-paste]')) { work('Đang dán nội dung…', () => useText(lessonPasteText, 'paste')); return; }
     if (target.matches('[data-lesson-all]')) {
       const at = STAGES[state.stage].id;
-      if (at === 'normalize') { state.stage = stageIndex('cards'); state.selection = null; state.float = null; draw(); reloadSource().then(() => makeQuestions('mcq', { whole: true })); return; }
+      if (at === 'normalize') { state.stage = stageIndex('cards'); state.selection = null; state.float = null; draw(); reloadSource().then(makeAll); return; }
       work(at === 'extract' ? 'Đang chuẩn hoá…' : 'Đang soạn bài…', () => runAll({ force: at === 'extract' }), { timed: true });
       return;
     }
-    if (target.matches('[data-qa-make-all]')) { state.selection = null; state.float = null; makeQuestions('mcq', { whole: true }); return; }
+    if (target.matches('[data-qa-make-all]')) { state.selection = null; state.float = null; makeAll(); return; }
     if (target.matches('[data-qa-make]')) { makeQuestions('mcq'); return; }
     // Thêm thẻ trống để anh tự soạn: hiện ở đầu danh sách bên phải, con trỏ vào ô đầu tiên.
     if (target.matches('[data-qa-add]')) {

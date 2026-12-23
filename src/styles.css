@@ -925,7 +925,10 @@ textarea.lecturer-session-title { display: block; resize: none; overflow: hidden
 .lecturer-session-number:empty { display: none; }
 .lecturer-session-lessons { display: grid; gap: 6px; min-width: 0; }
 /* Mỗi bài giảng một hàng, có hàng tài nguyên riêng; không viền, chỉ buổi học có khung */
-.session-lesson { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 45px; padding: 2px 0; }
+/* 0.7.14: khung hẹp thì hàng icon xuống dưới tên bài (dồn trái), không bóp tên bài còn một chữ mỗi dòng. */
+.session-lesson { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 45px; padding: 2px 0; }
+.session-lesson > :first-child { flex: 1 1 200px; min-width: 0; }
+.session-lesson > .session-resource-strip { flex: none; flex-wrap: wrap; max-width: 100%; }
 .lesson-input { height: 38px; padding: 0 10px; border: 1px solid transparent; border-radius: 9px; background: transparent; }
 .lesson-input:hover { border-color: var(--line); background: #fff; }
 .session-tag-line { display: inline-flex; align-items: center; gap: 6px; }
@@ -1458,11 +1461,25 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 /* Soạn bài: slide → md → chuẩn hoá → thẻ lật */
 .lesson-builder-panel { width: min(1280px, 97vw); height: 92vh; display: flex; flex-direction: column; gap: 8px; padding: 16px 20px 20px; }
 /* 0.6.4: tiêu đề một hàng, thanh bước gọn bằng chữ (bỏ vòng tròn 1234), Obsidian · Docs của bước đang xem ở đầu thanh công cụ. */
-.lesson-builder-panel header { align-items: center; flex-wrap: wrap; gap: 8px 18px; padding-bottom: 10px; }
-.lesson-builder-panel header > * { flex: none; }
-.lesson-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.lesson-tools > [data-lesson-close] { width: 38px; height: 38px; margin-left: 4px; border: 0; border-radius: 50%; background: rgba(45,45,39,.07); font-size: 24px; cursor: pointer; }
-.lesson-builder-panel header .lesson-toolbar { gap: 6px; }
+/* 0.7.14: đầu hộp chia ô (grid) theo độ rộng: rộng = 1 hàng; vừa = tên bài + × / các bước + nút; hẹp = 3 hàng, nút dồn trái.
+   Đồng hồ chạy (small dưới bước) có chỗ riêng, không bị hàng nút đè. */
+.lesson-builder-panel header { display: grid; grid-template-columns: minmax(0, auto) auto minmax(max-content, 1fr) auto; grid-template-areas: "title steps tools close"; align-items: center; gap: 8px 18px; padding-bottom: 10px; }
+.lesson-builder-panel header > .lesson-headline { grid-area: title; min-width: 0; }
+.lesson-builder-panel header > .lesson-steps { grid-area: steps; }
+.lesson-builder-panel header > .lesson-tools { grid-area: tools; justify-self: end; }
+.lesson-builder-panel header > [data-lesson-close] { grid-area: close; cursor: pointer; }
+.lesson-tools { display: flex; align-items: center; gap: 6px; }
+.lesson-builder-panel header .lesson-toolbar { gap: 6px; flex-wrap: nowrap; }
+.lesson-builder-panel header .lesson-headline .lesson-zoom { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1180px) {
+  .lesson-builder-panel header { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "title title close" "steps tools tools"; row-gap: 10px; }
+}
+@media (max-width: 780px) {
+  .lesson-builder-panel header { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title close" "steps steps" "tools tools"; }
+  .lesson-builder-panel header > .lesson-steps { padding-bottom: 14px; }
+  .lesson-builder-panel header > .lesson-tools { justify-self: start; flex-wrap: wrap; }
+  .lesson-builder-panel header .lesson-toolbar { flex-wrap: wrap; justify-content: flex-start; }
+}
 .lesson-builder-panel header .lesson-toolbar .primary-btn, .lesson-builder-panel header .lesson-mode .outline-btn { min-height: 34px; padding: 0 14px; font-size: 13px; }
 .lesson-stage-links { display: flex; gap: 6px; }
 .lesson-builder-panel header .lesson-headline { display: flex; align-items: baseline; gap: 6px; margin: 0; font: 600 16px/1.4 var(--sans); color: var(--ink); white-space: nowrap; }

@@ -372,8 +372,10 @@ export function stampTime(markdown, date = new Date()) {
   lines.splice(head + 1, 0, line);
   return lines.join('\n');
 }
+// 0.7.14: Nội dung là đề trắc nghiệm thì app nhắc Claude làm theo phần "Đề trắc nghiệm" của skill.
+export const QUIZ_NOTE = 'Bản md này là đề trắc nghiệm (toàn câu hỏi): làm theo phần "Đề trắc nghiệm" của skill, mọi câu nằm trong mục "## Ôn luyện".';
 export function normalizePrompt(skill, source) {
-  return `Làm theo đúng skill dưới đây để viết file "2. Chuẩn hoá" từ bản md của bài giảng.
+  return `Làm theo đúng skill dưới đây để viết file "2. Chuẩn hoá" từ bản md của bài giảng.${looksLikeQuiz(source) ? `\n${QUIZ_NOTE}` : ''}
 
 <skill name="chuan-hoa">
 ${skillBody(skill)}
@@ -399,32 +401,43 @@ export function splitPractice(markdown) {
 }
 // Mỗi câu bắt đầu bằng "Câu N." (có thể in đậm); lựa chọn "- A. …"; dòng "- Đáp án: B" (trắc nghiệm, Đúng/Sai) hoặc "- Đáp án: <trả lời>" (thẻ lật, điền khuyết).
 // Đáp án Claude tự chọn (giảng viên không cho) có ".." ở cuối: giữ ".." trên lựa chọn đúng / cuối câu trả lời để anh soát.
+// 0.7.14: dưới Đáp án có "- Lời giải: …" (thành Giải thích của câu); dòng ghi chú đỏ "(Cần kiểm tra: …)" không vào thẻ, chỉ báo câu nào cần anh soát.
 const QUESTION_START = /^\s*(?:\*\*)?\s*Câu\s+\d+\s*[.:)]\s*(?:\*\*)?\s*/imu;
 const CHOICE_LINE = /^\s*[-*+]?\s*(?:\*\*)?([A-Ea-e])[.)](?:\*\*)?\s+(.*\S)\s*$/u;
 const ANSWER_LINE = /^\s*[-*+]?\s*(?:\*\*)?Đáp án(?:\*\*)?\s*:?\s*(?:\*\*)?\s*(.*?)\s*$/iu;
+const SOLUTION_LINE = /^\s*[-*+]?\s*(?:\*\*)?Lời giải(?:\*\*)?\s*:?\s*(?:\*\*)?\s*(.*?)\s*$/iu;
+const noteText = line => line.replace(/<[^>]+>/g, '').replace(/^\s*[-+*]\s+/, '').trim().replace(/^\((.*)\)$/s, '$1').trim();
 const isTrueFalse = choices => choices.length === 2 && /^đúng\.*$/iu.test(choices[0]) && /^sai\.*$/iu.test(choices[1]);
 const practiceId = text => { let hash = 0x811c9dc5; for (const char of text) { hash ^= char.codePointAt(0); hash = Math.imul(hash, 0x01000193) >>> 0; } return `ol${hash.toString(36)}`; };
-export function practiceCards(markdown) {
+// Từng câu của mục Ôn luyện: { number, card, check } (check = các dòng ghi chú cần anh soát, rỗng nếu không có).
+export function practiceItems(markdown) {
   const { practice } = splitPractice(markdown);
   const source = practice || '';
+  const numbers = [...source.matchAll(new RegExp(QUESTION_START.source, 'gimu'))].map(match => Number(match[0].match(/\d+/)[0]));
   const blocks = source.split(new RegExp(QUESTION_START.source, 'gimu')).slice(1);
-  const cards = [];
-  for (const block of blocks) {
+  const items = [];
+  for (const [at, block] of blocks.entries()) {
     const lines = block.replace(/\s+$/, '').split('\n');
-    const question = [], choices = [], answer = [];
+    const question = [], choices = [], answer = [], solution = [], check = [];
     let part = 'question';
     for (const line of lines) {
       if (/^#{1,6}\s/.test(line)) break; // tiêu đề nhóm câu kế tiếp (### Trắc nghiệm, ### Đúng sai…)
+      if (NOTE_LINE.test(line) || NOTE_PLAIN.test(line)) { check.push(noteText(line)); continue; }
+      const solutionLine = part === 'answer' && line.match(SOLUTION_LINE);
+      if (solutionLine) { part = 'solution'; if (solutionLine[1]) solution.push(solutionLine[1]); continue; }
       const answerLine = line.match(ANSWER_LINE);
-      if (answerLine && part !== 'answer') { part = 'answer'; if (answerLine[1]) answer.push(answerLine[1]); continue; }
-      const choice = part !== 'answer' && line.match(CHOICE_LINE);
+      if (answerLine && part !== 'answer' && part !== 'solution') { part = 'answer'; if (answerLine[1]) answer.push(answerLine[1]); continue; }
+      const choice = part !== 'answer' && part !== 'solution' && line.match(CHOICE_LINE);
       if (choice && (part === 'choices' || question.length)) { part = 'choices'; choices.push({ letter: choice[1].toUpperCase(), text: choice[2].trim() }); continue; }
       if (part === 'question') question.push(line);
       else if (part === 'answer') answer.push(line.replace(/^ {4}/, ''));
+      else if (part === 'solution') solution.push(line.replace(/^ {4}/, ''));
     }
     const front = question.join('\n').trim();
     const reply = answer.join('\n').trim();
+    const explanation = solution.join('\n').trim();
     if (!front || !reply) continue;
+    let card;
     if (choices.length >= 2) {
       const pick = reply.match(/^(?:\*\*)?([A-Ea-e])(?:[.)]|\b)/u);
       const index = pick ? choices.findIndex(item => item.letter === pick[1].toUpperCase()) : -1;
@@ -432,13 +445,39 @@ export function practiceCards(markdown) {
       const mine = /\.\.\s*$/.test(reply);
       const texts = choices.slice(0, 5).map(item => item.text.replace(/\.\.$/, ''));
       if (mine) texts[index] = `${texts[index].replace(/\.$/, '')}..`;
-      const card = normalizeCard({ id: practiceId(front), type: 'mcq', question: front, choices: texts, correct: index, keepOrder: isTrueFalse(texts.map(item => item.replace(/\.+$/, ''))) });
-      cards.push(card);
-    } else cards.push(normalizeCard({ id: practiceId(front), type: 'flip', front, back: reply }));
+      card = normalizeCard({ id: practiceId(front), type: 'mcq', question: front, choices: texts, correct: index, explanation, keepOrder: isTrueFalse(texts.map(item => item.replace(/\.+$/, ''))) });
+    } else card = normalizeCard({ id: practiceId(front), type: 'flip', front, back: explanation ? `${reply}\n\nLời giải: ${explanation}` : reply });
+    items.push({ number: numbers[at], card, check });
   }
   // Hai câu trùng chữ thì giữ câu đầu (mã thẻ theo câu hỏi).
   const seen = new Set();
-  return cards.filter(card => !seen.has(card.id) && seen.add(card.id));
+  return items.filter(item => !seen.has(item.card.id) && seen.add(item.card.id));
+}
+export const practiceCards = markdown => practiceItems(markdown).map(item => item.card);
+// 0.7.14: bài toàn câu hỏi (đề ôn tập trắc nghiệm): ngoài mục Ôn luyện không có mục nội dung "## …" nào.
+//   Dạng này nút "Tạo câu hỏi" chuyển thẳng các câu đã chuẩn hoá sang Bộ câu hỏi, không nhờ Claude soạn.
+export const isQuizLesson = markdown => !/^##\s/m.test(splitPractice(markdown).body) && practiceItems(markdown).length > 0;
+// Câu của mục Ôn luyện kèm dòng nguồn của nó (mã dòng, dòng đầu) để Bộ câu hỏi làm mờ / trỏ lại đúng câu khi đã Lưu.
+export function quizPassages(markdown) {
+  const all = sourceLines(markdown);
+  const groups = new Map();
+  let inside = false, current = null;
+  for (const line of all) {
+    if (line.level && line.level <= 2) { inside = /^(?:[IVXLCDM]+[.)]\s+)?Ôn luyện$/iu.test(shownLine(line).trim()); current = null; continue; }
+    if (!inside) continue;
+    if (line.level) { current = null; continue; }
+    const start = shownLine(line).replace(/^[-*+]\s+/, '').match(/^\s*Câu\s+(\d+)\s*[.:)]/u);
+    if (start) { current = { lines: [], keys: [], rowStart: line.row }; if (!groups.has(Number(start[1]))) groups.set(Number(start[1]), current); }
+    if (current) { current.lines.push(line.text); current.keys.push(line.key); }
+  }
+  return practiceItems(markdown).map(item => ({ ...item, ...(groups.get(item.number) || { lines: [], keys: [], rowStart: undefined }) }));
+}
+// Nội dung (trước Chuẩn hoá) trông như đề trắc nghiệm: từ 3 câu "Câu N." và phần lớn câu có lựa chọn A/B.
+export function looksLikeQuiz(text) {
+  const blocks = String(text || '').replace(/\r/g, '').split(new RegExp(QUESTION_START.source, 'gimu')).slice(1);
+  if (blocks.length < 3) return false;
+  const withChoices = blocks.filter(block => block.split('\n').filter(line => CHOICE_LINE.test(line)).length >= 2).length;
+  return withChoices * 2 >= blocks.length;
 }
 export const PRACTICE_SUFFIX = 'Ôn luyện';
 export const practiceTitle = title => `${String(lessonLines(title)[0] || '').trim().replace(/[.\s]+$/, '')}. ${PRACTICE_SUFFIX}`;

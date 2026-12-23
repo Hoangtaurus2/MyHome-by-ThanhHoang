@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.14',
+    date: '2026-12-23',
+    title: 'Khung hẹp gọn gàng hơn, Soạn bài đề trắc nghiệm',
+    status: 'local',
+    changes: {
+      improved: [
+        'Soạn bài: khi thu hẹp cửa sổ, đầu hộp xếp lại thành hàng tên bài + nút đóng, bên dưới là các bước và hàng nút. Đồng hồ chạy dưới bước không còn bị nút "Tạo câu hỏi" đè lên.',
+        'Thư viện: khung hẹp thì hàng icon tài nguyên xuống dưới tên bài, tên bài không còn bị bóp thành một chữ mỗi dòng.',
+        'Soạn bài đề trắc nghiệm: Chuẩn hoá nhận ra đề toàn câu hỏi, mỗi câu có dòng Lời giải dưới Đáp án, câu cách câu một dòng trống; đáp án em tự chọn ghi "Đáp án: A.."; nguồn đã có đáp án vẫn kiểm lại, thấy sai hay có vấn đề thì có dòng đỏ "Cần kiểm tra" để anh xem tay.',
+        'Đề trắc nghiệm: bấm "Tạo câu hỏi" là chuyển thẳng các câu đã chuẩn hoá sang Bộ câu hỏi (Lời giải thành Giải thích), không cần Claude soạn lại. App báo câu nào còn dòng "Cần kiểm tra".',
+      ],
+    },
+  },
+  {
     version: '0.7.13',
     date: '2026-12-23',
     title: 'Soạn bài: bấm Esc để đóng hộp',
