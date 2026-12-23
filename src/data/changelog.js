@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.14',
     date: '2026-12-23',
     title: 'Khung hẹp gọn gàng hơn, Soạn bài đề trắc nghiệm',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Soạn bài: khi thu hẹp cửa sổ, đầu hộp xếp lại thành hàng tên bài + nút đóng, bên dưới là các bước và hàng nút. Đồng hồ chạy dưới bước không còn bị nút "Tạo câu hỏi" đè lên.',
