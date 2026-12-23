@@ -11,5 +11,7 @@
 2. Bấm **Tải tiện ích đã giải nén** → chọn thư mục `MyHome-by-Hoang/chrome-extension`.
 3. Ghim biểu tượng MyHome lên thanh công cụ (biểu tượng mảnh ghép → ghim).
 
+Quét ĐRL chạy phía sau: mở Cốc Cốc bằng biểu tượng **Cốc Cốc (quét ĐRL)** (tạo bằng `zsh scripts/coccoc-quet-drl.sh`) hoặc bằng nút Cập nhật của app; cửa sổ quét bị che vẫn quét, đừng thu nhỏ nó.
+
 Sửa `src/hiu/collector.js` thì chạy `node scripts/build-extension.mjs` rồi bấm ↻ ở chrome://extensions.
 Mã tiện ích cố định `bpibfbdknfeffjhbbacdplobebgpmfpo` (nhờ khoá "key" trong manifest), web dùng mã này để gọi.

@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.16',
+    date: '2026-12-23',
+    title: 'Quét ĐRL chạy phía sau',
+    status: 'local',
+    changes: {
+      improved: [
+        'Quét ĐRL (tiện ích 1.5.0): cửa sổ quét mở phía sau, không giành chuột và bàn phím, không tự nhảy lên trên nữa. Cửa sổ quét bị các cửa sổ khác che vẫn quét được, chỉ đừng thu nhỏ nó xuống Dock.',
+        'Nút Cập nhật ĐRL mở Cốc Cốc kèm công tắc quét phía sau. Cốc Cốc đang mở sẵn mà chưa có công tắc thì app báo; biểu tượng "Cốc Cốc (quét ĐRL)" trong thư mục Ứng dụng mở lại Cốc Cốc đúng kiểu.',
+      ],
+    },
+  },
+  {
     version: '0.7.15',
     date: '2026-12-23',
     title: 'Đề trắc nghiệm không bị nhân đôi ở Phòng học',

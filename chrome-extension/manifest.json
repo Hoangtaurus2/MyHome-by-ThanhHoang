@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MyHome",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Tiện ích của MyHome: nút Hỏi AI ở Phòng học tự gửi câu hỏi; bấm biểu tượng để lấy lịch HIU về MyHome; quét sự kiện ĐRL trên Facebook.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxLbiiCk53anMrWa+w3ieStymCsbGmSp8/ZvWB68AQ8HcSg5udZjWq6MnHR1HihRGKciZf/UfqMd5uACUc94dSz3T98YjYsfUm2n3tObTKTAJC/Dgh+oeGCnVmLtvhUplQNzwGf9VIdDiNlCLLmBIRb44HVl48s3S2/oRX+GMBW0aw6/6WQhKWIX6snaQ/dOqr9SlZA2VNHFQvVRYIVW/1qndi2Qf4NGZKYdh38nYIp5fm6qgf0TQ2xp+llymVJuL21mipfnPvi1GLx3FVSmFplMGRmNoSZj7Ce7yIQ3pttU2vtBXYbdJ2LYKBtCDn92hy8VW/FhF3/8mpJFXbVBKgwIDAQAB",
   "background": {

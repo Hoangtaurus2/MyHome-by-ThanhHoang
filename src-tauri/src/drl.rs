@@ -35,13 +35,28 @@ pub async fn drl_latest_export(since: Option<u64>) -> Result<Value, String> {
 // Mở trang quét của tiện ích MyHome trong Cốc Cốc (không có Cốc Cốc thì Chrome), trang tự quét rồi xuất file.
 #[tauri::command]
 // known: giờ đăng các bài đã lưu của từng CLB (base64url) để tiện ích dừng cuộn khi gặp bài cũ.
+// 0.7.16: mở kèm công tắc chạy phía sau (cửa sổ quét bị che vẫn tính là hiện). Công tắc chỉ ăn khi trình duyệt chưa mở;
+// Cốc Cốc đang mở sẵn mà không có công tắc thì báo để anh biết phải để cửa sổ quét hiện.
 pub async fn drl_open_scanner(known: Option<String>) -> Result<String, String> {
   let url = scanner_url(known.as_deref());
+  let running = tokio::process::Command::new("ps").args(["-Ao", "command="]).output().await.map(|out| String::from_utf8_lossy(&out.stdout).to_string()).unwrap_or_default();
   for browser in ["CocCoc", "Google Chrome"] {
-    let status = tokio::process::Command::new("open").args(["-a", browser, url.as_str()]).status().await.map_err(|error| error.to_string())?;
-    if status.success() { return Ok(browser.to_string()); }
+    let mut args = vec!["-a", browser, url.as_str(), "--args"];
+    args.extend(BACKGROUND_FLAGS);
+    let status = tokio::process::Command::new("open").args(&args).status().await.map_err(|error| error.to_string())?;
+    if status.success() {
+      if browser == "CocCoc" && opened_without_flags(&running) { return Ok("Cốc Cốc (đang mở sẵn, chưa bật quét phía sau: anh để cửa sổ quét hiện, hoặc tắt Cốc Cốc rồi mở bằng biểu tượng \"Cốc Cốc (quét ĐRL)\")".into()); }
+      return Ok(browser.to_string());
+    }
   }
   Err("Không mở được Cốc Cốc hoặc Chrome để quét.".into())
+}
+
+pub const BACKGROUND_FLAGS: [&str; 2] = ["--disable-features=MacWebContentsOcclusion", "--disable-backgrounding-occluded-windows"];
+
+// ps: danh sách lệnh đang chạy. Cốc Cốc đang chạy mà lệnh mở không có công tắc → true.
+fn opened_without_flags(ps: &str) -> bool {
+  ps.lines().any(|line| line.contains("CocCoc.app/Contents/MacOS/CocCoc") && !line.contains("MacWebContentsOcclusion"))
 }
 
 // Chỉ nhận chữ, số, - và _ (base64url), tối đa 60 KB; khác thì bỏ (tiện ích quét như cũ).
@@ -54,6 +69,13 @@ fn scanner_url(known: Option<&str>) -> String {
 
 #[cfg(test)]
 mod tests {
+  #[test]
+  fn detects_coccoc_without_flags() {
+    assert!(super::opened_without_flags("/Applications/CocCoc.app/Contents/MacOS/CocCoc\n"));
+    assert!(!super::opened_without_flags("/Applications/CocCoc.app/Contents/MacOS/CocCoc --disable-features=MacWebContentsOcclusion\n"));
+    assert!(!super::opened_without_flags("/Applications/CocCoc.app/Contents/Frameworks/x/CocCoc Helper.app/Contents/MacOS/CocCoc Helper --type=gpu\n"));
+    assert!(!super::opened_without_flags(""));
+  }
   #[test]
   fn export_names() {
     assert!(super::is_export_name("drl-thu6-14h30-11.12.2026.json"));

@@ -2,6 +2,11 @@
 export const AUTHOR = { name: 'Trần Thanh Hoàng', note: 'Hồng Bàng · K25-KP2', web: 'https://thanhhoang.web.app' };
 export const EXT_CHANGELOG = [
   {
+    version: '1.5.0',
+    date: '2026-12-23',
+    changes: ['Quét ĐRL chạy phía sau: cửa sổ quét không giành chuột, bàn phím, không tự nhảy lên trên nữa. Cần mở Cốc Cốc bằng biểu tượng "Cốc Cốc (quét ĐRL)" (app MyHome tự mở kiểu đó) thì cửa sổ bị che vẫn quét được; đừng thu nhỏ cửa sổ quét xuống Dock.']
+  },
+  {
     version: '1.3.0',
     date: '2026-12-11',
     changes: ['Bấm "Lấy bài viết mới" là vào thẳng trung tâm điều khiển.', 'Nghỉ giữa 2 lần cuộn trang cũng ngẫu nhiên trong khoảng từ… đến… giây.', 'Ba nút: Quét (theo cài đặt), Quét lại (chỉ các CLB báo lỗi), Xuất (file JSON cho app MyHome xử lý). Bỏ xuất Excel.', 'Kết quả quét gần nhất được giữ lại, mở lại trang vẫn còn.', 'Thêm dòng Tốc độ delay: Cẩn thận (cuộn 2–4 giây, đổi trang 8–15 giây) · An toàn (1–2,5 / 3–8 giây, mặc định) · Tốc độ (0,5–1 / 0–2 giây). Mặc định quét 5 bài mỗi CLB.', 'Danh sách CLB có cột Quét (ô tick, có ô chọn tất cả): chỉ quét các CLB được tick, thời gian ước tính tính theo số CLB đã tick.', 'Danh sách CLB: trạng thái Sẵn sàng · Đang quét · Đã xong (hoặc Lỗi), thêm cột Số bài và cột ĐRL (số bài có key ĐRL).', 'Tên file xuất theo thứ, giờ, ngày: drl-thu6-14h30-11.12.2026.json.', 'Quét xong tự xuất file JSON. App MyHome bấm Cập nhật mở trang này và tự quét tất cả CLB (5 bài · An toàn).', 'Cửa sổ quét hiện sát lề trái, hẹp, cao hết màn hình (Facebook chỉ tải bài khi trang đang hiện). Trang chỉ ra 1 bài thì tự tải lại 1 lần; bị che thì báo đúng lý do, không báo nhầm Facebook hạn chế.']

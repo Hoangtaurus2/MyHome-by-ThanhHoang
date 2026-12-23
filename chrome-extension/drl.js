@@ -97,17 +97,18 @@ async function loadClubs() {
 
 // ---- Quét ----
 let scanTabId = null;
-// Cửa sổ quét hiện rõ, sát lề trái, hẹp nhất có thể, cao hết màn hình: Facebook chỉ tải thêm bài khi trang đang hiện
-// (cửa sổ bị che / thu nhỏ thì máy coi là ẩn, cuộn bao nhiêu cũng chỉ ra 1 bài).
+// Facebook chỉ tải thêm bài khi trang đang hiện. 1.5.0: Cốc Cốc mở kèm công tắc --disable-features=MacWebContentsOcclusion
+// thì cửa sổ bị che vẫn tính là hiện, nên cửa sổ quét mở phía sau (không giành chuột, bàn phím); thu nhỏ xuống Dock thì vẫn bị ẩn.
 async function openScanWindow() {
   const bounds = { left: screen.availLeft || 0, top: screen.availTop || 0, width: 400, height: screen.availHeight };
-  const win = await chrome.windows.create({ url: 'about:blank', focused: true, type: 'normal', ...bounds });
+  const win = await chrome.windows.create({ url: 'about:blank', focused: false, type: 'normal', ...bounds });
   scanTabId = win.tabs[0].id;
   // Cốc Cốc có lúc nới bề ngang khi tạo cửa sổ: đặt lại kích thước sau khi mở.
   await sleep(300);
   await chrome.windows.update(win.id, bounds).catch(() => {});
 }
-const showScanWindow = async () => { const tab = await chrome.tabs.get(scanTabId).catch(() => null); if (tab) await chrome.windows.update(tab.windowId, { focused: true, state: 'normal' }).catch(() => {}); };
+// Chỉ bỏ thu nhỏ, không kéo lên trên các cửa sổ anh đang làm.
+const showScanWindow = async () => { const tab = await chrome.tabs.get(scanTabId).catch(() => null); if (tab) await chrome.windows.update(tab.windowId, { state: 'normal' }).catch(() => {}); };
 async function closeScanWindow() {
   if (!scanTabId) return;
   const tab = await chrome.tabs.get(scanTabId).catch(() => null);
@@ -189,7 +190,7 @@ async function runScan(list, retry = false) {
       fresh += item.posts.length;
       setStatus(index, clubStatus(item), false, item);
       // Facebook hạn chế: 2 trang liên tiếp không đọc được / ra quá ít bài → dừng ngay, báo anh.
-      if (weakPage(result, settings.count)) { weak += 1; if (weak >= 2) { stopNote = result?.visible === false ? `Cửa sổ quét bị che hoặc thu nhỏ nên Facebook không tải bài: dừng ở CLB ${club.stt}. Để cửa sổ quét hiện rồi bấm Quét lại.` : `Facebook đang hạn chế: dừng ở CLB ${club.stt}, lát nữa bấm Quét lại.`; break; } } else weak = 0;
+      if (weakPage(result, settings.count)) { weak += 1; if (weak >= 2) { stopNote = result?.visible === false ? `Cửa sổ quét bị thu nhỏ, hoặc Cốc Cốc chưa mở bằng biểu tượng "Cốc Cốc (quét ĐRL)" nên bị che là Facebook không tải bài: dừng ở CLB ${club.stt}. Mở Cốc Cốc bằng biểu tượng đó (hoặc để cửa sổ quét hiện) rồi bấm Quét lại.` : `Facebook đang hạn chế: dừng ở CLB ${club.stt}, lát nữa bấm Quét lại.`; break; } } else weak = 0;
     }
   } finally {
     clearInterval(timer);
