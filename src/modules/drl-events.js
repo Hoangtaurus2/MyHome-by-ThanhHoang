@@ -53,7 +53,9 @@ export function shortTitle(content, max = 90) {
   for (const line of stripEmoji(content).split(/\n/)) {
     const cleaned = line.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ');
     const piece = cleaned.split('|').map(part => part.replace(/\s+/g, ' ').replace(/^[\s\-–—:·.,"“”]+|[\s\-–—:·,"“”]+$/g, '')).find(part => /\p{L}/u.test(part));
-    if (piece) return piece.length > max ? `${piece.slice(0, max - 1).trimEnd()}…` : piece;
+    // Đếm theo kí tự (không theo mã UTF-16) để không cắt đôi chữ đậm kiểu 𝐀 → hết dấu "�".
+    const chars = Array.from(piece || '');
+    if (piece) return chars.length > max ? `${chars.slice(0, max - 1).join('').trimEnd()}…` : piece;
   }
   return 'Sự kiện';
 }
@@ -61,7 +63,8 @@ export function shortTitle(content, max = 90) {
 // Tóm tắt nội dung cho phần chi tiết ngày: bỏ emoji, gộp khoảng trắng, cắt ngắn.
 export function summaryText(content, max = 240) {
   const text = stripEmoji(content).replace(/\s+/g, ' ').trim();
-  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+  const chars = Array.from(text);
+  return chars.length > max ? `${chars.slice(0, max - 1).join('').trimEnd()}…` : text;
 }
 
 // "3" → "+3", "-5" → "-5"; negative = cảnh báo trừ điểm.

@@ -6,6 +6,7 @@
 import { arrayUnion, collection, doc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch } from './firestore-metered.js';
 import { db } from '../firebase.js';
 import { EVENT_FIELDS, toItem } from './drl-events.js';
+import { keptPosts } from './drl-dedupe.js';
 
 const eventsRef = () => collection(db, 'drlEvents');
 const importsRef = () => doc(db, 'shared', 'drlImports');
@@ -35,11 +36,17 @@ const postsRef = () => collection(db, 'drlPosts');
 export async function fetchDrlPosts() {
   return (await getDocs(postsRef())).docs.flatMap(snapshot => (snapshot.data().posts || []).map(post => ({ ...post, c: post.c || snapshot.id })));
 }
-// Thêm bài vào tài liệu của CLB (arrayUnion, không cần đọc lại).
-export async function saveDrlPosts(posts) {
+// Thêm bài vào tài liệu của CLB. known: bài đã có (đã đọc lúc nhập) → ghi lại cả danh sách, bỏ bài đăng cũ hơn ~6 tháng
+// (mỗi tài liệu Firestore tối đa 1 MB ≈ 500 bài). Không có known thì chỉ thêm (arrayUnion).
+export async function saveDrlPosts(posts, known = null) {
   const byClub = new Map();
-  posts.forEach(post => { const club = String(post.c || 'khac').slice(0, 20); if (!byClub.has(club)) byClub.set(club, []); byClub.get(club).push(post); });
-  for (const [club, list] of byClub) await setDoc(doc(postsRef(), club), { posts: arrayUnion(...list), updatedAt: serverTimestamp() }, { merge: true });
+  const club = post => String(post.c || 'khac').slice(0, 20);
+  posts.forEach(post => { if (!byClub.has(club(post))) byClub.set(club(post), []); byClub.get(club(post)).push(post); });
+  for (const [name, list] of byClub) {
+    if (!known) { await setDoc(doc(postsRef(), name), { posts: arrayUnion(...list), updatedAt: serverTimestamp() }, { merge: true }); continue; }
+    const old = known.filter(post => club(post) === name);
+    await setDoc(doc(postsRef(), name), { posts: keptPosts(old, list), updatedAt: serverTimestamp() }, { merge: true });
+  }
 }
 
 export const drlEventStore = () => ({

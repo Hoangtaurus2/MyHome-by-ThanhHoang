@@ -36,15 +36,16 @@ const none = { links: [], times: [] };
 assert.equal(scanOrder([post('a', T), post('b', T - 10)], none).done, false);
 console.log('PASS drl scan order: pinned, 20 first time, stop at 2 old in a row');
 
-// Haiku: prompt có từng bài; kết quả thiếu → gắn cờ; bài không phải ĐRL → để trống.
+// Haiku: prompt có từng bài; kết quả thiếu → gắn cờ; bài không phải ĐRL → để trống; bài Haiku không trả → chờ.
 {
   assert.match(haikuPrompt([post('a', T)], '2026-12-11'), /"i":0/);
   const out = parseHaiku('```json\n[{"i":0,"drl":true,"points":"3","criterion":"tc3","start":"20/12/2026","end":"20/12/2026","missing":[]},{"i":1,"drl":true,"points":"2","criterion":"","start":""},{"i":2,"drl":false,"points":"5"}]\n```', 4);
   assert.deepEqual(out[0], { drl: true, points: '3', criterion: 'TC3', start: '20/12/2026', end: '20/12/2026', ok: true, note: '' });
   assert.equal(out[1].ok, false); assert.equal(out[1].note, 'thiếu tiêu chí, ngày diễn ra');
   assert.equal(out[2].ok, true); assert.equal(out[2].points, '');
-  assert.equal(out[3].ok, false);
-  assert.equal(parseHaiku('xin lỗi', 1)[0].ok, false);
+  // Haiku bỏ sót / trả lỗi: bài để chờ gửi lại, không thành "cần điền".
+  assert.deepEqual(out[3], { pending: true });
+  assert.deepEqual(parseHaiku('xin lỗi', 1)[0], { pending: true });
 }
 console.log('PASS drl scan haiku prompt and parse');
 
@@ -55,6 +56,7 @@ console.log('PASS drl scan haiku prompt and parse');
   assert.equal(readFileSync(new URL('../chrome-extension/drl-page.js', import.meta.url), 'utf8'), extensionPageSource());
   const manifest = JSON.parse(readFileSync(new URL('../chrome-extension/manifest.json', import.meta.url), 'utf8'));
   assert.ok(manifest.host_permissions.includes('https://www.facebook.com/*'));
-  assert.match(readFileSync(new URL('../chrome-extension/background.js', import.meta.url), 'utf8'), /import '\.\/drl-bg\.js';/);
+  // 0.7.12: bỏ đường quét cũ qua web (drl-bg.js), không còn ai gửi 'drl-scan-page'.
+  assert.doesNotMatch(readFileSync(new URL('../chrome-extension/background.js', import.meta.url), 'utf8'), /drl-bg/);
 }
 console.log('PASS drl scan extension files');

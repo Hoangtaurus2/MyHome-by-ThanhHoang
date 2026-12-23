@@ -248,8 +248,8 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: deck-flags
 
 **src/modules/drl-dedupe.js**: So trùng bài quét ĐRL bằng script (không tốn token), anh chốt 2026-12-16: • KHÔNG so link (cùng một bài mà mỗi lần quét link có thể khác).
-- Export: SAME_RATIO, STORED_TEXT, POST_STATUS, normalizeText, titleOf, titleSimilar, contentRatio, factsOf, compactPost, matchPost
-- Dùng ở: drl-import.js
+- Export: SAME_RATIO, STORED_TEXT, POST_STATUS, normalizeText, titleOf, titleSimilar, contentRatio, factsOf, compactPost, matchPost, KEEP_POST_DAYS, keptPosts
+- Dùng ở: drl-events-store.js, drl-import.js
 
 **src/modules/drl-events-store.js**: Cơ sở dữ liệu sự kiện ĐRL (thay trang "Sự kiện ĐRL" của sheet, chốt 2026-12-11): drlEvents/{khoá sự kiện} { key, club, stt, link, postedAt, postedTime, scannedAt,…
 - Export: fetchDrlEvents, saveDrlEvents, updateDrlEvent, fetchDrlPosts, saveDrlPosts, drlEventStore
@@ -261,7 +261,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: drl-events
 
 **src/modules/drl-import.js**: Nút "Cập nhật" sự kiện ĐRL trong app Mac (Admin). Anh chốt lại 2026-12-16: 1. Lấy file drl-….json mới nhất trong Tải về (tiện ích MyHome xuất).
-- Export: HAIKU, HAIKU_BATCH, WAIT_LIMIT_MS, WAIT_STEP_MS, FRESH_MS, filePosts, keyPosts, fileTime, sortPosts, eventOf, fillWithHaiku, samePrompt, parseSame, checkSameWithHaiku, suspectNote, importReport, importScanFile, updateFromExtension
+- Export: HAIKU, HAIKU_BATCH, WAIT_LIMIT_MS, WAIT_STEP_MS, FRESH_MS, filePosts, keyPosts, fileTime, sortPosts, dateRangeOf, fillDates, eventOf, fillWithHaiku, samePrompt, parseSame, checkSameWithHaiku, suspectNote, importReport, importScanFile, KNOWN_PER_CLUB, scannerKnown, encodeKnown, updateFromExtension
 - Dùng ở: living-room.js
 
 **src/modules/drl-marks-store.js**: Ô check sự kiện ĐRL của từng Member: users/{uid}/timetable/drlMarks { marks: { [khoá sự kiện]: { registered, joined, duplicate, hidden, title, points, criterion,…
@@ -269,7 +269,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Dùng ở: living-room.js
 
 **src/modules/drl-scan.js**: Quét ĐRL: phần đọc bài trong trang CLB (tiện ích MyHome dùng, scripts/build-extension.mjs tạo ra chrome-extension/drl-page.js) và phần nhận key ĐRL + nhờ Haiku điền…
-- Export: MAX_POSTS, foldText, hasDrlKey, postTime, scanOrder, haikuPrompt, parseHaiku, extensionPageSource, scanClubPage
+- Export: MAX_POSTS, foldText, hasDrlKey, postTime, scanOrder, HAIKU_HEAD, haikuText, haikuPrompt, parseHaiku, withMissing, extensionPageSource, scanClubPage
 - Dùng ở: drl-import.js, scripts/build-extension.mjs
 - Test: drl-scan
 
@@ -583,7 +583,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Lệnh: drive_find_doc, drive_trash_doc, drive_save_doc
 
 **src-tauri/src/drl.rs**: Nút "Cập nhật" sự kiện ĐRL (Admin). Từ 0.6.55 việc quét do tiện ích MyHome trong Cốc Cốc làm, app chỉ đọc file tiện ích xuất ra. 0.7.4: bỏ các lệnh cũ (cửa sổ Facebook…
-- Lệnh: drl_latest_export, drl_open_scanner
+- Lệnh: drl_latest_export
 
 **src-tauri/src/google_auth.rs**: Đăng nhập Google qua trình duyệt ngoài (OAuth loopback + PKCE), trả id_token cho web.
 - Lệnh: google_sign_in
@@ -613,17 +613,14 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Export: loadPrompts
 - Test: drl-scan
 
-**chrome-extension/drl-bg.js**: Quét sự kiện ĐRL (nút Cập nhật ở Phòng khách trên web, tài khoản Admin): web gửi { type: 'drl-scan-page', url, known } cho từng CLB;
-- Dùng ở: chrome-extension/background.js
-
 **chrome-extension/drl-core.js**: Phần thuần (không gọi chrome.*) của trang "Lấy bài viết mới", để test bằng node (tests/drl-extension.test.mjs).
-- Export: SHEET_ID, SHEET_URL, CLUB_CSV, SPEEDS, DEFAULTS, speedOf, scrollsFor, estimateSeconds, clock, clubsFrom, postsFrom, weakPage, fileName, vnTime, exportJson, STALE_MS, lastScanReport, mergeScan, retryClubs
+- Export: SHEET_ID, SHEET_URL, CLUB_CSV, SPEEDS, DEFAULTS, KNOWN_MAX, decodeKnown, speedOf, scrollsFor, estimateSeconds, clock, clubsFrom, postsFrom, weakPage, fileName, vnTime, exportJson, STALE_MS, lastScanReport, mergeScan, retryClubs
 - Dùng ở: chrome-extension/drl.js
 - Test: drl-extension
 
 **chrome-extension/drl-page.js**: TỰ TẠO từ src/modules/drl-scan.js bằng scripts/build-extension.mjs — đừng sửa tay.
 - Export: scanClubPage, parseCsv, foldText, hasDrlKey, postTime
-- Dùng ở: chrome-extension/drl-bg.js, chrome-extension/drl-core.js, chrome-extension/drl.js
+- Dùng ở: chrome-extension/drl-core.js, chrome-extension/drl.js
 - Test: drl-scan
 
 **chrome-extension/drl.js**: Trang "Lấy bài viết mới" (menu MyHome › Lấy bài viết mới): trung tâm điều khiển quét.

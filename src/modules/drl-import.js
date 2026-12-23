@@ -9,7 +9,7 @@
 //      Bài cập nhật thành sự kiện mới gắn tag "Cập nhật". Thiếu thông tin → cờ "cần điền" để anh điền tay.
 // Nơi lưu (store) truyền vào: { events(): sự kiện đã có, posts(): bài đã quét (bản gọn), save(events), savePosts(posts), markImported(name) }.
 import { crossClubMatch, drlEventKey, isoFromVnDate, shortTitle, currentSemesterLabel } from './drl-events.js';
-import { hasDrlKey, haikuPrompt, parseHaiku, postTime } from './drl-scan.js';
+import { foldText, hasDrlKey, haikuPrompt, parseHaiku, postTime, withMissing } from './drl-scan.js';
 import { compactPost, matchPost, POST_STATUS } from './drl-dedupe.js';
 
 export const HAIKU = 'claude-haiku-5-5';
@@ -45,7 +45,9 @@ export function sortPosts(posts, knownPosts, events) {
   const items = [];
   for (const post of posts) {
     const item = { post, compact: compactPost(post, drlEventKey({ link: post.link })) };
-    const match = matchPost(item.compact, known);
+    // Cùng link (cùng khoá) với bài / sự kiện đã có thì chắc chắn là bài đó; còn lại so chữ (link có thể đổi giữa các lần quét).
+    const sameLink = known.find(other => other.id && other.id === item.compact.id);
+    const match = sameLink ? { kind: 'duplicate', of: sameLink } : matchPost(item.compact, known);
     item.kind = match.kind; item.of = match.of || null;
     if (match.kind === 'duplicate') item.compact.st = POST_STATUS.duplicate;
     else if (!post.hasKey) item.compact.st = POST_STATUS.plain;
@@ -53,6 +55,37 @@ export function sortPosts(posts, knownPosts, events) {
     items.push(item);
   }
   return items;
+}
+
+// Script bù ngày khi Haiku để trống: "từ (ngày) 17/12(/2026) đến (hết) (ngày) 25/12/2026", "17/12 - 25/12".
+// Năm thiếu thì lấy theo năm đăng bài; tháng kết thúc nhỏ hơn tháng bắt đầu thì sang năm sau.
+const DAY = String.raw`(\d{1,2})\s*[/.-]\s*(\d{1,2})(?:\s*[/.-]\s*(\d{4}|\d{2}))?`;
+const RANGE = new RegExp(String.raw`(?:tu\s*)?(?:ngay\s*)?${DAY}\s*(?:-|–|—|den\s*het|den|toi)\s*(?:ngay\s*)?${DAY}`);
+export function dateRangeOf(text, postedIso = '') {
+  const folded = foldText(text);
+  for (const match of folded.matchAll(new RegExp(RANGE.source, 'g'))) {
+    const range = rangeFrom(match, postedIso);
+    if (range) return range;
+  }
+  return null;
+}
+function rangeFrom(match, postedIso) {
+  const [, d1, m1, y1, d2, m2, y2] = match.map(value => value && Number(value));
+  if (!(d1 >= 1 && d1 <= 31 && m1 >= 1 && m1 <= 12 && d2 >= 1 && d2 <= 31 && m2 >= 1 && m2 <= 12)) return null;
+  const full = year => (year && year < 100 ? 2000 + year : year);
+  const posted = Number(postedIso.slice(0, 4)) || new Date().getUTCFullYear();
+  const startYear = full(y1) || (full(y2) && m1 > m2 ? full(y2) - 1 : full(y2)) || posted;
+  const endYear = full(y2) || (m2 < m1 ? startYear + 1 : startYear);
+  // Khoảng ngày lạc đề (vd "22/12/1944 – 22/12/2026"): năm bắt đầu phải gần năm đăng bài.
+  if (Math.abs(startYear - posted) > 1 || endYear < startYear) return null;
+  const vn = (d, m, y) => `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+  return { start: vn(d1, m1, startYear), end: vn(d2, m2, endYear) };
+}
+export function fillDates(filled, text, postedIso = '') {
+  if (!filled?.drl || filled.start) return filled;
+  const range = dateRangeOf(text, postedIso);
+  if (!range) return filled;
+  return withMissing({ ...filled, start: range.start, end: filled.end || range.end });
 }
 
 // Bài + kết quả Haiku → sự kiện (cột giống sheet). Ngày lưu dạng yyyy-mm-dd. updateOf: khoá sự kiện gốc khi là bài cập nhật.
@@ -119,7 +152,7 @@ export async function checkSameWithHaiku(pairs, ask, onProgress = () => {}) {
 export const suspectNote = others => `Nghi trùng: ${others.map(other => [other.title || 'Sự kiện', other.club ? `(${other.club})` : '', other.link || ''].filter(Boolean).join(' ')).join(' · ')}`;
 
 const vnClock = ms => { const iso = new Date(ms + 7 * 3600e3).toISOString(); return `${iso.slice(11, 16)} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`; };
-export function importReport({ file, scannedAt = 0, total, duplicate, plain, keyed, updates, saved, updated = 0, review, dropped, merged = 0, haikuSame = 0, suspects = 0 }) {
+export function importReport({ file, scannedAt = 0, total, duplicate, plain, keyed, updates, saved, updated = 0, review, dropped, merged = 0, haikuSame = 0, suspects = 0, later = 0 }) {
   return [
     `Đã nhập file: ${file}${scannedAt ? ` (quét lúc ${vnClock(scannedAt)})` : ''}`,
     `Bài trong file: ${total} · đã có: ${duplicate} · mới: ${total - duplicate}`,
@@ -130,7 +163,8 @@ export function importReport({ file, scannedAt = 0, total, duplicate, plain, key
     ...(dropped ? [`Haiku loại (không phải sự kiện ĐRL): ${dropped}`] : []),
     ...(merged ? [`Trùng sự kiện CLB khác (bỏ qua): ${merged}`] : []),
     ...(haikuSame ? [`Haiku xác nhận trùng: ${haikuSame}`] : []),
-    ...(suspects ? [`Nghi trùng, anh cần xem: ${suspects}`] : [])
+    ...(suspects ? [`Nghi trùng, anh cần xem: ${suspects}`] : []),
+    ...(later ? [`Haiku chưa đọc được, lần Cập nhật sau gửi lại: ${later}`] : [])
   ].join('\n');
 }
 
@@ -146,12 +180,20 @@ export async function importScanFile({ file, store, ask, today = new Date(), onP
   const toHaiku = items.filter(item => item.kind !== 'duplicate' && item.post.hasKey);
   const filled = await fillWithHaiku(toHaiku.map(item => item.post), todayIso, ask, onProgress);
   const seen = [...existing]; const events = []; let merged = 0; let dropped = 0; let haikuSame = 0; let suspects = 0;
-  const pending = [];
+  const pending = []; const later = new Set();
+  const existingKeys = new Set(existing.map(event => event.key));
   const mergeInto = (item, other) => { item.compact.st = POST_STATUS.merged; item.compact.ev = other.key; };
-  const keep = (item, event) => { item.compact.st = event.updateOf ? POST_STATUS.update : POST_STATUS.event; item.compact.ev = event.key; events.push(event); seen.push(event); };
-  filled.forEach(({ filled: result }, i) => {
+  // Khoá đã có trong drlEvents: không ghi đè (giữ phần Admin đã sửa).
+  const keep = (item, event) => {
+    if (existingKeys.has(event.key)) { item.compact.st = POST_STATUS.duplicate; item.compact.ev = event.key; return; }
+    item.compact.st = event.updateOf ? POST_STATUS.update : POST_STATUS.event; item.compact.ev = event.key; events.push(event); seen.push(event);
+  };
+  filled.forEach(({ filled: raw }, i) => {
     const item = toHaiku[i];
-    if (!result.drl) { item.compact.st = POST_STATUS.dropped; dropped += 1; return; }
+    // Haiku lỗi / bỏ sót: chưa lưu bài, lần Cập nhật sau gửi lại.
+    if (raw.pending) { later.add(item); return; }
+    if (!raw.drl) { item.compact.st = POST_STATUS.dropped; dropped += 1; return; }
+    const result = fillDates(raw, item.post.text, isoFromVnDate(postTime(item.post.time)));
     const updateOf = item.kind === 'update' ? (item.of?.ev || '') : '';
     const event = eventOf(item.post, result, todayIso, updateOf);
     // Bài cập nhật đã có sự kiện gốc riêng → không so trùng nữa.
@@ -180,8 +222,8 @@ export async function importScanFile({ file, store, ask, today = new Date(), onP
   }
   onProgress('Đang lưu…');
   if (events.length) await store.save(events);
-  const fresh = items.filter(item => item.kind !== 'duplicate').map(item => item.compact);
-  if (fresh.length) await store.savePosts(fresh);
+  const fresh = items.filter(item => item.kind !== 'duplicate' && !later.has(item)).map(item => item.compact);
+  if (fresh.length) await store.savePosts(fresh, knownPosts);
   await store.markImported?.(file.name);
   return {
     events,
@@ -190,27 +232,41 @@ export async function importScanFile({ file, store, ask, today = new Date(), onP
       plain: items.filter(item => item.kind !== 'duplicate' && !item.post.hasKey).length,
       keyed: toHaiku.length, updates: toHaiku.filter(item => item.kind === 'update').length,
       saved: events.length, updated: events.filter(event => event.updateOf).length,
-      review: events.filter(event => event.needsReview).length, dropped, merged, haikuSame, suspects
+      review: events.filter(event => event.needsReview).length, dropped, merged, haikuSame, suspects, later: later.size
     })
   };
 }
 
-// Toàn bộ nút Cập nhật. app: { latest(): file { name, modified, content } | null, openScanner() }.
+// Bài đã lưu → giờ đăng (giây) các bài mới nhất của từng CLB, để tiện ích dừng cuộn khi gặp 2 bài cũ liên tiếp.
+export const KNOWN_PER_CLUB = 8;
+export function scannerKnown(posts) {
+  const byClub = {};
+  for (const post of posts) { const club = String(post.c || ''); const t = Number(post.t); if (!club || !(t > 0)) continue; (byClub[club] ||= []).push(t); }
+  return Object.fromEntries(Object.entries(byClub).map(([club, times]) => [club, [...new Set(times)].sort((a, b) => b - a).slice(0, KNOWN_PER_CLUB)]));
+}
+// Gói gọn cho link trang quét: JSON → base64url (chỉ chữ, số, - và _).
+export const encodeKnown = known => btoa(unescape(encodeURIComponent(JSON.stringify(known)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+// Toàn bộ nút Cập nhật. app: { latest(since?): file { name, modified, content? } | null, openScanner(known) }.
+// latest(since): file sửa trước since (ms) thì chỉ trả tên + giờ sửa (không đọc nội dung) cho nhẹ lúc chờ.
 export async function updateFromExtension({ app, store, ask, onProgress = () => {}, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), now = () => Date.now() }) {
+  const clickedAt = now();
   onProgress('Đang tìm file quét trong Tải về…');
   let file = await app.latest();
   // File quét chưa quá 1 tiếng → dùng luôn; cũ hơn hoặc chưa có → quét lại.
-  if (!file || now() - fileTime(file) > FRESH_MS) {
-    const browser = await app.openScanner();
-    const startedAt = now();
+  if (!file || clickedAt - fileTime(file) > FRESH_MS) {
+    onProgress('File quét gần nhất đã cũ hơn 1 tiếng. Đang mở Cốc Cốc…');
+    const known = scannerKnown(await store.posts().catch(() => []));
+    const browser = await app.openScanner(encodeKnown(known));
+    const since = clickedAt - 2 * 60 * 1000;
     for (;;) {
-      const seconds = Math.round((now() - startedAt) / 1000);
-      onProgress(`File quét gần nhất đã cũ hơn 1 tiếng. Đã mở ${browser === 'CocCoc' ? 'Cốc Cốc' : browser}, tiện ích MyHome đang quét (5 bài · An toàn · tất cả CLB).\nĐang chờ file kết quả: ${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`);
+      const seconds = Math.round((now() - clickedAt) / 1000);
+      onProgress(`File quét gần nhất đã cũ hơn 1 tiếng. Đã mở ${browser === 'CocCoc' ? 'Cốc Cốc' : browser}, tiện ích MyHome đang quét tất cả CLB (dừng khi gặp bài đã có, tối đa 20 bài mỗi CLB).\nĐang chờ file kết quả: ${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`);
       await wait(WAIT_STEP_MS);
-      file = await app.latest();
-      // File mới: quét bắt đầu sau khi mở Cốc Cốc (cho lệch 2 phút).
-      if (file && fileTime(file) >= startedAt - 2 * 60 * 1000) break;
-      if (now() - startedAt > WAIT_LIMIT_MS) throw new Error('Chờ 40 phút chưa thấy file kết quả. Anh xem trang quét trong Cốc Cốc rồi bấm Cập nhật lại.');
+      file = await app.latest(since);
+      // File mới: quét bắt đầu sau khi bấm (cho lệch 2 phút).
+      if (file?.content && fileTime(file) >= since) break;
+      if (now() - clickedAt > WAIT_LIMIT_MS) throw new Error('Chờ 40 phút chưa thấy file kết quả. Anh xem trang quét trong Cốc Cốc rồi bấm Cập nhật lại.');
     }
   }
   return importScanFile({ file, store, ask, onProgress });

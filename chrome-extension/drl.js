@@ -3,10 +3,11 @@
 //               chạy scanClubPage trong trang (world MAIN), lấy N bài đầu (cả bài ghim) theo cài đặt.
 //   Quét lại  : chỉ quét các CLB báo lỗi / chưa quét tới, gộp vào lần quét trước.
 //   Xuất      : lưu file JSON vào thư mục Tải về để app MyHome xử lý (quét xong cũng tự xuất).
-//   drl.html?auto=1 (app mở): tự quét tất cả CLB, 5 bài · An toàn.
+//   drl.html?auto=1 (app mở): tự quét tất cả CLB · An toàn. Có &known= (giờ đăng các bài app đã lưu của từng CLB)
+//               thì quét tới khi gặp 2 bài cũ liên tiếp (không tính bài ghim), tối đa 20 bài mỗi CLB; không có thì N bài như cài đặt.
 // Kết quả quét lần gần nhất lưu trong tiện ích (drlScan), mở lại trang vẫn còn.
-import { parseCsv, scanClubPage } from './drl-page.js';
-import { CLUB_CSV, DEFAULTS, SHEET_URL, SPEEDS, speedOf, clock, clubsFrom, estimateSeconds, exportJson, fileName, lastScanReport, mergeScan, postsFrom, retryClubs, weakPage } from './drl-core.js';
+import { parseCsv, postTime, scanClubPage } from './drl-page.js';
+import { CLUB_CSV, DEFAULTS, KNOWN_MAX, SHEET_URL, SPEEDS, speedOf, clock, clubsFrom, decodeKnown, estimateSeconds, exportJson, fileName, lastScanReport, mergeScan, postsFrom, retryClubs, weakPage } from './drl-core.js';
 
 const $ = selector => document.querySelector(selector);
 const esc = value => String(value ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -16,6 +17,7 @@ let clubs = [];
 let skip = new Set(); // STT các CLB anh bỏ tick (không quét)
 const picked = () => clubs.filter(club => !skip.has(club.stt));
 let running = false; let stopAsked = false; let lastScan = null;
+let knownByClub = null; // { STT: [giờ đăng (giây)] } app gửi qua ?known=
 
 $('[data-sheet]').href = SHEET_URL;
 
@@ -120,15 +122,17 @@ function loaded(tabId) {
     chrome.tabs.onUpdated.addListener(listen);
   });
 }
-async function scanOne(url) {
+async function scanOne(url, stt) {
   if (!scanTabId || !(await chrome.tabs.get(scanTabId).catch(() => null))) await openScanWindow();
   const wait = loaded(scanTabId);
   await chrome.tabs.update(scanTabId, { url });
   await wait;
   await sleep(2500);
   // Quá 90 giây coi như trang không trả lời.
-  const options = { max: settings.count, scrollMin: settings.scrollMin * 1000, scrollMax: settings.scrollMax * 1000 };
-  const run = chrome.scripting.executeScript({ target: { tabId: scanTabId }, world: 'MAIN', func: scanClubPage, args: [{ links: [], times: [] }, options] });
+  // Có danh sách bài đã lưu: dừng khi gặp 2 bài cũ liên tiếp, trần KNOWN_MAX bài; không có thì N bài như cài đặt.
+  const times = knownByClub ? (knownByClub[stt] || []).map(postTime) : [];
+  const options = { max: knownByClub ? KNOWN_MAX : settings.count, scrollMin: settings.scrollMin * 1000, scrollMax: settings.scrollMax * 1000 };
+  const run = chrome.scripting.executeScript({ target: { tabId: scanTabId }, world: 'MAIN', func: scanClubPage, args: [{ links: [], times }, options] });
   const [result] = await Promise.race([run, sleep(90000).then(() => [{ result: { error: 'Trang không trả lời.' } }])]);
   return result?.result || { error: 'Trang không trả kết quả.' };
 }
@@ -171,12 +175,12 @@ async function runScan(list, retry = false) {
       current = order + 1; tick();
       setStatus(index, '<span class="st-run">Đang quét</span>', true);
       let result = null;
-      try { result = await scanOne(club.url); } catch (error) { result = { error: String(error?.message || error) }; }
+      try { result = await scanOne(club.url, club.stt); } catch (error) { result = { error: String(error?.message || error) }; }
       // Trang chỉ ra 1 bài: đưa cửa sổ quét lên trên (có thể đang bị che), chờ một chút rồi tải lại trang đó 1 lần.
       if (!result?.login && !result?.blocked && weakPage(result, settings.count)) {
         setStatus(index, '<span class="st-run">Thử lại</span>', true);
         await showScanWindow(); await sleep(8000 + Math.random() * 7000);
-        try { result = await scanOne(club.url); } catch (error) { result = { error: String(error?.message || error) }; }
+        try { result = await scanOne(club.url, club.stt); } catch (error) { result = { error: String(error?.message || error) }; }
       }
       if (result?.login) { setStatus(index, '<span class="st-bad">Cần đăng nhập Facebook</span>'); stopNote = 'Facebook đòi đăng nhập: anh đăng nhập Facebook trong Cốc Cốc rồi bấm Quét lại.'; break; }
       if (result?.blocked) { setStatus(index, '<span class="st-bad">Facebook tạm chặn</span>'); stopNote = `Facebook báo tạm chặn ở CLB ${club.stt}. Dừng quét, lát nữa bấm Quét lại.`; break; }
@@ -235,7 +239,9 @@ $('[data-stop]').addEventListener('click', () => { stopAsked = true; progress(`$
 window.addEventListener('beforeunload', event => { if (running) { event.preventDefault(); event.returnValue = ''; } });
 
 // App MyHome mở trang với ?auto=1 (nút Cập nhật, chưa có file mới): tự quét tất cả CLB với 5 bài · An toàn.
-const auto = new URLSearchParams(location.search).has('auto');
+const query = new URLSearchParams(location.search);
+const auto = query.has('auto');
+if (auto) knownByClub = decodeKnown(query.get('known'));
 loadSettings().then(loadClubs).then(() => {
   if (!auto || !clubs.length) return;
   history.replaceState(null, '', location.pathname);

@@ -8,7 +8,8 @@ export const STORED_TEXT = 1500;
 // Trạng thái bài: k không có key · e sự kiện · u sự kiện cập nhật · x Haiku loại · d trùng bài đã có · g gộp vào sự kiện đã có (sau Haiku) · c cần điền.
 export const POST_STATUS = { plain: 'k', event: 'e', update: 'u', dropped: 'x', duplicate: 'd', merged: 'g' };
 
-const fold = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+// NFKD: chữ đậm / nghiêng trang trí (𝐍𝐔𝐂, 𝑨) về chữ thường; chữ Việt bình thường cho kết quả như NFD trước đây.
+const fold = value => String(value || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 // Chuẩn hoá: bỏ dấu, link, hashtag, emoji, kí tự lạ, khoảng trắng thừa.
 export const normalizeText = text => fold(text).replace(/https?:\/\/\S+|www\.\S+/g, ' ').replace(/#\S+/g, ' ').replace(/[^a-z0-9/]+/g, ' ').replace(/\s+/g, ' ').trim();
 // Tiêu đề = dòng đầu có chữ của bài (bài Facebook không có tiêu đề riêng).
@@ -65,4 +66,17 @@ export function matchPost(item, known) {
   if (!best) return { kind: 'new' };
   const sameAsSome = known.some(other => other !== best && titleSimilar(item.h, other.h) && contentRatio(item.n, other.n) >= SAME_RATIO && !factsDiffer(item.f, other.f));
   return factsDiffer(item.f, best.f) && !sameAsSome ? { kind: 'update', of: best } : { kind: 'duplicate', of: best };
+}
+
+// Kho bài đã quét của 1 CLB: gộp bài cũ + bài mới (bỏ trùng id + giờ), bỏ bài đăng cũ hơn ~6 tháng (tài liệu Firestore tối đa 1 MB).
+export const KEEP_POST_DAYS = 183;
+export function keptPosts(old, added, nowMs = Date.now()) {
+  const cutoff = nowMs / 1000 - KEEP_POST_DAYS * 86400;
+  const seen = new Set(); const out = [];
+  for (const post of [...old, ...added]) {
+    const id = `${post.id}|${post.t}`;
+    if (seen.has(id) || (Number(post.t) > 0 && Number(post.t) < cutoff)) continue;
+    seen.add(id); out.push(post);
+  }
+  return out;
 }

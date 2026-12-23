@@ -3,6 +3,30 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.12',
+    date: '2026-12-23',
+    title: 'Cập nhật sự kiện ĐRL: quét đủ bài, không ghi đè phần Admin đã sửa',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Bài ghi khoảng ngày ("từ 17/12 đến hết 25/12") mà Haiku để trống ngày bắt đầu: app tự lấy ngày đầu khoảng; prompt Haiku dặn rõ cách lấy ngày cho bài đăng ký / mở đơn.',
+        'Bài viết toàn chữ đậm kiểu 𝐍𝐔𝐂 𝟐𝟎𝟐𝟔 không còn bị coi là bài mới mỗi lần quét; bài cùng link với bài đã có luôn là bài cũ.',
+        'Sự kiện đã có không bị ghi đè khi quét lại: giữ nguyên số điểm, tiêu chí, ngày, Bỏ qua Admin đã sửa.',
+        'Tên sự kiện chữ đậm không còn bị cắt hỏng thành dấu "�".',
+        'Haiku lỗi hoặc bỏ sót bài: bài để chờ, lần Cập nhật sau gửi lại (không còn thành "Cần điền" hàng loạt).',
+      ],
+      improved: [
+        'Tiện ích quét (bản 1.4.0): app gửi danh sách bài đã có, mỗi CLB quét tới khi gặp 2 bài cũ liên tiếp (tối đa 20 bài) nên không sót bài khi lâu không cập nhật.',
+        'Nút Cập nhật hiện "Đang mở Cốc Cốc…" ngay, đồng hồ chờ tính từ lúc bấm; lúc chờ chỉ xem tên và giờ file, không đọc cả file mỗi 5 giây.',
+        'Haiku đọc thêm các đoạn có chữ điểm rèn luyện / ngày tháng ở cuối bài dài; tiện ích giữ tối đa 8000 chữ mỗi bài (trước 4000).',
+        'Kho bài đã quét tự bỏ bài đăng cũ hơn khoảng 6 tháng.',
+      ],
+      removed: [
+        'Bỏ đường quét cũ qua web trong tiện ích (drl-bg.js), không còn dùng từ 0.6.55.',
+      ],
+    },
+  },
+  {
     version: '0.7.11',
     date: '2026-12-23',
     title: 'Sự kiện ĐRL: nhận ra một sự kiện do nhiều CLB cùng đăng',

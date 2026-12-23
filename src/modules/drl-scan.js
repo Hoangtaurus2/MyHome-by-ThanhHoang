@@ -7,8 +7,8 @@ import { parseCsv } from './drl-events.js';
 
 export const MAX_POSTS = 20;
 
-// Bỏ dấu, viết thường: "Điểm Rèn Luyện" → "diem ren luyen".
-export const foldText = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+// Bỏ dấu, viết thường: "Điểm Rèn Luyện" → "diem ren luyen"; NFKD để chữ đậm trang trí (𝐃𝐑𝐋) cũng nhận ra key.
+export const foldText = value => String(value || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 
 // Key ĐRL (so trên chữ đã bỏ dấu, viết thường). Thà bắt dư để Haiku loại còn hơn sót.
 const DRL_KEYS = [
@@ -48,36 +48,61 @@ export function scanOrder(posts, known, max = 20, oldInARow = 2) {
   return { posts: ordered, fresh, done };
 }
 
+// Chữ gửi Haiku: bài ngắn gửi cả bài; bài dài gửi phần đầu + các đoạn quanh chữ khoá ĐRL và ngày tháng ở phía sau (thông tin điểm hay nằm cuối bài).
+export const HAIKU_HEAD = 2500;
+const NEAR = 250;
+export function haikuText(text, limit = 4000) {
+  const value = String(text || '');
+  if (value.length <= limit) return value;
+  const folded = foldText(value);
+  const marks = [];
+  for (const key of [...DRL_KEYS, /\b\d{1,2}\s*\/\s*\d{1,2}\b/]) {
+    const re = new RegExp(key.source, 'g'); let match;
+    while ((match = re.exec(folded))) { if (match.index >= HAIKU_HEAD) marks.push(match.index); if (re.lastIndex === match.index) re.lastIndex += 1; }
+  }
+  const spans = [];
+  marks.sort((a, b) => a - b).forEach(at => { const from = Math.max(HAIKU_HEAD, at - NEAR); const to = Math.min(value.length, at + NEAR); const last = spans[spans.length - 1]; if (last && from <= last[1]) last[1] = Math.max(last[1], to); else spans.push([from, to]); });
+  let out = value.slice(0, HAIKU_HEAD);
+  for (const [from, to] of spans) { if (out.length >= limit) break; out += ` … ${value.slice(from, to)}`; }
+  return out.slice(0, limit);
+}
+
 export function haikuPrompt(posts, todayIso) {
   const today = `${todayIso.slice(8, 10)}/${todayIso.slice(5, 7)}/${todayIso.slice(0, 4)}`;
   return `Em đọc các bài Facebook của CLB sinh viên HIU (hôm nay ${today}) để lấy thông tin điểm rèn luyện (ĐRL).
 Mỗi bài có số thứ tự i, ngày đăng và nội dung. Với MỖI bài trả về 1 object:
 {"i": số thứ tự, "drl": true nếu bài cho điểm rèn luyện khi tham gia một hoạt động (hoặc báo trừ điểm), false nếu chỉ nhắc chung chung / tổng kết / không có hoạt động,
  "points": chỉ con số (vd "3", trừ điểm ghi "-5"; nhiều mức theo khoa/đối tượng thì lấy mức chung cho "các khoa còn lại", thường là mức thấp hơn), "criterion": "TC1".."TC5",
- "start": ngày diễn ra hoặc bắt đầu dd/mm/yyyy, "end": ngày kết thúc hoặc hạn tham gia dd/mm/yyyy (1 ngày thì bằng start),
+ "start": ngày bắt đầu dd/mm/yyyy, "end": ngày kết thúc hoặc hạn tham gia dd/mm/yyyy (1 ngày thì bằng start),
  "missing": các thông tin bài KHÔNG ghi trong số points, criterion, start (mảng, đủ thì [])}
-Không đoán: bài không ghi rõ thì để "" và đưa vào missing. Bài drl=false thì các ô để "".
+Cách lấy ngày: bài ghi một khoảng thời gian (thời gian diễn ra, thời gian đăng ký / mở đơn / nhận bài, "từ 17/12 đến hết 25/12") thì start là ngày đầu, end là ngày cuối của khoảng đó; có cả thời gian diễn ra và thời gian đăng ký thì ưu tiên thời gian diễn ra. Năm thiếu thì lấy năm gần hôm nay nhất.
+Chỉ ghi điều bài viết ra: bài không ghi rõ thì để "" và đưa vào missing. Bài drl=false thì các ô để "".
 Trả về DUY NHẤT một mảng JSON, không thêm chữ nào khác.
 
 Các bài:
-${JSON.stringify(posts.map((post, i) => ({ i, posted: postTime(post.t).slice(0, 10), text: String(post.m || '').slice(0, 2500) })))}`;
+${JSON.stringify(posts.map((post, i) => ({ i, posted: postTime(post.t).slice(0, 10), text: haikuText(post.m) })))}`;
 }
 
 const MISSING_LABEL = { points: 'số điểm', criterion: 'tiêu chí', start: 'ngày diễn ra' };
-// Kết quả Haiku → mỗi bài { drl, points, criterion, start, end, ok, note }; bài Haiku bỏ sót thì gắn cờ.
+// Kết quả Haiku → mỗi bài { drl, points, criterion, start, end, ok, note }.
+// Haiku lỗi / bỏ sót bài → { pending: true }: bài để chờ, lần Cập nhật sau gửi lại (không thành "cần điền").
 export function parseHaiku(text, count) {
   const start = text.indexOf('['); const end = text.lastIndexOf(']');
   let items = [];
   try { items = start >= 0 && end > start ? JSON.parse(text.slice(start, end + 1)) : []; } catch { items = []; }
   return Array.from({ length: count }, (_, i) => {
     const item = (Array.isArray(items) ? items : []).find(entry => Number(entry?.i) === i);
-    if (!item) return { drl: true, points: '', criterion: '', start: '', end: '', ok: false, note: 'Haiku chưa đọc được bài' };
+    if (!item) return { pending: true };
     const pick = name => String(item[name] ?? '').trim();
     const filled = { drl: item.drl !== false, points: pick('points'), criterion: pick('criterion').toUpperCase(), start: pick('start'), end: pick('end') };
     if (!filled.drl) return { ...filled, points: '', criterion: '', start: '', end: '', ok: true, note: '' };
-    const missing = Object.keys(MISSING_LABEL).filter(name => !filled[name]);
-    return { ...filled, ok: !missing.length, note: missing.length ? `thiếu ${missing.map(name => MISSING_LABEL[name]).join(', ')}` : '' };
+    return withMissing(filled);
   });
+}
+// Đánh dấu thiếu thông tin (sau khi Haiku điền / sau khi script bù ngày).
+export function withMissing(filled) {
+  const missing = Object.keys(MISSING_LABEL).filter(name => !filled[name]);
+  return { ...filled, ok: !missing.length, note: missing.length ? `thiếu ${missing.map(name => MISSING_LABEL[name]).join(', ')}` : '' };
 }
 
 // Phần đọc bài chạy trong trang CLB: đọc dữ liệu gốc của bài (không đọc chữ trên màn hình), cuộn tới khi scanOrder báo đủ.
@@ -107,7 +132,7 @@ await new Promise(r => setTimeout(r, 1500));
 let result = scanOrder(parse(), KNOWN, MAX);
 for (let i = 0; i < SCROLLS && !result.done; i++) { window.scrollTo(0, document.body.scrollHeight); await new Promise(r => setTimeout(r, scrollWait())); result = scanOrder(parse(), KNOWN, MAX); }
 const login = !result.posts.length && Boolean(document.querySelector('input[name="email"], input[name="pass"]'));
-return ({ login, seen: result.posts.length, visible: document.visibilityState === 'visible', posts: result.fresh.map(p => ({ u: p.u, t: p.t, m: String(p.m || '').slice(0, 4000), pinned: p.pinned })) });`;
+return ({ login, seen: result.posts.length, visible: document.visibilityState === 'visible', posts: result.fresh.map(p => ({ u: p.u, t: p.t, m: String(p.m || '').slice(0, 8000), pinned: p.pinned })) });`;
 
 // Tiện ích MyHome (Cốc Cốc/Chrome): hàm chạy trong trang bằng chrome.scripting (world MAIN), trả kết quả trực tiếp.
 // scripts/build-extension.mjs ghi ra chrome-extension/drl-page.js.

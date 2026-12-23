@@ -11,6 +11,18 @@ export const SPEEDS = {
   fast: { scrollMin: 0.5, scrollMax: 1, gapMin: 0, gapMax: 2 }
 };
 export const DEFAULTS = { count: 5, ...SPEEDS.safe };
+// Quét có danh sách bài đã lưu (app gửi): tối đa bao nhiêu bài mỗi CLB.
+export const KNOWN_MAX = 20;
+// ?known= (base64url của JSON { STT: [giờ đăng giây] }) → object; hỏng / không có → null (quét N bài như cũ).
+export function decodeKnown(value) {
+  if (!value) return null;
+  try {
+    const text = decodeURIComponent(escape(atob(value.replace(/-/g, '+').replace(/_/g, '/'))));
+    const data = JSON.parse(text);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+    return Object.fromEntries(Object.entries(data).map(([stt, times]) => [String(stt), (Array.isArray(times) ? times : []).map(Number).filter(t => t > 0)]));
+  } catch { return null; }
+}
 // Cài đặt đang khớp mức tốc độ nào ('' = tuỳ chỉnh).
 export const speedOf = settings => Object.keys(SPEEDS).find(key => Object.entries(SPEEDS[key]).every(([field, value]) => Number(settings[field]) === value)) || '';
 

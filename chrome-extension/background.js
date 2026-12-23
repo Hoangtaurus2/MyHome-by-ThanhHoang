@@ -1,6 +1,5 @@
 import { DEFAULT_PROMPTS } from './prompts.js';
 import { SITES } from './sites.js';
-import './drl-bg.js';
 
 // Tiện ích "MyHome – Hỏi AI": trang MyHome gửi { type: 'ask', url, text, paste } tới đây.
 // Mở trang AI trong một cửa sổ Chrome riêng (lần sau mở tab mới trong chính cửa sổ đó);

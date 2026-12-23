@@ -29,8 +29,8 @@ export const lessonClaude = (prompt, model) => call('lesson_claude', { prompt, m
 export const practiceClaude = (prompt, images, model) => call('practice_claude', { prompt, images, model });
 export const practiceImage = (ext, data) => call('practice_image', { ext, data });
 // Sự kiện ĐRL: file JSON tiện ích MyHome xuất mới nhất trong Tải về; mở trang quét của tiện ích.
-export const drlLatestExport = () => call('drl_latest_export');
-export const drlOpenScanner = () => call('drl_open_scanner');
+export const drlLatestExport = since => call('drl_latest_export', { since: since ? Math.floor(since) : null });
+export const drlOpenScanner = known => call('drl_open_scanner', { known: known || null });
 export const openLink = url => call('open_link', { url });
 // Link Drive của Slide: mở file đã đồng bộ trên máy (Preview…), không có trên máy thì mở link web.
 export const openDriveFile = url => call('open_drive_file', { url });

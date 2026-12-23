@@ -51,7 +51,7 @@ await new Promise(r => setTimeout(r, 1500));
 let result = scanOrder(parse(), KNOWN, MAX);
 for (let i = 0; i < SCROLLS && !result.done; i++) { window.scrollTo(0, document.body.scrollHeight); await new Promise(r => setTimeout(r, scrollWait())); result = scanOrder(parse(), KNOWN, MAX); }
 const login = !result.posts.length && Boolean(document.querySelector('input[name="email"], input[name="pass"]'));
-return ({ login, seen: result.posts.length, visible: document.visibilityState === 'visible', posts: result.fresh.map(p => ({ u: p.u, t: p.t, m: String(p.m || '').slice(0, 4000), pinned: p.pinned })) });
+return ({ login, seen: result.posts.length, visible: document.visibilityState === 'visible', posts: result.fresh.map(p => ({ u: p.u, t: p.t, m: String(p.m || '').slice(0, 8000), pinned: p.pinned })) });
 } catch (error) { return { error: String(error && error.message || error) }; }
 }
 
@@ -75,7 +75,7 @@ export function parseCsv(text) {
   if (cell || row.length) { row.push(cell); rows.push(row); }
   return rows.filter(cells => cells.some(value => value.trim()));
 }
-export const foldText = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+export const foldText = value => String(value || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 const DRL_KEYS = [/\bdrl\b/, /\bd\.?\s?rl\b/, /diem\s*ren\s*luyen/, /diem\s*rl\b/, /ren\s*luyen/, /\btc\s?0?[1-5]\b/, /tieu\s*chi\s*0?[1-5]\b/, /cong\s*diem/, /\+\s?\d+(?:[.,]\d+)?\s*diem/];
 export const hasDrlKey = text => { const folded = foldText(text); return DRL_KEYS.some(key => key.test(folded)); };
 export function postTime(seconds) {
