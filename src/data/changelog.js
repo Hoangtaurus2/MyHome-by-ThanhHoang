@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.11',
     date: '2026-12-23',
     title: 'Sự kiện ĐRL: nhận ra một sự kiện do nhiều CLB cùng đăng',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Nút Cập nhật sự kiện ĐRL: bài cùng tên sự kiện, cùng ngày, cùng tiêu chí và số điểm với sự kiện đã có (kể cả do CLB khác đăng, kể cả tên viết chữ đậm kiểu 𝐆𝐈𝐀́𝐍𝐆 𝐒𝐈𝐍𝐇) là trùng, không tạo sự kiện mới.',
