@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.15',
     date: '2026-12-23',
     title: 'Đề trắc nghiệm không bị nhân đôi ở Phòng học',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Soạn bài đề trắc nghiệm: Chuẩn hoá không tạo bộ "<bài>. Ôn luyện" nữa, các câu chỉ vào Bộ câu hỏi khi anh bấm "Tạo câu hỏi". Trước đây cùng một đề vào cả hai bộ nên Phòng học ra gấp đôi số câu.',
