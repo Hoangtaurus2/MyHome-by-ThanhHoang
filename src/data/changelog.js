@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.9',
     date: '2026-12-23',
     title: 'Mở web là vào thẳng Phòng khách; Soạn bài: Enter và xoá dòng như Google Docs',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Mở web (hoặc Rời nhà) là vào thẳng Phòng khách với vai Guest, không còn màn đăng nhập. Bấm nút "Guest" trên thanh đầu trang để đăng kí hoặc đăng nhập bằng Google (chỉ Gmail).',
