@@ -87,8 +87,12 @@ export function mdFromEdit(node) {
   }
 }
 
-const cells = line => line.trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
+// Tách ô bảng: dấu \| (đã thoát) là chữ trong ô, không phải chỗ tách cột (0.7.10).
+const cells = line => line.trim().replace(/^\|/, '').replace(/(^|[^\\])\|$/, '$1').split(/(?<!\\)\|/).map(cell => cell.trim());
 const isRule = line => /^\s*\|?\s*:?-{2,}/.test(line);
+
+// Chữ một ô bảng → HTML: \| hiện thành |, <br> là xuống dòng trong ô (data-br để đọc lại thành <br>).
+const cellHtml = (cell, show) => cell.split(/<br\s*\/?>/i).map(part => show(part.replace(/\\\|/g, '|'))).join('<br data-br>');
 
 // Cả file md → HTML để xem (bước Nội dung / Chuẩn hoá / Dàn ý): danh sách lồng theo thụt lề, bảng, công thức riêng dòng.
 // Mỗi khối mang data-line = số dòng trong file md (ô bảng: data-cell = "dòng:cột"), để sửa trên khung xem thì ghi đúng dòng đó.
@@ -135,7 +139,7 @@ export function markdownHtml(markdown) {
       index -= 1;
       const head = rows.length > 1 && isRule(rows[1]);
       const body = rows.map((row, at) => ({ row, line: start + at })).filter(({ row }) => !isRule(row));
-      out.push(`<div class="md-table" data-line="${start}" data-end="${index}"><table>${body.map(({ row, line: rowLine }, at) => `<tr>${cells(row).map((cell, col) => { const tag = head && at === 0 ? 'th' : 'td'; return `<${tag} data-cell="${rowLine}:${col}">${show(cell)}</${tag}>`; }).join('')}</tr>`).join('')}</table></div>`);
+      out.push(`<div class="md-table" data-line="${start}" data-end="${index}"><table>${body.map(({ row, line: rowLine }, at) => `<tr>${cells(row).map((cell, col) => { const tag = head && at === 0 ? 'th' : 'td'; return `<${tag} data-cell="${rowLine}:${col}">${cellHtml(cell, show) || '<br>'}</${tag}>`; }).join('')}</tr>`).join('')}</table></div>`);
       continue;
     }
     // Dòng thông tin đầu bài (không phải kiến thức): chữ nhỏ, xám, kể cả khi viết dạng gạch đầu dòng.
@@ -272,4 +276,80 @@ export function goneSpanLines(spans, present, cellRows) {
     lost.forEach(line => out.add(line));
   }
   return out;
+}
+
+// ---------- Bảng GFM trong khung Soạn bài (0.7.10): thêm / xoá dòng, cột, chèn bảng mới. Làm trên md, trả md mới + ô để đặt dấu nháy. ----------
+const isTableLine = line => /^\s*\|/.test(String(line ?? ''));
+const ALIGN = /^\s*:?-{2,}:?\s*$/;
+// Chữ ô (đã gỡ \| và <br>) → chữ ghi vào md: | thành \| (trừ trong link [[…]]), xuống dòng thành <br>.
+export function cellMd(text) {
+  return String(text ?? '').split(/(\[\[[^\]]*\]\])/).map((part, at) => (at % 2 ? part : part.replace(/(^|[^\\])\|/g, '$1\\|').replace(/(^|[^\\])\|/g, '$1\\|'))).join('').replace(/\s*\n\s*/g, '<br>');
+}
+// Các ô của một dòng bảng (chữ md gốc, đã bỏ khoảng trắng hai đầu); link [[đích|nhãn]] và \| không tách cột.
+export function tableCells(line) {
+  const links = [];
+  return cells(String(line ?? '').replace(/\[\[[^\]]*\]\]/g, raw => `\u0001${links.push(raw) - 1}\u0001`)).map(cell => cell.replace(/\u0001(\d+)\u0001/g, (_, at) => links[Number(at)]));
+}
+const rowMd = list => `| ${list.join(' | ')} |`;
+// Bảng chứa dòng at: dòng đầu, dòng cuối, các hàng (không tính dòng kẻ) kèm số dòng, có hàng tiêu đề không, căn lề từng cột.
+export function tableAt(md, at) {
+  const lines = String(md ?? '').split('\n');
+  if (!isTableLine(lines[at])) return null;
+  let start = at, end = at;
+  while (start > 0 && isTableLine(lines[start - 1])) start -= 1;
+  while (end < lines.length - 1 && isTableLine(lines[end + 1])) end += 1;
+  const head = end > start && isRule(lines[start + 1]) && tableCells(lines[start + 1]).every(cell => ALIGN.test(cell));
+  const rows = [];
+  for (let line = start; line <= end; line += 1) if (!(head && line === start + 1)) rows.push({ line, text: lines[line], cells: tableCells(lines[line]) });
+  const width = Math.max(...rows.map(row => row.cells.length), head ? tableCells(lines[start + 1]).length : 0);
+  const align = head ? tableCells(lines[start + 1]) : [];
+  while (align.length < width) align.push('---');
+  return { lines, start, end, head, rows, width, align };
+}
+// op: rowAbove, rowBelow, colLeft, colRight, delRow, delCol, delTable. at = dòng của hàng đang đứng, col = cột đang đứng.
+// Trả { md, line, col } (ô đặt dấu nháy; line = null khi đã xoá cả bảng → đặt ở dòng ngay trước/sau bảng: above) hoặc null.
+export function tableEdit(md, at, op, col = 0) {
+  const table = tableAt(md, at);
+  if (!table) return null;
+  const { lines, start, end, head } = table;
+  let { rows, width, align } = table;
+  let r = rows.findIndex(row => row.line === at);
+  if (r < 0) r = 0;
+  const pad = list => { const out = list.slice(); while (out.length < width) out.push(''); return out; };
+  const empty = () => ({ text: null, cells: Array(width).fill('') });
+  let pick = { r, col };
+  if (op === 'rowAbove' || op === 'rowBelow') { rows = rows.slice(); const to = op === 'rowAbove' ? r : r + 1; rows.splice(to, 0, empty()); pick = { r: to, col }; }
+  else if (op === 'delRow') { rows = rows.filter((_, i) => i !== r); pick = { r: Math.min(r, rows.length - 1), col }; }
+  else if (op === 'colLeft' || op === 'colRight') {
+    const to = op === 'colLeft' ? col : col + 1;
+    rows = rows.map(row => { const list = pad(row.cells); list.splice(to, 0, ''); return { text: null, cells: list }; });
+    align = align.slice(); align.splice(to, 0, '---'); width += 1; pick = { r, col: to };
+  } else if (op === 'delCol') {
+    rows = rows.map(row => ({ text: null, cells: pad(row.cells).filter((_, i) => i !== col) }));
+    align = align.filter((_, i) => i !== col); width -= 1; pick = { r, col: Math.max(0, Math.min(col, width - 1)) };
+  } else if (op !== 'delTable') return null;
+  if (op === 'delTable' || !rows.length || width < 1) {
+    // Bỏ cả bảng; hai bên đều là dòng trống thì bỏ bớt một dòng trống.
+    const out = lines.slice();
+    const gap = start > 0 && !out[start - 1].trim() && (end + 1 >= out.length || !out[end + 1].trim()) ? 1 : 0;
+    out.splice(start - gap, end - start + 1 + gap);
+    return { md: out.join('\n'), line: null, above: Math.max(0, start - gap - 1) };
+  }
+  const body = rows.map(row => (row.text !== null && row.text !== undefined ? row.text : rowMd(pad(row.cells))));
+  const rule = head ? [/^col|^delCol/.test(op) ? rowMd(align.slice(0, width)) : lines[start + 1]] : []; // thêm/xoá dòng: giữ nguyên dòng kẻ cũ
+  const block = head ? [body[0], ...rule, ...body.slice(1)] : body;
+  const out = [...lines.slice(0, start), ...block, ...lines.slice(end + 1)];
+  const line = start + pick.r + (head && pick.r > 0 ? 1 : 0);
+  return { md: out.join('\n'), line, col: pick.col };
+}
+// Chèn bảng mới cols × rows (hàng đầu là tiêu đề) ngay dưới dòng at (-1 = đầu bài); có dòng trống trước và sau bảng.
+export function insertTable(md, at, cols = 3, rowCount = 3) {
+  const lines = String(md ?? '').split('\n');
+  const after = Math.min(Math.max(at, -1), lines.length - 1);
+  const header = rowMd(Array(cols).fill('')), rule = rowMd(Array(cols).fill('---'));
+  const block = [header, rule, ...Array(Math.max(rowCount - 1, 0)).fill(header)];
+  const before = after >= 0 && lines[after].trim() ? [''] : [];
+  const tail = after + 1 < lines.length && lines[after + 1].trim() ? [''] : [];
+  const out = [...lines.slice(0, after + 1), ...before, ...block, ...tail, ...lines.slice(after + 1)];
+  return { md: out.join('\n'), line: after + 1 + before.length, col: 0 };
 }

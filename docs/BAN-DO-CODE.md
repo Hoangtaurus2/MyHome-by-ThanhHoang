@@ -357,7 +357,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: account-switcher, role-permissions
 
 **src/modules/md-view.js**: Hiển thị markdown trong Soạn bài (0.6.61): công thức $...$ / $$...$$ vẽ bằng KaTeX, chữ đậm, nghiêng, tiêu đề, danh sách lồng, bảng.
-- Export: MATH, RED, RED_TAG, redWrap, hasMath, mathHtml, inlineHtml, rawText, mdFromEdit, markdownHtml, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem, linePrefix, backspaceAt, deleteForwardAt, joinLines, goneSpanLines
+- Export: MATH, RED, RED_TAG, redWrap, hasMath, mathHtml, inlineHtml, rawText, mdFromEdit, markdownHtml, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem, linePrefix, backspaceAt, deleteForwardAt, joinLines, goneSpanLines, cellMd, tableCells, tableAt, tableEdit, insertTable
 - Dùng ở: anki-view.js, lesson-builder-dialog.js
 - Test: md-view
 

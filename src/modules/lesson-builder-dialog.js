@@ -5,7 +5,7 @@
 // bấm là Claude soạn câu trắc nghiệm (không tạo thẻ lật), đủ phủ hết các ý, kèm hướng dẫn; đoạn đó mờ đi.
 // Phải chỉ có câu hỏi: trên cùng là nút "+ Thẻ lật", "+ Thẻ trắc nghiệm" để anh tự thêm thẻ trống và tự soạn; anh sửa rồi Lưu từng câu vào Phòng học.
 import { escapeHtml } from './access-policy.js';
-import { inlineHtml, rawText, markdownHtml, mdFromEdit, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem, goneSpanLines, hasMath, backspaceAt, deleteForwardAt, joinLines } from './md-view.js';
+import { inlineHtml, rawText, markdownHtml, mdFromEdit, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem, goneSpanLines, hasMath, backspaceAt, deleteForwardAt, joinLines, cellMd, tableEdit, insertTable } from './md-view.js';
 import { icon } from '../components/icons.js';
 import { askConfirm } from './ask-confirm.js';
 import { LEVELS, cardLabel, setLabelLevel, explainParts, composeExplain, mathText } from './anki-view.js';
@@ -348,8 +348,20 @@ export async function openLessonBuilder(args) {
     { key: 'bullet', label: '•', tip: 'Chấm tròn (gạch đầu dòng)' },
     { key: 'outdent', label: '⇤', tip: 'Lùi ra (Shift+Tab)' },
     { key: 'indent', label: '⇥', tip: 'Thụt vào (Tab)' },
+    { key: 'table', label: icon('table', 18), tip: 'Chèn bảng 3 × 3 ngay dưới dòng đang đứng' },
   ];
-  const fmtBar = () => `<div class="lesson-fmt" role="toolbar" aria-label="Định dạng" data-lesson-fmt>${FMT.map(item => `<button type="button" class="lesson-fmt-btn" data-fmt="${item.key}" title="${item.tip}" aria-label="${item.tip}" aria-pressed="false">${item.label}</button>`).join('')}</div>`;
+  // Công cụ bảng (0.7.10): hiện thay nút Bảng khi dấu nháy ở trong ô; chuột phải vào ô cũng ra các lệnh này.
+  const TABLE_OPS = [
+    { key: 'rowAbove', tip: 'Thêm dòng phía trên' },
+    { key: 'rowBelow', tip: 'Thêm dòng phía dưới' },
+    { key: 'colLeft', tip: 'Thêm cột bên trái' },
+    { key: 'colRight', tip: 'Thêm cột bên phải' },
+    { key: 'delRow', tip: 'Xoá dòng' },
+    { key: 'delCol', tip: 'Xoá cột' },
+    { key: 'delTable', tip: 'Xoá bảng', icon: 'trash' },
+  ];
+  const tableOpButtons = cls => TABLE_OPS.map(item => `<button type="button" class="${cls}" data-table-op="${item.key}" title="${item.tip}" aria-label="${item.tip}">${icon(item.icon || item.key, 18)}${cls === 'lesson-table-menu-item' ? `<span>${item.tip}</span>` : ''}</button>`).join('');
+  const fmtBar = () => `<div class="lesson-fmt" role="toolbar" aria-label="Định dạng" data-lesson-fmt>${FMT.map(item => `<button type="button" class="lesson-fmt-btn" data-fmt="${item.key}" title="${item.tip}" aria-label="${item.tip}" aria-pressed="false">${item.label}</button>`).join('')}<span class="lesson-table-tools" role="group" aria-label="Công cụ bảng" data-table-tools hidden>${tableOpButtons('lesson-fmt-btn')}</span></div>`;
   const mdView = (id, empty) => {
     if (!has(id)) return `<div class="lesson-md md-view" data-lesson-md><p class="lesson-empty">${escapeHtml(empty)}</p></div>`;
     const edit = canEdit(id) ? ` data-live="${id}" contenteditable="plaintext-only" spellcheck="false" title="Bấm vào chữ để sửa, tự lưu Obsidian"` : '';
@@ -1090,13 +1102,15 @@ export async function openLessonBuilder(args) {
     const liveBox = event.target.closest?.('[data-live]');
     if (liveBox) {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); liveBox.blur(); return; }
-      if (event.key === 'Enter' && !event.isComposing && !event.metaKey && !event.ctrlKey) { event.preventDefault(); liveJoin(liveBox); liveEnter(liveBox); return; }
+      if (event.key === 'Tab' && !event.isComposing && !event.metaKey && !event.ctrlKey && caretCell(liveBox)) { event.preventDefault(); cellTab(liveBox, caretCell(liveBox), event.shiftKey); return; }
+      if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !event.shiftKey && !event.isComposing && caretCell(liveBox) && cellExit(liveBox, caretCell(liveBox), event.key === 'ArrowDown')) { event.preventDefault(); return; }
+      if (event.key === 'Enter' && !event.isComposing && !event.metaKey && !event.ctrlKey) { event.preventDefault(); if (cellsClear(liveBox) === 'mixed') return; liveJoin(liveBox); liveEnter(liveBox); return; }
       // 0.7.9: Backspace / Delete qua chỗ nối hai dòng và bôi đen nhiều dòng tự làm trên md (trình duyệt làm thì dính dòng, để lại dấu chấm rỗng).
       if ((event.key === 'Backspace' || event.key === 'Delete') && !event.isComposing) { if (liveDelete(liveBox, event.key === 'Delete')) event.preventDefault(); return; }
       // Gõ chữ đè lên vùng bôi đen nhiều dòng: xoá vùng chọn trước, để trình duyệt gõ chữ vào chỗ nối.
       //   Chữ thường: tự ghi luôn chữ vừa gõ (WebKit gõ vào chỗ hai dấu cách liền nhau thì nuốt mất một dấu). Bộ gõ (Telex đang soạn): chỉ xoá.
-      if (!event.metaKey && !event.ctrlKey && !event.altKey && event.key.length === 1 && event.keyCode !== 229 && !event.isComposing) { if (liveJoin(liveBox, event.key)) event.preventDefault(); return; }
-      if (!event.metaKey && !event.ctrlKey && (event.key === 'Process' || event.keyCode === 229)) liveJoin(liveBox);
+      if (!event.metaKey && !event.ctrlKey && !event.altKey && event.key.length === 1 && event.keyCode !== 229 && !event.isComposing) { const cleared = cellsClear(liveBox); if (cleared === 'mixed' || (!cleared && liveJoin(liveBox, event.key))) event.preventDefault(); return; }
+      if (!event.metaKey && !event.ctrlKey && (event.key === 'Process' || event.keyCode === 229)) { if (!cellsClear(liveBox)) liveJoin(liveBox); }
       const undoKey = (event.metaKey || event.ctrlKey) && !event.altKey && !event.isComposing && event.key.toLowerCase();
       if (undoKey === 'z' || undoKey === 'y') { event.preventDefault(); undoStep(undoKey === 'y' || event.shiftKey); return; }
       if (event.key === 'Tab' && !event.isComposing) { event.preventDefault(); fmtApply(event.shiftKey ? 'outdent' : 'indent'); }
@@ -1112,7 +1126,9 @@ export async function openLessonBuilder(args) {
   const liveHtml = md => markdownHtml(md).replace(/>\n</g, '><'); // khung sửa được giữ khoảng trắng như chữ: bỏ xuống dòng giữa các thẻ
   const liveBlocks = box => [...box.querySelectorAll('[data-cell], li, h1, h2, h3, h4, h5, h6, p')].filter(el => !el.closest('.md-block'));
   const liveKey = el => (el.dataset.cell ? `c${el.dataset.cell}` : el.dataset.line !== undefined ? `l${el.dataset.line}` : '');
-  const liveText = el => mdFromEdit(el).replace(/\s*\n\s*/g, ' ').trim();
+  // Ô bảng (0.7.10): xuống dòng trong ô (<br>) ghi thành <br>, dấu | thành \| (cellMd); <br> thừa ở đầu/cuối ô (WebKit tự thêm) bỏ đi.
+  const cellText = el => { const copy = el.cloneNode(true); copy.querySelectorAll('br').forEach(br => br.replaceWith('\u0002')); return cellMd(mdFromEdit(copy).replace(/\s*\n\s*/g, ' ').replace(/^[\s\u0002]+|[\s\u0002]+$/g, '').replace(/\s*\u0002\s*/g, '\n')); };
+  const liveText = el => (el.dataset?.cell ? cellText(el) : mdFromEdit(el).replace(/\s*\n\s*/g, ' ').trim());
   const liveKind = el => (el.dataset.cell ? 'cell' : /^H\d$/.test(el.tagName) ? 'heading' : el.tagName === 'LI' ? 'item' : el.matches('.md-meta') ? 'meta' : 'para');
   // Khối không phải dòng chữ (bảng, công thức $$, đường kẻ): nhớ dòng đầu–cuối để biết khi bị xoá trên khung.
   const liveSpans = box => [...box.querySelectorAll('.md-table[data-end], .md-block[data-end], hr[data-end]')].map(el => ({ start: Number(el.dataset.line), end: Number(el.dataset.end), table: el.matches('.md-table') }));
@@ -1141,7 +1157,7 @@ export async function openLessonBuilder(args) {
       }
       if (key.startsWith('c')) continue; // ô bảng do trình duyệt nhân bản: bỏ
       const prefix = el.dataset.newPrefix ?? (key ? splitLine(live.rows[Number(key.slice(1))], liveKind(el))?.join('') : '') ?? '';
-      (last < 0 ? head : rows[last]).push({ text: prefix + text, el });
+      (last < 0 ? head : rows[last]).push({ text: prefix + text + (el.dataset.newSuffix ?? ''), el });
     }
     for (const key of live.base.keys()) if (key.startsWith('l') && !seen.has(key)) rows[Number(key.slice(1))][0].text = null;
     // Bảng / công thức $$ / đường kẻ bị xoá thì bỏ dòng md của chúng (0.6.89).
@@ -1227,12 +1243,18 @@ export async function openLessonBuilder(args) {
   //   Backspace đầu gạch đầu: bỏ dấu chấm thành dòng thường tại chỗ (cấp con lùi một cấp), lần nữa mới nối lên dòng trên.
   //   Backspace đầu tiêu đề: thành chữ thường. Đầu đoạn: nối vào cuối dòng trên. Delete cuối dòng: nối dòng dưới lên (bỏ dấu chấm của nó).
   const liveDelete = (box, forward) => {
+    const cleared = cellsClear(box);
+    if (cleared) return true; // bôi đen nhiều ô: chỉ xoá chữ; lẫn ô với dòng ngoài bảng: không làm gì (không phá khung bảng)
     if (liveJoin(box)) return true;
     const selection = document.getSelection();
     if (!selection?.rangeCount || !selection.isCollapsed) return false;
     const range = selection.getRangeAt(0);
     const block = blockOf(range.startContainer);
-    if (!block || !box.contains(block) || block.dataset.cell) return false;
+    if (block?.dataset.cell) { // ô bảng: đầu ô Backspace / cuối ô Delete không làm gì (không gộp ô)
+      const side = forward ? piece([range.startContainer, range.startOffset], [block, block.childNodes.length]) : piece([block, 0], [range.startContainer, range.startOffset]);
+      return isEmptyPart(side) && !side.querySelector('br[data-br]');
+    }
+    if (!block || !box.contains(block)) return false;
     const headEl = piece([block, 0], [range.startContainer, range.startOffset]);
     const tailEl = piece([range.startContainer, range.startOffset], ownEnd(block));
     if (forward ? !isEmptyPart(tailEl) : !isEmptyPart(headEl)) return false;
@@ -1264,8 +1286,20 @@ export async function openLessonBuilder(args) {
     const range = selection.getRangeAt(0);
     const start = elOf(range.startContainer);
     const block = start?.closest('[data-cell], li, h1, h2, h3, h4, h5, h6, p');
-    if (!block || !box.contains(block) || block.dataset.cell) return;
+    if (!block || !box.contains(block)) return;
     const before = snapshot(box);
+    if (block.dataset.cell) { // Enter trong ô: xuống dòng trong ô (md ghi <br>), không tách bảng
+      undoPush(before);
+      range.deleteContents();
+      const br = document.createElement('br'); br.dataset.br = '';
+      range.insertNode(br);
+      const rest = document.createRange(); rest.setStartAfter(br); rest.setEnd(block, block.childNodes.length);
+      if (!rest.toString() && !piece([rest.startContainer, rest.startOffset], [block, block.childNodes.length]).querySelector('br, [data-raw]')) br.after(document.createElement('br')); // dòng mới rỗng cuối ô: cần thêm <br> để dấu nháy đứng được
+      const caret = document.createRange(); caret.setStartAfter(br); caret.collapse(true);
+      selection.removeAllRanges(); selection.addRange(caret);
+      live.dirty = true; liveLater();
+      return;
+    }
     if (block.tagName === 'LI') {
       range.deleteContents();
       // Chữ của dòng tính trên cả li trừ danh sách con (chữ gõ vào dòng rỗng có khi nằm ngoài .md-li-text).
@@ -1310,7 +1344,7 @@ export async function openLessonBuilder(args) {
     if (kind === 'cell') {
       const m = line.match(/^(\s*\|?)(.*?)(\|?\s*)$/);
       const links = []; // dấu | trong [[đích|nhãn]] không phải chỗ tách cột
-      const cellsOf = m[2].replace(/\[\[[^\]]*\]\]/g, raw => `\u0001${links.push(raw) - 1}\u0001`).split('|').map(cell => cell.replace(/\u0001(\d+)\u0001/g, (_, at) => links[Number(at)]));
+      const cellsOf = m[2].replace(/\[\[[^\]]*\]\]/g, raw => `\u0001${links.push(raw) - 1}\u0001`).split(/(?<!\\)\|/).map(cell => cell.replace(/\u0001(\d+)\u0001/g, (_, at) => links[Number(at)])); // \| là chữ trong ô (0.7.10)
       if (col >= cellsOf.length) return null;
       return { content: cellsOf[col].trim(), join: text => { cellsOf[col] = ` ${text} `; return m[1] + cellsOf.join('|') + m[3]; } };
     }
@@ -1337,6 +1371,12 @@ export async function openLessonBuilder(args) {
     const el = at && elOf(at.range.startContainer), block = at && blockOf(at.range.startContainer);
     const on = { bold: !!el?.closest('strong, b'), italic: !!el?.closest('em, i'), h2: block?.tagName === 'H2', h3: block?.tagName === 'H3', h4: block?.tagName === 'H4', bullet: block?.tagName === 'LI' && block.parentElement?.tagName === 'UL' };
     bar.querySelectorAll('[data-fmt]').forEach(button => button.setAttribute('aria-pressed', String(!!on[button.dataset.fmt])));
+    // Trong ô bảng: tiêu đề, chấm tròn, thụt lề mờ đi; nút Bảng nhường chỗ cho công cụ bảng.
+    const inCell = Boolean(block?.dataset.cell);
+    bar.querySelectorAll('[data-fmt="h2"], [data-fmt="h3"], [data-fmt="h4"], [data-fmt="bullet"], [data-fmt="outdent"], [data-fmt="indent"]').forEach(button => { button.disabled = inCell; });
+    const tools = bar.querySelector('[data-table-tools]'), add = bar.querySelector('[data-fmt="table"]');
+    if (tools) tools.hidden = !inCell;
+    if (add) add.hidden = inCell;
   };
   document.addEventListener('selectionchange', fmtState);
   // Đậm / nghiêng: bọc vùng bôi đen (không bôi đen thì cả từ tại dấu nháy); đang đậm/nghiêng thì gỡ.
@@ -1415,6 +1455,7 @@ export async function openLessonBuilder(args) {
       if (fmtInline(at, kind === 'bold' ? 'strong' : 'em')) { undoPush(before); live.dirty = true; liveLater(); fmtState(); }
       return;
     }
+    if (kind === 'table') { tableInsert(at); return; }
     const { box, range } = at;
     const first = blockOf(range.startContainer);
     const targets = liveBlocks(box).filter(el => !el.dataset.cell && (el === first || (!range.collapsed && range.intersectsNode(ownText(el)))));
@@ -1429,8 +1470,85 @@ export async function openLessonBuilder(args) {
     undoPush({ md, line: lineOf.get(first ?? targets[0]), offset });
     liveShow(box, next, lineOf.get(first ?? targets[0]), offset);
   };
+  // ---------- Bảng (0.7.10): ô đang đứng, Tab giữa các ô, ra khỏi bảng bằng mũi tên, thêm/xoá dòng cột, chèn bảng. ----------
+  const caretCell = box => { const selection = document.getSelection(); if (!selection?.rangeCount) return null; const cell = elOf(selection.getRangeAt(0).startContainer)?.closest('[data-cell]'); return cell && box.contains(cell) ? cell : null; };
+  const cellPos = cell => Number(cell.dataset.cell.split(':')[1]);
+  const tableOp = (box, cell, op, toCol) => {
+    const before = snapshot(box);
+    const { md, lineOf } = liveBuild(box);
+    const line = [cell, ...cell.closest('tr').querySelectorAll('[data-cell]')].map(el => lineOf.get(el)).find(at => at !== undefined); // lineOf chỉ nhớ một ô mỗi hàng
+    if (line === undefined) return;
+    const result = tableEdit(md, line, op, cellPos(cell));
+    if (!result) return;
+    undoPush(before);
+    if (result.line === null) liveShow(box, result.md, result.above, 0);
+    else liveShow(box, result.md, result.line, 0, toCol ?? result.col);
+  };
+  const cellTab = (box, cell, back) => {
+    const list = [...cell.closest('table').querySelectorAll('[data-cell]')];
+    const target = list[list.indexOf(cell) + (back ? -1 : 1)];
+    if (target) { placeCaret(target, endOffset(target)); fmtState(); return; }
+    if (!back) tableOp(box, cell, 'rowBelow', 0); // Tab ở ô cuối: thêm dòng mới, dấu nháy vào ô đầu (như Google Docs)
+  };
+  // Mũi tên lên / xuống trong ô một dòng: sang ô cùng cột của hàng trên / dưới (trình duyệt hay kẹt ở ô trống).
+  //   Hết bảng thì ra dòng chữ ngay trước / sau bảng; không còn dòng nào thì tạo dòng trống ngoài bảng (cách bảng một dòng trống trong md).
+  const cellExit = (box, cell, down) => {
+    if (cell.querySelector('br[data-br]')) return false; // ô nhiều dòng: để trình duyệt đi từng dòng trong ô
+    const table = cell.closest('.md-table'), rows = [...table.querySelectorAll('tr')], row = cell.closest('tr');
+    const go = (block, end) => { placeCaret(block, end ? endOffset(block) : 0); fmtState(); return true; };
+    const nextRow = rows[rows.indexOf(row) + (down ? 1 : -1)];
+    if (nextRow) { const target = nextRow.cells[Math.min(cell.cellIndex, nextRow.cells.length - 1)]; return target ? go(target, !down) : false; }
+    const blocks = liveBlocks(box), cellsHere = [...table.querySelectorAll('[data-cell]')];
+    const outside = down ? blocks[blocks.indexOf(cellsHere.at(-1)) + 1] : blocks[blocks.indexOf(cellsHere[0]) - 1];
+    if (outside) return go(outside, !down);
+    const para = document.createElement('p');
+    para.dataset.newPrefix = down ? '\n' : ''; if (!down) para.dataset.newSuffix = '\n';
+    para.append(document.createElement('br'));
+    table[down ? 'after' : 'before'](para);
+    const caret = document.createRange(); caret.setStart(para, 0); caret.collapse(true);
+    const selection = document.getSelection(); selection.removeAllRanges(); selection.addRange(caret);
+    fmtState();
+    return true;
+  };
+  // Bôi đen qua nhiều ô cùng bảng: chỉ xoá chữ trong từng ô (trả 'cells'). Lẫn ô bảng với dòng ngoài: 'mixed' (không làm gì). Khác: null.
+  const cellsClear = box => {
+    const selection = document.getSelection();
+    if (!selection?.rangeCount || selection.isCollapsed) return null;
+    const range = selection.getRangeAt(0);
+    const first = blockOf(range.startContainer), last = blockOf(range.endContainer);
+    if (!first || !last || first === last || (!first.dataset.cell && !last.dataset.cell)) return null;
+    if (!first.dataset.cell || !last.dataset.cell || first.closest('table') !== last.closest('table')) return 'mixed';
+    undoPush(snapshot(box));
+    const hit = [...first.closest('table').querySelectorAll('[data-cell]')].filter(cell => range.intersectsNode(cell));
+    for (const cell of hit) {
+      const part = document.createRange(); part.selectNodeContents(cell);
+      if (cell.contains(range.startContainer)) part.setStart(range.startContainer, range.startOffset);
+      if (cell.contains(range.endContainer)) part.setEnd(range.endContainer, range.endOffset);
+      part.deleteContents();
+      if (!cell.textContent && !cell.querySelector('br, [data-raw]')) cell.append(document.createElement('br'));
+    }
+    const caret = document.createRange(); caret.setStart(range.startContainer, Math.min(range.startOffset, range.startContainer.length ?? range.startContainer.childNodes.length)); caret.collapse(true);
+    selection.removeAllRanges(); selection.addRange(caret);
+    live.dirty = true; liveLater();
+    return 'cells';
+  };
+  // Nút Bảng: chèn bảng 3 × 3 ngay dưới dòng đang đứng (dòng gạch đầu có dòng con: dưới dòng con cuối), dấu nháy vào ô đầu.
+  const tableInsert = at => {
+    const { box, range } = at;
+    const before = snapshot(box);
+    const { md, lineOf } = liveBuild(box);
+    let block = blockOf(range.startContainer);
+    if (block?.tagName === 'LI') block = [...block.querySelectorAll('li')].at(-1) || block;
+    const line = block ? lineOf.get(block) : undefined;
+    const result = insertTable(md, line ?? md.split('\n').length - 1);
+    undoPush(before);
+    liveShow(box, result.md, result.line, 0, result.col);
+  };
+  let tableMenuCell = null;
+  const closeTableMenu = () => { document.querySelector('[data-table-menu]')?.remove(); tableMenuCell = null; document.removeEventListener('pointerdown', outsideTableMenu, true); };
+  const outsideTableMenu = event => { if (!event.target.closest?.('[data-table-menu]')) closeTableMenu(); };
   // Ghi md mới cho khung (lưu Obsidian), vẽ lại khung, đặt dấu nháy ở dòng line, ký tự offset.
-  const liveShow = (box, md, line, offset) => {
+  const liveShow = (box, md, line, offset, col) => {
     const id = live.id;
     clearTimeout(live.timer); live.dirty = false;
     if (md !== state.md[id]) {
@@ -1440,7 +1558,7 @@ export async function openLessonBuilder(args) {
     box.innerHTML = liveHtml(md);
     liveRemember();
     box.focus({ preventScroll: true });
-    const block = blockAtLine(box, line);
+    const block = col === undefined ? blockAtLine(box, line) : box.querySelector(`[data-cell="${line}:${col}"]`);
     if (block) placeCaret(block, offset);
     fmtState();
   };
@@ -1455,7 +1573,8 @@ export async function openLessonBuilder(args) {
     const selection = document.getSelection();
     const range = selection.rangeCount && box.contains(selection.anchorNode) ? selection.getRangeAt(0) : null;
     const block = range && blockOf(range.startContainer);
-    return { md, line: block ? lineOf.get(block) : undefined, offset: block && !block.dataset.cell ? caretOffset(block, range) : 0 };
+    if (block?.dataset.cell) { const line = [...block.closest('tr').querySelectorAll('[data-cell]')].map(el => lineOf.get(el)).find(at => at !== undefined); return { md, line, col: cellPos(block), offset: caretOffset(block, range) }; } // ô bảng: nhớ cả cột
+    return { md, line: block ? lineOf.get(block) : undefined, offset: block ? caretOffset(block, range) : 0 };
   };
   const undoPush = snap => {
     const stack = stacks();
@@ -1472,7 +1591,7 @@ export async function openLessonBuilder(args) {
     const target = from.pop();
     if (!target) return;
     to.push(current); burst = null;
-    liveShow(box, target.md, target.line, target.offset);
+    liveShow(box, target.md, target.line, target.offset, target.col);
   };
   // Trước khi gõ / xoá: đầu mỗi đợt gõ thì chụp lại bản trước.
   panel.addEventListener('beforeinput', event => {
@@ -1488,8 +1607,50 @@ export async function openLessonBuilder(args) {
     }
     burst.time = now;
   });
-  panel.addEventListener('mousedown', event => { if (event.target.closest?.('[data-fmt]')) event.preventDefault(); }); // giữ vùng chọn trong khung
-  panel.addEventListener('click', event => { const button = event.target.closest?.('[data-fmt]'); if (button) fmtApply(button.dataset.fmt); });
+  panel.addEventListener('mousedown', event => { if (event.target.closest?.('[data-fmt], [data-table-op]')) event.preventDefault(); }); // giữ vùng chọn trong khung
+  panel.addEventListener('click', event => {
+    const button = event.target.closest?.('[data-fmt]'); if (button) fmtApply(button.dataset.fmt);
+    const op = event.target.closest?.('[data-table-op]'); if (op) { const box = panel.querySelector('[data-live]'); const cell = tableMenuCell || (box && caretCell(box)); closeTableMenu(); if (box && cell) tableOp(box, cell, op.dataset.tableOp); }
+  });
+  // Chuột phải vào ô bảng: menu các lệnh bảng (cùng lệnh với công cụ ở thanh dưới).
+  panel.addEventListener('contextmenu', event => {
+    const cell = event.target.closest?.('[data-live] [data-cell]');
+    if (!cell) return;
+    event.preventDefault();
+    closeTableMenu();
+    tableMenuCell = cell;
+    document.body.insertAdjacentHTML('beforeend', `<div class="lesson-table-menu" role="menu" aria-label="Lệnh bảng" data-table-menu>${tableOpButtons('lesson-table-menu-item')}</div>`);
+    const menu = document.body.lastElementChild;
+    menu.querySelectorAll('button').forEach(button => button.setAttribute('role', 'menuitem'));
+    menu.style.left = `${Math.min(event.clientX, innerWidth - menu.offsetWidth - 8)}px`;
+    menu.style.top = `${Math.min(event.clientY, innerHeight - menu.offsetHeight - 8)}px`;
+    menu.addEventListener('mousedown', e => e.preventDefault());
+    menu.addEventListener('click', e => {
+      const op = e.target.closest('[data-table-op]'); if (!op) return;
+      const box = panel.querySelector('[data-live]'), key = tableMenuCell?.dataset.cell;
+      closeTableMenu();
+      const target = box?.querySelector(`[data-cell="${key}"]`); // khung có thể vừa vẽ lại (lưu khi rời khung): tìm lại ô theo vị trí
+      if (target) tableOp(box, target, op.dataset.tableOp);
+    });
+    menu.addEventListener('keydown', e => {
+      const items = [...menu.querySelectorAll('button')], at = items.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeTableMenu(); cell.closest('[data-live]')?.focus(); }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
+    });
+    setTimeout(() => document.addEventListener('pointerdown', outsideTableMenu, true), 0);
+  });
+  // Dán vào ô bảng: chỉ chữ thường, gộp thành một dòng trong ô (không tràn ra ngoài phá khung bảng).
+  panel.addEventListener('paste', event => {
+    const box = event.target.closest?.('[data-live]');
+    if (!box || !caretCell(box)) return;
+    event.preventDefault();
+    const text = (event.clipboardData?.getData('text/plain') || '').replace(/\s*\n\s*/g, ' ').replace(/\t/g, ' ');
+    if (!text) return;
+    if (cellsClear(box) === 'mixed') return;
+    undoPush(snapshot(box));
+    document.execCommand('insertText', false, text);
+    live.dirty = true; liveLater();
+  });
   panel.addEventListener('compositionstart', event => { if (live && event.target.closest?.('[data-live]')) live.composing = true; });
   panel.addEventListener('compositionend', event => { if (live && event.target.closest?.('[data-live]')) { live.composing = false; live.dirty = true; liveLater(); } });
   // Bấm ra ngoài khung: lưu ngay, vẽ lại riêng khung cho gọn (khối mới có số dòng thật). Rời cửa sổ thì chỉ lưu, giữ dấu nháy.

@@ -137,7 +137,7 @@ const DOC_LI = `${DOC_TEXT};margin:0 0 2pt`;
 const DOC_META = `${DOC_FONT};font-size:10pt;color:#77776f;margin:0`;
 const DOC_META_LINE = /^\s*(?:[-*+]\s+)?((?:\*\*)?(?:Học phần|Giảng viên|Thời gian soạn|Tài liệu)(?:\*\*)?\s*:.*)$/;
 const DOC_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
-const tableCells = line => line.trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
+const tableCells = line => line.trim().replace(/^\|/, '').replace(/(^|[^\\])\|$/, '$1').split(/(?<!\\)\|/).map(cell => cell.trim()); // \| là chữ trong ô (0.7.10)
 export function docHtml(markdown) {
   // Docs không hiểu link Obsidian [[đích|nhãn]] và ghi chú ẩn <!-- -->: chỉ giữ chữ.
   const clean = String(markdown || '').replace(/<!--[\s\S]*?-->/g, '').replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, target, label) => label || target.split('/').pop().replace(/#/g, ' › '));
@@ -172,7 +172,7 @@ export function docHtml(markdown) {
       index -= 1;
       const body = rows.filter(row => !/^\s*\|?\s*:?-{2,}/.test(row));
       const hasHead = rows.length > 1 && /^\s*\|?\s*:?-{2,}/.test(rows[1]);
-      out.push(`<table style="border-collapse:collapse;margin:4pt 0 8pt">${body.map((row, at) => `<tr>${tableCells(row).map(cell => { const tag = hasHead && at === 0 ? 'th' : 'td'; return `<${tag} style="${DOC_FONT};font-size:10.5pt;border:1px solid #bbb;padding:4px 8px;vertical-align:top${tag === 'th' ? ';background:#f3f1ea' : ''}">${docInline(cell)}</${tag}>`; }).join('')}</tr>`).join('')}</table>`);
+      out.push(`<table style="border-collapse:collapse;margin:4pt 0 8pt">${body.map((row, at) => `<tr>${tableCells(row).map(cell => { const tag = hasHead && at === 0 ? 'th' : 'td'; return `<${tag} style="${DOC_FONT};font-size:10.5pt;border:1px solid #bbb;padding:4px 8px;vertical-align:top${tag === 'th' ? ';background:#f3f1ea' : ''}">${cell.split(/<br\s*\/?>/i).map(part => docInline(part.replace(/\\\|/g, '|'))).join('<br>')}</${tag}>`; }).join('')}</tr>`).join('')}</table>`);
       continue;
     }
     // Dòng thông tin đầu bài: chữ nhỏ xám, không chấm đầu dòng.

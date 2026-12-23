@@ -58,6 +58,7 @@ Thêm loại mới thì thêm một dòng `--tone`/`--soft` theo đúng mẫu n�
 | Nút icon | `.icon-btn` |
 | Khung nội dung | `.panel` + `.panel-header` + `.panel-kicker` |
 | Hộp thoại | `.admin-dialog-backdrop` > `section.admin-dialog` (trên điện thoại tự thành tấm trượt từ dưới lên) |
+| Menu chuột phải gọn (vd lệnh bảng Soạn bài) | `.lesson-table-menu` > `.lesson-table-menu-item` (icon + chữ, nền trắng, bo 14px, bóng hộp nổi) |
 | Hỏi xác nhận | `askConfirm()` trong `src/modules/ask-confirm.js` — **không dùng `window.confirm`** (app Mac không hiện được) |
 | Icon | `icon(name, size)` trong `src/components/icons.js`: nét mảnh 1.7, không tô, kiểu đường viền. Thêm icon mới theo đúng kiểu này |
 | Link tài nguyên buổi học | `.session-resource.is-<loại>` |

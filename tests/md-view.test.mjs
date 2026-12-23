@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { inlineHtml, markdownHtml, hasMath } from '../src/modules/md-view.js';
+import { inlineHtml, markdownHtml, hasMath, tableCells, tableAt, tableEdit, insertTable, cellMd } from '../src/modules/md-view.js';
 
 // Công thức $…$ vẽ bằng KaTeX, không còn chữ thô "\times".
 const line = inlineHtml('Tần số từ $3 \\times 10^{16}$ Hz đến $3 \\times 10^{19}$ Hz');
@@ -218,9 +218,76 @@ console.log('formatLine ok');
 // Khung sửa: Backspace / Delete / gõ đè / Enter trên vùng chọn nhiều dòng đều đi qua md (lesson-builder-dialog.js).
 {
   const dialog = readFileSync(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
-  assert.match(dialog, /if \(event\.key === 'Enter' && !event\.isComposing && !event\.metaKey && !event\.ctrlKey\) \{ event\.preventDefault\(\); liveJoin\(liveBox\); liveEnter\(liveBox\); return; \}/);
+  assert.match(dialog, /if \(event\.key === 'Enter' && !event\.isComposing && !event\.metaKey && !event\.ctrlKey\) \{ event\.preventDefault\(\); if \(cellsClear\(liveBox\) === 'mixed'\) return; liveJoin\(liveBox\); liveEnter\(liveBox\); return; \}/);
   assert.match(dialog, /if \(\(event\.key === 'Backspace' \|\| event\.key === 'Delete'\) && !event\.isComposing\) \{ if \(liveDelete\(liveBox, event\.key === 'Delete'\)\) event\.preventDefault\(\); return; \}/);
-  assert.match(dialog, /if \(liveJoin\(liveBox, event\.key\)\) event\.preventDefault\(\)/);
+  assert.match(dialog, /if \(cleared === 'mixed' \|\| \(!cleared && liveJoin\(liveBox, event\.key\)\)\) event\.preventDefault\(\)/);
   assert.match(dialog, /block\.tagName === 'LI' && !block\.parentElement\?\.closest\('li'\) && isEmptyPart\(tailEl\)\) \{ undoPush\(before\); itemToPara\(block\); return true; \}/);
   console.log('khung sửa ok');
+}
+// Bảng trong khung Soạn bài (0.7.10): thêm / xoá dòng, cột, chèn bảng, ô có | và xuống dòng. Bảng 3 mặt phẳng trong ảnh anh gửi.
+{
+  const PLANES = ['### Hệ thống 3 mặt phẳng', '- Có 3 mặt phẳng.', '',
+    '| Mặt phẳng | Tên tiếng Anh | Cách chia thân thể |', '|:---|---|---:|',
+    '| Mặt phẳng đứng – dọc | Sagittal plane | Chia thân thể thành phần trái – phải |',
+    '| Mặt phẳng đứng – ngang | Frontal (coronal) plane | Chia thân thể thành phần trước – sau |',
+    '| Mặt phẳng nằm ngang | Transverse plane | Chia thân thể thành phần trên – dưới |', '', '### Tác động trọng lực'].join('\n');
+  const tableLines = md => md.split('\n').filter(line => line.startsWith('|'));
+  const t = tableAt(PLANES, 5);
+  assert.equal(t.start, 3); assert.equal(t.end, 7); assert.equal(t.head, true); assert.equal(t.rows.length, 4); assert.equal(t.width, 3);
+  // Thêm dòng dưới: dòng mới đủ 3 cột, dòng kẻ căn lề giữ nguyên, các dòng khác y nguyên; dấu nháy vào ô cùng cột của dòng mới.
+  let r = tableEdit(PLANES, 5, 'rowBelow', 1);
+  assert.deepEqual(tableLines(r.md), [tableLines(PLANES)[0], '|:---|---|---:|', tableLines(PLANES)[2], '|  |  |  |', ...tableLines(PLANES).slice(3)]);
+  assert.equal(r.line, 6); assert.equal(r.col, 1);
+  assert.equal(r.md.split('\n').slice(0, 3).join('\n'), PLANES.split('\n').slice(0, 3).join('\n')); // phần khác của bài không đổi
+  // Thêm dòng trên dòng tiêu đề: dòng mới làm tiêu đề, dòng kẻ vẫn ngay dưới.
+  r = tableEdit(PLANES, 3, 'rowAbove', 0);
+  assert.deepEqual(tableLines(r.md).slice(0, 3), ['|  |  |  |', '|:---|---|---:|', '| Mặt phẳng | Tên tiếng Anh | Cách chia thân thể |']);
+  // Xoá dòng tiêu đề: dòng kế lên làm tiêu đề.
+  r = tableEdit(PLANES, 3, 'delRow', 0);
+  assert.deepEqual(tableLines(r.md).slice(0, 2), ['| Mặt phẳng đứng – dọc | Sagittal plane | Chia thân thể thành phần trái – phải |', '|:---|---|---:|']);
+  // Thêm cột phải / xoá cột: mọi dòng đủ cột, căn lề cột cũ giữ.
+  r = tableEdit(PLANES, 6, 'colRight', 1);
+  assert.ok(tableLines(r.md).every(line => tableCells(line).length === 4));
+  assert.deepEqual(tableCells(tableLines(r.md)[1]), [':---', '---', '---', '---:']);
+  assert.equal(r.col, 2);
+  r = tableEdit(PLANES, 6, 'delCol', 1);
+  assert.deepEqual(tableLines(r.md).map(line => tableCells(line).length), [2, 2, 2, 2, 2]);
+  assert.deepEqual(tableCells(tableLines(r.md)[1]), [':---', '---:']);
+  // Xoá cả bảng (hoặc dòng / cột cuối cùng): bỏ bảng, bớt một dòng trống thừa.
+  r = tableEdit(PLANES, 5, 'delTable', 0);
+  assert.equal(r.md, ['### Hệ thống 3 mặt phẳng', '- Có 3 mặt phẳng.', '', '### Tác động trọng lực'].join('\n'));
+  assert.equal(r.line, null);
+  const one = '| a |\n|---|\n| b |';
+  assert.equal(tableEdit(one, 0, 'delCol', 0).md, '');
+  assert.equal(tableEdit(tableEdit('x\n\n| a |\n|---|', 2, 'delRow', 0).md, 0, 'delRow', 0), null); // hàng cuối xoá xong là hết bảng
+  assert.equal(tableEdit('x\n\n| a |\n|---|', 2, 'delRow', 0).md, 'x');
+  // Chèn bảng 3 × 3 dưới dòng đang đứng: có dòng trống trước và sau, dấu nháy vào ô đầu.
+  r = insertTable('a\nb', 0);
+  assert.equal(r.md, 'a\n\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n\nb');
+  assert.equal(r.line, 2); assert.equal(r.col, 0);
+  assert.equal(insertTable('a', 0).md, 'a\n\n|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |');
+  // Ô có dấu | (thoát \|), link [[a|b]], công thức và xuống dòng <br>: tách cột đúng, ghi lại đúng.
+  assert.deepEqual(tableCells('| a \\| b | [[x|y]] | $\\|x\\|$ | c |'), ['a \\| b', '[[x|y]]', '$\\|x\\|$', 'c']); // GFM: | trong công thức cũng phải thoát
+  assert.equal(cellMd('p|q [[x|y]]\nz'), 'p\\|q [[x|y]]<br>z');
+  assert.equal(cellMd('a||b'), 'a\\|\\|b');
+  const html = markdownHtml('| a \\| b | c<br>d |\n|---|---|\n|  | x |');
+  assert.match(html, /<th data-cell="0:0">a \| b<\/th>/);
+  assert.match(html, /<th data-cell="0:1">c<br data-br>d<\/th>/);
+  assert.match(html, /<td data-cell="2:0"><br><\/td>/); // ô trống có <br> để WebKit đặt được dấu nháy
+  assert.match(markdownHtml(PLANES), /<td data-cell="6:1">Frontal \(coronal\) plane<\/td>/);
+  console.log('bảng ok');
+}
+// Khung sửa: Tab giữa các ô, Enter trong ô, công cụ bảng, chuột phải, dán vào ô (lesson-builder-dialog.js).
+{
+  const dialog = readFileSync(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
+  assert.match(dialog, /event\.key === 'Tab' && !event\.isComposing && !event\.metaKey && !event\.ctrlKey && caretCell\(liveBox\)\) \{ event\.preventDefault\(\); cellTab\(/);
+  assert.match(dialog, /if \(!back\) tableOp\(box, cell, 'rowBelow', 0\);/);
+  assert.match(dialog, /if \(block\.dataset\.cell\) \{ \/\/ Enter trong ô/);
+  assert.match(dialog, /\{ key: 'table', label: icon\('table', 18\)/);
+  for (const op of ['rowAbove', 'rowBelow', 'colLeft', 'colRight', 'delRow', 'delCol', 'delTable']) assert.match(dialog, new RegExp(`key: '${op}'`));
+  assert.match(dialog, /panel\.addEventListener\('contextmenu'/);
+  assert.match(dialog, /\[data-fmt="h2"\], \[data-fmt="h3"\], \[data-fmt="h4"\], \[data-fmt="bullet"\], \[data-fmt="outdent"\], \[data-fmt="indent"\]'\)\.forEach\(button => \{ button\.disabled = inCell; \}\)/);
+  const docs = readFileSync(new URL('../src/modules/lesson-builder.js', import.meta.url), 'utf8');
+  assert.match(docs, /split\(\/\(\?<!\\\\\)\\\|\/\)/); // Google Docs cũng tách ô theo | chưa thoát
+  console.log('khung sửa bảng ok');
 }

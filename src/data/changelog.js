@@ -3,6 +3,22 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.10',
+    date: '2026-12-23',
+    title: 'Soạn bài: sửa bảng, thêm / xoá dòng và cột',
+    status: 'local',
+    changes: {
+      added: [
+        'Soạn bài: nút Bảng ở thanh định dạng phía dưới chèn bảng 3 × 3 ngay dưới dòng đang đứng.',
+        'Đứng trong ô bảng: thanh dưới hiện công cụ Thêm dòng trên / dưới, Thêm cột trái / phải, Xoá dòng, Xoá cột, Xoá bảng; chuột phải vào ô cũng ra các lệnh này. ⌘Z hoàn tác từng bước.',
+      ],
+      improved: [
+        'Trong ô bảng: Tab sang ô kế (ô cuối thì thêm dòng), Shift+Tab về ô trước, mũi tên lên / xuống đi giữa các hàng và ra khỏi bảng, Enter xuống dòng trong ô, dấu | gõ trong ô không làm vỡ bảng.',
+        'Backspace / Delete và bôi đen nhiều ô không còn phá khung bảng hay gộp ô với dòng ngoài bảng.',
+      ],
+    },
+  },
+  {
     version: '0.7.9',
     date: '2026-12-23',
     title: 'Mở web là vào thẳng Phòng khách; Soạn bài: Enter và xoá dòng như Google Docs',
