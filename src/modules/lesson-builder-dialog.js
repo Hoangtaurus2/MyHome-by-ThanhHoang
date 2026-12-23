@@ -288,6 +288,7 @@ export async function openLessonBuilder(args) {
     document.removeEventListener('mousedown', onDown);
     document.removeEventListener('mouseup', onUp);
     document.removeEventListener('keydown', onArrow);
+    window.removeEventListener('keydown', onEsc, true);
     root.remove();
     if (!document.querySelector('.drive-editor')) document.body.classList.remove('modal-open');
   };
@@ -1101,7 +1102,6 @@ export async function openLessonBuilder(args) {
   panel.addEventListener('keydown', event => {
     const liveBox = event.target.closest?.('[data-live]');
     if (liveBox) {
-      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); liveBox.blur(); return; }
       if (event.key === 'Tab' && !event.isComposing && !event.metaKey && !event.ctrlKey && caretCell(liveBox)) { event.preventDefault(); cellTab(liveBox, caretCell(liveBox), event.shiftKey); return; }
       if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !event.shiftKey && !event.isComposing && caretCell(liveBox) && cellExit(liveBox, caretCell(liveBox), event.key === 'ArrowDown')) { event.preventDefault(); return; }
       if (event.key === 'Enter' && !event.isComposing && !event.metaKey && !event.ctrlKey) { event.preventDefault(); if (cellsClear(liveBox) === 'mixed') return; liveJoin(liveBox); liveEnter(liveBox); return; }
@@ -1118,7 +1118,6 @@ export async function openLessonBuilder(args) {
       if (letter === 'b' || letter === 'i') { event.preventDefault(); fmtApply(letter === 'b' ? 'bold' : 'italic'); }
       return;
     }
-    if (event.key === 'Escape' && state.editing) { event.preventDefault(); event.stopPropagation(); finishEdit(); return; }
   });
   // 0.6.85: khung Nội dung / Chuẩn hoá sửa liền mạch như Google Docs — bấm một lần vào đâu cũng có dấu nháy, sửa qua nhiều dòng.
   //   Không vẽ lại khi đang gõ (giữ dấu nháy): md luôn dựng lại từ bản gốc lúc vẽ + chữ từng khối trên khung.
@@ -1689,6 +1688,19 @@ export async function openLessonBuilder(args) {
     lookAt(cards[next].dataset.qaCard, Number(cards[next].dataset.qaI));
   };
   document.addEventListener('keydown', onArrow);
+  // 0.7.13 (anh báo): Esc đóng hộp Soạn bài, kể cả khi đang gõ trong khung sửa — close() lưu phần đang sửa (Obsidian + Docs) trước khi đóng.
+  //   Bắt ở window (capture) để Thư viện bên dưới không nhận phím. Bộ gõ đang soạn chữ, menu bảng hay hộp xác nhận đang mở thì để chúng tự xử lý Esc.
+  let escClosing = false;
+  const onEsc = event => {
+    if (event.key !== 'Escape' || event.isComposing || !root.isConnected) return;
+    if (document.querySelector('[data-ask-confirm], [data-table-menu]')) return;
+    if (event.target !== document.body && !root.contains(event.target)) return;
+    event.preventDefault(); event.stopPropagation();
+    if (escClosing) return; // bấm Esc liên tiếp: chỉ đóng một lần
+    escClosing = true;
+    close().finally(() => { escClosing = false; });
+  };
+  window.addEventListener('keydown', onEsc, true);
   panel.addEventListener('focusout', event => {
     // Rời ô câu hỏi có công thức: ẩn ô chữ, vẽ lại công thức.
     if (event.target.matches?.('textarea[data-qa-field]') && hasMath(event.target.value)) {

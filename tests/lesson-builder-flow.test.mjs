@@ -133,3 +133,14 @@ console.log('lesson-builder-flow 0.7.2: ok');
   assert.match(dialogSrc, /current < 0 && qaGap >= 0 \? Math\.max\(0, Math\.min\(cards\.length - 1, down \? qaGap : qaGap - 1\)\)/);
 }
 console.log('lesson-builder-flow 0.7.3: ok');
+
+// 0.7.13: Esc đóng hộp Soạn bài (kể cả đang gõ trong khung sửa); close() lưu phần đang sửa trước khi đóng.
+{
+  const src = readFileSync(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
+  assert.match(src, /window\.addEventListener\('keydown', onEsc, true\)/);
+  assert.match(src, /window\.removeEventListener\('keydown', onEsc, true\)/);
+  assert.match(src, /const onEsc = event => \{\s*if \(event\.key !== 'Escape' \|\| event\.isComposing/);
+  assert.match(src, /\[data-ask-confirm\], \[data-table-menu\]/);
+  assert.doesNotMatch(src, /liveBox\.blur\(\)/);
+  assert.match(src, /const close = async \(\) => \{\s*await liveSave\(\);\s*if \(state\.editing\) await finishEdit\(\);/);
+}
