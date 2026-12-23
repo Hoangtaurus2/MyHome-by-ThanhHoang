@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.13',
     date: '2026-12-23',
     title: 'Soạn bài: bấm Esc để đóng hộp',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Soạn bài: bấm Esc đóng hộp, kể cả khi đang gõ trong khung Nội dung / Chuẩn hoá. Phần đang sửa được lưu (Obsidian, Google Docs) trước khi đóng.',
