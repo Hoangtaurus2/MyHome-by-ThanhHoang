@@ -70,7 +70,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/firebase.js**: Khởi tạo Firebase (Auth, Firestore, Storage, App Check), phiên tài khoản con / Guest, chế độ emulator.
 - Export: signInResolver, onAppCheckFailure, AUTH_REDIRECT_KEY, warmUpSignIn, rootFirestore, auth, db, functions, activateManagedFirebaseSession, activateGuestFirebaseSession, isGuestFirebaseSession, returnToParentFirebaseSession, clearManagedFirebaseSessions, managedSessionDepth, storageObjectUrl, currentStorage, isLocalEmulator, firebaseProjectId
-- Dùng ở: main.js, admin-users.js, anki-store.js, auth.js, backup-dialog.js, calendar-store.js, card-guide.js, cloud-store.js và 25 file khác
+- Dùng ở: main.js, admin-users.js, anki-store.js, auth.js, backup-dialog.js, calendar-store.js, card-guide.js, cloud-store.js và 26 file khác
 - Test: account-switcher, guest-visit-speed, local-emulator, managed-accounts, page-speed
 
 **src/hiu/bookmarklet.js**: Tạo nút dấu trang "Lấy lịch HIU": bọc collector.js (nguyên văn) và gắn địa chỉ My Home sẽ nhận lịch.
@@ -88,7 +88,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/access-policy.js**: Luật vai trò và quyền dùng chung (Admin, Mod, Member, User): ai làm được gì, hồ sơ mới khi đăng kí Google, escapeHtml.
 - Export: ROLES, STATUSES, ACCOUNT_TYPES, TITLE_CODES, TITLE_OPTIONS, PERMISSIONS, SCOPE_TYPES, BOOTSTRAP_EMAIL, hasActivePermission, grantApplies, canContributeResources, canManageResource, normalizeProfile, isActiveMember, isAdmin, canManageUser, canChangeUserRoleOrStatus, canReadSharedResource, canUpdateSharedResource, escapeHtml, GMAIL_ONLY_MESSAGE, isGmailAddress, createProfileFromGoogleUser
-- Dùng ở: main.js, account-menu.js, admin-users.js, app-info.js, ask-confirm.js, auth.js, backup-dialog.js, guest-login.js và 17 file khác
+- Dùng ở: main.js, account-menu.js, admin-users.js, app-info.js, ask-confirm.js, auth.js, backup-dialog.js, drl-ranking.js và 18 file khác
 - Test: access-grants, admin-users-dashboard, gmail-only, managed-accounts-emulator.integration, user-database-environments
 
 **src/modules/account-display.js**: Cách hiển thị tài khoản trong menu: chữ trên avatar và dòng "Loại · mail".
@@ -257,7 +257,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/drl-events.js**: Sự kiện điểm rèn luyện (ĐRL): gom bài trùng, xếp Sắp / Đang / Đã kết thúc, tính điểm phiếu ĐRL. Dữ liệu lấy từ Firestore drlEvents (drl-events-store.js) từ 2026-12-11.
 - Export: DRL_SHEET_ID, DRL_DATA_SHEET, DRL_CLUB_SHEET, sheetCsvUrl, DRL_CSV_URL, parseCsv, isoFromVnDate, shortTitle, summaryText, pointsLabel, rowsToEvents, parseDrlCsv, isRepost, crossClubMatch, hasDrl, similarTitle, groupEvents, SOON_DAYS, daysUntil, withStatus, upcomingDrlEvents, EVENT_FIELDS, toItem, drlEventSections, drlNeedsFilling, drlEventsOn, drlEventsForDay, firstWords, drlEventDays, DRL_MARKS, phieuCode, drlEventKey, hiddenByMark, groupMark, markSnapshot, schoolYear, DRL_CRITERIA, drlRank, drlScore, currentSemesterLabel, drlTracking, readDrlCache, drlNeedsReload, loadDrlEvents
-- Dùng ở: drl-events-store.js, drl-import.js, drl-scan.js, living-room.js
+- Dùng ở: drl-events-store.js, drl-import.js, drl-ranking.js, drl-scan.js, living-room.js
 - Test: drl-events
 
 **src/modules/drl-import.js**: Nút "Cập nhật" sự kiện ĐRL trong app Mac (Admin). Anh chốt lại 2026-12-16: 1. Lấy file drl-….json mới nhất trong Tải về (tiện ích MyHome xuất).
@@ -268,6 +268,10 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Export: subscribeDrlMarks, saveDrlExtra, saveDrlMark, readDrlScan, markDrlScan
 - Dùng ở: living-room.js
 
+**src/modules/drl-ranking.js**: Bảng xếp hạng Điểm rèn luyện (chỉ Admin, tab Sự kiện ở Phòng khách, anh chốt 2026-12-24): tên + tổng ĐRL học kì hiện tại của từng Member, tính từ phần theo dõi ĐRL họ…
+- Export: drlRankingRows, drlRankingHtml, loadDrlRankingMembers
+- Dùng ở: living-room.js
+
 **src/modules/drl-scan.js**: Quét ĐRL: phần đọc bài trong trang CLB (tiện ích MyHome dùng, scripts/build-extension.mjs tạo ra chrome-extension/drl-page.js) và phần nhận key ĐRL + nhờ Haiku điền…
 - Export: MAX_POSTS, foldText, hasDrlKey, postTime, scanOrder, HAIKU_HEAD, haikuText, haikuPrompt, parseHaiku, withMissing, extensionPageSource, scanClubPage
 - Dùng ở: drl-import.js, scripts/build-extension.mjs
@@ -275,7 +279,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/firestore-metered.js**: Firestore có đếm lượt đọc: dùng thay 'firebase/firestore' trong app (mọi hàm khác giữ nguyên). Chỉ đếm dữ liệu lấy từ máy chủ; dữ liệu từ bộ nhớ trên máy không tính.
 - Export: getDoc, getDocs, onSnapshot, runTransaction
-- Dùng ở: admin-users.js, anki-store.js, calendar-store.js, card-guide.js, cloud-store.js, curriculum-store.js, data-backup.js, drl-events-store.js và 16 file khác
+- Dùng ở: admin-users.js, anki-store.js, calendar-store.js, card-guide.js, cloud-store.js, curriculum-store.js, data-backup.js, drl-events-store.js và 17 file khác
 
 **src/modules/greeting.js**: Ngày tháng tiếng Việt và tên gọi theo tài khoản đang dùng.
 - Export: formatVietnameseDate, formatFullVietnameseDate, formatShortVietnameseDate, greetingName, givenName

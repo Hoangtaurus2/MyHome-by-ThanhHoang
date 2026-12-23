@@ -45,6 +45,7 @@ import hiuCollectorSource from '../hiu/collector.js?raw';
 import { debugMark } from './debug-timing.js';
 import { DRL_MARKS, hiddenByMark, currentSemesterLabel, drlNeedsReload, drlScore, drlEventDays, drlEventSections, drlEventsForDay, drlEventsOn, drlNeedsFilling, drlTracking, loadDrlEvents, markSnapshot, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
 import { markDrlScan, readDrlScan, saveDrlExtra, saveDrlMark, subscribeDrlMarks } from './drl-marks-store.js';
+import { drlRankingHtml, drlRankingRows, loadDrlRankingMembers } from './drl-ranking.js';
 import { drlLatestExport, drlOpenScanner, isTauriApp, lessonClaude } from './tauri-app.js';
 import { leaderboardHtml, loadLeaderboard } from './leaderboard.js';
 
@@ -331,9 +332,12 @@ function drlPartHtml(part, { semester, group, events }) {
     }
   }
 }
-function drlTrackingHtml(marks, extra = {}, todayIso = '', { events = [] } = {}) {
+// ranking (Admin): chỉ khung học kì hiện tại, bên dưới là Bảng xếp hạng ĐRL của các Member (anh chốt 2026-12-24).
+function drlTrackingHtml(marks, extra = {}, todayIso = '', { events = [], ranking = null } = {}) {
   const open = readDrlOpen();
-  const semesters = drlTracking(marks, { ensure: currentSemesterLabel(todayIso), events });
+  const current = currentSemesterLabel(todayIso);
+  const all = drlTracking(marks, { ensure: current, events });
+  const semesters = ranking ? all.filter(semester => semester.label === current) : all;
   return semesters.map((semester, index) => {
     const score = drlScore(semester.criteria, extra?.[semester.label] || {});
     const sections = score.sections.map(section => {
@@ -353,7 +357,7 @@ function drlTrackingHtml(marks, extra = {}, todayIso = '', { events = [] } = {})
     const unknown = semester.criteria.filter(entry => !/^TC[1-5]$/.test(entry.criterion) && entry.items.length).flatMap(entry => entry.items);
     const other = unknown.length ? `<div class="drl-track-criterion"><p class="drl-part-line">Sự kiện chưa rõ tiêu chí (không tính điểm)</p>${drlEventList(unknown)}</div>` : '';
     return `<section class="drl-track-semester"><header><h4>${escapeHtml(semester.label)}</h4><strong>${escapeHtml(String(score.shownTotal))}/100 · ${escapeHtml(score.rank)}</strong></header>${sections}${other}</section>`;
-  }).join('') + '<ul class="drl-track-note"><li>Bấm vào từng tiêu chí để xem chi tiết</li><li>Sự kiện “Đã tham gia” tự động cộng vào mục phù hợp</li><li>Mục “Khác” để tự nhập điểm</li><li>Đăng nhập tài khoản để lưu thông tin</li></ul>';
+  }).join('') + (ranking ? drlRankingHtml(ranking.rows, { semester: current, loading: ranking.loading, error: ranking.error }) : '') + '<ul class="drl-track-note"><li>Bấm vào từng tiêu chí để xem chi tiết</li><li>Sự kiện “Đã tham gia” tự động cộng vào mục phù hợp</li><li>Mục “Khác” để tự nhập điểm</li><li>Đăng nhập tài khoản để lưu thông tin</li></ul>';
 }
 
 // Tên học phần trong ô lịch: mỗi tên 1 dòng; dài quá thì co chữ dần (nhỏ nhất 5.5px).
@@ -591,6 +595,16 @@ export function mountLivingRoom(root, account = null) {
     boardBox.innerHTML = leaderboardHtml(null).replace(/<p class="leaderboard-empty">.*<\/p>/, '<p class="leaderboard-empty">Đang tải…</p>');
     loadLeaderboard().then(board => { if (boardBox.isConnected) boardBox.innerHTML = leaderboardHtml(board); }, () => { if (boardBox.isConnected) boardBox.innerHTML = leaderboardHtml(null, { error: true }); });
   };
+  // Admin: Bảng xếp hạng ĐRL — đọc các Member 1 lượt khi mở tab Sự kiện, điểm tính lại theo sự kiện mới nhất mỗi lần vẽ.
+  let rankingMembers = null;
+  let rankingState = 'idle';
+  const drlRanking = (todayIso, events) => {
+    if (rankingState === 'idle') {
+      rankingState = 'loading';
+      loadDrlRankingMembers().then(members => { rankingMembers = members; rankingState = 'done'; }, () => { rankingState = 'error'; }).then(() => { if (!unmounted) draw(); });
+    }
+    return { loading: rankingState === 'loading', error: rankingState === 'error', rows: rankingMembers ? drlRankingRows(rankingMembers, { semester: currentSemesterLabel(todayIso), events }) : [] };
+  };
   const draw = () => {
     const showPersonal = personal();
     if (!member) { if (showPersonal) showStatus(NO_TIMETABLE, false); else if (status.textContent === NO_TIMETABLE) showStatus(''); }
@@ -636,7 +650,7 @@ export function mountLivingRoom(root, account = null) {
     const sideTitle = root.querySelector('[data-side-title]');
     sideTitle.textContent = 'Deadline';
     sideTitle.hidden = !showPersonal;
-    root.querySelector('[data-deadlines]').innerHTML = showPersonal ? deadlinesHtml({ member, lessons: [...myLessons, ...view.custom], todayIso, starred: view.starred, edits: view.deadlineEdits }) : `<div class="drl-tracking">${drlTrackingHtml(view.drlMarks, view.drlExtra, todayIso, { events: drlItems })}</div>`;
+    root.querySelector('[data-deadlines]').innerHTML = showPersonal ? deadlinesHtml({ member, lessons: [...myLessons, ...view.custom], todayIso, starred: view.starred, edits: view.deadlineEdits }) : `<div class="drl-tracking">${drlTrackingHtml(view.drlMarks, view.drlExtra, todayIso, { events: drlItems, ranking: admin ? drlRanking(todayIso, drlItems) : null })}</div>`;
     if (addForm && !addForm.elements.date.value) addForm.elements.date.value = view.selectedIso;
     root.querySelector('[data-drl-show-hidden]')?.addEventListener('click', () => { view.drlShowHidden = !view.drlShowHidden; draw(); });
     // Tick ô check: Member lưu ngay (kèm ảnh chụp thông tin sự kiện để Theo dõi ĐRL vẫn đủ khi sheet đổi).

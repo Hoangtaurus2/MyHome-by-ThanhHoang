@@ -265,6 +265,16 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .drl-track-semester { display: grid; gap: 2px; padding: 12px 14px; border-radius: 10px; background: var(--paper); }
 .drl-track-semester > header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .drl-track-semester h4 { margin: 0; font-size: 14px; }
+.drl-ranking-list { display: grid; gap: 2px; margin: 6px 0 0; padding: 0; list-style: none; }
+.drl-ranking-list li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 32px; padding: 3px 6px; border-radius: 8px; font-size: 13px; }
+.drl-ranking-list li.is-top { background: var(--white); }
+.drl-ranking-rank { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
+.drl-ranking-list li.is-top-1 .drl-ranking-rank { color: var(--gold); }
+.drl-ranking-list li.is-top-2 .drl-ranking-rank { color: var(--indigo); }
+.drl-ranking-list li.is-top-3 .drl-ranking-rank { color: var(--terracotta); }
+.drl-ranking-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.drl-ranking-list li b { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.drl-ranking-list li b small { color: var(--muted); font-size: 11px; font-weight: 500; }
 .drl-track-semester > header { margin-bottom: 6px; }
 .drl-track-semester > header strong { color: var(--sage); font-size: 15px; }
 .drl-track-criterion { display: grid; gap: 4px; }

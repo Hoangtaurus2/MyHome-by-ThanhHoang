@@ -8,6 +8,9 @@ export const CHANGELOG = [
     title: 'Quét ĐRL chạy phía sau',
     status: 'local',
     changes: {
+      added: [
+        'Phòng khách › Sự kiện (Admin): khung Điểm rèn luyện chỉ còn học kì hiện tại; bên dưới là Bảng xếp hạng Điểm rèn luyện, gồm tên và tổng ĐRL học kì hiện tại của từng Member theo phần theo dõi ĐRL họ tự tick, tự nhập.',
+      ],
       improved: [
         'Quét ĐRL (tiện ích 1.5.0): cửa sổ quét mở phía sau, không giành chuột và bàn phím, không tự nhảy lên trên nữa. Cửa sổ quét bị các cửa sổ khác che vẫn quét được, chỉ đừng thu nhỏ nó xuống Dock.',
         'Nút Cập nhật ĐRL mở Cốc Cốc kèm công tắc quét phía sau. Cốc Cốc đang mở sẵn mà chưa có công tắc thì app báo; biểu tượng "Cốc Cốc (quét ĐRL)" trong thư mục Ứng dụng mở lại Cốc Cốc đúng kiểu.',
