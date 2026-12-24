@@ -12,6 +12,7 @@ export const CHANGELOG = [
         'Phòng khách › Sự kiện (Member): giống Admin, khung Điểm rèn luyện chỉ còn học kì hiện tại, bên dưới là Bảng xếp hạng Điểm rèn luyện của các Member. Mỗi Member tự gửi tổng ĐRL của mình lên bảng khi mở tab Sự kiện; Admin mở bảng thì gửi bù cho Member chưa mở.',
       ],
       improved: [
+        'Thẻ sự kiện ĐRL: nhãn "Sắp bắt đầu" / "Đang diễn ra" / "Cập nhật" chuyển xuống cột ngày, dưới thứ (chỗ còn trống), tiêu đề và các nhãn điểm gọn hơn.',
         'Phòng khách › Lịch học (Member): Bảng xếp hạng chung (Chăm chỉ / Kỉ luật / Bền bỉ) chuyển vào khung bên phải, dưới Deadline. Tab Sự kiện của Member không còn bảng này ở cuối trang.',
       ],
     },
