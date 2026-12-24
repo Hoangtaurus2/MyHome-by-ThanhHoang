@@ -131,7 +131,7 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
   .study-choice:hover, .practice-choice:hover, .anki-choice-row:hover, .lesson-qa-card label.lesson-qa-choice:hover { transform: scale(var(--hover-frame)); }
   .study-choice > span, .practice-choice > span, .practice-choice > b { display: inline-block; transform-origin: left center; transition: transform .16s ease; }
   .study-choice > span, .practice-choice > span { margin-right: 8%; } /* chừa chỗ bên phải để chữ dài phóng lên vẫn nằm trong khung */
-  .study-choice:not(:disabled):hover > span, .practice-choice:not(:disabled):hover > span, .practice-choice:not(:disabled):hover > b { transform: scale(var(--hover-text)); }
+  .study-choice:not(:disabled):not([aria-disabled="true"]):hover > span, .practice-choice:not(:disabled):hover > span, .practice-choice:not(:disabled):hover > b { transform: scale(var(--hover-text)); }
 }
 .overview-heading { padding: 54px 4px 24px; display: flex; align-items: end; justify-content: space-between; gap: 20px; }
 .overview-heading h2, .section-title h2 { margin: 7px 0 0; font-size: clamp(28px, 3vw, 40px); }
@@ -1356,9 +1356,9 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 @media (prefers-reduced-motion: reduce) { .study-answer.is-flipped { animation: none; } }
 .study-choices { margin: 22px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; text-align: left; }
 .study-choice { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
-.study-choice:hover:not(:disabled) { border-color: rgba(45,45,39,.3); }
+.study-choice:hover:not(:disabled):not([aria-disabled="true"]) { border-color: rgba(45,45,39,.3); }
 .study-choice b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--paper-2); font-size: 13px; }
-.study-choice:disabled { cursor: default; }
+.study-choice:disabled, .study-choice[aria-disabled="true"] { cursor: default; }
 .study-choice.is-correct { border-color: #6aa86a; background: #e9f3e5; }
 .study-choice.is-correct b { background: #4f8f4f; color: #fff; }
 .study-choice.is-wrong { border-color: #d77a72; background: #fbe9e7; }

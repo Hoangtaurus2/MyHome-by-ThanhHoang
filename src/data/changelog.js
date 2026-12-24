@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.17',
+    date: '2026-12-24',
+    title: 'Chạm nhanh trên thẻ trắc nghiệm',
+    status: 'local',
+    changes: {
+      improved: [
+        'Phòng học, thẻ trắc nghiệm: đã chọn đúng (xanh) thì chạm bất kì chỗ nào trong vùng các ý chọn là chấm Được; đã chọn sai (đỏ) thì chạm vào đó là chấm Khó.',
+        'Chạm khoảng trống dưới các ý chọn (trên hàng nút chấm) là Hiện đáp án đúng; chạm lần nữa là chấm Khó. Đã chọn một ý rồi thì chạm khoảng trống cũng chấm như chạm vùng ý chọn.',
+      ],
+    },
+  },
+  {
     version: '0.7.16',
     date: '2026-12-24',
     title: 'Quét ĐRL chạy phía sau, Bảng xếp hạng ĐRL',

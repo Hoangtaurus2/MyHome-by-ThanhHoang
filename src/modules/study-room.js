@@ -594,7 +594,7 @@ function cardView() {
         const classes = ['study-choice'];
         if (revealed && choice === card.correct) classes.push('is-correct');
         if (revealed && choice === current.chosen && !correct) classes.push('is-wrong');
-        return `<li><button type="button" class="${classes.join(' ')}" data-mcq-choice="${choice}"${revealed ? ' disabled' : ''}>${tr?.choices[choice] ? `<span class="tr-choice-line"><span>${richText(card.choices[choice])}</span>${tr.choices[choice]}</span>` : `<span>${richText(card.choices[choice])}</span>`}</button></li>`;
+        return `<li><button type="button" class="${classes.join(' ')}" data-mcq-choice="${choice}"${revealed ? ' aria-disabled="true"' : ''}>${tr?.choices[choice] ? `<span class="tr-choice-line"><span>${richText(card.choices[choice])}</span>${tr.choices[choice]}</span>` : `<span>${richText(card.choices[choice])}</span>`}</button></li>`;
       }).join('')}</ol>
       ${revealed ? `${picked ? `<p class="study-verdict ${correct ? 'is-correct' : 'is-wrong'}">${correct ? 'Chính xác!' : 'Chưa đúng, đáp án đúng tô xanh.'}</p>` : ''}${explainBody || explanationImage ? explainFold(current, levelTag, `${explainBody}${explanationImage}`) : levelTag ? `<div class="study-explanation">${levelTag}</div>` : ''}` : ''}${guideHtml}`;
   } else if (card.type === 'occlusion') {
@@ -631,6 +631,14 @@ function cardView() {
     <article class="study-card is-${card.type}">${body}</article>${bulb}
     <div class="study-card-footer"><div class="study-footer-row"><span class="study-clock" data-study-clock role="timer" aria-live="off" title="Thời gian học hôm nay" hidden></span>${bulbButton}</div>${footer}</div>${session.notice ? `<p class="study-message" role="status">${escapeText(session.notice)}</p>` : ''}
   </section>`;
+}
+
+// 0.7.17 (anh chốt): chạm nhanh trên thẻ trắc nghiệm (điện thoại, web, app).
+//   Chưa hiện đáp án: chạm khoảng trống dưới các ý chọn = Hiện đáp án đúng.
+//   Đã hiện: chạm vùng ý chọn hoặc khoảng trống = chọn đúng → Được (3); chọn sai hoặc chưa chọn → Khó (2).
+export function mcqTapAction({ revealed, chosen, correct }, zone) {
+  if (!revealed) return zone === 'gap' ? 'reveal' : null;
+  return chosen >= 0 && chosen === correct ? 3 : 2;
 }
 
 // Dòng dưới "Chúc mừng!": số lần đã học xong bộ thẻ (cộng dồn) và số thẻ của bộ.
@@ -1437,7 +1445,16 @@ export function mountStudyRoom(root, account) {
     if (target.closest('[data-study-reveal]')) return reveal();
     const choice = target.closest('[data-mcq-choice]');
     if (choice && String(window.getSelection?.() || '').trim() && choice.contains(window.getSelection().anchorNode)) return;
-    if (choice) return choose(Number(choice.dataset.mcqChoice));
+    if (choice && !anki.session?.current?.revealed) return choose(Number(choice.dataset.mcqChoice));
+    // Chạm nhanh thẻ trắc nghiệm: vùng ý chọn / khoảng trống dưới thẻ (mcqTapAction).
+    const tapCurrent = anki.session?.current;
+    if (anki.view === 'study' && tapCurrent && !anki.session.editing && tapCurrent.resolved.card.type === 'mcq' && !String(window.getSelection?.() || '').trim()) {
+      const zone = target.closest('.study-choices') ? 'choices'
+        : target.matches?.('.study-card-screen, .study-card.is-mcq, .study-card-footer, .study-footer-row') ? 'gap' : '';
+      const action = zone && mcqTapAction({ revealed: tapCurrent.revealed, chosen: tapCurrent.chosen, correct: tapCurrent.resolved.card.correct }, zone);
+      if (action === 'reveal') return reveal();
+      if (action) { answer(action); rerender(); return; }
+    }
     const rate = target.closest('[data-study-rate]');
     if (rate) { answer(Number(rate.dataset.studyRate)); rerender(); }
   };

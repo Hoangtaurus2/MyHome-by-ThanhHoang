@@ -499,7 +499,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: study-proof
 
 **src/modules/study-room.js**: Phòng học: cây bộ thẻ, màn học thẻ, lịch học (ô vuông theo ngày), lưu tiến độ, hạn mức User.
-- Export: buildStudyTree, HIDDEN_GROUP, defaultOpenIds, treeOpenIds, STUDY_TREE, ACTIVITY_LEVELS, ACTIVITY_NAMES, activityLevel, heatLegend, buildActivityDays, todaySummary, recordStudyActivity, limitBreakdown, canResetDeck, canViewDeckOverview, canHideCards, canDeleteCards, completionLine, renderStudyRoom, requestStudyNode, studyNodeForDeck, studyNodeForLecturer, mountStudyRoom
+- Export: buildStudyTree, HIDDEN_GROUP, defaultOpenIds, treeOpenIds, STUDY_TREE, ACTIVITY_LEVELS, ACTIVITY_NAMES, activityLevel, heatLegend, buildActivityDays, todaySummary, recordStudyActivity, limitBreakdown, canResetDeck, canViewDeckOverview, canHideCards, canDeleteCards, mcqTapAction, completionLine, renderStudyRoom, requestStudyNode, studyNodeForDeck, studyNodeForLecturer, mountStudyRoom
 - Dùng ở: main.js, library.js, living-room.js, search-palette.js
 - Test: account-menu, anki-cards, card-hiding, deck-settings, lesson-builder-flow, role-preview, search-palette, study-fire và 4 file khác
 

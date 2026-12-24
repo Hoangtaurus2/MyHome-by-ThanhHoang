@@ -61,7 +61,7 @@ console.log('PASS typography scale');
 {
   const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
   assert.match(styles, /\.study-choice:hover, \.practice-choice:hover, \.anki-choice-row:hover, [^{]*\{ transform: scale\(var\(--hover-frame\)\); \}/);
-  assert.match(styles, /\.study-choice:not\(:disabled\):hover > span,[^{]*\{ transform: scale\(var\(--hover-text\)\); \}/);
+  assert.match(styles, /\.study-choice:not\(:disabled\):not\(\[aria-disabled="true"\]\):hover > span,[^{]*\{ transform: scale\(var\(--hover-text\)\); \}/);
   const quiz = readFileSync(new URL('../src/modules/practice-quiz.js', import.meta.url), 'utf8');
   assert.match(quiz, /`<span>\$\{escapeHtml\(card\.choices\[index\]\)\}<\/span>`/);
   console.log('PASS choice frames zoom 2%, text 6%');
