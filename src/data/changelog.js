@@ -5,8 +5,8 @@ export const CHANGELOG = [
   {
     version: '0.7.18',
     date: '2026-12-24',
-    title: 'Member xem Bảng xếp hạng ĐRL',
-    status: 'local',
+    title: 'Member xem Bảng xếp hạng ĐRL, nhãn sự kiện ở cột ngày',
+    status: 'production',
     changes: {
       added: [
         'Phòng khách › Sự kiện (Member): giống Admin, khung Điểm rèn luyện chỉ còn học kì hiện tại, bên dưới là Bảng xếp hạng Điểm rèn luyện của các Member. Mỗi Member tự gửi tổng ĐRL của mình lên bảng khi mở tab Sự kiện; Admin mở bảng thì gửi bù cho Member chưa mở.',
