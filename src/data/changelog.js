@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.17',
     date: '2026-12-24',
     title: 'Chạm nhanh trên thẻ trắc nghiệm',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Phòng học, thẻ trắc nghiệm: đã chọn đúng (xanh) thì chạm bất kì chỗ nào trong vùng các ý chọn là chấm Được; đã chọn sai (đỏ) thì chạm vào đó là chấm Khó.',
