@@ -31,3 +31,27 @@ export async function loadDrlRankingMembers() {
     return { uid: user.id, name: user.data().displayName || user.data().email || '', marks: data.marks || {}, extra: data.extra || {} };
   }));
 }
+
+// Member cũng xem bảng (anh chốt 2026-12-24) nhưng không được đọc ô check của người khác, nên mỗi Member tự ghi
+// tổng điểm của mình vào drlScores/{uid} { name, semester, total, rank } (firestore.rules). Admin mở bảng thì ghi bù
+// cho Member chưa mở app. Điểm vốn do Member tự tick/nhập nên ghi tổng không mở thêm đường gian lận nào.
+export const scoreEntry = (row, semester) => ({ name: String(row.name || '').slice(0, 100), semester, total: Number(row.total) || 0, rank: row.rank || '' });
+export const sameScore = (a, b) => Boolean(a && b) && a.name === b.name && a.semester === b.semester && a.total === b.total && a.rank === b.rank;
+
+// Bảng của Member: điểm đã lưu của mọi người, riêng mình thì dùng điểm đang tính (mới nhất).
+export function mergeOwnScore(stored = [], own = null) {
+  const rows = stored.filter(row => row.uid !== own?.uid);
+  if (own) rows.push(own);
+  return rows.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'vi'));
+}
+
+export async function loadDrlScores(semester) {
+  const [{ collection, getDocs, query, where }, { db }] = await Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
+  const snapshot = await getDocs(query(collection(db, 'drlScores'), where('semester', '==', semester)));
+  return snapshot.docs.map(item => ({ uid: item.id, ...item.data() }));
+}
+
+export async function saveDrlScore(uid, entry) {
+  const [{ doc, serverTimestamp, setDoc }, { db }] = await Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
+  await setDoc(doc(db, 'drlScores', uid), { ...entry, updatedAt: serverTimestamp() });
+}

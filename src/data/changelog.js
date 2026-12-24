@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.18',
+    date: '2026-12-24',
+    title: 'Member xem Bảng xếp hạng ĐRL',
+    status: 'local',
+    changes: {
+      added: [
+        'Phòng khách › Sự kiện (Member): giống Admin, khung Điểm rèn luyện chỉ còn học kì hiện tại, bên dưới là Bảng xếp hạng Điểm rèn luyện của các Member. Mỗi Member tự gửi tổng ĐRL của mình lên bảng khi mở tab Sự kiện; Admin mở bảng thì gửi bù cho Member chưa mở.',
+      ],
+      improved: [
+        'Phòng khách › Lịch học (Member): Bảng xếp hạng chung (Chăm chỉ / Kỉ luật / Bền bỉ) chuyển vào khung bên phải, dưới Deadline. Tab Sự kiện của Member không còn bảng này ở cuối trang.',
+      ],
+    },
+  },
+  {
     version: '0.7.17',
     date: '2026-12-24',
     title: 'Chạm nhanh trên thẻ trắc nghiệm',

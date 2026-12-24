@@ -512,6 +512,15 @@ try {
   await assertSucceeds(setDoc(doc(auth('admin-1'), 'shared/drlImports'), { files: ['a.json'], updatedAt: serverTimestamp() }, { merge: true }));
   await assertSucceeds(setDoc(doc(auth('admin-1'), 'shared/drlScan'), { scannedAt: '2026-12-17T00:00:00Z', updatedAt: serverTimestamp() }));
   // Bảng xếp hạng: công khai, không ai ghi từ web.
+  // Bảng xếp hạng ĐRL (0.7.18): Member đọc + tự ghi điểm mình; User không đọc; không ghi hộ người khác.
+  await seed('users/member-1', profile('member-1', 'member'));
+  const drlScore = { name: 'An', semester: 'HKII 2026-2027', total: 91, rank: 'Xuất sắc' };
+  await assertSucceeds(setDoc(doc(auth('member-1'), 'drlScores/member-1'), drlScore));
+  await assertSucceeds(getDoc(doc(auth('member-1'), 'drlScores/member-1')));
+  await assertFails(setDoc(doc(auth('member-1'), 'drlScores/user-active'), drlScore));
+  await assertFails(setDoc(doc(auth('member-1'), 'drlScores/member-1'), { ...drlScore, extra: 1 }));
+  await assertFails(getDoc(doc(auth('user-active'), 'drlScores/member-1')));
+  await assertSucceeds(setDoc(doc(auth('admin-1'), 'drlScores/user-active'), drlScore));
   await seed('shared/leaderboard', { day: '2026-12-09', focus: [], discipline: [], endurance: [] });
   await assertSucceeds(getDoc(doc(auth('user-active'), 'shared/leaderboard')));
   await assertSucceeds(getDoc(doc(guest(), 'shared/leaderboard')));

@@ -75,7 +75,9 @@ assert.match(html, /Ngày 10\/12/);
 assert.match(html, /Chăm chỉ[\s\S]*Kỉ luật[\s\S]*Bền bỉ/);
 assert.doesNotMatch(leaderboardHtml(board), /Đăng nhập/);
 const living = readFileSync(new URL('../src/modules/living-room.js', import.meta.url), 'utf8');
-assert.match(living, /showLeaderboard\(!showPersonal\)/);
+// Member (0.7.18): Bảng xếp hạng chung ở tab Lịch học (khung bên phải); vai khác vẫn ở tab Sự kiện.
+assert.match(living, /showLeaderboard\(memberRole \? showPersonal : !showPersonal\)/);
+assert.match(living, /data-side-leaderboard/);
 const functions = readFileSync(new URL('../functions/index.js', import.meta.url), 'utf8');
 assert.match(functions, /schedule: '5 0 \* \* \*', timeZone: 'Asia\/Ho_Chi_Minh'/);
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');

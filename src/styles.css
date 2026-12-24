@@ -2369,6 +2369,9 @@ body.practice-zoomed .app-header { display: none; }
 .leaderboard-column li b small { color: var(--muted); font-size: 11px; font-weight: 500; }
 .leaderboard-empty { margin: 0; color: var(--muted); font-size: 13px; }
 @media (max-width: 760px) { .leaderboard-grid { grid-template-columns: 1fr; } }
+/* Member, tab Lịch học: Bảng xếp hạng chung trong khung bên phải (hẹp) → xếp các cột chồng lên nhau. */
+.side-leaderboard { margin-top: 18px; }
+.side-leaderboard .leaderboard-grid { grid-template-columns: 1fr; }
 
 /* Khoá tài khoản 24 giờ do vi phạm học thẻ (study-guard.js) */
 .guard-locked { display: grid; place-items: center; min-height: 60vh; }

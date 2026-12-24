@@ -45,7 +45,7 @@ import hiuCollectorSource from '../hiu/collector.js?raw';
 import { debugMark } from './debug-timing.js';
 import { DRL_MARKS, hiddenByMark, currentSemesterLabel, drlNeedsReload, drlScore, drlEventDays, drlEventSections, drlEventsForDay, drlEventsOn, drlNeedsFilling, drlTracking, loadDrlEvents, markSnapshot, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
 import { markDrlScan, readDrlScan, saveDrlExtra, saveDrlMark, subscribeDrlMarks } from './drl-marks-store.js';
-import { drlRankingHtml, drlRankingRows, loadDrlRankingMembers } from './drl-ranking.js';
+import { drlRankingHtml, drlRankingRows, loadDrlRankingMembers, loadDrlScores, mergeOwnScore, sameScore, saveDrlScore, scoreEntry } from './drl-ranking.js';
 import { drlLatestExport, drlOpenScanner, isTauriApp, lessonClaude } from './tauri-app.js';
 import { leaderboardHtml, loadLeaderboard } from './leaderboard.js';
 
@@ -89,6 +89,8 @@ export function renderLivingRoom(account = null, now = new Date()) {
         <article class="panel deadline-panel">
           <header class="panel-header"><div><span class="panel-kicker" data-side-kicker>${icon('calendar', 17)} Sắp tới</span><h3 data-side-title>Deadline</h3></div></header>
           <div class="deadline-list" data-deadlines></div>
+          <!-- Member, tab Lịch học: Bảng xếp hạng chung nằm ở đây (chỗ Bảng xếp hạng ĐRL của tab Sự kiện), 0.7.18 -->
+          <div class="side-leaderboard" data-side-leaderboard hidden></div>
         </article>
 
         <article class="panel note-panel">
@@ -585,7 +587,11 @@ export function mountLivingRoom(root, account = null) {
     draw();
   }));
   // Bảng xếp hạng: lần đầu mở tab Sự kiện mới đọc (1 lượt). Công khai, Khách cũng xem (anh dặn 2026-12-10).
-  const boardBox = root.querySelector('[data-leaderboard]');
+  // Member (0.7.18): tab Sự kiện có Bảng xếp hạng ĐRL, nên Bảng xếp hạng chung chuyển sang tab Lịch học, trong khung bên phải.
+  const memberRole = account?.role === 'member';
+  const bottomBoard = root.querySelector('[data-leaderboard]');
+  const boardBox = memberRole ? root.querySelector('[data-side-leaderboard]') : bottomBoard;
+  if (memberRole && bottomBoard) bottomBoard.hidden = true;
   let boardAsked = false;
   const showLeaderboard = on => {
     if (!boardBox) return;
@@ -595,15 +601,42 @@ export function mountLivingRoom(root, account = null) {
     boardBox.innerHTML = leaderboardHtml(null).replace(/<p class="leaderboard-empty">.*<\/p>/, '<p class="leaderboard-empty">Đang tải…</p>');
     loadLeaderboard().then(board => { if (boardBox.isConnected) boardBox.innerHTML = leaderboardHtml(board); }, () => { if (boardBox.isConnected) boardBox.innerHTML = leaderboardHtml(null, { error: true }); });
   };
-  // Admin: Bảng xếp hạng ĐRL — đọc các Member 1 lượt khi mở tab Sự kiện, điểm tính lại theo sự kiện mới nhất mỗi lần vẽ.
+  // Bảng xếp hạng ĐRL (tab Sự kiện, Admin + Member). Đọc 1 lượt khi mở tab, điểm tính lại theo sự kiện mới nhất mỗi lần vẽ.
+  // Admin: đọc thẳng ô check của từng Member (chính xác nhất) rồi ghi bù drlScores. Member: đọc drlScores (drl-ranking.js),
+  // riêng dòng của mình dùng điểm đang tính và tự ghi lại khi đổi.
   let rankingMembers = null;
+  let rankingStored = [];
   let rankingState = 'idle';
+  let rankingBackfilled = false;
+  let ownSaved = null;
   const drlRanking = (todayIso, events) => {
+    const semester = currentSemesterLabel(todayIso);
     if (rankingState === 'idle') {
       rankingState = 'loading';
-      loadDrlRankingMembers().then(members => { rankingMembers = members; rankingState = 'done'; }, () => { rankingState = 'error'; }).then(() => { if (!unmounted) draw(); });
+      const loading = admin
+        ? Promise.all([loadDrlRankingMembers(), loadDrlScores(semester).catch(() => [])])
+        : loadDrlScores(semester).then(stored => [null, stored]);
+      loading.then(([members, stored]) => {
+        rankingMembers = members; rankingStored = stored; rankingState = 'done';
+        ownSaved = stored.find(row => row.uid === account?.uid) || null;
+      }, () => { rankingState = 'error'; }).then(() => { if (!unmounted) draw(); });
     }
-    return { loading: rankingState === 'loading', error: rankingState === 'error', rows: rankingMembers ? drlRankingRows(rankingMembers, { semester: currentSemesterLabel(todayIso), events }) : [] };
+    const eventsReady = Boolean(view.drl.fetchedAt);
+    if (admin) {
+      const rows = rankingMembers ? drlRankingRows(rankingMembers, { semester, events }) : [];
+      if (rankingMembers && eventsReady && !rankingBackfilled) {
+        rankingBackfilled = true;
+        const stored = new Map(rankingStored.map(row => [row.uid, row]));
+        rows.forEach(row => { const entry = scoreEntry(row, semester); if (!sameScore(stored.get(row.uid), entry)) saveDrlScore(row.uid, entry).catch(() => {}); });
+      }
+      return { loading: rankingState === 'loading', error: rankingState === 'error', rows };
+    }
+    const own = view.drlMarksReady ? drlRankingRows([{ uid: account.uid, name: account.name, marks: view.drlMarks, extra: view.drlExtra }], { semester, events })[0] : null;
+    if (own && eventsReady && rankingState === 'done') {
+      const entry = scoreEntry(own, semester);
+      if (!sameScore(ownSaved, entry)) { ownSaved = entry; saveDrlScore(account.uid, entry).catch(() => {}); }
+    }
+    return { loading: rankingState === 'loading', error: rankingState === 'error', rows: rankingState === 'done' ? mergeOwnScore(rankingStored.map(({ uid, name, total, rank }) => ({ uid, name, total, rank })), own) : [] };
   };
   const draw = () => {
     const showPersonal = personal();
@@ -635,7 +668,7 @@ export function mountLivingRoom(root, account = null) {
     }
     const drlSection = root.querySelector('[data-drl-section]');
     drlSection.hidden = showPersonal;
-    showLeaderboard(!showPersonal);
+    showLeaderboard(memberRole ? showPersonal : !showPersonal);
     if (!showPersonal) root.querySelector('[data-drl-list]').innerHTML = drlListHtml({ ...view.drl, items: drlItems }, todayIso, { iso: view.selectedIso, hasDayEvents: events.some(item => item.date === view.selectedIso), marks: drlMarks, canMark: true, showHidden: view.drlShowHidden, admin, leaving: drlLeaving });
     root.querySelector('[data-agenda-date]').innerHTML = dateRow(fromIsoDate(view.selectedIso), view.selectedIso);
     root.querySelector('[data-agenda]').innerHTML = agendaHtml({ iso: view.selectedIso, todayIso, now, lessons: shownLessons, extras: showPersonal ? view.custom : [], hiddenLessons: showPersonal ? allMine.filter(item => item.hidden) : [], events, member: hasLessons, admin, titles: lessonTitles(), starred: view.starred, stars: showPersonal, eventsMode: !showPersonal, resources: { links: view.libLinks, ankiIndex: view.ankiIndex } });
@@ -650,7 +683,7 @@ export function mountLivingRoom(root, account = null) {
     const sideTitle = root.querySelector('[data-side-title]');
     sideTitle.textContent = 'Deadline';
     sideTitle.hidden = !showPersonal;
-    root.querySelector('[data-deadlines]').innerHTML = showPersonal ? deadlinesHtml({ member, lessons: [...myLessons, ...view.custom], todayIso, starred: view.starred, edits: view.deadlineEdits }) : `<div class="drl-tracking">${drlTrackingHtml(view.drlMarks, view.drlExtra, todayIso, { events: drlItems, ranking: admin ? drlRanking(todayIso, drlItems) : null })}</div>`;
+    root.querySelector('[data-deadlines]').innerHTML = showPersonal ? deadlinesHtml({ member, lessons: [...myLessons, ...view.custom], todayIso, starred: view.starred, edits: view.deadlineEdits }) : `<div class="drl-tracking">${drlTrackingHtml(view.drlMarks, view.drlExtra, todayIso, { events: drlItems, ranking: admin || memberRole ? drlRanking(todayIso, drlItems) : null })}</div>`;
     if (addForm && !addForm.elements.date.value) addForm.elements.date.value = view.selectedIso;
     root.querySelector('[data-drl-show-hidden]')?.addEventListener('click', () => { view.drlShowHidden = !view.drlShowHidden; draw(); });
     // Tick ô check: Member lưu ngay (kèm ảnh chụp thông tin sự kiện để Theo dõi ĐRL vẫn đủ khi sheet đổi).
@@ -1053,7 +1086,7 @@ export function mountLivingRoom(root, account = null) {
     if (drlCache && drlNeedsReload(drlCache, scannedAt)) return applyDrl(loadDrlEvents({ force: true }));
   });
 
-  const stopDrlMarks = drlMember ? subscribeDrlMarks(account.uid, (marks, extra) => { view.drlMarks = marks; view.drlExtra = extra; draw(); }, () => {}) : () => {};
+  const stopDrlMarks = drlMember ? subscribeDrlMarks(account.uid, (marks, extra) => { view.drlMarks = marks; view.drlExtra = extra; view.drlMarksReady = true; draw(); }, () => {}) : () => {};
   // Admin: nút Cập nhật sự kiện ĐRL (app Mac): lấy file JSON mới nhất tiện ích MyHome xuất trong Tải về
   // (chưa có file mới thì mở Cốc Cốc cho tiện ích tự quét), lấy bài có key ĐRL, Haiku điền thông tin, lưu vào drlEvents.
   root.querySelector('[data-drl-update]')?.addEventListener('click', async event => {
