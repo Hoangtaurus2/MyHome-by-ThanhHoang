@@ -4,9 +4,9 @@
 export const CHANGELOG = [
   {
     version: '0.7.16',
-    date: '2026-12-23',
-    title: 'Quét ĐRL chạy phía sau',
-    status: 'local',
+    date: '2026-12-24',
+    title: 'Quét ĐRL chạy phía sau, Bảng xếp hạng ĐRL',
+    status: 'production',
     changes: {
       added: [
         'Phòng khách › Sự kiện (Admin): khung Điểm rèn luyện chỉ còn học kì hiện tại; bên dưới là Bảng xếp hạng Điểm rèn luyện, gồm tên và tổng ĐRL học kì hiện tại của từng Member theo phần theo dõi ĐRL họ tự tick, tự nhập.',
