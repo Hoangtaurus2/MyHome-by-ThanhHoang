@@ -131,10 +131,12 @@ function drlClubPostHtml(post, { vnTimeText, headline, event, clubUrl }) {
   const chips = [
     points.text ? `<span class="drl-chip is-points${points.negative ? ' is-negative' : ''}">${escapeHtml(points.text)}</span>` : '',
     event?.criterion ? `<span class="drl-chip">${escapeHtml(event.criterion)}</span>` : '',
-    event?.semester ? `<span class="drl-chip">${escapeHtml(event.semester)}</span>` : '',
-    link ? `<a class="drl-chip is-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${own ? 'Mở bài ↗' : 'Trang CLB ↗'}</a>` : ''
+    event?.semester ? `<span class="drl-chip">${escapeHtml(event.semester)}</span>` : ''
   ].join('');
-  return `<li><span class="drl-club-post-time">${escapeHtml(vnTimeText(post.t) || 'Chưa rõ giờ')}</span><p>${escapeHtml(plainLetters(headline(post)))}</p><div class="drl-chips">${chips}</div></li>`;
+  // Bấm tên bài là mở bài (bài cũ không có link thì mở trang CLB).
+  const title = escapeHtml(plainLetters(headline(post)));
+  const name = link ? `<a class="drl-club-post-title" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" title="${own ? 'Mở bài trên Facebook' : 'Bài cũ không có link: mở trang CLB'}">${title}</a>` : title;
+  return `<li><span class="drl-club-post-time">${escapeHtml(vnTimeText(post.t) || 'Chưa rõ giờ')}</span><p>${name}</p>${chips ? `<div class="drl-chips">${chips}</div>` : ''}</li>`;
 }
 function drlClubsDialogHtml() {
   return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="drl-clubs-title" data-drl-clubs-dialog>
