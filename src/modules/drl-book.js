@@ -126,17 +126,22 @@ export function clubPostsView(book, stt) {
   }
   return shown.map(post => ({ ...post, drl: countsAsDrl(post) }));
 }
-// Tên bài cho danh sách Xem: dòng đầu có chữ, bỏ nhãn đứng trước như "[English below]", "[HTTT]", "| HỖ TRỢ TRUYỀN THÔNG |",
-// "#Hỗ_trợ_truyền_thông" (anh dặn 2026-12-25). Bài cũ chỉ còn bản so trùng (không dấu) thì lấy từ đó, cũng bỏ nhãn.
-const LEAD_TAG = /^\s*(?:\[[^\]\n]{1,40}\]|\|[^|\n]{1,40}\||#\S+|[-–:•]+)\s*/u;
-const stripTags = line => { let text = line; for (let i = 0; i < 6 && LEAD_TAG.test(text); i += 1) text = text.replace(LEAD_TAG, ''); return text.trim(); };
-const LEAD_WORDS = /^(?:english below|vietnamese below|ho tro truyen thong|httt)\s*/;
+// Tên bài cho danh sách Xem (anh chốt 2026-12-25): bỏ nhãn ngôn ngữ ("[English below]"); GIỮ nhãn HTTT / hỗ trợ truyền thông / recap
+// để anh biết bài đó là bài gì, và nối với tiêu đề thật phía sau. Dòng chỉ có nhãn thì nối sang dòng có chữ kế tiếp.
+// Bài cũ chỉ còn bản so trùng (không dấu) thì lấy từ đó, bỏ "english below".
+const LANG_TAG = /\[?\s*(?:english|vietnamese|tiếng việt|tiếng anh)\s+(?:below|bên dưới|ở dưới)\s*\]?/giu;
+const TAG_ONLY = /^(?:\s*(?:\[[^\]\n]{1,40}\]|\|[^|\n]{1,40}\||#\S+|[-–:•]+))+\s*$/u;
+const LEAD_WORDS = /^(?:english below|vietnamese below)\s*/;
 export function postHeadline(post) {
-  const line = String(post.x || '').split('\n').map(stripTags).find(text => /[\p{L}\p{N}]/u.test(text));
-  if (line) return line.slice(0, 160);
-  let plain = String(post.h || post.n || '');
-  for (let i = 0; i < 4 && LEAD_WORDS.test(plain); i += 1) plain = plain.replace(LEAD_WORDS, '');
-  if (plain.length < 15 && post.n) { plain = post.n; for (let i = 0; i < 4 && LEAD_WORDS.test(plain); i += 1) plain = plain.replace(LEAD_WORDS, ''); plain = plain.slice(0, 100); }
+  const lines = String(post.x || '').split('\n').map(line => line.replace(LANG_TAG, ' ').replace(/\s+/g, ' ').trim()).filter(line => /[\p{L}\p{N}]/u.test(line));
+  if (lines.length) {
+    let at = 0; const tags = [];
+    while (at < lines.length - 1 && TAG_ONLY.test(lines[at])) tags.push(lines[at++]);
+    return [...tags, lines[at]].join(' ').slice(0, 160);
+  }
+  let plain = String(post.h || '');
+  for (let i = 0; i < 3 && LEAD_WORDS.test(plain); i += 1) plain = plain.replace(LEAD_WORDS, '');
+  if (plain.length < 15 && post.n) { plain = String(post.n); for (let i = 0; i < 3 && LEAD_WORDS.test(plain); i += 1) plain = plain.replace(LEAD_WORDS, ''); plain = plain.slice(0, 100); }
   return plain.slice(0, 160) || '(không có chữ)';
 }
 
