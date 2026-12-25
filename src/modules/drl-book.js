@@ -73,7 +73,8 @@ const sumMessages = (messages, title) => messages.length ? `${title}\n${messages
 // app: { readBook() → { dir, book: chữ | null }, writeBook(chữ), collect() → [{ from, name, modified }] (chuyển file Tải về → Lần quét),
 //        scanFiles() → [{ name, modified }], readScan(name) → chữ, openScanner(job) → tên trình duyệt }
 // remote: { events(), save(events), legacyPosts(), legacyImported() }
-export async function updateDrl({ app, remote, ask, onProgress = () => {}, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), now = () => Date.now() }) {
+// stopped(): true khi anh bấm Dừng lúc app đang chờ file kết quả.
+export async function updateDrl({ app, remote, ask, onProgress = () => {}, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), now = () => Date.now(), stopped = () => false }) {
   const clickedAt = now();
   onProgress('Đang mở sổ ĐRL (MyHome/Điểm rèn luyện)…');
   const { book: text } = await app.readBook();
@@ -122,6 +123,7 @@ export async function updateDrl({ app, remote, ask, onProgress = () => {}, wait 
     const seconds = Math.round((now() - clickedAt) / 1000);
     onProgress(`Đã mở ${shown}, tiện ích MyHome đang quét ${job.clubs.length} CLB (tới khi gặp 2 bài cũ, tối đa 20 bài mỗi CLB).\nĐang chờ file kết quả: ${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`);
     await wait(WAIT_STEP_MS);
+    if (stopped()) return { message: [`Đã dừng chờ. Tiện ích trong ${shown} vẫn quét tiếp nếu trang quét còn mở; file kết quả sẽ được nhập ở lần Cập nhật sau.`, sumMessages(earlier, 'Đã nhập file còn sót:')].filter(Boolean).join('\n\n') };
     const fresh = await app.collect();
     if (fresh.length) {
       const results = [];

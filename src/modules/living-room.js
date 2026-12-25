@@ -1084,16 +1084,18 @@ export function mountLivingRoom(root, account = null) {
   const drlApp = { readBook: () => drlBookRead(isLocalEmulator), writeBook: text => drlBookWrite(text, isLocalEmulator), collect: () => drlCollectDownloads(isLocalEmulator), scanFiles: () => drlScanFiles(isLocalEmulator), readScan: name => drlScanRead(name, isLocalEmulator), openScanner: drlOpenScanner };
   root.querySelector('[data-drl-update]')?.addEventListener('click', async event => {
     const button = event.currentTarget;
-    if (view.drlUpdating) return;
+    // Đang chạy: nút thành "Dừng" (dừng chờ file kết quả).
+    if (view.drlUpdating) { view.drlStop = true; button.disabled = true; return; }
     if (!isTauriApp()) { showStatus('Cập nhật sự kiện chạy trong app Mac MyHome (sổ ĐRL nằm trong thư mục MyHome/Điểm rèn luyện của máy).', false); return; }
-    view.drlUpdating = true; button.disabled = true;
+    view.drlUpdating = true; view.drlStop = false; button.textContent = 'Dừng';
     try {
       const [{ updateDrl }, { HAIKU }, { drlRemoteStore }] = await Promise.all([import('./drl-book.js'), import('./drl-import.js'), import('./drl-events-store.js')]);
       const result = await updateDrl({
         app: drlApp,
         remote: drlRemoteStore(),
         ask: prompt => lessonClaude(prompt, HAIKU),
-        onProgress: text => showStatus(text, false)
+        onProgress: text => showStatus(text, false),
+        stopped: () => view.drlStop
       });
       const data = await loadDrlEvents({ force: true });
       const scannedAt = await markDrlScan();
@@ -1101,7 +1103,7 @@ export function mountLivingRoom(root, account = null) {
       showStatus(result.message, false);
     } catch (error) {
       showStatus(error?.message || 'Không cập nhật được sự kiện.', false);
-    } finally { view.drlUpdating = false; button.disabled = false; }
+    } finally { view.drlUpdating = false; button.disabled = false; button.textContent = 'Cập nhật'; }
   });
   // Admin: Danh sách CLB quét ĐRL (trong sổ, anh chốt 2026-12-25 bỏ trang Danh sách CLB của Google Sheet).
   root.querySelector('[data-drl-clubs]')?.addEventListener('click', async () => {
