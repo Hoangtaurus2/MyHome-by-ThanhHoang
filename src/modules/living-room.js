@@ -122,7 +122,22 @@ const DRL_CLUB_HEAD = {
   view: '<tr><th>STT</th><th>Tên trang</th><th class="pick">Quét</th><th class="num" title="Bài có điểm rèn luyện, không tính recap và hỗ trợ truyền thông (HTTT)">Tổng</th><th class="pick"></th></tr>',
   edit: '<tr><th>STT</th><th>Tên trang</th><th>Link Facebook</th><th class="pick">Quét</th><th></th></tr>'
 };
-const drlClubPostHtml = (post, { vnTimeText, statusWords, headline }) => `<li><div><span>${escapeHtml(vnTimeText(post.t) || 'Chưa rõ giờ')}</span><b>${escapeHtml(statusWords[post.st] || post.st || '')}</b></div><p>${escapeHtml(plainLetters(headline(post)))}</p>${post.link ? `<a href="${escapeHtml(post.link)}" target="_blank" rel="noopener noreferrer">Mở bài</a>` : ''}</li>`;
+// Một bài trong danh sách Xem: giờ đăng, dòng đầu, thẻ Loại + thẻ ĐRL của sự kiện (điểm, tiêu chí, học kì) + link bài.
+// Bài cũ chép từ database bản trước không có link: mã số (n…) thì mở facebook.com/<mã>, không thì mở trang CLB.
+const DRL_STATUS_TONE = { e: 'is-points', u: 'is-points', g: 'is-points', x: 'is-muted', d: 'is-muted' };
+function drlClubPostHtml(post, { vnTimeText, statusWords, headline, event, clubUrl }) {
+  const points = pointsLabel(event?.points);
+  const own = safeLink(post.link) || (/^n\d{6,}$/.test(post.id || '') ? `https://www.facebook.com/${post.id.slice(1)}` : '') || safeLink(event?.link);
+  const link = own || safeLink(clubUrl);
+  const chips = [
+    `<span class="drl-chip ${DRL_STATUS_TONE[post.st] || ''}">${escapeHtml(statusWords[post.st] || post.st || 'Chưa phân loại')}</span>`,
+    points.text ? `<span class="drl-chip is-points${points.negative ? ' is-negative' : ''}">${escapeHtml(points.text)}</span>` : '',
+    event?.criterion ? `<span class="drl-chip">${escapeHtml(event.criterion)}</span>` : '',
+    event?.semester ? `<span class="drl-chip">${escapeHtml(event.semester)}</span>` : '',
+    link ? `<a class="drl-chip is-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${own ? 'Mở bài ↗' : 'Trang CLB ↗'}</a>` : ''
+  ].join('');
+  return `<li><span class="drl-club-post-time">${escapeHtml(vnTimeText(post.t) || 'Chưa rõ giờ')}</span><p>${escapeHtml(plainLetters(headline(post)))}</p><div class="drl-chips">${chips}</div></li>`;
+}
 function drlClubsDialogHtml() {
   return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="drl-clubs-title" data-drl-clubs-dialog>
     <form class="drive-editor-panel drl-clubs-dialog">
@@ -1121,6 +1136,8 @@ export function mountLivingRoom(root, account = null) {
       closeDialog();
       let clubs = list.book.clubs.map(club => ({ ...club }));
       const totals = book.clubDrlTotals(list.book);
+      // Sự kiện ĐRL (database) theo khoá, để bài đã thành sự kiện hiện thẻ điểm / tiêu chí và link bài gốc.
+      const eventsByKey = new Map((await drlRemoteStore().events().catch(() => [])).map(item => [item.key, item]));
       let mode = 'view'; // view | edit | posts
       document.body.insertAdjacentHTML('beforeend', drlClubsDialogHtml());
       dialog = document.body.lastElementChild;
@@ -1142,7 +1159,7 @@ export function mountLivingRoom(root, account = null) {
           const club = clubs.find(item => item.stt === stt) || { stt, name: '' };
           const posts = book.clubPosts(list.book, stt);
           hint.textContent = `${club.stt}. ${club.name} · ${posts.length} bài đã quét, mới nhất ở trên · ${totals[stt] || 0} bài có điểm rèn luyện`;
-          main.innerHTML = posts.length ? `<ol class="drl-club-posts">${posts.map(post => drlClubPostHtml(post, { vnTimeText: book.vnTimeText, statusWords: book.STATUS_WORDS, headline: book.postHeadline })).join('')}</ol>` : '<p class="drl-part-empty">CLB này chưa có bài nào trong sổ.</p>';
+          main.innerHTML = posts.length ? `<ol class="drl-club-posts">${posts.map(post => drlClubPostHtml(post, { vnTimeText: book.vnTimeText, statusWords: book.STATUS_WORDS, headline: book.postHeadline, event: eventsByKey.get(post.ev), clubUrl: club.url })).join('')}</ol>` : '<p class="drl-part-empty">CLB này chưa có bài nào trong sổ.</p>';
           left.innerHTML = '<button type="button" class="text-btn" data-club-back>‹ Quay lại</button>';
           return;
         }

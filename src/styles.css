@@ -159,10 +159,10 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .drl-club-posts { margin: 0; padding: 0; list-style: none; }
 .drl-club-posts li { display: grid; gap: 3px; padding: 9px 12px; border-top: 1px solid var(--line); font-size: 13px; }
 .drl-club-posts li:first-child { border-top: 0; }
-.drl-club-posts li > div { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 12px; }
-.drl-club-posts li > div b { color: var(--terracotta); font-weight: 600; }
+.drl-club-posts li .drl-club-post-time { color: var(--muted); font-size: 12px; }
 .drl-club-posts li p { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
-.drl-club-posts li a { justify-self: start; color: var(--terracotta); font-size: 12px; font-weight: 600; }
+.drl-club-posts li .drl-chips { margin-top: 3px; }
+.drl-chip.is-muted { color: var(--muted); }
 .hiu-steps { display: grid; gap: 14px; margin: 0; padding-left: 20px; font-size: 14px; }
 .hiu-steps li { display: grid; gap: 8px; justify-items: start; }
 .hiu-steps small { color: var(--muted); font-size: 12px; }
