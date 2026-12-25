@@ -191,6 +191,8 @@ export async function importScanFile({ file, store, ask, today = new Date(), onP
     const result = fillDates(raw, item.post.text, isoFromVnDate(postTime(item.post.time)));
     const updateOf = item.kind === 'update' ? (item.of?.ev || '') : '';
     const event = eventOf(item.post, result, todayIso, updateOf);
+    // Sự kiện gốc Admin đã tick "Không hiện, sự kiện trùng": bài cập nhật của nó cũng ẩn luôn, không bắt tick lại.
+    if (updateOf && existing.some(other => other.key === updateOf && other.duplicate)) Object.assign(event, { duplicate: true, needsReview: false, note: '' });
     // Bài cập nhật đã có sự kiện gốc riêng → không so trùng nữa.
     const match = updateOf ? { kind: 'none' } : crossClubMatch(event, seen);
     if (match.kind === 'same') { mergeInto(item, match.of); merged += 1; return; }
