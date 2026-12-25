@@ -573,7 +573,7 @@ function drlEventDialogHtml(item) {
       </div>
       <div class="drl-ev-link-row"><label for="drl-ev-link">Link</label>${safeLink(item.link) ? `<a class="drl-ev-open" href="${escapeHtml(safeLink(item.link))}" target="_blank" rel="noopener noreferrer">Mở bài gốc ↗</a>` : ''}</div><input id="drl-ev-link" name="link" type="url" value="${value('link')}">
       <fieldset class="drl-event-rule drl-event-show"><legend>Bài không ghi rõ (đã xem, không bổ sung được)</legend>
-        <label><input type="checkbox" name="skipped" data-drl-one${item.skipped && !item.duplicate ? ' checked' : ''}> Vẫn hiện, ở lịch sự kiện</label>
+        <label><input type="checkbox" name="skipped" data-drl-one${item.skipped && !item.duplicate ? ' checked' : ''}> Vẫn hiện ở lịch sự kiện</label>
         <label><input type="checkbox" name="duplicate" data-drl-one${item.duplicate ? ' checked' : ''}> Không hiện, sự kiện trùng</label>
       </fieldset>
       <fieldset class="drl-event-rule"><legend>Cách tính</legend>
