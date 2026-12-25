@@ -9,7 +9,7 @@
 // Hàm thuần + updateDrl nhận app/remote truyền vào để test (tests/drl-book.test.mjs).
 import { DRL_SEED_CLUBS } from '../data/drl-clubs.js';
 import { encodeKnown, importScanFile, scannerKnown } from './drl-import.js';
-import { compactPost, POST_STATUS } from './drl-dedupe.js';
+import { compactPost, contentRatio, matchPost, POST_STATUS } from './drl-dedupe.js';
 
 export const BOOK_VERSION = 2;
 export const WAIT_STEP_MS = 5000;
@@ -107,10 +107,24 @@ const RECAP = /\brecap\b/;
 export const isRecapOrSupport = post => { const text = foldWords(post.x || post.n || post.h); return MEDIA_SUPPORT.test(text) || RECAP.test(text); };
 export const countsAsDrl = post => [POST_STATUS.event, POST_STATUS.update, POST_STATUS.merged].includes(post.st) && !isRecapOrSupport(post);
 export const clubPosts = (book, stt) => book.posts.filter(post => String(post.c || '') === String(stt)).sort((a, b) => (Number(b.t) || 0) - (Number(a.t) || 0));
+// Tổng của mỗi CLB = số bài ở thẻ Có ĐRL trong Xem (cùng cách bỏ bài lặp).
 export function clubDrlTotals(book) {
   const totals = {};
-  for (const post of book.posts) if (countsAsDrl(post)) totals[String(post.c || '')] = (totals[String(post.c || '')] || 0) + 1;
+  for (const stt of new Set(book.posts.filter(countsAsDrl).map(post => String(post.c || '')))) totals[stt] = clubPostsView(book, stt).filter(post => post.drl).length;
   return totals;
+}
+// Danh sách Xem (anh chốt 2026-12-25): chỉ 2 thẻ, Có ĐRL (= tính vào Tổng) và Không có ĐRL; thẻ chi tiết vẫn giữ trong sổ để sàng lọc.
+// Cùng 1 bài có thể nằm nhiều lần trong sổ (bản cũ đọc giờ đăng lệch, link khác) → chỉ hiện 1 lần, ưu tiên bản có nội dung + link, rồi bản có ĐRL.
+export function clubPostsView(book, stt) {
+  const shown = [];
+  const better = (a, b) => (countsAsDrl(a) - countsAsDrl(b)) || (Boolean(a.x) - Boolean(b.x)) || (Boolean(a.link) - Boolean(b.link));
+  for (const post of clubPosts(book, stt)) {
+    // Bản cũ hay bị cắt ("Xem thêm") nên nội dung chỉ giống ~75%: cùng tiêu đề dài (≥ 20 chữ) + giống ≥ 60% + đăng cách ≤ 3 ngày cũng là 1 bài.
+    const of = (post.h || post.n) && (matchPost(post, shown).of || shown.find(other => post.h && post.h.length >= 20 && other.h === post.h && Math.abs((other.t || 0) - (post.t || 0)) <= 3 * 86400 && contentRatio(post.n, other.n) >= 0.6));
+    if (of) { if (better(post, of) > 0) shown[shown.indexOf(of)] = post; continue; }
+    shown.push(post);
+  }
+  return shown.map(post => ({ ...post, drl: countsAsDrl(post) }));
 }
 // Dòng tóm tắt 1 bài cho danh sách Xem: dòng đầu có chữ của nội dung (bài cũ chỉ có bản so trùng thì dùng tiêu đề so trùng).
 export const postHeadline = post => (String(post.x || '').split('\n').map(line => line.trim()).find(line => /[\p{L}\p{N}]/u.test(line)) || post.h || '(không có chữ)').slice(0, 160);
