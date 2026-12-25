@@ -247,7 +247,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: deck-flags
 
 **src/modules/drl-book.js**: Sổ ĐRL trên máy + toàn bộ nút "Cập nhật" sự kiện ĐRL (app Mac, Admin). Anh chốt 2026-12-25: 1. Bấm Cập nhật (Phòng khách › Sự kiện). 2.
-- Export: BOOK_VERSION, WAIT_STEP_MS, WAIT_LIMIT_MS, newBook, STATUS_WORDS, vnTimeText, vnTimeSeconds, postToFile, postFromFile, parseBook, bookText, activeClubs, scanJob, encodeJob, addPosts, isRecapOrSupport, countsAsDrl, clubPosts, clubDrlTotals, clubPostsView, postHeadline, nextStt, checkClubs, fillFromScan, seedBook, fillBareFromScans, updateDrl, openClubList
+- Export: BOOK_VERSION, WAIT_STEP_MS, WAIT_LIMIT_MS, newBook, STATUS_WORDS, vnTimeText, vnTimeSeconds, postToFile, postFromFile, parseBook, bookText, activeClubs, scanJob, encodeJob, addPosts, isRecapOrSupport, countsAsDrl, clubPosts, clubDrlTotals, clubPostsView, postHeadline, nextStt, checkClubs, fillFromScan, seedBook, fillBareFromScans, checkDrl, updateDrl, openClubList
 - Dùng ở: living-room.js
 
 **src/modules/drl-dedupe.js**: So trùng bài quét ĐRL bằng script (không tốn token), anh chốt 2026-12-16: • KHÔNG so link (cùng một bài mà mỗi lần quét link có thể khác).
@@ -517,7 +517,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: account-menu
 
 **src/modules/tauri-app.js**: Nhận biết web đang chạy trong app Mac (Tauri) và gọi lệnh phía Rust.
-- Export: isTauriApp, googleIdTokenFromApp, vaultDefaultPath, vaultCheck, vaultRead, vaultCreate, vaultWrite, vaultRename, vaultPrune, vaultRemove, vaultOpen, vaultSearch, lessonImportFile, lessonPasteText, lessonClaude, practiceClaude, practiceImage, drlBookRead, drlBookWrite, drlCollectDownloads, drlScanFiles, drlScanRead, drlOpenScanner, openLink, openDriveFile, driveFindDoc, driveTrashDoc, driveSaveDoc, routeExternalLinks, vaultContext, vaultPath, saveVaultPath
+- Export: isTauriApp, googleIdTokenFromApp, vaultDefaultPath, vaultCheck, vaultRead, vaultCreate, vaultWrite, vaultRename, vaultPrune, vaultRemove, vaultOpen, vaultSearch, lessonImportFile, lessonPasteText, lessonClaude, practiceClaude, practiceImage, drlBookRead, drlBookWrite, drlCollectDownloads, drlScanFiles, drlScanRead, drlOpenScanner, drlPreflight, drlCloseScanner, openLink, openDriveFile, driveFindDoc, driveTrashDoc, driveSaveDoc, routeExternalLinks, vaultContext, vaultPath, saveVaultPath
 - Dùng ở: main.js, ai-ask.js, anki-editor.js, auth.js, lesson-builder-dialog.js, library.js, living-room.js, obsidian-dialog.js và 3 file khác
 - Test: tauri-app
 
@@ -590,7 +590,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Lệnh: drive_find_doc, drive_trash_doc, drive_save_doc
 
 **src-tauri/src/drl.rs**: Nút "Cập nhật" sự kiện ĐRL (Admin, app Mac): sổ ĐRL trên máy + mở tiện ích MyHome trong Cốc Cốc để quét.
-- Lệnh: drl_book_read, drl_book_write, drl_collect_downloads, drl_scan_files, drl_scan_read
+- Lệnh: drl_book_read, drl_book_write, drl_collect_downloads, drl_scan_files, drl_scan_read, drl_preflight, drl_close_scanner
 
 **src-tauri/src/google_auth.rs**: Đăng nhập Google qua trình duyệt ngoài (OAuth loopback + PKCE), trả id_token cho web.
 - Lệnh: google_sign_in

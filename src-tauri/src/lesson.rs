@@ -35,7 +35,7 @@ pub async fn lesson_paste_text() -> Result<String, String> {
   Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-fn claude_binary() -> Result<PathBuf, String> {
+pub(crate) fn claude_binary() -> Result<PathBuf, String> {
   let home = std::env::var("HOME").unwrap_or_default();
   [format!("{home}/.local/bin/claude"), "/opt/homebrew/bin/claude".into(), "/usr/local/bin/claude".into()]
     .into_iter()

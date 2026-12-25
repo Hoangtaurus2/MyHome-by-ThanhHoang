@@ -42,7 +42,7 @@ import { debugMark } from './debug-timing.js';
 import { DRL_MARKS, hiddenByMark, currentSemesterLabel, drlNeedsReload, drlScore, drlEventDays, drlEventSections, drlEventsForDay, drlEventsOn, drlNeedsFilling, drlTracking, loadDrlEvents, markSnapshot, plainLetters, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
 import { markDrlScan, readDrlScan, saveDrlExtra, saveDrlMark, subscribeDrlMarks } from './drl-marks-store.js';
 import { deleteDrlScore, drlRankingHtml, drlRankingRows, loadDrlRankingMembers, loadDrlScores, mergeOwnScore, sameScore, saveDrlScore, scoreEntry } from './drl-ranking.js';
-import { drlBookRead, drlBookWrite, drlCollectDownloads, drlOpenScanner, drlScanFiles, drlScanRead, isTauriApp, lessonClaude } from './tauri-app.js';
+import { drlBookRead, drlBookWrite, drlCloseScanner, drlCollectDownloads, drlOpenScanner, drlPreflight, drlScanFiles, drlScanRead, isTauriApp, lessonClaude } from './tauri-app.js';
 import { leaderboardHtml, loadLeaderboard } from './leaderboard.js';
 
 const previewRole = () => currentEffectiveRole();
@@ -137,6 +137,19 @@ function drlClubPostHtml(post, { vnTimeText, headline, event, clubUrl }) {
   const title = escapeHtml(plainLetters(headline(post)));
   const name = link ? `<a class="drl-club-post-title" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" title="${own ? 'Mở bài trên Facebook' : 'Bài cũ không có link: mở trang CLB'}">${title}</a>` : title;
   return `<li><span class="drl-club-post-time">${escapeHtml(vnTimeText(post.t) || 'Chưa rõ giờ')}</span><p>${name}</p>${chips ? `<div class="drl-chips">${chips}</div>` : ''}</li>`;
+}
+// Kết quả kiểm tra trước khi Cập nhật ĐRL: ✓/✗ từng mục; ổn hết thì "Huỷ cập nhật / Cập nhật ngay", chưa ổn chỉ có "Đóng".
+function drlCheckDialogHtml({ ok, checks }) {
+  const rows = checks.map(check => `<li class="${check.ok ? 'is-ok' : 'is-bad'}"><span aria-hidden="true">${check.ok ? '✓' : '✗'}</span><div><b>${escapeHtml(check.name)}</b><p>${escapeHtml(check.text)}</p></div></li>`).join('');
+  const buttons = ok ? '<button type="button" class="outline-btn" data-close-dialog>Huỷ cập nhật</button><button type="submit" class="primary-btn">Cập nhật ngay</button>' : '<button type="submit" class="primary-btn">Đóng</button>';
+  return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="drl-check-title">
+    <form class="drive-editor-panel drl-check-dialog">
+      <header><div><h2 id="drl-check-title">Cập nhật sự kiện ĐRL</h2><p>${ok ? 'Đã kiểm tra, mọi thứ sẵn sàng.' : 'Còn chỗ chưa ổn: anh sửa rồi bấm Cập nhật lại.'}</p></div><button type="button" data-close-dialog aria-label="Đóng">×</button></header>
+      <ul class="drl-check-list">${rows}</ul>
+      <p class="drive-editor-error" data-dialog-error role="alert"></p>
+      <footer><span></span><div>${buttons}</div></footer>
+    </form>
+  </div>`;
 }
 function drlClubsDialogHtml() {
   return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="drl-clubs-title" data-drl-clubs-dialog>
@@ -1112,12 +1125,21 @@ export function mountLivingRoom(root, account = null) {
   // Admin: nút Cập nhật sự kiện ĐRL (app Mac), quy trình anh chốt 2026-12-25 ở drl-book.js:
   // sổ ~/MyHome/Điểm rèn luyện/DiemRenLuyen.json → tiện ích MyHome quét → file vào Lần quét/ → bài có key ĐRL gửi Haiku → drlEvents.
   // Bản Local dùng thư mục "Điểm rèn luyện (Local)": thử không làm sổ thật tưởng bài đã nhập.
-  const drlApp = { readBook: () => drlBookRead(isLocalEmulator), writeBook: text => drlBookWrite(text, isLocalEmulator), collect: () => drlCollectDownloads(isLocalEmulator), scanFiles: () => drlScanFiles(isLocalEmulator), readScan: name => drlScanRead(name, isLocalEmulator), openScanner: drlOpenScanner };
+  const drlApp = { readBook: () => drlBookRead(isLocalEmulator), writeBook: text => drlBookWrite(text, isLocalEmulator), collect: () => drlCollectDownloads(isLocalEmulator), scanFiles: () => drlScanFiles(isLocalEmulator), readScan: name => drlScanRead(name, isLocalEmulator), openScanner: drlOpenScanner, closeScanner: drlCloseScanner, preflight: drlPreflight };
+  // Bấm Cập nhật: kiểm tra trước Cốc Cốc, tiện ích, Haiku, Tải về, sổ (anh chốt 2026-12-25); ổn hết mới hỏi "Cập nhật ngay / Huỷ cập nhật".
   root.querySelector('[data-drl-update]')?.addEventListener('click', async event => {
     const button = event.currentTarget;
     // Đang chạy: nút thành "Dừng" (dừng chờ file kết quả).
     if (view.drlUpdating) { view.drlStop = true; button.disabled = true; return; }
     if (!isTauriApp()) { showStatus('Cập nhật sự kiện chạy trong app Mac MyHome (sổ ĐRL nằm trong thư mục MyHome/Điểm rèn luyện của máy).', false); return; }
+    if (view.drlChecking) return;
+    view.drlChecking = true; button.disabled = true;
+    let check;
+    try { check = await (await import('./drl-book.js')).checkDrl({ app: drlApp }); } finally { view.drlChecking = false; button.disabled = false; }
+    openEditor(drlCheckDialogHtml(check), async () => { if (check.ok) setTimeout(() => runDrlUpdate(button)); });
+  });
+  const runDrlUpdate = async button => {
+    if (view.drlUpdating || unmounted) return;
     view.drlUpdating = true; view.drlStop = false; button.textContent = 'Dừng';
     try {
       const [{ updateDrl }, { HAIKU }, { drlRemoteStore }] = await Promise.all([import('./drl-book.js'), import('./drl-import.js'), import('./drl-events-store.js')]);
@@ -1135,7 +1157,7 @@ export function mountLivingRoom(root, account = null) {
     } catch (error) {
       showStatus(error?.message || 'Không cập nhật được sự kiện.', false);
     } finally { view.drlUpdating = false; button.disabled = false; button.textContent = 'Cập nhật'; }
-  });
+  };
   // Admin: Danh sách CLB quét ĐRL (trong sổ, anh chốt 2026-12-25 bỏ trang Danh sách CLB của Google Sheet).
   // Tải sẵn phần sổ ĐRL khi Admin mở Phòng khách trong app, để bấm Danh sách CLB mở ngay.
   if (root.querySelector('[data-drl-clubs]') && isTauriApp()) { import('./drl-book.js').catch(() => {}); import('./drl-events-store.js').catch(() => {}); }

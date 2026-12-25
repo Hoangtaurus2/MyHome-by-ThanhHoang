@@ -207,9 +207,26 @@ export async function fillBareFromScans(book, app) {
   return filled;
 }
 
+// Bấm Cập nhật, trước khi quét (anh chốt 2026-12-25): app.preflight() kiểm Cốc Cốc, tiện ích, Haiku, Tải về; ở đây thêm sổ ĐRL.
+// Trả { ok, checks: [{ name, ok, text }] }; ok hết thì hỏi "Cập nhật ngay / Huỷ cập nhật".
+export async function checkDrl({ app }) {
+  const checks = await app.preflight().catch(error => [{ name: 'App', ok: false, text: `Không kiểm tra được: ${error?.message || error}` }]);
+  let book;
+  try {
+    const { book: text } = await app.readBook();
+    if (!text) book = { ok: true, text: 'Chưa có sổ: lần này app dựng sổ từ dữ liệu đã quét trước đây.' };
+    else {
+      const count = activeClubs(parseBook(text)).length;
+      book = count ? { ok: true, text: `Sổ đọc được, ${count} CLB đang quét.` } : { ok: false, text: 'Sổ chưa có CLB nào đang quét: anh mở Danh sách CLB để tick.' };
+    }
+  } catch (error) { book = { ok: false, text: `Không đọc được sổ: ${error?.message || error}` }; }
+  const all = [...checks, { name: 'Sổ ĐRL', ...book }];
+  return { ok: all.every(check => check.ok), checks: all };
+}
+
 // Toàn bộ nút Cập nhật.
 // app: { readBook() → { dir, book: chữ | null }, writeBook(chữ), collect() → [{ from, name, modified }] (chuyển file Tải về → Lần quét),
-//        scanFiles() → [{ name, modified }], readScan(name) → chữ, openScanner(job) → tên trình duyệt }
+//        scanFiles() → [{ name, modified }], readScan(name) → chữ, openScanner(job) → tên trình duyệt, closeScanner() tắt Cốc Cốc }
 // remote: { events(), save(events), legacyPosts(), legacyImported() }
 // stopped(): true khi anh bấm Dừng lúc app đang chờ file kết quả.
 export async function updateDrl({ app, remote, ask, onProgress = () => {}, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), now = () => Date.now(), stopped = () => false }) {
@@ -253,6 +270,8 @@ export async function updateDrl({ app, remote, ask, onProgress = () => {}, wait 
     if (stopped()) return { message: [`Đã dừng chờ. Tiện ích trong ${shown} vẫn quét tiếp nếu trang quét còn mở; file kết quả sẽ được nhập ở lần Cập nhật sau.`, sumMessages(earlier, 'Đã nhập file còn sót:')].filter(Boolean).join('\n\n') };
     const fresh = await app.collect();
     if (fresh.length) {
+      // Có file kết quả = quét xong: tắt hẳn Cốc Cốc (anh muốn đóng hết sau khi cập nhật).
+      if (browser === 'CocCoc' && app.closeScanner) await app.closeScanner().catch(() => {});
       const results = [];
       for (const file of fresh.sort((a, b) => a.modified - b.modified)) results.push(await importOne(file.name));
       return { message: [results.join('\n\n'), sumMessages(earlier, 'Trước đó đã nhập thêm file còn sót:')].filter(Boolean).join('\n\n') };

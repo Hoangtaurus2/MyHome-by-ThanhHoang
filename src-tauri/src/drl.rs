@@ -134,6 +134,54 @@ pub async fn drl_open_scanner(job: Option<String>) -> Result<String, String> {
   Err("Không mở được Cốc Cốc hoặc Chrome để quét.".into())
 }
 
+// Bấm Cập nhật (anh chốt 2026-12-25): kiểm tra trước Cốc Cốc, tiện ích MyHome, Claude (Haiku), thư mục Tải về.
+// Trả [{ name, ok, text }]; ổn hết thì app hỏi "Cập nhật ngay / Huỷ cập nhật".
+#[tauri::command]
+pub async fn drl_preflight() -> Result<Value, String> {
+  let home = home()?;
+  let ps = tokio::process::Command::new("ps").args(["-Ao", "command="]).output().await.map(|out| String::from_utf8_lossy(&out.stdout).to_string()).unwrap_or_default();
+  let coccoc = if !std::path::Path::new("/Applications/CocCoc.app").exists() {
+    Err("Chưa cài Cốc Cốc (không thấy CocCoc trong Ứng dụng).".to_string())
+  } else if opened_without_flags(&ps) {
+    Err("Cốc Cốc đang mở kiểu thường nên cửa sổ quét sẽ hiện ra. Anh tắt Cốc Cốc (⌘Q) rồi bấm Cập nhật lại, app sẽ mở lại chạy ẩn.".to_string())
+  } else if coccoc_running(&ps) { Ok("Đang chạy ẩn sẵn.".to_string()) } else { Ok("Chưa mở, app sẽ tự mở chạy ẩn.".to_string()) };
+  let extension = extension_state(&home.join("Library/Application Support/CocCoc/Browser"));
+  let claude = crate::lesson::claude_binary().map(|_| "Có Claude Code để gửi Haiku.".to_string());
+  let downloads = if home.join("Downloads").is_dir() { Ok("Có thư mục Tải về.".to_string()) } else { Err("Không thấy thư mục Tải về (Downloads).".to_string()) };
+  let row = |name: &str, state: Result<String, String>| match state { Ok(text) => json!({ "name": name, "ok": true, "text": text }), Err(text) => json!({ "name": name, "ok": false, "text": text }) };
+  Ok(json!([row("Cốc Cốc", coccoc), row("Tiện ích MyHome", extension), row("Haiku", claude), row("Tải về", downloads)]))
+}
+
+// Quét xong: tắt hẳn Cốc Cốc (anh muốn đóng hết sau khi cập nhật).
+#[tauri::command]
+pub async fn drl_close_scanner() -> Result<(), String> {
+  tokio::process::Command::new("osascript").args(["-e", "tell application \"CocCoc\" to quit"]).status().await.map_err(|error| error.to_string())?;
+  Ok(())
+}
+
+fn coccoc_running(ps: &str) -> bool { ps.lines().any(|line| line.contains("CocCoc.app/Contents/MacOS/CocCoc") && !line.contains("Helper")) }
+
+// Tìm tiện ích MyHome trong các hồ sơ Cốc Cốc (Default, Profile N): có đăng ký, không bị tắt, thư mục có trang quét.
+fn extension_state(browser: &std::path::Path) -> Result<String, String> {
+  let id = EXTENSION_SCAN_PAGE.trim_start_matches("chrome-extension://").split('/').next().unwrap_or_default();
+  let mut disabled = false;
+  for profile in std::fs::read_dir(browser).map_err(|_| "Không thấy dữ liệu Cốc Cốc (chưa mở Cốc Cốc lần nào?).".to_string())?.flatten() {
+    for file in ["Secure Preferences", "Preferences"] {
+      let Ok(text) = std::fs::read_to_string(profile.path().join(file)) else { continue };
+      let Ok(prefs) = serde_json::from_str::<Value>(&text) else { continue };
+      let entry = &prefs["extensions"]["settings"][id];
+      if entry.is_null() { continue; }
+      let off = match &entry["disable_reasons"] { Value::Array(list) => !list.is_empty(), Value::Number(n) => n.as_u64().unwrap_or(0) != 0, _ => false };
+      if off { disabled = true; continue; }
+      let dir = std::path::PathBuf::from(entry["path"].as_str().unwrap_or_default());
+      if !dir.join("drl.html").exists() { continue; }
+      let version = std::fs::read_to_string(dir.join("manifest.json")).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok()).and_then(|m| m["version"].as_str().map(String::from)).unwrap_or_default();
+      return Ok(format!("Đã cài, bản {version}."));
+    }
+  }
+  Err(if disabled { "Tiện ích MyHome đang bị tắt trong Cốc Cốc: anh vào chrome://extensions bật lại." } else { "Cốc Cốc chưa cài tiện ích MyHome (thư mục chrome-extension)." }.to_string())
+}
+
 pub const BACKGROUND_FLAGS: [&str; 2] = ["--disable-features=MacWebContentsOcclusion", "--disable-backgrounding-occluded-windows"];
 
 // ps: danh sách lệnh đang chạy. Cốc Cốc đang chạy mà lệnh mở không có công tắc → true.
@@ -151,6 +199,23 @@ fn scanner_url(job: Option<&str>) -> String {
 
 #[cfg(test)]
 mod tests {
+  #[test]
+  fn finds_extension() {
+    let dir = std::env::temp_dir().join(format!("myhome-drl-ext-{}", std::process::id()));
+    let ext = dir.join("ext"); let profile = dir.join("Default");
+    std::fs::create_dir_all(&ext).unwrap(); std::fs::create_dir_all(&profile).unwrap();
+    assert!(super::extension_state(&dir).is_err());
+    std::fs::write(ext.join("drl.html"), "").unwrap(); std::fs::write(ext.join("manifest.json"), r#"{"version":"1.6.0"}"#).unwrap();
+    let prefs = serde_json::json!({ "extensions": { "settings": { "bpibfbdknfeffjhbbacdplobebgpmfpo": { "path": ext.to_string_lossy() } } } });
+    std::fs::write(profile.join("Secure Preferences"), prefs.to_string()).unwrap();
+    assert_eq!(super::extension_state(&dir).unwrap(), "Đã cài, bản 1.6.0.");
+    let off = serde_json::json!({ "extensions": { "settings": { "bpibfbdknfeffjhbbacdplobebgpmfpo": { "path": ext.to_string_lossy(), "disable_reasons": [1] } } } });
+    std::fs::write(profile.join("Secure Preferences"), off.to_string()).unwrap();
+    assert!(super::extension_state(&dir).unwrap_err().contains("bị tắt"));
+    std::fs::remove_dir_all(&dir).ok();
+    assert!(super::coccoc_running("/Applications/CocCoc.app/Contents/MacOS/CocCoc --x\n"));
+    assert!(!super::coccoc_running(""));
+  }
   #[test]
   fn detects_coccoc_without_flags() {
     assert!(super::opened_without_flags("/Applications/CocCoc.app/Contents/MacOS/CocCoc\n"));

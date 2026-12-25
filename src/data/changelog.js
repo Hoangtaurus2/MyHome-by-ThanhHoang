@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.23',
+    date: '2026-12-25',
+    title: 'Cập nhật ĐRL: kiểm tra trước, quét xong tự tắt Cốc Cốc',
+    status: 'local',
+    changes: {
+      improved: [
+        'Bấm Cập nhật sự kiện ĐRL (app Mac): app kiểm tra trước Cốc Cốc (đã cài, chưa mở kiểu thường), tiện ích MyHome (đã cài, không bị tắt), Haiku, thư mục Tải về và sổ ĐRL. Ổn hết thì hỏi "Cập nhật ngay / Huỷ cập nhật"; chưa ổn thì ghi rõ mục nào và cách sửa.',
+        'Quét xong (có file kết quả) app tự tắt hẳn Cốc Cốc.'
+      ],
+    },
+  },
+  {
     version: '0.7.22',
     date: '2026-12-25',
     title: 'Chỉnh sự kiện: Vẫn hiện / Không hiện (trùng)',
