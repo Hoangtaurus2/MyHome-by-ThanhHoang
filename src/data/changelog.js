@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.29',
+    date: '2026-12-26',
+    title: 'Ảnh giảng viên Khoa Phục hồi chức năng',
+    status: 'local',
+    changes: {
+      added: [
+        'Thêm ảnh 8 giảng viên Khoa Kỹ thuật Phục hồi chức năng (lấy từ trang hiu.vn): thầy Vĩnh, cô Hương, thầy Phát, cô Nhi, thầy Duy, cô Thảo, thầy Hiệp, cô Hon. Rê hoặc bấm tên giảng viên trong Thư viện để xem.',
+      ],
+      improved: [
+        'Ảnh cô Diệp, cô Như, thầy Nhật đổi sang ảnh chân dung mới trên trang khoa.',
+      ],
+    },
+  },
+  {
     version: '0.7.28',
     date: '2026-12-26',
     title: 'Bảng ĐRL gọn hơn, thẻ buổi học dễ nhìn hơn',
