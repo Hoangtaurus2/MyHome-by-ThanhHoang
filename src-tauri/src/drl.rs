@@ -143,7 +143,7 @@ pub async fn drl_preflight() -> Result<Value, String> {
   let coccoc = if !std::path::Path::new("/Applications/CocCoc.app").exists() {
     Err("Chưa cài Cốc Cốc (không thấy CocCoc trong Ứng dụng).".to_string())
   } else if opened_without_flags(&ps) {
-    Err("Cốc Cốc đang mở kiểu thường nên cửa sổ quét sẽ hiện ra. Anh tắt Cốc Cốc (⌘Q) rồi bấm Cập nhật lại, app sẽ mở lại chạy ẩn.".to_string())
+    Err("Đang mở kiểu thường nên cửa sổ quét sẽ hiện ra. Bấm chữ Cốc Cốc để app tắt rồi mở lại chạy ẩn.".to_string())
   } else if coccoc_running(&ps) { Ok("Đang chạy ẩn sẵn.".to_string()) } else { Ok("Chưa mở, app sẽ tự mở chạy ẩn.".to_string()) };
   let extension = extension_state(&home.join("Library/Application Support/CocCoc/Browser"));
   let claude = crate::lesson::claude_binary().map(|_| "Có Claude Code để gửi Haiku.".to_string());
@@ -158,7 +158,20 @@ pub async fn drl_preflight() -> Result<Value, String> {
 pub async fn drl_fix(kind: String, local: Option<bool>) -> Result<(), String> {
   let run = |program: &str, args: Vec<String>| std::process::Command::new(program).args(args).status().map(|_| ()).map_err(|error| error.to_string());
   match kind.as_str() {
-    "quit-coccoc" => { drl_close_scanner().await?; tokio::time::sleep(std::time::Duration::from_secs(2)).await; Ok(()) }
+    // Cốc Cốc mở kiểu thường: tắt hẳn, chờ tắt xong (tối đa 15 giây), mở lại kèm công tắc chạy ẩn.
+    "quit-coccoc" => {
+      drl_close_scanner().await?;
+      for _ in 0..30 {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        let ps = tokio::process::Command::new("ps").args(["-Ao", "command="]).output().await.map(|out| String::from_utf8_lossy(&out.stdout).to_string()).unwrap_or_default();
+        if !coccoc_running(&ps) { break; }
+      }
+      let mut args = vec!["-g".to_string(), "-a".into(), "CocCoc".into(), "--args".into()];
+      args.extend(BACKGROUND_FLAGS.iter().map(|flag| flag.to_string()));
+      run("open", args)?;
+      tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+      Ok(())
+    }
     "coccoc-download" => run("open", vec!["https://coccoc.com/".into()]),
     // Mở trang tiện ích của Cốc Cốc + thư mục chrome-extension (để "Tải tiện ích đã giải nén" nếu chưa cài).
     "extensions" => {
