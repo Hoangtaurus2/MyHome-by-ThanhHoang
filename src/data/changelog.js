@@ -3,6 +3,21 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.25',
+    date: '2026-12-25',
+    title: 'User và Khách xem cả hai bảng xếp hạng',
+    status: 'local',
+    changes: {
+      added: [
+        'User và Khách thấy Bảng xếp hạng ĐRL ở tab Sự kiện, Bảng xếp hạng chung chuyển sang tab Lịch học (khung bên phải), giống Member.',
+      ],
+      improved: [
+        'User tự cập nhật điểm ĐRL của mình lên bảng khi tick, không phải đợi Admin mở bảng.',
+        'Khách chỉ thấy tên lót + tên, tổng điểm và xếp loại (bản rút gọn máy chủ tự ghi lại mỗi khi có điểm đổi).',
+      ],
+    },
+  },
+  {
     version: '0.7.24',
     date: '2026-12-25',
     title: 'Hướng dẫn các mục ĐRL tự thêm',

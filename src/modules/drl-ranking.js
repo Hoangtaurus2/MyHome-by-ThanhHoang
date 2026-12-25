@@ -54,6 +54,13 @@ export function mergeOwnScore(stored = [], own = null) {
   return rows.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'vi'));
 }
 
+// Khách (chưa đăng nhập): đọc bản rút gọn shared/drlRanking do máy chủ ghi (functions/src/drl-ranking-public.js).
+export async function loadPublicDrlRanking(semester) {
+  const [{ doc, getDoc }, { db }] = await Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
+  const data = (await getDoc(doc(db, 'shared', 'drlRanking'))).data();
+  return data?.semester === semester && Array.isArray(data.rows) ? data.rows.map(({ name, total, rank }) => ({ name, total, rank })) : [];
+}
+
 export async function loadDrlScores(semester) {
   const [{ collection, getDocs, query, where }, { db }] = await Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
   const snapshot = await getDocs(query(collection(db, 'drlScores'), where('semester', '==', semester)));

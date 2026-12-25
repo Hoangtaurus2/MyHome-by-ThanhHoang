@@ -519,7 +519,14 @@ try {
   await assertSucceeds(getDoc(doc(auth('member-1'), 'drlScores/member-1')));
   await assertFails(setDoc(doc(auth('member-1'), 'drlScores/user-active'), drlScore));
   await assertFails(setDoc(doc(auth('member-1'), 'drlScores/member-1'), { ...drlScore, extra: 1 }));
-  await assertFails(getDoc(doc(auth('user-active'), 'drlScores/member-1')));
+  // 0.7.25: User xem bảng và tự ghi điểm của mình; Khách chỉ đọc bản rút gọn shared/drlRanking, không ai ghi từ web.
+  await assertSucceeds(getDoc(doc(auth('user-active'), 'drlScores/member-1')));
+  await assertSucceeds(setDoc(doc(auth('user-active'), 'drlScores/user-active'), drlScore));
+  await assertFails(setDoc(doc(auth('user-active'), 'drlScores/member-1'), drlScore));
+  await assertFails(getDoc(doc(guest(), 'drlScores/member-1')));
+  await seed('shared/drlRanking', { semester: 'HKII 2026-2027', rows: [] });
+  await assertSucceeds(getDoc(doc(guest(), 'shared/drlRanking')));
+  await assertFails(setDoc(doc(auth('admin-1'), 'shared/drlRanking'), { semester: 'x', rows: [] }));
   await assertSucceeds(setDoc(doc(auth('admin-1'), 'drlScores/user-active'), drlScore));
   // 0.7.20: tài khoản thử nghiệm (isManaged) vẫn tự lên bảng; Admin xoá được, Member không.
   await seed('users/member-managed', { ...profile('member-managed', 'member'), isManaged: true });

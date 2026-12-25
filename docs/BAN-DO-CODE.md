@@ -272,7 +272,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Dùng ở: living-room.js
 
 **src/modules/drl-ranking.js**: Bảng xếp hạng Điểm rèn luyện (tab Sự kiện ở Phòng khách, Admin + Member xem, anh chốt 2026-12-24): tên + tổng ĐRL học kì hiện tại của từng User/Member (từ 0.7.20, kể cả…
-- Export: drlRankingRows, RANKING_TOP, drlRankingHtml, DRL_RANKING_ROLES, loadDrlRankingMembers, scoreEntry, sameScore, mergeOwnScore, loadDrlScores, deleteDrlScore, saveDrlScore
+- Export: drlRankingRows, RANKING_TOP, drlRankingHtml, DRL_RANKING_ROLES, loadDrlRankingMembers, scoreEntry, sameScore, mergeOwnScore, loadPublicDrlRanking, loadDrlScores, deleteDrlScore, saveDrlScore
 - Dùng ở: living-room.js
 
 **src/modules/drl-scan.js**: Quét ĐRL: phần đọc bài trong trang CLB (tiện ích MyHome dùng, scripts/build-extension.mjs tạo ra chrome-extension/drl-page.js) và phần nhận key ĐRL + nhờ Haiku điền…
@@ -543,13 +543,17 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 ### Cloud Functions
 
 **functions/index.js**: Cloud Functions: tài khoản con (tạo, chuyển, khoá), đáp án Phòng tập (practiceAnswers, cả phần đáp án phòng thi đấu) và việc chạy mỗi đêm (bảng xếp hạng, mốc lửa, dọn…
-- Export: createManagedAccount, issueManagedAccountToken, disableManagedAccount, practiceAnswers, nightlyLeaderboard
+- Export: createManagedAccount, issueManagedAccountToken, disableManagedAccount, practiceAnswers, nightlyLeaderboard, drlRankingPublic
 - Test: admin-users-dashboard, leaderboard, local-emulator, managed-accounts, practice-answers
 
 **functions/src/battle-cleanup.js**: Dọn phòng thi đấu cũ (0.7.4): xoá phòng mở quá 1 ngày cùng danh sách người chơi bên trong. Chạy kèm lịch đêm nightlyLeaderboard.
 - Export: BATTLE_KEEP_MS, BATTLE_BATCH, deleteOldBattles
 - Dùng ở: functions/index.js
 - Test: battle-rules
+
+**functions/src/drl-ranking-public.js**: Bảng xếp hạng ĐRL công khai (0.7.25): mỗi lần drlScores/{uid} đổi, máy chủ ghi lại shared/drlRanking { semester, rows: [{ name, total, rank }] } cho Khách xem — chỉ tên…
+- Export: publicRankingRows, rebuildDrlRankingPublic, rebuildLatestDrlRankingPublic
+- Dùng ở: functions/index.js
 
 **functions/src/fire-rules.js**: Luật giữ lửa và bảng xếp hạng, dùng chung cho web (src/modules/study-fire.js) và Cloud Functions (bảng xếp hạng hằng đêm).
 - Export: FIRE_START, RULE2_START, OLD_KEEP_CARDS, OLD_KEEP_SECONDS, KEEP_CARDS, KEEP_STUDY_SECONDS, KEEP_PRACTICE_SECONDS, BASE_CARDS, STEP_CARDS, roomSeconds, practiceSeconds, entryCards, dayKept, fireCardLimit, isDay, nextDay, previousDay, cleanSnapshot, keptOn, rollFire, applyPenalty, ANCHOR_LAG, advanceAnchor, PROOF_STEP_SECONDS, PROOF_TOLERANCE_SECONDS, PROOF_DAY_SECONDS, proofEntry, mergeProofDays, BOARD_SIZE, BOARD_ROLES, boardName, boardEntry, buildBoard

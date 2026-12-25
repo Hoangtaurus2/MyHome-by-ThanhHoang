@@ -6,7 +6,9 @@ import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { deleteOldBattles } from './src/battle-cleanup.js';
+import { rebuildDrlRankingPublic, rebuildLatestDrlRankingPublic } from './src/drl-ranking-public.js';
 import { buildLeaderboard, ensureStudyProofStart } from './src/leaderboard-job.js';
 import { createAnswerService, createLimiter, validBattleCode, validIds } from './src/practice-answers.js';
 import { stripOldPracticePacks } from './src/practice-pack-job.js';
@@ -276,4 +278,11 @@ export const nightlyLeaderboard = onSchedule({ schedule: '5 0 * * *', timeZone: 
   // Dọn hỏng thì đêm sau dọn lại, không ảnh hưởng bảng xếp hạng.
   await deleteOldBattles(db).catch(error => console.error('deleteOldBattles', error));
   await stripOldPracticePacks(db).catch(error => console.error('stripOldPracticePacks', error));
+  await rebuildLatestDrlRankingPublic(db).catch(error => console.error('rebuildLatestDrlRankingPublic', error));
+});
+
+// Bảng xếp hạng ĐRL cho Khách (0.7.25): drlScores/{uid} đổi → ghi lại shared/drlRanking (chỉ tên, tổng, xếp loại).
+export const drlRankingPublic = onDocumentWritten({ document: 'drlScores/{uid}', region: 'asia-southeast1', memory: '256MiB', maxInstances: 2 }, async event => {
+  const semester = event.data?.after?.data()?.semester || event.data?.before?.data()?.semester || '';
+  await rebuildDrlRankingPublic(db, semester);
 });

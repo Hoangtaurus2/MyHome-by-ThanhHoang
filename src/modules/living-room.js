@@ -41,7 +41,7 @@ import { requestLibraryCourse } from './library-link.js';
 import { debugMark } from './debug-timing.js';
 import { DRL_MARKS, hiddenByMark, currentSemesterLabel, drlNeedsReload, drlScore, drlEventDays, drlEventSections, drlEventsForDay, drlEventsOn, drlNeedsFilling, drlTracking, loadDrlEvents, markSnapshot, plainLetters, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
 import { markDrlScan, readDrlScan, saveDrlExtra, saveDrlMark, subscribeDrlMarks } from './drl-marks-store.js';
-import { deleteDrlScore, drlRankingHtml, drlRankingRows, loadDrlRankingMembers, loadDrlScores, mergeOwnScore, sameScore, saveDrlScore, scoreEntry } from './drl-ranking.js';
+import { deleteDrlScore, drlRankingHtml, drlRankingRows, loadDrlRankingMembers, loadDrlScores, loadPublicDrlRanking, mergeOwnScore, sameScore, saveDrlScore, scoreEntry } from './drl-ranking.js';
 import { drlBookRead, drlBookWrite, drlCloseScanner, drlCollectDownloads, drlFix, drlOpenScanner, drlPreflight, drlScanFiles, drlScanRead, isTauriApp, lessonClaude } from './tauri-app.js';
 import { leaderboardHtml, loadLeaderboard } from './leaderboard.js';
 
@@ -641,7 +641,8 @@ export function mountLivingRoom(root, account = null) {
   }));
   // Bảng xếp hạng: lần đầu mở tab Sự kiện mới đọc (1 lượt). Công khai, Khách cũng xem (anh dặn 2026-12-10).
   // Member (0.7.18): tab Sự kiện có Bảng xếp hạng ĐRL, nên Bảng xếp hạng chung chuyển sang tab Lịch học, trong khung bên phải.
-  const memberRole = account?.role === 'member';
+  // 0.7.25: User và Khách cũng thấy cả hai bảng, bố trí như Member (anh chốt 2026-12-25).
+  const memberRole = ['member', 'user', 'guest'].includes(account?.role);
   const bottomBoard = root.querySelector('[data-leaderboard]');
   const boardBox = memberRole ? root.querySelector('[data-side-leaderboard]') : bottomBoard;
   if (memberRole && bottomBoard) bottomBoard.hidden = true;
@@ -668,7 +669,8 @@ export function mountLivingRoom(root, account = null) {
       rankingState = 'loading';
       const loading = admin
         ? Promise.all([loadDrlRankingMembers(), loadDrlScores(semester).catch(() => [])])
-        : loadDrlScores(semester).then(stored => [null, stored]);
+        : account?.role === 'guest' ? loadPublicDrlRanking(semester).then(stored => [null, stored])
+          : loadDrlScores(semester).then(stored => [null, stored]);
       loading.then(([members, stored]) => {
         rankingMembers = members; rankingStored = stored; rankingState = 'done';
         ownSaved = stored.find(row => row.uid === account?.uid) || null;
@@ -687,7 +689,7 @@ export function mountLivingRoom(root, account = null) {
       }
       return { loading: rankingState === 'loading', error: rankingState === 'error', rows };
     }
-    const own = view.drlMarksReady ? drlRankingRows([{ uid: account.uid, name: account.name, marks: view.drlMarks, extra: view.drlExtra }], { semester, events })[0] : null;
+    const own = view.drlMarksReady && account?.uid ? drlRankingRows([{ uid: account.uid, name: account.name, marks: view.drlMarks, extra: view.drlExtra }], { semester, events })[0] : null;
     if (own && eventsReady && rankingState === 'done') {
       const entry = scoreEntry(own, semester);
       if (!sameScore(ownSaved, entry)) { ownSaved = entry; saveDrlScore(account.uid, entry).catch(() => {}); }
