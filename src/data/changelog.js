@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.20',
     date: '2026-12-25',
     title: 'Bảng ĐRL có cả User, sổ ĐRL trên máy, lịch HIU chỉ qua tiện ích',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Quản trị: bảng tài khoản thêm cột Ngày tham gia và ĐRL (tổng điểm rèn luyện học kì hiện tại của User/Member).',
