@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.27',
     date: '2026-12-25',
     title: 'Bảng xếp hạng ĐRL không còn trống',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Bảng xếp hạng ĐRL trống với mọi người khi bảng chung chưa được tạo: giờ User/Member đọc thẳng sổ điểm trong lúc chờ.',
