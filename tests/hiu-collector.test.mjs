@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildHiuBookmarklet } from '../src/hiu/bookmarklet.js';
 import { parseHiuTimetable } from '../src/modules/calendar-data.js';
 
 const source = readFileSync(new URL('../src/hiu/collector.js', import.meta.url), 'utf8');
@@ -45,32 +44,21 @@ assert.equal(lessons.find(item => item.subject === 'Giải phẫu chức năng')
 assert.equal(lessons.find(item => item.subject === 'Giải phẫu chức năng').start, '14:40');
 assert.equal(lessons.find(item => item.subject === 'Khoa học thần kinh').cancelled, true);
 
-// Nút dấu trang: javascript: hợp lệ, mang địa chỉ My Home đã tạo ra nó, không chứa đường dẫn máy anh
-const bookmarklet = buildHiuBookmarklet(source, 'http://127.0.0.1:5173');
-assert.ok(bookmarklet.startsWith('javascript:'));
-const decoded = decodeURIComponent(bookmarklet.slice('javascript:'.length));
-assert.match(decoded, /^\(function\(MYHOME_ORIGIN\)\{/);
-assert.match(decoded, /\}\)\("http:\/\/127\.0\.0\.1:5173"\);void 0;$/);
-assert.doesNotMatch(decoded, /\/Users\/|taurus|CocCoc|password|HIU_PASSWORD/i);
-new Function(decoded.replace(/;void 0;$/, '').replace(/^\(function/, 'return (function').replace(/\)\("http[^"]*"\)$/, ')')); // cú pháp hợp lệ
-assert.ok(bookmarklet.length < 60000, 'đủ ngắn cho mọi trình duyệt');
-
 // My Home chỉ nhận lịch từ student.hiu.vn
 const importer = readFileSync(new URL('../src/modules/hiu-import.js', import.meta.url), 'utf8');
 assert.match(importer, /export const HIU_ORIGIN = 'https:\/\/student\.hiu\.vn'/);
 assert.match(importer, /origin === HIU_ORIGIN \|\| \(isLocalEmulator && origin === location\.origin\)/);
 assert.match(importer, /sessionStorage/);
 
-console.log('PASS HIU collector + bookmarklet');
+console.log('PASS HIU collector');
 
-// Nút "Lấy lịch HIU" luôn gửi về web chính thức (kéo từ Local cũng vậy).
+// Lịch HIU chỉ lấy bằng tiện ích (2026-12-25): web không còn nút dấu trang / chọn file, tiện ích luôn gửi về web chính thức.
 {
-  const { hiuTargetOrigin, PRODUCTION_ORIGIN } = await import('../src/hiu/bookmarklet.js');
+  const { PRODUCTION_ORIGIN, extensionCollector } = await import('../scripts/build-extension.mjs');
   assert.equal(PRODUCTION_ORIGIN, 'https://thanhhoang.web.app');
-  assert.equal(hiuTargetOrigin('http://127.0.0.1:5173'), PRODUCTION_ORIGIN);
-  assert.equal(hiuTargetOrigin('https://thanhhoang.web.app'), PRODUCTION_ORIGIN);
-  assert.equal(hiuTargetOrigin('https://my-home-by-thanh-hoang-dev.web.app'), PRODUCTION_ORIGIN);
-  const living = (await import('node:fs')).readFileSync(new URL('../src/modules/living-room.js', import.meta.url), 'utf8');
-  assert.match(living, /buildHiuBookmarklet\(hiuCollectorSource, target\)/);
-  console.log('PASS HIU bookmarklet targets the live site');
+  assert.match(extensionCollector(), /\}\)\("https:\/\/thanhhoang\.web\.app"\);\n$/);
+  const living = readFileSync(new URL('../src/modules/living-room.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(living, /bookmarklet|data-timetable-file|collector\.js\?raw/);
+  assert.doesNotMatch(source, /download|alert\(|data-mock-hiu/);
+  console.log('PASS HIU timetable only via the extension');
 }

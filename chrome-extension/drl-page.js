@@ -55,7 +55,7 @@ return ({ login, seen: result.posts.length, visible: document.visibilityState ==
 } catch (error) { return { error: String(error && error.message || error) }; }
 }
 
-// Dùng ở trang điều khiển của tiện ích: đọc CSV sheet, nhận key ĐRL, ghi giờ đăng.
+// Dùng ở trang điều khiển của tiện ích: đọc CSV trang Danh sách CLB của sheet ĐRL, nhận key ĐRL, ghi giờ đăng.
 export function parseCsv(text) {
   const rows = []; let row = []; let cell = ''; let quoted = false;
   const source = String(text || '').replace(/^﻿/, '');

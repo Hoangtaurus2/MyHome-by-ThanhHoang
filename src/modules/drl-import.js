@@ -88,7 +88,7 @@ export function fillDates(filled, text, postedIso = '') {
   return withMissing({ ...filled, start: range.start, end: filled.end || range.end });
 }
 
-// Bài + kết quả Haiku → sự kiện (cột giống sheet). Ngày lưu dạng yyyy-mm-dd. updateOf: khoá sự kiện gốc khi là bài cập nhật.
+// Bài + kết quả Haiku → sự kiện. Ngày lưu dạng yyyy-mm-dd. updateOf: khoá sự kiện gốc khi là bài cập nhật.
 export function eventOf(post, filled, scannedIso, updateOf = '') {
   const start = isoFromVnDate(filled.start); const end = isoFromVnDate(filled.end) || start;
   const posted = postTime(post.time);

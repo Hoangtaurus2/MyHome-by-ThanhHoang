@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { DRL_CSV_URL, drlEventDays, drlEventsOn, groupEvents, isoFromVnDate, parseCsv, parseDrlCsv, pointsLabel, shortTitle, similarTitle, upcomingDrlEvents, loadDrlEvents, drlNeedsReload, isRepost, rowsToEvents } from '../src/modules/drl-events.js';
+import { drlEventDays, drlEventsOn, groupEvents, isoFromVnDate, parseCsv, pointsLabel, shortTitle, similarTitle, upcomingDrlEvents, loadDrlEvents, drlNeedsReload, isRepost } from '../src/modules/drl-events.js';
+import { parseDrlCsv, rowsToEvents } from './drl-rows.mjs';
 
 // CSV đúng chuẩn: dấu phẩy, xuống dòng, ngoặc kép trong ô.
 assert.deepEqual(parseCsv('a,b\n"x, y","dòng 1\ndòng 2"\n"nói ""chào""",\r\n'), [['a', 'b'], ['x, y', 'dòng 1\ndòng 2'], ['nói "chào"', '']]);
@@ -54,16 +55,10 @@ assert.ok(!days.has('2027-01-01'));
 assert.deepEqual(drlEventsOn(items, '2026-12-13').map(item => [item.title, item.others.length]), [['Nộp giấy khám sức khoẻ trước 31/12, không nộp bị trừ điểm', 0], ['CHẠM 2026 – LIGHTING HEARTS', 2]]);
 assert.equal(groupEvents(items).length, 5);
 
-// Sheet chưa chia sẻ: Google trả trang HTML → báo lỗi, không vỡ.
-await assert.rejects(loadDrlEvents({ force: true, fetcher: async () => ({ ok: true, text: async () => '<!DOCTYPE html><html>' }) }), /Chưa tải được/);
-await assert.rejects(loadDrlEvents({ force: true, fetcher: async () => ({ ok: false, text: async () => '' }) }), /Chưa tải được/);
-// Chưa có trang tổng: Google trả trang đầu (Danh sách CLB) → không có sự kiện, không báo lỗi.
-assert.deepEqual((await loadDrlEvents({ force: true, fetcher: async () => ({ ok: true, text: async () => '"STT","Tên trang","Link"\n"1","HIU","https://www.facebook.com/hiu.vn"' }) })).items, []);
-const loaded = await loadDrlEvents({ force: true, fetcher: async () => ({ ok: true, text: async () => csv }) });
+// Đọc từ database (source thay cho Firestore trong test).
+const loaded = await loadDrlEvents({ force: true, source: async () => items });
 assert.equal(loaded.items.length, 7);
 assert.ok(loaded.fetchedAt);
-
-assert.match(DRL_CSV_URL, /tqx=out:csv&headers=1&sheet=/, 'luôn lấy đúng 1 dòng tiêu đề');
 // Không tự tải lại theo giờ: chỉ khi chưa có bản lưu hoặc Admin cập nhật sau lần tải đó.
 const cache = { items: [], fetchedAt: '2026-12-05T06:00:00.000Z' };
 assert.equal(drlNeedsReload(null, ''), true);

@@ -151,7 +151,7 @@ ${PAGE_BODY}
 } catch (error) { return { error: String(error && error.message || error) }; }
 }
 
-// Dùng ở trang điều khiển của tiện ích: đọc CSV sheet, nhận key ĐRL, ghi giờ đăng.
+// Dùng ở trang điều khiển của tiện ích: đọc CSV trang Danh sách CLB của sheet ĐRL, nhận key ĐRL, ghi giờ đăng.
 export ${parseCsv.toString()}
 export const foldText = ${foldText.toString()};
 const DRL_KEYS = [${DRL_KEYS.map(String).join(', ')}];

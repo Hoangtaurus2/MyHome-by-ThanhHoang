@@ -23,7 +23,7 @@ export async function saveDrlMark(uid, key, mark) {
 }
 
 // Giờ Admin cập nhật sự kiện ĐRL xong (quét fanpage hoặc Lưu Chỉnh sự kiện): shared/drlScan { scannedAt }.
-// Mọi người đọc 1 lần lúc mở tab để biết có cần tải lại sheet không; chỉ Admin ghi (firestore.rules).
+// Mọi người đọc 1 lần lúc mở tab để biết có cần tải lại sự kiện không; chỉ Admin ghi (firestore.rules).
 const scanRef = () => doc(db, 'shared', 'drlScan');
 export async function readDrlScan() {
   return (await getDoc(scanRef())).data()?.scannedAt || '';

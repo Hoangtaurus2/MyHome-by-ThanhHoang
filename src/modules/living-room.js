@@ -17,14 +17,11 @@ import {
   fromIsoDate,
   daySessionMarks,
   dayCourseNames,
-  hiuScanEnd,
-  hiuScanStart,
   lessonKind,
   mergeTimetable,
   lessonOrdinals,
   lessonsOn,
   monthGrid,
-  parseHiuTimetable,
   scanAgoText,
   toIsoDate,
   upcomingDeadlines,
@@ -38,10 +35,8 @@ import { libraryData } from './curriculum-store.js';
 import { SESSION_RESOURCES, SESSION_RESOURCE_LABELS, lessonSlug, sessionResourceKey } from './library-resource-access.js';
 import { SESSION_ICONS, chipToast } from './session-icons.js';
 import { PENDING_EVENT, PROGRESS_EVENT, clearPendingHiuImport, readPendingHiuImport } from './hiu-import.js';
-import { buildHiuBookmarklet, hiuTargetOrigin } from '../hiu/bookmarklet.js';
 import { removeNote, saveNote, subscribeNotes } from './notes-store.js';
 import { requestLibraryCourse } from './library-link.js';
-import hiuCollectorSource from '../hiu/collector.js?raw';
 import { debugMark } from './debug-timing.js';
 import { DRL_MARKS, hiddenByMark, currentSemesterLabel, drlNeedsReload, drlScore, drlEventDays, drlEventSections, drlEventsForDay, drlEventsOn, drlNeedsFilling, drlTracking, loadDrlEvents, markSnapshot, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
 import { markDrlScan, readDrlScan, saveDrlExtra, saveDrlMark, subscribeDrlMarks } from './drl-marks-store.js';
@@ -104,19 +99,16 @@ export function renderLivingRoom(account = null, now = new Date()) {
     </section>`;
 }
 
+// Lịch HIU chỉ lấy bằng tiện ích MyHome trong Cốc Cốc (anh chốt 2026-12-25: bỏ nút dấu trang và chọn file timetable.json).
 function hiuDialogHtml() {
-  const target = hiuTargetOrigin(location.origin);
-  const bookmarklet = buildHiuBookmarklet(hiuCollectorSource, target);
   return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="hiu-dialog-title" data-hiu-dialog>
     <section class="drive-editor-panel hiu-dialog">
       <header><div><h2 id="hiu-dialog-title">Cập nhật lịch HIU</h2></div><button type="button" data-close-hiu aria-label="Đóng">×</button></header>
       <ol class="hiu-steps">
-        <li><span>Đăng nhập <a href="https://student.hiu.vn" target="_blank" rel="noopener noreferrer">student.hiu.vn</a>.</span></li>
-        <li><span>Ở trang HIU, bấm dấu trang <a class="hiu-bookmarklet" href="${escapeHtml(bookmarklet)}" data-hiu-bookmarklet draggable="true">Lấy lịch HIU</a> — lịch tự cập nhật vào đây.</span>
-          <small>Lần đầu: kéo nút “Lấy lịch HIU” lên thanh dấu trang (Ctrl+Shift+B hoặc ⌘+Shift+B để hiện thanh này). Lịch sẽ được gửi về <b>${escapeHtml(target.replace('https://', ''))}</b>. Đã cài tiện ích Chrome “MyHome” thì chỉ cần bấm biểu tượng MyHome trên thanh công cụ, không cần dấu trang.</small></li>
+        <li><span>Trong Cốc Cốc, bấm biểu tượng <b>MyHome</b> trên thanh công cụ → <b>Cập nhật TKB</b> → <b>Cập nhật ngay</b>.</span></li>
+        <li><span>Tiện ích tự mở trang <a href="https://student.hiu.vn" target="_blank" rel="noopener noreferrer">student.hiu.vn</a>, đọc lịch rồi gửi sang đây; tài khoản Member tự lưu.</span>
+          <small>Chưa đăng nhập HIU thì đăng nhập rồi bấm lại Cập nhật TKB.</small></li>
       </ol>
-      <p class="hiu-tip" data-hiu-tip role="status"></p>
-      <p class="hiu-file"><label class="text-btn">Dùng file timetable.json<input type="file" accept="application/json,.json" data-timetable-file hidden></label></p>
     </section>
   </div>`;
 }
@@ -214,7 +206,7 @@ function agendaHtml({ iso, todayIso, now, lessons, extras = [], hiddenLessons = 
   return `${eventRows ? `<div class="agenda-events">${eventRows}</div>` : ''}${lessonRows || (eventRows || eventsMode ? '' : `<p class="agenda-empty">${empty}</p>`)}${hint}`;
 }
 
-// Sự kiện ĐRL (Google Sheet): ngày, tên ngắn, CLB, nhãn điểm + tiêu chí, học kì, link bài.
+// Sự kiện ĐRL (database drlEvents): ngày, tên ngắn, CLB, nhãn điểm + tiêu chí, học kì, link bài.
 const WEEKDAY_NAMES = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 const dayMonth = iso => { const date = fromIsoDate(iso); return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}`; };
 const safeLink = url => /^https?:\/\//i.test(url || '') ? url : '';
@@ -689,7 +681,7 @@ export function mountLivingRoom(root, account = null) {
     root.querySelector('[data-deadlines]').innerHTML = showPersonal ? deadlinesHtml({ member, lessons: [...myLessons, ...view.custom], todayIso, starred: view.starred, edits: view.deadlineEdits }) : `<div class="drl-tracking">${drlTrackingHtml(view.drlMarks, view.drlExtra, todayIso, { events: drlItems, ranking: admin || memberRole ? drlRanking(todayIso, drlItems) : null })}</div>`;
     if (addForm && !addForm.elements.date.value) addForm.elements.date.value = view.selectedIso;
     root.querySelector('[data-drl-show-hidden]')?.addEventListener('click', () => { view.drlShowHidden = !view.drlShowHidden; draw(); });
-    // Tick ô check: Member lưu ngay (kèm ảnh chụp thông tin sự kiện để Theo dõi ĐRL vẫn đủ khi sheet đổi).
+    // Tick ô check: Member lưu ngay (kèm ảnh chụp thông tin sự kiện để Theo dõi ĐRL vẫn đủ khi sự kiện bị sửa / xoá).
     const drlSections = drlEventSections(drlItems, todayIso, { marks: drlMarks, showHidden: true });
     const drlGroups = new Map([...drlSections.upcoming, ...drlSections.ongoing, ...drlSections.ended, ...drlEventsOn(drlItems, view.selectedIso, { marks: drlMarks, showHidden: true })].map(item => [item.key, item]));
     root.querySelectorAll('[data-drl-key] input[data-drl-mark]').forEach(input => input.addEventListener('change', () => {
@@ -1027,29 +1019,9 @@ export function mountLivingRoom(root, account = null) {
     document.body.classList.add('modal-open');
     dialog.addEventListener('click', event => { if (event.target === dialog) closeDialog(); });
     dialog.querySelector('[data-close-hiu]').addEventListener('click', closeDialog);
-    dialog.querySelector('[data-hiu-bookmarklet]').addEventListener('click', event => {
-      event.preventDefault();
-      dialog.querySelector('[data-hiu-tip]').textContent = 'Hãy kéo nút “Lấy lịch HIU” lên thanh dấu trang, rồi bấm nó khi đang ở trang student.hiu.vn.';
-    });
-    dialog.querySelector('[data-timetable-file]').addEventListener('change', async event => {
-      const file = event.target.files?.[0];
-      event.target.value = '';
-      if (!file) return;
-      const tip = dialog.querySelector('[data-hiu-tip]');
-      tip.textContent = 'Đang đọc file…';
-      try {
-        const data = JSON.parse(await file.text());
-        const lessons = parseHiuTimetable(data);
-        if (!lessons.length) throw new Error('File không có buổi học nào. Hãy chọn đúng file timetable.json lấy từ HIU.');
-        await saveLessons(lessons, data.scrapedAt, hiuScanStart(data), hiuScanEnd(data));
-        closeDialog();
-      } catch (error) {
-        tip.textContent = error instanceof SyntaxError ? 'File không đúng định dạng JSON.' : (error.message || 'Không thể cập nhật lịch.');
-      }
-    });
   });
 
-  // Lịch HIU do nút dấu trang gửi sang, chờ xác nhận lưu.
+  // Lịch HIU do tiện ích MyHome gửi sang, chờ xác nhận lưu.
   const pendingBox = root.querySelector('[data-hiu-pending]');
   const drawPending = () => {
     const pending = account?.uid ? readPendingHiuImport() : null;
@@ -1074,13 +1046,13 @@ export function mountLivingRoom(root, account = null) {
   window.addEventListener(PROGRESS_EVENT, onProgress);
   drawPending();
 
-  // Sự kiện ĐRL: dùng bản lưu trong máy; chỉ tải lại sheet khi chưa có bản lưu hoặc Admin đã cập nhật sau lần tải đó.
+  // Sự kiện ĐRL: dùng bản lưu trong máy; chỉ tải lại khi chưa có bản lưu hoặc Admin đã cập nhật sau lần tải đó.
   const drlCache = readDrlCache();
   if (drlCache) view.drl = { items: drlCache.items, fetchedAt: drlCache.fetchedAt, error: '' };
   const applyDrl = loading => loading
     .then(data => { debugMark('sự kiện ĐRL về'); if (!unmounted) { view.drl = { items: data.items, fetchedAt: data.fetchedAt, error: '' }; draw(); } })
     .catch(() => { if (!unmounted) { view.drl = { ...view.drl, error: 'Chưa tải được sự kiện' }; draw(); } });
-  // Chưa có bản lưu (khách mở lần đầu): tải sheet ngay, song song với Firestore, không chờ nhau.
+  // Chưa có bản lưu (khách mở lần đầu): tải sự kiện ngay, song song với mốc cập nhật, không chờ nhau.
   if (!drlCache) applyDrl(loadDrlEvents({ force: true }));
   readDrlScan().catch(() => '').then(scannedAt => {
     debugMark('Firestore trả lời lần đầu');

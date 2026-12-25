@@ -1,19 +1,12 @@
 // Sự kiện điểm rèn luyện (ĐRL): gom bài trùng, xếp Sắp / Đang / Đã kết thúc, tính điểm phiếu ĐRL.
-// Dữ liệu lấy từ Firestore drlEvents (drl-events-store.js) từ 2026-12-11. Phần đọc CSV của Google Sheet cũ chỉ còn dùng trong test:
-// headers=1: bắt Google lấy đúng 1 dòng tiêu đề (không có thì Google tự gộp hơn chục dòng đầu vào tiêu đề, mất dữ liệu).
-// Cột: Ngày quét · CLB · Link bài · Ngày đăng · Nội dung · Số điểm · Tiêu chí · Bắt đầu · Kết thúc · Học kì (ngày dd/mm/yyyy).
+// Dữ liệu lấy từ Firestore drlEvents (drl-events-store.js) từ 2026-12-11 (2026-12-25 bỏ hẳn đường đọc Google Sheet cũ).
 // Phần parse / gom / lọc là hàm thuần để test (tests/drl-events.test.mjs).
 import { SEMESTER_DATES } from '../data/semester-calendar.js';
 import { DRL_FORM } from '../data/drl-criteria.js';
 
-export const DRL_SHEET_ID = '1jpHWTIi8f7V2LgUwqBVpzywAAzr3jLhv1JBEONyFeS8';
-export const DRL_DATA_SHEET = 'Sự kiện ĐRL';
-export const DRL_CLUB_SHEET = 'Danh sách CLB';
-export const sheetCsvUrl = name => `https://docs.google.com/spreadsheets/d/${DRL_SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(name)}`;
-export const DRL_CSV_URL = sheetCsvUrl(DRL_DATA_SHEET);
 const CACHE_KEY = 'myhome-drl-events-v4';
 
-// CSV đúng chuẩn: ô trong ngoặc kép có thể chứa dấu phẩy, xuống dòng, "" = một dấu ngoặc kép.
+// CSV đúng chuẩn (tiện ích đọc trang Danh sách CLB của sheet ĐRL): ô trong ngoặc kép có thể chứa dấu phẩy, xuống dòng, "" = một dấu ngoặc kép.
 export function parseCsv(text) {
   const rows = []; let row = []; let cell = ''; let quoted = false;
   const source = String(text || '').replace(/^﻿/, '');
@@ -34,7 +27,6 @@ export function parseCsv(text) {
   return rows.filter(cells => cells.some(value => value.trim()));
 }
 
-const COLUMNS = { scannedAt: 'Ngày quét', club: 'CLB', link: 'Link bài', postedAt: 'Ngày đăng', content: 'Nội dung', points: 'Số điểm', criterion: 'Tiêu chí', start: 'Bắt đầu', end: 'Kết thúc', semester: 'Học kì', rule: 'Cách tính' };
 const fold = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
 // "13/12/2026" → "2026-12-13"; ô trống hoặc sai dạng → ''.
@@ -76,24 +68,6 @@ export function pointsLabel(points) {
   return { text: number > 0 ? `+${number}` : String(number), negative: number < 0 };
 }
 
-export function rowsToEvents(rows) {
-  const [header = [], ...body] = rows;
-  const index = Object.fromEntries(Object.entries(COLUMNS).map(([key, name]) => [key, header.findIndex(cell => fold(cell).trim() === fold(name))]));
-  const read = (row, key) => index[key] >= 0 ? String(row[index[key]] || '').trim() : '';
-  return body.map(row => {
-    const start = isoFromVnDate(read(row, 'start'));
-    const end = isoFromVnDate(read(row, 'end')) || start;
-    return {
-      club: read(row, 'club'), link: read(row, 'link'), postedAt: isoFromVnDate(read(row, 'postedAt')), scannedAt: isoFromVnDate(read(row, 'scannedAt')),
-      content: read(row, 'content'), title: shortTitle(read(row, 'content')), points: read(row, 'points'), criterion: read(row, 'criterion'),
-      start: start || end, end, semester: read(row, 'semester'),
-      // Cột "Cách tính": "Trừ nếu không tham gia" → absent; trống = cộng khi tham gia.
-      rule: /tr[uừ]/i.test(fold(read(row, 'rule'))) ? 'absent' : ''
-    };
-  });
-}
-
-export const parseDrlCsv = text => rowsToEvents(parseCsv(text));
 
 // Bài đăng lại (trang khác / bài khác của cùng sự kiện) — dùng khi quét (bỏ dòng mới) và khi gộp nhóm hiển thị (groupEvents: hiện bài đăng sớm nhất): cùng Bắt đầu + Kết thúc + Số điểm + Tiêu chí
 // và tên có chung ≥ 2 từ khoá (bỏ dấu, bỏ số và các từ chung như "thông báo", "tổ chức", "năm học"…).
@@ -184,7 +158,7 @@ export function upcomingDrlEvents(items, todayIso, { onlyDrl = true, marks = nul
 
 // Một sự kiện trong cơ sở dữ liệu drlEvents (drl-events-store.js).
 export const EVENT_FIELDS = ['key', 'club', 'stt', 'link', 'postedAt', 'postedTime', 'scannedAt', 'title', 'content', 'pinned', 'points', 'criterion', 'start', 'end', 'semester', 'rule', 'needsReview', 'note', 'skipped', 'updateOf'];
-// Dạng dùng ở web (giống dòng sheet cũ): thiếu trường thì để chuỗi rỗng.
+// Dạng dùng ở web: thiếu trường thì để chuỗi rỗng.
 // Bỏ qua mà không có ngày diễn ra: hiện ở ngày đăng bài.
 export const toItem = data => {
   const start = data.start || (data.skipped ? data.postedAt || '' : '');
@@ -277,7 +251,7 @@ function withMarks(groups, marks, showHidden) {
     .map(group => ({ ...group, muted: hiddenByMark(group.mark) }))
     .filter(group => showHidden || !group.muted);
 }
-// Ảnh chụp thông tin sự kiện lưu kèm dấu, để Theo dõi ĐRL vẫn đủ khi sheet đổi.
+// Ảnh chụp thông tin sự kiện lưu kèm dấu, để Theo dõi ĐRL vẫn đủ khi sự kiện bị sửa / xoá.
 export const markSnapshot = item => ({ title: item.title || '', points: item.points || '', criterion: item.criterion || '', semester: item.semester || '', link: item.link || '', start: item.start || '', end: item.end || '', club: item.club || '', rule: item.rule || '' });
 
 // Năm học theo ngày: từ tháng 8 là năm học mới (25/08/2026 → 2026-2027).
@@ -352,8 +326,8 @@ const semesterRank = label => { const match = String(label || '').match(/HK(I{1,
 const criterionCode = value => { const match = String(value || '').match(/(\d+)/); return match && Number(match[1]) >= 1 && Number(match[1]) <= 5 ? `TC${Number(match[1])}` : (value || 'Chưa rõ TC'); };
 // Theo dõi ĐRL: các sự kiện đã tham gia, chia theo học kì (kèm năm học) rồi theo tiêu chí, cộng điểm.
 // Mỗi học kì luôn có đủ 5 tiêu chí (chưa có hoạt động thì 0 điểm).
-// events = sự kiện đọc từ sheet (bảng chính): dấu đã tham gia lấy thông tin mới nhất của sheet (điểm, tiêu chí, cách tính…),
-// sự kiện không còn trong sheet thì dùng ảnh chụp lưu kèm dấu.
+// events = sự kiện đọc từ database (bảng chính): dấu đã tham gia lấy thông tin mới nhất của sự kiện (điểm, tiêu chí, cách tính…),
+// sự kiện không còn trong database thì dùng ảnh chụp lưu kèm dấu.
 // Sự kiện kiểu "absent" (trừ điểm nếu KHÔNG tham gia): chưa tick "Đã tham gia" → tự trừ (missed); đã tick → 0 (excused).
 // Thứ tự trong mỗi tiêu chí (anh chốt 2026-12-22): tick "Đã tham gia" sau thì nằm dưới (joinedAt, từ 0.7.6).
 // Dấu tick cũ chưa có joinedAt: xếp lên trên, theo ngày bắt đầu sự kiện.
@@ -402,31 +376,20 @@ export function drlTracking(marks, { ensure = '', events = [] } = {}) {
     }));
 }
 
-// --- Tải sheet (cache localStorage; chỉ tải lại khi Admin bấm Cập nhật / Lưu, xem drlNeedsReload) ---
+// --- Tải sự kiện (cache localStorage; chỉ tải lại khi Admin bấm Cập nhật / Lưu, xem drlNeedsReload) ---
 export function readDrlCache() {
   try { const data = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); return data && Array.isArray(data.items) ? data : null; } catch { return null; }
 }
 const writeCache = data => { try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch { /* bộ nhớ đầy: bỏ qua */ } };
-// Cần tải lại CSV khi: chưa có cache, hoặc lần cập nhật gần nhất (shared/drlScan.scannedAt) mới hơn lúc tải cache.
+// Cần tải lại khi: chưa có cache, hoặc lần cập nhật gần nhất (shared/drlScan.scannedAt) mới hơn lúc tải cache.
 export const drlNeedsReload = (cache, scannedAt = '') => !cache?.fetchedAt || Boolean(scannedAt && scannedAt > cache.fetchedAt);
 
-// Trả về { items, fetchedAt }. Mặc định đọc cơ sở dữ liệu drlEvents (drl-events-store.js).
-// fetcher (CSV sheet cũ, chỉ còn dùng trong test): sheet chưa chia sẻ công khai thì Google trả trang đăng nhập (HTML) → báo lỗi.
-export async function loadDrlEvents({ force = false, fetcher = null, source = null } = {}) {
+// Trả về { items, fetchedAt } từ cơ sở dữ liệu drlEvents (source: hàm đọc thay thế, dùng trong test).
+export async function loadDrlEvents({ force = false, source = null } = {}) {
   const cache = readDrlCache();
   if (!force && cache) return cache;
-  if (!fetcher) {
-    const items = await (source || (await import('./drl-events-store.js')).fetchDrlEvents)();
-    const data = { items, fetchedAt: new Date().toISOString() };
-    writeCache(data);
-    return data;
-  }
-  const response = await fetcher(DRL_CSV_URL, { cache: 'no-store' });
-  const text = response.ok ? await response.text() : '';
-  if (!response.ok || /^\s*</.test(text)) throw new Error('Chưa tải được sự kiện');
-  // Chưa có trang tổng thì Google trả trang đầu tiên của file (Danh sách CLB): coi như chưa có sự kiện.
-  const ready = fold(text.split('\n')[0]).includes('noi dung');
-  const data = { items: ready ? parseDrlCsv(text) : [], fetchedAt: new Date().toISOString() };
+  const items = await (source || (await import('./drl-events-store.js')).fetchDrlEvents)();
+  const data = { items, fetchedAt: new Date().toISOString() };
   writeCache(data);
   return data;
 }

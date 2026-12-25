@@ -1,5 +1,6 @@
-// Đoạn mã chạy BÊN TRONG trang student.hiu.vn (qua nút dấu trang "Lấy lịch HIU").
-// File này được nhúng nguyên văn (import ?raw) và bọc trong function(MYHOME_ORIGIN){ ... }.
+// Đoạn mã chạy BÊN TRONG trang student.hiu.vn: tiện ích MyHome (menu Cập nhật TKB) chèn vào trang, sau hiu-shim.js.
+// scripts/build-extension.mjs bọc file này trong function(MYHOME_ORIGIN){ ... } → chrome-extension/hiu-collector.js.
+// Gửi thư sang My Home bằng window.open + postMessage; hiu-shim.js đổi hai lệnh đó thành thư qua tiện ích.
 // Không dùng import/biến ngoài. Logic đọc bảng chuyển từ tab-tkb/scraper/scrape_tkb.py.
 'use strict';
 var TKB_URL = 'https://student.hiu.vn/lich-theo-tuan.html';
@@ -139,20 +140,9 @@ function panel() {
   document.body.appendChild(box);
   return box;
 }
-function show(html) { panel().innerHTML = '<strong style="display:block;margin-bottom:6px">My Home · Lấy lịch HIU</strong>' + html; }
-function button(label, primary) { return '<button type="button" style="margin:10px 8px 0 0;padding:8px 12px;border:0;border-radius:9px;cursor:pointer;font:inherit;font-weight:600;' + (primary ? 'background:#252722;color:#fff' : 'background:#eee8dc;color:#252722') + '">' + label + '</button>'; }
+function show(html) { panel().innerHTML = '<strong style="display:block;margin-bottom:6px">My Home · Cập nhật TKB</strong>' + html; }
 
-function download(data) {
-  var blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
-  var link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = 'timetable.json';
-  document.body.appendChild(link);
-  link.click();
-  setTimeout(function () { URL.revokeObjectURL(link.href); link.remove(); }, 1000);
-}
-
-// Kết nối với tab My Home được mở ngay lúc bấm dấu trang.
+// Kết nối với tab My Home (tiện ích đã mở sẵn; hiu-shim.js thay window.open).
 var link = { target: null, ready: false, received: false, queue: [] };
 function connectMyHome() {
   if (!MYHOME_ORIGIN) return;
@@ -170,15 +160,11 @@ function post(message) {
   if (!link.target) return;
   if (link.ready) link.target.postMessage(message, MYHOME_ORIGIN); else link.queue.push(message);
 }
-function offerDownload(data, reason) {
-  show(reason + button('Tải file lịch', true));
-  panel().querySelector('button').onclick = function () { download(data); };
-}
 function sendToMyHome(data) {
-  if (!link.target) return offerDownload(data, 'Trình duyệt chặn mở tab My Home. Bạn có thể tải file lịch rồi chọn file ở nút Cập nhật.');
+  if (!link.target) return show('Không mở được tab My Home. Bấm lại biểu tượng MyHome → Cập nhật TKB.');
   post({ type: 'myhome-hiu-timetable', data: data });
   setTimeout(function () {
-    if (!link.received) offerDownload(data, 'My Home chưa nhận được lịch. Bạn có thể tải file lịch rồi chọn file ở nút Cập nhật.');
+    if (!link.received) show('My Home chưa nhận được lịch. Bấm lại biểu tượng MyHome → Cập nhật TKB.');
   }, 20000);
 }
 
@@ -217,18 +203,14 @@ function progress(weeks) {
 
 async function run() {
   startedAt = Date.now();
-  var mock = Boolean(document.querySelector('[data-mock-hiu]'));
-  if (!/(^|\.)hiu\.vn$/.test(location.hostname) && !mock) {
-    alert('Hãy đăng nhập student.hiu.vn trước, rồi bấm “Lấy lịch HIU” khi đang ở trang HIU.');
-    return;
-  }
-  connectMyHome(); // phải gọi ngay khi bấm, trước mọi bước chờ, để trình duyệt cho mở tab
+  if (!/(^|\.)hiu\.vn$/.test(location.hostname)) return;
+  connectMyHome(); // gọi trước mọi bước chờ để thư tiến độ đầu tiên tới được My Home
   show('Đang mở lịch HIU…');
   post({ type: 'myhome-hiu-progress', text: 'Đang đọc lịch HIU…' });
   var onTkbPage = /lich-theo-tuan/.test(location.pathname) && document.querySelector('table');
   if (!onTkbPage) {
-    var frameDoc = await loadTkbFrame(mock ? new URL('lich-theo-tuan.html', location.href).href : TKB_URL);
-    if (frameDoc === 'login') { show('Bạn chưa đăng nhập HIU (hoặc phiên đã hết hạn). Hãy đăng nhập rồi bấm lại.'); post({ type: 'myhome-hiu-progress', text: 'Chưa đăng nhập HIU. Hãy đăng nhập rồi bấm lại “Lấy lịch HIU”.' }); return; }
+    var frameDoc = await loadTkbFrame(TKB_URL);
+    if (frameDoc === 'login') { show('Bạn chưa đăng nhập HIU (hoặc phiên đã hết hạn). Hãy đăng nhập rồi bấm lại.'); post({ type: 'myhome-hiu-progress', text: 'Chưa đăng nhập HIU. Hãy đăng nhập student.hiu.vn rồi bấm lại biểu tượng MyHome → Cập nhật TKB.' }); return; }
     if (!frameDoc) { location.href = TKB_URL; return; }
     D = frameDoc;
   }

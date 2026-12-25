@@ -1,4 +1,4 @@
-// Nhận lịch HIU do nút "Lấy lịch HIU" gửi sang (window.postMessage) — chỉ chấp nhận từ student.hiu.vn.
+// Nhận lịch HIU do tiện ích MyHome (menu Cập nhật TKB) gửi sang dưới dạng thư từ student.hiu.vn — chỉ chấp nhận nguồn đó.
 // Lịch được giữ tạm trong tab (sessionStorage) cho tới khi tài khoản Member bấm "Lưu vào lịch".
 import { isLocalEmulator } from '../firebase.js';
 import { hiuScanEnd, hiuScanStart, parseHiuTimetable } from './calendar-data.js';
@@ -37,11 +37,6 @@ export function startHiuImportListener() {
     try {
       sessionStorage.setItem(PENDING_KEY, JSON.stringify({ lessons, rangeStart: hiuScanStart(event.data.data), rangeEnd: hiuScanEnd(event.data.data), weekCount: Array.isArray(event.data.data?.weeks) ? event.data.data.weeks.length : 0, scrapedAt: String(event.data.data?.scrapedAt || ''), receivedAt: new Date().toISOString() }));
     } catch { return; }
-    event.source?.postMessage({ type: 'myhome-hiu-received', count: lessons.length }, event.origin);
     window.dispatchEvent(new Event(PENDING_EVENT));
   });
-  // Tab này được mở từ trang HIU: báo cho trang HIU biết My Home đã sẵn sàng nhận lịch.
-  if (window.opener) {
-    try { window.opener.postMessage({ type: 'myhome-hiu-ready' }, '*'); } catch { /* opener đã đóng */ }
-  }
 }

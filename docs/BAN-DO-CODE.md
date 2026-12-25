@@ -73,12 +73,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Dùng ở: main.js, admin-users.js, anki-store.js, auth.js, backup-dialog.js, calendar-store.js, card-guide.js, cloud-store.js và 26 file khác
 - Test: account-switcher, guest-visit-speed, local-emulator, managed-accounts, page-speed
 
-**src/hiu/bookmarklet.js**: Tạo nút dấu trang "Lấy lịch HIU": bọc collector.js (nguyên văn) và gắn địa chỉ My Home sẽ nhận lịch.
-- Export: PRODUCTION_ORIGIN, hiuTargetOrigin, buildHiuBookmarklet
-- Dùng ở: living-room.js, scripts/build-extension.mjs
-- Test: hiu-collector
-
-**src/hiu/collector.js**: Đoạn mã chạy BÊN TRONG trang student.hiu.vn (qua nút dấu trang "Lấy lịch HIU"). File này được nhúng nguyên văn (import ?raw) và bọc trong function(MYHOME_ORIGIN){ ... }.
+**src/hiu/collector.js**: Đoạn mã chạy BÊN TRONG trang student.hiu.vn: tiện ích MyHome (menu Cập nhật TKB) chèn vào trang, sau hiu-shim.js. scripts/build-extension.mjs bọc file này trong…
 - Test: hiu-collector
 
 **src/main.js**: Khung app: thanh đầu trang, chuyển trang, menu Tài khoản, mục Thông tin, thông báo lỗi chung.
@@ -255,10 +250,10 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Export: fetchDrlEvents, saveDrlEvents, updateDrlEvent, fetchDrlPosts, saveDrlPosts, drlEventStore
 - Dùng ở: drl-events.js, living-room.js
 
-**src/modules/drl-events.js**: Sự kiện điểm rèn luyện (ĐRL): gom bài trùng, xếp Sắp / Đang / Đã kết thúc, tính điểm phiếu ĐRL. Dữ liệu lấy từ Firestore drlEvents (drl-events-store.js) từ 2026-12-11.
-- Export: DRL_SHEET_ID, DRL_DATA_SHEET, DRL_CLUB_SHEET, sheetCsvUrl, DRL_CSV_URL, parseCsv, isoFromVnDate, shortTitle, summaryText, pointsLabel, rowsToEvents, parseDrlCsv, isRepost, crossClubMatch, hasDrl, similarTitle, groupEvents, SOON_DAYS, daysUntil, withStatus, upcomingDrlEvents, EVENT_FIELDS, toItem, drlEventSections, drlNeedsFilling, drlEventsOn, drlEventsForDay, firstWords, drlEventDays, DRL_MARKS, phieuCode, drlEventKey, hiddenByMark, groupMark, markSnapshot, schoolYear, DRL_CRITERIA, drlRank, drlScore, currentSemesterLabel, drlTracking, readDrlCache, drlNeedsReload, loadDrlEvents
+**src/modules/drl-events.js**: Sự kiện điểm rèn luyện (ĐRL): gom bài trùng, xếp Sắp / Đang / Đã kết thúc, tính điểm phiếu ĐRL. Dữ liệu lấy từ Firestore drlEvents (drl-events-store.js) từ 2026-12-11…
+- Export: parseCsv, isoFromVnDate, shortTitle, summaryText, pointsLabel, isRepost, crossClubMatch, hasDrl, similarTitle, groupEvents, SOON_DAYS, daysUntil, withStatus, upcomingDrlEvents, EVENT_FIELDS, toItem, drlEventSections, drlNeedsFilling, drlEventsOn, drlEventsForDay, firstWords, drlEventDays, DRL_MARKS, phieuCode, drlEventKey, hiddenByMark, groupMark, markSnapshot, schoolYear, DRL_CRITERIA, drlRank, drlScore, currentSemesterLabel, drlTracking, readDrlCache, drlNeedsReload, loadDrlEvents
 - Dùng ở: admin-users.js, drl-events-store.js, drl-import.js, drl-ranking.js, drl-scan.js, living-room.js
-- Test: drl-events
+- Test: drl-events, drl-rows
 
 **src/modules/drl-import.js**: Nút "Cập nhật" sự kiện ĐRL trong app Mac (Admin). Anh chốt lại 2026-12-16: 1. Lấy file drl-….json mới nhất trong Tải về (tiện ích MyHome xuất).
 - Export: HAIKU, HAIKU_BATCH, WAIT_LIMIT_MS, WAIT_STEP_MS, FRESH_MS, filePosts, keyPosts, fileTime, sortPosts, dateRangeOf, fillDates, eventOf, fillWithHaiku, samePrompt, parseSame, checkSameWithHaiku, suspectNote, importReport, importScanFile, KNOWN_PER_CLUB, scannerKnown, encodeKnown, updateFromExtension
@@ -291,7 +286,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Dùng ở: main.js
 - Test: auth-multi-account, firebase-cloud, gmail-only
 
-**src/modules/hiu-import.js**: Nhận lịch HIU do nút "Lấy lịch HIU" gửi sang (window.postMessage) — chỉ chấp nhận từ student.hiu.vn.
+**src/modules/hiu-import.js**: Nhận lịch HIU do tiện ích MyHome (menu Cập nhật TKB) gửi sang dưới dạng thư từ student.hiu.vn — chỉ chấp nhận nguồn đó.
 - Export: HIU_ORIGIN, PENDING_EVENT, PROGRESS_EVENT, readPendingHiuImport, clearPendingHiuImport, startHiuImportListener
 - Dùng ở: main.js, living-room.js
 - Test: hiu-collector
@@ -657,9 +652,9 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Export: MAP_FILE, TASKS, purposeOf, exportsOf, buildMap
 - Test: ban-do-code
 
-**scripts/build-extension.mjs**: Tạo chrome-extension/hiu-collector.js từ src/hiu/collector.js (giống nút dấu trang "Lấy lịch HIU", gửi về web chính thức). Chạy: node scripts/build-extension.mjs — mỗi…
-- Export: extensionCollector
-- Test: ai-ask, drl-scan
+**scripts/build-extension.mjs**: Tạo chrome-extension/hiu-collector.js từ src/hiu/collector.js (menu Cập nhật TKB của tiện ích, gửi về web chính thức). Chạy: node scripts/build-extension.mjs — mỗi khi…
+- Export: PRODUCTION_ORIGIN, extensionCollector
+- Test: ai-ask, drl-scan, hiu-collector
 
 **scripts/local.mjs**: npm run local — chạy My Home hoàn toàn trên máy: Firebase Emulator (Auth + Firestore + Functions + Storage, project demo-my-home-local) + Vite ở chế độ "emulator" tại…
 - Test: local-emulator
