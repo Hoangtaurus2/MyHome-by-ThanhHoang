@@ -4,7 +4,7 @@ export const EXT_CHANGELOG = [
   {
     version: '1.5.0',
     date: '2026-12-23',
-    changes: ['Quét ĐRL chạy phía sau: cửa sổ quét không giành chuột, bàn phím, không tự nhảy lên trên nữa. Cần mở Cốc Cốc bằng biểu tượng "Cốc Cốc (quét ĐRL)" (app MyHome tự mở kiểu đó) thì cửa sổ bị che vẫn quét được; đừng thu nhỏ cửa sổ quét xuống Dock.', 'Cửa sổ quét sát lề trái, bề ngang 200px, không thanh tab (cửa sổ thường của Cốc Cốc không hẹp được dưới ~880px).', 'Số bài mỗi CLB mặc định "Tới 2 bài cũ": quét tới khi gặp 2 bài cũ liên tiếp, tối đa 20 bài. Tiện ích tự nhớ bài mới nhất của từng CLB sau mỗi lần quét (lần đầu mỗi CLB quét 20 bài).', 'Quét xong (hoặc dừng) tự lưu file vào Tải về và hiện thông báo của máy.']
+    changes: ['Quét ĐRL chạy phía sau: cửa sổ quét không giành chuột, bàn phím, không tự nhảy lên trên nữa. Cần mở Cốc Cốc bằng biểu tượng "Cốc Cốc (quét ĐRL)" (app MyHome tự mở kiểu đó) thì cửa sổ bị che vẫn quét được; đừng thu nhỏ cửa sổ quét xuống Dock.', 'Cửa sổ quét sát lề trái, bề ngang 400px, không thanh tab (cửa sổ thường của Cốc Cốc không hẹp được dưới ~880px).', 'Số bài mỗi CLB mặc định "Tới 2 bài cũ": quét tới khi gặp 2 bài cũ liên tiếp, tối đa 20 bài. Tiện ích tự nhớ bài mới nhất của từng CLB sau mỗi lần quét (lần đầu mỗi CLB quét 20 bài).', 'Quét xong (hoặc dừng) tự lưu file vào Tải về và hiện thông báo của máy.']
   },
   {
     version: '1.3.0',

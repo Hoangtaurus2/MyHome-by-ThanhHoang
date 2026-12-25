@@ -18,8 +18,9 @@ let clubs = [];
 let skip = new Set(); // STT các CLB anh bỏ tick (không quét)
 const picked = () => clubs.filter(club => !skip.has(club.stt));
 let running = false; let stopAsked = false; let lastScan = null;
-let knownByClub = null; // { STT: [giờ đăng (giây)] }: app gửi qua ?known= + tiện ích nhớ (drlKnown); null = quét N bài
-const untilOld = () => settings.count === UNTIL_OLD || Boolean(knownByClub);
+let appKnown = null; // { STT: [giờ đăng (giây)] } app gửi qua ?known=
+let knownByClub = null; // bài đã biết của lần quét đang chạy: appKnown + tiện ích nhớ (drlKnown); null = quét N bài
+const untilOld = () => settings.count === UNTIL_OLD;
 
 $('[data-sheet]').href = SHEET_URL;
 
@@ -103,8 +104,8 @@ let scanTabId = null;
 // Facebook chỉ tải thêm bài khi trang đang hiện. 1.5.0: Cốc Cốc mở kèm công tắc --disable-features=MacWebContentsOcclusion
 // thì cửa sổ bị che vẫn tính là hiện, nên cửa sổ quét mở phía sau (không giành chuột, bàn phím); thu nhỏ xuống Dock thì vẫn bị ẩn.
 async function openScanWindow() {
-  // Sát lề trái, hẹp nhất Cốc Cốc cho (200px; thử Facebook thật 2026-12-23 vẫn tải bài đều).
-  const bounds = { left: screen.availLeft || 0, top: screen.availTop || 0, width: 200, height: screen.availHeight };
+  // Sát lề trái, rộng 400px (anh chốt 2026-12-25; 200px thử Facebook thật 2026-12-23 vẫn tải bài đều nhưng anh thấy quá nhỏ).
+  const bounds = { left: screen.availLeft || 0, top: screen.availTop || 0, width: 400, height: screen.availHeight };
   // Cửa sổ kiểu popup (không thanh tab, thanh địa chỉ): cửa sổ thường của Cốc Cốc không cho hẹp dưới ~880px.
   const win = await chrome.windows.create({ url: 'about:blank', focused: false, type: 'popup', ...bounds });
   scanTabId = win.tabs[0].id;
@@ -175,7 +176,7 @@ async function runScan(list, retry = false) {
   list.forEach(club => setStatus(clubs.indexOf(club), '<span class="muted">Sẵn sàng</span>'));
   // Tới 2 bài cũ: giờ đăng các bài đã biết = app gửi (nếu có) + tiện ích nhớ từ các lần quét trước.
   const { drlKnown } = await chrome.storage.local.get('drlKnown'); let known = drlKnown || {};
-  if (untilOld()) knownByClub = mergeKnown(knownByClub, known);
+  knownByClub = untilOld() ? mergeKnown(appKnown, known) : null;
   const limit = untilOld() ? KNOWN_MAX : settings.count;
   const startedAt = Date.now(); const scan = { scannedAt: new Date().toISOString(), options: { ...settings }, target: list.length, clubs: [] };
   let current = 0; let fresh = 0; let weak = 0; let stopNote = '';
@@ -266,10 +267,10 @@ $('[data-export]').addEventListener('click', () => lastScan && exportScan(lastSc
 $('[data-stop]').addEventListener('click', () => { stopAsked = true; progress(`${$('[data-progress]').textContent}\nĐang dừng sau trang hiện tại…`); });
 window.addEventListener('beforeunload', event => { if (running) { event.preventDefault(); event.returnValue = ''; } });
 
-// App MyHome mở trang với ?auto=1 (nút Cập nhật, chưa có file mới): tự quét tất cả CLB với 5 bài · An toàn.
+// App MyHome mở trang với ?auto=1 (nút Cập nhật, chưa có file mới): tự quét tất cả CLB · Tới 2 bài cũ · An toàn.
 const query = new URLSearchParams(location.search);
 const auto = query.has('auto');
-if (auto) knownByClub = decodeKnown(query.get('known'));
+if (auto) appKnown = decodeKnown(query.get('known'));
 loadSettings().then(loadClubs).then(() => {
   if (!auto || !clubs.length) return;
   history.replaceState(null, '', location.pathname);

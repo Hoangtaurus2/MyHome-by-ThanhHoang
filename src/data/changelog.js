@@ -57,7 +57,7 @@ export const CHANGELOG = [
       improved: [
         'Quét ĐRL (tiện ích 1.5.0): cửa sổ quét mở phía sau, không giành chuột và bàn phím, không tự nhảy lên trên nữa. Cửa sổ quét bị các cửa sổ khác che vẫn quét được, chỉ đừng thu nhỏ nó xuống Dock.',
         'Nút Cập nhật ĐRL mở Cốc Cốc kèm công tắc quét phía sau. Cốc Cốc đang mở sẵn mà chưa có công tắc thì app báo; biểu tượng "Cốc Cốc (quét ĐRL)" trong thư mục Ứng dụng mở lại Cốc Cốc đúng kiểu.',
-        'Trang "Lấy bài viết mới": cửa sổ quét sát lề trái, hẹp 200px; số bài mặc định "Tới 2 bài cũ" (tiện ích tự nhớ bài mới nhất của từng CLB, lần đầu mỗi CLB quét 20 bài); quét xong tự lưu file vào Tải về và hiện thông báo.',
+        'Trang "Lấy bài viết mới": cửa sổ quét sát lề trái, rộng 400px; số bài mặc định "Tới 2 bài cũ" (tiện ích tự nhớ bài mới nhất của từng CLB, lần đầu mỗi CLB quét 20 bài); quét xong tự lưu file vào Tải về và hiện thông báo.',
       ],
     },
   },
