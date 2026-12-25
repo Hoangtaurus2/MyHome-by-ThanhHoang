@@ -132,17 +132,21 @@ export function clubPostsView(book, stt) {
 const LANG_TAG = /\[?\s*(?:english|vietnamese|tiếng việt|tiếng anh)\s+(?:below|bên dưới|ở dưới)\s*\]?/giu;
 const TAG_ONLY = /^(?:\s*(?:\[[^\]\n]{1,40}\]|\|[^|\n]{1,40}\||#\S+|[-–:•]+))+\s*$/u;
 const LEAD_WORDS = /^(?:english below|vietnamese below)\s*/;
+// Mọi kiểu nhãn hỗ trợ truyền thông ("| HỖ TRỢ TRUYỀN THÔNG |", "[Hỗ trợ truyền thông]", "#Hỗ_trợ_truyền_thông", "[HTTT]") → "[HTTT]".
+const MEDIA_WORDS = 'h[oỗô][\\s_]*tr[ợo][\\s_]*truy[eềê]n[\\s_]*th[oôố]ng';
+const MEDIA_TAG = new RegExp(`\\[\\s*(?:${MEDIA_WORDS}|httt)\\s*\\]|\\|\\s*${MEDIA_WORDS}\\s*\\||#${MEDIA_WORDS}|^${MEDIA_WORDS}\\b`, 'giu');
+const shortMedia = text => text.replace(MEDIA_TAG, '[HTTT]').replace(/(\[HTTT\]\s*)+/g, '[HTTT] ').trim();
 export function postHeadline(post) {
   const lines = String(post.x || '').split('\n').map(line => line.replace(LANG_TAG, ' ').replace(/\s+/g, ' ').trim()).filter(line => /[\p{L}\p{N}]/u.test(line));
   if (lines.length) {
     let at = 0; const tags = [];
     while (at < lines.length - 1 && TAG_ONLY.test(lines[at])) tags.push(lines[at++]);
-    return [...tags, lines[at]].join(' ').slice(0, 160);
+    return shortMedia([...tags, lines[at]].join(' ')).slice(0, 160);
   }
   let plain = String(post.h || '');
   for (let i = 0; i < 3 && LEAD_WORDS.test(plain); i += 1) plain = plain.replace(LEAD_WORDS, '');
   if (plain.length < 15 && post.n) { plain = String(post.n); for (let i = 0; i < 3 && LEAD_WORDS.test(plain); i += 1) plain = plain.replace(LEAD_WORDS, ''); plain = plain.slice(0, 100); }
-  return plain.slice(0, 160) || '(không có chữ)';
+  return shortMedia(plain.replace(/^ho tro truyen thong\b/, '[HTTT]')).slice(0, 160) || '(không có chữ)';
 }
 
 // STT mới = lớn hơn mọi STT đang có VÀ mọi STT bài trong sổ còn mang (CLB đã xoá), để bài cũ không gắn nhầm sang CLB mới.
