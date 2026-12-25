@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.22',
+    date: '2026-12-25',
+    title: 'Chỉnh sự kiện: Vẫn hiện / Không hiện (trùng)',
+    status: 'local',
+    changes: {
+      improved: [
+        'Hộp Chỉnh sự kiện ĐRL (Admin): ô "Bỏ qua" thành 2 ô chọn một: "Vẫn hiện, ở lịch sự kiện" (bài không ghi rõ, Member tự quyết) và "Không hiện, sự kiện trùng" (ẩn khỏi lịch và không tính điểm với mọi người; Admin bấm "Hiện … sự kiện đã ẩn" để bỏ tick).'
+      ],
+    },
+  },
+  {
     version: '0.7.21',
     date: '2026-12-25',
     title: 'Sổ ĐRL điền lại nội dung bài cũ',

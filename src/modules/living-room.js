@@ -559,7 +559,10 @@ function drlEventDialogHtml(item) {
         <label>Kết thúc<input type="date" name="end" value="${value('end')}"></label>
       </div>
       <div class="drl-ev-link-row"><label for="drl-ev-link">Link</label>${safeLink(item.link) ? `<a class="drl-ev-open" href="${escapeHtml(safeLink(item.link))}" target="_blank" rel="noopener noreferrer">Mở bài gốc ↗</a>` : ''}</div><input id="drl-ev-link" name="link" type="url" value="${value('link')}">
-      <label class="drl-event-skip"><input type="checkbox" name="skipped"${item.skipped ? ' checked' : ''}> <span><b>Bỏ qua</b>: đã xem nhưng bài không ghi rõ, không bổ sung được. Vẫn hiện ở lịch để Member tự quyết ẩn hay tham gia.</span></label>
+      <fieldset class="drl-event-rule drl-event-show"><legend>Bài không ghi rõ (đã xem, không bổ sung được)</legend>
+        <label><input type="checkbox" name="skipped" data-drl-one${item.skipped && !item.duplicate ? ' checked' : ''}> Vẫn hiện, ở lịch sự kiện</label>
+        <label><input type="checkbox" name="duplicate" data-drl-one${item.duplicate ? ' checked' : ''}> Không hiện, sự kiện trùng</label>
+      </fieldset>
       <fieldset class="drl-event-rule"><legend>Cách tính</legend>
         <label><input type="radio" name="rule" value="join"${absent ? '' : ' checked'}> Cộng điểm khi tham gia</label>
         <label><input type="radio" name="rule" value="absent"${absent ? ' checked' : ''}> Trừ điểm nếu KHÔNG tham gia</label>
@@ -680,7 +683,8 @@ export function mountLivingRoom(root, account = null) {
     root.querySelector('.calendar-panel')?.classList.toggle('is-events-mode', !showPersonal);
     // Guest cũng tick được (chỉ giữ trên màn hình, không lưu) — xem updateDrlMark.
     const drlMarks = view.drlMarks;
-    const drlItems = view.drl.items;
+    // Sự kiện Admin đánh dấu trùng: không hiện ở lịch, không tính điểm; riêng danh sách của Admin vẫn có (ẩn sẵn) để bỏ đánh dấu.
+    const drlItems = view.drl.items.filter(item => !item.duplicate);
     if (addForm) addForm.hidden = showPersonal;
     // Sự kiện: ngày lễ lớn + sự kiện Admin thêm; Lịch học: chỉ buổi học (TKB + học thêm), không có sự kiện.
     const events = showPersonal ? [] : [...vnHolidays(view.year - 1), ...vnHolidays(view.year), ...vnHolidays(view.year + 1), ...view.customEvents.map(item => ({ ...item, kind: 'custom' }))];
@@ -702,7 +706,7 @@ export function mountLivingRoom(root, account = null) {
     const drlSection = root.querySelector('[data-drl-section]');
     drlSection.hidden = showPersonal;
     showLeaderboard(memberRole ? showPersonal : !showPersonal);
-    if (!showPersonal) root.querySelector('[data-drl-list]').innerHTML = drlListHtml({ ...view.drl, items: drlItems }, todayIso, { iso: view.selectedIso, hasDayEvents: events.some(item => item.date === view.selectedIso), marks: drlMarks, canMark: true, showHidden: view.drlShowHidden, admin, leaving: drlLeaving });
+    if (!showPersonal) root.querySelector('[data-drl-list]').innerHTML = drlListHtml({ ...view.drl, items: admin ? view.drl.items : drlItems }, todayIso, { iso: view.selectedIso, hasDayEvents: events.some(item => item.date === view.selectedIso), marks: drlMarks, canMark: true, showHidden: view.drlShowHidden, admin, leaving: drlLeaving });
     root.querySelector('[data-agenda-date]').innerHTML = dateRow(fromIsoDate(view.selectedIso), view.selectedIso);
     root.querySelector('[data-agenda]').innerHTML = agendaHtml({ iso: view.selectedIso, todayIso, now, lessons: shownLessons, extras: showPersonal ? view.custom : [], hiddenLessons: showPersonal ? allMine.filter(item => item.hidden) : [], events, member: hasLessons, admin, titles: lessonTitles(), starred: view.starred, stars: showPersonal, eventsMode: !showPersonal, resources: { links: view.libLinks, ankiIndex: view.ankiIndex } });
     root.querySelector('[data-month-label]').textContent = `${MONTH_NAMES[view.month]}, ${view.year}`;
@@ -858,6 +862,8 @@ export function mountLivingRoom(root, account = null) {
       try { await action(); closeEditor(); } catch (failure) { error.textContent = failure?.message || 'Không lưu được.'; form.querySelectorAll('button').forEach(button => { button.disabled = false; }); }
     };
     editor.addEventListener('click', event => { if (event.target === editor) closeEditor(); });
+    // Nhóm ô tick chọn một (vd Vẫn hiện / Không hiện ở hộp Chỉnh sự kiện): tick ô này thì bỏ ô kia.
+    form.addEventListener('change', event => { if (event.target.matches?.('[data-drl-one]') && event.target.checked) form.querySelectorAll('[data-drl-one]').forEach(box => { if (box !== event.target) box.checked = false; }); });
     editor.querySelectorAll('[data-close-dialog]').forEach(button => button.addEventListener('click', closeEditor));
     form.addEventListener('submit', event => { event.preventDefault(); run(() => onSave(Object.fromEntries(new FormData(form)))); });
     editor.querySelector('[data-delete-item]')?.addEventListener('click', () => run(onDelete));
@@ -875,9 +881,12 @@ export function mountLivingRoom(root, account = null) {
       if (!keys.length) throw new Error('Không tìm thấy sự kiện để lưu.');
       const title = String(values.title || '').trim().slice(0, 200) || group.title;
       const shared = { points, criterion: values.criterion || '', semester: values.semester || '', start: values.start || '', end: values.end || values.start || '', rule: values.rule === 'absent' ? 'absent' : '' };
-      const skipped = values.skipped === 'on';
-      const needsReview = !skipped && !(shared.points && shared.criterion && shared.start);
-      const status = { needsReview, skipped, note: needsReview ? 'thiếu thông tin' : '' };
+      // Hai ô (anh chốt 2026-12-25): "Vẫn hiện, ở lịch sự kiện" = skipped; "Không hiện, sự kiện trùng" = duplicate (ẩn với mọi người,
+      // Admin vẫn thấy khi bấm "Hiện … sự kiện đã ẩn" để bỏ tick).
+      const duplicate = values.duplicate === 'on';
+      const skipped = values.skipped === 'on' && !duplicate;
+      const needsReview = !skipped && !duplicate && !(shared.points && shared.criterion && shared.start);
+      const status = { needsReview, skipped, duplicate, note: needsReview ? 'thiếu thông tin' : '' };
       const own = { title, link: String(values.link || '').trim() || group.link };
       const { updateDrlEvent } = await import('./drl-events-store.js');
       try {
