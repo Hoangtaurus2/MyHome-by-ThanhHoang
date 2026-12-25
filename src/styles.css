@@ -162,10 +162,6 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .drl-club-posts li .drl-club-post-time { color: var(--muted); font-size: 12px; }
 .drl-club-posts li p { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 .drl-club-posts li .drl-chips { margin-top: 3px; }
-.drl-chip.is-muted { color: var(--muted); }
-.drl-club-filter { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; padding: 10px 12px; background: var(--paper); border-bottom: 1px solid var(--line); }
-.drl-club-filter .drl-chip { border: 0; padding: 4px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.drl-club-filter .drl-chip.is-on { background: var(--ink); color: var(--white); }
 .hiu-steps { display: grid; gap: 14px; margin: 0; padding-left: 20px; font-size: 14px; }
 .hiu-steps li { display: grid; gap: 8px; justify-items: start; }
 .hiu-steps small { color: var(--muted); font-size: 12px; }

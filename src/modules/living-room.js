@@ -122,14 +122,13 @@ const DRL_CLUB_HEAD = {
   view: '<tr><th>STT</th><th>Tên trang</th><th class="pick">Quét</th><th class="num" title="Bài có điểm rèn luyện, không tính recap và hỗ trợ truyền thông (HTTT)">Tổng</th><th class="pick"></th></tr>',
   edit: '<tr><th>STT</th><th>Tên trang</th><th>Link Facebook</th><th class="pick">Quét</th><th></th></tr>'
 };
-// Một bài trong danh sách Xem: giờ đăng, dòng đầu, thẻ Có ĐRL / Không có ĐRL (thẻ chi tiết hiện khi rê chuột) + thẻ ĐRL của sự kiện (điểm, tiêu chí, học kì) + link bài.
+// Một bài trong danh sách Xem (anh bỏ thẻ lọc 2026-12-25): giờ đăng, dòng đầu, thẻ ĐRL của sự kiện (điểm, tiêu chí, học kì) + link bài.
 // Bài cũ chép từ database bản trước không có link: mã số (n…) thì mở facebook.com/<mã>, không thì mở trang CLB.
-function drlClubPostHtml(post, { vnTimeText, statusWords, headline, event, clubUrl }) {
+function drlClubPostHtml(post, { vnTimeText, headline, event, clubUrl }) {
   const points = pointsLabel(event?.points);
   const own = safeLink(post.link) || (/^n\d{6,}$/.test(post.id || '') ? `https://www.facebook.com/${post.id.slice(1)}` : '') || safeLink(event?.link);
   const link = own || safeLink(clubUrl);
   const chips = [
-    `<span class="drl-chip ${post.drl ? 'is-points' : 'is-muted'}" title="${escapeHtml(statusWords[post.st] || '')}">${post.drl ? 'Có ĐRL' : 'Không có ĐRL'}</span>`,
     points.text ? `<span class="drl-chip is-points${points.negative ? ' is-negative' : ''}">${escapeHtml(points.text)}</span>` : '',
     event?.criterion ? `<span class="drl-chip">${escapeHtml(event.criterion)}</span>` : '',
     event?.semester ? `<span class="drl-chip">${escapeHtml(event.semester)}</span>` : '',
@@ -1139,7 +1138,7 @@ export function mountLivingRoom(root, account = null) {
       const totals = book.clubDrlTotals(list.book);
       // Sự kiện ĐRL (database) theo khoá, để bài đã thành sự kiện hiện thẻ điểm / tiêu chí và link bài gốc.
       // Đọc ngầm sau khi hộp đã hiện (không bắt anh chờ database); đọc xong thì vẽ lại nếu đang xem bài.
-      let eventsByKey = new Map(); let shownStt = ''; let filter = '';
+      let eventsByKey = new Map(); let shownStt = '';
       let mode = 'view'; // view | edit | posts
       document.body.insertAdjacentHTML('beforeend', drlClubsDialogHtml());
       dialog = document.body.lastElementChild;
@@ -1160,12 +1159,9 @@ export function mountLivingRoom(root, account = null) {
         if (mode === 'posts') {
           const club = clubs.find(item => item.stt === stt) || { stt, name: '' };
           const all = book.clubPostsView(list.book, stt);
-          const withDrl = all.filter(post => post.drl).length;
-          if (!filter) filter = withDrl ? 'drl' : 'none';
-          const posts = all.filter(post => post.drl === (filter === 'drl'));
-          hint.textContent = `${club.stt}. ${club.name} · ${all.length} bài đã quét, mới nhất ở trên`;
-          const tabs = `<div class="drl-club-filter">${[['drl', `Có ĐRL (${withDrl})`], ['none', `Không có ĐRL (${all.length - withDrl})`]].map(([key, label]) => `<button type="button" class="drl-chip${filter === key ? ' is-on' : ''}" data-club-filter="${key}" aria-pressed="${filter === key}">${label}</button>`).join('')}</div>`;
-          main.innerHTML = tabs + (posts.length ? `<ol class="drl-club-posts">${posts.map(post => drlClubPostHtml(post, { vnTimeText: book.vnTimeText, statusWords: book.STATUS_WORDS, headline: book.postHeadline, event: eventsByKey.get(post.ev), clubUrl: club.url })).join('')}</ol>` : `<p class="drl-part-empty">${all.length ? 'Không có bài nào ở thẻ này.' : 'CLB này chưa có bài nào trong sổ.'}</p>`);
+          const posts = all;
+          hint.textContent = `${club.stt}. ${club.name} · ${all.length} bài đã quét, mới nhất ở trên · ${totals[stt] || 0} bài có điểm rèn luyện`;
+          main.innerHTML = (posts.length ? `<ol class="drl-club-posts">${posts.map(post => drlClubPostHtml(post, { vnTimeText: book.vnTimeText, headline: book.postHeadline, event: eventsByKey.get(post.ev), clubUrl: club.url })).join('')}</ol>` : `<p class="drl-part-empty">CLB này chưa có bài nào trong sổ.</p>`);
           left.innerHTML = '<button type="button" class="text-btn" data-club-back>‹ Quay lại</button>';
           return;
         }
@@ -1181,9 +1177,7 @@ export function mountLivingRoom(root, account = null) {
         if (event.target.closest('[data-club-settings]')) { read(); mode = 'edit'; paint(); return; }
         if (event.target.closest('[data-club-back]')) { if (mode === 'edit') read(); mode = 'view'; paint(); return; }
         const show = event.target.closest('[data-club-posts]');
-        if (show) { read(); mode = 'posts'; filter = ''; shownStt = show.dataset.clubPosts; paint(shownStt); main.scrollTop = 0; return; }
-        const pick = event.target.closest('[data-club-filter]');
-        if (pick) { filter = pick.dataset.clubFilter; paint(shownStt); return; }
+        if (show) { read(); mode = 'posts'; shownStt = show.dataset.clubPosts; paint(shownStt); main.scrollTop = 0; return; }
         if (event.target.closest('[data-club-add]')) { read(); clubs.push({ stt: book.nextStt(clubs, list.usedStt), name: '', url: '', active: true, note: '' }); paint(); main.querySelector('tr:last-child [name="name"]')?.focus(); return; }
         const remove = event.target.closest('[data-club-remove]');
         if (remove) { read(); clubs = clubs.filter(club => club.stt !== remove.dataset.clubRemove); paint(); }
