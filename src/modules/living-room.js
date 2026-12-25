@@ -628,14 +628,13 @@ export function mountLivingRoom(root, account = null) {
         rankingBackfilled = true;
         const stored = new Map(rankingStored.map(row => [row.uid, row]));
         rows.forEach(row => { const entry = scoreEntry(row, semester); if (!sameScore(stored.get(row.uid), entry)) saveDrlScore(row.uid, entry).catch(() => {}); });
-        // Bỏ điểm cũ của người không còn trong danh sách (hạ khỏi Member, bị khoá, tài khoản thử nghiệm).
+        // Bỏ điểm cũ của người không còn trong danh sách (không còn là User/Member, bị khoá).
         const kept = new Set(rows.map(row => row.uid));
         rankingStored.filter(row => !kept.has(row.uid)).forEach(row => deleteDrlScore(row.uid).catch(() => {}));
       }
       return { loading: rankingState === 'loading', error: rankingState === 'error', rows };
     }
-    // Tài khoản thử nghiệm của Admin (isManaged): xem bảng được nhưng không lên bảng.
-    const own = view.drlMarksReady && !account.isManaged ? drlRankingRows([{ uid: account.uid, name: account.name, marks: view.drlMarks, extra: view.drlExtra }], { semester, events })[0] : null;
+    const own = view.drlMarksReady ? drlRankingRows([{ uid: account.uid, name: account.name, marks: view.drlMarks, extra: view.drlExtra }], { semester, events })[0] : null;
     if (own && eventsReady && rankingState === 'done') {
       const entry = scoreEntry(own, semester);
       if (!sameScore(ownSaved, entry)) { ownSaved = entry; saveDrlScore(account.uid, entry).catch(() => {}); }

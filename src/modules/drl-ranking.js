@@ -1,5 +1,5 @@
-// Bảng xếp hạng Điểm rèn luyện (chỉ Admin, tab Sự kiện ở Phòng khách, anh chốt 2026-12-24):
-// tên + tổng ĐRL học kì hiện tại của từng Member, tính từ phần theo dõi ĐRL họ tự tick/nhập (users/{uid}/timetable/drlMarks).
+// Bảng xếp hạng Điểm rèn luyện (tab Sự kiện ở Phòng khách, Admin + Member xem, anh chốt 2026-12-24):
+// tên + tổng ĐRL học kì hiện tại của từng User/Member (từ 0.7.20, kể cả tài khoản thử nghiệm), tính từ phần theo dõi ĐRL họ tự tick/nhập (users/{uid}/timetable/drlMarks).
 import { drlScore, drlTracking } from './drl-events.js';
 import { escapeHtml } from './access-policy.js';
 import { boardName } from '../../functions/src/fire-rules.js';
@@ -18,17 +18,18 @@ export function drlRankingHtml(rows, { semester = '', loading = false, error = f
   const head = `<header><h4>Bảng xếp hạng Điểm rèn luyện</h4><strong>${escapeHtml(semester)}</strong></header>`;
   const body = error ? '<p class="drl-part-empty">Chưa tải được bảng xếp hạng.</p>'
     : loading ? '<p class="drl-part-empty">Đang tải…</p>'
-      : !rows?.length ? '<p class="drl-part-empty">Chưa có Member nào.</p>'
+      : !rows?.length ? '<p class="drl-part-empty">Chưa có ai.</p>'
         : `<ol class="drl-ranking-list">${rows.map((row, at) => `<li class="${at < 3 ? `is-top is-top-${at + 1}` : ''}"><span class="drl-ranking-rank">${at + 1}</span><span class="drl-ranking-name">${escapeHtml(row.name)}</span><b>${row.total}<small> /100 · ${escapeHtml(row.rank)}</small></b></li>`).join('')}</ol>`;
   return `<section class="drl-track-semester drl-ranking">${head}${body}</section>`;
 }
 
-// Đọc mọi Member đang hoạt động + ô check ĐRL của từng người (Admin đọc được theo firestore.rules).
+// Đọc mọi User/Member đang hoạt động + ô check ĐRL của từng người (Admin đọc được theo firestore.rules).
+export const DRL_RANKING_ROLES = ['user', 'member'];
 export async function loadDrlRankingMembers() {
   const [{ collection, doc, getDoc, getDocs, query, where }, { db }] = await Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
-  const users = await getDocs(query(collection(db, 'users'), where('role', '==', 'member')));
-  // Bỏ tài khoản thử nghiệm (tài khoản con của Admin, isManaged) để bảng chỉ có Member thật.
-  const active = users.docs.filter(user => user.data().status === 'active' && !user.data().isManaged);
+  const users = await getDocs(query(collection(db, 'users'), where('role', 'in', DRL_RANKING_ROLES)));
+  // Tài khoản thử nghiệm (vd "Hoàng Member") vẫn lên bảng (anh chốt 2026-12-25).
+  const active = users.docs.filter(user => user.data().status === 'active');
   return Promise.all(active.map(async user => {
     const data = (await getDoc(doc(db, 'users', user.id, 'timetable', 'drlMarks'))).data() || {};
     return { uid: user.id, name: user.data().displayName || user.data().email || '', marks: data.marks || {}, extra: data.extra || {} };
@@ -54,7 +55,7 @@ export async function loadDrlScores(semester) {
   return snapshot.docs.map(item => ({ uid: item.id, ...item.data() }));
 }
 
-// Admin bỏ khỏi bảng: người không còn là Member đang hoạt động, tài khoản thử nghiệm.
+// Admin bỏ khỏi bảng: người không còn là User/Member đang hoạt động.
 export async function deleteDrlScore(uid) {
   const [{ deleteDoc, doc }, { db }] = await Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
   await deleteDoc(doc(db, 'drlScores', uid));

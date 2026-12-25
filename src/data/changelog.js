@@ -3,6 +3,21 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.20',
+    date: '2026-12-25',
+    title: 'Bảng ĐRL có cả User, bảng Admin thêm Ngày tham gia và ĐRL',
+    status: 'local',
+    changes: {
+      added: [
+        'Quản trị: bảng tài khoản thêm cột Ngày tham gia và ĐRL (tổng điểm rèn luyện học kì hiện tại của User/Member).',
+      ],
+      improved: [
+        'Bảng xếp hạng ĐRL tính cả User (trước chỉ có Member), nên tài khoản mới tạo có tick ĐRL cũng lên bảng.',
+        'Tài khoản thử nghiệm của Admin (vd "Hoàng Member") lên lại cả hai bảng xếp hạng như mọi người.',
+      ],
+    },
+  },
+  {
     version: '0.7.19',
     date: '2026-12-25',
     title: 'Bảng xếp hạng gọn và đúng người hơn',

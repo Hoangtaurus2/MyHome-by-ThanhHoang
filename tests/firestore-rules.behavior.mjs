@@ -521,9 +521,9 @@ try {
   await assertFails(setDoc(doc(auth('member-1'), 'drlScores/member-1'), { ...drlScore, extra: 1 }));
   await assertFails(getDoc(doc(auth('user-active'), 'drlScores/member-1')));
   await assertSucceeds(setDoc(doc(auth('admin-1'), 'drlScores/user-active'), drlScore));
-  // 0.7.19: tài khoản thử nghiệm (isManaged) không tự lên bảng; Admin xoá được, Member không.
+  // 0.7.20: tài khoản thử nghiệm (isManaged) vẫn tự lên bảng; Admin xoá được, Member không.
   await seed('users/member-managed', { ...profile('member-managed', 'member'), isManaged: true });
-  await assertFails(setDoc(doc(auth('member-managed'), 'drlScores/member-managed'), drlScore));
+  await assertSucceeds(setDoc(doc(auth('member-managed'), 'drlScores/member-managed'), drlScore));
   await assertFails(deleteDoc(doc(auth('member-1'), 'drlScores/member-1')));
   await assertSucceeds(deleteDoc(doc(auth('admin-1'), 'drlScores/user-active')));
   await seed('shared/leaderboard', { day: '2026-12-09', focus: [], discipline: [], endurance: [] });

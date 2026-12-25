@@ -1884,7 +1884,7 @@ button.admin-gift-erase:hover { color: var(--terracotta); background: #f6e3da; }
 /* 0.5.91 Quản trị: cột Thời gian / Dữ liệu, mốc đang hiện ghi nhỏ dưới tiêu đề, bấm để chuyển Hôm nay → Tháng này → Tổng. */
 .read-sort-period { display: block; color: var(--muted); font-size: 11px; font-weight: 500; }
 .read-sort.is-active .read-sort-period { color: inherit; }
-.read-usage-table td:nth-child(4) { white-space: nowrap; }
+.read-usage-table td:nth-child(4), .read-usage-table td:nth-child(6) { white-space: nowrap; }
 
 /* 0.5.91 Quản trị › Chi tiết: lịch tháng theo tuần như Phòng khách; số mũ = giờ học, số chân = lượt đọc. */
 .usage-calendar { margin-top: 8px; }

@@ -500,11 +500,11 @@ service cloud.firestore {
       allow read: if true;
       allow write: if false;
     }
-    // Bảng xếp hạng Điểm rèn luyện (0.7.18, src/modules/drl-ranking.js): tổng ĐRL học kì hiện tại của từng Member.
-    // Member/Admin đọc; Member tự ghi điểm của mình (trừ tài khoản thử nghiệm), Admin ghi bù và xoá người không còn là Member.
+    // Bảng xếp hạng Điểm rèn luyện (0.7.18, src/modules/drl-ranking.js): tổng ĐRL học kì hiện tại của từng User/Member.
+    // Member/Admin đọc; Member tự ghi điểm của mình, Admin ghi bù (cả User) và xoá người không còn là User/Member.
     match /drlScores/{uid} {
       allow read: if isMember() || isAdmin();
-      allow create, update: if (isAdmin() || (isMember() && request.auth.uid == uid && profile(uid).data.get('isManaged', false) != true))
+      allow create, update: if (isAdmin() || (isMember() && request.auth.uid == uid))
         && request.resource.data.keys().hasOnly(['name', 'semester', 'total', 'rank', 'updatedAt'])
         && request.resource.data.name is string && request.resource.data.name.size() <= 100
         && request.resource.data.semester is string && request.resource.data.semester.size() <= 40

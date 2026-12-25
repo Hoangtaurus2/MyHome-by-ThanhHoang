@@ -102,6 +102,14 @@ export function sortReadRows(rows, key = 'time', { time = 'today', data = 'today
   return [...rows].sort(compare);
 }
 
+// Ô Ngày tham gia: Timestamp Firestore / Date / số ms → "25/12/2026"; không có thì gạch.
+export function joinedCell(value) {
+  const ms = typeof value?.toMillis === 'function' ? value.toMillis() : value instanceof Date ? value.getTime() : Number(value?.seconds) * 1000 || Number(value) || 0;
+  if (!ms) return '—';
+  const day = new Date(ms);
+  return `${String(day.getDate()).padStart(2, '0')}/${String(day.getMonth() + 1).padStart(2, '0')}/${day.getFullYear()}`;
+}
+
 // Ô Thời gian: "1 giờ 25 phút"; chưa học thì gạch.
 export function studyCell(seconds) {
   const total = Math.max(0, Math.round(Number(seconds) || 0));
@@ -119,9 +127,10 @@ const giftCellsMarkup = (uid, cells = []) => cells.length ? `<div class="admin-g
 export function adminReadsMarkup(rows, { openUid = '', sortKey = 'time', periods = {}, detail = () => '' } = {}) {
   const time = periods.time || 'today'; const data = periods.data || 'today';
   const sortHead = (key, label, period = '') => `<th${key === sortKey ? ' aria-sort="descending"' : ''}><button type="button" class="read-sort${key === sortKey ? ' is-active' : ''}" data-read-sort="${key}"${period ? ` title="Đang xem ${periodLabel(period)}. Bấm để chuyển Hôm nay / Tháng này / Tổng"` : ''}>${label}${key === sortKey ? ' ▾' : ''}${period && period !== 'today' ? `<small class="read-sort-period">${periodLabel(period)}</small>` : ''}</button></th>`;
-  const head = '<th>Tài khoản</th>' + sortHead('role', 'Vai trò') + '<th>Quà</th>' + sortHead('time', 'Thời gian', time) + sortHead('data', 'Dữ liệu', data);
-  const body = rows.length ? rows.map(row => `<tr data-read-user="${escapeHtml(row.uid)}" class="${row.uid === openUid ? 'is-open' : ''}"><td><strong>${escapeHtml(row.name)}</strong><small>${escapeHtml(row.email)}</small></td><td>${escapeHtml(row.role)}</td><td>${giftCellsMarkup(row.uid, row.gifts)}</td><td>${studyCell(timeValue(row, time))}</td><td>${fmt(shown(dataValue(row, data)))}</td></tr>`
-    + (row.uid === openUid ? `<tr class="read-usage-row-detail"><td colspan="5"><div class="admin-row-detail"><div>${detail(row)}</div><div><details class="usage-calendar-details" open><summary>Chi tiết</summary>${usageCalendarMarkup(row.summary?.days || {}, row.studyDays || {})}</details></div></div></td></tr>` : '')).join('')
-    : '<tr><td colspan="5" class="admin-empty">Không có tài khoản phù hợp.</td></tr>';
+  // 0.7.20: thêm Ngày tham gia (users/{uid}.createdAt) và ĐRL học kì hiện tại (drlScores/{uid}, chỉ User/Member).
+  const head = '<th>Tài khoản</th>' + sortHead('role', 'Vai trò') + '<th>Quà</th><th>Ngày tham gia</th><th>ĐRL</th>' + sortHead('time', 'Thời gian', time) + sortHead('data', 'Dữ liệu', data);
+  const body = rows.length ? rows.map(row => `<tr data-read-user="${escapeHtml(row.uid)}" class="${row.uid === openUid ? 'is-open' : ''}"><td><strong>${escapeHtml(row.name)}</strong><small>${escapeHtml(row.email)}</small></td><td>${escapeHtml(row.role)}</td><td>${giftCellsMarkup(row.uid, row.gifts)}</td><td>${joinedCell(row.joined)}</td><td>${row.drl == null ? '—' : fmt(row.drl)}</td><td>${studyCell(timeValue(row, time))}</td><td>${fmt(shown(dataValue(row, data)))}</td></tr>`
+    + (row.uid === openUid ? `<tr class="read-usage-row-detail"><td colspan="7"><div class="admin-row-detail"><div>${detail(row)}</div><div><details class="usage-calendar-details" open><summary>Chi tiết</summary>${usageCalendarMarkup(row.summary?.days || {}, row.studyDays || {})}</details></div></div></td></tr>` : '')).join('')
+    : '<tr><td colspan="7" class="admin-empty">Không có tài khoản phù hợp.</td></tr>';
   return `<div class="read-usage-table-wrap"><table class="read-usage-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }

@@ -13,6 +13,7 @@ import { formatDuration } from './account-menu.js';
 import { dayOf, studyTotals } from './study-time.js';
 import { GIFTS, GIFT_KEYS, activeGifts, giftCells, giftDaysLeft, giftUntil } from './study-fire.js';
 import { shown } from './read-meter.js';
+import { currentSemesterLabel } from './drl-events.js';
 import { adminReadsMarkup, adminReadsTotals, buildReadRows, clockTime, nextPeriod, sortReadRows } from './read-usage-view.js';
 
 const ALL = 'all';
@@ -134,6 +135,7 @@ export function mountAdminUsers(root) {
   let users = [];
   let grants = [];
   let readsByUid = {};
+  let drlByUid = {}; // uid → tổng ĐRL học kì hiện tại (drlScores)
   let openReadUid = '';
   let sortKey = 'time';
   const periods = { time: 'today', data: 'today' }; // mốc đang hiện của cột Thời gian / Dữ liệu
@@ -162,7 +164,9 @@ export function mountAdminUsers(root) {
       const gifts = ['user', 'member'].includes(user.role) ? giftCells(giftCache.get(user.uid), today) : [];
       const studyDays = mergeStudyYears(studyYears.get(user.uid));
       const study = studyTotals(studyDays);
-      return readByUid[user.uid] ? { ...readByUid[user.uid], name, gifts, study, studyDays, role: user.role || '' } : { uid: user.uid, name, gifts, study, studyDays, email: user.email || '', role: user.role || '', today: 0, month: 0, lastMonth: 0, total: 0, summary: null };
+      const joined = user.createdAt || null;
+      const drl = ['user', 'member'].includes(user.role) ? drlByUid[user.uid] ?? null : null;
+      return readByUid[user.uid] ? { ...readByUid[user.uid], name, gifts, study, studyDays, joined, drl, role: user.role || '' } : { uid: user.uid, name, gifts, study, studyDays, joined, drl, email: user.email || '', role: user.role || '', today: 0, month: 0, lastMonth: 0, total: 0, summary: null };
     }), sortKey, periods);
     const userFor = uid => users.find(user => user.uid === uid);
     readsRoot.innerHTML = adminReadsMarkup(rows, { openUid: openReadUid, sortKey, periods, detail: row => { const user = userFor(row.uid); return detailMarkup(user, grants.filter(grant => grant.uid === row.uid), studyYears.has(row.uid) ? studyTimeLine(mergeStudyYears(studyYears.get(row.uid))) : 'Chưa học', readsLine(row),  Boolean(user && actor && canChangeUserRoleOrStatus(actor, user, user))); } });
@@ -203,6 +207,8 @@ export function mountAdminUsers(root) {
       live.listenQuery('adminGifts', firestore.collectionGroup(database, 'gifts'), snapshot => { snapshot.docs.forEach(item => { const uid = item.ref.parent.parent?.id; if (uid && item.id === 'current') giftCache.set(uid, item.data() || {}); }); render(); }, () => {}),
       // Giờ ngồi học mọi tài khoản (users/{uid}/ankiActivity/{năm}): mở trang đọc 1 lượt mỗi tài khoản·năm, sau đó chỉ đọc lại tài liệu vừa đổi (mỗi bạn ghi ~10 phút/lần khi đang học).
       live.listenQuery('adminStudyTime', firestore.collectionGroup(database, 'ankiActivity'), snapshot => { studyYears.clear(); snapshot.docs.forEach(item => { const uid = item.ref.parent.parent?.id; if (!uid) return; studyYears.set(uid, { ...(studyYears.get(uid) || {}), [item.id]: { days: item.data()?.days || {} } }); }); render(); }, () => {}),
+      // ĐRL học kì hiện tại (drlScores, Admin cập nhật khi mở bảng xếp hạng ĐRL ở Sự kiện).
+      live.listenQuery('adminDrlScores', firestore.query(firestore.collection(database, 'drlScores'), firestore.where('semester', '==', currentSemesterLabel(dayOf(Date.now())))), snapshot => { drlByUid = Object.fromEntries(snapshot.docs.map(item => [item.id, Number(item.data()?.total) || 0])); render(); }, () => {}),
       live.listenQuery('readUsage', firestore.collection(database, 'readUsage'), snapshot => { readsByUid = Object.fromEntries(snapshot.docs.map(item => [item.id, item.data()])); render(); }, () => { readsByUid = {}; render(); })
     );
   });
@@ -311,7 +317,8 @@ export function summaryMarkup(counts, reads = null, studyToday = null) {
   if (reads) parts.push(`Hôm nay: Thời gian <b>${studyToday ? formatDuration(studyToday) : '—'}</b> · Dữ liệu <b>${fmt(reads.today)}</b> / ${fmt(reads.limit)}`);
   return parts.join(' · ');
 }
-export const leavesDrlRanking = (current, next) => current.role === 'member' && current.status === 'active' && (next.role !== 'member' || next.status !== 'active');
+const inDrlRanking = user => ['user', 'member'].includes(user.role) && user.status === 'active';
+export const leavesDrlRanking = (current, next) => inDrlRanking(current) && !inDrlRanking(next);
 export const needsConfirmation = (current, next) => current.role !== next.role || current.status !== next.status;
 // Bấm thẳng vào Vai trò / Trạng thái / Chức danh để chọn giá trị mới (anh bỏ nút Chỉnh sửa, 2026-11-24). Tài khoản con chỉ đổi chức danh; tài khoản không sửa được thì chỉ hiện chữ.
 function inlineSelect(user, field, values, selected, editable, label = labelValue) { if (!editable) return escapeHtml(label(selected) || '—'); return `<select class="admin-inline-select" data-admin-inline="${field}" data-uid="${escapeHtml(user.uid)}" aria-label="${field === 'role' ? 'Vai trò' : field === 'status' ? 'Trạng thái' : 'Chức danh'}">${values.map(value => `<option value="${escapeHtml(value)}" ${value === selected ? 'selected' : ''}>${escapeHtml(label(value) || '— Chưa chọn —')}</option>`).join('')}</select>`; }
