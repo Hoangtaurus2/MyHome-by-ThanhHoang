@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.25',
     date: '2026-12-25',
     title: 'User và Khách xem cả hai bảng xếp hạng',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'User và Khách thấy Bảng xếp hạng ĐRL ở tab Sự kiện, Bảng xếp hạng chung chuyển sang tab Lịch học (khung bên phải), giống Member.',
