@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Tạo biểu tượng "Cốc Cốc (quét ĐRL)" trong ~/Applications: mở Cốc Cốc kèm công tắc để cửa sổ quét ĐRL bị che vẫn quét được.
 # Công tắc chỉ ăn khi Cốc Cốc chưa mở: đang mở sẵn thì biểu tượng hỏi có tắt Cốc Cốc rồi mở lại không.
+# Biến AppleScript không được tên "running" (trùng thuộc tính sẵn có, lỗi -10006).
 set -e
 APP="$HOME/Applications/Cốc Cốc (quét ĐRL).app"
 FLAGS="--disable-features=MacWebContentsOcclusion --disable-backgrounding-occluded-windows"
@@ -8,8 +9,8 @@ mkdir -p "$HOME/Applications"
 rm -rf "$APP"
 osacompile -o "$APP" -e "
 set flags to \"$FLAGS\"
-set running to (do shell script \"ps -Ao command= | grep 'CocCoc.app/Contents/MacOS/CocCoc' | grep -v grep || true\")
-if running is not \"\" and running does not contain \"MacWebContentsOcclusion\" then
+set procList to (do shell script \"ps -Ao command= | grep 'CocCoc.app/Contents/MacOS/CocCoc' | grep -v grep || true\")
+if procList is not \"\" and procList does not contain \"MacWebContentsOcclusion\" then
   display dialog \"Cốc Cốc đang mở nhưng chưa bật quét phía sau. Tắt Cốc Cốc rồi mở lại? (Các tab đang mở sẽ đóng.)\" buttons {\"Để sau\", \"Mở lại\"} default button \"Mở lại\"
   if button returned of result is \"Để sau\" then return
   tell application \"CocCoc\" to quit
