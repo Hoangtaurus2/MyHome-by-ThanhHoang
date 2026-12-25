@@ -140,7 +140,7 @@ function drlClubPostHtml(post, { vnTimeText, headline, event, clubUrl }) {
 }
 // Kết quả kiểm tra trước khi Cập nhật ĐRL: ✓/✗ từng mục; ổn hết thì "Huỷ cập nhật / Cập nhật ngay", chưa ổn chỉ có "Đóng".
 function drlCheckDialogHtml({ ok, checks }) {
-  const rows = checks.map(check => `<li class="${check.ok ? 'is-ok' : 'is-bad'}"><span aria-hidden="true">${check.ok ? '✓' : '✗'}</span><div><b>${escapeHtml(check.name)}</b><p>${escapeHtml(check.text)}</p></div></li>`).join('');
+  const rows = checks.map(check => `<li class="${check.ok ? 'is-ok' : 'is-bad'}"><span aria-hidden="true">${check.ok ? '✓' : '✗'}</span><p><b>${escapeHtml(check.name)}</b> ${escapeHtml(check.text)}</p></li>`).join('');
   const buttons = ok ? '<button type="button" class="outline-btn" data-close-dialog>Huỷ cập nhật</button><button type="submit" class="primary-btn">Cập nhật ngay</button>' : '<button type="submit" class="primary-btn">Đóng</button>';
   return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="drl-check-title">
     <form class="drive-editor-panel drl-check-dialog">

@@ -2418,12 +2418,13 @@ body.practice-zoomed .app-header { display: none; }
 .drl-ev-open { color: var(--terracotta); font-size: 13px; font-weight: 600; text-decoration: none; }
 .drl-ev-open:hover { text-decoration: underline; }
 .drl-check-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.drl-check-list li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; }
-.drl-check-list li > span { font-weight: 700; line-height: 1.4; }
-.drl-check-list li.is-ok > span { color: var(--sage); }
+.drl-check-list li { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; }
+.drl-check-list li > span { font-weight: 800; font-size: 20px; line-height: 1; }
+.drl-check-list li.is-ok > span { color: #2e8b47; }
 .drl-check-list li.is-bad { border-color: var(--terracotta); }
 .drl-check-list li.is-bad > span { color: var(--terracotta); }
-.drl-check-list p { margin: 2px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.drl-check-list p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
+.drl-check-list b { color: var(--ink); }
 .drl-event-skip { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .drl-event-skip b { color: var(--ink); }
 .drl-event-skip input { margin-top: 3px; accent-color: var(--terracotta); }
