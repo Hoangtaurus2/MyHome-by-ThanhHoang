@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.24',
     date: '2026-12-25',
     title: 'Hướng dẫn các mục ĐRL tự thêm',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Khung Điểm rèn luyện: phần hướng dẫn thêm danh sách các mục người dùng tự thêm (Tiêu chí 1, 2, 5, Điểm thưởng) để tổng điểm chính xác hơn.',
