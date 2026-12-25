@@ -1,12 +1,12 @@
 // Cơ sở dữ liệu sự kiện ĐRL (thay trang "Sự kiện ĐRL" của sheet, chốt 2026-12-11): drlEvents/{khoá sự kiện}
 //   { key, club, stt, link, postedAt, postedTime, scannedAt, title, content, pinned, points, criterion, start, end, semester, rule, needsReview, note }
 //   Khoá = drlEventKey (theo link bài), trùng với khoá ô check của Member. Ai cũng đọc; chỉ Admin ghi (firestore.rules).
-// drlPosts/{STT CLB} { posts: [bản gọn của mọi bài đã quét: id, c, t, h, n, f, st, ev] }: chỉ Admin, để so trùng tiêu đề + nội dung (drl-dedupe.js).
-// shared/drlImports { files: [tên file JSON đã nhập] }: chỉ Admin, ghi lại tên file đã nhập (từ 2026-12-16 nút Cập nhật so giờ quét trong file, không dựa vào danh sách này).
-import { arrayUnion, collection, doc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch } from './firestore-metered.js';
+// Từ 2026-12-25 bài đã quét + file đã nhập nằm trong sổ ~/MyHome/Điểm rèn luyện/DiemRenLuyen.json (drl-book.js). Hai chỗ cũ dưới đây
+// chỉ còn được đọc 1 lần để dựng sổ lần đầu, không ghi thêm:
+//   drlPosts/{STT CLB} { posts: [bản gọn: id, c, t, h, n, f, st, ev] } · shared/drlImports { files: [tên file JSON đã nhập] }.
+import { collection, doc, getDoc, getDocs, serverTimestamp, updateDoc, writeBatch } from './firestore-metered.js';
 import { db } from '../firebase.js';
 import { EVENT_FIELDS, toItem } from './drl-events.js';
-import { keptPosts } from './drl-dedupe.js';
 
 const eventsRef = () => collection(db, 'drlEvents');
 const importsRef = () => doc(db, 'shared', 'drlImports');
@@ -31,28 +31,20 @@ export async function updateDrlEvent(key, fields) {
   await updateDoc(doc(eventsRef(), key), { ...fields, updatedAt: serverTimestamp() });
 }
 
-// Nơi lưu cho drl-import.js.
+// Dựng sổ ĐRL lần đầu: bài đã quét và tên file đã nhập ở bản cũ.
 const postsRef = () => collection(db, 'drlPosts');
 export async function fetchDrlPosts() {
   return (await getDocs(postsRef())).docs.flatMap(snapshot => (snapshot.data().posts || []).map(post => ({ ...post, c: post.c || snapshot.id })));
 }
-// Thêm bài vào tài liệu của CLB. known: bài đã có (đã đọc lúc nhập) → ghi lại cả danh sách, bỏ bài đăng cũ hơn ~6 tháng
-// (mỗi tài liệu Firestore tối đa 1 MB ≈ 500 bài). Không có known thì chỉ thêm (arrayUnion).
-export async function saveDrlPosts(posts, known = null) {
-  const byClub = new Map();
-  const club = post => String(post.c || 'khac').slice(0, 20);
-  posts.forEach(post => { if (!byClub.has(club(post))) byClub.set(club(post), []); byClub.get(club(post)).push(post); });
-  for (const [name, list] of byClub) {
-    if (!known) { await setDoc(doc(postsRef(), name), { posts: arrayUnion(...list), updatedAt: serverTimestamp() }, { merge: true }); continue; }
-    const old = known.filter(post => club(post) === name);
-    await setDoc(doc(postsRef(), name), { posts: keptPosts(old, list), updatedAt: serverTimestamp() }, { merge: true });
-  }
+export async function fetchDrlImports() {
+  const snapshot = await getDoc(importsRef());
+  return snapshot.exists() ? (snapshot.data().files || []).map(String) : [];
 }
 
-export const drlEventStore = () => ({
+// Phần trên database cho nút Cập nhật (drl-book.js): sự kiện (web đọc) + dữ liệu cũ để dựng sổ.
+export const drlRemoteStore = () => ({
   events: fetchDrlEvents,
-  posts: fetchDrlPosts,
-  savePosts: saveDrlPosts,
   save: saveDrlEvents,
-  markImported: name => setDoc(importsRef(), { files: arrayUnion(name), updatedAt: serverTimestamp() }, { merge: true })
+  legacyPosts: fetchDrlPosts,
+  legacyImported: fetchDrlImports
 });

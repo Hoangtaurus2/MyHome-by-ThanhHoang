@@ -1,23 +1,18 @@
-// Nút "Cập nhật" sự kiện ĐRL trong app Mac (Admin). Anh chốt lại 2026-12-16:
-//   1. Lấy file drl-….json mới nhất trong Tải về (tiện ích MyHome xuất). Giờ quét ghi trong file lệch giờ máy
-//      quá 1 tiếng (hoặc chưa có file) → mở Cốc Cốc cho tiện ích quét lại, chờ file mới; dưới 1 tiếng → dùng file đó (nhập lại cũng không trùng).
+// Nhập 1 file quét ĐRL (tiện ích MyHome xuất) vào sổ + database. Cả quy trình nút Cập nhật nằm ở drl-book.js (anh chốt 2026-12-25).
+//   1. (drl-book.js) Sổ ~/MyHome/Điểm rèn luyện/DiemRenLuyen.json giữ danh sách CLB + mọi bài đã quét; tiện ích quét, app chuyển file vào Lần quét.
 //   2. Script: LƯU MỌI BÀI trong file (cả bài không có key). So trùng bằng tiêu đề rồi nội dung (≥ 80% là trùng, không so link),
 //      với mọi bài đã quét + sự kiện đã có. Bài trùng mà đổi ngày/điểm = bài cập nhật.
 //   3. Haiku chỉ đọc bài có key ĐRL còn lại (bài mới + bài cập nhật): điền số điểm / tiêu chí / ngày; bài Haiku nói không phải ĐRL thì ghi trạng thái loại.
 //   4. So với sự kiện đã có / vừa thêm (nhiều CLB cùng đăng, anh chốt 2026-12-23, crossClubMatch): cùng tên + ngày + điểm + tiêu chí → trùng, bỏ qua.
 //      Không chắc (thiếu thông tin, ngày lệch…) → Haiku kiểm từng cặp: co → bỏ qua; khac → lưu; chua_ro / lỗi → lưu, cờ "cần điền" + note "Nghi trùng:" kèm link.
 //      Bài cập nhật thành sự kiện mới gắn tag "Cập nhật". Thiếu thông tin → cờ "cần điền" để anh điền tay.
-// Nơi lưu (store) truyền vào: { events(): sự kiện đã có, posts(): bài đã quét (bản gọn), save(events), savePosts(posts), markImported(name) }.
+// Nơi lưu (store) truyền vào: { events(): sự kiện đã có, posts(): bài đã quét (bản gọn), save(events), savePosts(bài mới: bản gọn + link, x nội dung, p ghim), markImported(name) }.
 import { crossClubMatch, drlEventKey, isoFromVnDate, shortTitle, currentSemesterLabel } from './drl-events.js';
 import { foldText, hasDrlKey, haikuPrompt, parseHaiku, postTime, withMissing } from './drl-scan.js';
 import { compactPost, matchPost, POST_STATUS } from './drl-dedupe.js';
 
 export const HAIKU = 'claude-haiku-5-5';
 export const HAIKU_BATCH = 20;
-export const WAIT_LIMIT_MS = 40 * 60 * 1000;
-export const WAIT_STEP_MS = 5000;
-// File quét cũ hơn 1 tiếng so với giờ máy → quét lại.
-export const FRESH_MS = 60 * 60 * 1000;
 
 // File JSON của tiện ích → mọi bài: { club, stt, link, time, text, pinned, hasKey }.
 export function filePosts(scan) {
@@ -222,7 +217,8 @@ export async function importScanFile({ file, store, ask, today = new Date(), onP
   }
   onProgress('Đang lưu…');
   if (events.length) await store.save(events);
-  const fresh = items.filter(item => item.kind !== 'duplicate' && !later.has(item)).map(item => item.compact);
+  // Bài mới vào sổ: bản gọn (để so trùng) + link, nội dung đầy đủ, ghim.
+  const fresh = items.filter(item => item.kind !== 'duplicate' && !later.has(item)).map(item => ({ ...item.compact, link: item.post.link, x: item.post.text, ...(item.post.pinned ? { p: 1 } : {}) }));
   if (fresh.length) await store.savePosts(fresh, knownPosts);
   await store.markImported?.(file.name);
   return {
@@ -237,7 +233,8 @@ export async function importScanFile({ file, store, ask, today = new Date(), onP
   };
 }
 
-// Bài đã lưu → giờ đăng (giây) các bài mới nhất của từng CLB, để tiện ích dừng cuộn khi gặp 2 bài cũ liên tiếp.
+// Bài trong sổ → giờ đăng (giây) các bài mới nhất của từng CLB, để tiện ích dừng cuộn khi gặp 2 bài cũ liên tiếp
+// (gửi 8 bài thay vì 2: CLB xoá 1 bài mới nhất thì tiện ích vẫn nhận ra chỗ dừng).
 export const KNOWN_PER_CLUB = 8;
 export function scannerKnown(posts) {
   const byClub = {};
@@ -246,28 +243,3 @@ export function scannerKnown(posts) {
 }
 // Gói gọn cho link trang quét: JSON → base64url (chỉ chữ, số, - và _).
 export const encodeKnown = known => btoa(unescape(encodeURIComponent(JSON.stringify(known)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-
-// Toàn bộ nút Cập nhật. app: { latest(since?): file { name, modified, content? } | null, openScanner(known) }.
-// latest(since): file sửa trước since (ms) thì chỉ trả tên + giờ sửa (không đọc nội dung) cho nhẹ lúc chờ.
-export async function updateFromExtension({ app, store, ask, onProgress = () => {}, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), now = () => Date.now() }) {
-  const clickedAt = now();
-  onProgress('Đang tìm file quét trong Tải về…');
-  let file = await app.latest();
-  // File quét chưa quá 1 tiếng → dùng luôn; cũ hơn hoặc chưa có → quét lại.
-  if (!file || clickedAt - fileTime(file) > FRESH_MS) {
-    onProgress('File quét gần nhất đã cũ hơn 1 tiếng. Đang mở Cốc Cốc…');
-    const known = scannerKnown(await store.posts().catch(() => []));
-    const browser = await app.openScanner(encodeKnown(known));
-    const since = clickedAt - 2 * 60 * 1000;
-    for (;;) {
-      const seconds = Math.round((now() - clickedAt) / 1000);
-      onProgress(`File quét gần nhất đã cũ hơn 1 tiếng. Đã mở ${browser === 'CocCoc' ? 'Cốc Cốc' : browser}, tiện ích MyHome đang quét tất cả CLB (dừng khi gặp bài đã có, tối đa 20 bài mỗi CLB).\nĐang chờ file kết quả: ${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`);
-      await wait(WAIT_STEP_MS);
-      file = await app.latest(since);
-      // File mới: quét bắt đầu sau khi bấm (cho lệch 2 phút).
-      if (file?.content && fileTime(file) >= since) break;
-      if (now() - clickedAt > WAIT_LIMIT_MS) throw new Error('Chờ 40 phút chưa thấy file kết quả. Anh xem trang quét trong Cốc Cốc rồi bấm Cập nhật lại.');
-    }
-  }
-  return importScanFile({ file, store, ask, onProgress });
-}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { drlEventDays, drlEventsOn, groupEvents, isoFromVnDate, parseCsv, pointsLabel, shortTitle, similarTitle, upcomingDrlEvents, loadDrlEvents, drlNeedsReload, isRepost } from '../src/modules/drl-events.js';
-import { parseDrlCsv, rowsToEvents } from './drl-rows.mjs';
+import { drlEventDays, drlEventsOn, groupEvents, isoFromVnDate, pointsLabel, shortTitle, similarTitle, upcomingDrlEvents, loadDrlEvents, drlNeedsReload, isRepost } from '../src/modules/drl-events.js';
+import { parseCsv, parseDrlCsv, rowsToEvents } from './drl-rows.mjs';
 
 // CSV đúng chuẩn: dấu phẩy, xuống dòng, ngoặc kép trong ô.
 assert.deepEqual(parseCsv('a,b\n"x, y","dòng 1\ndòng 2"\n"nói ""chào""",\r\n'), [['a', 'b'], ['x, y', 'dòng 1\ndòng 2'], ['nói "chào"', '']]);

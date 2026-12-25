@@ -20,7 +20,7 @@ export const TASKS = [
   ['Lịch HIU (đọc thời khoá biểu)', ['src/hiu/collector.js', `${M}hiu-import.js`, `${M}library-link.js`]],
   ['Học kỳ, tuần học', ['src/data/semester-calendar.js', `${M}semester-calendar.js`]],
   ['Sự kiện và phiếu điểm rèn luyện', [`${M}living-room.js`, `${M}drl-events.js`, `${M}drl-events-store.js`, `${M}drl-marks-store.js`, 'src/data/drl-criteria.js']],
-  ['Quét và nhập sự kiện ĐRL', [`${M}drl-import.js`, `${M}drl-scan.js`, `${M}drl-dedupe.js`, 'chrome-extension/drl.js', 'src-tauri/src/drl.rs']],
+  ['Quét và nhập sự kiện ĐRL (sổ ~/MyHome/Điểm rèn luyện)', [`${M}drl-book.js`, `${M}drl-import.js`, `${M}drl-scan.js`, `${M}drl-dedupe.js`, 'chrome-extension/drl.js', 'src-tauri/src/drl.rs', 'src/data/drl-clubs.js']],
   ['Thư viện: học phần, giảng viên, buổi học, link', [`${M}library.js`, `${M}curriculum-store.js`, `${M}lesson-plans.js`, `${M}library-resource-access.js`, `${M}course-order.js`]],
   ['Sách dịch', [`${M}translated-books.js`, `${M}translated-books-data.js`]],
   ['Ghi âm bài giảng', [`${M}lecture-recorder.js`]],

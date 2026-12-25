@@ -41,7 +41,7 @@ import { debugMark } from './debug-timing.js';
 import { DRL_MARKS, hiddenByMark, currentSemesterLabel, drlNeedsReload, drlScore, drlEventDays, drlEventSections, drlEventsForDay, drlEventsOn, drlNeedsFilling, drlTracking, loadDrlEvents, markSnapshot, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
 import { markDrlScan, readDrlScan, saveDrlExtra, saveDrlMark, subscribeDrlMarks } from './drl-marks-store.js';
 import { deleteDrlScore, drlRankingHtml, drlRankingRows, loadDrlRankingMembers, loadDrlScores, mergeOwnScore, sameScore, saveDrlScore, scoreEntry } from './drl-ranking.js';
-import { drlLatestExport, drlOpenScanner, isTauriApp, lessonClaude } from './tauri-app.js';
+import { drlBookRead, drlBookWrite, drlCollectDownloads, drlOpenScanner, drlScanFiles, drlScanRead, isTauriApp, lessonClaude } from './tauri-app.js';
 import { leaderboardHtml, loadLeaderboard } from './leaderboard.js';
 
 const previewRole = () => currentEffectiveRole();
@@ -70,7 +70,7 @@ export function renderLivingRoom(account = null, now = new Date()) {
       <div class="overview-grid">
         <article class="panel calendar-panel">
           <header class="panel-header calendar-header"><h3 data-month-label></h3>
-            <div class="calendar-toolbar"><div class="calendar-nav"><button type="button" class="icon-btn" data-month-step="-1" aria-label="Tháng trước">‹</button><button type="button" class="text-btn" data-month-today>Hôm nay</button><button type="button" class="icon-btn" data-month-step="1" aria-label="Tháng sau">›</button></div><div class="calendar-scan-row">${member ? '<button type="button" class="text-btn timetable-upload" data-hiu-update>Cập nhật</button>' : ''}${admin ? '<button type="button" class="text-btn timetable-upload" data-drl-update title="Quét fanpage CLB lấy sự kiện ĐRL mới (app Mac, hoặc trình duyệt có tiện ích MyHome)">Cập nhật</button>' : ''}<span class="calendar-scan" data-last-scan title="Lần quét thời khoá biểu HIU gần nhất"></span></div></div>
+            <div class="calendar-toolbar"><div class="calendar-nav"><button type="button" class="icon-btn" data-month-step="-1" aria-label="Tháng trước">‹</button><button type="button" class="text-btn" data-month-today>Hôm nay</button><button type="button" class="icon-btn" data-month-step="1" aria-label="Tháng sau">›</button></div><div class="calendar-scan-row">${member ? '<button type="button" class="text-btn timetable-upload" data-hiu-update>Cập nhật</button>' : ''}${admin ? '<button type="button" class="text-btn timetable-upload" data-drl-update title="Quét fanpage CLB lấy sự kiện ĐRL mới (app Mac): sổ MyHome/Điểm rèn luyện + tiện ích MyHome trong Cốc Cốc">Cập nhật</button><button type="button" class="text-btn timetable-upload" data-drl-clubs title="Danh sách CLB quét ĐRL (sổ DiemRenLuyen.json, app Mac)">CLB</button>' : ''}<span class="calendar-scan" data-last-scan title="Lần quét thời khoá biểu HIU gần nhất"></span></div></div>
           </header>
           <p class="calendar-status" data-timetable-status role="status"></p>
           <div class="hiu-pending" data-hiu-pending hidden></div>
@@ -110,6 +110,20 @@ function hiuDialogHtml() {
           <small>Chưa đăng nhập HIU thì đăng nhập rồi bấm lại Cập nhật TKB.</small></li>
       </ol>
     </section>
+  </div>`;
+}
+
+// Hộp Danh sách CLB quét ĐRL (Admin, app Mac). STT không sửa (bài cũ trong sổ gắn theo STT); bỏ tick = tạm không quét.
+const drlClubRowHtml = club => `<tr data-club-row="${escapeHtml(club.stt)}"><td>${escapeHtml(club.stt)}</td><td><input name="name" value="${escapeHtml(club.name)}" placeholder="Tên trang" aria-label="Tên CLB ${escapeHtml(club.stt)}"></td><td><input name="url" value="${escapeHtml(club.url)}" placeholder="https://www.facebook.com/…" aria-label="Link CLB ${escapeHtml(club.stt)}"></td><td class="pick"><input type="checkbox" name="active"${club.active ? ' checked' : ''} aria-label="Quét CLB ${escapeHtml(club.stt)}"></td><td><button type="button" class="text-btn" data-club-remove="${escapeHtml(club.stt)}" aria-label="Xoá CLB ${escapeHtml(club.stt)}">Xoá</button></td></tr>`;
+function drlClubsDialogHtml() {
+  return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="drl-clubs-title" data-drl-clubs-dialog>
+    <form class="drive-editor-panel drl-clubs-dialog">
+      <header><div><h2 id="drl-clubs-title">Danh sách CLB</h2><p data-club-total></p></div><button type="button" data-close-dialog aria-label="Đóng">×</button></header>
+      <p class="custom-hint">Lưu trong sổ MyHome/Điểm rèn luyện/DiemRenLuyen.json. Bỏ tick Quét để tạm không quét CLB đó.</p>
+      <div class="drl-clubs-table"><table><thead><tr><th>STT</th><th>Tên trang</th><th>Link Facebook</th><th class="pick">Quét</th><th></th></tr></thead><tbody data-club-rows></tbody></table></div>
+      <p class="drive-editor-error" data-dialog-error role="alert"></p>
+      <footer><button type="button" class="text-btn" data-club-add>+ Thêm CLB</button><div><button type="button" class="outline-btn" data-close-dialog>Huỷ</button><button type="submit" class="primary-btn">Lưu</button></div></footer>
+    </form>
   </div>`;
 }
 
@@ -639,6 +653,7 @@ export function mountLivingRoom(root, account = null) {
     root.querySelectorAll('[data-calendar-mode]').forEach(button => { const on = button.dataset.calendarMode === view.mode; button.classList.toggle('is-active', on); button.setAttribute('aria-selected', String(on)); });
     root.querySelector('[data-hiu-update]')?.toggleAttribute('hidden', !showPersonal);
     root.querySelector('[data-drl-update]')?.toggleAttribute('hidden', showPersonal);
+    root.querySelector('[data-drl-clubs]')?.toggleAttribute('hidden', showPersonal || !isTauriApp());
     root.querySelector('.calendar-panel')?.classList.toggle('is-events-mode', !showPersonal);
     // Guest cũng tick được (chỉ giữ trên màn hình, không lưu) — xem updateDrlMark.
     const drlMarks = view.drlMarks;
@@ -1062,18 +1077,19 @@ export function mountLivingRoom(root, account = null) {
   });
 
   const stopDrlMarks = drlMember ? subscribeDrlMarks(account.uid, (marks, extra) => { view.drlMarks = marks; view.drlExtra = extra; view.drlMarksReady = true; draw(); }, () => {}) : () => {};
-  // Admin: nút Cập nhật sự kiện ĐRL (app Mac): lấy file JSON mới nhất tiện ích MyHome xuất trong Tải về
-  // (chưa có file mới thì mở Cốc Cốc cho tiện ích tự quét), lấy bài có key ĐRL, Haiku điền thông tin, lưu vào drlEvents.
+  // Admin: nút Cập nhật sự kiện ĐRL (app Mac), quy trình anh chốt 2026-12-25 ở drl-book.js:
+  // sổ ~/MyHome/Điểm rèn luyện/DiemRenLuyen.json → tiện ích MyHome quét → file vào Lần quét/ → bài có key ĐRL gửi Haiku → drlEvents.
+  const drlApp = { readBook: drlBookRead, writeBook: drlBookWrite, collect: drlCollectDownloads, scanFiles: drlScanFiles, readScan: drlScanRead, openScanner: drlOpenScanner };
   root.querySelector('[data-drl-update]')?.addEventListener('click', async event => {
     const button = event.currentTarget;
     if (view.drlUpdating) return;
-    if (!isTauriApp()) { showStatus('Cập nhật sự kiện chạy trong app Mac MyHome (app đọc file quét trong Tải về và gọi Haiku).', false); return; }
+    if (!isTauriApp()) { showStatus('Cập nhật sự kiện chạy trong app Mac MyHome (sổ ĐRL nằm trong thư mục MyHome/Điểm rèn luyện của máy).', false); return; }
     view.drlUpdating = true; button.disabled = true;
     try {
-      const [{ updateFromExtension, HAIKU }, { drlEventStore }] = await Promise.all([import('./drl-import.js'), import('./drl-events-store.js')]);
-      const result = await updateFromExtension({
-        app: { latest: drlLatestExport, openScanner: drlOpenScanner },
-        store: drlEventStore(),
+      const [{ updateDrl }, { HAIKU }, { drlRemoteStore }] = await Promise.all([import('./drl-book.js'), import('./drl-import.js'), import('./drl-events-store.js')]);
+      const result = await updateDrl({
+        app: drlApp,
+        remote: drlRemoteStore(),
         ask: prompt => lessonClaude(prompt, HAIKU),
         onProgress: text => showStatus(text, false)
       });
@@ -1084,6 +1100,35 @@ export function mountLivingRoom(root, account = null) {
     } catch (error) {
       showStatus(error?.message || 'Không cập nhật được sự kiện.', false);
     } finally { view.drlUpdating = false; button.disabled = false; }
+  });
+  // Admin: Danh sách CLB quét ĐRL (trong sổ, anh chốt 2026-12-25 bỏ trang Danh sách CLB của Google Sheet).
+  root.querySelector('[data-drl-clubs]')?.addEventListener('click', async () => {
+    if (!isTauriApp()) return;
+    try {
+      const [{ openClubList, nextStt }, { drlRemoteStore }] = await Promise.all([import('./drl-book.js'), import('./drl-events-store.js')]);
+      const list = await openClubList({ app: drlApp, remote: drlRemoteStore() });
+      closeDialog();
+      let clubs = list.book.clubs.map(club => ({ ...club }));
+      document.body.insertAdjacentHTML('beforeend', drlClubsDialogHtml(clubs));
+      dialog = document.body.lastElementChild;
+      document.body.classList.add('modal-open');
+      const body = dialog.querySelector('[data-club-rows]');
+      const error = dialog.querySelector('[data-dialog-error]');
+      // Đọc lại ô nhập vào clubs trước khi vẽ lại / lưu.
+      const read = () => { clubs = [...body.querySelectorAll('[data-club-row]')].map(row => ({ ...clubs.find(club => club.stt === row.dataset.clubRow), name: row.querySelector('[name="name"]').value, url: row.querySelector('[name="url"]').value, active: row.querySelector('[name="active"]').checked })); };
+      const paint = () => { body.innerHTML = clubs.map(drlClubRowHtml).join(''); dialog.querySelector('[data-club-total]').textContent = `${clubs.filter(club => club.active).length}/${clubs.length} CLB đang quét`; };
+      paint();
+      dialog.addEventListener('click', event => {
+        if (event.target === dialog || event.target.closest('[data-close-dialog]')) { closeDialog(); return; }
+        if (event.target.closest('[data-club-add]')) { read(); clubs.push({ stt: nextStt(clubs), name: '', url: '', active: true, note: '' }); paint(); body.querySelector('tr:last-child [name="name"]')?.focus(); }
+        const remove = event.target.closest('[data-club-remove]');
+        if (remove) { read(); clubs = clubs.filter(club => club.stt !== remove.dataset.clubRemove); paint(); }
+      });
+      dialog.querySelector('form').addEventListener('submit', async event => {
+        event.preventDefault(); read(); error.textContent = '';
+        try { await list.save(clubs); closeDialog(); showStatus(`Xong ✓ Sổ ĐRL giờ có ${clubs.length} CLB.`); } catch (problem) { error.textContent = problem?.message || 'Không lưu được.'; }
+      });
+    } catch (error) { showStatus(error?.message || 'Không mở được sổ ĐRL.', false); }
   });
 
   let fitTimer = 0;

@@ -1,0 +1,150 @@
+// Sổ ĐRL trên máy + toàn bộ nút "Cập nhật" sự kiện ĐRL (app Mac, Admin). Anh chốt 2026-12-25:
+//   1. Bấm Cập nhật (Phòng khách › Sự kiện).
+//   2. App tạo ~/MyHome/Điểm rèn luyện/ (có rồi thì thôi), đọc sổ DiemRenLuyen.json: danh sách CLB + mọi bài đã quét (nội dung đầy đủ).
+//      Chưa có sổ → dựng từ danh sách CLB ban đầu (src/data/drl-clubs.js) + bài đã quét và tên file đã nhập trên database (bản cũ).
+//   3. File quét còn sót trong Tải về / Lần quét mà sổ chưa nhập → nhập trước (không mất bài khi lần trước bị ngắt).
+//   4. App mở Cốc Cốc, gửi tiện ích danh sách CLB đang hoạt động + giờ đăng 8 bài mới nhất mỗi CLB; tiện ích quét tới khi gặp 2 bài cũ liên tiếp.
+//   5. Tiện ích lưu file vào Tải về; app chuyển sang Lần quét/ tên "16h20 25.12.2026.json".
+//   6. drl-import.js: so với sổ, bài mới vào sổ; chỉ bài có key ĐRL gửi Haiku; sự kiện mới lên database (web đọc).
+// Hàm thuần + updateDrl nhận app/remote truyền vào để test (tests/drl-book.test.mjs).
+import { DRL_SEED_CLUBS } from '../data/drl-clubs.js';
+import { encodeKnown, importScanFile, scannerKnown } from './drl-import.js';
+
+export const BOOK_VERSION = 1;
+export const WAIT_STEP_MS = 5000;
+export const WAIT_LIMIT_MS = 40 * 60 * 1000;
+const FACEBOOK = /^https:\/\/(www\.)?facebook\.com\//;
+
+const cleanClub = club => ({ stt: String(club?.stt || '').trim(), name: String(club?.name || '').trim(), url: String(club?.url || '').trim(), active: club?.active !== false, note: String(club?.note || '').trim() });
+
+export function newBook({ clubs = DRL_SEED_CLUBS, posts = [], imported = [] } = {}) {
+  return { 'Sổ': 'Điểm rèn luyện · MyHome', version: BOOK_VERSION, updatedAt: '', clubs: clubs.map(cleanClub), imported: [...new Set(imported)], posts: [...posts] };
+}
+
+export function parseBook(text) {
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error('Sổ DiemRenLuyen.json bị hỏng (không phải JSON). Anh mở thư mục MyHome/Điểm rèn luyện, đổi tên file DiemRenLuyen.truoc.json thành DiemRenLuyen.json rồi bấm lại.'); }
+  return { ...newBook({ clubs: [] }), ...data, clubs: (data.clubs || []).map(cleanClub), imported: Array.isArray(data.imported) ? data.imported : [], posts: Array.isArray(data.posts) ? data.posts : [] };
+}
+
+export const bookText = (book, now = new Date()) => JSON.stringify({ ...book, updatedAt: now.toISOString() }, null, 1);
+
+// CLB sẽ quét: đang hoạt động, có link Facebook.
+export const activeClubs = book => book.clubs.filter(club => club.active && club.stt && FACEBOOK.test(club.url));
+
+// Việc gửi tiện ích: CLB đang hoạt động + giờ đăng các bài mới nhất của từng CLB đó.
+export function scanJob(book) {
+  const clubs = activeClubs(book);
+  const ids = new Set(clubs.map(club => club.stt));
+  const known = scannerKnown(book.posts.filter(post => ids.has(String(post.c || ''))));
+  return { clubs: clubs.map(({ stt, name, url }) => ({ stt, name, url })), known };
+}
+export const encodeJob = encodeKnown;
+
+// Thêm bài mới vào sổ (bỏ trùng mã bài + giờ đăng).
+export function addPosts(book, records) {
+  const seen = new Set(book.posts.map(post => `${post.id}|${post.t}|${post.c}`));
+  for (const post of records) { const key = `${post.id}|${post.t}|${post.c}`; if (!seen.has(key)) { seen.add(key); book.posts.push(post); } }
+}
+
+// Nơi lưu cho importScanFile: bài + file đã nhập ở sổ, sự kiện ở database.
+const bookStore = (book, remote) => ({
+  events: remote.events,
+  save: remote.save,
+  posts: async () => book.posts,
+  savePosts: async records => addPosts(book, records),
+  markImported: async name => { if (!book.imported.includes(name)) book.imported.push(name); }
+});
+
+// Danh sách CLB (Admin sửa trong app): STT giữ nguyên để bài cũ vẫn gắn đúng CLB; CLB mới lấy STT lớn nhất + 1.
+export const nextStt = clubs => String(Math.max(0, ...clubs.map(club => Number(club.stt) || 0)) + 1);
+export function checkClubs(clubs) {
+  const list = clubs.map(cleanClub);
+  const bad = list.find(club => !club.name || !FACEBOOK.test(club.url));
+  if (bad) throw new Error(`CLB ${bad.stt || ''} cần có tên và link Facebook (https://www.facebook.com/…).`);
+  const stts = list.map(club => club.stt);
+  if (new Set(stts).size !== stts.length) throw new Error('Có hai CLB trùng STT.');
+  return list;
+}
+
+const sumMessages = (messages, title) => messages.length ? `${title}\n${messages.join('\n\n')}` : '';
+
+// Toàn bộ nút Cập nhật.
+// app: { readBook() → { dir, book: chữ | null }, writeBook(chữ), collect() → [{ from, name, modified }] (chuyển file Tải về → Lần quét),
+//        scanFiles() → [{ name, modified }], readScan(name) → chữ, openScanner(job) → tên trình duyệt }
+// remote: { events(), save(events), legacyPosts(), legacyImported() }
+export async function updateDrl({ app, remote, ask, onProgress = () => {}, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), now = () => Date.now() }) {
+  const clickedAt = now();
+  onProgress('Đang mở sổ ĐRL (MyHome/Điểm rèn luyện)…');
+  const { book: text } = await app.readBook();
+  let book; let legacyDone = null;
+  if (text) {
+    book = parseBook(text);
+    // Sổ dựng từ hộp Danh sách CLB (chưa bấm Cập nhật lần nào): còn giữ tên file bản cũ đã nhập để đối chiếu.
+    if (Array.isArray(book.legacyImported)) { legacyDone = new Set(book.legacyImported); delete book.legacyImported; }
+  } else {
+    onProgress('Chưa có sổ ĐRL: đang dựng sổ từ danh sách CLB và các bài đã quét trước đây…');
+    const [posts, imported] = await Promise.all([remote.legacyPosts().catch(() => []), remote.legacyImported().catch(() => [])]);
+    book = newBook({ posts });
+    legacyDone = new Set(imported);
+  }
+  const save = () => app.writeBook(bookText(book));
+
+  // File quét còn trong Tải về → Lần quét. Sổ mới dựng: file bản cũ đã nhập thì ghi là đã nhập.
+  const moved = await app.collect();
+  if (legacyDone) moved.forEach(file => { if (legacyDone.has(file.from)) book.imported.push(file.name); });
+  await save();
+
+  const importOne = async name => {
+    let message;
+    try {
+      const content = await app.readScan(name);
+      message = (await importScanFile({ file: { name, content }, store: bookStore(book, remote), ask, onProgress })).message;
+    } catch (error) {
+      // File hỏng: ghi là đã xem để lần sau không kẹt mãi ở file này.
+      if (!book.imported.includes(name)) book.imported.push(name);
+      message = `File ${name}: ${error?.message || error}`;
+    }
+    await save();
+    return message;
+  };
+
+  const leftover = (await app.scanFiles()).filter(file => !book.imported.includes(file.name)).sort((a, b) => a.modified - b.modified);
+  const earlier = [];
+  for (const [index, file] of leftover.entries()) { onProgress(`Nhập file quét còn sót ${index + 1}/${leftover.length}: ${file.name}`); earlier.push(await importOne(file.name)); }
+
+  const job = scanJob(book);
+  if (!job.clubs.length) throw new Error('Sổ ĐRL chưa có CLB nào đang hoạt động. Anh mở Danh sách CLB để thêm.');
+  onProgress('Đang mở Cốc Cốc…');
+  const browser = await app.openScanner(encodeJob(job));
+  const shown = browser === 'CocCoc' ? 'Cốc Cốc' : browser;
+  for (;;) {
+    const seconds = Math.round((now() - clickedAt) / 1000);
+    onProgress(`Đã mở ${shown}, tiện ích MyHome đang quét ${job.clubs.length} CLB (tới khi gặp 2 bài cũ, tối đa 20 bài mỗi CLB).\nĐang chờ file kết quả: ${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`);
+    await wait(WAIT_STEP_MS);
+    const fresh = await app.collect();
+    if (fresh.length) {
+      const results = [];
+      for (const file of fresh.sort((a, b) => a.modified - b.modified)) results.push(await importOne(file.name));
+      return { message: [results.join('\n\n'), sumMessages(earlier, 'Trước đó đã nhập thêm file còn sót:')].filter(Boolean).join('\n\n') };
+    }
+    if (now() - clickedAt > WAIT_LIMIT_MS) throw new Error(`Chờ 40 phút chưa thấy file kết quả. Anh xem trang quét trong ${shown} rồi bấm Cập nhật lại.${earlier.length ? `\n\n${sumMessages(earlier, 'Đã nhập file còn sót:')}` : ''}`);
+  }
+}
+
+// Mở sổ để sửa danh sách CLB (chưa có sổ thì dựng như nút Cập nhật). Trả { book, save(clubs) }.
+export async function openClubList({ app, remote }) {
+  const { book: text } = await app.readBook();
+  let book;
+  if (text) book = parseBook(text);
+  else {
+    const [posts, imported] = await Promise.all([remote.legacyPosts().catch(() => []), remote.legacyImported().catch(() => [])]);
+    book = newBook({ posts });
+    // Tên file bản cũ (trong Tải về) đổi khi chuyển vào Lần quét: giữ danh sách để nút Cập nhật đối chiếu lần đầu.
+    book.legacyImported = imported;
+  }
+  return {
+    book,
+    save: async clubs => { book.clubs = checkClubs(clubs); await app.writeBook(bookText(book)); }
+  };
+}

@@ -55,26 +55,7 @@ return ({ login, seen: result.posts.length, visible: document.visibilityState ==
 } catch (error) { return { error: String(error && error.message || error) }; }
 }
 
-// Dùng ở trang điều khiển của tiện ích: đọc CSV trang Danh sách CLB của sheet ĐRL, nhận key ĐRL, ghi giờ đăng.
-export function parseCsv(text) {
-  const rows = []; let row = []; let cell = ''; let quoted = false;
-  const source = String(text || '').replace(/^﻿/, '');
-  for (let i = 0; i < source.length; i += 1) {
-    const char = source[i];
-    if (quoted) {
-      if (char === '"' && source[i + 1] === '"') { cell += '"'; i += 1; }
-      else if (char === '"') quoted = false;
-      else cell += char;
-    } else if (char === '"') quoted = true;
-    else if (char === ',') { row.push(cell); cell = ''; }
-    else if (char === '\n' || char === '\r') {
-      if (char === '\r' && source[i + 1] === '\n') i += 1;
-      row.push(cell); rows.push(row); row = []; cell = '';
-    } else cell += char;
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter(cells => cells.some(value => value.trim()));
-}
+// Dùng ở trang quét của tiện ích: nhận key ĐRL, ghi giờ đăng.
 export const foldText = value => String(value || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 const DRL_KEYS = [/\bdrl\b/, /\bd\.?\s?rl\b/, /diem\s*ren\s*luyen/, /diem\s*rl\b/, /ren\s*luyen/, /\btc\s?0?[1-5]\b/, /tieu\s*chi\s*0?[1-5]\b/, /cong\s*diem/, /\+\s?\d+(?:[.,]\d+)?\s*diem/];
 export const hasDrlKey = text => { const folded = foldText(text); return DRL_KEYS.some(key => key.test(folded)); };

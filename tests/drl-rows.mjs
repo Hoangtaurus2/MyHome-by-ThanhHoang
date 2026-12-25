@@ -1,6 +1,27 @@
 // Dựng sự kiện ĐRL mẫu cho test từ bảng kiểu sheet cũ (Ngày quét · CLB · Link bài · Ngày đăng · Nội dung · Số điểm · Tiêu chí · Bắt đầu · Kết thúc · Học kì · Cách tính).
 // Trước 2026-12-25 nằm trong src/modules/drl-events.js (đọc Google Sheet); web giờ đọc database nên chỉ còn test dùng.
-import { isoFromVnDate, parseCsv, shortTitle } from '../src/modules/drl-events.js';
+import { isoFromVnDate, shortTitle } from '../src/modules/drl-events.js';
+
+// CSV đúng chuẩn: ô trong ngoặc kép có thể chứa dấu phẩy, xuống dòng, "" = một dấu ngoặc kép.
+export function parseCsv(text) {
+  const rows = []; let row = []; let cell = ''; let quoted = false;
+  const source = String(text || '').replace(/^﻿/, '');
+  for (let i = 0; i < source.length; i += 1) {
+    const char = source[i];
+    if (quoted) {
+      if (char === '"' && source[i + 1] === '"') { cell += '"'; i += 1; }
+      else if (char === '"') quoted = false;
+      else cell += char;
+    } else if (char === '"') quoted = true;
+    else if (char === ',') { row.push(cell); cell = ''; }
+    else if (char === '\n' || char === '\r') {
+      if (char === '\r' && source[i + 1] === '\n') i += 1;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += char;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(cells => cells.some(value => value.trim()));
+}
 
 const COLUMNS = { scannedAt: 'Ngày quét', club: 'CLB', link: 'Link bài', postedAt: 'Ngày đăng', content: 'Nội dung', points: 'Số điểm', criterion: 'Tiêu chí', start: 'Bắt đầu', end: 'Kết thúc', semester: 'Học kì', rule: 'Cách tính' };
 const fold = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();

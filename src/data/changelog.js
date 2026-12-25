@@ -5,20 +5,24 @@ export const CHANGELOG = [
   {
     version: '0.7.20',
     date: '2026-12-25',
-    title: 'Bảng ĐRL có cả User, bảng Admin thêm Ngày tham gia và ĐRL',
+    title: 'Bảng ĐRL có cả User, sổ ĐRL trên máy, lịch HIU chỉ qua tiện ích',
     status: 'local',
     changes: {
       added: [
         'Quản trị: bảng tài khoản thêm cột Ngày tham gia và ĐRL (tổng điểm rèn luyện học kì hiện tại của User/Member).',
+        'Phòng khách › Sự kiện (Admin, app Mac): nút CLB mở Danh sách CLB quét ĐRL (sửa tên, link, tạm tắt, thêm, xoá), lưu trong sổ ĐRL thay cho trang Danh sách CLB của Google Sheet.',
       ],
       improved: [
         'Bảng xếp hạng ĐRL tính cả User (trước chỉ có Member), nên tài khoản mới tạo có tick ĐRL cũng lên bảng.',
         'Tài khoản thử nghiệm của Admin (vd "Hoàng Member") lên lại cả hai bảng xếp hạng như mọi người.',
         'Quét ĐRL (tiện ích 1.5.1): cửa sổ quét rộng 400px (trước 200px, quá nhỏ); chọn N bài sau một lần quét "Tới 2 bài cũ" thì lần sau theo đúng N bài.',
+        'Quy trình quét ĐRL mới (một nút Cập nhật, app Mac): app tạo thư mục MyHome/Điểm rèn luyện, giữ sổ DiemRenLuyen.json (danh sách CLB + mọi bài đã quét, nội dung đầy đủ), nhập trước các file quét còn sót, mở Cốc Cốc cho tiện ích quét tới khi gặp 2 bài cũ (gửi 8 bài mới nhất mỗi CLB), chuyển file kết quả vào Lần quét/ tên "16h20 25.12.2026.json", chỉ bài có key ĐRL gửi Haiku. Sự kiện vẫn lên database cho web.',
+        'Sổ ĐRL được sao lưu lên Drive cùng bản sao lưu hằng đêm.',
       ],
       removed: [
         'Lịch HIU chỉ còn lấy bằng tiện ích MyHome (biểu tượng MyHome › Cập nhật TKB): bỏ nút dấu trang "Lấy lịch HIU" và ô "Dùng file timetable.json" trong hộp Cập nhật lịch.',
         'Bỏ hẳn đường đọc sự kiện ĐRL từ Google Sheet cũ (web đọc database từ 11/12); sửa các chú thích còn nhắc sheet cũ.',
+        'Tiện ích 1.6.0: bỏ quét tay (mục "Lấy bài viết mới", cài đặt số bài, tốc độ, Quét lại, Xuất); tiện ích không đọc Google Sheet, không tự nhớ bài.',
       ],
     },
   },

@@ -14,7 +14,7 @@
 | Lịch HIU (đọc thời khoá biểu) | `src/hiu/collector.js`, `hiu-import.js`, `library-link.js` |
 | Học kỳ, tuần học | `src/data/semester-calendar.js`, `semester-calendar.js` |
 | Sự kiện và phiếu điểm rèn luyện | `living-room.js`, `drl-events.js`, `drl-events-store.js`, `drl-marks-store.js`, `src/data/drl-criteria.js` |
-| Quét và nhập sự kiện ĐRL | `drl-import.js`, `drl-scan.js`, `drl-dedupe.js`, `chrome-extension/drl.js`, `src-tauri/src/drl.rs` |
+| Quét và nhập sự kiện ĐRL (sổ ~/MyHome/Điểm rèn luyện) | `drl-book.js`, `drl-import.js`, `drl-scan.js`, `drl-dedupe.js`, `chrome-extension/drl.js`, `src-tauri/src/drl.rs`, `src/data/drl-clubs.js` |
 | Thư viện: học phần, giảng viên, buổi học, link | `library.js`, `curriculum-store.js`, `lesson-plans.js`, `library-resource-access.js`, `course-order.js` |
 | Sách dịch | `translated-books.js`, `translated-books-data.js` |
 | Ghi âm bài giảng | `lecture-recorder.js` |
@@ -55,6 +55,10 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Export: CHANGELOG, CURRENT_VERSION
 - Dùng ở: main.js, data-backup.js
 - Test: app-info
+
+**src/data/drl-clubs.js**: Bản công khai: chỉ có phần vỏ, nội dung thật (dữ liệu của anh Hoàng) giữ ở repo riêng.
+- Export: DRL_SEED_CLUBS
+- Dùng ở: drl-book.js
 
 **src/data/drl-criteria.js**: Bản công khai: chỉ có phần vỏ, nội dung thật (dữ liệu của anh Hoàng) giữ ở repo riêng.
 - Export: DRL_FORM
@@ -242,22 +246,26 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Dùng ở: lesson-builder-dialog.js, study-room.js
 - Test: deck-flags
 
+**src/modules/drl-book.js**: Sổ ĐRL trên máy + toàn bộ nút "Cập nhật" sự kiện ĐRL (app Mac, Admin). Anh chốt 2026-12-25: 1. Bấm Cập nhật (Phòng khách › Sự kiện). 2.
+- Export: BOOK_VERSION, WAIT_STEP_MS, WAIT_LIMIT_MS, newBook, parseBook, bookText, activeClubs, scanJob, encodeJob, addPosts, nextStt, checkClubs, updateDrl, openClubList
+- Dùng ở: living-room.js
+
 **src/modules/drl-dedupe.js**: So trùng bài quét ĐRL bằng script (không tốn token), anh chốt 2026-12-16: • KHÔNG so link (cùng một bài mà mỗi lần quét link có thể khác).
-- Export: SAME_RATIO, STORED_TEXT, POST_STATUS, normalizeText, titleOf, titleSimilar, contentRatio, factsOf, compactPost, matchPost, KEEP_POST_DAYS, keptPosts
-- Dùng ở: drl-events-store.js, drl-import.js
+- Export: SAME_RATIO, STORED_TEXT, POST_STATUS, normalizeText, titleOf, titleSimilar, contentRatio, factsOf, compactPost, matchPost
+- Dùng ở: drl-import.js
 
 **src/modules/drl-events-store.js**: Cơ sở dữ liệu sự kiện ĐRL (thay trang "Sự kiện ĐRL" của sheet, chốt 2026-12-11): drlEvents/{khoá sự kiện} { key, club, stt, link, postedAt, postedTime, scannedAt,…
-- Export: fetchDrlEvents, saveDrlEvents, updateDrlEvent, fetchDrlPosts, saveDrlPosts, drlEventStore
+- Export: fetchDrlEvents, saveDrlEvents, updateDrlEvent, fetchDrlPosts, fetchDrlImports, drlRemoteStore
 - Dùng ở: drl-events.js, living-room.js
 
 **src/modules/drl-events.js**: Sự kiện điểm rèn luyện (ĐRL): gom bài trùng, xếp Sắp / Đang / Đã kết thúc, tính điểm phiếu ĐRL. Dữ liệu lấy từ Firestore drlEvents (drl-events-store.js) từ 2026-12-11…
-- Export: parseCsv, isoFromVnDate, shortTitle, summaryText, pointsLabel, isRepost, crossClubMatch, hasDrl, similarTitle, groupEvents, SOON_DAYS, daysUntil, withStatus, upcomingDrlEvents, EVENT_FIELDS, toItem, drlEventSections, drlNeedsFilling, drlEventsOn, drlEventsForDay, firstWords, drlEventDays, DRL_MARKS, phieuCode, drlEventKey, hiddenByMark, groupMark, markSnapshot, schoolYear, DRL_CRITERIA, drlRank, drlScore, currentSemesterLabel, drlTracking, readDrlCache, drlNeedsReload, loadDrlEvents
-- Dùng ở: admin-users.js, drl-events-store.js, drl-import.js, drl-ranking.js, drl-scan.js, living-room.js
+- Export: isoFromVnDate, shortTitle, summaryText, pointsLabel, isRepost, crossClubMatch, hasDrl, similarTitle, groupEvents, SOON_DAYS, daysUntil, withStatus, upcomingDrlEvents, EVENT_FIELDS, toItem, drlEventSections, drlNeedsFilling, drlEventsOn, drlEventsForDay, firstWords, drlEventDays, DRL_MARKS, phieuCode, drlEventKey, hiddenByMark, groupMark, markSnapshot, schoolYear, DRL_CRITERIA, drlRank, drlScore, currentSemesterLabel, drlTracking, readDrlCache, drlNeedsReload, loadDrlEvents
+- Dùng ở: admin-users.js, drl-events-store.js, drl-import.js, drl-ranking.js, living-room.js
 - Test: drl-events, drl-rows
 
-**src/modules/drl-import.js**: Nút "Cập nhật" sự kiện ĐRL trong app Mac (Admin). Anh chốt lại 2026-12-16: 1. Lấy file drl-….json mới nhất trong Tải về (tiện ích MyHome xuất).
-- Export: HAIKU, HAIKU_BATCH, WAIT_LIMIT_MS, WAIT_STEP_MS, FRESH_MS, filePosts, keyPosts, fileTime, sortPosts, dateRangeOf, fillDates, eventOf, fillWithHaiku, samePrompt, parseSame, checkSameWithHaiku, suspectNote, importReport, importScanFile, KNOWN_PER_CLUB, scannerKnown, encodeKnown, updateFromExtension
-- Dùng ở: living-room.js
+**src/modules/drl-import.js**: Nhập 1 file quét ĐRL (tiện ích MyHome xuất) vào sổ + database. Cả quy trình nút Cập nhật nằm ở drl-book.js (anh chốt 2026-12-25). 1. (drl-book.js) Sổ ~/MyHome/Điểm rèn…
+- Export: HAIKU, HAIKU_BATCH, filePosts, keyPosts, fileTime, sortPosts, dateRangeOf, fillDates, eventOf, fillWithHaiku, samePrompt, parseSame, checkSameWithHaiku, suspectNote, importReport, importScanFile, KNOWN_PER_CLUB, scannerKnown, encodeKnown
+- Dùng ở: drl-book.js, living-room.js
 
 **src/modules/drl-marks-store.js**: Ô check sự kiện ĐRL của từng Member: users/{uid}/timetable/drlMarks { marks: { [khoá sự kiện]: { registered, joined, duplicate, hidden, title, points, criterion,…
 - Export: subscribeDrlMarks, saveDrlExtra, saveDrlMark, readDrlScan, markDrlScan
@@ -509,7 +517,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: account-menu
 
 **src/modules/tauri-app.js**: Nhận biết web đang chạy trong app Mac (Tauri) và gọi lệnh phía Rust.
-- Export: isTauriApp, googleIdTokenFromApp, vaultDefaultPath, vaultCheck, vaultRead, vaultCreate, vaultWrite, vaultRename, vaultPrune, vaultRemove, vaultOpen, vaultSearch, lessonImportFile, lessonPasteText, lessonClaude, practiceClaude, practiceImage, drlLatestExport, drlOpenScanner, openLink, openDriveFile, driveFindDoc, driveTrashDoc, driveSaveDoc, routeExternalLinks, vaultContext, vaultPath, saveVaultPath
+- Export: isTauriApp, googleIdTokenFromApp, vaultDefaultPath, vaultCheck, vaultRead, vaultCreate, vaultWrite, vaultRename, vaultPrune, vaultRemove, vaultOpen, vaultSearch, lessonImportFile, lessonPasteText, lessonClaude, practiceClaude, practiceImage, drlBookRead, drlBookWrite, drlCollectDownloads, drlScanFiles, drlScanRead, drlOpenScanner, openLink, openDriveFile, driveFindDoc, driveTrashDoc, driveSaveDoc, routeExternalLinks, vaultContext, vaultPath, saveVaultPath
 - Dùng ở: main.js, ai-ask.js, anki-editor.js, auth.js, lesson-builder-dialog.js, library.js, living-room.js, obsidian-dialog.js và 3 file khác
 - Test: tauri-app
 
@@ -581,8 +589,8 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 **src-tauri/src/drive.rs**: Lưu bản chuẩn hoá (chặng 2 Soạn bài) thành Google Docs trong thư mục Drive của giảng viên, thư mục con "Docs".
 - Lệnh: drive_find_doc, drive_trash_doc, drive_save_doc
 
-**src-tauri/src/drl.rs**: Nút "Cập nhật" sự kiện ĐRL (Admin). Từ 0.6.55 việc quét do tiện ích MyHome trong Cốc Cốc làm, app chỉ đọc file tiện ích xuất ra. 0.7.4: bỏ các lệnh cũ (cửa sổ Facebook…
-- Lệnh: drl_latest_export
+**src-tauri/src/drl.rs**: Nút "Cập nhật" sự kiện ĐRL (Admin, app Mac): sổ ĐRL trên máy + mở tiện ích MyHome trong Cốc Cốc để quét.
+- Lệnh: drl_book_read, drl_book_write, drl_collect_downloads, drl_scan_files, drl_scan_read
 
 **src-tauri/src/google_auth.rs**: Đăng nhập Google qua trình duyệt ngoài (OAuth loopback + PKCE), trả id_token cho web.
 - Lệnh: google_sign_in
@@ -612,17 +620,18 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Export: loadPrompts
 - Test: drl-scan
 
-**chrome-extension/drl-core.js**: Phần thuần (không gọi chrome.*) của trang "Lấy bài viết mới", để test bằng node (tests/drl-extension.test.mjs).
-- Export: SHEET_ID, SHEET_URL, CLUB_CSV, SPEEDS, UNTIL_OLD, DEFAULTS, KNOWN_MAX, KEEP_KNOWN, rememberKnown, mergeKnown, decodeKnown, speedOf, scrollsFor, estimateSeconds, clock, clubsFrom, postsFrom, weakPage, fileName, vnTime, exportJson, STALE_MS, lastScanReport, mergeScan, retryClubs
+**chrome-extension/drl-core.js**: Phần thuần (không gọi chrome.*) của trang quét ĐRL (drl.html, app MyHome mở), để test bằng node (tests/drl-extension.test.mjs).
+- Export: SPEED, KNOWN_MAX, decodeJob, clock, postsFrom, weakPage, fileName, vnTime, exportJson
 - Dùng ở: chrome-extension/drl.js
 - Test: drl-extension
 
 **chrome-extension/drl-page.js**: TỰ TẠO từ src/modules/drl-scan.js bằng scripts/build-extension.mjs — đừng sửa tay.
-- Export: scanClubPage, parseCsv, foldText, hasDrlKey, postTime
+- Export: scanClubPage, foldText, hasDrlKey, postTime
 - Dùng ở: chrome-extension/drl-core.js, chrome-extension/drl.js
 - Test: drl-scan
 
-**chrome-extension/drl.js**: Trang "Lấy bài viết mới" (menu MyHome › Lấy bài viết mới): trung tâm điều khiển quét.
+**chrome-extension/drl.js**: Trang quét ĐRL (drl.html). Từ 1.6.0 (anh chốt 2026-12-25) chỉ app MyHome mở trang này, không còn quét tay: drl.html?auto=1&job=… : job = danh sách CLB + giờ đăng các…
+- Test: drl-extension
 
 **chrome-extension/hiu-bridge.js**: Cầu nối (thế giới riêng của tiện ích) trong trang HIU: thư từ collector → tiện ích.
 

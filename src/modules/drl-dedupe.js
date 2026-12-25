@@ -67,16 +67,3 @@ export function matchPost(item, known) {
   const sameAsSome = known.some(other => other !== best && titleSimilar(item.h, other.h) && contentRatio(item.n, other.n) >= SAME_RATIO && !factsDiffer(item.f, other.f));
   return factsDiffer(item.f, best.f) && !sameAsSome ? { kind: 'update', of: best } : { kind: 'duplicate', of: best };
 }
-
-// Kho bài đã quét của 1 CLB: gộp bài cũ + bài mới (bỏ trùng id + giờ), bỏ bài đăng cũ hơn ~6 tháng (tài liệu Firestore tối đa 1 MB).
-export const KEEP_POST_DAYS = 183;
-export function keptPosts(old, added, nowMs = Date.now()) {
-  const cutoff = nowMs / 1000 - KEEP_POST_DAYS * 86400;
-  const seen = new Set(); const out = [];
-  for (const post of [...old, ...added]) {
-    const id = `${post.id}|${post.t}`;
-    if (seen.has(id) || (Number(post.t) > 0 && Number(post.t) < cutoff)) continue;
-    seen.add(id); out.push(post);
-  }
-  return out;
-}

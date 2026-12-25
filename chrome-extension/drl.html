@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>MyHome · Lấy bài viết mới</title>
+<title>MyHome · Quét ĐRL</title>
 <link rel="icon" href="icon32.png">
 <link rel="stylesheet" href="drl.css">
 </head>
@@ -10,57 +10,20 @@
   <main>
     <header>
       <img src="icon32.png" alt="" width="28" height="28">
-      <div><h1>Lấy bài viết mới</h1><p class="muted">Trung tâm điều khiển quét bài Facebook của các CLB</p></div>
-      <a class="sheet-link" data-sheet target="_blank" rel="noopener">Mở sheet ĐRL ↗</a>
+      <div><h1>Quét ĐRL</h1><p class="muted">App MyHome mở trang này khi anh bấm Cập nhật (Phòng khách › Sự kiện)</p></div>
     </header>
 
-    <section class="card settings">
-      <div class="field">
-        <span class="label">Số bài mỗi CLB</span>
-        <div class="chips" data-count>
-          <button type="button" data-n="0" title="Quét tới khi gặp 2 bài cũ liên tiếp (không tính bài ghim), tối đa 20 bài mỗi CLB">Tới 2 bài cũ</button>
-          <button type="button" data-n="2">2 bài</button>
-          <button type="button" data-n="5">5 bài</button>
-          <button type="button" data-n="10">10 bài</button>
-          <label class="custom">Khác <input type="number" min="1" max="100" step="1" data-n-custom placeholder="…"></label>
-        </div>
-      </div>
-      <div class="field">
-        <span class="label">Tốc độ delay</span>
-        <div class="chips" data-speed>
-          <button type="button" data-speed-key="careful" title="Cuộn 2–4 giây, đổi trang 8–15 giây">Cẩn thận</button>
-          <button type="button" data-speed-key="safe" title="Cuộn 1–2,5 giây, đổi trang 3–8 giây">An toàn</button>
-          <button type="button" data-speed-key="fast" title="Cuộn 0,5–1 giây, đổi trang 0–2 giây">Tốc độ</button>
-          <span class="muted" data-speed-custom hidden>Tuỳ chỉnh</span>
-        </div>
-      </div>
-      <div class="field">
-        <span class="label">Nghỉ giữa 2 lần cuộn trang (ngẫu nhiên)</span>
-        <label class="inline">từ <input type="number" min="0.3" max="10" step="0.1" data-scroll-min> đến <input type="number" min="0.3" max="10" step="0.1" data-scroll-max> giây</label>
-      </div>
-      <div class="field">
-        <span class="label">Nghỉ giữa 2 trang CLB (ngẫu nhiên)</span>
-        <label class="inline">từ <input type="number" min="0" max="120" step="1" data-gap-min> đến <input type="number" min="0" max="120" step="1" data-gap-max> giây</label>
-      </div>
-      <p class="estimate" data-estimate></p>
-    </section>
-
     <section class="card run">
-      <div class="actions">
-        <button type="button" class="primary" data-start title="Quét tất cả CLB theo cài đặt ở trên">Quét</button>
-        <button type="button" class="secondary" data-retry disabled title="Quét lại các CLB báo lỗi hoặc chưa quét tới">Quét lại</button>
-        <button type="button" class="secondary" data-export disabled title="Lưu file JSON vào thư mục Tải về để app MyHome xử lý">Xuất</button>
-        <button type="button" class="secondary" data-stop hidden>Dừng</button>
-      </div>
+      <div class="actions"><button type="button" class="secondary" data-stop hidden>Dừng</button></div>
       <pre class="progress" data-progress></pre>
-      <p class="muted note">Để trang này mở trong lúc quét. Tiện ích mở Facebook ở một cửa sổ riêng và tự đóng khi xong.</p>
+      <p class="muted note">Để trang này mở trong lúc quét. Facebook mở ở một cửa sổ riêng sát lề trái, phía sau; đừng thu nhỏ cửa sổ đó. Quét xong file lưu vào Tải về, app MyHome tự chuyển vào thư mục Điểm rèn luyện và xử lý.</p>
     </section>
 
-    <section class="card">
+    <section class="card" data-club-card hidden>
       <h2>Danh sách CLB <span class="muted" data-club-count></span></h2>
       <table>
-        <thead><tr><th>STT</th><th>CLB</th><th class="pick"><label title="Chọn / bỏ chọn tất cả"><input type="checkbox" data-pick-all checked> Quét</label></th><th>Trạng thái</th><th class="num">Số bài</th><th class="num">ĐRL</th></tr></thead>
-        <tbody data-clubs><tr><td colspan="6" class="muted">Đang đọc danh sách CLB…</td></tr></tbody>
+        <thead><tr><th>STT</th><th>CLB</th><th>Trạng thái</th><th class="num">Bài mới</th><th class="num">ĐRL</th></tr></thead>
+        <tbody data-clubs></tbody>
       </table>
     </section>
   </main>

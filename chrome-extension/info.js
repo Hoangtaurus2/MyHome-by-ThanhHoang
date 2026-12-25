@@ -2,6 +2,11 @@
 export const AUTHOR = { name: 'Trần Thanh Hoàng', note: 'Hồng Bàng · K25-KP2', web: 'https://thanhhoang.web.app' };
 export const EXT_CHANGELOG = [
   {
+    version: '1.6.0',
+    date: '2026-12-25',
+    changes: ['Quét ĐRL chỉ chạy khi app MyHome yêu cầu (nút Cập nhật ở Phòng khách › Sự kiện): app gửi danh sách CLB và các bài đã có trong sổ DiemRenLuyen.json. Bỏ mục "Lấy bài viết mới" và quét tay (cài đặt số bài, tốc độ, ô tick, Quét lại, Xuất).', 'Tiện ích không đọc Google Sheet và không tự nhớ bài nữa (dọn dữ liệu cũ khi mở trang quét).', 'Quét xong luôn lưu file vào Tải về (kể cả 0 bài mới) để app biết lần quét đã xong.']
+  },
+  {
     version: '1.5.1',
     date: '2026-12-25',
     changes: ['Cửa sổ quét ĐRL rộng 400px (gấp đôi, dễ nhìn hơn).', 'Đã quét kiểu "Tới 2 bài cũ" rồi chọn N bài trên cùng trang thì lần quét sau theo đúng N bài (trước vẫn bị giữ kiểu Tới 2 bài cũ).', 'Cập nhật TKB là cách duy nhất lấy lịch HIU: bỏ nút "Tải file lịch" khi My Home chưa nhận được lịch, lỗi thì báo bấm lại Cập nhật TKB.']

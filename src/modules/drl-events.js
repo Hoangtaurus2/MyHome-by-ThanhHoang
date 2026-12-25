@@ -6,27 +6,6 @@ import { DRL_FORM } from '../data/drl-criteria.js';
 
 const CACHE_KEY = 'myhome-drl-events-v4';
 
-// CSV đúng chuẩn (tiện ích đọc trang Danh sách CLB của sheet ĐRL): ô trong ngoặc kép có thể chứa dấu phẩy, xuống dòng, "" = một dấu ngoặc kép.
-export function parseCsv(text) {
-  const rows = []; let row = []; let cell = ''; let quoted = false;
-  const source = String(text || '').replace(/^﻿/, '');
-  for (let i = 0; i < source.length; i += 1) {
-    const char = source[i];
-    if (quoted) {
-      if (char === '"' && source[i + 1] === '"') { cell += '"'; i += 1; }
-      else if (char === '"') quoted = false;
-      else cell += char;
-    } else if (char === '"') quoted = true;
-    else if (char === ',') { row.push(cell); cell = ''; }
-    else if (char === '\n' || char === '\r') {
-      if (char === '\r' && source[i + 1] === '\n') i += 1;
-      row.push(cell); rows.push(row); row = []; cell = '';
-    } else cell += char;
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter(cells => cells.some(value => value.trim()));
-}
-
 const fold = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
 // "13/12/2026" → "2026-12-13"; ô trống hoặc sai dạng → ''.

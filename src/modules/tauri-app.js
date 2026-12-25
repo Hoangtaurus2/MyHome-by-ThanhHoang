@@ -28,9 +28,13 @@ export const lessonClaude = (prompt, model) => call('lesson_claude', { prompt, m
 // Phòng tập: Claude soạn câu hỏi từ chữ + ảnh (data URL); đổi HEIC/RAW/PDF sang JPEG (base64) bằng sips.
 export const practiceClaude = (prompt, images, model) => call('practice_claude', { prompt, images, model });
 export const practiceImage = (ext, data) => call('practice_image', { ext, data });
-// Sự kiện ĐRL: file JSON tiện ích MyHome xuất mới nhất trong Tải về; mở trang quét của tiện ích.
-export const drlLatestExport = since => call('drl_latest_export', { since: since ? Math.floor(since) : null });
-export const drlOpenScanner = known => call('drl_open_scanner', { known: known || null });
+// Sự kiện ĐRL: sổ ~/MyHome/Điểm rèn luyện/DiemRenLuyen.json, file quét trong Lần quét/, mở trang quét của tiện ích.
+export const drlBookRead = () => call('drl_book_read');
+export const drlBookWrite = content => call('drl_book_write', { content });
+export const drlCollectDownloads = () => call('drl_collect_downloads');
+export const drlScanFiles = () => call('drl_scan_files');
+export const drlScanRead = name => call('drl_scan_read', { name });
+export const drlOpenScanner = job => call('drl_open_scanner', { job: job || null });
 export const openLink = url => call('open_link', { url });
 // Link Drive của Slide: mở file đã đồng bộ trên máy (Preview…), không có trên máy thì mở link web.
 export const openDriveFile = url => call('open_drive_file', { url });

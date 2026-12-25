@@ -3,7 +3,6 @@
 //   - Gặp 2 bài cũ liên tiếp thì dừng cuộn. Bài cũ = trùng mã link bài, hoặc trùng giờ đăng tới từng giây.
 //   - Bài có key ĐRL (không phân biệt hoa thường, dấu) → Haiku; thiếu thông tin thì gắn cờ cần xem lại.
 // Hàm thuần để test (tests/drl-scan.test.mjs).
-import { parseCsv } from './drl-events.js';
 
 export const MAX_POSTS = 20;
 
@@ -151,8 +150,7 @@ ${PAGE_BODY}
 } catch (error) { return { error: String(error && error.message || error) }; }
 }
 
-// Dùng ở trang điều khiển của tiện ích: đọc CSV trang Danh sách CLB của sheet ĐRL, nhận key ĐRL, ghi giờ đăng.
-export ${parseCsv.toString()}
+// Dùng ở trang quét của tiện ích: nhận key ĐRL, ghi giờ đăng.
 export const foldText = ${foldText.toString()};
 const DRL_KEYS = [${DRL_KEYS.map(String).join(', ')}];
 export const hasDrlKey = ${hasDrlKey.toString()};

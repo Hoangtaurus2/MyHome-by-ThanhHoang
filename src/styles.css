@@ -145,6 +145,14 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .hiu-pending[hidden] { display: none; }
 .hiu-pending div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .hiu-dialog { max-width: 520px; }
+.drl-clubs-dialog { width: min(860px, 100%); max-height: calc(100vh - 48px); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: 10px; }
+.drl-clubs-table { overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+.drl-clubs-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.drl-clubs-table th { position: sticky; top: 0; padding: 7px 8px; background: var(--paper); color: var(--muted); font-size: 12px; text-align: left; }
+.drl-clubs-table td { padding: 4px 8px; border-top: 1px solid var(--line); }
+.drl-clubs-table td:first-child { width: 36px; color: var(--muted); }
+.drl-clubs-table input:not([type]) { width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); font: inherit; }
+.drl-clubs-table .pick { width: 48px; text-align: center; }
 .hiu-steps { display: grid; gap: 14px; margin: 0; padding-left: 20px; font-size: 14px; }
 .hiu-steps li { display: grid; gap: 8px; justify-items: start; }
 .hiu-steps small { color: var(--muted); font-size: 12px; }
