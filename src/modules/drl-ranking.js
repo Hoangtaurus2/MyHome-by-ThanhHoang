@@ -17,7 +17,10 @@ export function drlRankingRows(members = [], { semester = '', events = [] } = {}
 // Mặc định hiện 5 người dẫn đầu; còn lại nằm trong "Xem cả bảng" (bấm mới mở, nhớ trạng thái qua data-drl-open). anh chốt 2026-12-25.
 export const RANKING_TOP = 5;
 const rankingRow = (row, at) => `<li class="${at < 3 ? `is-top is-top-${at + 1}` : ''}"><span class="drl-ranking-rank">${at + 1}</span><span class="drl-ranking-name">${escapeHtml(row.name)}</span><b>${row.total}<small> /100 · ${escapeHtml(row.rank)}</small></b></li>`;
-export function drlRankingHtml(rows, { semester = '', loading = false, error = false, open = false } = {}) {
+// Ai còn 30/100 trở xuống (gần như chưa tự theo dõi) thì không hiện trên bảng (anh chốt 2026-12-26).
+export const RANKING_MIN_TOTAL = 30;
+export function drlRankingHtml(allRows, { semester = '', loading = false, error = false, open = false } = {}) {
+  const rows = (allRows || []).filter(row => Number(row.total) > RANKING_MIN_TOTAL);
   const head = `<header><h4>Bảng xếp hạng Điểm rèn luyện</h4><strong>${escapeHtml(semester)}</strong></header>`;
   const rest = (rows || []).slice(RANKING_TOP);
   const more = rest.length ? `<details class="drl-ranking-more" data-drl-open="ranking-all"${open ? ' open' : ''}><summary><span class="is-closed">Xem cả bảng (${rows.length} người)</span><span class="is-open">Thu gọn</span></summary><ol class="drl-ranking-list" start="${RANKING_TOP + 1}">${rest.map((row, i) => rankingRow(row, RANKING_TOP + i)).join('')}</ol></details>` : '';

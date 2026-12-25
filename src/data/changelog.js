@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.28',
+    date: '2026-12-26',
+    title: 'Bảng ĐRL gọn hơn, thẻ buổi học dễ nhìn hơn',
+    status: 'local',
+    changes: {
+      improved: [
+        'Bảng xếp hạng ĐRL không hiện những bạn còn 30/100 trở xuống.',
+        'Thẻ buổi học: chữ "Lý thuyết" nằm giữa các dòng tên bài.',
+        'Rê chuột vào tên môn học hoặc tên giảng viên thì cả tên lẫn số buổi cùng phóng to.',
+      ],
+    },
+  },
+  {
     version: '0.7.27',
     date: '2026-12-25',
     title: 'Bảng xếp hạng ĐRL không còn trống',

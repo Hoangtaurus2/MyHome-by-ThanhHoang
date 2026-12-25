@@ -2543,7 +2543,7 @@ body.practice-zoomed .app-header { display: none; }
 .lr-side { display: grid; align-content: start; justify-items: start; gap: 6px; font-size: 13px; }
 .lr-side .lr-strong { font-weight: 700; }
 .lr-main h4 { margin: 0 0 6px; }
-.lr-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 28px; margin: 0 0 6px; color: var(--muted); font-size: 13px; }
+.lr-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; margin: 0 0 6px; color: var(--muted); font-size: 13px; }
 .lr-line:last-child { margin-bottom: 0; }
 .lr-item { -webkit-touch-callout: none; user-select: none; }
 .lr-title { color: var(--ink); white-space: pre-line; text-decoration: none; opacity: .85; }

@@ -244,9 +244,9 @@ function agendaHtml({ iso, todayIso, now, lessons, extras = [], hiddenLessons = 
       ? (docsUrl ? `<a class="lesson-link lr-item lr-title" data-lr="title" href="${escapeHtml(docsUrl)}" target="_blank" rel="noopener noreferrer" title="Bấm: mở Docs bài học · Chuột phải: sửa tên bài">${escapeHtml(titleText)}</a>` : link('title', escapeHtml(titleText), 'Bấm: mở bài trong Thư viện · Chuột phải: sửa tên bài', ' lr-title'))
       : stars ? link('title', 'Tên bài học', 'Chuột phải: thêm tên bài', ' lr-title is-placeholder') : '';
     const typeLabel = item.cancelled ? 'Tạm ngưng' : LESSON_TYPE_LABELS[item.type];
-    const main = `<h4>${link('course', escapeHtml(item.subject), 'Bấm: mở học phần trong Thư viện · Chuột phải: sửa')}${count(order?.course)}</h4>`
+    const main = `<h4>${link('course', `${escapeHtml(item.subject)}${count(order?.course)}`, 'Bấm: mở học phần trong Thư viện · Chuột phải: sửa')}</h4>`
       + `<p class="lr-line">${link('type', escapeHtml(typeLabel), 'Bấm: mở buổi trong Thư viện · Chuột phải: sửa hình thức')}${titleHtml}</p>`
-      + `<p class="lr-line">${item.teacher ? `<span>${link('teacher', escapeHtml(item.teacher), 'Bấm: mở giảng viên trong Thư viện · Chuột phải: sửa')}${count(order?.teacher)}</span>` : ''}${mark}</p>`;
+      + `<p class="lr-line">${item.teacher ? `<span>${link('teacher', `${escapeHtml(item.teacher)}${count(order?.teacher)}`, 'Bấm: mở giảng viên trong Thư viện · Chuột phải: sửa')}</span>` : ''}${mark}</p>`;
     const data = `data-lr-edit="${escapeHtml(item.editKey || lessonEditKey(item))}" data-lr-title-key="${escapeHtml(key)}" data-lr-subject="${escapeHtml(item.subject)}" data-lr-teacher="${escapeHtml(item.teacher || '')}" data-lr-date="${escapeHtml(item.date || '')}"${item.conflict ? ' data-lr-locked' : ''}`;
     return `<div class="day-lesson lr-card ${lessonKind(item)} ${current ? 'is-current' : ''} ${item.cancelled ? 'is-cancelled' : ''} ${item.hidden ? 'is-hidden' : ''}" ${data}><div class="lr-side">${side}</div><div class="lr-main">${main}</div>${resourceStripHtml(item, res, stars ? star : '')}</div>`;
   }).join('');

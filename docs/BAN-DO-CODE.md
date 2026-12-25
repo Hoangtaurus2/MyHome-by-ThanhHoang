@@ -272,7 +272,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Dùng ở: living-room.js
 
 **src/modules/drl-ranking.js**: Bảng xếp hạng Điểm rèn luyện (tab Sự kiện ở Phòng khách, Admin + Member xem, anh chốt 2026-12-24): tên + tổng ĐRL học kì hiện tại của từng User/Member (từ 0.7.20, kể cả…
-- Export: drlRankingRows, RANKING_TOP, drlRankingHtml, DRL_RANKING_ROLES, loadDrlRankingMembers, scoreEntry, sameScore, loadPublicDrlRanking, mergePublicOwn, loadOwnDrlScore, loadDrlScores, deleteDrlScore, saveDrlScore
+- Export: drlRankingRows, RANKING_TOP, RANKING_MIN_TOTAL, drlRankingHtml, DRL_RANKING_ROLES, loadDrlRankingMembers, scoreEntry, sameScore, loadPublicDrlRanking, mergePublicOwn, loadOwnDrlScore, loadDrlScores, deleteDrlScore, saveDrlScore
 - Dùng ở: living-room.js
 
 **src/modules/drl-scan.js**: Quét ĐRL: phần đọc bài trong trang CLB (tiện ích MyHome dùng, scripts/build-extension.mjs tạo ra chrome-extension/drl-page.js) và phần nhận key ĐRL + nhờ Haiku điền…
