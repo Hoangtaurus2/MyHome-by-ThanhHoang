@@ -9,7 +9,7 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       improved: [
-        'Bấm Cập nhật sự kiện ĐRL (app Mac): app kiểm tra trước Cốc Cốc (đã cài, chưa mở kiểu thường), tiện ích MyHome (đã cài, không bị tắt), Haiku, thư mục Tải về và sổ ĐRL. Ổn hết thì hỏi "Cập nhật ngay / Huỷ cập nhật"; chưa ổn thì ghi rõ mục nào và cách sửa.',
+        'Bấm Cập nhật sự kiện ĐRL (app Mac): app kiểm tra trước Cốc Cốc (đã cài, chưa mở kiểu thường), tiện ích MyHome (đã cài, không bị tắt), Haiku, thư mục Tải về và sổ ĐRL. Ổn hết thì hỏi "Cập nhật ngay / Huỷ cập nhật"; chưa ổn thì có dấu ✗, bấm chữ đậm để app sửa giúp (tắt Cốc Cốc đang mở kiểu thường, mở trang tiện ích, tạo thư mục, mở Danh sách CLB…) rồi kiểm tra lại.',
         'Quét xong (có file kết quả) app tự tắt hẳn Cốc Cốc.',
         'Sự kiện đã tick "Không hiện, sự kiện trùng": lần quét sau bài đăng lại / bài cập nhật của sự kiện đó cũng tự ẩn, không phải tick lại.'
       ],

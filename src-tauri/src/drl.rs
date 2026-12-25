@@ -148,8 +148,30 @@ pub async fn drl_preflight() -> Result<Value, String> {
   let extension = extension_state(&home.join("Library/Application Support/CocCoc/Browser"));
   let claude = crate::lesson::claude_binary().map(|_| "Có Claude Code để gửi Haiku.".to_string());
   let downloads = if home.join("Downloads").is_dir() { Ok("Có thư mục Tải về.".to_string()) } else { Err("Không thấy thư mục Tải về (Downloads).".to_string()) };
-  let row = |name: &str, state: Result<String, String>| match state { Ok(text) => json!({ "name": name, "ok": true, "text": text }), Err(text) => json!({ "name": name, "ok": false, "text": text }) };
-  Ok(json!([row("Cốc Cốc", coccoc), row("Tiện ích MyHome", extension), row("Haiku", claude), row("Tải về", downloads)]))
+  let coccoc_fix = if std::path::Path::new("/Applications/CocCoc.app").exists() { "quit-coccoc" } else { "coccoc-download" };
+  let row = |name: &str, state: Result<String, String>, fix: &str| match state { Ok(text) => json!({ "name": name, "ok": true, "text": text }), Err(text) => json!({ "name": name, "ok": false, "text": text, "fix": fix }) };
+  Ok(json!([row("Cốc Cốc", coccoc, coccoc_fix), row("Tiện ích MyHome", extension, "extensions"), row("Haiku", claude, "claude-install"), row("Tải về", downloads, "downloads")]))
+}
+
+// Bấm chữ đậm của mục ✗ trong hộp kiểm tra: làm giúp bước sửa (chỉ các việc cố định dưới đây).
+#[tauri::command]
+pub async fn drl_fix(kind: String, local: Option<bool>) -> Result<(), String> {
+  let run = |program: &str, args: Vec<String>| std::process::Command::new(program).args(args).status().map(|_| ()).map_err(|error| error.to_string());
+  match kind.as_str() {
+    "quit-coccoc" => { drl_close_scanner().await?; tokio::time::sleep(std::time::Duration::from_secs(2)).await; Ok(()) }
+    "coccoc-download" => run("open", vec!["https://coccoc.com/".into()]),
+    // Mở trang tiện ích của Cốc Cốc + thư mục chrome-extension (để "Tải tiện ích đã giải nén" nếu chưa cài).
+    "extensions" => {
+      run("open", vec!["-a".into(), "CocCoc".into(), "chrome://extensions".into()])?;
+      let folder = home()?.join("Projects-by-Hoang/MyHome-by-Hoang/chrome-extension");
+      if folder.is_dir() { run("open", vec!["-R".into(), folder.to_string_lossy().into()])?; }
+      Ok(())
+    }
+    "claude-install" => run("open", vec!["https://code.claude.com/docs/en/setup".into()]),
+    "downloads" => std::fs::create_dir_all(home()?.join("Downloads")).map_err(|error| error.to_string()),
+    "book-folder" => { let dir = book_dir(local)?; std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?; run("open", vec![dir.to_string_lossy().into()]) }
+    _ => Err("Không có cách sửa cho mục này.".into()),
+  }
 }
 
 // Quét xong: tắt hẳn Cốc Cốc (anh muốn đóng hết sau khi cập nhật).

@@ -2425,6 +2425,8 @@ body.practice-zoomed .app-header { display: none; }
 .drl-check-list li.is-bad > span { color: var(--terracotta); }
 .drl-check-list p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
 .drl-check-list b { color: var(--ink); }
+.drl-check-fix { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--terracotta); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.drl-check-fix:disabled { opacity: .6; cursor: wait; }
 .drl-event-skip { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .drl-event-skip b { color: var(--ink); }
 .drl-event-skip input { margin-top: 3px; accent-color: var(--terracotta); }

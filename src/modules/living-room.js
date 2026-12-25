@@ -42,7 +42,7 @@ import { debugMark } from './debug-timing.js';
 import { DRL_MARKS, hiddenByMark, currentSemesterLabel, drlNeedsReload, drlScore, drlEventDays, drlEventSections, drlEventsForDay, drlEventsOn, drlNeedsFilling, drlTracking, loadDrlEvents, markSnapshot, plainLetters, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
 import { markDrlScan, readDrlScan, saveDrlExtra, saveDrlMark, subscribeDrlMarks } from './drl-marks-store.js';
 import { deleteDrlScore, drlRankingHtml, drlRankingRows, loadDrlRankingMembers, loadDrlScores, mergeOwnScore, sameScore, saveDrlScore, scoreEntry } from './drl-ranking.js';
-import { drlBookRead, drlBookWrite, drlCloseScanner, drlCollectDownloads, drlOpenScanner, drlPreflight, drlScanFiles, drlScanRead, isTauriApp, lessonClaude } from './tauri-app.js';
+import { drlBookRead, drlBookWrite, drlCloseScanner, drlCollectDownloads, drlFix, drlOpenScanner, drlPreflight, drlScanFiles, drlScanRead, isTauriApp, lessonClaude } from './tauri-app.js';
 import { leaderboardHtml, loadLeaderboard } from './leaderboard.js';
 
 const previewRole = () => currentEffectiveRole();
@@ -140,11 +140,11 @@ function drlClubPostHtml(post, { vnTimeText, headline, event, clubUrl }) {
 }
 // Kết quả kiểm tra trước khi Cập nhật ĐRL: ✓/✗ từng mục; ổn hết thì "Huỷ cập nhật / Cập nhật ngay", chưa ổn chỉ có "Đóng".
 function drlCheckDialogHtml({ ok, checks }) {
-  const rows = checks.map(check => `<li class="${check.ok ? 'is-ok' : 'is-bad'}"><span aria-hidden="true">${check.ok ? '✓' : '✗'}</span><p><b>${escapeHtml(check.name)}</b> ${escapeHtml(check.text)}</p></li>`).join('');
+  const rows = checks.map(check => `<li class="${check.ok ? 'is-ok' : 'is-bad'}"><span aria-hidden="true">${check.ok ? '✓' : '✗'}</span><p>${check.ok || !check.fix ? `<b>${escapeHtml(check.name)}</b>` : `<button type="button" class="drl-check-fix" data-drl-fix="${escapeHtml(check.fix)}" title="Bấm để sửa">${escapeHtml(check.name)}</button>`} ${escapeHtml(check.text)}</p></li>`).join('');
   const buttons = ok ? '<button type="button" class="outline-btn" data-close-dialog>Huỷ cập nhật</button><button type="submit" class="primary-btn">Cập nhật ngay</button>' : '<button type="submit" class="primary-btn">Đóng</button>';
   return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="drl-check-title">
     <form class="drive-editor-panel drl-check-dialog">
-      <header><div><h2 id="drl-check-title">Cập nhật sự kiện ĐRL</h2><p>${ok ? 'Đã kiểm tra, mọi thứ sẵn sàng.' : 'Còn chỗ chưa ổn: anh sửa rồi bấm Cập nhật lại.'}</p></div><button type="button" data-close-dialog aria-label="Đóng">×</button></header>
+      <header><div><h2 id="drl-check-title">Cập nhật sự kiện ĐRL</h2><p>${ok ? 'Đã kiểm tra, mọi thứ sẵn sàng.' : 'Còn chỗ chưa ổn: bấm chữ đậm của mục ✗ để sửa, app kiểm tra lại ngay.'}</p></div><button type="button" data-close-dialog aria-label="Đóng">×</button></header>
       <ul class="drl-check-list">${rows}</ul>
       <p class="drive-editor-error" data-dialog-error role="alert"></p>
       <footer><span></span><div>${buttons}</div></footer>
@@ -1134,10 +1134,21 @@ export function mountLivingRoom(root, account = null) {
     if (!isTauriApp()) { showStatus('Cập nhật sự kiện chạy trong app Mac MyHome (sổ ĐRL nằm trong thư mục MyHome/Điểm rèn luyện của máy).', false); return; }
     if (view.drlChecking) return;
     view.drlChecking = true; button.disabled = true;
-    let check;
-    try { check = await (await import('./drl-book.js')).checkDrl({ app: drlApp }); } finally { view.drlChecking = false; button.disabled = false; }
-    openEditor(drlCheckDialogHtml(check), async () => { if (check.ok) setTimeout(() => runDrlUpdate(button)); });
+    try { await openDrlCheck(button); } finally { view.drlChecking = false; button.disabled = false; }
   });
+  // Hộp kiểm tra; bấm chữ đậm mục ✗ → app làm bước sửa (drl_fix) rồi kiểm tra lại, mở lại hộp với kết quả mới.
+  const openDrlCheck = async button => {
+    const check = await (await import('./drl-book.js')).checkDrl({ app: drlApp });
+    if (unmounted) return;
+    openEditor(drlCheckDialogHtml(check), async () => { if (check.ok) setTimeout(() => runDrlUpdate(button)); });
+    editor.querySelectorAll('[data-drl-fix]').forEach(fix => fix.addEventListener('click', async () => {
+      const kind = fix.dataset.drlFix;
+      if (kind === 'clubs') { closeEditor(); root.querySelector('[data-drl-clubs]')?.click(); return; }
+      const name = fix.textContent; fix.disabled = true; fix.textContent = 'Đang sửa…';
+      try { await drlFix(kind, isLocalEmulator); } catch (error) { fix.disabled = false; fix.textContent = name; editor.querySelector('[data-dialog-error]').textContent = error?.message || String(error); return; }
+      await openDrlCheck(button);
+    }));
+  };
   const runDrlUpdate = async button => {
     if (view.drlUpdating || unmounted) return;
     view.drlUpdating = true; view.drlStop = false; button.textContent = 'Dừng';

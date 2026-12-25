@@ -38,6 +38,7 @@ export const drlScanRead = (name, local) => call('drl_scan_read', { name, local:
 export const drlOpenScanner = job => call('drl_open_scanner', { job: job || null });
 export const drlPreflight = () => call('drl_preflight');
 export const drlCloseScanner = () => call('drl_close_scanner');
+export const drlFix = (kind, local) => call('drl_fix', { kind, local: Boolean(local) });
 export const openLink = url => call('open_link', { url });
 // Link Drive của Slide: mở file đã đồng bộ trên máy (Preview…), không có trên máy thì mở link web.
 export const openDriveFile = url => call('open_drive_file', { url });

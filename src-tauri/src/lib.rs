@@ -38,6 +38,7 @@ pub fn run() {
       drl::drl_open_scanner,
       drl::drl_preflight,
       drl::drl_close_scanner,
+      drl::drl_fix,
       lesson::lesson_claude,
       lesson::practice_claude,
       lesson::practice_image,

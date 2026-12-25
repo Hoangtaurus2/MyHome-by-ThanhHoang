@@ -217,9 +217,9 @@ export async function checkDrl({ app }) {
     if (!text) book = { ok: true, text: 'Chưa có sổ: lần này app dựng sổ từ dữ liệu đã quét trước đây.' };
     else {
       const count = activeClubs(parseBook(text)).length;
-      book = count ? { ok: true, text: `Sổ đọc được, ${count} CLB đang quét.` } : { ok: false, text: 'Sổ chưa có CLB nào đang quét: anh mở Danh sách CLB để tick.' };
+      book = count ? { ok: true, text: `Sổ đọc được, ${count} CLB đang quét.` } : { ok: false, text: 'Sổ chưa có CLB nào đang quét: anh mở Danh sách CLB để tick.', fix: 'clubs' };
     }
-  } catch (error) { book = { ok: false, text: `Không đọc được sổ: ${error?.message || error}` }; }
+  } catch (error) { book = { ok: false, text: `Không đọc được sổ: ${error?.message || error}`, fix: 'book-folder' }; }
   const all = [...checks, { name: 'Sổ ĐRL', ...book }];
   return { ok: all.every(check => check.ok), checks: all };
 }
