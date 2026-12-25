@@ -1128,6 +1128,8 @@ export function mountLivingRoom(root, account = null) {
     } finally { view.drlUpdating = false; button.disabled = false; button.textContent = 'Cập nhật'; }
   });
   // Admin: Danh sách CLB quét ĐRL (trong sổ, anh chốt 2026-12-25 bỏ trang Danh sách CLB của Google Sheet).
+  // Tải sẵn phần sổ ĐRL khi Admin mở Phòng khách trong app, để bấm Danh sách CLB mở ngay.
+  if (root.querySelector('[data-drl-clubs]') && isTauriApp()) { import('./drl-book.js').catch(() => {}); import('./drl-events-store.js').catch(() => {}); }
   root.querySelector('[data-drl-clubs]')?.addEventListener('click', async () => {
     if (!isTauriApp()) return;
     try {
@@ -1137,7 +1139,8 @@ export function mountLivingRoom(root, account = null) {
       let clubs = list.book.clubs.map(club => ({ ...club }));
       const totals = book.clubDrlTotals(list.book);
       // Sự kiện ĐRL (database) theo khoá, để bài đã thành sự kiện hiện thẻ điểm / tiêu chí và link bài gốc.
-      const eventsByKey = new Map((await drlRemoteStore().events().catch(() => [])).map(item => [item.key, item]));
+      // Đọc ngầm sau khi hộp đã hiện (không bắt anh chờ database); đọc xong thì vẽ lại nếu đang xem bài.
+      let eventsByKey = new Map(); let shownStt = '';
       let mode = 'view'; // view | edit | posts
       document.body.insertAdjacentHTML('beforeend', drlClubsDialogHtml());
       dialog = document.body.lastElementChild;
@@ -1168,12 +1171,14 @@ export function mountLivingRoom(root, account = null) {
         left.innerHTML = mode === 'edit' ? '<button type="button" class="text-btn" data-club-add>+ Thêm CLB</button><button type="button" class="text-btn" data-club-back>‹ Xong</button>' : '<button type="button" class="text-btn" data-club-settings>Cài đặt</button>';
       };
       paint();
+      const shownDialog = dialog;
+      drlRemoteStore().events().then(items => { eventsByKey = new Map(items.map(item => [item.key, item])); if (dialog === shownDialog && mode === 'posts') paint(shownStt); }).catch(() => {});
       dialog.addEventListener('click', event => {
         if (event.target === dialog || event.target.closest('[data-close-dialog]')) { closeDialog(); return; }
         if (event.target.closest('[data-club-settings]')) { read(); mode = 'edit'; paint(); return; }
         if (event.target.closest('[data-club-back]')) { if (mode === 'edit') read(); mode = 'view'; paint(); return; }
         const show = event.target.closest('[data-club-posts]');
-        if (show) { read(); mode = 'posts'; paint(show.dataset.clubPosts); main.scrollTop = 0; return; }
+        if (show) { read(); mode = 'posts'; shownStt = show.dataset.clubPosts; paint(shownStt); main.scrollTop = 0; return; }
         if (event.target.closest('[data-club-add]')) { read(); clubs.push({ stt: book.nextStt(clubs, list.usedStt), name: '', url: '', active: true, note: '' }); paint(); main.querySelector('tr:last-child [name="name"]')?.focus(); return; }
         const remove = event.target.closest('[data-club-remove]');
         if (remove) { read(); clubs = clubs.filter(club => club.stt !== remove.dataset.clubRemove); paint(); }
