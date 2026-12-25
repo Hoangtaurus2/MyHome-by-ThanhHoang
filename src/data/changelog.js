@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.26',
     date: '2026-12-25',
     title: 'Bảng xếp hạng ĐRL đọc một lần',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Member, User và Khách cùng đọc một bảng xếp hạng ĐRL có sẵn (1 lượt đọc mỗi lần mở thay vì đọc từng người); điểm của mình vẫn hiện số mới nhất.',
