@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.21',
+    date: '2026-12-25',
+    title: 'Sổ ĐRL điền lại nội dung bài cũ',
+    status: 'local',
+    changes: {
+      improved: [
+        'Sổ ĐRL: bài cũ chép từ database (chỉ có chữ không dấu, không link) được điền lại nội dung đầy đủ và link từ các file quét cũ trong Lần quét, nên Danh sách CLB › Xem hiện tên bài có dấu và bấm mở được bài.'
+      ],
+    },
+  },
+  {
     version: '0.7.20',
     date: '2026-12-25',
     title: 'Bảng ĐRL có cả User, sổ ĐRL trên máy, lịch HIU chỉ qua tiện ích',

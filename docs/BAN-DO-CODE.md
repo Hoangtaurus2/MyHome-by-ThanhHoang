@@ -247,7 +247,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: deck-flags
 
 **src/modules/drl-book.js**: Sổ ĐRL trên máy + toàn bộ nút "Cập nhật" sự kiện ĐRL (app Mac, Admin). Anh chốt 2026-12-25: 1. Bấm Cập nhật (Phòng khách › Sự kiện). 2.
-- Export: BOOK_VERSION, WAIT_STEP_MS, WAIT_LIMIT_MS, newBook, STATUS_WORDS, vnTimeText, vnTimeSeconds, postToFile, postFromFile, parseBook, bookText, activeClubs, scanJob, encodeJob, addPosts, isRecapOrSupport, countsAsDrl, clubPosts, clubDrlTotals, clubPostsView, postHeadline, nextStt, checkClubs, updateDrl, openClubList
+- Export: BOOK_VERSION, WAIT_STEP_MS, WAIT_LIMIT_MS, newBook, STATUS_WORDS, vnTimeText, vnTimeSeconds, postToFile, postFromFile, parseBook, bookText, activeClubs, scanJob, encodeJob, addPosts, isRecapOrSupport, countsAsDrl, clubPosts, clubDrlTotals, clubPostsView, postHeadline, nextStt, checkClubs, fillFromScan, seedBook, fillBareFromScans, updateDrl, openClubList
 - Dùng ở: living-room.js
 
 **src/modules/drl-dedupe.js**: So trùng bài quét ĐRL bằng script (không tốn token), anh chốt 2026-12-16: • KHÔNG so link (cùng một bài mà mỗi lần quét link có thể khác).
@@ -260,7 +260,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/drl-events.js**: Sự kiện điểm rèn luyện (ĐRL): gom bài trùng, xếp Sắp / Đang / Đã kết thúc, tính điểm phiếu ĐRL. Dữ liệu lấy từ Firestore drlEvents (drl-events-store.js) từ 2026-12-11…
 - Export: isoFromVnDate, shortTitle, summaryText, pointsLabel, isRepost, crossClubMatch, hasDrl, similarTitle, groupEvents, SOON_DAYS, daysUntil, withStatus, upcomingDrlEvents, EVENT_FIELDS, plainLetters, toItem, drlEventSections, drlNeedsFilling, drlEventsOn, drlEventsForDay, firstWords, drlEventDays, DRL_MARKS, phieuCode, drlEventKey, hiddenByMark, groupMark, markSnapshot, schoolYear, DRL_CRITERIA, drlRank, drlScore, currentSemesterLabel, drlTracking, readDrlCache, drlNeedsReload, loadDrlEvents
-- Dùng ở: admin-users.js, drl-events-store.js, drl-import.js, drl-ranking.js, living-room.js
+- Dùng ở: admin-users.js, drl-book.js, drl-events-store.js, drl-import.js, drl-ranking.js, living-room.js
 - Test: drl-events, drl-rows
 
 **src/modules/drl-import.js**: Nhập 1 file quét ĐRL (tiện ích MyHome xuất) vào sổ + database. Cả quy trình nút Cập nhật nằm ở drl-book.js (anh chốt 2026-12-25). 1. (drl-book.js) Sổ ~/MyHome/Điểm rèn…
