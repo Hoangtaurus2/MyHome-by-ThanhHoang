@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.19',
     date: '2026-12-25',
     title: 'Bảng xếp hạng gọn và đúng người hơn',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Bảng xếp hạng chung và Bảng xếp hạng ĐRL không còn hiện tài khoản thử nghiệm của Admin (vd "Hoàng Member").',
