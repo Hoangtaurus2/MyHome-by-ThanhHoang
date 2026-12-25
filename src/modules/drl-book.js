@@ -126,8 +126,19 @@ export function clubPostsView(book, stt) {
   }
   return shown.map(post => ({ ...post, drl: countsAsDrl(post) }));
 }
-// Dòng tóm tắt 1 bài cho danh sách Xem: dòng đầu có chữ của nội dung (bài cũ chỉ có bản so trùng thì dùng tiêu đề so trùng).
-export const postHeadline = post => (String(post.x || '').split('\n').map(line => line.trim()).find(line => /[\p{L}\p{N}]/u.test(line)) || post.h || '(không có chữ)').slice(0, 160);
+// Tên bài cho danh sách Xem: dòng đầu có chữ, bỏ nhãn đứng trước như "[English below]", "[HTTT]", "| HỖ TRỢ TRUYỀN THÔNG |",
+// "#Hỗ_trợ_truyền_thông" (anh dặn 2026-12-25). Bài cũ chỉ còn bản so trùng (không dấu) thì lấy từ đó, cũng bỏ nhãn.
+const LEAD_TAG = /^\s*(?:\[[^\]\n]{1,40}\]|\|[^|\n]{1,40}\||#\S+|[-–:•]+)\s*/u;
+const stripTags = line => { let text = line; for (let i = 0; i < 6 && LEAD_TAG.test(text); i += 1) text = text.replace(LEAD_TAG, ''); return text.trim(); };
+const LEAD_WORDS = /^(?:english below|vietnamese below|ho tro truyen thong|httt)\s*/;
+export function postHeadline(post) {
+  const line = String(post.x || '').split('\n').map(stripTags).find(text => /[\p{L}\p{N}]/u.test(text));
+  if (line) return line.slice(0, 160);
+  let plain = String(post.h || post.n || '');
+  for (let i = 0; i < 4 && LEAD_WORDS.test(plain); i += 1) plain = plain.replace(LEAD_WORDS, '');
+  if (plain.length < 15 && post.n) { plain = post.n; for (let i = 0; i < 4 && LEAD_WORDS.test(plain); i += 1) plain = plain.replace(LEAD_WORDS, ''); plain = plain.slice(0, 100); }
+  return plain.slice(0, 160) || '(không có chữ)';
+}
 
 // STT mới = lớn hơn mọi STT đang có VÀ mọi STT bài trong sổ còn mang (CLB đã xoá), để bài cũ không gắn nhầm sang CLB mới.
 export const nextStt = (clubs, used = []) => String(Math.max(0, ...clubs.map(club => Number(club.stt) || 0), ...used.map(stt => Number(stt) || 0)) + 1);
