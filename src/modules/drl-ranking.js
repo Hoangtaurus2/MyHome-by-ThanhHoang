@@ -2,13 +2,15 @@
 // tên + tổng ĐRL học kì hiện tại của từng Member, tính từ phần theo dõi ĐRL họ tự tick/nhập (users/{uid}/timetable/drlMarks).
 import { drlScore, drlTracking } from './drl-events.js';
 import { escapeHtml } from './access-policy.js';
+import { boardName } from '../../functions/src/fire-rules.js';
 
 // members = [{ uid, name, marks, extra }] → [{ uid, name, total, rank }] xếp điểm cao trước, bằng điểm thì theo tên.
 export function drlRankingRows(members = [], { semester = '', events = [] } = {}) {
   return members.map(member => {
     const found = drlTracking(member.marks || {}, { ensure: semester, events }).find(item => item.label === semester);
     const score = drlScore(found?.criteria || [], member.extra?.[semester] || {});
-    return { uid: member.uid, name: member.name || 'Chưa đặt tên', total: score.shownTotal, rank: score.rank };
+    // Tên lót + tên, giống Bảng xếp hạng chung ("Trần Thanh Hoàng (Taurus)" → "Thanh Hoàng").
+    return { uid: member.uid, name: boardName(member.name), total: score.shownTotal, rank: score.rank };
   }).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'vi'));
 }
 
@@ -25,7 +27,8 @@ export function drlRankingHtml(rows, { semester = '', loading = false, error = f
 export async function loadDrlRankingMembers() {
   const [{ collection, doc, getDoc, getDocs, query, where }, { db }] = await Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
   const users = await getDocs(query(collection(db, 'users'), where('role', '==', 'member')));
-  const active = users.docs.filter(user => user.data().status === 'active');
+  // Bỏ tài khoản thử nghiệm (tài khoản con của Admin, isManaged) để bảng chỉ có Member thật.
+  const active = users.docs.filter(user => user.data().status === 'active' && !user.data().isManaged);
   return Promise.all(active.map(async user => {
     const data = (await getDoc(doc(db, 'users', user.id, 'timetable', 'drlMarks'))).data() || {};
     return { uid: user.id, name: user.data().displayName || user.data().email || '', marks: data.marks || {}, extra: data.extra || {} };
@@ -49,6 +52,12 @@ export async function loadDrlScores(semester) {
   const [{ collection, getDocs, query, where }, { db }] = await Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
   const snapshot = await getDocs(query(collection(db, 'drlScores'), where('semester', '==', semester)));
   return snapshot.docs.map(item => ({ uid: item.id, ...item.data() }));
+}
+
+// Admin bỏ khỏi bảng: người không còn là Member đang hoạt động, tài khoản thử nghiệm.
+export async function deleteDrlScore(uid) {
+  const [{ deleteDoc, doc }, { db }] = await Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
+  await deleteDoc(doc(db, 'drlScores', uid));
 }
 
 export async function saveDrlScore(uid, entry) {

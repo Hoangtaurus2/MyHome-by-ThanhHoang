@@ -47,7 +47,8 @@ export async function buildLeaderboard(db, now = new Date(), { since = '' } = {}
     const saved = fireDoc.data() || null;
     const anchor = advanceAnchor({ snapshot: saved, days, penaltyDay, since: user.createTime ? vnToday(user.createTime.toDate()) : '' }, today);
     if (saved?.fire !== anchor.fire || saved?.day !== anchor.day) await fireDoc.ref.set({ ...anchor, updatedAt: now });
-    if (data.status === 'active') entries.push(boardEntry({ name: data.displayName, days, snapshot: anchor, penaltyDay }, day));
+    // Tài khoản thử nghiệm của Admin (isManaged) vẫn giữ lửa nhưng không lên bảng (anh chốt 2026-12-25).
+    if (data.status === 'active' && !data.isManaged) entries.push(boardEntry({ name: data.displayName, days, snapshot: anchor, penaltyDay }, day));
   }
   return buildBoard(entries, day);
 }

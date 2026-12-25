@@ -247,6 +247,8 @@ export function mountAdminUsers(root) {
       if (button) button.disabled = true;
       try {
         await firestore.updateDoc(firestore.doc(database, 'users', current.uid), current.isManaged ? buildManagedTitleUpdate(next, firestore.serverTimestamp) : buildAdminUserUpdate(current, next, actor.uid, firestore.serverTimestamp));
+        // Hạ khỏi Member hoặc khoá: bỏ luôn khỏi Bảng xếp hạng ĐRL (drlScores), khỏi chờ Admin mở bảng.
+        if (leavesDrlRanking(current, next)) firestore.deleteDoc(firestore.doc(database, 'drlScores', current.uid)).catch(() => {});
         dialogRoot.innerHTML = '';
       } catch { failed(); render(); }
     };
@@ -309,6 +311,7 @@ export function summaryMarkup(counts, reads = null, studyToday = null) {
   if (reads) parts.push(`Hôm nay: Thời gian <b>${studyToday ? formatDuration(studyToday) : '—'}</b> · Dữ liệu <b>${fmt(reads.today)}</b> / ${fmt(reads.limit)}`);
   return parts.join(' · ');
 }
+export const leavesDrlRanking = (current, next) => current.role === 'member' && current.status === 'active' && (next.role !== 'member' || next.status !== 'active');
 export const needsConfirmation = (current, next) => current.role !== next.role || current.status !== next.status;
 // Bấm thẳng vào Vai trò / Trạng thái / Chức danh để chọn giá trị mới (anh bỏ nút Chỉnh sửa, 2026-11-24). Tài khoản con chỉ đổi chức danh; tài khoản không sửa được thì chỉ hiện chữ.
 function inlineSelect(user, field, values, selected, editable, label = labelValue) { if (!editable) return escapeHtml(label(selected) || '—'); return `<select class="admin-inline-select" data-admin-inline="${field}" data-uid="${escapeHtml(user.uid)}" aria-label="${field === 'role' ? 'Vai trò' : field === 'status' ? 'Trạng thái' : 'Chức danh'}">${values.map(value => `<option value="${escapeHtml(value)}" ${value === selected ? 'selected' : ''}>${escapeHtml(label(value) || '— Chưa chọn —')}</option>`).join('')}</select>`; }

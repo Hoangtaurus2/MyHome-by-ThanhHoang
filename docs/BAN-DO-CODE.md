@@ -102,7 +102,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: account-menu
 
 **src/modules/admin-users.js**: Trang Quản trị người dùng (Admin): danh sách tài khoản, đổi vai / trạng thái / chức danh, tặng quà, thống kê từng người.
-- Export: accountTitle, titleCodeFor, titleChoices, summarizeAdminUsers, filterAdminUsers, studyTimeLine, mergeStudyYears, buildAdminUserUpdate, buildManagedTitleUpdate, buildGrantId, buildGrantRecord, buildRevokedGrant, renderAdminUsers, mountAdminUsers, summaryMarkup, needsConfirmation, readsLine
+- Export: accountTitle, titleCodeFor, titleChoices, summarizeAdminUsers, filterAdminUsers, studyTimeLine, mergeStudyYears, buildAdminUserUpdate, buildManagedTitleUpdate, buildGrantId, buildGrantRecord, buildRevokedGrant, renderAdminUsers, mountAdminUsers, summaryMarkup, leavesDrlRanking, needsConfirmation, readsLine
 - Dùng ở: main.js
 - Test: admin-users-dashboard, study-fire, study-time, user-database-environments
 
@@ -269,7 +269,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Dùng ở: living-room.js
 
 **src/modules/drl-ranking.js**: Bảng xếp hạng Điểm rèn luyện (chỉ Admin, tab Sự kiện ở Phòng khách, anh chốt 2026-12-24): tên + tổng ĐRL học kì hiện tại của từng Member, tính từ phần theo dõi ĐRL họ…
-- Export: drlRankingRows, drlRankingHtml, loadDrlRankingMembers, scoreEntry, sameScore, mergeOwnScore, loadDrlScores, saveDrlScore
+- Export: drlRankingRows, drlRankingHtml, loadDrlRankingMembers, scoreEntry, sameScore, mergeOwnScore, loadDrlScores, deleteDrlScore, saveDrlScore
 - Dùng ở: living-room.js
 
 **src/modules/drl-scan.js**: Quét ĐRL: phần đọc bài trong trang CLB (tiện ích MyHome dùng, scripts/build-extension.mjs tạo ra chrome-extension/drl-page.js) và phần nhận key ĐRL + nhờ Haiku điền…
@@ -550,7 +550,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **functions/src/fire-rules.js**: Luật giữ lửa và bảng xếp hạng, dùng chung cho web (src/modules/study-fire.js) và Cloud Functions (bảng xếp hạng hằng đêm).
 - Export: FIRE_START, RULE2_START, OLD_KEEP_CARDS, OLD_KEEP_SECONDS, KEEP_CARDS, KEEP_STUDY_SECONDS, KEEP_PRACTICE_SECONDS, BASE_CARDS, STEP_CARDS, roomSeconds, practiceSeconds, entryCards, dayKept, fireCardLimit, isDay, nextDay, previousDay, cleanSnapshot, keptOn, rollFire, applyPenalty, ANCHOR_LAG, advanceAnchor, PROOF_STEP_SECONDS, PROOF_TOLERANCE_SECONDS, PROOF_DAY_SECONDS, proofEntry, mergeProofDays, BOARD_SIZE, BOARD_ROLES, boardName, boardEntry, buildBoard
-- Dùng ở: study-fire.js, study-proof.js, functions/src/leaderboard-job.js
+- Dùng ở: drl-ranking.js, study-fire.js, study-proof.js, functions/src/leaderboard-job.js
 - Test: leaderboard, study-proof
 
 **functions/src/leaderboard-job.js**: Bảng xếp hạng hằng đêm (0.6.53): đọc lịch học của User/Member, ghi 1 tài liệu shared/leaderboard. Cùng lúc ghi mốc lửa users/{uid}/ankiStats/fire của từng người…

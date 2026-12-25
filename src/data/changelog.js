@@ -3,6 +3,22 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.19',
+    date: '2026-12-25',
+    title: 'Bảng xếp hạng gọn và đúng người hơn',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Bảng xếp hạng chung và Bảng xếp hạng ĐRL không còn hiện tài khoản thử nghiệm của Admin (vd "Hoàng Member").',
+        'Bảng xếp hạng ĐRL: người bị hạ khỏi Member hoặc bị khoá được bỏ khỏi bảng ngay khi Admin đổi vai; Admin mở bảng cũng tự dọn điểm cũ.',
+      ],
+      improved: [
+        'Bảng xếp hạng ĐRL ghi tên lót + tên giống bảng chung (vd "Thanh Hoàng"), không còn biệt danh trong ngoặc.',
+        'Bảng xếp hạng ĐRL: cửa sổ hẹp thì học kì xuống một dòng riêng, tiêu đề không bị bẻ đôi.',
+      ],
+    },
+  },
+  {
     version: '0.7.18',
     date: '2026-12-24',
     title: 'Member xem Bảng xếp hạng ĐRL, nhãn sự kiện ở cột ngày',

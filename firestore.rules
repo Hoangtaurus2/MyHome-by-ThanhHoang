@@ -501,16 +501,16 @@ service cloud.firestore {
       allow write: if false;
     }
     // Bảng xếp hạng Điểm rèn luyện (0.7.18, src/modules/drl-ranking.js): tổng ĐRL học kì hiện tại của từng Member.
-    // Member/Admin đọc; Member tự ghi điểm của mình, Admin ghi bù. Không xoá từ web.
+    // Member/Admin đọc; Member tự ghi điểm của mình (trừ tài khoản thử nghiệm), Admin ghi bù và xoá người không còn là Member.
     match /drlScores/{uid} {
       allow read: if isMember() || isAdmin();
-      allow create, update: if (isAdmin() || (isMember() && request.auth.uid == uid))
+      allow create, update: if (isAdmin() || (isMember() && request.auth.uid == uid && profile(uid).data.get('isManaged', false) != true))
         && request.resource.data.keys().hasOnly(['name', 'semester', 'total', 'rank', 'updatedAt'])
         && request.resource.data.name is string && request.resource.data.name.size() <= 100
         && request.resource.data.semester is string && request.resource.data.semester.size() <= 40
         && request.resource.data.total is number && request.resource.data.total >= 0 && request.resource.data.total <= 1000
         && request.resource.data.rank is string && request.resource.data.rank.size() <= 20;
-      allow delete: if false;
+      allow delete: if isAdmin();
     }
     // Sự kiện ĐRL (0.6.55, thay trang "Sự kiện ĐRL" của sheet): ai cũng đọc (lịch Sự kiện cho cả Khách); chỉ Admin ghi.
     match /drlEvents/{eventKey} {
