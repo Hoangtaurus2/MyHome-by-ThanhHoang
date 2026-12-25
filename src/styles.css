@@ -187,10 +187,12 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .calendar-nav { display: flex; align-items: center; gap: 4px; }
 .calendar-nav .icon-btn { width: 32px; height: 32px; font-size: 18px; }
 .calendar-header { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.calendar-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.calendar-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px; }
 /* Dòng chữ nhỏ "… cập nhật lúc …" ở hàng trên, nút Cập nhật ở hàng dưới, căn phải. */
 .calendar-scan-row { min-height: 32px; display: flex; flex-direction: column-reverse; align-items: flex-end; justify-content: center; gap: 0; margin-left: auto; }
 .calendar-scan-row .timetable-upload[hidden] { display: none; }
+/* CLB và Cập nhật (Admin) cùng một hàng: CLB bên trái, Cập nhật bên phải (anh dặn 2026-12-25). */
+.calendar-scan-buttons { display: flex; align-items: center; gap: 4px; }
 .calendar-scan { color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .calendar-head, .calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .calendar-weekday { padding-bottom: 6px; color: var(--muted); font-size: 11px; font-weight: 700; text-align: center; letter-spacing: .04em; }
