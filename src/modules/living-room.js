@@ -377,6 +377,14 @@ function drlPartHtml(part, { semester, group, events }) {
   }
 }
 // ranking (Admin): chỉ khung học kì hiện tại, bên dưới là Bảng xếp hạng ĐRL của các Member (anh chốt 2026-12-24).
+// Hướng dẫn (anh chốt 2026-12-25): các mục ĐRL người dùng tự thêm để tổng điểm chính xác hơn.
+const DRL_SELF_ITEMS = [
+  ['Tiêu chí 1', ['Kết quả học tập', 'Điểm học tập tăng so với học kỳ trước']],
+  ['Tiêu chí 2', ['ĐRL học kì liền trước từ khá trở lên']],
+  ['Tiêu chí 5', ['Học bổng', 'Danh hiệu']],
+  ['Điểm thưởng', ['Ban cán sự', 'Đảng viên']]
+];
+const DRL_SELF_ITEMS_NOTE = `<li>Các mục ĐRL người dùng tự thêm để hiển thị tổng điểm chính xác hơn<ul>${DRL_SELF_ITEMS.map(([group, items]) => `<li>${group}<ul>${items.map(item => `<li>${item}</li>`).join('')}</ul></li>`).join('')}</ul></li>`;
 function drlTrackingHtml(marks, extra = {}, todayIso = '', { events = [], ranking = null } = {}) {
   const open = readDrlOpen();
   const current = currentSemesterLabel(todayIso);
@@ -401,7 +409,7 @@ function drlTrackingHtml(marks, extra = {}, todayIso = '', { events = [], rankin
     const unknown = semester.criteria.filter(entry => !/^TC[1-5]$/.test(entry.criterion) && entry.items.length).flatMap(entry => entry.items);
     const other = unknown.length ? `<div class="drl-track-criterion"><p class="drl-part-line">Sự kiện chưa rõ tiêu chí (không tính điểm)</p>${drlEventList(unknown)}</div>` : '';
     return `<section class="drl-track-semester"><header><h4>${escapeHtml(semester.label)}</h4><strong>${escapeHtml(String(score.shownTotal))}/100 · ${escapeHtml(score.rank)}</strong></header>${sections}${other}</section>`;
-  }).join('') + (ranking ? drlRankingHtml(ranking.rows, { semester: current, loading: ranking.loading, error: ranking.error, open: open.has('ranking-all') }) : '') + '<ul class="drl-track-note"><li>Bấm vào từng tiêu chí để xem chi tiết</li><li>Sự kiện “Đã tham gia” tự động cộng vào mục phù hợp</li><li>Mục “Khác” để tự nhập điểm</li><li>Đăng nhập tài khoản để lưu thông tin</li></ul>';
+  }).join('') + (ranking ? drlRankingHtml(ranking.rows, { semester: current, loading: ranking.loading, error: ranking.error, open: open.has('ranking-all') }) : '') + '<ul class="drl-track-note"><li>Bấm vào từng tiêu chí để xem chi tiết</li><li>Sự kiện “Đã tham gia” tự động cộng vào mục phù hợp</li><li>Mục “Khác” để tự nhập điểm</li><li>Đăng nhập tài khoản để lưu thông tin</li>' + DRL_SELF_ITEMS_NOTE + '</ul>';
 }
 
 // Tên học phần trong ô lịch: mỗi tên 1 dòng; dài quá thì co chữ dần (nhỏ nhất 5.5px).

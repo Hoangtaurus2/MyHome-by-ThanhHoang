@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.24',
+    date: '2026-12-25',
+    title: 'Hướng dẫn các mục ĐRL tự thêm',
+    status: 'local',
+    changes: {
+      improved: [
+        'Khung Điểm rèn luyện: phần hướng dẫn thêm danh sách các mục người dùng tự thêm (Tiêu chí 1, 2, 5, Điểm thưởng) để tổng điểm chính xác hơn.',
+      ],
+    },
+  },
+  {
     version: '0.7.23',
     date: '2026-12-25',
     title: 'Cập nhật ĐRL: kiểm tra trước, quét xong tự tắt Cốc Cốc',

@@ -314,6 +314,7 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .drl-extra-input { width: 52px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--white); color: var(--ink); font: inherit; font-size: 12px; text-align: right; }
 .drl-extra-input:focus { outline: 2px solid var(--indigo); outline-offset: 0; }
 .drl-track-note { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.drl-track-note ul { margin: 0; padding-left: 18px; }
 .drl-tracking b.is-full { color: #3f7d3a; font-size: 1.15em; }
 .drl-tracking b.is-full small { color: #3f7d3a; font-size: 11px; }
 .drl-track-criterion ul:empty { display: none; }
