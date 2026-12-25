@@ -11,7 +11,7 @@ export const CHANGELOG = [
       added: [
         'Quản trị: bảng tài khoản thêm cột Ngày tham gia và ĐRL (tổng điểm rèn luyện học kì hiện tại của User/Member).',
         'Bảng xếp hạng ĐRL mặc định hiện 5 người dẫn đầu; bấm "Xem cả bảng" để mở hết (nhớ trạng thái).',
-        'Phòng khách › Sự kiện (Admin, app Mac): nút Danh sách CLB mở danh sách CLB quét ĐRL (sửa tên, link, tạm tắt, thêm, xoá), lưu trong sổ ĐRL thay cho trang Danh sách CLB của Google Sheet.. Ngoài cùng chỉ có tick Quét, Tổng (số bài có điểm rèn luyện, không tính recap và hỗ trợ truyền thông) và Xem (các bài của CLB, mới nhất trước); sửa, thêm, xoá nằm trong Cài đặt',
+        'Phòng khách › Sự kiện (Admin, app Mac): nút Danh sách CLB mở danh sách CLB quét ĐRL (sửa tên, link, tạm tắt, thêm, xoá), lưu trong sổ ĐRL thay cho trang Danh sách CLB của Google Sheet. Ngoài cùng chỉ có tick Quét, Tổng (số bài có điểm rèn luyện, không tính recap và hỗ trợ truyền thông) và Xem (các bài của CLB, mới nhất trước); sửa, thêm, xoá nằm trong Cài đặt',
       ],
       improved: [
         'Bảng xếp hạng ĐRL tính cả User (trước chỉ có Member), nên tài khoản mới tạo có tick ĐRL cũng lên bảng.',
