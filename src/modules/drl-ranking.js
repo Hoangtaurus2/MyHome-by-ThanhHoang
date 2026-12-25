@@ -47,18 +47,25 @@ export async function loadDrlRankingMembers() {
 export const scoreEntry = (row, semester) => ({ name: String(row.name || '').slice(0, 100), semester, total: Number(row.total) || 0, rank: row.rank || '' });
 export const sameScore = (a, b) => Boolean(a && b) && a.name === b.name && a.semester === b.semester && a.total === b.total && a.rank === b.rank;
 
-// Bảng của Member: điểm đã lưu của mọi người, riêng mình thì dùng điểm đang tính (mới nhất).
-export function mergeOwnScore(stored = [], own = null) {
-  const rows = stored.filter(row => row.uid !== own?.uid);
-  if (own) rows.push(own);
-  return rows.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'vi'));
-}
 
 // Khách (chưa đăng nhập): đọc bản rút gọn shared/drlRanking do máy chủ ghi (functions/src/drl-ranking-public.js).
 export async function loadPublicDrlRanking(semester) {
   const [{ doc, getDoc }, { db }] = await Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
   const data = (await getDoc(doc(db, 'shared', 'drlRanking'))).data();
   return data?.semester === semester && Array.isArray(data.rows) ? data.rows.map(({ name, total, rank }) => ({ name, total, rank })) : [];
+}
+
+// Bảng chung không có mã tài khoản: dòng của mình nhận ra bằng tên + điểm đã lưu lúc tải, thay bằng điểm đang tính.
+export function mergePublicOwn(rows = [], saved = null, own = null) {
+  const at = saved ? rows.findIndex(row => row.name === saved.name && row.total === saved.total) : -1;
+  const rest = at < 0 ? [...rows] : rows.filter((_, index) => index !== at);
+  if (own) rest.push({ name: own.name, total: own.total, rank: own.rank });
+  return rest.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'vi'));
+}
+
+export async function loadOwnDrlScore(uid) {
+  const [{ doc, getDoc }, { db }] = await Promise.all([import('./firestore-metered.js'), import('../firebase.js')]);
+  return (await getDoc(doc(db, 'drlScores', uid))).data() || null;
 }
 
 export async function loadDrlScores(semester) {

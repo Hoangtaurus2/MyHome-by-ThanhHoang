@@ -41,7 +41,7 @@ import { requestLibraryCourse } from './library-link.js';
 import { debugMark } from './debug-timing.js';
 import { DRL_MARKS, hiddenByMark, currentSemesterLabel, drlNeedsReload, drlScore, drlEventDays, drlEventSections, drlEventsForDay, drlEventsOn, drlNeedsFilling, drlTracking, loadDrlEvents, markSnapshot, plainLetters, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
 import { markDrlScan, readDrlScan, saveDrlExtra, saveDrlMark, subscribeDrlMarks } from './drl-marks-store.js';
-import { deleteDrlScore, drlRankingHtml, drlRankingRows, loadDrlRankingMembers, loadDrlScores, loadPublicDrlRanking, mergeOwnScore, sameScore, saveDrlScore, scoreEntry } from './drl-ranking.js';
+import { deleteDrlScore, drlRankingHtml, drlRankingRows, loadDrlRankingMembers, loadDrlScores, loadOwnDrlScore, loadPublicDrlRanking, mergePublicOwn, sameScore, saveDrlScore, scoreEntry } from './drl-ranking.js';
 import { drlBookRead, drlBookWrite, drlCloseScanner, drlCollectDownloads, drlFix, drlOpenScanner, drlPreflight, drlScanFiles, drlScanRead, isTauriApp, lessonClaude } from './tauri-app.js';
 import { leaderboardHtml, loadLeaderboard } from './leaderboard.js';
 
@@ -663,17 +663,19 @@ export function mountLivingRoom(root, account = null) {
   let rankingState = 'idle';
   let rankingBackfilled = false;
   let ownSaved = null;
+  let ownSavedAtLoad = null; // dòng của mình trong bảng chung lúc tải (để thay bằng điểm đang tính)
   const drlRanking = (todayIso, events) => {
     const semester = currentSemesterLabel(todayIso);
     if (rankingState === 'idle') {
       rankingState = 'loading';
       const loading = admin
         ? Promise.all([loadDrlRankingMembers(), loadDrlScores(semester).catch(() => [])])
-        : account?.role === 'guest' ? loadPublicDrlRanking(semester).then(stored => [null, stored])
-          : loadDrlScores(semester).then(stored => [null, stored]);
-      loading.then(([members, stored]) => {
+        // 0.7.26: Member/User/Khách đọc chung bảng có sẵn shared/drlRanking (1 lượt đọc); User/Member đọc thêm điểm đã lưu của mình.
+        : Promise.all([loadPublicDrlRanking(semester), account?.uid ? loadOwnDrlScore(account.uid).catch(() => null) : null]).then(([stored, saved]) => [null, stored, saved]);
+      loading.then(([members, stored, saved]) => {
         rankingMembers = members; rankingStored = stored; rankingState = 'done';
-        ownSaved = stored.find(row => row.uid === account?.uid) || null;
+        ownSaved = admin ? null : saved?.semester === semester ? saved : null;
+        ownSavedAtLoad = ownSaved;
       }, () => { rankingState = 'error'; }).then(() => { if (!unmounted) draw(); });
     }
     const eventsReady = Boolean(view.drl.fetchedAt);
@@ -694,7 +696,7 @@ export function mountLivingRoom(root, account = null) {
       const entry = scoreEntry(own, semester);
       if (!sameScore(ownSaved, entry)) { ownSaved = entry; saveDrlScore(account.uid, entry).catch(() => {}); }
     }
-    return { loading: rankingState === 'loading', error: rankingState === 'error', rows: rankingState === 'done' ? mergeOwnScore(rankingStored.map(({ uid, name, total, rank }) => ({ uid, name, total, rank })), own) : [] };
+    return { loading: rankingState === 'loading', error: rankingState === 'error', rows: rankingState === 'done' ? mergePublicOwn(rankingStored, ownSavedAtLoad, own) : [] };
   };
   const draw = () => {
     const showPersonal = personal();
