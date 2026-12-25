@@ -282,6 +282,11 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .drl-ranking-list li.is-top-2 .drl-ranking-rank { color: var(--indigo); }
 .drl-ranking-list li.is-top-3 .drl-ranking-rank { color: var(--terracotta); }
 .drl-ranking-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.drl-ranking-more > summary { margin-top: 4px; padding: 4px 6px; color: var(--terracotta); font-size: 13px; font-weight: 600; cursor: pointer; list-style: none; }
+.drl-ranking-more > summary::-webkit-details-marker { display: none; }
+.drl-ranking-more > summary .is-open, .drl-ranking-more[open] > summary .is-closed { display: none; }
+.drl-ranking-more[open] > summary .is-open { display: inline; }
+.drl-ranking-more .drl-ranking-list { margin-top: 2px; }
 .drl-ranking-list li b { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .drl-ranking-list li b small { color: var(--muted); font-size: 11px; font-weight: 500; }
 .drl-track-semester > header { margin-bottom: 6px; }

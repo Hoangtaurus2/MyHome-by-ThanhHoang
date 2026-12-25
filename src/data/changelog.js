@@ -10,6 +10,7 @@ export const CHANGELOG = [
     changes: {
       added: [
         'Quản trị: bảng tài khoản thêm cột Ngày tham gia và ĐRL (tổng điểm rèn luyện học kì hiện tại của User/Member).',
+        'Bảng xếp hạng ĐRL mặc định hiện 5 người dẫn đầu; bấm "Xem cả bảng" để mở hết (nhớ trạng thái).',
         'Phòng khách › Sự kiện (Admin, app Mac): nút CLB mở Danh sách CLB quét ĐRL (sửa tên, link, tạm tắt, thêm, xoá), lưu trong sổ ĐRL thay cho trang Danh sách CLB của Google Sheet.',
       ],
       improved: [
@@ -18,6 +19,8 @@ export const CHANGELOG = [
         'Quét ĐRL (tiện ích 1.5.1): cửa sổ quét rộng 400px (trước 200px, quá nhỏ); chọn N bài sau một lần quét "Tới 2 bài cũ" thì lần sau theo đúng N bài.',
         'Quy trình quét ĐRL mới (một nút Cập nhật, app Mac): app tạo thư mục MyHome/Điểm rèn luyện, giữ sổ DiemRenLuyen.json (danh sách CLB + mọi bài đã quét, nội dung đầy đủ), nhập trước các file quét còn sót, mở Cốc Cốc cho tiện ích quét tới khi gặp 2 bài cũ (gửi 8 bài mới nhất mỗi CLB), chuyển file kết quả vào Lần quét/ tên "16h20 25.12.2026.json", chỉ bài có key ĐRL gửi Haiku. Sự kiện vẫn lên database cho web.',
         'Sổ ĐRL được sao lưu lên Drive cùng bản sao lưu hằng đêm.',
+        'Tên và nội dung sự kiện ĐRL viết bằng chữ kiểu Facebook (𝗛𝗔𝗣𝗣𝗬, 𝚌𝚘𝚍𝚎) hiện thành chữ thường, dễ đọc và tìm.',
+        'Quét ĐRL: bài trùng (CLB khác đăng lại, bài đã có sự kiện) vẫn ghi vào sổ, để lần sau tiện ích dừng sớm đúng chỗ ở CLB đó; bản Local chỉ chép file quét, để lại Tải về cho bản chính thức.',
       ],
       removed: [
         'Lịch HIU chỉ còn lấy bằng tiện ích MyHome (biểu tượng MyHome › Cập nhật TKB): bỏ nút dấu trang "Lấy lịch HIU" và ô "Dùng file timetable.json" trong hộp Cập nhật lịch.',

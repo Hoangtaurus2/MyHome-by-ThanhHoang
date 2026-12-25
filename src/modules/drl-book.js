@@ -42,9 +42,11 @@ export function scanJob(book) {
 export const encodeJob = encodeKnown;
 
 // Thêm bài mới vào sổ (bỏ trùng mã bài + giờ đăng).
+// Cùng link (id) + cùng CLB là một bài, dù giờ đăng đọc ra lệch giữa các lần quét.
+const postKey = post => post.id ? `${post.id}|${post.c}` : `|${post.t}|${post.c}`;
 export function addPosts(book, records) {
-  const seen = new Set(book.posts.map(post => `${post.id}|${post.t}|${post.c}`));
-  for (const post of records) { const key = `${post.id}|${post.t}|${post.c}`; if (!seen.has(key)) { seen.add(key); book.posts.push(post); } }
+  const seen = new Set(book.posts.map(postKey));
+  for (const post of records) { const key = postKey(post); if (!seen.has(key)) { seen.add(key); book.posts.push(post); } }
 }
 
 // Nơi lưu cho importScanFile: bài + file đã nhập ở sổ, sự kiện ở database.

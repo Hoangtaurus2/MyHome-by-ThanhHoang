@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { drlEventDays, drlEventsOn, groupEvents, isoFromVnDate, pointsLabel, shortTitle, similarTitle, upcomingDrlEvents, loadDrlEvents, drlNeedsReload, isRepost } from '../src/modules/drl-events.js';
+import { plainLetters, drlEventDays, drlEventsOn, groupEvents, isoFromVnDate, pointsLabel, shortTitle, similarTitle, upcomingDrlEvents, loadDrlEvents, drlNeedsReload, isRepost } from '../src/modules/drl-events.js';
 import { parseCsv, parseDrlCsv, rowsToEvents } from './drl-rows.mjs';
 
 // CSV đúng chuẩn: dấu phẩy, xuống dòng, ngoặc kép trong ô.

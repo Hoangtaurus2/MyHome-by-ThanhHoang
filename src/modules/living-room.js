@@ -366,7 +366,7 @@ function drlTrackingHtml(marks, extra = {}, todayIso = '', { events = [], rankin
     const unknown = semester.criteria.filter(entry => !/^TC[1-5]$/.test(entry.criterion) && entry.items.length).flatMap(entry => entry.items);
     const other = unknown.length ? `<div class="drl-track-criterion"><p class="drl-part-line">Sự kiện chưa rõ tiêu chí (không tính điểm)</p>${drlEventList(unknown)}</div>` : '';
     return `<section class="drl-track-semester"><header><h4>${escapeHtml(semester.label)}</h4><strong>${escapeHtml(String(score.shownTotal))}/100 · ${escapeHtml(score.rank)}</strong></header>${sections}${other}</section>`;
-  }).join('') + (ranking ? drlRankingHtml(ranking.rows, { semester: current, loading: ranking.loading, error: ranking.error }) : '') + '<ul class="drl-track-note"><li>Bấm vào từng tiêu chí để xem chi tiết</li><li>Sự kiện “Đã tham gia” tự động cộng vào mục phù hợp</li><li>Mục “Khác” để tự nhập điểm</li><li>Đăng nhập tài khoản để lưu thông tin</li></ul>';
+  }).join('') + (ranking ? drlRankingHtml(ranking.rows, { semester: current, loading: ranking.loading, error: ranking.error, open: open.has('ranking-all') }) : '') + '<ul class="drl-track-note"><li>Bấm vào từng tiêu chí để xem chi tiết</li><li>Sự kiện “Đã tham gia” tự động cộng vào mục phù hợp</li><li>Mục “Khác” để tự nhập điểm</li><li>Đăng nhập tài khoản để lưu thông tin</li></ul>';
 }
 
 // Tên học phần trong ô lịch: mỗi tên 1 dòng; dài quá thì co chữ dần (nhỏ nhất 5.5px).

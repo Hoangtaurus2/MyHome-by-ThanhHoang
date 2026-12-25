@@ -137,11 +137,16 @@ export function upcomingDrlEvents(items, todayIso, { onlyDrl = true, marks = nul
 
 // Một sự kiện trong cơ sở dữ liệu drlEvents (drl-events-store.js).
 export const EVENT_FIELDS = ['key', 'club', 'stt', 'link', 'postedAt', 'postedTime', 'scannedAt', 'title', 'content', 'pinned', 'points', 'criterion', 'start', 'end', 'semester', 'rule', 'needsReview', 'note', 'skipped', 'updateOf'];
-// Dạng dùng ở web: thiếu trường thì để chuỗi rỗng.
+// Chữ "kiểu" của bài Facebook (𝗛𝗔𝗣𝗣𝗬, 𝘤𝘰𝘥𝘦, 𝚖𝚘𝚗𝚘 — khối Mathematical Alphanumeric) → chữ thường. Chỉ đổi khối này,
+// dấu tiếng Việt đi kèm giữ nguyên (NFC ghép lại), emoji và ký tự khác không đụng.
+export const plainLetters = text => String(text ?? '').replace(/[\u{1D400}-\u{1D7FF}]/gu, char => char.normalize('NFKC')).normalize('NFC');
+// Dạng dùng ở web: thiếu trường thì để chuỗi rỗng. Tên, nội dung, tên CLB đổi chữ kiểu sang chữ thường.
 // Bỏ qua mà không có ngày diễn ra: hiện ở ngày đăng bài.
 export const toItem = data => {
   const start = data.start || (data.skipped ? data.postedAt || '' : '');
-  return { ...Object.fromEntries(EVENT_FIELDS.map(field => [field, data[field] ?? ''])), pinned: Boolean(data.pinned), needsReview: Boolean(data.needsReview), skipped: Boolean(data.skipped), start, end: data.end || start };
+  const item = Object.fromEntries(EVENT_FIELDS.map(field => [field, data[field] ?? '']));
+  for (const field of ['title', 'content', 'club']) item[field] = plainLetters(item[field]);
+  return { ...item, pinned: Boolean(data.pinned), needsReview: Boolean(data.needsReview), skipped: Boolean(data.skipped), start, end: data.end || start };
 };
 
 // Danh sách Sự kiện ở Phòng khách (chọn hôm nay): Sắp diễn ra (gần nhất trước) · Đang diễn ra (sắp hết hạn trước) · Đã kết thúc (mới nhất trước).

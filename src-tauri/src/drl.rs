@@ -58,7 +58,7 @@ pub async fn drl_book_write(content: String, local: Option<bool>) -> Result<(), 
   tokio::fs::rename(&temp, &file).await.map_err(|error| format!("Không ghi được sổ ĐRL: {error}"))
 }
 
-// Chuyển mọi file quét của tiện ích trong Tải về sang Lần quét. Trả [{ from, name, modified }] các file vừa chuyển.
+// Chuyển mọi file quét của tiện ích trong Tải về sang Lần quét (bản Local: chép). Trả [{ from, name, modified }] các file vừa chuyển.
 #[tauri::command]
 pub async fn drl_collect_downloads(local: Option<bool>) -> Result<Value, String> {
   let downloads = home()?.join("Downloads");
@@ -73,6 +73,13 @@ pub async fn drl_collect_downloads(local: Option<bool>) -> Result<Value, String>
     if !meta.is_file() || meta.len() > 50_000_000 { continue; }
     let modified = modified_ms(&meta);
     let base = scan_name(&from);
+    // Bản Local chỉ CHÉP (file thật để lại Tải về cho bản chính thức nhập); file đã chép rồi thì bỏ qua.
+    if local == Some(true) {
+      if tokio::fs::metadata(target.join(&base)).await.is_ok() { continue; }
+      tokio::fs::copy(entry.path(), target.join(&base)).await.map_err(|error| format!("Không chép được {from}: {error}"))?;
+      moved.push(json!({ "from": from, "name": base, "modified": modified }));
+      continue;
+    }
     let mut name = base.clone();
     let mut n = 2;
     while tokio::fs::metadata(target.join(&name)).await.is_ok() { name = format!("{} ({n}).json", base.trim_end_matches(".json")); n += 1; }

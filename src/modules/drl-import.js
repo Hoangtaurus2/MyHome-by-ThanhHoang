@@ -217,14 +217,16 @@ export async function importScanFile({ file, store, ask, today = new Date(), onP
   }
   onProgress('Đang lưu…');
   if (events.length) await store.save(events);
-  // Bài mới vào sổ: bản gọn (để so trùng) + link, nội dung đầy đủ, ghim.
-  const fresh = items.filter(item => item.kind !== 'duplicate' && !later.has(item)).map(item => ({ ...item.compact, link: item.post.link, x: item.post.text, ...(item.post.pinned ? { p: 1 } : {}) }));
-  if (fresh.length) await store.savePosts(fresh, knownPosts);
+  // Bài vào sổ: bản gọn (để so trùng) + link, nội dung đầy đủ, ghim. Bài trùng (vd CLB khác đăng lại) cũng ghi, đánh dấu d,
+  // để lần sau app gửi đúng các bài mới nhất của CLB này cho tiện ích dừng sớm. Bài đã có y hệt trong sổ thì savePosts bỏ qua.
+  const fresh = items.filter(item => item.kind !== 'duplicate' && !later.has(item));
+  const records = items.filter(item => !later.has(item)).map(item => ({ ...item.compact, link: item.post.link, x: item.post.text, ...(item.post.pinned ? { p: 1 } : {}) }));
+  if (records.length) await store.savePosts(records, knownPosts);
   await store.markImported?.(file.name);
   return {
     events,
     message: importReport({
-      file: file.name, scannedAt: fileTime(file), total: items.length, duplicate: items.length - fresh.length,
+      file: file.name, scannedAt: fileTime(file), total: items.length, duplicate: items.length - fresh.length - later.size,
       plain: items.filter(item => item.kind !== 'duplicate' && !item.post.hasKey).length,
       keyed: toHaiku.length, updates: toHaiku.filter(item => item.kind === 'update').length,
       saved: events.length, updated: events.filter(event => event.updateOf).length,

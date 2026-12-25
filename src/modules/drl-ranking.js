@@ -14,12 +14,17 @@ export function drlRankingRows(members = [], { semester = '', events = [] } = {}
   }).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'vi'));
 }
 
-export function drlRankingHtml(rows, { semester = '', loading = false, error = false } = {}) {
+// Mặc định hiện 5 người dẫn đầu; còn lại nằm trong "Xem cả bảng" (bấm mới mở, nhớ trạng thái qua data-drl-open). anh chốt 2026-12-25.
+export const RANKING_TOP = 5;
+const rankingRow = (row, at) => `<li class="${at < 3 ? `is-top is-top-${at + 1}` : ''}"><span class="drl-ranking-rank">${at + 1}</span><span class="drl-ranking-name">${escapeHtml(row.name)}</span><b>${row.total}<small> /100 · ${escapeHtml(row.rank)}</small></b></li>`;
+export function drlRankingHtml(rows, { semester = '', loading = false, error = false, open = false } = {}) {
   const head = `<header><h4>Bảng xếp hạng Điểm rèn luyện</h4><strong>${escapeHtml(semester)}</strong></header>`;
+  const rest = (rows || []).slice(RANKING_TOP);
+  const more = rest.length ? `<details class="drl-ranking-more" data-drl-open="ranking-all"${open ? ' open' : ''}><summary><span class="is-closed">Xem cả bảng (${rows.length} người)</span><span class="is-open">Thu gọn</span></summary><ol class="drl-ranking-list" start="${RANKING_TOP + 1}">${rest.map((row, i) => rankingRow(row, RANKING_TOP + i)).join('')}</ol></details>` : '';
   const body = error ? '<p class="drl-part-empty">Chưa tải được bảng xếp hạng.</p>'
     : loading ? '<p class="drl-part-empty">Đang tải…</p>'
       : !rows?.length ? '<p class="drl-part-empty">Chưa có ai.</p>'
-        : `<ol class="drl-ranking-list">${rows.map((row, at) => `<li class="${at < 3 ? `is-top is-top-${at + 1}` : ''}"><span class="drl-ranking-rank">${at + 1}</span><span class="drl-ranking-name">${escapeHtml(row.name)}</span><b>${row.total}<small> /100 · ${escapeHtml(row.rank)}</small></b></li>`).join('')}</ol>`;
+        : `<ol class="drl-ranking-list">${rows.slice(0, RANKING_TOP).map(rankingRow).join('')}</ol>${more}`;
   return `<section class="drl-track-semester drl-ranking">${head}${body}</section>`;
 }
 
