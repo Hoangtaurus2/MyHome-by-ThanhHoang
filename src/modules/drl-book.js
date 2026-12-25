@@ -9,8 +9,9 @@
 // Hàm thuần + updateDrl nhận app/remote truyền vào để test (tests/drl-book.test.mjs).
 import { DRL_SEED_CLUBS } from '../data/drl-clubs.js';
 import { encodeKnown, importScanFile, scannerKnown } from './drl-import.js';
+import { compactPost, POST_STATUS } from './drl-dedupe.js';
 
-export const BOOK_VERSION = 1;
+export const BOOK_VERSION = 2;
 export const WAIT_STEP_MS = 5000;
 export const WAIT_LIMIT_MS = 40 * 60 * 1000;
 const FACEBOOK = /^https:\/\/(www\.)?facebook\.com\//;
@@ -21,13 +22,52 @@ export function newBook({ clubs = DRL_SEED_CLUBS, posts = [], imported = [] } = 
   return { 'Sổ': 'Điểm rèn luyện · MyHome', version: BOOK_VERSION, updatedAt: '', clubs: clubs.map(cleanClub), imported: [...new Set(imported)], posts: [...posts] };
 }
 
+// Trong file sổ, mỗi bài ghi tên ô và loại bằng chữ đầy đủ (anh dặn 2026-12-25: không viết tắt). Trong code vẫn dùng bản gọn
+// của drl-dedupe.js ({ id, c, t, h, n, f, st, ev, link, x, p }); đổi qua lại khi đọc / ghi sổ.
+export const STATUS_WORDS = {
+  [POST_STATUS.plain]: 'Bài thường (không có từ khoá ĐRL)',
+  [POST_STATUS.event]: 'Sự kiện ĐRL mới',
+  [POST_STATUS.update]: 'Cập nhật sự kiện đã có',
+  [POST_STATUS.dropped]: 'Haiku loại (không phải sự kiện ĐRL)',
+  [POST_STATUS.duplicate]: 'Trùng bài đã có',
+  [POST_STATUS.merged]: 'Cùng sự kiện, gộp vào sự kiện đã có'
+};
+const STATUS_CODES = Object.fromEntries(Object.entries(STATUS_WORDS).map(([code, word]) => [word, code]));
+const pad = value => String(value).padStart(2, '0');
+// Giây → "25/12/2026 10:00:48" (giờ Việt Nam) và ngược lại.
+export function vnTimeText(seconds) {
+  if (!(Number(seconds) > 0)) return '';
+  const d = new Date(Number(seconds) * 1000 + 7 * 3600e3);
+  return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+}
+export function vnTimeSeconds(text) {
+  const m = String(text || '').match(/^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2})$/);
+  return m ? Date.UTC(+m[3], m[2] - 1, +m[1], m[4] - 7, +m[5], +m[6]) / 1000 : 0;
+}
+// Bài có nội dung đầy đủ thì không ghi bản so trùng (tính lại từ nội dung khi đọc); bài cũ chỉ còn bản so trùng thì giữ.
+export function postToFile(post) {
+  const keepCompare = !post.x;
+  return Object.fromEntries(Object.entries({
+    'Mã bài': post.id || '', 'CLB (STT)': String(post.c || ''), 'Giờ đăng': vnTimeText(post.t), 'Loại': STATUS_WORDS[post.st] || post.st || '',
+    'Mã sự kiện': post.ev || '', 'Ghim': post.p ? true : undefined, 'Link': post.link || '', 'Nội dung': post.x || '',
+    'Tiêu đề so trùng': keepCompare ? post.h || '' : undefined, 'Nội dung so trùng': keepCompare ? post.n || '' : undefined, 'Ngày và điểm trong bài': keepCompare ? post.f || '' : undefined
+  }).filter(([, value]) => value !== undefined && value !== ''));
+}
+export function postFromFile(record) {
+  if (!('Mã bài' in record || 'CLB (STT)' in record)) return record; // sổ bản 1 (bản gọn) vẫn đọc được
+  const id = record['Mã bài'] || ''; const c = record['CLB (STT)'] || ''; const t = vnTimeSeconds(record['Giờ đăng']); const x = record['Nội dung'] || '';
+  const compare = x ? compactPost({ stt: c, time: t, text: x }, id) : { id, c, t, h: record['Tiêu đề so trùng'] || '', n: record['Nội dung so trùng'] || '', f: record['Ngày và điểm trong bài'] || '' };
+  const word = record['Loại'] || '';
+  return Object.fromEntries(Object.entries({ ...compare, st: STATUS_CODES[word] || word || undefined, ev: record['Mã sự kiện'] || undefined, link: record['Link'] || undefined, x: x || undefined, p: record['Ghim'] ? 1 : undefined }).filter(([, value]) => value !== undefined));
+}
+
 export function parseBook(text) {
   let data;
   try { data = JSON.parse(text); } catch { throw new Error('Sổ DiemRenLuyen.json bị hỏng (không phải JSON). Anh mở thư mục MyHome/Điểm rèn luyện, đổi tên file DiemRenLuyen.truoc.json thành DiemRenLuyen.json rồi bấm lại.'); }
-  return { ...newBook({ clubs: [] }), ...data, clubs: (data.clubs || []).map(cleanClub), imported: Array.isArray(data.imported) ? data.imported : [], posts: Array.isArray(data.posts) ? data.posts : [] };
+  return { ...newBook({ clubs: [] }), ...data, version: BOOK_VERSION, clubs: (data.clubs || []).map(cleanClub), imported: Array.isArray(data.imported) ? data.imported : [], posts: Array.isArray(data.posts) ? data.posts.map(postFromFile) : [] };
 }
 
-export const bookText = (book, now = new Date()) => JSON.stringify({ ...book, updatedAt: now.toISOString() }, null, 1);
+export const bookText = (book, now = new Date()) => JSON.stringify({ ...book, updatedAt: now.toISOString(), posts: book.posts.map(postToFile) }, null, 1);
 
 // CLB sẽ quét: đang hoạt động, có link Facebook.
 export const activeClubs = book => book.clubs.filter(club => club.active && club.stt && FACEBOOK.test(club.url));
