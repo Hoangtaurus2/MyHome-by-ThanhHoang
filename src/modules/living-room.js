@@ -27,6 +27,7 @@ import {
   upcomingDeadlines,
   vnHolidays
 } from './calendar-data.js';
+import { isLocalEmulator } from '../firebase.js';
 import { addCommonEvent, removeCommonEvent, removeCustomItem, saveCustomItem, saveDeadlineEdit, saveLessonEdit, saveLessonTitle, savePersonalTimetable, setLessonStarred, subscribeCommonEvents, subscribeCustomItems, subscribeDeadlineEdits, subscribeLessonEdits, subscribeLessonTitles, subscribePersonalTimetable, subscribeStarredLessons } from './calendar-store.js';
 import { findAdminMemberUid, subscribePublicPlans } from './lesson-plans.js';
 import { testAccountName } from './account-display.js';
@@ -1079,7 +1080,8 @@ export function mountLivingRoom(root, account = null) {
   const stopDrlMarks = drlMember ? subscribeDrlMarks(account.uid, (marks, extra) => { view.drlMarks = marks; view.drlExtra = extra; view.drlMarksReady = true; draw(); }, () => {}) : () => {};
   // Admin: nút Cập nhật sự kiện ĐRL (app Mac), quy trình anh chốt 2026-12-25 ở drl-book.js:
   // sổ ~/MyHome/Điểm rèn luyện/DiemRenLuyen.json → tiện ích MyHome quét → file vào Lần quét/ → bài có key ĐRL gửi Haiku → drlEvents.
-  const drlApp = { readBook: drlBookRead, writeBook: drlBookWrite, collect: drlCollectDownloads, scanFiles: drlScanFiles, readScan: drlScanRead, openScanner: drlOpenScanner };
+  // Bản Local dùng thư mục "Điểm rèn luyện (Local)": thử không làm sổ thật tưởng bài đã nhập.
+  const drlApp = { readBook: () => drlBookRead(isLocalEmulator), writeBook: text => drlBookWrite(text, isLocalEmulator), collect: () => drlCollectDownloads(isLocalEmulator), scanFiles: () => drlScanFiles(isLocalEmulator), readScan: name => drlScanRead(name, isLocalEmulator), openScanner: drlOpenScanner };
   root.querySelector('[data-drl-update]')?.addEventListener('click', async event => {
     const button = event.currentTarget;
     if (view.drlUpdating) return;

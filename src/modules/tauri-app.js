@@ -29,11 +29,12 @@ export const lessonClaude = (prompt, model) => call('lesson_claude', { prompt, m
 export const practiceClaude = (prompt, images, model) => call('practice_claude', { prompt, images, model });
 export const practiceImage = (ext, data) => call('practice_image', { ext, data });
 // Sự kiện ĐRL: sổ ~/MyHome/Điểm rèn luyện/DiemRenLuyen.json, file quét trong Lần quét/, mở trang quét của tiện ích.
-export const drlBookRead = () => call('drl_book_read');
-export const drlBookWrite = content => call('drl_book_write', { content });
-export const drlCollectDownloads = () => call('drl_collect_downloads');
-export const drlScanFiles = () => call('drl_scan_files');
-export const drlScanRead = name => call('drl_scan_read', { name });
+// local = true (bản Local): thư mục "Điểm rèn luyện (Local)", không đụng sổ thật.
+export const drlBookRead = local => call('drl_book_read', { local: Boolean(local) });
+export const drlBookWrite = (content, local) => call('drl_book_write', { content, local: Boolean(local) });
+export const drlCollectDownloads = local => call('drl_collect_downloads', { local: Boolean(local) });
+export const drlScanFiles = local => call('drl_scan_files', { local: Boolean(local) });
+export const drlScanRead = (name, local) => call('drl_scan_read', { name, local: Boolean(local) });
 export const drlOpenScanner = job => call('drl_open_scanner', { job: job || null });
 export const openLink = url => call('open_link', { url });
 // Link Drive của Slide: mở file đã đồng bộ trên máy (Preview…), không có trên máy thì mở link web.

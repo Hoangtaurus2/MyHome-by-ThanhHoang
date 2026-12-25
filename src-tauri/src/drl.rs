@@ -12,7 +12,10 @@ const SCANS_DIR: &str = "Lần quét";
 fn home() -> Result<std::path::PathBuf, String> {
   std::env::var("HOME").map(std::path::PathBuf::from).map_err(|_| "Không tìm thấy thư mục người dùng.".to_string())
 }
-fn book_dir() -> Result<std::path::PathBuf, String> { Ok(home()?.join("MyHome").join("Điểm rèn luyện")) }
+// local = bản Local (emulator) dùng thư mục riêng, để thử không làm sổ thật tưởng bài đã nhập.
+fn book_dir(local: Option<bool>) -> Result<std::path::PathBuf, String> {
+  Ok(home()?.join("MyHome").join(if local == Some(true) { "Điểm rèn luyện (Local)" } else { "Điểm rèn luyện" }))
+}
 
 fn is_export_name(name: &str) -> bool {
   name.ends_with(".json") && (name.starts_with("drl-") || name.starts_with("myhome-drl-"))
@@ -35,8 +38,8 @@ fn modified_ms(meta: &std::fs::Metadata) -> u64 {
 
 // Tạo thư mục (có rồi thì thôi), đọc sổ: { dir, book: nội dung hoặc null }.
 #[tauri::command]
-pub async fn drl_book_read() -> Result<Value, String> {
-  let dir = book_dir()?;
+pub async fn drl_book_read(local: Option<bool>) -> Result<Value, String> {
+  let dir = book_dir(local)?;
   tokio::fs::create_dir_all(dir.join(SCANS_DIR)).await.map_err(|error| format!("Không tạo được thư mục {}: {error}", dir.display()))?;
   let book = match tokio::fs::read_to_string(dir.join(BOOK_FILE)).await { Ok(text) => Value::String(text), Err(_) => Value::Null };
   Ok(json!({ "dir": dir.to_string_lossy(), "book": book }))
@@ -44,9 +47,9 @@ pub async fn drl_book_read() -> Result<Value, String> {
 
 // Ghi sổ: ghi ra file tạm rồi đổi tên (đang ghi mà tắt máy cũng không hỏng sổ cũ); bản trước giữ ở DiemRenLuyen.truoc.json.
 #[tauri::command]
-pub async fn drl_book_write(content: String) -> Result<(), String> {
+pub async fn drl_book_write(content: String, local: Option<bool>) -> Result<(), String> {
   serde_json::from_str::<Value>(&content).map_err(|_| "Sổ ĐRL không phải JSON hợp lệ, không ghi.".to_string())?;
-  let dir = book_dir()?;
+  let dir = book_dir(local)?;
   tokio::fs::create_dir_all(&dir).await.map_err(|error| error.to_string())?;
   let file = dir.join(BOOK_FILE);
   let temp = dir.join(".DiemRenLuyen.dang-ghi.json");
@@ -57,9 +60,9 @@ pub async fn drl_book_write(content: String) -> Result<(), String> {
 
 // Chuyển mọi file quét của tiện ích trong Tải về sang Lần quét. Trả [{ from, name, modified }] các file vừa chuyển.
 #[tauri::command]
-pub async fn drl_collect_downloads() -> Result<Value, String> {
+pub async fn drl_collect_downloads(local: Option<bool>) -> Result<Value, String> {
   let downloads = home()?.join("Downloads");
-  let target = book_dir()?.join(SCANS_DIR);
+  let target = book_dir(local)?.join(SCANS_DIR);
   tokio::fs::create_dir_all(&target).await.map_err(|error| error.to_string())?;
   let mut moved = vec![];
   let mut entries = tokio::fs::read_dir(&downloads).await.map_err(|error| format!("Không đọc được thư mục Tải về: {error}"))?;
@@ -85,8 +88,8 @@ pub async fn drl_collect_downloads() -> Result<Value, String> {
 
 // Các file trong Lần quét: [{ name, modified }].
 #[tauri::command]
-pub async fn drl_scan_files() -> Result<Value, String> {
-  let dir = book_dir()?.join(SCANS_DIR);
+pub async fn drl_scan_files(local: Option<bool>) -> Result<Value, String> {
+  let dir = book_dir(local)?.join(SCANS_DIR);
   let mut out = vec![];
   let Ok(mut entries) = tokio::fs::read_dir(&dir).await else { return Ok(Value::Array(out)) };
   while let Ok(Some(entry)) = entries.next_entry().await {
@@ -99,9 +102,9 @@ pub async fn drl_scan_files() -> Result<Value, String> {
 }
 
 #[tauri::command]
-pub async fn drl_scan_read(name: String) -> Result<String, String> {
+pub async fn drl_scan_read(name: String, local: Option<bool>) -> Result<String, String> {
   if !plain_name(&name) { return Err("Tên file quét không hợp lệ.".into()); }
-  tokio::fs::read_to_string(book_dir()?.join(SCANS_DIR).join(&name)).await.map_err(|error| format!("Không đọc được file {name}: {error}"))
+  tokio::fs::read_to_string(book_dir(local)?.join(SCANS_DIR).join(&name)).await.map_err(|error| format!("Không đọc được file {name}: {error}"))
 }
 
 // Mở trang quét của tiện ích MyHome trong Cốc Cốc (không có Cốc Cốc thì Chrome), trang tự quét rồi xuất file.

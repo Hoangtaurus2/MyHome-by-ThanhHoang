@@ -74,7 +74,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/firebase.js**: Khởi tạo Firebase (Auth, Firestore, Storage, App Check), phiên tài khoản con / Guest, chế độ emulator.
 - Export: signInResolver, onAppCheckFailure, AUTH_REDIRECT_KEY, warmUpSignIn, rootFirestore, auth, db, functions, activateManagedFirebaseSession, activateGuestFirebaseSession, isGuestFirebaseSession, returnToParentFirebaseSession, clearManagedFirebaseSessions, managedSessionDepth, storageObjectUrl, currentStorage, isLocalEmulator, firebaseProjectId
-- Dùng ở: main.js, admin-users.js, anki-store.js, auth.js, backup-dialog.js, calendar-store.js, card-guide.js, cloud-store.js và 26 file khác
+- Dùng ở: main.js, admin-users.js, anki-store.js, auth.js, backup-dialog.js, calendar-store.js, card-guide.js, cloud-store.js và 27 file khác
 - Test: account-switcher, guest-visit-speed, local-emulator, managed-accounts, page-speed
 
 **src/hiu/collector.js**: Đoạn mã chạy BÊN TRONG trang student.hiu.vn: tiện ích MyHome (menu Cập nhật TKB) chèn vào trang, sau hiu-shim.js. scripts/build-extension.mjs bọc file này trong…
