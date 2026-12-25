@@ -99,6 +99,22 @@ const bookStore = (book, remote) => ({
 });
 
 // Danh sách CLB (Admin sửa trong app): STT giữ nguyên để bài cũ vẫn gắn đúng CLB; CLB mới lấy STT lớn nhất + 1.
+// Hộp Danh sách CLB: bài của 1 CLB (mới → cũ) và số bài có điểm rèn luyện.
+// Tính vào Tổng: bài tạo / cập nhật / gộp sự kiện ĐRL, trừ bài recap và bài hỗ trợ truyền thông (HTTT) cho đơn vị khác (anh chốt 2026-12-25).
+const foldWords = text => String(text || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[_#]+/g, ' ');
+const MEDIA_SUPPORT = /ho tro truyen thong|\bhttt\b/;
+const RECAP = /\brecap\b/;
+export const isRecapOrSupport = post => { const text = foldWords(post.x || post.n || post.h); return MEDIA_SUPPORT.test(text) || RECAP.test(text); };
+export const countsAsDrl = post => [POST_STATUS.event, POST_STATUS.update, POST_STATUS.merged].includes(post.st) && !isRecapOrSupport(post);
+export const clubPosts = (book, stt) => book.posts.filter(post => String(post.c || '') === String(stt)).sort((a, b) => (Number(b.t) || 0) - (Number(a.t) || 0));
+export function clubDrlTotals(book) {
+  const totals = {};
+  for (const post of book.posts) if (countsAsDrl(post)) totals[String(post.c || '')] = (totals[String(post.c || '')] || 0) + 1;
+  return totals;
+}
+// Dòng tóm tắt 1 bài cho danh sách Xem: dòng đầu có chữ của nội dung (bài cũ chỉ có bản so trùng thì dùng tiêu đề so trùng).
+export const postHeadline = post => (String(post.x || '').split('\n').map(line => line.trim()).find(line => /[\p{L}\p{N}]/u.test(line)) || post.h || '(không có chữ)').slice(0, 160);
+
 // STT mới = lớn hơn mọi STT đang có VÀ mọi STT bài trong sổ còn mang (CLB đã xoá), để bài cũ không gắn nhầm sang CLB mới.
 export const nextStt = (clubs, used = []) => String(Math.max(0, ...clubs.map(club => Number(club.stt) || 0), ...used.map(stt => Number(stt) || 0)) + 1);
 export function checkClubs(clubs) {

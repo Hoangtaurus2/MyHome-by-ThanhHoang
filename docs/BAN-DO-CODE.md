@@ -247,7 +247,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: deck-flags
 
 **src/modules/drl-book.js**: Sổ ĐRL trên máy + toàn bộ nút "Cập nhật" sự kiện ĐRL (app Mac, Admin). Anh chốt 2026-12-25: 1. Bấm Cập nhật (Phòng khách › Sự kiện). 2.
-- Export: BOOK_VERSION, WAIT_STEP_MS, WAIT_LIMIT_MS, newBook, STATUS_WORDS, vnTimeText, vnTimeSeconds, postToFile, postFromFile, parseBook, bookText, activeClubs, scanJob, encodeJob, addPosts, nextStt, checkClubs, updateDrl, openClubList
+- Export: BOOK_VERSION, WAIT_STEP_MS, WAIT_LIMIT_MS, newBook, STATUS_WORDS, vnTimeText, vnTimeSeconds, postToFile, postFromFile, parseBook, bookText, activeClubs, scanJob, encodeJob, addPosts, isRecapOrSupport, countsAsDrl, clubPosts, clubDrlTotals, postHeadline, nextStt, checkClubs, updateDrl, openClubList
 - Dùng ở: living-room.js
 
 **src/modules/drl-dedupe.js**: So trùng bài quét ĐRL bằng script (không tốn token), anh chốt 2026-12-16: • KHÔNG so link (cùng một bài mà mỗi lần quét link có thể khác).

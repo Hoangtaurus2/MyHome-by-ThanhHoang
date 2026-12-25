@@ -39,7 +39,7 @@ import { PENDING_EVENT, PROGRESS_EVENT, clearPendingHiuImport, readPendingHiuImp
 import { removeNote, saveNote, subscribeNotes } from './notes-store.js';
 import { requestLibraryCourse } from './library-link.js';
 import { debugMark } from './debug-timing.js';
-import { DRL_MARKS, hiddenByMark, currentSemesterLabel, drlNeedsReload, drlScore, drlEventDays, drlEventSections, drlEventsForDay, drlEventsOn, drlNeedsFilling, drlTracking, loadDrlEvents, markSnapshot, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
+import { DRL_MARKS, hiddenByMark, currentSemesterLabel, drlNeedsReload, drlScore, drlEventDays, drlEventSections, drlEventsForDay, drlEventsOn, drlNeedsFilling, drlTracking, loadDrlEvents, markSnapshot, plainLetters, pointsLabel, readDrlCache, upcomingDrlEvents } from './drl-events.js';
 import { markDrlScan, readDrlScan, saveDrlExtra, saveDrlMark, subscribeDrlMarks } from './drl-marks-store.js';
 import { deleteDrlScore, drlRankingHtml, drlRankingRows, loadDrlRankingMembers, loadDrlScores, mergeOwnScore, sameScore, saveDrlScore, scoreEntry } from './drl-ranking.js';
 import { drlBookRead, drlBookWrite, drlCollectDownloads, drlOpenScanner, drlScanFiles, drlScanRead, isTauriApp, lessonClaude } from './tauri-app.js';
@@ -114,16 +114,23 @@ function hiuDialogHtml() {
   </div>`;
 }
 
-// Hộp Danh sách CLB quét ĐRL (Admin, app Mac). STT không sửa (bài cũ trong sổ gắn theo STT); bỏ tick = tạm không quét.
-const drlClubRowHtml = club => `<tr data-club-row="${escapeHtml(club.stt)}"><td>${escapeHtml(club.stt)}</td><td><input name="name" value="${escapeHtml(club.name)}" placeholder="Tên trang" aria-label="Tên CLB ${escapeHtml(club.stt)}"></td><td><input name="url" value="${escapeHtml(club.url)}" placeholder="https://www.facebook.com/…" aria-label="Link CLB ${escapeHtml(club.stt)}"></td><td class="pick"><input type="checkbox" name="active"${club.active ? ' checked' : ''} aria-label="Quét CLB ${escapeHtml(club.stt)}"></td><td><button type="button" class="text-btn" data-club-remove="${escapeHtml(club.stt)}" aria-label="Xoá CLB ${escapeHtml(club.stt)}">Xoá</button></td></tr>`;
+// Hộp Danh sách CLB quét ĐRL (Admin, app Mac). Anh chốt 2026-12-25: ngoài cùng chỉ tick Quét, Tổng (bài có ĐRL, trừ recap và HTTT)
+// và Xem (bài của CLB, mới → cũ); sửa tên / link, thêm, xoá nằm trong Cài đặt. STT không sửa (bài cũ trong sổ gắn theo STT).
+const drlClubViewRowHtml = (club, total) => `<tr data-club-row="${escapeHtml(club.stt)}"><td>${escapeHtml(club.stt)}</td><td class="drl-club-name" title="${escapeHtml(club.url)}">${escapeHtml(club.name || '(chưa đặt tên)')}</td><td class="pick"><input type="checkbox" name="active"${club.active ? ' checked' : ''} aria-label="Quét CLB ${escapeHtml(club.stt)}"></td><td class="num">${total || 0}</td><td class="pick"><button type="button" class="text-btn" data-club-posts="${escapeHtml(club.stt)}">Xem</button></td></tr>`;
+const drlClubEditRowHtml = club => `<tr data-club-row="${escapeHtml(club.stt)}"><td>${escapeHtml(club.stt)}</td><td><input name="name" value="${escapeHtml(club.name)}" placeholder="Tên trang" aria-label="Tên CLB ${escapeHtml(club.stt)}"></td><td><input name="url" value="${escapeHtml(club.url)}" placeholder="https://www.facebook.com/…" aria-label="Link CLB ${escapeHtml(club.stt)}"></td><td class="pick"><input type="checkbox" name="active"${club.active ? ' checked' : ''} aria-label="Quét CLB ${escapeHtml(club.stt)}"></td><td><button type="button" class="text-btn" data-club-remove="${escapeHtml(club.stt)}" aria-label="Xoá CLB ${escapeHtml(club.stt)}">Xoá</button></td></tr>`;
+const DRL_CLUB_HEAD = {
+  view: '<tr><th>STT</th><th>Tên trang</th><th class="pick">Quét</th><th class="num" title="Bài có điểm rèn luyện, không tính recap và hỗ trợ truyền thông (HTTT)">Tổng</th><th class="pick"></th></tr>',
+  edit: '<tr><th>STT</th><th>Tên trang</th><th>Link Facebook</th><th class="pick">Quét</th><th></th></tr>'
+};
+const drlClubPostHtml = (post, { vnTimeText, statusWords, headline }) => `<li><div><span>${escapeHtml(vnTimeText(post.t) || 'Chưa rõ giờ')}</span><b>${escapeHtml(statusWords[post.st] || post.st || '')}</b></div><p>${escapeHtml(plainLetters(headline(post)))}</p>${post.link ? `<a href="${escapeHtml(post.link)}" target="_blank" rel="noopener noreferrer">Mở bài</a>` : ''}</li>`;
 function drlClubsDialogHtml() {
   return `<div class="drive-editor" role="dialog" aria-modal="true" aria-labelledby="drl-clubs-title" data-drl-clubs-dialog>
     <form class="drive-editor-panel drl-clubs-dialog">
       <header><div><h2 id="drl-clubs-title">Danh sách CLB</h2><p data-club-total></p></div><button type="button" data-close-dialog aria-label="Đóng">×</button></header>
-      <p class="custom-hint">Lưu trong sổ MyHome/Điểm rèn luyện/DiemRenLuyen.json. Bỏ tick Quét để tạm không quét CLB đó.</p>
-      <div class="drl-clubs-table"><table><thead><tr><th>STT</th><th>Tên trang</th><th>Link Facebook</th><th class="pick">Quét</th><th></th></tr></thead><tbody data-club-rows></tbody></table></div>
+      <p class="custom-hint" data-club-hint></p>
+      <div class="drl-clubs-table" data-club-main></div>
       <p class="drive-editor-error" data-dialog-error role="alert"></p>
-      <footer><button type="button" class="text-btn" data-club-add>+ Thêm CLB</button><div><button type="button" class="outline-btn" data-close-dialog>Huỷ</button><button type="submit" class="primary-btn">Lưu</button></div></footer>
+      <footer><div data-club-left></div><div><button type="button" class="outline-btn" data-close-dialog>Huỷ</button><button type="submit" class="primary-btn">Lưu</button></div></footer>
     </form>
   </div>`;
 }
@@ -1109,22 +1116,48 @@ export function mountLivingRoom(root, account = null) {
   root.querySelector('[data-drl-clubs]')?.addEventListener('click', async () => {
     if (!isTauriApp()) return;
     try {
-      const [{ openClubList, nextStt }, { drlRemoteStore }] = await Promise.all([import('./drl-book.js'), import('./drl-events-store.js')]);
-      const list = await openClubList({ app: drlApp, remote: drlRemoteStore() });
+      const [book, { drlRemoteStore }] = await Promise.all([import('./drl-book.js'), import('./drl-events-store.js')]);
+      const list = await book.openClubList({ app: drlApp, remote: drlRemoteStore() });
       closeDialog();
       let clubs = list.book.clubs.map(club => ({ ...club }));
-      document.body.insertAdjacentHTML('beforeend', drlClubsDialogHtml(clubs));
+      const totals = book.clubDrlTotals(list.book);
+      let mode = 'view'; // view | edit | posts
+      document.body.insertAdjacentHTML('beforeend', drlClubsDialogHtml());
       dialog = document.body.lastElementChild;
       document.body.classList.add('modal-open');
-      const body = dialog.querySelector('[data-club-rows]');
+      const main = dialog.querySelector('[data-club-main]');
       const error = dialog.querySelector('[data-dialog-error]');
-      // Đọc lại ô nhập vào clubs trước khi vẽ lại / lưu.
-      const read = () => { clubs = [...body.querySelectorAll('[data-club-row]')].map(row => ({ ...clubs.find(club => club.stt === row.dataset.clubRow), name: row.querySelector('[name="name"]').value, url: row.querySelector('[name="url"]').value, active: row.querySelector('[name="active"]').checked })); };
-      const paint = () => { body.innerHTML = clubs.map(drlClubRowHtml).join(''); dialog.querySelector('[data-club-total]').textContent = `${clubs.filter(club => club.active).length}/${clubs.length} CLB đang quét`; };
+      // Đọc lại ô nhập / ô tick vào clubs trước khi vẽ lại / lưu.
+      const read = () => {
+        main.querySelectorAll('[data-club-row]').forEach(row => {
+          const club = clubs.find(item => item.stt === row.dataset.clubRow); if (!club) return;
+          club.active = row.querySelector('[name="active"]').checked;
+          if (row.querySelector('[name="name"]')) { club.name = row.querySelector('[name="name"]').value; club.url = row.querySelector('[name="url"]').value; }
+        });
+      };
+      const paint = (stt = '') => {
+        dialog.querySelector('[data-club-total]').textContent = `${clubs.filter(club => club.active).length}/${clubs.length} CLB đang quét`;
+        const hint = dialog.querySelector('[data-club-hint]'); const left = dialog.querySelector('[data-club-left]');
+        if (mode === 'posts') {
+          const club = clubs.find(item => item.stt === stt) || { stt, name: '' };
+          const posts = book.clubPosts(list.book, stt);
+          hint.textContent = `${club.stt}. ${club.name} · ${posts.length} bài đã quét, mới nhất ở trên · ${totals[stt] || 0} bài có điểm rèn luyện`;
+          main.innerHTML = posts.length ? `<ol class="drl-club-posts">${posts.map(post => drlClubPostHtml(post, { vnTimeText: book.vnTimeText, statusWords: book.STATUS_WORDS, headline: book.postHeadline })).join('')}</ol>` : '<p class="drl-part-empty">CLB này chưa có bài nào trong sổ.</p>';
+          left.innerHTML = '<button type="button" class="text-btn" data-club-back>‹ Quay lại</button>';
+          return;
+        }
+        hint.textContent = mode === 'edit' ? 'Cài đặt: sửa tên, link, thêm hoặc xoá CLB. Muốn tạm ngưng thì bỏ tick Quét, đừng xoá.' : 'Bỏ tick Quét để tạm không quét CLB đó. Tổng = bài có điểm rèn luyện (không tính recap và hỗ trợ truyền thông). Lưu trong sổ MyHome/Điểm rèn luyện.';
+        main.innerHTML = `<table><thead>${DRL_CLUB_HEAD[mode]}</thead><tbody>${clubs.map(club => mode === 'edit' ? drlClubEditRowHtml(club) : drlClubViewRowHtml(club, totals[club.stt])).join('')}</tbody></table>`;
+        left.innerHTML = mode === 'edit' ? '<button type="button" class="text-btn" data-club-add>+ Thêm CLB</button><button type="button" class="text-btn" data-club-back>‹ Xong</button>' : '<button type="button" class="text-btn" data-club-settings>Cài đặt</button>';
+      };
       paint();
       dialog.addEventListener('click', event => {
         if (event.target === dialog || event.target.closest('[data-close-dialog]')) { closeDialog(); return; }
-        if (event.target.closest('[data-club-add]')) { read(); clubs.push({ stt: nextStt(clubs, list.usedStt), name: '', url: '', active: true, note: '' }); paint(); body.querySelector('tr:last-child [name="name"]')?.focus(); }
+        if (event.target.closest('[data-club-settings]')) { read(); mode = 'edit'; paint(); return; }
+        if (event.target.closest('[data-club-back]')) { if (mode === 'edit') read(); mode = 'view'; paint(); return; }
+        const show = event.target.closest('[data-club-posts]');
+        if (show) { read(); mode = 'posts'; paint(show.dataset.clubPosts); main.scrollTop = 0; return; }
+        if (event.target.closest('[data-club-add]')) { read(); clubs.push({ stt: book.nextStt(clubs, list.usedStt), name: '', url: '', active: true, note: '' }); paint(); main.querySelector('tr:last-child [name="name"]')?.focus(); return; }
         const remove = event.target.closest('[data-club-remove]');
         if (remove) { read(); clubs = clubs.filter(club => club.stt !== remove.dataset.clubRemove); paint(); }
       });
