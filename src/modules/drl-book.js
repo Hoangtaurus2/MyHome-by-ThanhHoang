@@ -99,7 +99,8 @@ const bookStore = (book, remote) => ({
 });
 
 // Danh sách CLB (Admin sửa trong app): STT giữ nguyên để bài cũ vẫn gắn đúng CLB; CLB mới lấy STT lớn nhất + 1.
-export const nextStt = clubs => String(Math.max(0, ...clubs.map(club => Number(club.stt) || 0)) + 1);
+// STT mới = lớn hơn mọi STT đang có VÀ mọi STT bài trong sổ còn mang (CLB đã xoá), để bài cũ không gắn nhầm sang CLB mới.
+export const nextStt = (clubs, used = []) => String(Math.max(0, ...clubs.map(club => Number(club.stt) || 0), ...used.map(stt => Number(stt) || 0)) + 1);
 export function checkClubs(clubs) {
   const list = clubs.map(cleanClub);
   const bad = list.find(club => !club.name || !FACEBOOK.test(club.url));
@@ -189,6 +190,7 @@ export async function openClubList({ app, remote }) {
   }
   return {
     book,
+    usedStt: [...new Set([...book.clubs.map(club => club.stt), ...book.posts.map(post => String(post.c || ''))])],
     save: async clubs => { book.clubs = checkClubs(clubs); await app.writeBook(bookText(book)); }
   };
 }

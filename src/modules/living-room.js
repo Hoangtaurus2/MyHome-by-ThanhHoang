@@ -1124,7 +1124,7 @@ export function mountLivingRoom(root, account = null) {
       paint();
       dialog.addEventListener('click', event => {
         if (event.target === dialog || event.target.closest('[data-close-dialog]')) { closeDialog(); return; }
-        if (event.target.closest('[data-club-add]')) { read(); clubs.push({ stt: nextStt(clubs), name: '', url: '', active: true, note: '' }); paint(); body.querySelector('tr:last-child [name="name"]')?.focus(); }
+        if (event.target.closest('[data-club-add]')) { read(); clubs.push({ stt: nextStt(clubs, list.usedStt), name: '', url: '', active: true, note: '' }); paint(); body.querySelector('tr:last-child [name="name"]')?.focus(); }
         const remove = event.target.closest('[data-club-remove]');
         if (remove) { read(); clubs = clubs.filter(club => club.stt !== remove.dataset.clubRemove); paint(); }
       });
