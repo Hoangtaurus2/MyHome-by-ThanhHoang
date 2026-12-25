@@ -671,7 +671,8 @@ export function mountLivingRoom(root, account = null) {
       const loading = admin
         ? Promise.all([loadDrlRankingMembers(), loadDrlScores(semester).catch(() => [])])
         // 0.7.26: Member/User/Khách đọc chung bảng có sẵn shared/drlRanking (1 lượt đọc); User/Member đọc thêm điểm đã lưu của mình.
-        : Promise.all([loadPublicDrlRanking(semester), account?.uid ? loadOwnDrlScore(account.uid).catch(() => null) : null]).then(([stored, saved]) => [null, stored, saved]);
+        // 0.7.27: bảng chưa có (chưa ai đổi điểm từ khi bật, hoặc học kì mới) thì User/Member đọc thẳng sổ điểm drlScores.
+        : Promise.all([loadPublicDrlRanking(semester).then(rows => rows.length || !account?.uid ? rows : loadDrlScores(semester).then(list => list.map(({ name, total, rank }) => ({ name, total, rank })))), account?.uid ? loadOwnDrlScore(account.uid).catch(() => null) : null]).then(([stored, saved]) => [null, stored, saved]);
       loading.then(([members, stored, saved]) => {
         rankingMembers = members; rankingStored = stored; rankingState = 'done';
         ownSaved = admin ? null : saved?.semester === semester ? saved : null;
