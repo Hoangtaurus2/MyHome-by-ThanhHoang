@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.28',
     date: '2026-12-26',
     title: 'Bảng ĐRL gọn hơn, thẻ buổi học dễ nhìn hơn',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Bảng xếp hạng ĐRL không hiện những bạn còn 30/100 trở xuống.',
