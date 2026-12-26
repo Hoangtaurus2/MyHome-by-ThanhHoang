@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.31',
     date: '2026-12-26',
     title: 'Sách dịch: chế độ đọc Điện thoại',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Sách dịch: thêm chế độ đọc "Điện thoại" (mặc định trên điện thoại): tên chú thích nằm ngay chỗ số trên hình, chạm vào băng để xem. Số nào chưa gắn được lên hình thì vẫn nằm trong danh sách đáp án (cũng có băng che).',
