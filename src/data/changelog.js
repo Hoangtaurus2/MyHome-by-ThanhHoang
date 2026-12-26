@@ -11,6 +11,7 @@ export const CHANGELOG = [
       added: [
         'Thêm ảnh 8 giảng viên Khoa Kỹ thuật Phục hồi chức năng (lấy từ trang hiu.vn): thầy Vĩnh, cô Hương, thầy Phát, cô Nhi, thầy Duy, cô Thảo, thầy Hiệp, cô Hon. Rê hoặc bấm tên giảng viên trong Thư viện để xem.',
         'Thêm ảnh 53 thầy cô ngành Y khoa (trang hiu.vn): 21 thầy cô đã có trong Thư viện hiện ảnh ngay, những thầy cô khác sẽ tự hiện ảnh khi được thêm tên vào học phần.',
+        'Thêm ảnh thầy Giảng Viên Trúc, cô Giảng Viên Thanh (Anh văn) và cô Giảng Viên Hà (Hóa học).',
       ],
       improved: [
         'Ảnh cô Diệp, cô Như, thầy Nhật đổi sang ảnh chân dung mới trên trang khoa.',
