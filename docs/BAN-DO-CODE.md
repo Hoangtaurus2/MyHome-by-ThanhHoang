@@ -526,6 +526,11 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Dùng ở: translated-books.js
 - Test: translated-books
 
+**src/modules/translated-books-pins.js**: Sách dịch – chế độ Điện thoại: đổi kết quả đọc chữ trên hình thành vị trí số chú thích (dùng ở scripts/gan-so-hinh.mjs) và đọc lại vị trí đó trong app (data-bk-pins…
+- Export: answerCount, pinsFromOcr, readPins
+- Dùng ở: translated-books.js, scripts/gan-so-hinh.mjs
+- Test: translated-books
+
 **src/modules/translated-books.js**: Sách dịch (0.6.66): ô "Sách dịch" ở Thư viện mở trang phủ màn hình: Kệ sách → Sách → Chương → đọc. Đọc: Cuộn dọc (mặc định) hoặc Lật trang.
 - Export: openTranslatedBooks, closeTranslatedBooks
 - Dùng ở: library.js
@@ -668,6 +673,8 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 **scripts/build-extension.mjs**: Tạo chrome-extension/hiu-collector.js từ src/hiu/collector.js (menu Cập nhật TKB của tiện ích, gửi về web chính thức). Chạy: node scripts/build-extension.mjs — mỗi khi…
 - Export: PRODUCTION_ORIGIN, extensionCollector
 - Test: ai-ask, drl-scan, hiu-collector
+
+**scripts/gan-so-hinh.mjs**: Sách dịch – chế độ Điện thoại: đọc vị trí các số chú thích trên hình (Apple Vision, chỉ chạy trên Mac) rồi ghi vào thẻ <img data-bk-pins="[[số,x,y,w,h],…]"> (toạ độ…
 
 **scripts/local.mjs**: npm run local — chạy My Home hoàn toàn trên máy: Firebase Emulator (Auth + Firestore + Functions + Storage, project demo-my-home-local) + Vite ở chế độ "emulator" tại…
 - Test: local-emulator

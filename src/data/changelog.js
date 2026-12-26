@@ -5,9 +5,13 @@ export const CHANGELOG = [
   {
     version: '0.7.31',
     date: '2026-12-26',
-    title: 'Sách dịch: toàn màn hình chỉ trên điện thoại',
+    title: 'Sách dịch: chế độ đọc Điện thoại',
     status: 'local',
     changes: {
+      added: [
+        'Sách dịch: thêm chế độ đọc "Điện thoại" (mặc định trên điện thoại): tên chú thích nằm ngay chỗ số trên hình, chạm vào băng để xem. Số nào chưa gắn được lên hình thì vẫn nằm trong danh sách đáp án (cũng có băng che).',
+        'Công cụ scripts/gan-so-hinh.mjs: đọc vị trí số trên hình bằng Apple Vision (chạy trên Mac) và ghi vào file chương trước khi tải lên.'
+      ],
       improved: [
         'Sách dịch: chỉ điện thoại mới tự phóng toàn màn hình và ẩn thanh công cụ khi đọc; máy tính giữ nguyên như cũ.'
       ]

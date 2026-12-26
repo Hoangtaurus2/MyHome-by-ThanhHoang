@@ -10,6 +10,7 @@ import { escapeHtml } from './access-policy.js';
 import { askConfirm } from './ask-confirm.js';
 import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, spreadFits } from './translated-books-data.js';
 import { isTauriApp } from './tauri-app.js';
+import { readPins } from './translated-books-pins.js';
 
 const MODE_KEY = 'myhome-book-mode';
 const CACHE_NAME = 'myhome-books';
@@ -39,6 +40,7 @@ const HELP_HTML = `<h3>Hướng dẫn đọc Sách dịch</h3>
     <li><b>Cuộn dọc</b>: kéo xuống đọc liền mạch. <b>Lật trang</b>: mỗi lượt 2 trang (hình + chú thích), điện thoại tự xoay ngang.</li>
     <li>Điện thoại: mở chương là tự phóng đầy màn hình, chạm vào chỗ trống để hiện thanh công cụ.</li>
     <li>Lật trang: tên chú thích bị băng che. Rê chuột hoặc chạm vào băng để xem.</li>
+    <li><b>Điện thoại</b>: tên chú thích nằm ngay chỗ số trên hình, chạm vào băng để xem. Số nào chưa gắn được lên hình thì vẫn ở danh sách đáp án bên dưới.</li>
     <li>Trang Mục lục: bấm tên thẻ để tới thẻ đó. Bấm tên chương trên đường dẫn để về trang đầu.</li>
   </ul>
   <h3>Phím tắt (máy tính)</h3>
@@ -246,10 +248,16 @@ function shelfPage(shelf) {
       : `<p class="books-empty">${isAdmin() ? 'Kệ này chưa có sách. Bấm "Thêm sách".' : 'Kệ này chưa có sách.'}</p>`}`;
 }
 
-const readMode = () => localStorage.getItem(MODE_KEY) === 'flip' ? 'flip' : 'scroll';
+// Chế độ đọc: Cuộn dọc, Lật trang, Điện thoại (tên chú thích nằm ngay chỗ số trên hình). Điện thoại mặc định chế độ Điện thoại.
+const MODES = ['scroll', 'flip', 'phone'];
+const readMode = () => {
+  const saved = localStorage.getItem(MODE_KEY);
+  return MODES.includes(saved) ? saved : isPhone() ? 'phone' : 'scroll';
+};
 const modeSwitch = mode => `<div class="books-mode" role="group" aria-label="Chế độ đọc">
     <button type="button" data-mode="scroll" class="${mode === 'scroll' ? 'is-active' : ''}" aria-pressed="${mode === 'scroll'}">Cuộn dọc</button>
     <button type="button" data-mode="flip" class="${mode === 'flip' ? 'is-active' : ''}" aria-pressed="${mode === 'flip'}">Lật trang</button>
+    <button type="button" data-mode="phone" class="${mode === 'phone' ? 'is-active' : ''}" aria-pressed="${mode === 'phone'}">Điện thoại</button>
   </div>`;
 
 function bookPage(shelf, book) {
@@ -456,7 +464,7 @@ async function openChapter(chapterId, event) {
   view.root.querySelector('[data-books-crumbs]').innerHTML = crumbs();
   view.root.querySelector('[data-books-tools]').innerHTML = `<span class="books-page-count" data-page-count></span>${modeSwitch(mode)}`;
   const body = view.root.querySelector('[data-books-body]');
-  body.innerHTML = `<div class="books-reader is-${mode}"><p class="books-empty" data-reader-status>Đang tải chương ${escapeHtml(chapter.title)}${chapter.size ? ` (${formatBookSize(chapter.size)})` : ''}…</p>
+  body.innerHTML = `<div class="books-reader is-${mode === 'flip' ? 'flip' : 'scroll'}"><p class="books-empty" data-reader-status>Đang tải chương ${escapeHtml(chapter.title)}${chapter.size ? ` (${formatBookSize(chapter.size)})` : ''}…</p>
     <button type="button" class="icon-btn books-flip-btn is-prev" data-flip="-1" aria-label="Trang trước">${icon('chevronLeft', 22)}</button>
     <iframe class="books-frame" title="${escapeHtml(chapter.title)}" hidden></iframe>
     <button type="button" class="icon-btn books-flip-btn is-next" data-flip="1" aria-label="Trang sau">${icon('chevron', 22)}</button></div>`;
@@ -492,6 +500,21 @@ html.bk-flip .bk-band {
 }
 html.bk-flip .bk-band.bk-open { background: transparent; color: inherit !important; }
 @media (hover: hover) { html.bk-flip .bk-band:hover { background: transparent; color: inherit !important; } }
+/* Chế độ Điện thoại: băng tên chú thích đặt ngay chỗ số trên hình (data-bk-pins), chạm để mở. */
+.bk-pin-wrap { position: relative; display: inline-block; max-width: 100%; line-height: 0; }
+.bk-pin-wrap > img { display: block; max-width: 100%; height: auto; }
+.bk-pins { display: none; }
+html.bk-phone .bk-pins { display: block; position: absolute; inset: 0; pointer-events: none; }
+.bk-pin {
+  position: absolute; display: flex; align-items: center; min-width: 1.6em; padding: 0 .35em; border-radius: 4px; pointer-events: auto; cursor: pointer;
+  background: #dccfbd; color: transparent; font: 600 clamp(9px, 2.6vw, 13px)/1.25 system-ui, sans-serif; white-space: nowrap; user-select: none;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.7); transition: background .18s ease, color .18s ease; max-width: 42%; overflow: hidden;
+}
+.bk-pin.is-left { justify-content: flex-end; }
+.bk-pin.bk-open { max-width: none; z-index: 2; background: #fffdf7; color: #8a3b12; box-shadow: 0 1px 6px rgba(40,35,25,.28), 0 0 0 1px #e0b98f; }
+html.bk-phone li.bk-pinned, html.bk-phone .bk-all-pinned { display: none !important; }
+html.bk-phone .bk-band { background: #dccfbd; color: transparent !important; border-radius: 4px; cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+html.bk-phone .bk-band.bk-open { background: transparent; color: inherit !important; }
 [data-bk-card] { cursor: pointer; transition: color .16s ease; }
 [data-bk-card]:hover { color: var(--doc-primary, #559876); }
 `;
@@ -508,6 +531,62 @@ function markBands(doc) {
     band.append(...item.childNodes);
     item.append(band);
   });
+}
+
+// Gắn băng tên lên hình theo vị trí số (do scripts/gan-so-hinh.mjs đọc sẵn). Tên lấy ở danh sách đáp án trang sau;
+// số nào đã gắn lên hình thì ẩn khỏi danh sách ở chế độ Điện thoại, số không đọc được vẫn nằm trong danh sách.
+function addPins(doc, pages) {
+  doc.querySelectorAll('img[data-bk-pins]').forEach(img => {
+    const pins = readPins(img.dataset.bkPins);
+    const at = pages.findIndex(page => page.contains(img));
+    const bands = at >= 0 && pages[at + 1] ? [...pages[at + 1].querySelectorAll('.bk-band')] : [];
+    if (!pins.length || !bands.length) return;
+    const wrap = doc.createElement('span');
+    wrap.className = 'bk-pin-wrap';
+    img.replaceWith(wrap);
+    wrap.append(img);
+    const layer = doc.createElement('span');
+    layer.className = 'bk-pins';
+    wrap.append(layer);
+    pins.forEach(([n, x, y, w, h]) => {
+      const band = bands[n - 1];
+      if (!band) return;
+      const pin = doc.createElement('span');
+      const left = x + w / 2 < 0.5;
+      pin.className = `bk-pin${left ? ' is-left' : ''}`;
+      pin.textContent = band.textContent.trim();
+      pin.title = String(n);
+      // Băng phủ lên số rồi kéo dài ra phía ngoài hình (số bên trái kéo sang trái, bên phải kéo sang phải).
+      const pad = h * 0.25;
+      Object.assign(pin.style, {
+        top: `${(y - pad) * 100}%`,
+        height: `${(h + pad * 2) * 100}%`,
+        minHeight: '1.25em',
+        ...(left ? { right: `${(1 - x - w - pad) * 100}%` } : { left: `${(x - pad) * 100}%` })
+      });
+      layer.append(pin);
+      band.closest('li')?.classList.add('bk-pinned');
+    });
+    pages[at + 1].querySelectorAll('ol.answer-list, ol.legend-list').forEach(list => {
+      // Giữ đúng số thứ tự khi ẩn các mục đã gắn lên hình.
+      [...list.children].forEach((item, index) => { if (item.tagName === 'LI') item.value = index + 1; });
+      if (!list.querySelector('li:not(.bk-pinned)')) (list.closest('.answer-card, .answer-box') || list).classList.add('bk-all-pinned');
+    });
+  });
+}
+
+// Băng đã mở mà tràn ra ngoài khung trang (tên dài ở mép phải/trái) thì dịch vào trong cho đọc hết.
+function fitPin(pin) {
+  pin.style.transform = '';
+  if (!pin.classList.contains('bk-open')) return;
+  const page = (pin.closest('section.pdf-page, .bk-page') || pin.ownerDocument.documentElement).getBoundingClientRect();
+  const right = Math.min(page.right, pin.ownerDocument.documentElement.clientWidth) - 4;
+  const left = Math.max(page.left, 0) + 4;
+  const box = pin.getBoundingClientRect();
+  let dx = 0;
+  if (box.right > right) dx = right - box.right;
+  if (box.left + dx < left) dx = left - box.left;
+  if (dx) pin.style.transform = `translateX(${dx}px)`;
 }
 
 function prepareFrame(frame, reader) {
@@ -530,6 +609,7 @@ function prepareFrame(frame, reader) {
     page.append(inner);
   });
   markBands(doc);
+  addPins(doc, pages);
   Object.assign(reader, { doc, frame, pages });
   // Mục lục: bấm "1-1 Hộp sọ…" thì tới thẻ đó (mặt hình có chân trang ghi mã 1-1).
   const cardPage = new Map();
@@ -545,7 +625,9 @@ function prepareFrame(frame, reader) {
     const tocItem = event.target.closest?.('[data-bk-card]');
     if (tocItem) return goToPage(Number(tocItem.dataset.bkCard));
     const band = event.target.closest?.('.bk-band');
-    if (band && reader.mode === 'flip') return band.classList.toggle('bk-open');
+    if (band && reader.mode !== 'scroll') return band.classList.toggle('bk-open');
+    const pin = event.target.closest?.('.bk-pin');
+    if (pin) { pin.classList.toggle('bk-open'); return fitPin(pin); }
     // Chạm chỗ trống (điện thoại) thì hiện/ẩn thanh công cụ.
     if (event.pointerType !== 'mouse' && !event.target.closest?.('a, button')) toggleBar();
   });
@@ -664,14 +746,14 @@ function flipKey(event) {
 function setReaderMode(mode) {
   const reader = view?.reader;
   if (!reader) return;
-  const wasScroll = reader.mode === 'scroll';
+  const wasScroll = reader.mode !== 'flip';
   reader.mode = mode;
   view.root.querySelectorAll('[data-mode]').forEach(button => {
     button.classList.toggle('is-active', button.dataset.mode === mode);
     button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
   });
   view.root.querySelector('.books-reader')?.classList.toggle('is-flip', mode === 'flip');
-  view.root.querySelector('.books-reader')?.classList.toggle('is-scroll', mode === 'scroll');
+  view.root.querySelector('.books-reader')?.classList.toggle('is-scroll', mode !== 'flip');
   updateRotation();
   if (!reader.doc) return;
   const html = reader.doc.documentElement;
@@ -681,11 +763,13 @@ function setReaderMode(mode) {
       const at = reader.pages.findIndex(page => page.getBoundingClientRect().bottom > 60);
       if (at > 0) reader.page = at;
     }
+    html.classList.remove('bk-phone');
     html.classList.add('bk-flip');
     showPages();
   } else {
     const current = reader.pages[reader.page];
     const wasFlip = html.classList.contains('bk-flip');
+    html.classList.toggle('bk-phone', mode === 'phone');
     html.classList.remove('bk-flip', 'bk-spread');
     html.style.zoom = '';
     reader.pages.forEach(page => page.classList.remove('bk-show'));

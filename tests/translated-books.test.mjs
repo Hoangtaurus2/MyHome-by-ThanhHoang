@@ -55,4 +55,24 @@ assert.equal(spreadFits(812, 375), true);
 assert.equal(spreadFits(700, 900), false);
 assert.equal(spreadFits(1280, 1400), true);
 
+// Chế độ Điện thoại: vị trí số chú thích trên hình.
+{
+  const { pinsFromOcr, answerCount, readPins } = await import('../src/modules/translated-books-pins.js');
+  assert.equal(answerCount('<ol class="answer-list cols-2"><li>A</li><li>B</li></ol>'), 2);
+  assert.equal(answerCount('<ol class="legend-list"><li><span class="leg-num">1.</span><span>A</span></li></ol>'), 1);
+  assert.equal(answerCount('<p>không có</p>'), 0);
+  const pins = pinsFromOcr([
+    { text: '- 4', x: 0.8, y: 0.3, w: 0.09, h: 0.02 },
+    { text: '1', x: 0.9, y: 0.1, w: 0.03, h: 0.02 },
+    { text: '99', x: 0.1, y: 0.1, w: 0.05, h: 0.02 },
+    { text: 'Superior view 2', x: 0.3, y: 0.5, w: 0.3, h: 0.02 },
+    { text: '1', x: 0.5, y: 0.5, w: 0.03, h: 0.02 }
+  ], 5);
+  assert.deepEqual(pins.map(pin => pin[0]), [1, 4]);
+  assert.equal(pins[0][1], 0.9);
+  assert.ok(pins[1][1] > 0.84 && pins[1][1] < 0.87);
+  assert.deepEqual(readPins('[[1,0.5,0.5,0.1,0.1],["x"]]'), [[1, 0.5, 0.5, 0.1, 0.1]]);
+  assert.deepEqual(readPins('hỏng'), []);
+}
+
 console.log('translated-books: ok');
