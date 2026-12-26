@@ -35,12 +35,17 @@ const BULB_ICON = '<svg viewBox="-2.5 -2.5 29 29" width="28" height="28" fill="n
   + '<path class="study-bulb-glass" stroke-width="1.7" d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/>'
   + '<path class="study-bulb-filament" stroke-width="1" d="M10.8 15.7v-2.2l.6-.9.6.7.6-.7.6.9v2.2"/>'
   + '<path class="study-bulb-base" stroke-width="1.7" d="M9.5 18.5h5M10.5 21h3"/></svg>';
+// Nút "Co vừa trang": bốn mũi tên chụm vào giữa.
+const FIT_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+  + '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+const FIT_KEY = 'myhome-book-fit';
 const HELP_HTML = `<h3>Hướng dẫn đọc Sách dịch</h3>
   <ul>
     <li><b>Cuộn dọc</b>: kéo xuống đọc liền mạch. <b>Lật trang</b>: mỗi lượt 2 trang (hình + chú thích), điện thoại tự xoay ngang.</li>
     <li>Điện thoại: mở chương là tự phóng đầy màn hình, chạm vào chỗ trống để hiện thanh công cụ.</li>
     <li>Lật trang: tên chú thích bị băng che. Rê chuột hoặc chạm vào băng để xem.</li>
     <li><b>Điện thoại</b>: tên chú thích nằm ngay chỗ số trên hình, chạm vào băng để xem. Chỉ hiện trang hình; số nào chưa gắn được lên hình thì liệt kê ngay dưới hình.</li>
+    <li><b>Co vừa trang</b> (nút góc trên bên trái, khi Cuộn dọc / Điện thoại): mỗi trang thu nhỏ vừa khít màn hình, bấm lần nữa để tắt.</li>
     <li>Trang Mục lục: bấm tên thẻ để tới thẻ đó. Bấm tên chương trên đường dẫn để về trang đầu.</li>
   </ul>
   <h3>Phím tắt (máy tính)</h3>
@@ -101,6 +106,7 @@ export function openTranslatedBooks() {
   document.body.insertAdjacentHTML('beforeend', `<div class="books-view" data-books role="dialog" aria-modal="true" aria-label="Sách dịch">
     <header class="books-bar">
       <button type="button" class="icon-btn books-back" data-books-back aria-label="Quay lại">${icon('chevronLeft', 18)}</button>
+      <button type="button" class="icon-btn books-fit-btn" data-books-fit aria-label="Co vừa trang" title="Co vừa trang: mỗi trang vừa khít màn hình" aria-pressed="false" hidden>${FIT_ICON}</button>
       <nav class="library-breadcrumb books-crumbs" data-books-crumbs aria-label="Đường dẫn sách dịch"></nav>
       <div class="books-tools" data-books-tools></div>
       <button type="button" class="icon-btn" data-books-close aria-label="Đóng">${icon('times', 18)}</button>
@@ -280,6 +286,10 @@ async function onClick(event) {
   if (shelfButton) { view.shelfId = shelfButton.dataset.openShelf; return draw(); }
   const bookButton = target.closest('[data-open-book]');
   if (bookButton) { view.bookId = bookButton.dataset.openBook; return draw(); }
+  if (target.closest('[data-books-fit]')) {
+    localStorage.setItem(FIT_KEY, localStorage.getItem(FIT_KEY) === '1' ? '0' : '1');
+    return fitToScreen(view.reader);
+  }
   const modeButton = target.closest('[data-mode]');
   if (modeButton) {
     localStorage.setItem(MODE_KEY, modeButton.dataset.mode);
@@ -583,7 +593,8 @@ function addPins(doc, pages) {
     const pins = readPins(img.dataset.bkPins);
     const at = pages.findIndex(page => page.contains(img));
     const bands = at >= 0 && pages[at + 1] ? [...pages[at + 1].querySelectorAll('.bk-band')] : [];
-    if (!pins.length || !bands.length) return;
+    if (!bands.length) return;
+    // Hình không đọc được số nào: vẫn ẩn trang chữ (Điện thoại) và liệt kê hết tên dưới hình.
     const wrap = doc.createElement('span');
     wrap.className = 'bk-pin-wrap';
     img.replaceWith(wrap);
@@ -707,11 +718,13 @@ function prepareFrame(frame, reader) {
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) turnPage(dx < 0 ? 1 : -1);
     touch = null;
   });
-  reader.onResize = () => { if (reader.mode === 'flip') showPages(); };
+  reader.onResize = () => { if (reader.mode === 'flip') showPages(); else fitToScreen(reader); };
   frame.contentWindow.addEventListener('resize', reader.onResize);
   view.root.querySelector('[data-reader-status]')?.remove();
   frame.hidden = false;
   setReaderMode(reader.mode);
+  // Hình lớn vẽ xong mới đo được chiều cao thật của trang.
+  setTimeout(() => { if (reader.mode !== 'flip') fitToScreen(reader); }, 400);
 }
 
 // Mỗi lượt 2 trang (mặt hình + mặt chú thích): màn hình rộng xếp cạnh nhau và thu nhỏ cho vừa trọn 2 trang,
@@ -819,6 +832,8 @@ function setReaderMode(mode) {
   });
   view.root.querySelector('.books-reader')?.classList.toggle('is-flip', mode === 'flip');
   view.root.querySelector('.books-reader')?.classList.toggle('is-scroll', mode !== 'flip');
+  const fitButton = view.root.querySelector('[data-books-fit]');
+  if (fitButton) fitButton.hidden = mode === 'flip';
   updateRotation();
   if (!reader.doc) return;
   const html = reader.doc.documentElement;
@@ -829,6 +844,7 @@ function setReaderMode(mode) {
       if (at > 0) reader.page = at;
     }
     html.classList.remove('bk-phone');
+    reader.pages.forEach(page => { page.style.zoom = ''; });
     html.classList.add('bk-flip');
     showPages();
   } else {
@@ -840,14 +856,32 @@ function setReaderMode(mode) {
     reader.pages.forEach(page => page.classList.remove('bk-show'));
     reader.doc.querySelectorAll('.bk-inner').forEach(inner => { inner.style.transform = ''; inner.style.minHeight = ''; });
     reader.doc.querySelectorAll('.bk-open').forEach(band => band.classList.remove('bk-open'));
+    fitToScreen(reader);
     if (wasFlip && current) current.scrollIntoView();
     const counter = view.root.querySelector('[data-page-count]');
     if (counter) counter.textContent = '';
   }
 }
 
+// Co vừa trang (Cuộn dọc / Điện thoại): trang nào cao hơn màn hình thì thu nhỏ cho vừa khít, không phải cuộn trong một trang.
+function fitToScreen(reader) {
+  if (!reader?.doc || !view) return;
+  const on = localStorage.getItem(FIT_KEY) === '1' && reader.mode !== 'flip';
+  const button = view.root.querySelector('[data-books-fit]');
+  if (button) { button.classList.toggle('is-on', on); button.setAttribute('aria-pressed', String(on)); }
+  const room = reader.frame.contentWindow.innerHeight - 24;
+  reader.pages.forEach(page => {
+    page.style.zoom = '';
+    if (!on) return;
+    const height = page.getBoundingClientRect().height;
+    if (height > room) page.style.zoom = String(Math.max(room / height, 0.2));
+  });
+}
+
 function closeReader() {
   if (!view?.reader) return;
+  const fitButton = view.root.querySelector('[data-books-fit]');
+  if (fitButton) fitButton.hidden = true;
   view.reader.mode = 'scroll';
   updateRotation();
   view.root.classList.remove('is-reading', 'show-bar');

@@ -84,6 +84,13 @@ assert.equal(spreadFits(1280, 1400), true);
     { text: '6', x: 0.035, y: 0.316, w: 0.032, h: 0.017 }
   ], 48);
   assert.deepEqual(frag.map(pin => pin[0]), [12, 36]);
+  // Ô khung đọc riêng chỉ lấp chỗ trống: "9" trùng chỗ số 6 đã có → bỏ; "3" chưa có → thêm.
+  const boxed = pinsFromOcr([
+    { text: '6', x: 0.77, y: 0.09, w: 0.026, h: 0.016 },
+    { text: '9', x: 0.775, y: 0.093, w: 0.02, h: 0.012, box: true },
+    { text: '3', x: 0.1, y: 0.7, w: 0.02, h: 0.02, box: true }
+  ], 6);
+  assert.deepEqual(boxed.map(pin => pin[0]), [3, 6]);
   assert.deepEqual(readPins('hỏng'), []);
 }
 

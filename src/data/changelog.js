@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.37',
+    date: '2026-12-26',
+    title: 'Sách dịch: đủ số trên hình Netter, nút co vừa trang',
+    status: 'local',
+    changes: {
+      added: [
+        'Sách dịch: nút "Co vừa trang" ở góc trên bên trái (Cuộn dọc, Điện thoại), mỗi trang thu nhỏ vừa khít màn hình.'
+      ],
+      fixed: [
+        'Netter: số đứng một mình trong ô vuông (như 3, 1) trước bị sót; giờ tìm từng ô rồi đọc riêng nên gần đủ số. Hình không đọc được số nào vẫn ẩn trang chữ ở chế độ Điện thoại, tên liệt kê dưới hình.'
+      ]
+    }
+  },
+  {
     version: '0.7.36',
     date: '2026-12-26',
     title: 'Sách dịch: chế độ Điện thoại cho bộ Netter',

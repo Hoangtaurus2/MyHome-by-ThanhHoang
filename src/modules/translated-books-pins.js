@@ -13,9 +13,12 @@ export function answerCount(sectionHtml) {
 // Mỗi mẩu chữ đọc được {text,x,y,w,h} (0..1): tách các số trong mẩu, chia bề ngang theo vị trí ký tự,
 // chỉ giữ số 1..count. Một số có thể xuất hiện nhiều chỗ (hình đôi dùng lại số 2, 3…) nên giữ mọi chỗ,
 // chỉ bỏ bản trùng do đọc nhiều mảnh chồng lấn (cùng số, tâm gần nhau). Trả [[số, x, y, w, h], …] xếp theo số.
+// Mẩu đọc riêng từng ô khung (box: true) dễ nhầm 6/9, 1/7 nên chỉ dùng để lấp chỗ trống: bỏ nếu số đó đã có
+// hoặc trong ô đã có số đọc được từ cả hình.
 export function pinsFromOcr(items, count) {
   const pins = [];
-  for (const item of items) {
+  const boxes = items.filter(item => item.box);
+  for (const item of items.filter(item => !item.box)) {
     const text = String(item.text);
     if (/[a-zA-ZÀ-ỹ]{2,}/.test(text)) continue; // chữ thường (Superior view…) không phải số chú thích
     for (const match of text.matchAll(/\d+/g)) {
@@ -28,6 +31,12 @@ export function pinsFromOcr(items, count) {
         && Math.abs((other[2] + other[4] / 2) - (pin[2] + pin[4] / 2)) < 0.03);
       if (!near) pins.push(pin);
     }
+  }
+  const pad = item => [0, item.x - item.w, item.y - item.h, item.w * 3, item.h * 3];
+  for (const item of boxes) {
+    const n = Number(item.text);
+    if (!(n >= 1 && n <= count) || pins.some(pin => pin[0] === n || inside(pin, pad(item)))) continue;
+    pins.push([n, item.x, item.y, item.w, item.h].map((v, i) => i ? Math.round(v * 1e4) / 1e4 : v));
   }
   return dropFragments(pins, count).sort((a, b) => a[0] - b[0] || a[2] - b[2]);
 }

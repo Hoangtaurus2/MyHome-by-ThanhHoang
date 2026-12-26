@@ -2,11 +2,12 @@
 // In "FILE<TAB>đường-dẫn" rồi mỗi mẩu chữ "chữ<TAB>x<TAB>y<TAB>w<TAB>h" (0..1, gốc trên-trái).
 // Đọc cả hình và từng mảnh (trái/phải, trên/dưới, có chồng lấn) vì hình nhiều số thì Vision hay bỏ sót;
 // mẩu chữ chạm mép mảnh bị bỏ để không lấy nhầm số bị cắt đôi.
+// Thêm: tìm các ô vuông nhỏ khung số (kiểu Netter), cắt riêng từng ô,
+// phóng to đọc lại (số đứng một mình trong ô như "3" Vision hay bỏ sót khi đọc cả hình).
 import Vision
 import AppKit
 
-func recognize(_ cg: CGImage) -> [(String, CGRect)] {
-  let scale = 3
+func recognize(_ cg: CGImage, scale: Int = 3) -> [(String, CGRect)] {
   let w = cg.width * scale, h = cg.height * scale
   let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
   ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
@@ -45,4 +46,79 @@ for path in CommandLine.arguments.dropFirst() {
       print("\(text)\t\(fx + r.minX * fw)\t\(fy + r.minY * fh)\t\(r.width * fw)\t\(r.height * fh)")
     }
   }
+  for box in labelBoxes(cg) {
+    let px = CGRect(x: box.minX * CGFloat(cg.width), y: box.minY * CGFloat(cg.height), width: box.width * CGFloat(cg.width), height: box.height * CGFloat(cg.height))
+    if let text = readBox(cg, px) {
+      // Ghi vị trí lòng ô (bỏ viền) cho gần cỡ chữ số.
+      let d = box.insetBy(dx: box.width * 0.22, dy: box.height * 0.22)
+      print("\(text)\t\(d.minX)\t\(d.minY)\t\(d.width)\t\(d.height)\tbox")
+    }
+  }
+}
+
+// Đọc số trong một ô: thử nhiều cỡ phóng to / lề trắng (Vision đọc chữ số đứng một mình không ổn định).
+func readBox(_ cg: CGImage, _ rect: CGRect) -> String? {
+  for crop in [rect.insetBy(dx: 2, dy: 2), rect] {
+    guard let part = cg.cropping(to: crop.integral) else { continue }
+    for scale in [4, 2, 8] {
+      for pad in [0, 1, 3] {
+        let W = (part.width * (pad + 1)) * scale, H = (part.height * (pad + 1)) * scale
+        guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { continue }
+        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: W, height: H))
+        ctx.interpolationQuality = .high
+        ctx.draw(part, in: CGRect(x: (W - part.width * scale) / 2, y: (H - part.height * scale) / 2, width: part.width * scale, height: part.height * scale))
+        let req = VNRecognizeTextRequest(); req.recognitionLevel = .accurate; req.usesLanguageCorrection = false; req.minimumTextHeight = 0
+        try? VNImageRequestHandler(cgImage: ctx.makeImage()!).perform([req])
+        for obs in req.results ?? [] {
+          let digits = (obs.topCandidates(1).first?.string ?? "").filter { $0.isNumber }
+          if !digits.isEmpty && digits.count <= 2 { return digits }
+        }
+      }
+    }
+  }
+  return nil
+}
+
+// Ô khung số kiểu Netter: viền tối mảnh gần vuông, lòng sáng. Tìm bằng vùng điểm tối liền nhau (toạ độ 0..1, trên-trái).
+func labelBoxes(_ cg: CGImage) -> [CGRect] {
+  let w = cg.width, h = cg.height
+  var gray = [UInt8](repeating: 255, count: w * h)
+  guard let ctx = CGContext(data: &gray, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return [] }
+  ctx.setFillColor(gray: 1, alpha: 1); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+  ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+  let dark = gray.map { $0 < 110 }
+  let minSide = max(8, w / 80), maxSide = max(minSide + 1, w / 8)
+  // Đoạn tối nằm ngang theo từng dòng (cạnh trên/dưới của ô); ô = hai đoạn cùng đầu cuối + hai cạnh đứng tối.
+  var runs: [[(Int, Int)]] = Array(repeating: [], count: h)
+  for y in 0..<h {
+    var x = 0
+    while x < w {
+      if dark[y * w + x] {
+        let x0 = x
+        while x < w && dark[y * w + x] { x += 1 }
+        if x - x0 >= minSide && x - x0 <= maxSide { runs[y].append((x0, x - 1)) }
+      } else { x += 1 }
+    }
+  }
+  func col(_ x: Int, _ y0: Int, _ y1: Int) -> Bool {
+    var n = 0
+    for y in y0...y1 where dark[y * w + x] || (x + 1 < w && dark[y * w + x + 1]) || (x > 0 && dark[y * w + x - 1]) { n += 1 }
+    return Double(n) > 0.85 * Double(y1 - y0 + 1)
+  }
+  var out: [CGRect] = []
+  for y in 0..<h {
+    for (x0, x1) in runs[y] {
+      let len = x1 - x0 + 1
+      let lo = y + Int(Double(len) * 0.55), hi = min(h - 1, y + Int(Double(len) * 1.7))
+      guard lo <= hi else { continue }
+      for y2 in lo...hi {
+        guard runs[y2].contains(where: { abs($0.0 - x0) <= 2 && abs($0.1 - x1) <= 2 }) else { continue }
+        guard col(x0, y, y2), col(x1, y, y2) else { continue }
+        let r = CGRect(x: Double(x0) / Double(w), y: Double(y) / Double(h), width: Double(len) / Double(w), height: Double(y2 - y + 1) / Double(h))
+        if !out.contains(where: { $0.intersects(r) }) { out.append(r) }
+        break
+      }
+    }
+  }
+  return out
 }

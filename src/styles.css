@@ -1311,6 +1311,7 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .study-bulb:hover, .study-bulb:focus-visible { color: #6f6650; }
 .study-bulb:hover::before, .study-bulb:focus-visible::before { opacity: .45; transform: scale(.85); }
 .study-bulb:hover .study-bulb-glass, .study-bulb:focus-visible .study-bulb-glass { fill: #fff3c4; stroke: #c8952a; }
+.books-fit-btn.is-on { background: var(--sage, #6f9b7c); color: #fff; }
 .study-bulb.is-on { color: #8a7a55; }
 .study-bulb.is-on::before { opacity: 1; transform: scale(1); }
 .study-bulb.is-on .study-bulb-glass { fill: #ffd54f; stroke: #d59a12; filter: drop-shadow(0 0 4px rgba(255, 196, 40, .9)); }

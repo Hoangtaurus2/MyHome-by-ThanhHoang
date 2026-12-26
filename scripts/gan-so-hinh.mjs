@@ -35,7 +35,7 @@ let current = null;
 for (const line of lines) {
   const cells = line.split('\t');
   if (cells[0] === 'FILE') { current = []; byFile.set(cells[1], current); }
-  else if (current && cells.length === 5) current.push({ text: cells[0], x: +cells[1], y: +cells[2], w: +cells[3], h: +cells[4] });
+  else if (current && cells.length >= 5) current.push({ text: cells[0], x: +cells[1], y: +cells[2], w: +cells[3], h: +cells[4], box: cells[5] === 'box' });
 }
 let found = 0, wanted = 0;
 // Ghi từ cuối lên để vị trí các thẻ phía trước không lệch.
