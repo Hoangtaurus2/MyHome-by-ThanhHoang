@@ -40,7 +40,7 @@ const HELP_HTML = `<h3>Hướng dẫn đọc Sách dịch</h3>
     <li><b>Cuộn dọc</b>: kéo xuống đọc liền mạch. <b>Lật trang</b>: mỗi lượt 2 trang (hình + chú thích), điện thoại tự xoay ngang.</li>
     <li>Điện thoại: mở chương là tự phóng đầy màn hình, chạm vào chỗ trống để hiện thanh công cụ.</li>
     <li>Lật trang: tên chú thích bị băng che. Rê chuột hoặc chạm vào băng để xem.</li>
-    <li><b>Điện thoại</b>: tên chú thích nằm ngay chỗ số trên hình, chạm vào băng để xem. Số nào chưa gắn được lên hình thì vẫn ở danh sách đáp án bên dưới.</li>
+    <li><b>Điện thoại</b>: tên chú thích nằm ngay chỗ số trên hình, chạm vào băng để xem. Chỉ hiện trang hình; số nào chưa gắn được lên hình thì liệt kê ngay dưới hình.</li>
     <li>Trang Mục lục: bấm tên thẻ để tới thẻ đó. Bấm tên chương trên đường dẫn để về trang đầu.</li>
   </ul>
   <h3>Phím tắt (máy tính)</h3>
@@ -512,7 +512,9 @@ html.bk-phone .bk-pins { display: block; position: absolute; inset: 0; pointer-e
 }
 .bk-pin.is-left { justify-content: flex-end; }
 .bk-pin.bk-open { max-width: none; z-index: 2; background: #fffdf7; color: #8a3b12; box-shadow: 0 1px 6px rgba(40,35,25,.28), 0 0 0 1px #e0b98f; }
-html.bk-phone li.bk-pinned, html.bk-phone .bk-all-pinned { display: none !important; }
+html.bk-phone .bk-text-page { display: none !important; }
+.bk-missing { display: none; }
+html.bk-phone .bk-missing { display: block; margin: 10px 0 0; padding: 8px 12px 8px 34px; border-radius: 8px; background: #f6f1e8; font: 500 13px/1.6 system-ui, sans-serif; text-align: left; }
 html.bk-phone .bk-band { background: #dccfbd; color: transparent !important; border-radius: 4px; cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 html.bk-phone .bk-band.bk-open { background: transparent; color: inherit !important; }
 [data-bk-card] { cursor: pointer; transition: color .16s ease; }
@@ -567,11 +569,23 @@ function addPins(doc, pages) {
       layer.append(pin);
       band.closest('li')?.classList.add('bk-pinned');
     });
-    pages[at + 1].querySelectorAll('ol.answer-list, ol.legend-list').forEach(list => {
-      // Giữ đúng số thứ tự khi ẩn các mục đã gắn lên hình.
-      [...list.children].forEach((item, index) => { if (item.tagName === 'LI') item.value = index + 1; });
-      if (!list.querySelector('li:not(.bk-pinned)')) (list.closest('.answer-card, .answer-box') || list).classList.add('bk-all-pinned');
-    });
+    // Chế độ Điện thoại chỉ còn trang hình: ẩn trang chữ, số nào chưa gắn được lên hình thì liệt kê gọn ngay dưới hình.
+    pages[at + 1].classList.add('bk-text-page');
+    const missing = bands.map((band, index) => ({ band, n: index + 1 })).filter(({ band }) => !band.closest('li')?.classList.contains('bk-pinned'));
+    if (missing.length) {
+      const list = doc.createElement('ol');
+      list.className = 'bk-missing';
+      missing.forEach(({ band, n }) => {
+        const item = doc.createElement('li');
+        item.value = n;
+        const copy = doc.createElement('span');
+        copy.className = 'bk-band';
+        copy.textContent = band.textContent.trim();
+        item.append(copy);
+        list.append(item);
+      });
+      wrap.after(list);
+    }
   });
 }
 
