@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.29',
     date: '2026-12-26',
     title: 'Ảnh giảng viên Khoa Phục hồi chức năng và ngành Y khoa',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Thêm ảnh 8 giảng viên Khoa Kỹ thuật Phục hồi chức năng (lấy từ trang hiu.vn): thầy Vĩnh, cô Hương, thầy Phát, cô Nhi, thầy Duy, cô Thảo, thầy Hiệp, cô Hon. Rê hoặc bấm tên giảng viên trong Thư viện để xem.',
