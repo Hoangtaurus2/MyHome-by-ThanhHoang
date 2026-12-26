@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.36',
     date: '2026-12-26',
     title: 'Sách dịch: chế độ Điện thoại cho bộ Netter',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Netter Flash Cards: gắn số chú thích lên hình cả 7 chương, chế độ Điện thoại chạm vào số là hiện tên như bộ Gray\'s.',
