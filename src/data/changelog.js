@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.31',
+    date: '2026-12-26',
+    title: 'Sách dịch: toàn màn hình chỉ trên điện thoại',
+    status: 'local',
+    changes: {
+      improved: [
+        'Sách dịch: chỉ điện thoại mới tự phóng toàn màn hình và ẩn thanh công cụ khi đọc; máy tính giữ nguyên như cũ.'
+      ]
+    }
+  },
+  {
     version: '0.7.30',
     date: '2026-12-26',
     title: "Sách dịch: bộ Gray's, đọc toàn màn hình, lật trang ngang trên điện thoại",

@@ -37,7 +37,7 @@ const BULB_ICON = '<svg viewBox="-2.5 -2.5 29 29" width="28" height="28" fill="n
 const HELP_HTML = `<h3>Hướng dẫn đọc Sách dịch</h3>
   <ul>
     <li><b>Cuộn dọc</b>: kéo xuống đọc liền mạch. <b>Lật trang</b>: mỗi lượt 2 trang (hình + chú thích), điện thoại tự xoay ngang.</li>
-    <li>Mở chương là tự phóng đầy màn hình. Rê chuột lên mép trên (máy tính) hoặc chạm vào chỗ trống (điện thoại) để hiện thanh công cụ.</li>
+    <li>Điện thoại: mở chương là tự phóng đầy màn hình, chạm vào chỗ trống để hiện thanh công cụ.</li>
     <li>Lật trang: tên chú thích bị băng che. Rê chuột hoặc chạm vào băng để xem.</li>
     <li>Trang Mục lục: bấm tên thẻ để tới thẻ đó. Bấm tên chương trên đường dẫn để về trang đầu.</li>
   </ul>
@@ -446,9 +446,12 @@ async function openChapter(chapterId, event) {
   const chapter = book.chapters[index];
   const mode = readMode();
   view.reader = { chapter, mode, pages: [], page: 0, url: '', doc: null };
-  enterFullscreen();
-  view.root.classList.add('is-reading');
-  showBar();
+  // Chỉ điện thoại mới phóng toàn màn hình + ẩn thanh công cụ (máy tính đủ chỗ, giữ nguyên).
+  if (isPhone()) {
+    enterFullscreen();
+    view.root.classList.add('is-reading');
+    showBar();
+  }
   updateRotation();
   view.root.querySelector('[data-books-crumbs]').innerHTML = crumbs();
   view.root.querySelector('[data-books-tools]').innerHTML = `<span class="books-page-count" data-page-count></span>${modeSwitch(mode)}`;
