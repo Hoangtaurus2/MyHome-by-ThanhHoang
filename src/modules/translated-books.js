@@ -542,12 +542,12 @@ html.bk-flip .bk-band.bk-open { background: transparent; color: inherit !importa
 .bk-pins { display: none; }
 html.bk-phone .bk-pins { display: block; position: absolute; inset: 0; pointer-events: none; }
 .bk-pin {
-  position: absolute; display: flex; align-items: center; min-width: 1.6em; padding: 0 .35em; border-radius: 4px; pointer-events: auto; cursor: pointer;
+  position: absolute; display: flex; align-items: center; padding: 0; border-radius: 4px; pointer-events: auto; cursor: pointer;
   background: #dccfbd; color: transparent; font: 600 clamp(9px, 2.6vw, 13px)/1.25 system-ui, sans-serif; white-space: nowrap; user-select: none;
-  box-shadow: 0 0 0 1px rgba(255,255,255,.7); transition: background .18s ease, color .18s ease; max-width: 42%; overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.7); transition: background .18s ease, color .18s ease; overflow: hidden;
 }
 .bk-pin.is-left { justify-content: flex-end; }
-.bk-pin.bk-open { max-width: none; z-index: 2; background: #fffdf7; color: #8a3b12; box-shadow: 0 1px 6px rgba(40,35,25,.28), 0 0 0 1px #e0b98f; }
+.bk-pin.bk-open { width: auto !important; height: auto !important; min-height: 1.4em; padding: .1em .45em; overflow: visible; z-index: 3; background: #fffdf7; color: #8a3b12; box-shadow: 0 1px 6px rgba(40,35,25,.28), 0 0 0 1px #e0b98f; }
 html.bk-phone .bk-text-page { display: none !important; }
 .bk-missing { display: none; }
 html.bk-phone .bk-missing { display: block; margin: 10px 0 0; padding: 8px 12px 8px 34px; border-radius: 8px; background: #f6f1e8; font: 500 13px/1.6 system-ui, sans-serif; text-align: left; }
@@ -594,13 +594,15 @@ function addPins(doc, pages) {
       pin.className = `bk-pin${left ? ' is-left' : ''}`;
       pin.textContent = band.textContent.trim();
       pin.title = String(n);
-      // Băng phủ lên số rồi kéo dài ra phía ngoài hình (số bên trái kéo sang trái, bên phải kéo sang phải).
-      const pad = h * 0.25;
+      // Lúc che: ô nhỏ vừa phủ con số (hình dày số không bị chồng). Chạm thì bung ra tên, kéo về phía ngoài hình
+      // (số bên trái bung sang trái, bên phải bung sang phải).
+      const padY = h * 0.2;
+      const padX = Math.max(w * 0.3, 0.006);
       Object.assign(pin.style, {
-        top: `${(y - pad) * 100}%`,
-        height: `${(h + pad * 2) * 100}%`,
-        minHeight: '1.25em',
-        ...(left ? { right: `${(1 - x - w - pad) * 100}%` } : { left: `${(x - pad) * 100}%` })
+        top: `${(y - padY) * 100}%`,
+        height: `${(h + padY * 2) * 100}%`,
+        width: `${(w + padX * 2) * 100}%`,
+        ...(left ? { right: `${(1 - x - w - padX) * 100}%` } : { left: `${(x - padX) * 100}%` })
       });
       layer.append(pin);
       band.closest('li')?.classList.add('bk-pinned');

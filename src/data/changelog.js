@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.34',
+    date: '2026-12-26',
+    title: 'Sách dịch: băng che gọn, không chồng nhau',
+    status: 'local',
+    changes: {
+      improved: [
+        'Sách dịch – chế độ Điện thoại: lúc che, băng chỉ là ô nhỏ vừa phủ con số nên hình dày số không còn chồng lên nhau; chạm vào mới bung ra tên.'
+      ]
+    }
+  },
+  {
     version: '0.7.33',
     date: '2026-12-26',
     title: 'Sách dịch: gắn đủ số lặp lại, mở lại chương không tải lại',
