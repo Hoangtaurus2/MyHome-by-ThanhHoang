@@ -5,11 +5,12 @@ export const CHANGELOG = [
   {
     version: '0.7.33',
     date: '2026-12-26',
-    title: 'Sách dịch: gắn đủ số lặp lại trên hình đôi',
+    title: 'Sách dịch: gắn đủ số lặp lại, mở lại chương không tải lại',
     status: 'local',
     changes: {
       fixed: [
-        'Sách dịch – chế độ Điện thoại: hình có hai bản vẽ dùng lại cùng số (vd tủy sống có số 2, 3 ở cả hai hình) giờ gắn tên ở mọi chỗ, không chỉ chỗ đầu. Đã gắn lại 11 chương Gray\'s.'
+        'Sách dịch – chế độ Điện thoại: hình có hai bản vẽ dùng lại cùng số (vd tủy sống có số 2, 3 ở cả hai hình) giờ gắn tên ở mọi chỗ, không chỉ chỗ đầu. Đã gắn lại 11 chương Gray\'s.',
+        'Sách dịch: chương đã mở một lần được giữ lại trên máy cả ở nơi không có bộ nhớ đệm của trình duyệt (dự phòng bằng IndexedDB, nhất là app Mac), mở lại không phải tải lại.'
       ]
     }
   },

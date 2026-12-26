@@ -427,6 +427,37 @@ async function adminAction(action, id) {
 // ——— Đọc ———
 const cacheUrl = (chapter) => `${location.origin}/__sach-dich/${chapter.id}?v=${chapter.version}`;
 
+// Kho dự phòng khi trình duyệt không có Cache API (app Mac WKWebView, vài bản Safari): IndexedDB, mỗi chương một bản theo version.
+function idbBooks() {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('myhome-books', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('chapters');
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+}
+async function idbGet(chapter) {
+  const db = await idbBooks();
+  const row = await new Promise((resolve, reject) => {
+    const req = db.transaction('chapters').objectStore('chapters').get(chapter.id);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  db.close();
+  return row && row.version === (chapter.version || 0) ? row.blob : null;
+}
+async function idbPut(chapter, blob) {
+  const db = await idbBooks();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction('chapters', 'readwrite');
+    tx.objectStore('chapters').put({ version: chapter.version || 0, blob }, chapter.id);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+// Chương đã mở một lần thì lấy lại từ máy (không tải lại), trừ khi Admin thay file (version đổi).
 async function loadChapterBlob(chapter) {
   let cache = null;
   try {
@@ -434,6 +465,9 @@ async function loadChapterBlob(chapter) {
     const hit = await cache.match(cacheUrl(chapter));
     if (hit) return await hit.blob();
   } catch { cache = null; }
+  if (!cache) {
+    try { const saved = await idbGet(chapter); if (saved) return saved; } catch {}
+  }
   const { ref, getBlob } = await import('firebase/storage');
   const blob = await getBlob(ref(await currentStorage(), chapterPath(chapter.id)));
   if (cache) {
@@ -441,6 +475,8 @@ async function loadChapterBlob(chapter) {
       for (const key of await cache.keys()) if (key.url.includes(`/__sach-dich/${chapter.id}?`)) await cache.delete(key);
       await cache.put(cacheUrl(chapter), new Response(blob, { headers: { 'content-type': 'text/html; charset=utf-8' } }));
     } catch {}
+  } else {
+    try { await idbPut(chapter, blob); } catch {}
   }
   return blob;
 }
