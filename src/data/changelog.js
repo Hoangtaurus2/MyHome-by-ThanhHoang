@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.33',
+    date: '2026-12-26',
+    title: 'Sách dịch: gắn đủ số lặp lại trên hình đôi',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Sách dịch – chế độ Điện thoại: hình có hai bản vẽ dùng lại cùng số (vd tủy sống có số 2, 3 ở cả hai hình) giờ gắn tên ở mọi chỗ, không chỉ chỗ đầu. Đã gắn lại 11 chương Gray\'s.'
+      ]
+    }
+  },
+  {
     version: '0.7.32',
     date: '2026-12-26',
     title: 'Sách dịch: chế độ Điện thoại chỉ còn trang hình',

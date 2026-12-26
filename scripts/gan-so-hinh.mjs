@@ -41,7 +41,7 @@ let found = 0, wanted = 0;
 // Ghi từ cuối lên để vị trí các thẻ phía trước không lệch.
 for (const job of [...jobs].sort((a, b) => b.at - a.at)) {
   const pins = pinsFromOcr(byFile.get(job.file) || [], job.count);
-  found += pins.length; wanted += job.count;
+  found += new Set(pins.map(pin => pin[0])).size; wanted += job.count;
   const tag = job.tag.replace(/^<img\b/, `<img data-bk-pins="${JSON.stringify(pins)}"`);
   html = html.slice(0, job.at) + tag + html.slice(job.at + job.tag.length);
 }

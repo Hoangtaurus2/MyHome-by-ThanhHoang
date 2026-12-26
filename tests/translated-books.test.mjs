@@ -68,9 +68,11 @@ assert.equal(spreadFits(1280, 1400), true);
     { text: 'Superior view 2', x: 0.3, y: 0.5, w: 0.3, h: 0.02 },
     { text: '1', x: 0.5, y: 0.5, w: 0.03, h: 0.02 }
   ], 5);
-  assert.deepEqual(pins.map(pin => pin[0]), [1, 4]);
+  // Số 1 ở hai chỗ khác nhau (hình đôi) được giữ cả hai; bản đọc trùng chỗ thì bỏ.
+  assert.deepEqual(pins.map(pin => pin[0]), [1, 1, 4]);
+  assert.equal(pinsFromOcr([{ text: '2', x: 0.5, y: 0.5, w: 0.02, h: 0.02 }, { text: '2', x: 0.505, y: 0.502, w: 0.02, h: 0.02 }], 3).length, 1);
   assert.equal(pins[0][1], 0.9);
-  assert.ok(pins[1][1] > 0.84 && pins[1][1] < 0.87);
+  assert.ok(pins[2][1] > 0.84 && pins[2][1] < 0.87);
   assert.deepEqual(readPins('[[1,0.5,0.5,0.1,0.1],["x"]]'), [[1, 0.5, 0.5, 0.1, 0.1]]);
   assert.deepEqual(readPins('hỏng'), []);
 }
