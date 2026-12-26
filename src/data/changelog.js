@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.32',
     date: '2026-12-26',
     title: 'Sách dịch: chế độ Điện thoại chỉ còn trang hình',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Sách dịch – chế độ Điện thoại: bỏ trang chữ (trang đáp án), chỉ còn trang hình cho gọn. Số nào chưa gắn được lên hình thì liệt kê ngắn ngay dưới hình, cũng có băng che.'
