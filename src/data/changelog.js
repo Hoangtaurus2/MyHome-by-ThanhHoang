@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.34',
     date: '2026-12-26',
     title: 'Sách dịch: băng che gọn, không chồng nhau',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Sách dịch – chế độ Điện thoại: lúc che, băng chỉ là ô nhỏ đều nhau đặt đúng giữa con số (rộng theo số chữ số) nên hình dày số không còn chồng lên nhau; chạm vào mới bung ra tên.'
