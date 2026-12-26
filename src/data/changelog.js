@@ -5,8 +5,8 @@ export const CHANGELOG = [
   {
     version: '0.7.30',
     date: '2026-12-26',
-    title: "Sách dịch: băng che cho bộ Gray's",
-    status: 'local',
+    title: "Sách dịch: bộ Gray's, đọc toàn màn hình, lật trang ngang trên điện thoại",
+    status: 'production',
     changes: {
       improved: [
         "Sách dịch – Lật trang: băng che chú thích chạy được cả với sách kiểu Gray's Flash Cards (danh sách đáp án đánh số), không chỉ Netter. Phím ↑ ↓ cũng dùng được.",
