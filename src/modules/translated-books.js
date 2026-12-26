@@ -564,9 +564,10 @@ html.bk-phone .bk-band.bk-open { background: transparent; color: inherit !import
 // Đánh dấu tên chú thích cần che (.bk-band):
 //   Netter: <ol class="legend-list"><li><span class="leg-num">1.</span><span>Tên</span></li>
 //   Gray's: <ol class="answer-list"><li>Tên</li> (số do danh sách tự đánh) → bọc chữ trong li vào <span class="bk-band">.
+//   Netter chương 1: <ol class="key-list"><li value="n">Tên</li> (có thể chia nhiều cột, số liên tiếp) → bọc như Gray's.
 function markBands(doc) {
   doc.querySelectorAll('ol.legend-list li > span:last-child:not(.leg-num)').forEach(span => span.classList.add('bk-band'));
-  doc.querySelectorAll('ol.answer-list > li').forEach(item => {
+  doc.querySelectorAll('ol.answer-list > li, ol.key-list > li').forEach(item => {
     if (item.querySelector('.bk-band') || !item.textContent.trim()) return;
     const band = doc.createElement('span');
     band.className = 'bk-band';

@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.36',
+    date: '2026-12-26',
+    title: 'Sách dịch: chế độ Điện thoại cho bộ Netter',
+    status: 'local',
+    changes: {
+      improved: [
+        'Netter Flash Cards: gắn số chú thích lên hình cả 7 chương, chế độ Điện thoại chạm vào số là hiện tên như bộ Gray\'s.',
+        'Netter chương 1 (danh sách đáp án chia cột) giờ cũng che được tên ở chế độ Lật trang và Điện thoại.'
+      ]
+    }
+  },
+  {
     version: '0.7.35',
     date: '2026-12-26',
     title: 'Sách dịch: ô che gọn trên Safari, bỏ số đọc dư',

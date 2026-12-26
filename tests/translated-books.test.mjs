@@ -61,6 +61,7 @@ assert.equal(spreadFits(1280, 1400), true);
   assert.equal(answerCount('<ol class="answer-list cols-2"><li>A</li><li>B</li></ol>'), 2);
   assert.equal(answerCount('<ol class="legend-list"><li><span class="leg-num">1.</span><span>A</span></li></ol>'), 1);
   assert.equal(answerCount('<p>không có</p>'), 0);
+  assert.equal(answerCount('<ol class="key-list key-list-2col"><li value="1">A</li><li value="2">B</li></ol><ol class="key-list"><li value="3">C</li></ol>'), 3);
   const pins = pinsFromOcr([
     { text: '- 4', x: 0.8, y: 0.3, w: 0.09, h: 0.02 },
     { text: '1', x: 0.9, y: 0.1, w: 0.03, h: 0.02 },

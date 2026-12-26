@@ -1,8 +1,11 @@
 // Sách dịch – chế độ Điện thoại: đổi kết quả đọc chữ trên hình thành vị trí số chú thích (dùng ở scripts/gan-so-hinh.mjs)
 // và đọc lại vị trí đó trong app (data-bk-pins trên <img>).
 
-// Số mục đáp án trong một trang mặt sau (Gray's: ol.answer-list > li; Netter: ol.legend-list > li).
+// Số mục đáp án trong một trang mặt sau (Gray's: ol.answer-list > li; Netter: ol.legend-list > li;
+// Netter chương 1: các ol.key-list, có thể chia nhiều cột, đánh số liên tiếp).
 export function answerCount(sectionHtml) {
+  const keys = [...String(sectionHtml).matchAll(/<ol class="key-list[^"]*"[^>]*>([\s\S]*?)<\/ol>/g)];
+  if (keys.length) return keys.reduce((sum, list) => sum + (list[1].match(/<li\b/g) || []).length, 0);
   const list = String(sectionHtml).match(/<ol class="(?:answer-list|legend-list)[^"]*"[^>]*>([\s\S]*?)<\/ol>/);
   return list ? (list[1].match(/<li\b/g) || []).length : 0;
 }
