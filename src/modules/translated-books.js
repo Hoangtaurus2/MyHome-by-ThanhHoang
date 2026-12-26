@@ -8,7 +8,7 @@ import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { escapeHtml } from './access-policy.js';
 import { askConfirm } from './ask-confirm.js';
-import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy } from './translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder } from './translated-books-data.js';
 
 const MODE_KEY = 'myhome-book-mode';
 const CACHE_NAME = 'myhome-books';
@@ -292,7 +292,8 @@ async function adminAction(action, id) {
     await saveCatalog(next);
   } else if (action === 'add-chapter') {
     if (!book) return;
-    const files = await pickFiles(true);
+    // Chọn nhiều file: xếp theo số đầu tên file (1, 2, … 10, 11), không theo chữ cái.
+    const files = (await pickFiles(true)).sort((a, b) => chapterFileOrder(a.name) - chapterFileOrder(b.name));
     for (const file of files) {
       const html = await file.text();
       const title = files.length === 1 ? await askText('Tên chương', suggestChapterTitle(html, file.name)) : suggestChapterTitle(html, file.name);
@@ -395,15 +396,29 @@ html.bk-flip .pdf-page, html.bk-flip body > .bk-page { display: none !important;
 html.bk-flip .pdf-page.bk-show, html.bk-flip body > .bk-page.bk-show { display: block !important; margin: 0 !important; }
 html.bk-flip.bk-spread { overflow: hidden; }
 html.bk-flip.bk-spread .bk-show { flex: 0 0 var(--page-width, 760px); width: var(--page-width, 760px); max-width: none; }
-html.bk-flip ol.legend-list li > span:last-child:not(.leg-num) {
+html.bk-flip .bk-band {
   background: #dccfbd; color: transparent !important; border-radius: 4px; cursor: pointer; user-select: none;
   -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background .18s ease, color .18s ease;
 }
-html.bk-flip ol.legend-list li > span.bk-open:last-child:not(.leg-num) { background: transparent; color: inherit !important; }
-@media (hover: hover) { html.bk-flip ol.legend-list li > span:last-child:not(.leg-num):hover { background: transparent; color: inherit !important; } }
+html.bk-flip .bk-band.bk-open { background: transparent; color: inherit !important; }
+@media (hover: hover) { html.bk-flip .bk-band:hover { background: transparent; color: inherit !important; } }
 [data-bk-card] { cursor: pointer; transition: color .16s ease; }
 [data-bk-card]:hover { color: var(--doc-primary, #559876); }
 `;
+
+// Đánh dấu tên chú thích cần che (.bk-band):
+//   Netter: <ol class="legend-list"><li><span class="leg-num">1.</span><span>Tên</span></li>
+//   Gray's: <ol class="answer-list"><li>Tên</li> (số do danh sách tự đánh) → bọc chữ trong li vào <span class="bk-band">.
+function markBands(doc) {
+  doc.querySelectorAll('ol.legend-list li > span:last-child:not(.leg-num)').forEach(span => span.classList.add('bk-band'));
+  doc.querySelectorAll('ol.answer-list > li').forEach(item => {
+    if (item.querySelector('.bk-band') || !item.textContent.trim()) return;
+    const band = doc.createElement('span');
+    band.className = 'bk-band';
+    band.append(...item.childNodes);
+    item.append(band);
+  });
+}
 
 function prepareFrame(frame, reader) {
   if (view?.reader !== reader) return;
@@ -424,6 +439,7 @@ function prepareFrame(frame, reader) {
     inner.append(...page.childNodes);
     page.append(inner);
   });
+  markBands(doc);
   Object.assign(reader, { doc, frame, pages });
   // Mục lục: bấm "1-1 Hộp sọ…" thì tới thẻ đó (mặt hình có chân trang ghi mã 1-1).
   const cardPage = new Map();
@@ -438,8 +454,8 @@ function prepareFrame(frame, reader) {
   doc.addEventListener('click', event => {
     const tocItem = event.target.closest?.('[data-bk-card]');
     if (tocItem) return goToPage(Number(tocItem.dataset.bkCard));
-    const band = event.target.closest?.('ol.legend-list li > span:last-child');
-    if (band && reader.mode === 'flip' && !band.classList.contains('leg-num')) band.classList.toggle('bk-open');
+    const band = event.target.closest?.('.bk-band');
+    if (band && reader.mode === 'flip') band.classList.toggle('bk-open');
   });
   doc.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); escapeBack(); } else if (reader.mode === 'flip') flipKey(event); });
   let touch = null;
@@ -533,7 +549,7 @@ function turnPage(step) {
 
 // Băng che trên lượt đang xem, theo thứ tự 1, 2, 3…
 const shownBands = reader => reader.pages.filter(page => page.classList.contains('bk-show'))
-  .flatMap(page => [...page.querySelectorAll('ol.legend-list li > span:last-child:not(.leg-num)')]);
+  .flatMap(page => [...page.querySelectorAll('.bk-band')]);
 
 function flipKey(event) {
   if (['ArrowRight', 'PageDown'].includes(event.key)) { event.preventDefault(); turnPage(1); }

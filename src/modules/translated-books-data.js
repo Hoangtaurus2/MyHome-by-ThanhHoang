@@ -65,16 +65,23 @@ export function changedMinRoles(beforeBook, afterBook) {
   });
 }
 
-// Tên chương gợi ý từ file: ưu tiên tiêu đề lớn trong trang (vd "Đầu và Cổ"), rồi <title>, rồi tên file.
+// Tên chương gợi ý: tiêu đề chương trong trang (Netter "Đầu và Cổ"), rồi tên file có dấu ("8. Đầu và cổ.html" → "Đầu và cổ"),
+// rồi <h1>, <title>. Gray's không có tiêu đề chương (h1 là tên thẻ đầu tiên) nên tên file đứng trước h1.
+export function chapterFileOrder(fileName = '') {
+  const match = String(fileName).match(/^\s*(\d+)/);
+  return match ? Number(match[1]) : Infinity;
+}
 export function suggestChapterTitle(html, fileName = '') {
   const pick = pattern => (String(html).match(pattern)?.[1] || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   const banner = pick(/class="banner-main-title"[^>]*>([\s\S]*?)<\/div>/i);
   if (banner) return banner.slice(0, 120);
+  const fromFile = String(fileName).replace(/\.html?$/i, '').replace(/^\s*\d+\s*[._)-]?\s*/, '').replace(/[_]+/g, ' ').trim();
+  if (/[^\x00-\x7f]/.test(fromFile)) return fromFile.slice(0, 120);
   const heading = pick(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
   if (heading) return heading.slice(0, 120);
   const title = pick(/<title[^>]*>([\s\S]*?)<\/title>/i);
   if (title) return title.slice(0, 120);
-  return fileName.replace(/\.html?$/i, '').replace(/[_-]+/g, ' ').trim().slice(0, 120) || 'Chương mới';
+  return fromFile.replace(/-+/g, ' ').slice(0, 120) || 'Chương mới';
 }
 
 export function formatBookSize(bytes) {

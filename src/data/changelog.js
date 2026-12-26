@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.30',
+    date: '2026-12-26',
+    title: "Sách dịch: băng che cho bộ Gray's",
+    status: 'local',
+    changes: {
+      improved: [
+        "Sách dịch – Lật trang: băng che chú thích chạy được cả với sách kiểu Gray's Flash Cards (danh sách đáp án đánh số), không chỉ Netter. Phím ↑ ↓ cũng dùng được.",
+        'Thêm nhiều chương một lúc: tự xếp theo số đầu tên file (1, 2, … 10, 11) và lấy tên chương từ tên file (vd "8. Đầu và cổ.html" → Đầu và cổ).'
+      ]
+    }
+  },
+  {
     version: '0.7.29',
     date: '2026-12-26',
     title: 'Ảnh giảng viên Khoa Phục hồi chức năng và ngành Y khoa',

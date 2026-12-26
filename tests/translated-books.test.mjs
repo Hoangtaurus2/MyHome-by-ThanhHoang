@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, formatBookSize, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, NO_SCRIPT_POLICY } from '../src/modules/translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, formatBookSize, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, chapterFileOrder, withNoScriptPolicy, NO_SCRIPT_POLICY } from '../src/modules/translated-books-data.js';
 
 // Quyền đọc theo chương (anh chốt 2026-12-12): Guest chương 1, User 2 chương đầu, Member/Mod/Admin hết.
 assert.deepEqual([0, 1, 2, 9].map(chapterMinRole), ['guest', 'user', 'member', 'member']);
@@ -26,7 +26,11 @@ assert.match(readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'
 // Tên chương gợi ý: tiêu đề lớn trong trang trước, rồi <title>, rồi tên file.
 assert.equal(suggestChapterTitle('<title>x</title><div class="banner-main-title">Đầu và Cổ</div>'), 'Đầu và Cổ');
 assert.equal(suggestChapterTitle('<title>Sinh lý tim</title>'), 'Sinh lý tim');
-assert.equal(suggestChapterTitle('', '2_than_minh.html'), '2 than minh');
+assert.equal(suggestChapterTitle('', '2_than_minh.html'), 'than minh');
+// Gray's: h1 là tên thẻ đầu, tên chương lấy từ tên file có dấu.
+assert.equal(suggestChapterTitle('<h1>KHUNG XƯƠNG</h1>', '8. Đầu và cổ.html'), 'Đầu và cổ');
+assert.equal(suggestChapterTitle('<h1>KHUNG XƯƠNG</h1>', 'chapter_2.html'), 'KHUNG XƯƠNG');
+assert.deepEqual(['10. A.html', '2. B.html', '1. C.html'].sort((a, b) => chapterFileOrder(a) - chapterFileOrder(b)), ['1. C.html', '2. B.html', '10. A.html']);
 
 assert.equal(formatBookSize(17755764), '16,9 MB');
 assert.equal(formatBookSize(2048), '2 KB');
