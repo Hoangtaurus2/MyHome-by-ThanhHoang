@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.35',
+    date: '2026-12-26',
+    title: 'Sách dịch: ô che gọn trên Safari, bỏ số đọc dư',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Sách dịch – chế độ Điện thoại: ô che gọn giờ chạy cả trên Safari, iPhone và app Mac (trước chỉ đúng trên Chrome).',
+        'Bỏ số đọc dư trên hình: "12" từng bị đọc thêm thành "1" và "2" riêng nên có ô tên sai chỗ; "3" và "6" đứng sát nhau được ghép lại thành 36. Gắn lại 11 chương Gray\'s.'
+      ]
+    }
+  },
+  {
     version: '0.7.34',
     date: '2026-12-26',
     title: 'Sách dịch: băng che gọn, không chồng nhau',

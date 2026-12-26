@@ -74,6 +74,15 @@ assert.equal(spreadFits(1280, 1400), true);
   assert.equal(pins[0][1], 0.9);
   assert.ok(pins[2][1] > 0.84 && pins[2][1] < 0.87);
   assert.deepEqual(readPins('[[1,0.5,0.5,0.1,0.1],["x"]]'), [[1, 0.5, 0.5, 0.1, 0.1]]);
+  // "12" đọc thêm thành mảnh "1", "2" bên trong → chỉ còn 12; "3" + "6" sát nhau → 36.
+  const frag = pinsFromOcr([
+    { text: '12', x: 0.89, y: 0.38, w: 0.06, h: 0.017 },
+    { text: '1', x: 0.912, y: 0.38, w: 0.017, h: 0.015 },
+    { text: '2', x: 0.93, y: 0.379, w: 0.025, h: 0.017 },
+    { text: '3', x: 0.011, y: 0.316, w: 0.027, h: 0.017 },
+    { text: '6', x: 0.035, y: 0.316, w: 0.032, h: 0.017 }
+  ], 48);
+  assert.deepEqual(frag.map(pin => pin[0]), [12, 36]);
   assert.deepEqual(readPins('hỏng'), []);
 }
 

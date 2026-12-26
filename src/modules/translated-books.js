@@ -546,10 +546,12 @@ html.bk-phone .bk-pins { display: block; position: absolute; inset: 0; pointer-e
   background: #dccfbd; color: transparent; font: 600 clamp(9px, 2.6vw, 13px)/1.25 system-ui, sans-serif; white-space: nowrap; user-select: none;
   box-shadow: 0 0 0 1px rgba(255,255,255,.7); transition: background .18s ease, color .18s ease; overflow: hidden;
 }
-.bk-pin { aspect-ratio: calc(var(--digits, 1) * .62 + .45) / 1; translate: -50% 0; }
+.bk-pin { translate: -50% 0; }
+.bk-pin > span { display: none; }
+.bk-pin.bk-open > span { display: inline; }
 .bk-pin.is-left { justify-content: flex-end; translate: 50% 0; }
 .bk-pin.is-left.bk-open { translate: .6em 0; }
-.bk-pin.bk-open { aspect-ratio: auto; translate: -.6em 0; height: auto !important; min-height: 1.4em; padding: .1em .45em; overflow: visible; z-index: 3; background: #fffdf7; color: #8a3b12; box-shadow: 0 1px 6px rgba(40,35,25,.28), 0 0 0 1px #e0b98f; }
+.bk-pin.bk-open { aspect-ratio: auto !important; translate: -.6em 0; height: auto !important; min-height: 1.4em; padding: .1em .45em; overflow: visible; z-index: 3; background: #fffdf7; color: #8a3b12; box-shadow: 0 1px 6px rgba(40,35,25,.28), 0 0 0 1px #e0b98f; }
 html.bk-phone .bk-text-page { display: none !important; }
 .bk-missing { display: none; }
 html.bk-phone .bk-missing { display: block; margin: 10px 0 0; padding: 8px 12px 8px 34px; border-radius: 8px; background: #f6f1e8; font: 500 13px/1.6 system-ui, sans-serif; text-align: left; }
@@ -597,14 +599,18 @@ function addPins(doc, pages) {
       const pin = doc.createElement('span');
       const left = x + w / 2 < 0.5;
       pin.className = `bk-pin${left ? ' is-left' : ''}`;
-      pin.textContent = band.textContent.trim();
+      // Tên nằm trong span, chỉ hiện khi mở → lúc che ô không bị kéo dài theo tên (kể cả trình duyệt cũ).
+      const name = doc.createElement('span');
+      name.textContent = band.textContent.trim();
+      pin.append(name);
       pin.title = String(n);
       // Lúc che: ô vừa đúng con số, đặt giữa con số. Chạm thì bung ra tên về phía ngoài hình
       // (số bên trái bung sang trái, bên phải bung sang phải).
       const boxH = digitH * 1.3;
       const cx = x + w / 2;
       const cy = y + h / 2;
-      pin.style.setProperty('--digits', String(String(n).length));
+      // Safari (app Mac, iPhone) không hiểu calc() trong aspect-ratio → ghi thẳng con số tỉ lệ.
+      pin.style.aspectRatio = String(Math.round((String(n).length * 0.62 + 0.45) * 100) / 100);
       Object.assign(pin.style, {
         top: `${(cy - boxH / 2) * 100}%`,
         height: `${boxH * 100}%`,

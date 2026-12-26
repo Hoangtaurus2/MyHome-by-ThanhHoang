@@ -26,7 +26,38 @@ export function pinsFromOcr(items, count) {
       if (!near) pins.push(pin);
     }
   }
-  return pins.sort((a, b) => a[0] - b[0] || a[2] - b[2]);
+  return dropFragments(pins, count).sort((a, b) => a[0] - b[0] || a[2] - b[2]);
+}
+
+const centerOf = pin => [pin[1] + pin[3] / 2, pin[2] + pin[4] / 2];
+const inside = (pin, box) => {
+  const [cx, cy] = centerOf(pin);
+  return cx > box[1] && cx < box[1] + box[3] && cy > box[2] && cy < box[2] + box[4];
+};
+
+// Mảnh vụn khi đọc mảnh chồng lấn: "12" bị đọc thêm thành "1" và "2" riêng, hoặc "36" tách thành "3" + "6" đứng sát nhau.
+// Bỏ số nằm trong ô của số dài hơn có chứa nó; ghép hai số đứng sát nhau trên cùng dòng thành một số (nếu hợp lệ).
+function dropFragments(pins, count) {
+  let list = pins.filter(pin => !pins.some(big => big !== pin
+    && String(big[0]).length > String(pin[0]).length && String(big[0]).includes(String(pin[0])) && inside(pin, big)));
+  const merged = [];
+  for (const left of list) {
+    const right = list.find(other => other !== left
+      && Math.abs(centerOf(other)[1] - centerOf(left)[1]) < left[4] * 0.4
+      && other[1] >= left[1] + left[3] * 0.5 && other[1] - (left[1] + left[3]) < left[4] * 0.8);
+    if (!right) continue;
+    const n = Number(`${left[0]}${right[0]}`);
+    if (n > count) continue;
+    const x = left[1];
+    const w = right[1] + right[3] - x;
+    merged.push({ parts: [left, right], pin: [n, x, Math.min(left[2], right[2]), Math.round(w * 1e4) / 1e4, Math.max(left[4], right[4])] });
+  }
+  const used = new Set(merged.flatMap(m => m.parts));
+  list = list.filter(pin => !used.has(pin));
+  for (const { pin } of merged) {
+    if (!list.some(other => other[0] === pin[0] && inside(other, [0, pin[1] - pin[3], pin[2] - pin[4], pin[3] * 3, pin[4] * 3]))) list.push(pin);
+  }
+  return list;
 }
 
 export function readPins(value) {
