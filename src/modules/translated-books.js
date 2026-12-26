@@ -8,7 +8,7 @@ import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { escapeHtml } from './access-policy.js';
 import { askConfirm } from './ask-confirm.js';
-import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, spreadFits } from './translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, chapterPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, spreadFits } from './translated-books-data.js';
 import { isTauriApp } from './tauri-app.js';
 import { readPins } from './translated-books-pins.js';
 
@@ -229,6 +229,8 @@ function draw() {
   if (view.bookId && !book) view.bookId = null;
   body.innerHTML = view.loadError ? `<p class="books-empty">${escapeHtml(view.loadError)}</p>`
     : book ? bookPage(shelf, book) : shelf ? shelfPage(shelf) : shelvesPage();
+  // Admin mở sách lần đầu trong phiên: đồng bộ quyền đọc trên file theo luật nửa cuốn (chạy ngầm).
+  if (book && isAdmin() && !checkedBooks.has(book.id)) ensureMinRoles(book);
 }
 
 const adminButton = (action, label, iconName = 'plus') => `<button type="button" class="outline-btn books-add" data-act="${action}">${icon(iconName, 16)}${label}</button>`;
@@ -272,10 +274,10 @@ function bookPage(shelf, book) {
     <div class="books-mode-row"><span>Chế độ đọc</span>${modeSwitch(readMode())}</div>
     ${view.busy ? `<p class="books-busy">${escapeHtml(view.busy)}</p>` : ''}
     ${book.chapters.length ? `<ol class="books-chapters">${book.chapters.map((chapter, index) => {
-      const open = canReadChapter(current, index);
+      const open = canReadChapter(current, index, book.chapters.length);
       return `<li class="books-chapter-row${open ? '' : ' is-locked'}"><button type="button" class="books-chapter" data-open-chapter="${chapter.id}"><span class="books-chapter-no">${index + 1}</span><strong>${escapeHtml(chapter.title)}</strong><small>${formatBookSize(chapter.size)}</small>${icon(open ? 'arrow' : 'lock', 16)}</button>${rowTools('chapter', chapter.id, { move: true })}</li>`;
     }).join('')}</ol>` : `<p class="books-empty">${isAdmin() ? 'Sách chưa có chương. Bấm "Thêm chương" rồi chọn file HTML (chọn được nhiều file một lúc).' : 'Sách này chưa có chương.'}</p>`}
-    ${isAdmin() ? '<p class="admin-dialog-note">Quyền đọc: Khách đọc chương 1, User đọc 2 chương đầu, Member đọc hết. File giữ nguyên chất lượng hình.</p>' : ''}`;
+    ${isAdmin() ? '<p class="admin-dialog-note">Quyền đọc: Khách đọc chương 1, User đọc nửa đầu cuốn (${userChapterCount(book.chapters.length)} chương), Member đọc hết. File giữ nguyên chất lượng hình.</p>' : ''}`;
 }
 
 // ——— Bấm ———
@@ -359,6 +361,23 @@ async function syncMinRoles(beforeBook, afterBook) {
   for (const { id, minRole } of changes) await updateMetadata(ref(storage, chapterPath(id)), { customMetadata: { minRole } });
 }
 
+// Đối chiếu quyền đọc ghi trên từng file với luật hiện tại (User đọc nửa cuốn), lệch thì sửa. Chỉ Admin.
+const checkedBooks = new Set();
+async function ensureMinRoles(book) {
+  if (!isAdmin() || !book?.chapters?.length) return;
+  checkedBooks.add(book.id);
+  const { ref, getMetadata, updateMetadata } = await import('firebase/storage');
+  const storage = await currentStorage();
+  const total = book.chapters.length;
+  for (const [index, chapter] of book.chapters.entries()) {
+    const minRole = chapterMinRole(index, total);
+    try {
+      const file = ref(storage, chapterPath(chapter.id));
+      if ((await getMetadata(file)).customMetadata?.minRole !== minRole) await updateMetadata(file, { customMetadata: { minRole } });
+    } catch (error) { console.warn('Không chỉnh được quyền đọc chương', chapter.id, error?.code || error); }
+  }
+}
+
 async function deleteChapterFile(id) {
   const { ref, deleteObject } = await import('firebase/storage');
   try { await deleteObject(ref(await currentStorage(), chapterPath(id))); } catch (error) { if (error?.code !== 'storage/object-not-found') throw error; }
@@ -400,15 +419,17 @@ async function adminAction(action, id) {
       const title = files.length === 1 ? await askText('Tên chương', suggestChapterTitle(html, file.name)) : suggestChapterTitle(html, file.name);
       if (!title) continue;
       const chapter = { id: newBookId('ch'), title, size: file.size, version: Date.now() };
-      await uploadChapter(chapter.id, file, chapterMinRole(book.chapters.length), title);
+      await uploadChapter(chapter.id, file, chapterMinRole(book.chapters.length, book.chapters.length + 1), title);
       book.chapters.push(chapter);
       await saveCatalog(structuredClone(next));
     }
+    // Thêm chương làm đổi "nửa cuốn" → chỉnh lại quyền đọc các chương cũ.
+    await ensureMinRoles(book);
     view.busy = '';
   } else if (action === 'replace-chapter' && item) {
     const [file] = await pickFiles(false);
     if (!file) return;
-    await uploadChapter(item.id, file, chapterMinRole(book.chapters.indexOf(item)), item.title);
+    await uploadChapter(item.id, file, chapterMinRole(book.chapters.indexOf(item), book.chapters.length), item.title);
     Object.assign(item, { size: file.size, version: Date.now() });
     await saveCatalog(next);
     view.busy = '';
@@ -496,7 +517,7 @@ async function openChapter(chapterId, event) {
   const book = findBook(shelf, view.bookId);
   const index = book?.chapters.findIndex(chapter => chapter.id === chapterId) ?? -1;
   if (index < 0) return;
-  if (!canReadChapter(role(), index)) return toast(lockedMessage(role()), event);
+  if (!canReadChapter(role(), index, book.chapters.length)) return toast(lockedMessage(role(), book.chapters.length), event);
   const chapter = book.chapters[index];
   const mode = readMode();
   view.reader = { chapter, mode, pages: [], page: 0, url: '', doc: null };
@@ -525,7 +546,7 @@ async function openChapter(chapterId, event) {
   } catch (error) {
     if (view?.reader !== reader) return;
     const denied = error?.code === 'storage/unauthorized';
-    body.querySelector('[data-reader-status]').textContent = denied ? lockedMessage(role()) : `Không tải được chương: ${error?.message || 'lỗi mạng'}`;
+    body.querySelector('[data-reader-status]').textContent = denied ? lockedMessage(role(), book.chapters.length) : `Không tải được chương: ${error?.message || 'lỗi mạng'}`;
   }
 }
 

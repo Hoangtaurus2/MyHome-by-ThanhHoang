@@ -21,7 +21,7 @@ service firebase.storage {
     }
 
     // Sách dịch (0.6.66): books/<mã chương>.html. Quyền đọc ghi trong metadata minRole theo thứ tự chương:
-    // guest = ai cũng đọc (chương 1), user = tài khoản đang hoạt động (chương 2), member = Member/Mod/Admin. Chỉ Admin tải lên, sửa, xoá.
+    // guest = ai cũng đọc (chương 1), user = tài khoản đang hoạt động (nửa đầu cuốn, từ 0.7.38), member = Member/Mod/Admin. Chỉ Admin tải lên, sửa, xoá.
     function profileData() {
       return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
     }

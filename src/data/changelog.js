@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.38',
+    date: '2026-12-26',
+    title: 'Sách dịch: User đọc nửa cuốn',
+    status: 'local',
+    changes: {
+      changed: [
+        'Sách dịch: tài khoản User đọc được nửa đầu mỗi cuốn (làm tròn lên, ít nhất 2 chương), trước chỉ 2 chương. Gray\'s 11 chương → 6, Netter 7 chương → 4. Khách vẫn đọc chương 1, Member đọc hết.'
+      ]
+    }
+  },
+  {
     version: '0.7.37',
     date: '2026-12-26',
     title: 'Sách dịch: đủ số trên hình Netter, nút co vừa trang',

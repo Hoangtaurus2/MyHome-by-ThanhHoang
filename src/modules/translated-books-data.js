@@ -1,27 +1,31 @@
 // Sách dịch (0.6.66): Kệ sách → Sách → Chương. Mỗi chương là một file HTML trên Storage: books/<mã chương>.html.
 // Mục lục nằm ở Firestore translatedBooks/catalog: { shelves: [{ id, name, books: [{ id, title, chapters: [{ id, title, size, version }] }] }] }.
 // Quyền đọc theo thứ tự chương (anh chốt 2026-12-12): Guest đọc chương 1, User đọc 2 chương đầu, Member/Mod/Admin đọc hết.
+// Từ 0.7.38 (2026-12-26): User đọc nửa đầu cuốn (userChapterCount).
 // Quyền này ghi vào metadata minRole của file để Storage Rules chặn thật, không chỉ ẩn ở giao diện.
 
 export const READER_ROLES = ['guest', 'user', 'member'];
 
-// Chương thứ index (đếm từ 0) cần tối thiểu vai trò nào.
-export function chapterMinRole(index) {
+// User đọc nửa đầu cuốn sách (làm tròn lên, ít nhất 2 chương): 11 chương → 6, 7 chương → 4 (anh chốt 2026-12-26).
+export const userChapterCount = total => Math.max(2, Math.ceil((Number(total) || 0) / 2));
+
+// Chương thứ index (đếm từ 0) trong sách có total chương cần tối thiểu vai trò nào.
+export function chapterMinRole(index, total) {
   if (index < 1) return 'guest';
-  if (index < 2) return 'user';
+  if (index < userChapterCount(total)) return 'user';
   return 'member';
 }
 
-export function canReadChapter(role, index) {
+export function canReadChapter(role, index, total) {
   if (['admin', 'mod', 'member'].includes(role)) return true;
-  if (role === 'user') return index < 2;
+  if (role === 'user') return index < userChapterCount(total);
   return index < 1;
 }
 
-export function lockedMessage(role) {
+export function lockedMessage(role, total) {
   return role === 'guest'
     ? 'Khách đọc thử được chương đầu. Đăng nhập để đọc thêm, Member đọc được cả cuốn.'
-    : 'Tài khoản User đọc được 2 chương đầu. Chương này chỉ dành cho Member.';
+    : `Tài khoản User đọc được ${userChapterCount(total)} chương đầu (nửa cuốn). Chương này chỉ dành cho Member.`;
 }
 
 export const chapterPath = chapterId => `books/${chapterId}.html`;
@@ -58,9 +62,11 @@ export function normalizeCatalog(data) {
 
 // Các chương đổi bậc quyền sau khi thêm/xoá/đổi thứ tự: so mục lục cũ với mới, trả [{ id, minRole }] cần cập nhật metadata.
 export function changedMinRoles(beforeBook, afterBook) {
-  const before = new Map((beforeBook?.chapters || []).map((chapter, index) => [chapter.id, chapterMinRole(index)]));
+  const beforeTotal = beforeBook?.chapters?.length || 0;
+  const afterTotal = afterBook?.chapters?.length || 0;
+  const before = new Map((beforeBook?.chapters || []).map((chapter, index) => [chapter.id, chapterMinRole(index, beforeTotal)]));
   return (afterBook?.chapters || []).flatMap((chapter, index) => {
-    const minRole = chapterMinRole(index);
+    const minRole = chapterMinRole(index, afterTotal);
     return before.has(chapter.id) && before.get(chapter.id) !== minRole ? [{ id: chapter.id, minRole }] : [];
   });
 }
