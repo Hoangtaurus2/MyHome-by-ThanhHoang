@@ -2479,6 +2479,19 @@ body.practice-zoomed .app-header { display: none; }
 .books-flip-btn.is-next { right: 14px; }
 .books-flip-btn:disabled { opacity: .35; cursor: default; }
 .books-reader.is-scroll .books-flip-btn { display: none; }
+/* 0.7.30 — Đọc: phóng toàn màn hình, thanh công cụ ẩn (rê lên mép trên / chạm chỗ trống để hiện); điện thoại dựng đứng + Lật trang thì xoay cả khung 90° sang ngang. */
+.books-view.is-reading .books-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 5; transform: translateY(-100%); transition: transform .22s ease; box-shadow: 0 6px 18px rgba(40,35,25,.12); }
+.books-view.is-reading.show-bar .books-bar { transform: none; }
+.books-view.is-rotated { inset: auto; top: 0; left: 0; width: 100vh; width: 100dvh; height: 100vw; transform-origin: top left; transform: rotate(90deg) translateY(-100%); animation: none; }
+.books-view.is-rotated .books-flip-btn { display: none; }
+.books-help-btn { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); z-index: 6; background: rgba(255,254,250,.86); box-shadow: 0 6px 18px rgba(40,35,25,.12); }
+.books-help { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 52px); z-index: 6; width: min(380px, calc(100% - 28px)); max-height: calc(100% - 90px); overflow: auto; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--white); box-shadow: 0 14px 40px rgba(40,35,25,.18); font-size: 14px; line-height: 1.55; }
+.books-help h3 { margin: 0 0 6px; font-size: 15px; }
+.books-help h3 + ul { margin-bottom: 12px; }
+.books-help ul { margin: 0; padding-left: 18px; }
+.books-help li + li { margin-top: 4px; }
+.books-help p { margin: 8px 0 0; color: var(--muted); }
+.books-help kbd { display: inline-block; min-width: 22px; padding: 0 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--paper); font: 600 12px/1.6 inherit; text-align: center; }
 .books-ask-input { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); font: inherit; }
 @media (max-width: 640px) {
   .books-bar { gap: 8px; flex-wrap: wrap; }

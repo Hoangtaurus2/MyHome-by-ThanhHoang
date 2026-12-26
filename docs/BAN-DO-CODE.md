@@ -518,11 +518,11 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/tauri-app.js**: Nhận biết web đang chạy trong app Mac (Tauri) và gọi lệnh phía Rust.
 - Export: isTauriApp, googleIdTokenFromApp, vaultDefaultPath, vaultCheck, vaultRead, vaultCreate, vaultWrite, vaultRename, vaultPrune, vaultRemove, vaultOpen, vaultSearch, lessonImportFile, lessonPasteText, lessonClaude, practiceClaude, practiceImage, drlBookRead, drlBookWrite, drlCollectDownloads, drlScanFiles, drlScanRead, drlOpenScanner, drlPreflight, drlCloseScanner, drlFix, openLink, openDriveFile, driveFindDoc, driveTrashDoc, driveSaveDoc, routeExternalLinks, vaultContext, vaultPath, saveVaultPath
-- Dùng ở: main.js, ai-ask.js, anki-editor.js, auth.js, lesson-builder-dialog.js, library.js, living-room.js, obsidian-dialog.js và 3 file khác
+- Dùng ở: main.js, ai-ask.js, anki-editor.js, auth.js, lesson-builder-dialog.js, library.js, living-room.js, obsidian-dialog.js và 4 file khác
 - Test: tauri-app
 
 **src/modules/translated-books-data.js**: Sách dịch (0.6.66): Kệ sách → Sách → Chương. Mỗi chương là một file HTML trên Storage: books/<mã chương>.html.
-- Export: READER_ROLES, chapterMinRole, canReadChapter, lockedMessage, chapterPath, newBookId, emptyCatalog, normalizeCatalog, changedMinRoles, chapterFileOrder, suggestChapterTitle, formatBookSize, spreadStart, NO_SCRIPT_POLICY, withNoScriptPolicy
+- Export: READER_ROLES, chapterMinRole, canReadChapter, lockedMessage, chapterPath, newBookId, emptyCatalog, normalizeCatalog, changedMinRoles, chapterFileOrder, suggestChapterTitle, formatBookSize, spreadStart, NO_SCRIPT_POLICY, withNoScriptPolicy, isPhoneDevice, spreadFits
 - Dùng ở: translated-books.js
 - Test: translated-books
 

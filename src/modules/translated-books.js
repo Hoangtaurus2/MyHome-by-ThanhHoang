@@ -8,7 +8,8 @@ import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { escapeHtml } from './access-policy.js';
 import { askConfirm } from './ask-confirm.js';
-import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder } from './translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, spreadFits } from './translated-books-data.js';
+import { isTauriApp } from './tauri-app.js';
 
 const MODE_KEY = 'myhome-book-mode';
 const CACHE_NAME = 'myhome-books';
@@ -18,6 +19,77 @@ const role = () => currentEffectiveRole();
 const isAdmin = () => role() === 'admin';
 
 let view = null;
+
+// Điện thoại hay máy tính: điện thoại dựng đứng thì Lật trang tự xoay ngang để xem 2 trang.
+const isPhone = () => isPhoneDevice({
+  userAgent: navigator.userAgent,
+  coarse: matchMedia('(pointer: coarse)').matches,
+  screenWidth: screen.width,
+  screenHeight: screen.height
+});
+
+// Bóng đèn góc dưới bên phải: hướng dẫn sử dụng.
+const BULB_ICON = '<svg viewBox="-2.5 -2.5 29 29" width="28" height="28" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+  + '<g class="study-bulb-rays" stroke-width="1.6"><path d="M12 -1.6v2"/><path d="M3.6 2.2l1.4 1.4"/><path d="M20.4 2.2 19 3.6"/><path d="M-.6 9.6h2"/><path d="M24.6 9.6h-2"/></g>'
+  + '<path class="study-bulb-glass" stroke-width="1.7" d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/>'
+  + '<path class="study-bulb-filament" stroke-width="1" d="M10.8 15.7v-2.2l.6-.9.6.7.6-.7.6.9v2.2"/>'
+  + '<path class="study-bulb-base" stroke-width="1.7" d="M9.5 18.5h5M10.5 21h3"/></svg>';
+const HELP_HTML = `<h3>Hướng dẫn đọc Sách dịch</h3>
+  <ul>
+    <li><b>Cuộn dọc</b>: kéo xuống đọc liền mạch. <b>Lật trang</b>: mỗi lượt 2 trang (hình + chú thích), điện thoại tự xoay ngang.</li>
+    <li>Mở chương là tự phóng đầy màn hình. Rê chuột lên mép trên (máy tính) hoặc chạm vào chỗ trống (điện thoại) để hiện thanh công cụ.</li>
+    <li>Lật trang: tên chú thích bị băng che. Rê chuột hoặc chạm vào băng để xem.</li>
+    <li>Trang Mục lục: bấm tên thẻ để tới thẻ đó. Bấm tên chương trên đường dẫn để về trang đầu.</li>
+  </ul>
+  <h3>Phím tắt (máy tính)</h3>
+  <ul class="books-help-keys">
+    <li><kbd>←</kbd> <kbd>→</kbd> lật trang trước / sau</li>
+    <li><kbd>↑</kbd> mở hết băng che, bấm lần nữa che lại</li>
+    <li><kbd>↓</kbd> mở lần lượt từng chú thích 1 → 2 → 3…</li>
+    <li><kbd>Esc</kbd> về trang đầu chương, bấm tiếp để lùi ra ngoài (lần đầu có thể chỉ thoát toàn màn hình)</li>
+  </ul>
+  <p>Điện thoại: vuốt ngang để lật trang.</p>`;
+
+// Toàn màn hình khi đọc: web dùng Fullscreen API (cần gọi ngay trong lượt bấm), app Mac phóng cửa sổ.
+function enterFullscreen() {
+  if (isTauriApp()) {
+    import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow().setFullscreen(true)).catch(() => {});
+    return;
+  }
+  const el = view?.root;
+  if (!el || document.fullscreenElement) return;
+  (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {});
+}
+function exitFullscreen() {
+  if (isTauriApp()) {
+    import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow().setFullscreen(false)).catch(() => {});
+    return;
+  }
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  else if (document.webkitFullscreenElement) document.webkitExitFullscreen?.();
+}
+
+// Thanh công cụ khi đọc: ẩn đi cho chỉ còn sách; hiện lại khi rê lên mép trên hoặc chạm chỗ trống.
+function showBar(ms = 2600) {
+  if (!view?.root.classList.contains('is-reading')) return;
+  view.root.classList.add('show-bar');
+  clearTimeout(showBar.timer);
+  if (ms) showBar.timer = setTimeout(() => view?.root.classList.remove('show-bar'), ms);
+}
+function toggleBar() {
+  if (view?.root.classList.contains('show-bar')) { clearTimeout(showBar.timer); view.root.classList.remove('show-bar'); }
+  else showBar(4000);
+}
+
+// Điện thoại dựng đứng + Lật trang: thử khoá màn hình ngang (Android), không được thì xoay cả khung sách 90°.
+function updateRotation() {
+  const reader = view?.reader;
+  const want = Boolean(reader && reader.mode === 'flip' && isPhone());
+  if (want) screen.orientation?.lock?.('landscape').catch(() => {});
+  else if (screen.orientation?.unlock) { try { screen.orientation.unlock(); } catch {} }
+  view?.root.classList.toggle('is-rotated', want && window.innerHeight > window.innerWidth);
+}
+const onViewportChange = () => { if (view?.reader) { updateRotation(); if (view.reader.mode === 'flip') requestAnimationFrame(showPages); } };
 
 const findShelf = id => view.catalog.shelves.find(shelf => shelf.id === id);
 const findBook = (shelf, id) => shelf?.books.find(book => book.id === id);
@@ -32,12 +104,22 @@ export function openTranslatedBooks() {
       <button type="button" class="icon-btn" data-books-close aria-label="Đóng">${icon('times', 18)}</button>
     </header>
     <main class="books-body" data-books-body><p class="books-empty">Đang mở tủ sách…</p></main>
+    <button type="button" class="study-bulb books-help-btn" data-books-help aria-label="Hướng dẫn sử dụng" aria-expanded="false" title="Hướng dẫn sử dụng">${BULB_ICON}</button>
+    <section class="books-help" data-books-help-panel hidden>${HELP_HTML}</section>
     <p class="lecturer-copy-toast is-wrap" data-books-toast role="status"></p>
   </div>`);
   const root = document.body.lastElementChild;
   view = { root, catalog: emptyCatalog(), shelfId: null, bookId: null, reader: null, busy: '' };
   document.body.classList.add('modal-open');
   root.querySelector('[data-books-close]').addEventListener('click', closeTranslatedBooks);
+  root.querySelector('[data-books-help]').addEventListener('click', () => {
+    const panel = root.querySelector('[data-books-help-panel]');
+    panel.hidden = !panel.hidden;
+    root.querySelector('[data-books-help]').setAttribute('aria-expanded', String(!panel.hidden));
+    root.querySelector('[data-books-help]').classList.toggle('is-on', !panel.hidden);
+  });
+  root.addEventListener('mousemove', event => { if (event.clientY < 70) showBar(); });
+  window.addEventListener('resize', onViewportChange);
   root.querySelector('[data-books-back]').addEventListener('click', goBack);
   root.addEventListener('click', onClick);
   root.querySelector('[data-books-crumbs]').addEventListener('click', event => {
@@ -57,6 +139,7 @@ export function openTranslatedBooks() {
 export function closeTranslatedBooks() {
   if (!view) return;
   closeReader();
+  window.removeEventListener('resize', onViewportChange);
   view.root.remove();
   view = null;
   document.body.classList.remove('modal-open');
@@ -363,6 +446,10 @@ async function openChapter(chapterId, event) {
   const chapter = book.chapters[index];
   const mode = readMode();
   view.reader = { chapter, mode, pages: [], page: 0, url: '', doc: null };
+  enterFullscreen();
+  view.root.classList.add('is-reading');
+  showBar();
+  updateRotation();
   view.root.querySelector('[data-books-crumbs]').innerHTML = crumbs();
   view.root.querySelector('[data-books-tools]').innerHTML = `<span class="books-page-count" data-page-count></span>${modeSwitch(mode)}`;
   const body = view.root.querySelector('[data-books-body]');
@@ -455,8 +542,11 @@ function prepareFrame(frame, reader) {
     const tocItem = event.target.closest?.('[data-bk-card]');
     if (tocItem) return goToPage(Number(tocItem.dataset.bkCard));
     const band = event.target.closest?.('.bk-band');
-    if (band && reader.mode === 'flip') band.classList.toggle('bk-open');
+    if (band && reader.mode === 'flip') return band.classList.toggle('bk-open');
+    // Chạm chỗ trống (điện thoại) thì hiện/ẩn thanh công cụ.
+    if (event.pointerType !== 'mouse' && !event.target.closest?.('a, button')) toggleBar();
   });
+  doc.addEventListener('mousemove', event => { if (event.clientY * (parseFloat(doc.documentElement.style.zoom) || 1) < 70) showBar(); });
   doc.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); escapeBack(); } else if (reader.mode === 'flip') flipKey(event); });
   let touch = null;
   doc.addEventListener('touchstart', event => { touch = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null; }, { passive: true });
@@ -477,7 +567,7 @@ function prepareFrame(frame, reader) {
 // Mỗi lượt 2 trang (mặt hình + mặt chú thích): màn hình rộng xếp cạnh nhau và thu nhỏ cho vừa trọn 2 trang,
 // hẹp (điện thoại) xếp trên dưới, chỉ thu cho vừa bề ngang rồi cuộn.
 const PER_VIEW = 2;
-const isWide = reader => (reader.frame?.clientWidth || 0) >= 900;
+const isWide = reader => spreadFits(reader.frame?.clientWidth || 0, reader.frame?.clientHeight || 0);
 
 function goToPage(index) {
   const reader = view?.reader;
@@ -579,6 +669,7 @@ function setReaderMode(mode) {
   });
   view.root.querySelector('.books-reader')?.classList.toggle('is-flip', mode === 'flip');
   view.root.querySelector('.books-reader')?.classList.toggle('is-scroll', mode === 'scroll');
+  updateRotation();
   if (!reader.doc) return;
   const html = reader.doc.documentElement;
   if (mode === 'flip') {
@@ -605,6 +696,10 @@ function setReaderMode(mode) {
 
 function closeReader() {
   if (!view?.reader) return;
+  view.reader.mode = 'scroll';
+  updateRotation();
+  view.root.classList.remove('is-reading', 'show-bar');
+  exitFullscreen();
   if (view.reader.url) URL.revokeObjectURL(view.reader.url);
   view.reader = null;
 }

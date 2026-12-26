@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, formatBookSize, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, chapterFileOrder, withNoScriptPolicy, NO_SCRIPT_POLICY } from '../src/modules/translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, formatBookSize, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, chapterFileOrder, isPhoneDevice, spreadFits, withNoScriptPolicy, NO_SCRIPT_POLICY } from '../src/modules/translated-books-data.js';
 
 // Quyền đọc theo chương (anh chốt 2026-12-12): Guest chương 1, User 2 chương đầu, Member/Mod/Admin hết.
 assert.deepEqual([0, 1, 2, 9].map(chapterMinRole), ['guest', 'user', 'member', 'member']);
@@ -45,5 +45,14 @@ assert.deepEqual(normalizeCatalog(null), { shelves: [] });
 // File sách luôn bị chèn luật cấm script ngay đầu <head>.
 assert.equal(withNoScriptPolicy('<!DOCTYPE html><html><head lang="vi"><title>a</title></head></html>'), `<!DOCTYPE html><html><head lang="vi">${NO_SCRIPT_POLICY}<title>a</title></head></html>`);
 assert.ok(withNoScriptPolicy('<!doctype html><p>x</p>').startsWith(`<!DOCTYPE html><head>${NO_SCRIPT_POLICY}</head><p>`));
+
+// Nhận biết điện thoại: iPhone/Android điện thoại là điện thoại; iPad, laptop thì không.
+assert.equal(isPhoneDevice({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' }), true);
+assert.equal(isPhoneDevice({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile Safari' }), true);
+assert.equal(isPhoneDevice({ userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_0)', coarse: true, screenWidth: 820, screenHeight: 1180 }), false);
+assert.equal(isPhoneDevice({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', coarse: false, screenWidth: 1512, screenHeight: 982 }), false);
+assert.equal(spreadFits(812, 375), true);
+assert.equal(spreadFits(700, 900), false);
+assert.equal(spreadFits(1280, 1400), true);
 
 console.log('translated-books: ok');

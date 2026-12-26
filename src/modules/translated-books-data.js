@@ -103,3 +103,15 @@ export function withNoScriptPolicy(html) {
   if (head) return text.slice(0, head.index + head[0].length) + NO_SCRIPT_POLICY + text.slice(head.index + head[0].length);
   return `<!DOCTYPE html><head>${NO_SCRIPT_POLICY}</head>${text.replace(/^\s*<!DOCTYPE[^>]*>/i, '')}`;
 }
+
+// Điện thoại hay máy tính (anh cần để biết lúc nào tự xoay ngang khi Lật trang). Máy tính bảng không tính là điện thoại.
+export function isPhoneDevice({ userAgent = '', coarse = false, screenWidth = 0, screenHeight = 0 } = {}) {
+  if (/iPad|Tablet/i.test(userAgent)) return false;
+  if (/iPhone|iPod|Android.+Mobile|Mobile.+Firefox|Windows Phone/i.test(userAgent)) return true;
+  return coarse && Math.min(screenWidth, screenHeight) > 0 && Math.min(screenWidth, screenHeight) < 600;
+}
+
+// Lật trang: xếp 2 trang cạnh nhau khi khung đủ rộng hoặc đang nằm ngang.
+export function spreadFits(width, height) {
+  return width >= 900 || (width > 0 && width > height * 1.1);
+}

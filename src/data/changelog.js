@@ -10,7 +10,11 @@ export const CHANGELOG = [
     changes: {
       improved: [
         "Sách dịch – Lật trang: băng che chú thích chạy được cả với sách kiểu Gray's Flash Cards (danh sách đáp án đánh số), không chỉ Netter. Phím ↑ ↓ cũng dùng được.",
-        'Thêm nhiều chương một lúc: tự xếp theo số đầu tên file (1, 2, … 10, 11) và lấy tên chương từ tên file (vd "8. Đầu và cổ.html" → Đầu và cổ).'
+        'Thêm nhiều chương một lúc: tự xếp theo số đầu tên file (1, 2, … 10, 11) và lấy tên chương từ tên file (vd "8. Đầu và cổ.html" → Đầu và cổ).',
+        'Bấm đọc chương là tự phóng toàn màn hình, ẩn thanh công cụ cho chỉ còn sách (rê chuột lên mép trên hoặc chạm chỗ trống để hiện lại). App Mac phóng cả cửa sổ.',
+        'Lật trang trên điện thoại: tự chuyển sang ngang để xem 2 trang (Android khoá ngang được thì khoá, iPhone thì xoay khung sách, anh cầm ngang máy). Máy tính có cửa sổ nằm ngang cũng hiện 2 trang.',
+        'Nhận biết người dùng đang dùng điện thoại hay máy tính (iPad tính là máy tính).',
+        'Nút bóng đèn góc dưới bên phải: bấm để xem hướng dẫn sử dụng và phím tắt.'
       ]
     }
   },
