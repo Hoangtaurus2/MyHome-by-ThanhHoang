@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.35',
     date: '2026-12-26',
     title: 'Sách dịch: ô che gọn trên Safari, bỏ số đọc dư',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Sách dịch – chế độ Điện thoại: ô che gọn giờ chạy cả trên Safari, iPhone và app Mac (trước chỉ đúng trên Chrome).',
