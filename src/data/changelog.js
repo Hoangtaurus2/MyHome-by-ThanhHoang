@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.37',
     date: '2026-12-26',
     title: 'Sách dịch: đủ số trên hình Netter, nút co vừa trang',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Sách dịch: nút "Co vừa trang" ở góc trên bên trái (Cuộn dọc, Điện thoại), mỗi trang thu nhỏ vừa khít màn hình.'
