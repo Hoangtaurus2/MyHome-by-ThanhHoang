@@ -8,9 +8,10 @@ import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { escapeHtml } from './access-policy.js';
 import { askConfirm } from './ask-confirm.js';
-import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, chapterPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, spreadFits } from './translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, chapterPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, isTextShelf, spreadFits } from './translated-books-data.js';
 import { isTauriApp } from './tauri-app.js';
 import { readPins } from './translated-books-pins.js';
+import { openTextBook } from './translated-books-web.js';
 
 const MODE_KEY = 'myhome-book-mode';
 const CACHE_NAME = 'myhome-books';
@@ -55,7 +56,12 @@ const HELP_HTML = `<h3>Hướng dẫn đọc Sách dịch</h3>
     <li><kbd>↓</kbd> mở lần lượt từng chú thích 1 → 2 → 3…</li>
     <li><kbd>Esc</kbd> về trang đầu chương, bấm tiếp để lùi ra ngoài (lần đầu có thể chỉ thoát toàn màn hình)</li>
   </ul>
-  <p>Điện thoại: vuốt ngang để lật trang.</p>`;
+  <p>Điện thoại: vuốt ngang để lật trang.</p>
+  <h3>Kệ Phục hồi chức năng</h3>
+  <ul>
+    <li><b>Cuộn dọc</b>: đọc như một trang web. <b>Lật trang</b>: mỗi trang vừa một màn hình.</li>
+    <li>Chuyển trang: điện thoại vuốt ngang, máy tính kéo chuột sang trái / phải (hoặc phím ← →).</li>
+  </ul>`;
 
 // Toàn màn hình khi đọc: web dùng Fullscreen API (cần gọi ngay trong lượt bấm), app Mac phóng cửa sổ.
 function enterFullscreen() {
@@ -91,12 +97,12 @@ function toggleBar() {
 // Điện thoại dựng đứng + Lật trang: thử khoá màn hình ngang (Android), không được thì xoay cả khung sách 90°.
 function updateRotation() {
   const reader = view?.reader;
-  const want = Boolean(reader && reader.mode === 'flip' && isPhone());
+  const want = Boolean(reader && !reader.text && reader.mode === 'flip' && isPhone());
   if (want) screen.orientation?.lock?.('landscape').catch(() => {});
   else if (screen.orientation?.unlock) { try { screen.orientation.unlock(); } catch {} }
   view?.root.classList.toggle('is-rotated', want && window.innerHeight > window.innerWidth);
 }
-const onViewportChange = () => { if (view?.reader) { updateRotation(); if (view.reader.mode === 'flip') requestAnimationFrame(showPages); } };
+const onViewportChange = () => { if (view?.reader) { updateRotation(); if (view.reader.mode === 'flip' && !view.reader.text) requestAnimationFrame(showPages); } };
 
 const findShelf = id => view.catalog.shelves.find(shelf => shelf.id === id);
 const findBook = (shelf, id) => shelf?.books.find(book => book.id === id);
@@ -179,7 +185,7 @@ function goBack() {
 function escapeBack() {
   const reader = view?.reader;
   if (reader?.doc) {
-    const atStart = reader.mode === 'flip' ? reader.page === 0 : reader.frame.contentWindow.scrollY < 40;
+    const atStart = reader.web ? reader.web.atStart() : reader.mode === 'flip' ? reader.page === 0 : reader.frame.contentWindow.scrollY < 40;
     if (!atStart) return goToPage(0);
   }
   goBack();
@@ -258,20 +264,22 @@ function shelfPage(shelf) {
 
 // Chế độ đọc: Cuộn dọc, Lật trang, Điện thoại (tên chú thích nằm ngay chỗ số trên hình). Điện thoại mặc định chế độ Điện thoại.
 const MODES = ['scroll', 'flip', 'phone'];
-const readMode = () => {
+// Kệ sách chữ (isTextShelf) chỉ có Cuộn dọc và Lật trang.
+const readMode = (text = false) => {
   const saved = localStorage.getItem(MODE_KEY);
+  if (text) return saved === 'flip' ? 'flip' : 'scroll';
   return MODES.includes(saved) ? saved : isPhone() ? 'phone' : 'scroll';
 };
-const modeSwitch = mode => `<div class="books-mode" role="group" aria-label="Chế độ đọc">
+const modeSwitch = (mode, text = false) => `<div class="books-mode" role="group" aria-label="Chế độ đọc">
     <button type="button" data-mode="scroll" class="${mode === 'scroll' ? 'is-active' : ''}" aria-pressed="${mode === 'scroll'}">Cuộn dọc</button>
     <button type="button" data-mode="flip" class="${mode === 'flip' ? 'is-active' : ''}" aria-pressed="${mode === 'flip'}">Lật trang</button>
-    <button type="button" data-mode="phone" class="${mode === 'phone' ? 'is-active' : ''}" aria-pressed="${mode === 'phone'}">Điện thoại</button>
+    ${text ? '' : `<button type="button" data-mode="phone" class="${mode === 'phone' ? 'is-active' : ''}" aria-pressed="${mode === 'phone'}">Điện thoại</button>`}
   </div>`;
 
 function bookPage(shelf, book) {
   const current = role();
   return `<div class="books-heading"><div><span class="eyebrow ink">${escapeHtml(shelf.name)}</span><h2>${escapeHtml(book.title)}</h2></div>${isAdmin() ? adminButton('add-chapter', 'Thêm chương') : ''}</div>
-    <div class="books-mode-row"><span>Chế độ đọc</span>${modeSwitch(readMode())}</div>
+    <div class="books-mode-row"><span>Chế độ đọc</span>${modeSwitch(readMode(isTextShelf(shelf)), isTextShelf(shelf))}</div>
     ${view.busy ? `<p class="books-busy">${escapeHtml(view.busy)}</p>` : ''}
     ${book.chapters.length ? `<ol class="books-chapters">${book.chapters.map((chapter, index) => {
       const open = canReadChapter(current, index, book.chapters.length);
@@ -519,8 +527,9 @@ async function openChapter(chapterId, event) {
   if (index < 0) return;
   if (!canReadChapter(role(), index, book.chapters.length)) return toast(lockedMessage(role(), book.chapters.length), event);
   const chapter = book.chapters[index];
-  const mode = readMode();
-  view.reader = { chapter, mode, pages: [], page: 0, url: '', doc: null };
+  const text = isTextShelf(shelf);
+  const mode = readMode(text);
+  view.reader = { chapter, mode, text, pages: [], page: 0, url: '', doc: null };
   // Chỉ điện thoại mới phóng toàn màn hình + ẩn thanh công cụ (máy tính đủ chỗ, giữ nguyên).
   if (isPhone()) {
     enterFullscreen();
@@ -529,19 +538,20 @@ async function openChapter(chapterId, event) {
   }
   updateRotation();
   view.root.querySelector('[data-books-crumbs]').innerHTML = crumbs();
-  view.root.querySelector('[data-books-tools]').innerHTML = `<span class="books-page-count" data-page-count></span>${modeSwitch(mode)}`;
+  view.root.querySelector('[data-books-tools]').innerHTML = `<span class="books-page-count" data-page-count></span>${modeSwitch(mode, text)}`;
   const body = view.root.querySelector('[data-books-body]');
+  const flipButton = (step, side, label, name) => text ? '' : `<button type="button" class="icon-btn books-flip-btn is-${side}" data-flip="${step}" aria-label="${label}">${icon(name, 22)}</button>`;
   body.innerHTML = `<div class="books-reader is-${mode === 'flip' ? 'flip' : 'scroll'}"><p class="books-empty" data-reader-status>Đang tải chương ${escapeHtml(chapter.title)}${chapter.size ? ` (${formatBookSize(chapter.size)})` : ''}…</p>
-    <button type="button" class="icon-btn books-flip-btn is-prev" data-flip="-1" aria-label="Trang trước">${icon('chevronLeft', 22)}</button>
+    ${flipButton(-1, 'prev', 'Trang trước', 'chevronLeft')}
     <iframe class="books-frame" title="${escapeHtml(chapter.title)}" hidden></iframe>
-    <button type="button" class="icon-btn books-flip-btn is-next" data-flip="1" aria-label="Trang sau">${icon('chevron', 22)}</button></div>`;
+    ${flipButton(1, 'next', 'Trang sau', 'chevron')}</div>`;
   const reader = view.reader;
   try {
     const blob = await loadChapterBlob(chapter);
     if (view?.reader !== reader) return;
     reader.url = URL.createObjectURL(new Blob([withNoScriptPolicy(await blob.text())], { type: 'text/html' }));
     const frame = body.querySelector('iframe');
-    frame.addEventListener('load', () => prepareFrame(frame, reader), { once: true });
+    frame.addEventListener('load', () => (text ? prepareTextFrame : prepareFrame)(frame, reader), { once: true });
     frame.src = reader.url;
   } catch (error) {
     if (view?.reader !== reader) return;
@@ -748,6 +758,22 @@ function prepareFrame(frame, reader) {
   setTimeout(() => { if (reader.mode !== 'flip') fitToScreen(reader); }, 400);
 }
 
+// Sách chữ: giữ nguyên trang web của file, phần lật trang nằm ở translated-books-web.js.
+function prepareTextFrame(frame, reader) {
+  if (view?.reader !== reader || !frame.contentDocument) return;
+  view.root.querySelector('[data-reader-status]')?.remove();
+  frame.hidden = false;
+  const doc = frame.contentDocument;
+  reader.web = openTextBook(frame, {
+    onPage: (page, total) => { const counter = view?.root.querySelector('[data-page-count]'); if (counter) counter.textContent = total ? `${page + 1} / ${total}` : ''; },
+    onTap: toggleBar
+  });
+  Object.assign(reader, { doc, frame });
+  doc.addEventListener('mousemove', event => { if (event.clientY < 70) showBar(); });
+  doc.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); escapeBack(); } else if (reader.mode === 'flip') flipKey(event); });
+  setReaderMode(reader.mode);
+}
+
 // Mỗi lượt 2 trang (mặt hình + mặt chú thích): màn hình rộng xếp cạnh nhau và thu nhỏ cho vừa trọn 2 trang,
 // hẹp (điện thoại) xếp trên dưới, chỉ thu cho vừa bề ngang rồi cuộn.
 const PER_VIEW = 2;
@@ -755,6 +781,7 @@ const isWide = reader => spreadFits(reader.frame?.clientWidth || 0, reader.frame
 
 function goToPage(index) {
   const reader = view?.reader;
+  if (reader?.web) return reader.web.goStart();
   const page = reader?.pages[index];
   if (!page) return;
   if (reader.mode === 'flip') { reader.page = index; showPages(); }
@@ -812,6 +839,7 @@ function showPages() {
 function turnPage(step) {
   const reader = view?.reader;
   if (!reader?.doc || reader.mode !== 'flip') return;
+  if (reader.web) return reader.web.turn(step);
   const count = PER_VIEW;
   const next = reader.page + step * count;
   if (next < 0 || next >= reader.pages.length) return;
@@ -854,9 +882,10 @@ function setReaderMode(mode) {
   view.root.querySelector('.books-reader')?.classList.toggle('is-flip', mode === 'flip');
   view.root.querySelector('.books-reader')?.classList.toggle('is-scroll', mode !== 'flip');
   const fitButton = view.root.querySelector('[data-books-fit]');
-  if (fitButton) fitButton.hidden = mode === 'flip';
+  if (fitButton) fitButton.hidden = mode === 'flip' || reader.text;
   updateRotation();
   if (!reader.doc) return;
+  if (reader.web) return reader.web.setMode(mode);
   const html = reader.doc.documentElement;
   if (mode === 'flip') {
     // Lật từ đúng trang đang đọc khi cuộn.

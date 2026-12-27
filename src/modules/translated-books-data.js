@@ -121,3 +121,21 @@ export function isPhoneDevice({ userAgent = '', coarse = false, screenWidth = 0,
 export function spreadFits(width, height) {
   return width >= 900 || (width > 0 && width > height * 1.1);
 }
+
+// Kệ sách chữ (anh chốt 2026-12-27): không có chú thích để che nên bỏ chế độ Điện thoại, đọc như trang web (translated-books-web.js).
+// Nhận theo tên kệ: đổi tên kệ thì phải sửa ở đây.
+export const isTextShelf = shelf => String(shelf?.name || '').normalize('NFC').trim().toLowerCase() === 'phục hồi chức năng';
+
+// Lật trang sách chữ: mỗi trang rộng đúng khung đọc, chữ rộng tối đa 800px nằm giữa. gap là khoảng trống giữa hai trang liền nhau.
+export function columnLayout(frameWidth) {
+  const phone = frameWidth <= 600;
+  const column = Math.min(800, frameWidth - (phone ? 36 : 96));
+  return { column, gap: frameWidth - column, top: phone ? 18 : 32 };
+}
+
+// Kéo ngang dx px trong ms mili giây: 1 sang trang sau, -1 về trang trước, 0 kéo chưa đủ (trả về chỗ cũ).
+export function dragTurn(dx, ms, frameWidth) {
+  const far = Math.abs(dx) >= Math.min(120, frameWidth * 0.2);
+  const quick = Math.abs(dx) >= 30 && Math.abs(dx) / Math.max(ms, 1) > 0.4;
+  return far || quick ? (dx < 0 ? 1 : -1) : 0;
+}

@@ -97,4 +97,19 @@ assert.equal(spreadFits(1280, 1400), true);
   assert.deepEqual(readPins('hỏng'), []);
 }
 
+// Kệ sách chữ (Phục hồi chức năng): trang vừa khung đọc, kéo đủ xa hoặc đủ nhanh mới sang trang.
+{
+  const { isTextShelf, columnLayout, dragTurn } = await import('../src/modules/translated-books-data.js');
+  assert.equal(isTextShelf({ name: ' Phục hồi chức năng ' }), true);
+  assert.equal(isTextShelf({ name: 'Phục hồi chức năng'.normalize('NFD') }), true);
+  assert.equal(isTextShelf({ name: 'Giải phẫu' }), false);
+  assert.equal(isTextShelf(undefined), false);
+  for (const width of [375, 768, 1440]) { const size = columnLayout(width); assert.equal(size.column + size.gap, width); }
+  assert.equal(columnLayout(1440).column, 800);
+  assert.equal(dragTurn(-200, 900, 1440), 1);
+  assert.equal(dragTurn(200, 900, 1440), -1);
+  assert.equal(dragTurn(-40, 60, 375), 1);
+  assert.equal(dragTurn(-40, 900, 375), 0);
+}
+
 console.log('translated-books: ok');

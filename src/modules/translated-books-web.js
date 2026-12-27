@@ -1,0 +1,163 @@
+// Khung đọc sách chữ (0.7.38, kệ Phục hồi chức năng): Cuộn dọc giữ nguyên trang web của file; Lật trang chia nội dung thành từng trang vừa màn hình (cột CSS), kéo chuột hoặc vuốt ngang để chuyển.
+import { columnLayout, dragTurn } from './translated-books-data.js';
+
+const STYLE = `
+html.bk-lat, html.bk-lat body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+html.bk-lat { touch-action: pinch-zoom; scroll-behavior: auto; }
+html.bk-lat body { user-select: none; -webkit-user-select: none; cursor: grab; }
+html.bk-lat.bk-keo body, html.bk-lat.bk-keo a { cursor: grabbing; }
+html.bk-lat .bk-cot { position: relative; box-sizing: border-box; height: 100%; column-fill: auto; }
+html.bk-lat .bk-cot::after { content: ''; position: absolute; top: 0; left: var(--bk-cuoi, 0); width: 1px; height: 1px; }
+html.bk-lat main { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+html.bk-lat :is(h1, h2, h3, h4, h5, h6, .tag, .bh, .boxt, .tbl figcaption) { break-after: avoid; break-inside: avoid; }
+/* Safari bỏ qua break-after: chừa sẵn vài dòng trống để tiêu đề không nằm trơ cuối trang. */
+html.bk-lat :is(h1, h2, h3, h4, h5, h6, .tag, .bh, .boxt, .tbl figcaption)::after { content: ''; display: block; height: 84px; margin-bottom: -84px; pointer-events: none; }
+html.bk-lat :is(figure, aside, tr, td, th, img, svg) { break-inside: avoid; }
+html.bk-lat .tbl { break-inside: auto; }
+html.bk-lat :is(p, li) { orphans: 2; widows: 2; }
+html.bk-lat :is(.box, aside) { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+html.bk-lat .scroll { overflow: visible; }
+html.bk-lat table { min-width: 0 !important; }
+html.bk-lat :is(img, svg) { min-width: 0 !important; max-width: 100%; max-height: var(--bk-hinh); }
+@media (max-width: 600px) { html.bk-lat table { font-size: 12.5px; } html.bk-lat :is(td, th) { padding: 4px 5px; } }
+`;
+
+// onPage(trang, tổng): đổi số trang trên thanh công cụ. onTap: chạm chỗ trống.
+export function openTextBook(frame, { onPage, onTap }) {
+  const doc = frame.contentDocument;
+  const win = frame.contentWindow;
+  const html = doc.documentElement;
+  const style = doc.createElement('style');
+  style.textContent = STYLE;
+  doc.head.append(style);
+  const flow = doc.createElement('div');
+  flow.className = 'bk-cot';
+  flow.append(...doc.body.childNodes);
+  doc.body.append(flow);
+
+  let page = 0;
+  let total = 1;
+  let place = null; // khối đang đọc: giữ đúng chỗ khi đổi chế độ hoặc đổi cỡ màn hình
+  const flipping = () => html.classList.contains('bk-lat');
+  const width = () => frame.clientWidth || 1;
+  // Trượt bằng scrollLeft: hiệu ứng transform trên khối rộng cả trăm trang mất tới 2 giây mới chạy.
+  let frameId = 0;
+  function slideTo(left, instant) {
+    win.cancelAnimationFrame(frameId);
+    const from = doc.body.scrollLeft;
+    if (instant || from === left || win.matchMedia('(prefers-reduced-motion: reduce)').matches) { doc.body.scrollLeft = left; return; }
+    let start = 0;
+    const step = now => {
+      start ||= now;
+      const part = Math.min((now - start) / 240, 1);
+      doc.body.scrollLeft = from + (left - from) * (1 - (1 - part) ** 3);
+      if (part < 1) frameId = win.requestAnimationFrame(step);
+    };
+    frameId = win.requestAnimationFrame(step);
+  }
+  const firstRect = element => [...element.getClientRects()].find(rect => rect.width || rect.height);
+  // Đo so với mép đầu bài nên không phụ thuộc trang đang mở.
+  const pageOf = element => {
+    const rect = firstRect(element);
+    return rect ? Math.floor((rect.left - flow.getBoundingClientRect().left) / width()) : -1;
+  };
+  // Các khối theo thứ tự trong bài; tìm kiểu chia đôi vì đo cả chương mỗi lần lật sẽ bị khựng.
+  const blocks = [...flow.querySelectorAll('h1, h2, h3, h4, h5, p, li, figure, tr')];
+  const firstBlock = test => {
+    let low = 0;
+    let high = blocks.length;
+    while (low < high) { const mid = (low + high) >> 1; if (test(blocks[mid])) high = mid; else low = mid + 1; }
+    return low;
+  };
+
+  function go(next, { instant = false } = {}) {
+    page = Math.min(Math.max(next, 0), total - 1);
+    slideTo(page * width(), instant);
+    // Trang nằm giữa một khối dài thì không có khối nào bắt đầu ở đó: lấy khối liền trước.
+    const at = firstBlock(element => pageOf(element) >= page);
+    place = page ? (blocks[at] && pageOf(blocks[at]) === page ? blocks[at] : blocks[at - 1]) : null;
+    onPage(page, total);
+  }
+
+  function layout() {
+    if (!flipping()) return;
+    const size = columnLayout(width());
+    Object.assign(flow.style, { columnWidth: `${size.column}px`, columnGap: `${size.gap}px`, padding: `${size.top}px ${size.gap / 2}px` });
+    html.style.setProperty('--bk-hinh', `${Math.max(frame.clientHeight - size.top * 2 - 110, 120)}px`);
+    html.style.setProperty('--bk-cuoi', '0px');
+    total = Math.max(1, Math.round(flow.scrollWidth / width()));
+    // Mốc ở mép phải trang cuối để cuộn tới được trọn trang đó.
+    html.style.setProperty('--bk-cuoi', `${total * width() - 1}px`);
+    go(place ? pageOf(place) : 0, { instant: true });
+  }
+
+  function setMode(mode) {
+    if ((mode === 'flip') === flipping()) return;
+    if (mode === 'flip') {
+      place = win.scrollY < 40 ? null : blocks[firstBlock(element => (firstRect(element)?.top ?? 0) > 60) - 1] || null;
+      win.scrollTo(0, 0);
+      html.classList.add('bk-lat');
+      layout();
+    } else {
+      html.classList.remove('bk-lat', 'bk-keo');
+      win.cancelAnimationFrame(frameId);
+      doc.body.scrollLeft = 0;
+      flow.removeAttribute('style');
+      if (place) place.scrollIntoView({ behavior: 'instant' });
+      else win.scrollTo({ top: 0, behavior: 'instant' });
+      onPage(-1, 0);
+    }
+  }
+
+  // Kéo chuột (máy tính) hoặc vuốt ngang (điện thoại).
+  let drag = null;
+  let dragged = false;
+  doc.addEventListener('pointerdown', event => {
+    dragged = false;
+    if (flipping() && event.isPrimary && event.button === 0) drag = { x: event.clientX, y: event.clientY, at: event.timeStamp, left: 0 };
+    else drag = null;
+  });
+  doc.addEventListener('pointermove', event => {
+    if (!drag || !event.isPrimary) return;
+    const dx = event.clientX - drag.x;
+    if (!dragged) {
+      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(event.clientY - drag.y)) return;
+      dragged = true;
+      win.cancelAnimationFrame(frameId);
+      drag.left = doc.body.scrollLeft;
+      html.classList.add('bk-keo');
+      html.setPointerCapture?.(event.pointerId);
+    }
+    doc.body.scrollLeft = drag.left - dx;
+  });
+  const release = event => {
+    if (!drag || !event.isPrimary) return;
+    const step = dragged && event.type === 'pointerup' ? dragTurn(event.clientX - drag.x, event.timeStamp - drag.at, width()) : 0;
+    drag = null;
+    html.classList.remove('bk-keo');
+    if (dragged) go(page + step);
+  };
+  doc.addEventListener('pointerup', release);
+  doc.addEventListener('pointercancel', release);
+  doc.addEventListener('dragstart', event => { if (flipping()) event.preventDefault(); });
+  doc.addEventListener('click', event => {
+    if (dragged) { dragged = false; event.preventDefault(); return; }
+    const link = event.target.closest?.('a[href]');
+    const hash = link?.getAttribute('href') || '';
+    if (flipping() && hash.startsWith('#')) {
+      event.preventDefault();
+      const goal = doc.getElementById(decodeURIComponent(hash.slice(1)));
+      if (goal) go(pageOf(goal));
+      return;
+    }
+    if (event.pointerType !== 'mouse' && !event.target.closest?.('a, button, summary')) onTap();
+  });
+  win.addEventListener('resize', layout);
+
+  return {
+    setMode,
+    goStart: () => { if (flipping()) go(0); else win.scrollTo(0, 0); },
+    turn: step => { if (flipping()) go(page + step); },
+    atStart: () => (flipping() ? page === 0 : win.scrollY < 40)
+  };
+}

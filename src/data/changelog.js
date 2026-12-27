@@ -4,10 +4,16 @@
 export const CHANGELOG = [
   {
     version: '0.7.38',
-    date: '2026-12-26',
-    title: 'Sách dịch: User đọc nửa cuốn',
-    status: 'local',
+    date: '2026-12-27',
+    title: 'Sách dịch: User đọc nửa cuốn, kệ Phục hồi chức năng đọc như trang web',
+    status: 'production',
     changes: {
+      improved: [
+        'Kệ Phục hồi chức năng: Cuộn dọc đọc như một trang web; Lật trang mỗi trang vừa một màn hình, điện thoại vuốt ngang, máy tính kéo chuột (hoặc phím ← →) để chuyển trang, bấm mục lục, hình, trích dẫn là tới đúng trang.'
+      ],
+      removed: [
+        'Kệ Phục hồi chức năng: bỏ chế độ Điện thoại và hai nút chuyển trang (sách chữ không cần che chú thích).'
+      ],
       changed: [
         'Sách dịch: tài khoản User đọc được nửa đầu mỗi cuốn (làm tròn lên, ít nhất 2 chương), trước chỉ 2 chương. Gray\'s 11 chương → 6, Netter 7 chương → 4. Khách vẫn đọc chương 1, Member đọc hết.'
       ]
