@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.39',
+    date: '2026-12-27',
+    title: 'Sách dịch: sửa dòng chữ bị cắt khi Lật trang',
+    status: 'production',
+    changes: {
+      fixed: [
+        'Kệ Phục hồi chức năng, chế độ Lật trang: vài đoạn ngay sau tiêu đề không còn bị cắt mất dòng ở mép trên trang.',
+        'Trang sách của Admin: dòng ghi chú quyền đọc hiện đúng số chương User đọc được.'
+      ]
+    }
+  },
+  {
     version: '0.7.38',
     date: '2026-12-27',
     title: 'Sách dịch: User đọc nửa cuốn, kệ Phục hồi chức năng đọc như trang web',

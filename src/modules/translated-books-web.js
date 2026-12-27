@@ -11,7 +11,11 @@ html.bk-lat .bk-cot::after { content: ''; position: absolute; top: 0; left: var(
 html.bk-lat main { max-width: none !important; margin: 0 !important; padding: 0 !important; }
 html.bk-lat :is(h1, h2, h3, h4, h5, h6, .tag, .bh, .boxt, .tbl figcaption) { break-after: avoid; break-inside: avoid; }
 /* Safari bỏ qua break-after: chừa sẵn vài dòng trống để tiêu đề không nằm trơ cuối trang. */
-html.bk-lat :is(h1, h2, h3, h4, h5, h6, .tag, .bh, .boxt, .tbl figcaption)::after { content: ''; display: block; height: 84px; margin-bottom: -84px; pointer-events: none; }
+html.bk-lat :is(h1, h2, h3, h4, h5, h6, .tag, .bh, .boxt, .tbl figcaption)::after { content: ''; display: block; height: 84px; margin-bottom: -84px; break-inside: avoid; pointer-events: none; }
+/* Chrome hiểu break-after: bỏ phần chừa chỗ, vì nó bị cắt giữa hai trang thì kéo dòng chữ lên khỏi mép trên. */
+@supports (not (font: -apple-system-body)) and (not (-moz-appearance: none)) {
+  html.bk-lat :is(h1, h2, h3, h4, h5, h6, .tag, .bh, .boxt, .tbl figcaption)::after { display: none; }
+}
 html.bk-lat :is(figure, aside, tr, td, th, img, svg) { break-inside: avoid; }
 html.bk-lat .tbl { break-inside: auto; }
 html.bk-lat :is(p, li) { orphans: 2; widows: 2; }
