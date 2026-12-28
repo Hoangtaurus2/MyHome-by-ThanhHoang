@@ -9,7 +9,8 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       changed: [
-        'Sách dịch: kệ Flash Cards (Gray\'s, Netter) giữ kiểu đọc thẻ (che chú thích, chế độ Điện thoại); các kệ khác như Giải phẫu (Grays Atlas of Anatomy) và Phục hồi chức năng đọc như sách chữ, chỉ có Cuộn dọc và Lật trang.'
+        'Sách dịch: kệ Flash Cards (Gray\'s, Netter) giữ kiểu đọc thẻ (che chú thích, chế độ Điện thoại); các kệ khác như Giải phẫu (Grays Atlas of Anatomy) và Phục hồi chức năng đọc như sách chữ, chỉ có Cuộn dọc và Lật trang.',
+        'Sách dịch hình (Grays Atlas): Lật trang tách đúng từng trang sách gốc, hình co vừa khung (chương 1: 17 trang thay vì 34 mảnh cắt ngang hình).'
       ]
     }
   },

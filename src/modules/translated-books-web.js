@@ -23,6 +23,11 @@ html.bk-lat :is(.box, aside) { -webkit-box-decoration-break: clone; box-decorati
 html.bk-lat .scroll { overflow: visible; }
 html.bk-lat table { min-width: 0 !important; }
 html.bk-lat :is(img, svg) { min-width: 0 !important; max-width: 100%; max-height: var(--bk-hinh); }
+/* Sách hình (Grays Atlas): mỗi <section> có hình .kh là một trang sách gốc → Lật trang tách đúng từng trang, hình co vừa khung (JS đặt bề rộng). */
+html.bk-lat .bk-trang-hinh { break-before: column; break-inside: avoid; }
+html.bk-lat .bk-trang-hinh.bk-dau { break-before: auto; }
+html.bk-lat .bk-trang-hinh .hinh { overflow: visible; margin: 8px 0 0; }
+html.bk-lat .bk-trang-hinh .kh { min-width: 0 !important; max-width: 100%; }
 @media (max-width: 600px) { html.bk-lat table { font-size: 12.5px; } html.bk-lat :is(td, th) { padding: 4px 5px; } }
 `;
 
@@ -38,6 +43,22 @@ export function openTextBook(frame, { onPage, onTap }) {
   flow.className = 'bk-cot';
   flow.append(...doc.body.childNodes);
   doc.body.append(flow);
+
+  // Trang sách hình: section chứa hình .kh (khung có nhãn chữ đè lên hình). Trang đầu đi liền phần tiêu đề chương.
+  const figurePages = [...flow.querySelectorAll('section')].filter(section => section.querySelector(':scope > .hinh > .kh'));
+  figurePages.forEach((section, index) => section.classList.add('bk-trang-hinh', ...(index ? [] : ['bk-dau'])));
+  // Co hình cho vừa chiều cao trang: bề rộng = chỗ còn lại × tỉ lệ hình (nhãn tính theo bề rộng khung nên co theo).
+  function fitFigures(room) {
+    for (const section of figurePages) {
+      const box = section.querySelector(':scope > .hinh > .kh');
+      const [w, h] = String(box.style.aspectRatio || '').split('/').map(Number);
+      if (!w || !h) continue;
+      const tall = element => { const css = win.getComputedStyle(element); return element.offsetHeight + parseFloat(css.marginTop) + parseFloat(css.marginBottom); };
+      let other = [...section.children].reduce((sum, child) => sum + (child.contains(box) ? 0 : tall(child)), 0);
+      if (section.classList.contains('bk-dau') && section.previousElementSibling) other += tall(section.previousElementSibling);
+      box.style.width = `${Math.floor(Math.max(room - other - 24, 160) * w / h)}px`;
+    }
+  }
 
   let page = 0;
   let total = 1;
@@ -88,6 +109,7 @@ export function openTextBook(frame, { onPage, onTap }) {
     const size = columnLayout(width());
     Object.assign(flow.style, { columnWidth: `${size.column}px`, columnGap: `${size.gap}px`, padding: `${size.top}px ${size.gap / 2}px` });
     html.style.setProperty('--bk-hinh', `${Math.max(frame.clientHeight - size.top * 2 - 110, 120)}px`);
+    fitFigures(frame.clientHeight - size.top * 2);
     html.style.setProperty('--bk-cuoi', '0px');
     total = Math.max(1, Math.round(flow.scrollWidth / width()));
     // Mốc ở mép phải trang cuối để cuộn tới được trọn trang đó.
@@ -107,6 +129,7 @@ export function openTextBook(frame, { onPage, onTap }) {
       win.cancelAnimationFrame(frameId);
       doc.body.scrollLeft = 0;
       flow.removeAttribute('style');
+      for (const section of figurePages) section.querySelector(':scope > .hinh > .kh').style.width = '';
       if (place) place.scrollIntoView({ behavior: 'instant' });
       else win.scrollTo({ top: 0, behavior: 'instant' });
       onPage(-1, 0);
