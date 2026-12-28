@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.40',
     date: '2026-12-28',
     title: 'Sách dịch: chỉ kệ Flash Cards đọc kiểu thẻ',
-    status: 'local',
+    status: 'production',
     changes: {
       changed: [
         'Sách dịch: kệ Flash Cards (Gray\'s, Netter) giữ kiểu đọc thẻ (che chú thích, chế độ Điện thoại); các kệ khác như Giải phẫu (Grays Atlas of Anatomy) và Phục hồi chức năng đọc như sách chữ, chỉ có Cuộn dọc và Lật trang.',
