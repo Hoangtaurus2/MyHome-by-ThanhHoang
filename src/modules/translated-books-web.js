@@ -32,6 +32,11 @@ html.bk-lat .bk-trang-hinh.bk-dau { break-before: auto; }
 html.bk-lat .bk-trang-hinh .hinh { overflow: visible; margin: 8px 0 0; }
 html.bk-lat .bk-trang-hinh h2 { margin-top: 0; }
 html.bk-lat .bk-trang-hinh .kh { min-width: 0 !important; max-width: 100%; }
+/* Điện thoại (kệ Giải phẫu): như Lật trang, thêm che nhãn chữ trên hình; chạm nhãn để hiện / che lại. */
+html.bk-che .kh .n { color: transparent !important; background: #e8ddd0; box-shadow: 0 0 0 2px #e8ddd0; border-radius: 3px; cursor: pointer; }
+html.bk-che .kh .n * { visibility: hidden; }
+html.bk-che .kh .n.bk-mo { color: #231f20 !important; background: #fff6dc; box-shadow: 0 0 0 2px #f0c65a; }
+html.bk-che .kh .n.bk-mo * { visibility: visible; }
 @media (max-width: 600px) { html.bk-lat table { font-size: 12.5px; } html.bk-lat :is(td, th) { padding: 4px 5px; } }
 `;
 
@@ -122,8 +127,11 @@ export function openTextBook(frame, { onPage, onTap }) {
   }
 
   function setMode(mode) {
-    if ((mode === 'flip') === flipping()) return;
-    if (mode === 'flip') {
+    // Điện thoại = Lật trang + che nhãn trên hình.
+    html.classList.toggle('bk-che', mode === 'phone');
+    const paged = mode === 'flip' || mode === 'phone';
+    if (paged === flipping()) return;
+    if (paged) {
       place = win.scrollY < 40 ? null : blocks[firstBlock(element => (firstRect(element)?.top ?? 0) > 60) - 1] || null;
       win.scrollTo(0, 0);
       html.classList.add('bk-lat');
@@ -173,6 +181,8 @@ export function openTextBook(frame, { onPage, onTap }) {
   doc.addEventListener('dragstart', event => { if (flipping()) event.preventDefault(); });
   doc.addEventListener('click', event => {
     if (dragged) { dragged = false; event.preventDefault(); return; }
+    const label = html.classList.contains('bk-che') && event.target.closest?.('.kh .n');
+    if (label) { event.preventDefault(); label.classList.toggle('bk-mo'); return; }
     const link = event.target.closest?.('a[href]');
     const hash = link?.getAttribute('href') || '';
     if (flipping() && hash.startsWith('#')) {

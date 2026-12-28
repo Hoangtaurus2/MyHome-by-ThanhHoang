@@ -106,6 +106,9 @@ assert.equal(spreadFits(1280, 1400), true);
   assert.equal(isTextShelf({ name: 'Flash Cards' }), false);
   assert.equal(isTextShelf({ name: ' flashcard ' }), false);
   assert.equal(isTextShelf(undefined), false);
+  const { isAtlasShelf } = await import('../src/modules/translated-books-data.js');
+  assert.equal(isAtlasShelf({ name: ' Giải phẫu ' }), true);
+  assert.equal(isAtlasShelf({ name: 'Phục hồi chức năng' }), false);
   for (const width of [375, 768, 1440]) { const size = columnLayout(width); assert.equal(size.column + size.gap, width); }
   assert.equal(columnLayout(1440).column, 800);
   assert.equal(columnLayout(1440, true).column, 1344);

@@ -127,6 +127,8 @@ export function spreadFits(width, height) {
 // mọi kệ khác (Phục hồi chức năng, Giải phẫu, kệ thêm sau) là sách chữ. Nhận theo tên kệ: đổi tên kệ Flash Cards thì sửa ở đây.
 export const isCardShelf = shelf => String(shelf?.name || '').normalize('NFC').toLowerCase().replace(/[\s-]+/g, '').replace(/s$/, '') === 'flashcard';
 export const isTextShelf = shelf => Boolean(shelf) && !isCardShelf(shelf);
+// Kệ Giải phẫu (sách hình Grays Atlas, anh chốt 2026-12-28): đọc như sách chữ nhưng có thêm Điện thoại = mỗi lần một trang, che nhãn chữ trên hình, chạm để hiện.
+export const isAtlasShelf = shelf => String(shelf?.name || '').normalize('NFC').trim().toLowerCase() === 'giải phẫu';
 
 // Lật trang sách chữ: mỗi trang rộng đúng khung đọc, chữ rộng tối đa 800px nằm giữa. gap là khoảng trống giữa hai trang liền nhau.
 // wide (sách hình như Grays Atlas): trang rộng hết khung, không giới hạn 800px, để hình bung theo cỡ cửa sổ.

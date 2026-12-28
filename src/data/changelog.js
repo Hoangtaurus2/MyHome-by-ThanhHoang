@@ -9,7 +9,8 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       changed: [
-        'Sách dịch hình (Grays Atlas): Lật trang dùng hết bề rộng cửa sổ, hình to theo cỡ app/web; tiêu đề trang không còn bị che.'
+        'Sách dịch hình (Grays Atlas): Lật trang dùng hết bề rộng cửa sổ, hình to theo cỡ app/web; tiêu đề trang không còn bị che.',
+        'Kệ Giải phẫu có thêm chế độ Điện thoại: mỗi lần một trang sách, nhãn chữ trên hình được che, chạm vào nhãn để hiện, chạm lần nữa để che lại.'
       ],
       fixed: [
         'Sách chữ và sách hình: ẩn thanh Mục lục / Chỉnh sửa / Lưu có sẵn trong file vì trong khung đọc không bấm được (khung chặn script), trước đây còn che mất phần đầu trang.'

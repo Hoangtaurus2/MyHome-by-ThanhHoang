@@ -522,7 +522,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: tauri-app
 
 **src/modules/translated-books-data.js**: Sách dịch (0.6.66): Kệ sách → Sách → Chương. Mỗi chương là một file HTML trên Storage: books/<mã chương>.html.
-- Export: READER_ROLES, userChapterCount, chapterMinRole, canReadChapter, lockedMessage, chapterPath, newBookId, emptyCatalog, normalizeCatalog, changedMinRoles, chapterFileOrder, suggestChapterTitle, formatBookSize, spreadStart, NO_SCRIPT_POLICY, withNoScriptPolicy, isPhoneDevice, spreadFits, isCardShelf, isTextShelf, columnLayout, dragTurn
+- Export: READER_ROLES, userChapterCount, chapterMinRole, canReadChapter, lockedMessage, chapterPath, newBookId, emptyCatalog, normalizeCatalog, changedMinRoles, chapterFileOrder, suggestChapterTitle, formatBookSize, spreadStart, NO_SCRIPT_POLICY, withNoScriptPolicy, isPhoneDevice, spreadFits, isCardShelf, isTextShelf, isAtlasShelf, columnLayout, dragTurn
 - Dùng ở: translated-books-web.js, translated-books.js
 - Test: translated-books
 

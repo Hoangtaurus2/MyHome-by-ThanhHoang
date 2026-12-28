@@ -8,7 +8,7 @@ import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { escapeHtml } from './access-policy.js';
 import { askConfirm } from './ask-confirm.js';
-import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, chapterPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, isTextShelf, spreadFits } from './translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, chapterPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, isTextShelf, isAtlasShelf, spreadFits } from './translated-books-data.js';
 import { isTauriApp } from './tauri-app.js';
 import { readPins } from './translated-books-pins.js';
 import { openTextBook } from './translated-books-web.js';
@@ -191,10 +191,13 @@ function escapeBack() {
   goBack();
 }
 
+// Đang lật từng trang: Lật trang, hoặc Điện thoại của sách hình (kệ Giải phẫu, cũng lật từng trang).
+const paging = reader => reader?.mode === 'flip' || Boolean(reader?.web && reader.mode === 'phone');
+
 function onKey(event) {
   if (!view || document.querySelector('[data-ask-confirm], [data-books-ask]')) return;
   if (event.key === 'Escape') { event.preventDefault(); escapeBack(); return; }
-  if (view.reader?.mode === 'flip') flipKey(event);
+  if (paging(view.reader)) flipKey(event);
 }
 
 function toast(message, event) {
@@ -264,22 +267,22 @@ function shelfPage(shelf) {
 
 // Chế độ đọc: Cuộn dọc, Lật trang, Điện thoại (tên chú thích nằm ngay chỗ số trên hình). Điện thoại mặc định chế độ Điện thoại.
 const MODES = ['scroll', 'flip', 'phone'];
-// Kệ sách chữ (isTextShelf) chỉ có Cuộn dọc và Lật trang.
-const readMode = (text = false) => {
+// Kệ sách chữ (isTextShelf) chỉ có Cuộn dọc và Lật trang; kệ Giải phẫu (isAtlasShelf) có thêm Điện thoại (che nhãn trên hình).
+const readMode = (text = false, atlas = false) => {
   const saved = localStorage.getItem(MODE_KEY);
-  if (text) return saved === 'flip' ? 'flip' : 'scroll';
+  if (text) return saved === 'flip' || (atlas && saved === 'phone') ? saved : 'scroll';
   return MODES.includes(saved) ? saved : isPhone() ? 'phone' : 'scroll';
 };
-const modeSwitch = (mode, text = false) => `<div class="books-mode" role="group" aria-label="Chế độ đọc">
+const modeSwitch = (mode, text = false, atlas = false) => `<div class="books-mode" role="group" aria-label="Chế độ đọc">
     <button type="button" data-mode="scroll" class="${mode === 'scroll' ? 'is-active' : ''}" aria-pressed="${mode === 'scroll'}">Cuộn dọc</button>
     <button type="button" data-mode="flip" class="${mode === 'flip' ? 'is-active' : ''}" aria-pressed="${mode === 'flip'}">Lật trang</button>
-    ${text ? '' : `<button type="button" data-mode="phone" class="${mode === 'phone' ? 'is-active' : ''}" aria-pressed="${mode === 'phone'}">Điện thoại</button>`}
+    ${text && !atlas ? '' : `<button type="button" data-mode="phone" class="${mode === 'phone' ? 'is-active' : ''}" aria-pressed="${mode === 'phone'}">Điện thoại</button>`}
   </div>`;
 
 function bookPage(shelf, book) {
   const current = role();
   return `<div class="books-heading"><div><span class="eyebrow ink">${escapeHtml(shelf.name)}</span><h2>${escapeHtml(book.title)}</h2></div>${isAdmin() ? adminButton('add-chapter', 'Thêm chương') : ''}</div>
-    <div class="books-mode-row"><span>Chế độ đọc</span>${modeSwitch(readMode(isTextShelf(shelf)), isTextShelf(shelf))}</div>
+    <div class="books-mode-row"><span>Chế độ đọc</span>${modeSwitch(readMode(isTextShelf(shelf), isAtlasShelf(shelf)), isTextShelf(shelf), isAtlasShelf(shelf))}</div>
     ${view.busy ? `<p class="books-busy">${escapeHtml(view.busy)}</p>` : ''}
     ${book.chapters.length ? `<ol class="books-chapters">${book.chapters.map((chapter, index) => {
       const open = canReadChapter(current, index, book.chapters.length);
@@ -528,7 +531,8 @@ async function openChapter(chapterId, event) {
   if (!canReadChapter(role(), index, book.chapters.length)) return toast(lockedMessage(role(), book.chapters.length), event);
   const chapter = book.chapters[index];
   const text = isTextShelf(shelf);
-  const mode = readMode(text);
+  const atlas = text && isAtlasShelf(shelf);
+  const mode = readMode(text, atlas);
   view.reader = { chapter, mode, text, pages: [], page: 0, url: '', doc: null };
   // Chỉ điện thoại mới phóng toàn màn hình + ẩn thanh công cụ (máy tính đủ chỗ, giữ nguyên).
   if (isPhone()) {
@@ -538,7 +542,7 @@ async function openChapter(chapterId, event) {
   }
   updateRotation();
   view.root.querySelector('[data-books-crumbs]').innerHTML = crumbs();
-  view.root.querySelector('[data-books-tools]').innerHTML = `<span class="books-page-count" data-page-count></span>${modeSwitch(mode, text)}`;
+  view.root.querySelector('[data-books-tools]').innerHTML = `<span class="books-page-count" data-page-count></span>${modeSwitch(mode, text, atlas)}`;
   const body = view.root.querySelector('[data-books-body]');
   const flipButton = (step, side, label, name) => text ? '' : `<button type="button" class="icon-btn books-flip-btn is-${side}" data-flip="${step}" aria-label="${label}">${icon(name, 22)}</button>`;
   body.innerHTML = `<div class="books-reader is-${mode === 'flip' ? 'flip' : 'scroll'}"><p class="books-empty" data-reader-status>Đang tải chương ${escapeHtml(chapter.title)}${chapter.size ? ` (${formatBookSize(chapter.size)})` : ''}…</p>
@@ -770,7 +774,7 @@ function prepareTextFrame(frame, reader) {
   });
   Object.assign(reader, { doc, frame });
   doc.addEventListener('mousemove', event => { if (event.clientY < 70) showBar(); });
-  doc.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); escapeBack(); } else if (reader.mode === 'flip') flipKey(event); });
+  doc.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); escapeBack(); } else if (paging(reader)) flipKey(event); });
   setReaderMode(reader.mode);
 }
 
@@ -838,7 +842,7 @@ function showPages() {
 
 function turnPage(step) {
   const reader = view?.reader;
-  if (!reader?.doc || reader.mode !== 'flip') return;
+  if (!reader?.doc || !paging(reader)) return;
   if (reader.web) return reader.web.turn(step);
   const count = PER_VIEW;
   const next = reader.page + step * count;
