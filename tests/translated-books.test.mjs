@@ -123,6 +123,19 @@ assert.equal(spreadFits(1280, 1400), true);
   assert.deepEqual(unionBox([null]), { x0: 0, y0: 0, x1: 1, y1: 1 });
   // Khung vuông, vùng nội dung nửa giữa: ô 400×400 → khung phóng 800, đẩy 200 sang trái và lên trên.
   assert.deepEqual(fitCrop(1, { x0: 0.25, y0: 0.25, x1: 0.75, y1: 0.75 }, 400, 400), { full: 800, viewWidth: 400, viewHeight: 400, left: 200, top: 200 });
+  const { zoomAt, clampPan } = await import('../src/modules/translated-books-data.js');
+  // Ô 100×100 không cắt lề: phóng 2 lần tại tâm → dời (-50, -50), tâm vẫn ở tâm.
+  const base = { s: 1, x: 0, y: 0, left: 0, top: 0, cw: 100, ch: 100, vw: 100, vh: 100 };
+  const zoomed = zoomAt(base, 2, 50, 50);
+  assert.deepEqual([zoomed.s, zoomed.x, zoomed.y], [2, -50, -50]);
+  // Kéo quá tay không lộ khoảng trống: x nằm trong [-100, 0].
+  assert.deepEqual([clampPan({ ...zoomed, x: 80 }).x, clampPan({ ...zoomed, x: -500 }).x], [0, -100]);
+  // Không thu nhỏ dưới cỡ thường, không phóng quá 6 lần.
+  assert.equal(zoomAt(base, 0.3, 50, 50).s, 1);
+  assert.equal(zoomAt(base, 40, 50, 50).s, 6);
+  // Ô nhìn nới rộng 300 (cả trang): chưa phóng thì hình 100 nằm giữa (x = 100); phóng 2 lần vẫn hẹp hơn ô → vẫn nằm giữa.
+  assert.equal(clampPan({ ...base, vw: 300 }).x, 100);
+  assert.equal(zoomAt({ ...base, vw: 300, x: 100 }, 2, 150, 50).x, 50);
   assert.equal(dragTurn(-200, 900, 1440), 1);
   assert.equal(dragTurn(200, 900, 1440), -1);
   assert.equal(dragTurn(-40, 60, 375), 1);

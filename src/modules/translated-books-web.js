@@ -1,5 +1,5 @@
 // Khung đọc sách chữ (0.7.38, kệ Phục hồi chức năng): Cuộn dọc giữ nguyên trang web của file; Lật trang chia nội dung thành từng trang vừa màn hình (cột CSS), kéo chuột hoặc vuốt ngang để chuyển.
-import { columnLayout, dragTurn, inkBox, unionBox, fitCrop } from './translated-books-data.js';
+import { columnLayout, dragTurn, inkBox, unionBox, fitCrop, clampPan, zoomAt } from './translated-books-data.js';
 
 const STYLE = `
 /* Thanh Mục lục / Chỉnh sửa / Lưu của file chạy bằng script, mà khung đọc chặn script nên bấm không được: ẩn đi, bỏ chỗ chừa cho nó. */
@@ -36,7 +36,11 @@ html.bk-lat .bk-trang-hinh .hinh { overflow: hidden; margin: 2px auto 0; }
 html.bk-lat.bk-sach-hinh main > header, html.bk-lat .bk-trang-hinh .vuot { display: none; }
 html.bk-lat .bk-trang-hinh h2 { margin: 0; font-size: 15px; line-height: 1.3; }
 html.bk-lat .bk-trang-hinh h2 .tr { font-size: 12px; }
-html.bk-lat .bk-trang-hinh .kh { min-width: 0 !important; max-width: none; margin: 0; }
+html.bk-lat .bk-trang-hinh .kh { min-width: 0 !important; max-width: none; margin: 0; transform-origin: 0 0; }
+/* Phóng to hình: kéo hai ngón / chụm bàn rê / bấm đúp. Ô hình tự xử lý cảm ứng (không để trình duyệt phóng cả trang). */
+html.bk-lat .bk-trang-hinh .hinh { touch-action: none; }
+html.bk-zoom .bk-trang-hinh .hinh { cursor: grab; }
+html.bk-zoom.bk-keo .bk-trang-hinh .hinh { cursor: grabbing; }
 /* Điện thoại (kệ Giải phẫu): như Lật trang, thêm che nhãn chữ trên hình; chạm nhãn để hiện / che lại. */
 html.bk-che .kh .n { color: transparent !important; background: #e8ddd0; box-shadow: 0 0 0 2px #e8ddd0; border-radius: 3px; cursor: pointer; }
 html.bk-che .kh .n * { visibility: hidden; }
@@ -98,6 +102,46 @@ export function openTextBook(frame, { onPage, onTap, topInset = () => 0 }) {
     layout();
   }
   const FULL = { x0: 0, y0: 0, x1: 1, y1: 1 };
+  const fits = new WeakMap();
+  // Hình đang phóng to (mỗi lúc một hình). Lật sang trang khác hoặc đổi cỡ màn hình thì trả về cỡ thường.
+  let zoom = null;
+  // Lúc phóng, ô nhìn nới ra cả trang (bề ngang cột × chiều cao còn lại) để thấy được nhiều chi tiết; trả về cỡ cũ khi thôi phóng.
+  function widen(state, on) {
+    const fit = fits.get(state.box);
+    state.box.closest('section').style.paddingTop = on ? `${fit.inset}px` : fit.pad;
+    Object.assign(state.holder.style, on ? { width: `${fit.pageWidth}px`, height: `${fit.pageHeight}px` } : fit.view);
+  }
+  function applyZoom(next) {
+    const on = Boolean(next && next.s > 1.01);
+    if (!on) return resetZoom();
+    if (zoom && zoom.holder !== next.holder) resetZoom();
+    if (!zoom) widen(next, true);
+    zoom = next;
+    next.box.style.transform = `translate(${next.x}px, ${next.y}px) scale(${next.s})`;
+    html.classList.add('bk-zoom');
+  }
+  function resetZoom() {
+    if (zoom) { zoom.box.style.transform = ''; widen(zoom, false); }
+    zoom = null;
+    html.classList.remove('bk-zoom');
+  }
+  const holderOf = target => (flipping() ? target?.closest?.('.bk-trang-hinh .hinh') : null);
+  function zoomState(holder) {
+    const box = holder.querySelector(':scope > .kh');
+    if (zoom?.holder === holder) return zoom;
+    const fit = fits.get(box);
+    // Ô nhìn tính theo cỡ cả trang (sẽ nới ra khi phóng); chưa phóng thì hình nằm giữa như đang thấy.
+    return fit ? clampPan({ box, holder, s: 1, x: 0, y: 0, left: fit.left, top: fit.top, cw: fit.cw, ch: fit.ch, vw: fit.pageWidth, vh: fit.pageHeight }) : null;
+  }
+  // Toạ độ điểm trong ô nhìn đã nới (ô nới ra đều hai bên, nội dung không xê dịch so với lúc chưa nới).
+  function pointInWide(holder, x, y) {
+    const box = holder.querySelector(':scope > .kh');
+    const fit = fits.get(box);
+    const [px, py] = pointIn(holder, x, y);
+    if (zoom?.holder === holder || !fit) return [px, py];
+    return [px + (fit.pageWidth - fit.cw) / 2, py + (fit.pageHeight - fit.ch) / 2];
+  }
+  const pointIn = (holder, x, y) => { const rect = holder.getBoundingClientRect(); return [x - rect.left, y - rect.top]; };
   // Phóng hình cho vừa trang: cả khung (ảnh + nhãn) phóng cùng tỉ lệ, chỉ cắt phần lề trắng nằm ngoài vùng nội dung.
   function fitFigures(room, column) {
     const inset = topInset();
@@ -112,8 +156,11 @@ export function openTextBook(frame, { onPage, onTap, topInset = () => 0 }) {
       const space = Math.max(room - other - 6 - inset, 160);
       const fit = fitCrop(ratio, crops.get(box) || FULL, column, space);
       // Hình đã chạm hai mép ngang (màn hình đứng) thì còn dư chiều cao: hạ cả trang xuống giữa, chừa chỗ thanh công cụ nổi để thấy tiêu đề trang.
-      section.style.paddingTop = `${Math.floor(inset + Math.max(0, space - fit.viewHeight) / 2)}px`;
-      Object.assign(holder.style, { width: `${Math.floor(fit.viewWidth)}px`, height: `${Math.floor(fit.viewHeight)}px` });
+      const pad = `${Math.floor(inset + Math.max(0, space - fit.viewHeight) / 2)}px`;
+      const view = { width: `${Math.floor(fit.viewWidth)}px`, height: `${Math.floor(fit.viewHeight)}px` };
+      fits.set(box, { left: fit.left, top: fit.top, cw: Math.floor(fit.viewWidth), ch: Math.floor(fit.viewHeight), pageWidth: Math.floor(column), pageHeight: Math.floor(space), inset, pad, view });
+      section.style.paddingTop = pad;
+      Object.assign(holder.style, view);
       Object.assign(box.style, { width: `${fit.full}px`, marginLeft: `${-fit.left}px`, marginTop: `${-fit.top}px` });
     }
   }
@@ -163,7 +210,9 @@ export function openTextBook(frame, { onPage, onTap, topInset = () => 0 }) {
   };
 
   function go(next, { instant = false } = {}) {
-    page = Math.min(Math.max(next, 0), total - 1);
+    const target = Math.min(Math.max(next, 0), total - 1);
+    if (target !== page) resetZoom();
+    page = target;
     slideTo(page * width(), instant);
     // Trang nằm giữa một khối dài thì không có khối nào bắt đầu ở đó: lấy khối liền trước.
     const at = firstBlock(element => pageOf(element) >= page);
@@ -172,6 +221,7 @@ export function openTextBook(frame, { onPage, onTap, topInset = () => 0 }) {
   }
 
   function layout() {
+    resetZoom();
     if (!flipping()) return;
     const size = columnLayout(width(), figurePages.length > 0);
     Object.assign(flow.style, { columnWidth: `${size.column}px`, columnGap: `${size.gap}px`, padding: `${size.top}px ${size.gap / 2}px` });
@@ -199,6 +249,7 @@ export function openTextBook(frame, { onPage, onTap, topInset = () => 0 }) {
       win.cancelAnimationFrame(frameId);
       doc.body.scrollLeft = 0;
       flow.removeAttribute('style');
+      resetZoom();
       unfitFigures();
       if (place) place.scrollIntoView({ behavior: 'instant' });
       else win.scrollTo({ top: 0, behavior: 'instant' });
@@ -209,12 +260,56 @@ export function openTextBook(frame, { onPage, onTap, topInset = () => 0 }) {
   // Kéo chuột (máy tính) hoặc vuốt ngang (điện thoại).
   let drag = null;
   let dragged = false;
+  // Phóng to: touches = các ngón đang chạm lên ô hình, pinch = đang chụm/xoè hai ngón, pan = đang kéo hình đã phóng.
+  const touches = new Map();
+  let pinch = null;
+  let pan = null;
+  let lastTap = null;
   doc.addEventListener('pointerdown', event => {
     dragged = false;
+    const holder = holderOf(event.target);
+    if (holder && event.pointerType === 'touch') {
+      touches.set(event.pointerId, [event.clientX, event.clientY]);
+      if (touches.size === 2) {
+        const state = zoomState(holder);
+        if (state) {
+          // Ngón thứ hai chạm: bỏ lượt vuốt lật trang đang dở, chuyển sang chụm phóng.
+          if (drag && dragged) slideTo(page * width(), true);
+          drag = null; pan = null; dragged = true;
+          const [[ax, ay], [bx, by]] = [...touches.values()];
+          pinch = { holder, start: state, distance: Math.hypot(ax - bx, ay - by) || 1, mid: pointInWide(holder, (ax + bx) / 2, (ay + by) / 2), zoomed: zoom?.holder === holder };
+          return;
+        }
+      }
+    }
+    if (zoom && holder === zoom.holder && event.isPrimary && event.button === 0) {
+      pan = { x: event.clientX, y: event.clientY, start: zoom };
+      drag = null;
+      return;
+    }
     if (flipping() && event.isPrimary && event.button === 0) drag = { x: event.clientX, y: event.clientY, at: event.timeStamp, left: 0 };
     else drag = null;
   });
   doc.addEventListener('pointermove', event => {
+    if (touches.has(event.pointerId)) touches.set(event.pointerId, [event.clientX, event.clientY]);
+    if (pinch) {
+      if (touches.size < 2) return;
+      const [[ax, ay], [bx, by]] = [...touches.values()];
+      // Ô nhìn chỉ nới ra từ lượt chụm đầu tiên: trước đó toạ độ đo theo ô cũ thì quy đổi sang ô nới.
+      const [mx, my] = zoom?.holder === pinch.holder ? pointIn(pinch.holder, (ax + bx) / 2, (ay + by) / 2) : pointInWide(pinch.holder, (ax + bx) / 2, (ay + by) / 2);
+      const scaled = zoomAt(pinch.start, pinch.start.s * Math.hypot(ax - bx, ay - by) / pinch.distance, pinch.mid[0], pinch.mid[1]);
+      applyZoom(clampPan({ ...scaled, x: scaled.x + mx - pinch.mid[0], y: scaled.y + my - pinch.mid[1] }));
+      return;
+    }
+    if (pan) {
+      const dx = event.clientX - pan.x;
+      const dy = event.clientY - pan.y;
+      if (!dragged && Math.hypot(dx, dy) < 5) return;
+      dragged = true;
+      html.classList.add('bk-keo');
+      applyZoom(clampPan({ ...pan.start, x: pan.start.x + dx, y: pan.start.y + dy }));
+      return;
+    }
     if (!drag || !event.isPrimary) return;
     const dx = event.clientX - drag.x;
     if (!dragged) {
@@ -228,6 +323,16 @@ export function openTextBook(frame, { onPage, onTap, topInset = () => 0 }) {
     doc.body.scrollLeft = drag.left - dx;
   });
   const release = event => {
+    touches.delete(event.pointerId);
+    if (pinch) { if (touches.size < 2) pinch = null; return; }
+    if (pan) { pan = null; html.classList.remove('bk-keo'); return; }
+    // Chạm đúp lên hình (điện thoại): phóng to 2,5 lần tại chỗ chạm, chạm đúp lần nữa trả về.
+    const holder = event.type === 'pointerup' && event.pointerType === 'touch' && !dragged ? holderOf(event.target) : null;
+    if (holder) {
+      const near = lastTap && event.timeStamp - lastTap.at < 320 && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 30;
+      lastTap = near ? null : { at: event.timeStamp, x: event.clientX, y: event.clientY };
+      if (near) toggleZoom(holder, event.clientX, event.clientY);
+    }
     if (!drag || !event.isPrimary) return;
     const step = dragged && event.type === 'pointerup' ? dragTurn(event.clientX - drag.x, event.timeStamp - drag.at, width()) : 0;
     drag = null;
@@ -237,6 +342,32 @@ export function openTextBook(frame, { onPage, onTap, topInset = () => 0 }) {
   doc.addEventListener('pointerup', release);
   doc.addEventListener('pointercancel', release);
   doc.addEventListener('dragstart', event => { if (flipping()) event.preventDefault(); });
+  function toggleZoom(holder, clientX, clientY) {
+    const state = zoomState(holder);
+    if (!state) return;
+    if (zoom?.holder === holder) return applyZoom({ ...state, s: 1, x: 0, y: 0 });
+    const [cx, cy] = pointInWide(holder, clientX, clientY);
+    applyZoom(zoomAt(state, 2.5, cx, cy));
+  }
+  // Máy tính: bấm đúp lên hình để phóng / trả về; chụm bàn rê (hoặc Ctrl + lăn chuột) để phóng dần; đang phóng thì lăn / vuốt hai ngón để dời hình.
+  doc.addEventListener('dblclick', event => {
+    const holder = holderOf(event.target);
+    if (!holder || event.pointerType === 'touch') return;
+    event.preventDefault();
+    toggleZoom(holder, event.clientX, event.clientY);
+  });
+  doc.addEventListener('wheel', event => {
+    const holder = holderOf(event.target);
+    if (!holder || (!event.ctrlKey && zoom?.holder !== holder)) return;
+    event.preventDefault();
+    const state = zoomState(holder);
+    if (!state) return;
+    if (zoom && zoom.holder !== holder) resetZoom();
+    if (event.ctrlKey) {
+      const [cx, cy] = pointInWide(holder, event.clientX, event.clientY);
+      applyZoom(zoomAt(state, state.s * Math.exp(-event.deltaY * 0.01), cx, cy));
+    } else applyZoom(clampPan({ ...state, x: state.x - event.deltaX, y: state.y - event.deltaY }));
+  }, { passive: false });
   doc.addEventListener('click', event => {
     if (dragged) { dragged = false; event.preventDefault(); return; }
     const label = html.classList.contains('bk-che') && event.target.closest?.('.kh .n');

@@ -180,3 +180,25 @@ export function fitCrop(ratio, crop, width, height) {
   const full = Math.min(width / cropWidth, height / cropHeight);
   return { full, viewWidth: full * cropWidth, viewHeight: full * cropHeight, left: full * crop.x0, top: full * crop.y0 / ratio };
 }
+
+// Phóng to hình (sách hình): z = { s, x, y, left, top, cw, ch, vw, vh } — s độ phóng, x/y dịch chuyển (px),
+// left/top phần khung nằm ngoài vùng nội dung (lề trắng đã cắt), cw×ch cỡ vùng nội dung lúc chưa phóng, vw×vh cỡ ô nhìn
+// (lúc phóng, ô nhìn nới ra cả trang). Một điểm p của khung (chưa phóng) nằm ở -left + x + s·p trong ô nhìn.
+export const ZOOM_MAX = 6;
+// Mỗi chiều: nội dung nhỏ hơn ô nhìn thì nằm giữa, lớn hơn thì luôn phủ kín ô (không kéo lộ khoảng trống).
+function panAxis(pos, offset, scale, content, view) {
+  const start = -offset + pos + scale * offset;
+  const size = scale * content;
+  const want = size <= view ? (view - size) / 2 : Math.min(0, Math.max(view - size, start));
+  return pos + want - start;
+}
+export function clampPan(z) {
+  return { ...z, x: panAxis(z.x, z.left, z.s, z.cw, z.vw), y: panAxis(z.y, z.top, z.s, z.ch, z.vh) };
+}
+// Đổi độ phóng sang scale mà điểm (cx, cy) trong ô nhìn đứng yên dưới ngón tay / con trỏ.
+export function zoomAt(z, scale, cx, cy) {
+  const s = Math.min(ZOOM_MAX, Math.max(1, scale));
+  const px = (cx + z.left - z.x) / z.s;
+  const py = (cy + z.top - z.y) / z.s;
+  return clampPan({ ...z, s, x: cx + z.left - s * px, y: cy + z.top - s * py });
+}

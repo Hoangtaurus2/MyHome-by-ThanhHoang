@@ -9,7 +9,8 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       changed: [
-        'Sách hình (Grays Atlas), Lật trang và Điện thoại: hình chạm hai mép ngang (điện thoại dựng đứng) thì cả trang hạ xuống giữa màn hình, chừa chỗ thanh công cụ để luôn thấy tiêu đề trang; bỏ dòng "Vuốt ngang để xem hết hình" vì hình đã vừa khung.'
+        'Sách hình (Grays Atlas), Lật trang và Điện thoại: hình chạm hai mép ngang (điện thoại dựng đứng) thì cả trang hạ xuống giữa màn hình, chừa chỗ thanh công cụ để luôn thấy tiêu đề trang; bỏ dòng "Vuốt ngang để xem hết hình" vì hình đã vừa khung.',
+        'Sách hình (Grays Atlas), Lật trang và Điện thoại: phóng to hình để xem chi tiết. Điện thoại chụm / xoè hai ngón hoặc chạm đúp; máy tính bấm đúp, chụm bàn rê hoặc Ctrl + lăn chuột; kéo để dời hình. Lúc phóng, hình dùng cả trang; nhãn phóng theo và vẫn chạm để hiện được.'
       ]
     }
   },

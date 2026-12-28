@@ -61,6 +61,11 @@ const HELP_HTML = `<h3>Hướng dẫn đọc Sách dịch</h3>
   <ul>
     <li><b>Cuộn dọc</b>: đọc như một trang web. <b>Lật trang</b>: mỗi trang vừa một màn hình.</li>
     <li>Chuyển trang: điện thoại vuốt ngang, máy tính kéo chuột sang trái / phải (hoặc phím ← →).</li>
+  </ul>
+  <h3>Kệ Giải phẫu (sách hình)</h3>
+  <ul>
+    <li><b>Lật trang</b> / <b>Điện thoại</b>: mỗi lần một trang sách, hình to vừa màn hình. Điện thoại che nhãn chữ, chạm nhãn để hiện / che lại.</li>
+    <li><b>Phóng to</b>: điện thoại chụm / xoè hai ngón hoặc chạm đúp lên hình; máy tính bấm đúp, chụm bàn rê hoặc Ctrl + lăn chuột. Đang phóng thì kéo (hoặc vuốt hai ngón trên bàn rê) để dời hình; bấm / chạm đúp lần nữa để trả về. Sang trang khác hình tự trả về cỡ thường.</li>
   </ul>`;
 
 // Toàn màn hình khi đọc: web dùng Fullscreen API (cần gọi ngay trong lượt bấm), app Mac phóng cửa sổ.
