@@ -44,7 +44,9 @@ html.bk-zoom.bk-keo .bk-trang-hinh .hinh { cursor: grabbing; }
 /* Điện thoại (kệ Giải phẫu): như Lật trang, thêm che nhãn chữ trên hình; chạm nhãn để hiện / che lại. */
 html.bk-che .kh .n { color: transparent !important; background: #e8ddd0; box-shadow: 0 0 0 2px #e8ddd0; border-radius: 3px; cursor: pointer; }
 html.bk-che .kh .n * { visibility: hidden; }
-html.bk-che .kh .n.bk-mo { color: #231f20 !important; background: #fff6dc; box-shadow: 0 0 0 2px #f0c65a; }
+html.bk-che .kh .n.bk-mo { color: #231f20 !important; background: #fff6dc; box-shadow: 0 0 0 2px #f0c65a, 0 3px 10px rgba(40, 35, 25, .25); z-index: 3; }
+/* Nhãn trên màn hình nhỏ chỉ cao vài px: nới vùng chạm ra quanh ô che. */
+html.bk-che .kh .n::before { content: ''; position: absolute; inset: -7px -5px; }
 html.bk-che .kh .n.bk-mo * { visibility: visible; }
 @media (max-width: 600px) { html.bk-lat table { font-size: 12.5px; } html.bk-lat :is(td, th) { padding: 4px 5px; } }
 `;
@@ -119,11 +121,40 @@ export function openTextBook(frame, { onPage, onTap, topInset = () => 0 }) {
     zoom = next;
     next.box.style.transform = `translate(${next.x}px, ${next.y}px) scale(${next.s})`;
     html.classList.add('bk-zoom');
+    sizeOpenLabels(next.box);
   }
+  // Nhãn đang mở: phóng chữ lên tối thiểu ~15px trên màn hình cho dễ đọc (tính cả độ phóng hình), neo đúng phía đường chỉ.
+  const ANCHOR = { l: ['left center', ''], r: ['right center', ''], c: ['center', 'translateX(-50%) '], x: ['center', 'translate(-50%, -50%) rotate(-90deg) '] };
+  function sizeLabel(label) {
+    const kind = ['x', 'c', 'r', 'l'].find(name => label.classList.contains(name)) || 'l';
+    const [origin, base] = ANCHOR[kind];
+    if (!label.classList.contains('bk-mo')) { label.style.transform = ''; label.style.transformOrigin = ''; return; }
+    const scale = zoom?.box.contains(label) ? zoom.s : 1;
+    label.style.transform = '';
+    const view = label.closest('.hinh')?.getBoundingClientRect();
+    const plain = label.getBoundingClientRect();
+    const size = parseFloat(win.getComputedStyle(label).fontSize) * scale || 15;
+    // Không phóng chữ to hơn bề ngang khung hình (nhãn dài như "Đầu dài cơ nhị đầu cánh tay (đã cắt)").
+    const room = view && plain.width ? (view.width - 8) / plain.width : 4;
+    const grow = Math.min(4, room, Math.max(1, 15 / size));
+    label.style.transformOrigin = origin;
+    if (grow <= 1.02) return;
+    label.style.transform = `${base}scale(${grow})`;
+    if (!view) return;
+    // Phóng xong mà tràn ra mép khung (bị cắt) thì đẩy nhãn vào trong.
+    const rect = label.getBoundingClientRect();
+    const dx = rect.right > view.right - 4 ? view.right - 4 - rect.right : rect.left < view.left + 4 ? view.left + 4 - rect.left : 0;
+    const dy = rect.bottom > view.bottom - 4 ? view.bottom - 4 - rect.bottom : rect.top < view.top + 4 ? view.top + 4 - rect.top : 0;
+    if (dx || dy) label.style.transform = `translate(${dx / scale}px, ${dy / scale}px) ${base}scale(${grow})`;
+  }
+  const sizeOpenLabels = box => box?.querySelectorAll('.n.bk-mo').forEach(sizeLabel);
+
   function resetZoom() {
+    const box = zoom?.box;
     if (zoom) { zoom.box.style.transform = ''; widen(zoom, false); }
     zoom = null;
     html.classList.remove('bk-zoom');
+    sizeOpenLabels(box);
   }
   const holderOf = target => (flipping() ? target?.closest?.('.bk-trang-hinh .hinh') : null);
   function zoomState(holder) {
@@ -371,7 +402,7 @@ export function openTextBook(frame, { onPage, onTap, topInset = () => 0 }) {
   doc.addEventListener('click', event => {
     if (dragged) { dragged = false; event.preventDefault(); return; }
     const label = html.classList.contains('bk-che') && event.target.closest?.('.kh .n');
-    if (label) { event.preventDefault(); label.classList.toggle('bk-mo'); return; }
+    if (label) { event.preventDefault(); label.classList.toggle('bk-mo'); sizeLabel(label); return; }
     const link = event.target.closest?.('a[href]');
     const hash = link?.getAttribute('href') || '';
     if (flipping() && hash.startsWith('#')) {

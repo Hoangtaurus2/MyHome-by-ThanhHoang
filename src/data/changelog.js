@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.44',
+    date: '2026-12-28',
+    title: 'Sách dịch: nhãn mở ra chữ to dễ đọc',
+    status: 'local',
+    changes: {
+      changed: [
+        'Kệ Giải phẫu, chế độ Điện thoại: chạm mở nhãn thì chữ phóng lên cỡ dễ đọc (khoảng 15px trên màn hình, tính cả lúc phóng hình), luôn nằm trong khung hình; vùng chạm quanh mỗi ô che rộng hơn.'
+      ]
+    }
+  },
+  {
     version: '0.7.43',
     date: '2026-12-28',
     title: 'Sách dịch: phóng to hình Grays Atlas, hạ trang xuống giữa',
