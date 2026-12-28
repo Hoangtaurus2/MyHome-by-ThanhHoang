@@ -31,8 +31,11 @@ html.bk-lat .bk-trang-hinh { break-before: column; -webkit-column-break-before: 
 html.bk-lat .bk-trang-hinh.bk-dau { break-before: auto; -webkit-column-break-before: auto; }
 /* Hình atlas giữ đúng tỉ lệ khung (nhãn đặt theo % khung): bỏ giới hạn chiều cao chung của hình, JS đã co cả khung. */
 html.bk-lat .bk-trang-hinh .kh img { max-height: none; height: auto; }
-html.bk-lat .bk-trang-hinh .hinh { overflow: hidden; margin: 8px auto 0; }
-html.bk-lat .bk-trang-hinh h2 { margin-top: 0; }
+html.bk-lat .bk-trang-hinh .hinh { overflow: hidden; margin: 2px auto 0; }
+/* Lật trang / Điện thoại của sách hình là để xem hình: bỏ phần đầu chương, tiêu đề trang nhỏ lại, nhường chỗ cho hình. */
+html.bk-lat.bk-sach-hinh main > header { display: none; }
+html.bk-lat .bk-trang-hinh h2 { margin: 0; font-size: 15px; line-height: 1.3; }
+html.bk-lat .bk-trang-hinh h2 .tr { font-size: 12px; }
 html.bk-lat .bk-trang-hinh .kh { min-width: 0 !important; max-width: none; margin: 0; }
 /* Điện thoại (kệ Giải phẫu): như Lật trang, thêm che nhãn chữ trên hình; chạm nhãn để hiện / che lại. */
 html.bk-che .kh .n { color: transparent !important; background: #e8ddd0; box-shadow: 0 0 0 2px #e8ddd0; border-radius: 3px; cursor: pointer; }
@@ -64,6 +67,7 @@ export function openTextBook(frame, { onPage, onTap }) {
     return [box, w > 0 && h > 0 ? w / h : 0];
   }));
   figurePages.forEach((section, index) => section.classList.add('bk-trang-hinh', ...(index ? [] : ['bk-dau'])));
+  if (figurePages.length) html.classList.add('bk-sach-hinh');
   // Vùng có nội dung của mỗi hình (nét vẽ trong ảnh + các nhãn chữ), để cắt lề trắng của trang gốc cho hình to hơn.
   const crops = new Map();
   async function measureCrops() {
@@ -80,6 +84,8 @@ export function openTextBook(frame, { onPage, onTap }) {
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       let ink = null;
       try { ink = inkBox(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height); } catch { continue; }
+      // Không đọc được nét vẽ (ảnh chưa vẽ xong…) thì giữ nguyên cả trang, không cắt theo mỗi nhãn kẻo mất phần hình không có nhãn.
+      if (!ink) continue;
       const frameRect = box.getBoundingClientRect();
       if (!frameRect.width || !frameRect.height) continue;
       const labels = [...box.querySelectorAll('.n')].map(label => {
@@ -99,9 +105,9 @@ export function openTextBook(frame, { onPage, onTap }) {
       if (!ratio) continue;
       const tall = element => { const css = win.getComputedStyle(element); return element.offsetHeight + parseFloat(css.marginTop) + parseFloat(css.marginBottom); };
       const holder = box.parentElement;
-      let other = [...section.children].reduce((sum, child) => sum + (child === holder ? 8 : tall(child)), 0);
+      let other = [...section.children].reduce((sum, child) => sum + (child === holder ? 2 : tall(child)), 0);
       if (section.classList.contains('bk-dau') && section.previousElementSibling) other += tall(section.previousElementSibling);
-      const fit = fitCrop(ratio, crops.get(box) || FULL, column, Math.max(room - other - 16, 160));
+      const fit = fitCrop(ratio, crops.get(box) || FULL, column, Math.max(room - other - 6, 160));
       Object.assign(holder.style, { width: `${Math.floor(fit.viewWidth)}px`, height: `${Math.floor(fit.viewHeight)}px` });
       Object.assign(box.style, { width: `${fit.full}px`, marginLeft: `${-fit.left}px`, marginTop: `${-fit.top}px` });
     }

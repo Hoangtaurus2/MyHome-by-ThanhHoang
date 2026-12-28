@@ -137,7 +137,7 @@ export function columnLayout(frameWidth, wide = false) {
   // Sách hình chừa lề hẹp (16/32px) để hình to hết cỡ; sách chữ chừa lề rộng cho dễ đọc.
   const room = frameWidth - (wide ? (phone ? 16 : 32) : (phone ? 36 : 96));
   const column = wide ? room : Math.min(800, room);
-  return { column, gap: frameWidth - column, top: phone ? 18 : 32 };
+  return { column, gap: frameWidth - column, top: wide ? (phone ? 6 : 10) : phone ? 18 : 32 };
 }
 
 // Kéo ngang dx px trong ms mili giây: 1 sang trang sau, -1 về trang trước, 0 kéo chưa đủ (trả về chỗ cũ).

@@ -9,7 +9,8 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       changed: [
-        'Sách hình (Grays Atlas), Lật trang và Điện thoại: tự cắt lề trắng của trang gốc (giữ trọn hình và mọi nhãn), lề màn hình hẹp lại, nên hình phóng to hết chỗ trống. Ảnh và nhãn vẫn phóng cùng một tỉ lệ nên nhãn luôn đúng chỗ.'
+        'Sách hình (Grays Atlas), Lật trang và Điện thoại: tự cắt lề trắng của trang gốc (giữ trọn hình và mọi nhãn), lề màn hình hẹp lại, nên hình phóng to hết chỗ trống. Ảnh và nhãn vẫn phóng cùng một tỉ lệ nên nhãn luôn đúng chỗ.',
+        'Sách hình, Lật trang và Điện thoại: bỏ phần đầu chương, tiêu đề trang chữ nhỏ, lề trên dưới sát lại để hình to tối đa.'
       ]
     }
   },
