@@ -419,6 +419,13 @@ export function openTextBook(frame, { onPage, onTap, topInset = () => 0 }) {
     setMode,
     goStart: () => { if (flipping()) go(0); else win.scrollTo(0, 0); },
     turn: step => { if (flipping()) go(page + step); },
+    // Phím ↑ (all) mở / che hết nhãn trang đang xem, ↓ mở nhãn kế tiếp; chỉ khi nhãn đang bị che (Điện thoại).
+    reveal: all => {
+      if (!flipping() || !html.classList.contains('bk-che')) return;
+      const labels = figurePages.filter(section => pageOf(section) === page).flatMap(section => [...section.querySelectorAll('.kh .n')]);
+      const open = all ? labels.some(label => !label.classList.contains('bk-mo')) : true;
+      (all ? labels : labels.filter(label => !label.classList.contains('bk-mo')).slice(0, 1)).forEach(label => { label.classList.toggle('bk-mo', open); sizeLabel(label); });
+    },
     atStart: () => (flipping() ? page === 0 : win.scrollY < 40)
   };
 }

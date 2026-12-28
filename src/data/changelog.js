@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.45',
+    date: '2026-12-28',
+    title: 'Sách dịch: bóng đèn hướng dẫn đúng phần, phím ↑ ↓ cho sách hình',
+    status: 'local',
+    changes: {
+      changed: [
+        'Bóng đèn Sách dịch chỉ hướng dẫn phần đang xem: ngoài cùng, kệ Flash Cards, sách chữ hoặc kệ Giải phẫu, không còn gộp chung một bảng dài.',
+        'Kệ Giải phẫu, chế độ Điện thoại: phím ↑ mở hết nhãn trang đang xem (bấm lần nữa che lại), phím ↓ mở lần lượt từng nhãn.'
+      ]
+    }
+  },
+  {
     version: '0.7.44',
     date: '2026-12-28',
     title: 'Sách dịch: nhãn mở ra chữ to dễ đọc',

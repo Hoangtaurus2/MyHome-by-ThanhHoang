@@ -40,33 +40,57 @@ const BULB_ICON = '<svg viewBox="-2.5 -2.5 29 29" width="28" height="28" fill="n
 const FIT_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
   + '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
 const FIT_KEY = 'myhome-book-fit';
-const HELP_HTML = `<h3>Hướng dẫn đọc Sách dịch</h3>
+// Bóng đèn: chỉ hướng dẫn phần đang xem (ngoài cùng / kệ Flash Cards / sách chữ / sách hình).
+const ESC_KEY = '<li><kbd>Esc</kbd> về trang đầu chương, bấm tiếp để lùi ra ngoài</li>';
+const HELP = {
+  root: `<h3>Sách dịch</h3>
+  <ul>
+    <li>Chọn kệ → sách → chương để đọc. Mỗi kệ đọc một kiểu: mở kệ rồi bấm bóng đèn để xem hướng dẫn của kệ đó.</li>
+    <li>Bấm tên trên đường dẫn để quay lại tầng trước.</li>
+  </ul>`,
+  card: `<h3>Kệ Flash Cards</h3>
   <ul>
     <li><b>Cuộn dọc</b>: kéo xuống đọc liền mạch. <b>Lật trang</b>: mỗi lượt 2 trang (hình + chú thích), điện thoại tự xoay ngang.</li>
-    <li>Điện thoại: mở chương là tự phóng đầy màn hình, chạm vào chỗ trống để hiện thanh công cụ.</li>
     <li>Lật trang: tên chú thích bị băng che. Rê chuột hoặc chạm vào băng để xem.</li>
-    <li><b>Điện thoại</b>: tên chú thích nằm ngay chỗ số trên hình, chạm vào băng để xem. Chỉ hiện trang hình; số nào chưa gắn được lên hình thì liệt kê ngay dưới hình.</li>
+    <li><b>Điện thoại</b>: tên chú thích nằm ngay chỗ số trên hình, chạm vào băng để xem. Số nào chưa gắn được lên hình thì liệt kê ngay dưới hình.</li>
     <li><b>Co vừa trang</b> (nút góc trên bên trái, khi Cuộn dọc / Điện thoại): mỗi trang thu nhỏ vừa khít màn hình, bấm lần nữa để tắt.</li>
-    <li>Trang Mục lục: bấm tên thẻ để tới thẻ đó. Bấm tên chương trên đường dẫn để về trang đầu.</li>
+    <li>Trang Mục lục: bấm tên thẻ để tới thẻ đó. Điện thoại: vuốt ngang để lật trang.</li>
   </ul>
   <h3>Phím tắt (máy tính)</h3>
   <ul class="books-help-keys">
     <li><kbd>←</kbd> <kbd>→</kbd> lật trang trước / sau</li>
     <li><kbd>↑</kbd> mở hết băng che, bấm lần nữa che lại</li>
     <li><kbd>↓</kbd> mở lần lượt từng chú thích 1 → 2 → 3…</li>
-    <li><kbd>Esc</kbd> về trang đầu chương, bấm tiếp để lùi ra ngoài (lần đầu có thể chỉ thoát toàn màn hình)</li>
-  </ul>
-  <p>Điện thoại: vuốt ngang để lật trang.</p>
-  <h3>Kệ Phục hồi chức năng</h3>
+    ${ESC_KEY}
+  </ul>`,
+  text: `<h3>Sách chữ</h3>
   <ul>
     <li><b>Cuộn dọc</b>: đọc như một trang web. <b>Lật trang</b>: mỗi trang vừa một màn hình.</li>
-    <li>Chuyển trang: điện thoại vuốt ngang, máy tính kéo chuột sang trái / phải (hoặc phím ← →).</li>
+    <li>Chuyển trang: điện thoại vuốt ngang, máy tính kéo chuột sang trái / phải.</li>
   </ul>
-  <h3>Kệ Giải phẫu (sách hình)</h3>
+  <h3>Phím tắt (máy tính)</h3>
+  <ul class="books-help-keys">
+    <li><kbd>←</kbd> <kbd>→</kbd> lật trang trước / sau (Lật trang)</li>
+    ${ESC_KEY}
+  </ul>`,
+  atlas: `<h3>Kệ Giải phẫu (sách hình)</h3>
   <ul>
-    <li><b>Lật trang</b> / <b>Điện thoại</b>: mỗi lần một trang sách, hình to vừa màn hình. Điện thoại che nhãn chữ, chạm nhãn để hiện / che lại.</li>
-    <li><b>Phóng to</b>: điện thoại chụm / xoè hai ngón hoặc chạm đúp lên hình; máy tính bấm đúp, chụm bàn rê hoặc Ctrl + lăn chuột. Đang phóng thì kéo (hoặc vuốt hai ngón trên bàn rê) để dời hình; bấm / chạm đúp lần nữa để trả về. Sang trang khác hình tự trả về cỡ thường.</li>
-  </ul>`;
+    <li><b>Lật trang</b>: mỗi lần một trang sách, hình to vừa màn hình. <b>Điện thoại</b>: như Lật trang nhưng che nhãn chữ, chạm nhãn để hiện / che lại.</li>
+    <li><b>Phóng to</b>: chụm / xoè hai ngón, chạm hoặc bấm đúp lên hình, Ctrl + lăn chuột. Đang phóng thì kéo để dời hình; bấm đúp lần nữa trả về. Sang trang khác tự về cỡ thường.</li>
+  </ul>
+  <h3>Phím tắt (máy tính)</h3>
+  <ul class="books-help-keys">
+    <li><kbd>←</kbd> <kbd>→</kbd> lật trang trước / sau</li>
+    <li><kbd>↑</kbd> (Điện thoại) mở hết nhãn trang đang xem, bấm lần nữa che lại</li>
+    <li><kbd>↓</kbd> (Điện thoại) mở lần lượt từng nhãn</li>
+    ${ESC_KEY}
+  </ul>`
+};
+function helpHtml() {
+  const shelf = view && findShelf(view.shelfId);
+  if (!shelf) return HELP.root;
+  return isAtlasShelf(shelf) ? HELP.atlas : isTextShelf(shelf) ? HELP.text : HELP.card;
+}
 
 // Toàn màn hình khi đọc: web dùng Fullscreen API (cần gọi ngay trong lượt bấm), app Mac phóng cửa sổ.
 function enterFullscreen() {
@@ -124,7 +148,7 @@ export function openTranslatedBooks() {
     </header>
     <main class="books-body" data-books-body><p class="books-empty">Đang mở tủ sách…</p></main>
     <button type="button" class="study-bulb books-help-btn" data-books-help aria-label="Hướng dẫn sử dụng" aria-expanded="false" title="Hướng dẫn sử dụng">${BULB_ICON}</button>
-    <section class="books-help" data-books-help-panel hidden>${HELP_HTML}</section>
+    <section class="books-help" data-books-help-panel hidden></section>
     <p class="lecturer-copy-toast is-wrap" data-books-toast role="status"></p>
   </div>`);
   const root = document.body.lastElementChild;
@@ -134,6 +158,7 @@ export function openTranslatedBooks() {
   root.querySelector('[data-books-help]').addEventListener('click', () => {
     const panel = root.querySelector('[data-books-help-panel]');
     panel.hidden = !panel.hidden;
+    if (!panel.hidden) panel.innerHTML = helpHtml();
     root.querySelector('[data-books-help]').setAttribute('aria-expanded', String(!panel.hidden));
     root.querySelector('[data-books-help]').classList.toggle('is-on', !panel.hidden);
   });
@@ -234,6 +259,8 @@ function crumbs() {
 function draw() {
   if (!view) return;
   view.root.querySelector('[data-books-crumbs]').innerHTML = crumbs();
+  const helpPanel = view.root.querySelector('[data-books-help-panel]');
+  if (!helpPanel.hidden) helpPanel.innerHTML = helpHtml();
   if (view.reader) return;
   view.root.querySelector('[data-books-tools]').innerHTML = '';
   const body = view.root.querySelector('[data-books-body]');
@@ -870,12 +897,14 @@ function flipKey(event) {
   // ↑: mở hết băng che, bấm lần nữa che lại hết.
   if (event.key === 'ArrowUp') {
     event.preventDefault();
+    view?.reader?.web?.reveal(true);
     const openAll = bands.some(band => !band.classList.contains('bk-open'));
     bands.forEach(band => band.classList.toggle('bk-open', openAll));
   }
   // ↓: mở lần lượt từng băng 1 → 2 → 3…
   if (event.key === 'ArrowDown') {
     event.preventDefault();
+    view?.reader?.web?.reveal(false);
     bands.find(band => !band.classList.contains('bk-open'))?.classList.add('bk-open');
   }
 }
