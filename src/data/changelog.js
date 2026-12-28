@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.41',
     date: '2026-12-28',
     title: 'Sách dịch: trang Grays Atlas bung theo cửa sổ',
-    status: 'local',
+    status: 'production',
     changes: {
       changed: [
         'Sách dịch hình (Grays Atlas): Lật trang dùng hết bề rộng cửa sổ, hình to theo cỡ app/web; tiêu đề trang không còn bị che.',
