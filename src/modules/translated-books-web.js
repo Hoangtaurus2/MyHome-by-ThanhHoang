@@ -33,7 +33,7 @@ html.bk-lat .bk-trang-hinh.bk-dau { break-before: auto; -webkit-column-break-bef
 html.bk-lat .bk-trang-hinh .kh img { max-height: none; height: auto; }
 html.bk-lat .bk-trang-hinh .hinh { overflow: hidden; margin: 2px auto 0; }
 /* Lật trang / Điện thoại của sách hình là để xem hình: bỏ phần đầu chương, tiêu đề trang nhỏ lại, nhường chỗ cho hình. */
-html.bk-lat.bk-sach-hinh main > header { display: none; }
+html.bk-lat.bk-sach-hinh main > header, html.bk-lat .bk-trang-hinh .vuot { display: none; }
 html.bk-lat .bk-trang-hinh h2 { margin: 0; font-size: 15px; line-height: 1.3; }
 html.bk-lat .bk-trang-hinh h2 .tr { font-size: 12px; }
 html.bk-lat .bk-trang-hinh .kh { min-width: 0 !important; max-width: none; margin: 0; }
@@ -46,7 +46,8 @@ html.bk-che .kh .n.bk-mo * { visibility: visible; }
 `;
 
 // onPage(trang, tổng): đổi số trang trên thanh công cụ. onTap: chạm chỗ trống.
-export function openTextBook(frame, { onPage, onTap }) {
+// topInset(): chiều cao thanh công cụ của app đang nổi đè lên khung đọc (điện thoại), 0 nếu không đè.
+export function openTextBook(frame, { onPage, onTap, topInset = () => 0 }) {
   const doc = frame.contentDocument;
   const win = frame.contentWindow;
   const html = doc.documentElement;
@@ -99,6 +100,7 @@ export function openTextBook(frame, { onPage, onTap }) {
   const FULL = { x0: 0, y0: 0, x1: 1, y1: 1 };
   // Phóng hình cho vừa trang: cả khung (ảnh + nhãn) phóng cùng tỉ lệ, chỉ cắt phần lề trắng nằm ngoài vùng nội dung.
   function fitFigures(room, column) {
+    const inset = topInset();
     for (const section of figurePages) {
       const box = section.querySelector(':scope > .hinh > .kh');
       const ratio = ratios.get(box);
@@ -107,7 +109,10 @@ export function openTextBook(frame, { onPage, onTap }) {
       const holder = box.parentElement;
       let other = [...section.children].reduce((sum, child) => sum + (child === holder ? 2 : tall(child)), 0);
       if (section.classList.contains('bk-dau') && section.previousElementSibling) other += tall(section.previousElementSibling);
-      const fit = fitCrop(ratio, crops.get(box) || FULL, column, Math.max(room - other - 6, 160));
+      const space = Math.max(room - other - 6 - inset, 160);
+      const fit = fitCrop(ratio, crops.get(box) || FULL, column, space);
+      // Hình đã chạm hai mép ngang (màn hình đứng) thì còn dư chiều cao: hạ cả trang xuống giữa, chừa chỗ thanh công cụ nổi để thấy tiêu đề trang.
+      section.style.paddingTop = `${Math.floor(inset + Math.max(0, space - fit.viewHeight) / 2)}px`;
       Object.assign(holder.style, { width: `${Math.floor(fit.viewWidth)}px`, height: `${Math.floor(fit.viewHeight)}px` });
       Object.assign(box.style, { width: `${fit.full}px`, marginLeft: `${-fit.left}px`, marginTop: `${-fit.top}px` });
     }
@@ -116,6 +121,7 @@ export function openTextBook(frame, { onPage, onTap }) {
     for (const section of figurePages) {
       const box = section.querySelector(':scope > .hinh > .kh');
       Object.assign(box.parentElement.style, { width: '', height: '' });
+      section.style.paddingTop = '';
       Object.assign(box.style, { width: '', marginLeft: '', marginTop: '' });
     }
   }

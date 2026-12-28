@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.43',
+    date: '2026-12-28',
+    title: 'Sách dịch: hạ trang Grays Atlas xuống giữa màn hình',
+    status: 'local',
+    changes: {
+      changed: [
+        'Sách hình (Grays Atlas), Lật trang và Điện thoại: hình chạm hai mép ngang (điện thoại dựng đứng) thì cả trang hạ xuống giữa màn hình, chừa chỗ thanh công cụ để luôn thấy tiêu đề trang; bỏ dòng "Vuốt ngang để xem hết hình" vì hình đã vừa khung.'
+      ]
+    }
+  },
+  {
     version: '0.7.42',
     date: '2026-12-28',
     title: 'Sách dịch: hình Grays Atlas to hết trang',

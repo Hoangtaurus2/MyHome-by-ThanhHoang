@@ -770,7 +770,8 @@ function prepareTextFrame(frame, reader) {
   const doc = frame.contentDocument;
   reader.web = openTextBook(frame, {
     onPage: (page, total) => { const counter = view?.root.querySelector('[data-page-count]'); if (counter) counter.textContent = total ? `${page + 1} / ${total}` : ''; },
-    onTap: toggleBar
+    onTap: toggleBar,
+    topInset: () => (view?.root.classList.contains('is-reading') ? view.root.querySelector('.books-bar')?.offsetHeight || 0 : 0)
   });
   Object.assign(reader, { doc, frame });
   doc.addEventListener('mousemove', event => { if (event.clientY < 70) showBar(); });
