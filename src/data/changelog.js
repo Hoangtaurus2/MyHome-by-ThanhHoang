@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.44',
     date: '2026-12-28',
     title: 'Sách dịch: nhãn mở ra chữ to dễ đọc',
-    status: 'local',
+    status: 'production',
     changes: {
       changed: [
         'Kệ Giải phẫu, chế độ Điện thoại: chạm mở nhãn thì chữ phóng lên cỡ dễ đọc (khoảng 15px trên màn hình, tính cả lúc phóng hình), luôn nằm trong khung hình; vùng chạm quanh mỗi ô che rộng hơn.'
