@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.45',
     date: '2026-12-28',
     title: 'Sách dịch: bóng đèn hướng dẫn đúng phần, phím ↑ ↓ cho sách hình',
-    status: 'local',
+    status: 'production',
     changes: {
       changed: [
         'Bóng đèn Sách dịch chỉ hướng dẫn phần đang xem: ngoài cùng, kệ Flash Cards, sách chữ hoặc kệ Giải phẫu, không còn gộp chung một bảng dài.',
