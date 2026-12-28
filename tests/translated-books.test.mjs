@@ -102,7 +102,9 @@ assert.equal(spreadFits(1280, 1400), true);
   const { isTextShelf, columnLayout, dragTurn } = await import('../src/modules/translated-books-data.js');
   assert.equal(isTextShelf({ name: ' Phục hồi chức năng ' }), true);
   assert.equal(isTextShelf({ name: 'Phục hồi chức năng'.normalize('NFD') }), true);
-  assert.equal(isTextShelf({ name: 'Giải phẫu' }), false);
+  assert.equal(isTextShelf({ name: 'Giải phẫu' }), true);
+  assert.equal(isTextShelf({ name: 'Flash Cards' }), false);
+  assert.equal(isTextShelf({ name: ' flashcard ' }), false);
   assert.equal(isTextShelf(undefined), false);
   for (const width of [375, 768, 1440]) { const size = columnLayout(width); assert.equal(size.column + size.gap, width); }
   assert.equal(columnLayout(1440).column, 800);

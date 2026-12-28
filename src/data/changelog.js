@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.40',
+    date: '2026-12-28',
+    title: 'Sách dịch: chỉ kệ Flash Cards đọc kiểu thẻ',
+    status: 'local',
+    changes: {
+      changed: [
+        'Sách dịch: kệ Flash Cards (Gray\'s, Netter) giữ kiểu đọc thẻ (che chú thích, chế độ Điện thoại); các kệ khác như Giải phẫu (Grays Atlas of Anatomy) và Phục hồi chức năng đọc như sách chữ, chỉ có Cuộn dọc và Lật trang.'
+      ]
+    }
+  },
+  {
     version: '0.7.39',
     date: '2026-12-27',
     title: 'Sách dịch: sửa dòng chữ bị cắt khi Lật trang',

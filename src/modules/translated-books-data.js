@@ -123,8 +123,10 @@ export function spreadFits(width, height) {
 }
 
 // Kệ sách chữ (anh chốt 2026-12-27): không có chú thích để che nên bỏ chế độ Điện thoại, đọc như trang web (translated-books-web.js).
-// Nhận theo tên kệ: đổi tên kệ thì phải sửa ở đây.
-export const isTextShelf = shelf => String(shelf?.name || '').normalize('NFC').trim().toLowerCase() === 'phục hồi chức năng';
+// Từ 2026-12-28 anh đổi kệ thẻ hình thành "Flash Cards" (Gray's, Netter): chỉ kệ này đọc kiểu thẻ (che chú thích, Điện thoại),
+// mọi kệ khác (Phục hồi chức năng, Giải phẫu, kệ thêm sau) là sách chữ. Nhận theo tên kệ: đổi tên kệ Flash Cards thì sửa ở đây.
+export const isCardShelf = shelf => String(shelf?.name || '').normalize('NFC').toLowerCase().replace(/[\s-]+/g, '').replace(/s$/, '') === 'flashcard';
+export const isTextShelf = shelf => Boolean(shelf) && !isCardShelf(shelf);
 
 // Lật trang sách chữ: mỗi trang rộng đúng khung đọc, chữ rộng tối đa 800px nằm giữa. gap là khoảng trống giữa hai trang liền nhau.
 export function columnLayout(frameWidth) {
