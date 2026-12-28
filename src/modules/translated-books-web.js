@@ -27,8 +27,10 @@ html.bk-lat .scroll { overflow: visible; }
 html.bk-lat table { min-width: 0 !important; }
 html.bk-lat :is(img, svg) { min-width: 0 !important; max-width: 100%; max-height: var(--bk-hinh); }
 /* Sách hình (Grays Atlas): mỗi <section> có hình .kh là một trang sách gốc → Lật trang tách đúng từng trang, hình co vừa khung (JS đặt bề rộng). */
-html.bk-lat .bk-trang-hinh { break-before: column; break-inside: avoid; }
-html.bk-lat .bk-trang-hinh.bk-dau { break-before: auto; }
+html.bk-lat .bk-trang-hinh { break-before: column; -webkit-column-break-before: always; break-inside: avoid; -webkit-column-break-inside: avoid; }
+html.bk-lat .bk-trang-hinh.bk-dau { break-before: auto; -webkit-column-break-before: auto; }
+/* Hình atlas giữ đúng tỉ lệ khung (nhãn đặt theo % khung): bỏ giới hạn chiều cao chung của hình, JS đã co cả khung. */
+html.bk-lat .bk-trang-hinh .kh img { max-height: none; height: auto; }
 html.bk-lat .bk-trang-hinh .hinh { overflow: visible; margin: 8px 0 0; }
 html.bk-lat .bk-trang-hinh h2 { margin-top: 0; }
 html.bk-lat .bk-trang-hinh .kh { min-width: 0 !important; max-width: 100%; }
@@ -55,17 +57,23 @@ export function openTextBook(frame, { onPage, onTap }) {
 
   // Trang sách hình: section chứa hình .kh (khung có nhãn chữ đè lên hình). Trang đầu đi liền phần tiêu đề chương.
   const figurePages = [...flow.querySelectorAll('section')].filter(section => section.querySelector(':scope > .hinh > .kh'));
+  // Đọc tỉ lệ một lần từ chữ gốc trong style, trước khi JS đặt width (Safari/app Mac viết lại aspect-ratio khi đọc qua box.style).
+  const ratios = new Map(figurePages.map(section => {
+    const box = section.querySelector(':scope > .hinh > .kh');
+    const [, w, h] = (box.getAttribute('style') || '').match(/aspect-ratio:\s*([\d.]+)\s*\/\s*([\d.]+)/) || [];
+    return [box, w > 0 && h > 0 ? w / h : 0];
+  }));
   figurePages.forEach((section, index) => section.classList.add('bk-trang-hinh', ...(index ? [] : ['bk-dau'])));
   // Co hình cho vừa chiều cao trang: bề rộng = chỗ còn lại × tỉ lệ hình (nhãn tính theo bề rộng khung nên co theo).
   function fitFigures(room) {
     for (const section of figurePages) {
       const box = section.querySelector(':scope > .hinh > .kh');
-      const [w, h] = String(box.style.aspectRatio || '').split('/').map(Number);
-      if (!w || !h) continue;
+      const ratio = ratios.get(box);
+      if (!ratio) continue;
       const tall = element => { const css = win.getComputedStyle(element); return element.offsetHeight + parseFloat(css.marginTop) + parseFloat(css.marginBottom); };
       let other = [...section.children].reduce((sum, child) => sum + (child.contains(box) ? 0 : tall(child)), 0);
       if (section.classList.contains('bk-dau') && section.previousElementSibling) other += tall(section.previousElementSibling);
-      box.style.width = `${Math.floor(Math.max(room - other - 24, 160) * w / h)}px`;
+      box.style.width = `${Math.floor(Math.max(room - other - 24, 160) * ratio)}px`;
     }
   }
 

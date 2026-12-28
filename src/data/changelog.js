@@ -13,6 +13,7 @@ export const CHANGELOG = [
         'Kệ Giải phẫu có thêm chế độ Điện thoại: mỗi lần một trang sách, nhãn chữ trên hình được che, chạm vào nhãn để hiện, chạm lần nữa để che lại.'
       ],
       fixed: [
+        'Sách hình (Grays Atlas): Lật trang / Điện thoại trên app Mac (Safari) nhãn chú thích bị lệch khỏi đường chỉ và hình bị cắt; giờ hình giữ đúng tỉ lệ và co vừa trang.',
         'Sách chữ và sách hình: ẩn thanh Mục lục / Chỉnh sửa / Lưu có sẵn trong file vì trong khung đọc không bấm được (khung chặn script), trước đây còn che mất phần đầu trang.'
       ]
     }
