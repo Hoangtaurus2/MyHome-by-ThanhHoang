@@ -108,6 +108,8 @@ assert.equal(spreadFits(1280, 1400), true);
   assert.equal(isTextShelf(undefined), false);
   for (const width of [375, 768, 1440]) { const size = columnLayout(width); assert.equal(size.column + size.gap, width); }
   assert.equal(columnLayout(1440).column, 800);
+  assert.equal(columnLayout(1440, true).column, 1344);
+  assert.equal(columnLayout(375, true).column, 339);
   assert.equal(dragTurn(-200, 900, 1440), 1);
   assert.equal(dragTurn(200, 900, 1440), -1);
   assert.equal(dragTurn(-40, 60, 375), 1);

@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.41',
+    date: '2026-12-28',
+    title: 'Sách dịch: trang Grays Atlas bung theo cửa sổ',
+    status: 'local',
+    changes: {
+      changed: [
+        'Sách dịch hình (Grays Atlas): Lật trang dùng hết bề rộng cửa sổ, hình to theo cỡ app/web; tiêu đề trang không còn bị che.'
+      ],
+      fixed: [
+        'Sách chữ và sách hình: ẩn thanh Mục lục / Chỉnh sửa / Lưu có sẵn trong file vì trong khung đọc không bấm được (khung chặn script), trước đây còn che mất phần đầu trang.'
+      ]
+    }
+  },
+  {
     version: '0.7.40',
     date: '2026-12-28',
     title: 'Sách dịch: chỉ kệ Flash Cards đọc kiểu thẻ',

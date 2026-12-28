@@ -129,9 +129,11 @@ export const isCardShelf = shelf => String(shelf?.name || '').normalize('NFC').t
 export const isTextShelf = shelf => Boolean(shelf) && !isCardShelf(shelf);
 
 // Lật trang sách chữ: mỗi trang rộng đúng khung đọc, chữ rộng tối đa 800px nằm giữa. gap là khoảng trống giữa hai trang liền nhau.
-export function columnLayout(frameWidth) {
+// wide (sách hình như Grays Atlas): trang rộng hết khung, không giới hạn 800px, để hình bung theo cỡ cửa sổ.
+export function columnLayout(frameWidth, wide = false) {
   const phone = frameWidth <= 600;
-  const column = Math.min(800, frameWidth - (phone ? 36 : 96));
+  const room = frameWidth - (phone ? 36 : 96);
+  const column = wide ? room : Math.min(800, room);
   return { column, gap: frameWidth - column, top: phone ? 18 : 32 };
 }
 

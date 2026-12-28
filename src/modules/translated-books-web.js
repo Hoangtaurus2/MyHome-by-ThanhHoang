@@ -2,6 +2,9 @@
 import { columnLayout, dragTurn } from './translated-books-data.js';
 
 const STYLE = `
+/* Thanh Mục lục / Chỉnh sửa / Lưu của file chạy bằng script, mà khung đọc chặn script nên bấm không được: ẩn đi, bỏ chỗ chừa cho nó. */
+#bar, #toc { display: none !important; }
+body.toc main, main { margin-left: auto !important; padding-top: 24px !important; }
 html.bk-lat, html.bk-lat body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
 html.bk-lat { touch-action: pinch-zoom; scroll-behavior: auto; }
 html.bk-lat body { user-select: none; -webkit-user-select: none; cursor: grab; }
@@ -27,6 +30,7 @@ html.bk-lat :is(img, svg) { min-width: 0 !important; max-width: 100%; max-height
 html.bk-lat .bk-trang-hinh { break-before: column; break-inside: avoid; }
 html.bk-lat .bk-trang-hinh.bk-dau { break-before: auto; }
 html.bk-lat .bk-trang-hinh .hinh { overflow: visible; margin: 8px 0 0; }
+html.bk-lat .bk-trang-hinh h2 { margin-top: 0; }
 html.bk-lat .bk-trang-hinh .kh { min-width: 0 !important; max-width: 100%; }
 @media (max-width: 600px) { html.bk-lat table { font-size: 12.5px; } html.bk-lat :is(td, th) { padding: 4px 5px; } }
 `;
@@ -106,7 +110,7 @@ export function openTextBook(frame, { onPage, onTap }) {
 
   function layout() {
     if (!flipping()) return;
-    const size = columnLayout(width());
+    const size = columnLayout(width(), figurePages.length > 0);
     Object.assign(flow.style, { columnWidth: `${size.column}px`, columnGap: `${size.gap}px`, padding: `${size.top}px ${size.gap / 2}px` });
     html.style.setProperty('--bk-hinh', `${Math.max(frame.clientHeight - size.top * 2 - 110, 120)}px`);
     fitFigures(frame.clientHeight - size.top * 2);
