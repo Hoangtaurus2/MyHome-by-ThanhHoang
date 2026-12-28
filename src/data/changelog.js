@@ -5,8 +5,8 @@ export const CHANGELOG = [
   {
     version: '0.7.43',
     date: '2026-12-28',
-    title: 'Sách dịch: hạ trang Grays Atlas xuống giữa màn hình',
-    status: 'local',
+    title: 'Sách dịch: phóng to hình Grays Atlas, hạ trang xuống giữa',
+    status: 'production',
     changes: {
       changed: [
         'Sách hình (Grays Atlas), Lật trang và Điện thoại: hình chạm hai mép ngang (điện thoại dựng đứng) thì cả trang hạ xuống giữa màn hình, chừa chỗ thanh công cụ để luôn thấy tiêu đề trang; bỏ dòng "Vuốt ngang để xem hết hình" vì hình đã vừa khung.',
