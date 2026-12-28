@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.42',
+    date: '2026-12-28',
+    title: 'Sách dịch: hình Grays Atlas to hết trang',
+    status: 'local',
+    changes: {
+      changed: [
+        'Sách hình (Grays Atlas), Lật trang và Điện thoại: tự cắt lề trắng của trang gốc (giữ trọn hình và mọi nhãn), lề màn hình hẹp lại, nên hình phóng to hết chỗ trống. Ảnh và nhãn vẫn phóng cùng một tỉ lệ nên nhãn luôn đúng chỗ.'
+      ]
+    }
+  },
+  {
     version: '0.7.41',
     date: '2026-12-28',
     title: 'Sách dịch: trang Grays Atlas bung theo cửa sổ',

@@ -111,8 +111,18 @@ assert.equal(spreadFits(1280, 1400), true);
   assert.equal(isAtlasShelf({ name: 'Phục hồi chức năng' }), false);
   for (const width of [375, 768, 1440]) { const size = columnLayout(width); assert.equal(size.column + size.gap, width); }
   assert.equal(columnLayout(1440).column, 800);
-  assert.equal(columnLayout(1440, true).column, 1344);
-  assert.equal(columnLayout(375, true).column, 339);
+  assert.equal(columnLayout(1440, true).column, 1408);
+  assert.equal(columnLayout(375, true).column, 359);
+  const { inkBox, unionBox, fitCrop } = await import('../src/modules/translated-books-data.js');
+  // Ảnh 4×4 trắng, có nét ở ô (1,2) và (2,2) → vùng x 1/4–3/4, y 2/4–3/4.
+  const pixels = new Uint8ClampedArray(4 * 4 * 4).fill(255);
+  for (const [x, y] of [[1, 2], [2, 2]]) pixels.set([0, 0, 0, 255], (y * 4 + x) * 4);
+  assert.deepEqual(inkBox(pixels, 4, 4), { x0: 0.25, y0: 0.5, x1: 0.75, y1: 0.75 });
+  assert.equal(inkBox(new Uint8ClampedArray(16).fill(255), 2, 2), null);
+  assert.deepEqual(unionBox([{ x0: 0.2, y0: 0.3, x1: 0.5, y1: 0.6 }, { x0: 0.4, y0: 0.1, x1: 0.9, y1: 0.5 }], 0), { x0: 0.2, y0: 0.1, x1: 0.9, y1: 0.6 });
+  assert.deepEqual(unionBox([null]), { x0: 0, y0: 0, x1: 1, y1: 1 });
+  // Khung vuông, vùng nội dung nửa giữa: ô 400×400 → khung phóng 800, đẩy 200 sang trái và lên trên.
+  assert.deepEqual(fitCrop(1, { x0: 0.25, y0: 0.25, x1: 0.75, y1: 0.75 }, 400, 400), { full: 800, viewWidth: 400, viewHeight: 400, left: 200, top: 200 });
   assert.equal(dragTurn(-200, 900, 1440), 1);
   assert.equal(dragTurn(200, 900, 1440), -1);
   assert.equal(dragTurn(-40, 60, 375), 1);

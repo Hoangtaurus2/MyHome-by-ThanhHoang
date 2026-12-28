@@ -1,5 +1,5 @@
 // Khung đọc sách chữ (0.7.38, kệ Phục hồi chức năng): Cuộn dọc giữ nguyên trang web của file; Lật trang chia nội dung thành từng trang vừa màn hình (cột CSS), kéo chuột hoặc vuốt ngang để chuyển.
-import { columnLayout, dragTurn } from './translated-books-data.js';
+import { columnLayout, dragTurn, inkBox, unionBox, fitCrop } from './translated-books-data.js';
 
 const STYLE = `
 /* Thanh Mục lục / Chỉnh sửa / Lưu của file chạy bằng script, mà khung đọc chặn script nên bấm không được: ẩn đi, bỏ chỗ chừa cho nó. */
@@ -31,9 +31,9 @@ html.bk-lat .bk-trang-hinh { break-before: column; -webkit-column-break-before: 
 html.bk-lat .bk-trang-hinh.bk-dau { break-before: auto; -webkit-column-break-before: auto; }
 /* Hình atlas giữ đúng tỉ lệ khung (nhãn đặt theo % khung): bỏ giới hạn chiều cao chung của hình, JS đã co cả khung. */
 html.bk-lat .bk-trang-hinh .kh img { max-height: none; height: auto; }
-html.bk-lat .bk-trang-hinh .hinh { overflow: visible; margin: 8px 0 0; }
+html.bk-lat .bk-trang-hinh .hinh { overflow: hidden; margin: 8px auto 0; }
 html.bk-lat .bk-trang-hinh h2 { margin-top: 0; }
-html.bk-lat .bk-trang-hinh .kh { min-width: 0 !important; max-width: 100%; }
+html.bk-lat .bk-trang-hinh .kh { min-width: 0 !important; max-width: none; margin: 0; }
 /* Điện thoại (kệ Giải phẫu): như Lật trang, thêm che nhãn chữ trên hình; chạm nhãn để hiện / che lại. */
 html.bk-che .kh .n { color: transparent !important; background: #e8ddd0; box-shadow: 0 0 0 2px #e8ddd0; border-radius: 3px; cursor: pointer; }
 html.bk-che .kh .n * { visibility: hidden; }
@@ -64,18 +64,56 @@ export function openTextBook(frame, { onPage, onTap }) {
     return [box, w > 0 && h > 0 ? w / h : 0];
   }));
   figurePages.forEach((section, index) => section.classList.add('bk-trang-hinh', ...(index ? [] : ['bk-dau'])));
-  // Co hình cho vừa chiều cao trang: bề rộng = chỗ còn lại × tỉ lệ hình (nhãn tính theo bề rộng khung nên co theo).
-  function fitFigures(room) {
+  // Vùng có nội dung của mỗi hình (nét vẽ trong ảnh + các nhãn chữ), để cắt lề trắng của trang gốc cho hình to hơn.
+  const crops = new Map();
+  async function measureCrops() {
+    const canvas = doc.createElement('canvas');
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    for (const section of figurePages) {
+      const box = section.querySelector(':scope > .hinh > .kh');
+      const image = box.querySelector(':scope > img');
+      try { await image.decode(); } catch { continue; }
+      if (!image.naturalWidth) continue;
+      canvas.width = 240;
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * 240 / image.naturalWidth));
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      let ink = null;
+      try { ink = inkBox(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height); } catch { continue; }
+      const frameRect = box.getBoundingClientRect();
+      if (!frameRect.width || !frameRect.height) continue;
+      const labels = [...box.querySelectorAll('.n')].map(label => {
+        const rect = label.getBoundingClientRect();
+        return rect.width ? { x0: (rect.left - frameRect.left) / frameRect.width, y0: (rect.top - frameRect.top) / frameRect.height, x1: (rect.right - frameRect.left) / frameRect.width, y1: (rect.bottom - frameRect.top) / frameRect.height } : null;
+      });
+      crops.set(box, unionBox([ink, ...labels]));
+    }
+    layout();
+  }
+  const FULL = { x0: 0, y0: 0, x1: 1, y1: 1 };
+  // Phóng hình cho vừa trang: cả khung (ảnh + nhãn) phóng cùng tỉ lệ, chỉ cắt phần lề trắng nằm ngoài vùng nội dung.
+  function fitFigures(room, column) {
     for (const section of figurePages) {
       const box = section.querySelector(':scope > .hinh > .kh');
       const ratio = ratios.get(box);
       if (!ratio) continue;
       const tall = element => { const css = win.getComputedStyle(element); return element.offsetHeight + parseFloat(css.marginTop) + parseFloat(css.marginBottom); };
-      let other = [...section.children].reduce((sum, child) => sum + (child.contains(box) ? 0 : tall(child)), 0);
+      const holder = box.parentElement;
+      let other = [...section.children].reduce((sum, child) => sum + (child === holder ? 8 : tall(child)), 0);
       if (section.classList.contains('bk-dau') && section.previousElementSibling) other += tall(section.previousElementSibling);
-      box.style.width = `${Math.floor(Math.max(room - other - 24, 160) * ratio)}px`;
+      const fit = fitCrop(ratio, crops.get(box) || FULL, column, Math.max(room - other - 16, 160));
+      Object.assign(holder.style, { width: `${Math.floor(fit.viewWidth)}px`, height: `${Math.floor(fit.viewHeight)}px` });
+      Object.assign(box.style, { width: `${fit.full}px`, marginLeft: `${-fit.left}px`, marginTop: `${-fit.top}px` });
     }
   }
+  function unfitFigures() {
+    for (const section of figurePages) {
+      const box = section.querySelector(':scope > .hinh > .kh');
+      Object.assign(box.parentElement.style, { width: '', height: '' });
+      Object.assign(box.style, { width: '', marginLeft: '', marginTop: '' });
+    }
+  }
+  if (figurePages.length) setTimeout(measureCrops, 0);
 
   let page = 0;
   let total = 1;
@@ -126,7 +164,7 @@ export function openTextBook(frame, { onPage, onTap }) {
     const size = columnLayout(width(), figurePages.length > 0);
     Object.assign(flow.style, { columnWidth: `${size.column}px`, columnGap: `${size.gap}px`, padding: `${size.top}px ${size.gap / 2}px` });
     html.style.setProperty('--bk-hinh', `${Math.max(frame.clientHeight - size.top * 2 - 110, 120)}px`);
-    fitFigures(frame.clientHeight - size.top * 2);
+    fitFigures(frame.clientHeight - size.top * 2, size.column);
     html.style.setProperty('--bk-cuoi', '0px');
     total = Math.max(1, Math.round(flow.scrollWidth / width()));
     // Mốc ở mép phải trang cuối để cuộn tới được trọn trang đó.
@@ -149,7 +187,7 @@ export function openTextBook(frame, { onPage, onTap }) {
       win.cancelAnimationFrame(frameId);
       doc.body.scrollLeft = 0;
       flow.removeAttribute('style');
-      for (const section of figurePages) section.querySelector(':scope > .hinh > .kh').style.width = '';
+      unfitFigures();
       if (place) place.scrollIntoView({ behavior: 'instant' });
       else win.scrollTo({ top: 0, behavior: 'instant' });
       onPage(-1, 0);

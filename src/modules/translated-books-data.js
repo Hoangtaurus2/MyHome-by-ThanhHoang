@@ -134,7 +134,8 @@ export const isAtlasShelf = shelf => String(shelf?.name || '').normalize('NFC').
 // wide (sách hình như Grays Atlas): trang rộng hết khung, không giới hạn 800px, để hình bung theo cỡ cửa sổ.
 export function columnLayout(frameWidth, wide = false) {
   const phone = frameWidth <= 600;
-  const room = frameWidth - (phone ? 36 : 96);
+  // Sách hình chừa lề hẹp (16/32px) để hình to hết cỡ; sách chữ chừa lề rộng cho dễ đọc.
+  const room = frameWidth - (wide ? (phone ? 16 : 32) : (phone ? 36 : 96));
   const column = wide ? room : Math.min(800, room);
   return { column, gap: frameWidth - column, top: phone ? 18 : 32 };
 }
@@ -144,4 +145,38 @@ export function dragTurn(dx, ms, frameWidth) {
   const far = Math.abs(dx) >= Math.min(120, frameWidth * 0.2);
   const quick = Math.abs(dx) >= 30 && Math.abs(dx) / Math.max(ms, 1) > 0.4;
   return far || quick ? (dx < 0 ? 1 : -1) : 0;
+}
+
+// Sách hình: tìm vùng có nét vẽ trong ảnh (bỏ lề trắng của trang PDF gốc). pixels = RGBA của ảnh thu nhỏ w×h.
+// Trả về phần trăm (0–1) { x0, y0, x1, y1 }, hoặc null nếu ảnh trắng trơn.
+export function inkBox(pixels, w, h) {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const i = (y * w + x) * 4;
+      if (pixels[i + 3] < 16 || pixels[i] + pixels[i + 1] + pixels[i + 2] > 3 * 240) continue;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+  }
+  return x1 < 0 ? null : { x0: x0 / w, y0: y0 / h, x1: (x1 + 1) / w, y1: (y1 + 1) / h };
+}
+
+// Gộp các vùng (phần trăm), nới thêm pad mỗi bên, giữ trong 0–1.
+export function unionBox(boxes, pad = 0.01) {
+  const list = boxes.filter(Boolean);
+  if (!list.length) return { x0: 0, y0: 0, x1: 1, y1: 1 };
+  const clamp = value => Math.min(1, Math.max(0, value));
+  return {
+    x0: clamp(Math.min(...list.map(box => box.x0)) - pad), y0: clamp(Math.min(...list.map(box => box.y0)) - pad),
+    x1: clamp(Math.max(...list.map(box => box.x1)) + pad), y1: clamp(Math.max(...list.map(box => box.y1)) + pad)
+  };
+}
+
+// Phóng khung hình (tỉ lệ ngang/cao = ratio) sao cho vùng crop vừa khít ô width×height.
+// full: bề rộng cả khung; view: ô nhìn thấy; left/top: phần khung bị đẩy ra ngoài ô (cắt lề trắng).
+export function fitCrop(ratio, crop, width, height) {
+  const cropWidth = crop.x1 - crop.x0;
+  const cropHeight = (crop.y1 - crop.y0) / ratio;
+  const full = Math.min(width / cropWidth, height / cropHeight);
+  return { full, viewWidth: full * cropWidth, viewHeight: full * cropHeight, left: full * crop.x0, top: full * crop.y0 / ratio };
 }
