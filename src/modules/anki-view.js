@@ -3,7 +3,7 @@
 const store = () => import('./anki-store.js');
 import { formatEscaped } from './anki-format.js';
 import { CHOICE_LETTERS } from './anki-cards.js';
-import { MATH, mathHtml } from './md-view.js';
+import { MATH, mathHtml, hasTable, markdownHtml } from './md-view.js';
 
 export const TYPE_SHORT = { mcq: 'TN', flip: 'Lật', occlusion: 'Ảnh' };
 
@@ -106,6 +106,7 @@ export const explanationText = value => {
   // Bỏ dấu # của tiêu đề md trong phần định nghĩa (thẻ soạn trước 0.6.15 còn "### A. Định nghĩa").
   const rest = splitVerdicts(value).rest.replace(/^[ \t]*#{1,6}[ \t]+/gm, '');
   if (!rest) return '';
+  if (hasTable(rest)) return `<div class="md-view">${markdownHtml(rest)}</div>`; // 0.7.48: giải thích có bảng md → bảng thật (<br> trong ô là xuống dòng)
   if (!/^- "/m.test(rest)) return richText(rest);
   return `<span class="rich-text">${rest.split('\n').map(line => (line.startsWith('- "') ? `<span class="explain-detail">${mathText(line)}</span>` : mathText(line))).join('\n')}</span>`;
 };

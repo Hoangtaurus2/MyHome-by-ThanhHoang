@@ -5,7 +5,7 @@
 // bấm là Claude soạn câu trắc nghiệm (không tạo thẻ lật), đủ phủ hết các ý, kèm hướng dẫn; đoạn đó mờ đi.
 // Phải chỉ có câu hỏi: trên cùng là nút "+ Thẻ lật", "+ Thẻ trắc nghiệm" để anh tự thêm thẻ trống và tự soạn; anh sửa rồi Lưu từng câu vào Phòng học.
 import { escapeHtml } from './access-policy.js';
-import { inlineHtml, rawText, markdownHtml, mdFromEdit, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem, goneSpanLines, hasMath, backspaceAt, deleteForwardAt, joinLines, cellMd, tableEdit, insertTable } from './md-view.js';
+import { inlineHtml, rawText, markdownHtml, mdFromEdit, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem, goneSpanLines, hasMath, hasMarkdown, backspaceAt, deleteForwardAt, joinLines, cellMd, tableEdit, insertTable } from './md-view.js';
 import { icon } from '../components/icons.js';
 import { askConfirm } from './ask-confirm.js';
 import { LEVELS, cardLabel, setLabelLevel, explainParts, composeExplain, mathText } from './anki-view.js';
@@ -402,9 +402,13 @@ export async function openLessonBuilder(args) {
   const activeSet = () => { const active = new Set(); for (const passage of state.qa.passages) if (passage.id === state.qaRunning || passage.items?.length) for (const key of passage.keys || []) active.add(key); return active; };
   // Ô cao đủ hiện hết các dòng (câu tổ hợp có 4 mệnh đề).
   // 0.6.91: ô có công thức $…$ hiện thành công thức (KaTeX như Phòng học); bấm vào thì hiện ô chữ để sửa, rời ô thì vẽ lại công thức.
-  const mathView = value => (hasMath(value) ? `<div class="lesson-qa-math rich-text" data-qa-math tabindex="0" title="Bấm để sửa">${mathText(value)}</div>` : '');
-  const mathHide = value => (hasMath(value) ? ' hidden' : '');
-  const qaField = (pid, index, field, value, { rows = 2, extra = '' } = {}) => `${mathView(value)}<textarea rows="${Math.max(rows, String(value || '').split('\n').length)}" spellcheck="false" data-qa-field="${field}" data-qa-p="${pid}" data-qa-i="${index}"${extra}${mathHide(value)}>${escapeHtml(value || '')}</textarea>`;
+  // 0.7.48: ô Giải thích vẽ cả md (bảng, <br> trong ô, gạch đầu dòng, chữ đậm, công thức) bằng markdownHtml như khung Nội dung; bấm vào thì sửa chữ thô.
+  const richField = (value, field) => (field === 'explanation' ? hasMarkdown(value) : hasMath(value));
+  const viewClass = field => (field === 'explanation' ? 'lesson-qa-math lesson-qa-md md-view' : 'lesson-qa-math rich-text');
+  const viewHtml = (value, field) => (field === 'explanation' ? markdownHtml(value) : mathText(value));
+  const mathView = (value, field) => (richField(value, field) ? `<div class="${viewClass(field)}" data-qa-math tabindex="0" title="Bấm để sửa">${viewHtml(value, field)}</div>` : '');
+  const mathHide = (value, field) => (richField(value, field) ? ' hidden' : '');
+  const qaField = (pid, index, field, value, { rows = 2, extra = '' } = {}) => `${mathView(value, field)}<textarea rows="${Math.max(rows, String(value || '').split('\n').length)}" spellcheck="false" data-qa-field="${field}" data-qa-p="${pid}" data-qa-i="${index}"${extra}${mathHide(value, field)}>${escapeHtml(value || '')}</textarea>`;
   const qaCard = (pid, index, { card }) => {
     // Hướng dẫn soạn sẵn không hiện ở đây (anh không cần sửa), vẫn lưu kèm câu hỏi.
     // Đang tạo các chương sau thì thẻ của chương đã xong vẫn Sửa/Bỏ/Lưu/Tạo được (0.6.15), chỉ thẻ đang chờ đang tạo (đoạn đang chạy) thì khoá.
@@ -1723,10 +1727,11 @@ export async function openLessonBuilder(args) {
   window.addEventListener('keydown', onEsc, true);
   panel.addEventListener('focusout', event => {
     // Rời ô câu hỏi có công thức: ẩn ô chữ, vẽ lại công thức.
-    if (event.target.matches?.('textarea[data-qa-field]') && hasMath(event.target.value)) {
+    const fieldName = event.target.dataset?.qaField;
+    if (event.target.matches?.('textarea[data-qa-field]') && richField(event.target.value, fieldName)) {
       const view = [event.target.previousElementSibling, event.target.nextElementSibling].find(el => el?.matches('[data-qa-math]'))
-        || event.target.insertAdjacentElement(event.target.parentElement.matches('.lesson-qa-choice') ? 'afterend' : 'beforebegin', Object.assign(document.createElement('div'), { className: 'lesson-qa-math rich-text', tabIndex: 0, title: 'Bấm để sửa' }));
-      view.dataset.qaMath = ''; view.innerHTML = mathText(event.target.value); view.hidden = false; event.target.hidden = true;
+        || event.target.insertAdjacentElement(event.target.parentElement.matches('.lesson-qa-choice') ? 'afterend' : 'beforebegin', Object.assign(document.createElement('div'), { className: viewClass(fieldName), tabIndex: 0, title: 'Bấm để sửa' }));
+      view.dataset.qaMath = ''; view.innerHTML = viewHtml(event.target.value, fieldName); view.hidden = false; event.target.hidden = true;
       return;
     }
     const box = event.target.closest?.('[data-live]');

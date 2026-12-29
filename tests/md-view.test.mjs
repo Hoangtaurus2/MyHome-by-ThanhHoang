@@ -291,3 +291,23 @@ console.log('formatLine ok');
   assert.match(docs, /split\(\/\(\?<!\\\\\)\\\|\/\)/); // Google Docs cũng tách ô theo | chưa thoát
   console.log('khung sửa bảng ok');
 }
+
+// 0.7.48: ô Giải thích (Bộ câu hỏi) nhận ra md cần vẽ; bảng có <br> trong ô thành xuống dòng, không còn dấu | thô.
+{
+  const { hasMarkdown, hasTable } = await import('../src/modules/md-view.js');
+  const { explanationText } = await import('../src/modules/anki-view.js');
+  const explain = 'II. Đặc tính cần đo\n- Đặc tính cần đo là khái niệm.\n| Đặc tính | Chỉ báo | Công cụ |\n| --- | --- | --- |\n| Thăng bằng | Đứng một chân<br>Vươn tay | BBS |';
+  assert.equal(hasTable(explain), true);
+  assert.equal(hasMarkdown(explain), true);
+  assert.equal(hasMarkdown('Chỉ là một câu chữ thường.'), false);
+  assert.equal(hasMarkdown('Có **chữ đậm**'), true);
+  const view = markdownHtml(explain);
+  assert.match(view, /<table>/);
+  assert.match(view, /<li[^>]*>/);
+  assert.match(view, /Đứng một chân<br data-br>Vươn tay/);
+  assert.doesNotMatch(view, /\| ---|&lt;br&gt;/);
+  const study = explanationText(explain);
+  assert.match(study, /class="md-view"/);
+  assert.match(study, /<table>/);
+  assert.doesNotMatch(study, /&lt;br&gt;/);
+}

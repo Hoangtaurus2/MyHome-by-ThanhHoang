@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.48',
+    date: '2026-12-29',
+    title: 'Soạn bài: ô Giải thích hiện đúng định dạng',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Bước Bộ câu hỏi: ô Giải thích của thẻ trắc nghiệm hiện chữ md thô (dấu |, dòng "| --- |", thẻ <br>). Nay hiện bảng thật, xuống dòng trong ô, gạch đầu dòng, chữ đậm và công thức; bấm vào ô thì sửa chữ thô, bấm ra ngoài thì vẽ lại.',
+        'Phòng học: phần giải thích có bảng cũng hiện thành bảng thật.'
+      ]
+    }
+  },
+  {
     version: '0.7.47',
     date: '2026-12-29',
     title: 'Soạn bài: cuộn lại được',

@@ -152,7 +152,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 **src/modules/anki-view.js**: Phần hiển thị dùng chung cho trình soạn và màn hình học Anki. Firebase chỉ được nạp khi cần ảnh, để phần vẽ kiểm thử được không cần Firebase.
 - Export: TYPE_SHORT, escapeText, mathText, splitNumbered, richText, LEVELS, cardLabel, cardLevel, setLabelLevel, defaultLevels, activeLevels, filterByLevel, splitVerdicts, explainParts, composeExplain, explanationText, imageTag, hydrateImages, maskStyle, occlusionStage, cardDetail
 - Dùng ở: anki-editor.js, anki-overview.js, card-guide.js, lesson-builder-dialog.js, lesson-builder.js, search-palette.js, study-room.js
-- Test: anki-format, card-paste-image, deck-settings, lesson-builder-flow, lesson-builder-questions
+- Test: anki-format, card-paste-image, deck-settings, lesson-builder-flow, lesson-builder-questions, md-view
 
 **src/modules/app-info.js**: Mục "Thông tin" trong menu tài khoản: danh sách phiên bản, bấm vào để xem nội dung cập nhật. Nhật ký phiên bản (~100 KB) KHÔNG nạp lúc mở trang: main.js tải sau khi…
 - Export: CHANGE_GROUPS, STATUS_LABELS, formatVersionDate, buildLabel, renderAppInfo, renderLatestInfo
@@ -364,7 +364,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: account-switcher, role-permissions
 
 **src/modules/md-view.js**: Hiển thị markdown trong Soạn bài (0.6.61): công thức $...$ / $$...$$ vẽ bằng KaTeX, chữ đậm, nghiêng, tiêu đề, danh sách lồng, bảng.
-- Export: MATH, RED, RED_TAG, redWrap, hasMath, mathHtml, inlineHtml, rawText, mdFromEdit, markdownHtml, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem, linePrefix, backspaceAt, deleteForwardAt, joinLines, goneSpanLines, cellMd, tableCells, tableAt, tableEdit, insertTable
+- Export: MATH, RED, RED_TAG, redWrap, hasMath, hasTable, hasMarkdown, mathHtml, inlineHtml, rawText, mdFromEdit, markdownHtml, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem, linePrefix, backspaceAt, deleteForwardAt, joinLines, goneSpanLines, cellMd, tableCells, tableAt, tableEdit, insertTable
 - Dùng ở: anki-view.js, lesson-builder-dialog.js
 - Test: md-view
 

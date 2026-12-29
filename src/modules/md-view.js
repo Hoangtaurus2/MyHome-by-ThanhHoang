@@ -12,6 +12,10 @@ export const RED = '#c0392b';
 export const RED_TAG = /<font\b[^>]*>|<\/font>/gi;
 export const redWrap = text => `<font color="${RED}">${text}</font>`;
 export const hasMath = text => { MATH.lastIndex = 0; return MATH.test(String(text || '')); };
+// 0.7.48: chữ có bảng md (dòng "| … |").
+export const hasTable = text => /^\s*\|.*\|\s*$/m.test(String(text || ''));
+// 0.7.48: chữ có định dạng md cần vẽ (công thức, bảng, gạch đầu dòng, tiêu đề, chữ đậm) — ô Giải thích ở bước Bộ câu hỏi.
+export const hasMarkdown = text => hasMath(text) || hasTable(text) || /^\s*(?:[-*+]|\d+[.)]|#{1,6})\s|\*\*[^*\n]+\*\*/m.test(String(text || ''));
 
 export function mathHtml(raw, tex, display, editable) {
   const html = katex.renderToString(tex.trim(), { throwOnError: false, displayMode: display, output: 'html', strict: 'ignore' });
