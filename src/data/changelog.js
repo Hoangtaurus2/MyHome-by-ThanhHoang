@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.46',
+    date: '2026-12-29',
+    title: 'Soạn bài: tràn kín cửa sổ, đầu hộp gọn hơn',
+    status: 'local',
+    changes: {
+      changed: [
+        'Soạn bài bỏ nền tối mờ và khung bo góc xung quanh, tràn kín cửa sổ app để rộng chỗ soạn bài.',
+        'Đầu hộp xếp theo chỗ thật: đủ rộng thì tên bài, các bước và hàng nút nằm chung một hàng; thiếu chỗ thì tên bài ở trên, các bước và hàng nút ở dưới; hẹp hơn nữa mới chia 3 hàng. Nút và khoảng cách thu nhỏ lại để dễ nằm gọn một hàng.'
+      ]
+    }
+  },
+  {
     version: '0.7.45',
     date: '2026-12-28',
     title: 'Sách dịch: bóng đèn hướng dẫn đúng phần, phím ↑ ↓ cho sách hình',

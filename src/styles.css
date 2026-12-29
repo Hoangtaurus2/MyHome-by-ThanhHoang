@@ -1503,29 +1503,22 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .vault-context mark { padding: 0 2px; border-radius: 3px; background: #f3dfa8; color: inherit; }
 
 /* Soạn bài: slide → md → chuẩn hoá → thẻ lật */
-.lesson-builder-panel { width: min(1280px, 97vw); height: 92vh; display: flex; flex-direction: column; gap: 8px; padding: 16px 20px 20px; }
+/* 0.7.46: Soạn bài tràn kín cửa sổ app, bỏ nền tối mờ và khung bo góc xung quanh. */
+.drive-editor.lesson-builder { padding: 0; background: var(--paper); backdrop-filter: none; }
+.lesson-builder-panel { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 14px; border: 0; border-radius: 0; box-shadow: none; }
 /* 0.6.4: tiêu đề một hàng, thanh bước gọn bằng chữ (bỏ vòng tròn 1234), Obsidian · Docs của bước đang xem ở đầu thanh công cụ. */
-/* 0.7.14: đầu hộp chia ô (grid) theo độ rộng: rộng = 1 hàng; vừa = tên bài + × / các bước + nút; hẹp = 3 hàng, nút dồn trái.
-   Đồng hồ chạy (small dưới bước) có chỗ riêng, không bị hàng nút đè. */
-.lesson-builder-panel header { display: grid; grid-template-columns: minmax(0, auto) auto minmax(max-content, 1fr) auto; grid-template-areas: "title steps tools close"; align-items: center; gap: 8px 18px; padding-bottom: 10px; }
-.lesson-builder-panel header > .lesson-headline { grid-area: title; min-width: 0; }
-.lesson-builder-panel header > .lesson-steps { grid-area: steps; }
-.lesson-builder-panel header > .lesson-tools { grid-area: tools; justify-self: end; }
-.lesson-builder-panel header > [data-lesson-close] { grid-area: close; cursor: pointer; }
-.lesson-tools { display: flex; align-items: center; gap: 6px; }
-.lesson-builder-panel header .lesson-toolbar { gap: 6px; flex-wrap: nowrap; }
+/* 0.7.46: xếp theo chỗ thật (không mốc cố định): khối 1 tên bài · khối 2 các bước · khối 3 nút.
+   Đủ rộng = 1 hàng; thiếu = khối 1 trên, khối 2 + 3 dưới; hẹp hơn = 3 hàng, nút dồn trái. Nút × luôn ở góc phải. */
+.lesson-builder-panel header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; padding-bottom: 10px; }
+.lesson-head-main { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; min-width: 0; min-height: 38px; }
+.lesson-head-main > .lesson-headline { flex: 0 1 auto; min-width: 0; }
+.lesson-head-actions { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 12px; }
+.lesson-builder-panel header > [data-lesson-close] { cursor: pointer; }
+.lesson-tools { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.lesson-builder-panel header .lesson-toolbar { gap: 4px; justify-content: flex-start; }
 .lesson-builder-panel header .lesson-headline .lesson-zoom { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 1180px) {
-  .lesson-builder-panel header { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "title title close" "steps tools tools"; row-gap: 10px; }
-}
-@media (max-width: 780px) {
-  .lesson-builder-panel header { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title close" "steps steps" "tools tools"; }
-  .lesson-builder-panel header > .lesson-steps { padding-bottom: 14px; }
-  .lesson-builder-panel header > .lesson-tools { justify-self: start; flex-wrap: wrap; }
-  .lesson-builder-panel header .lesson-toolbar { flex-wrap: wrap; justify-content: flex-start; }
-}
-.lesson-builder-panel header .lesson-toolbar .primary-btn, .lesson-builder-panel header .lesson-mode .outline-btn { min-height: 34px; padding: 0 14px; font-size: 13px; }
-.lesson-stage-links { display: flex; gap: 6px; }
+.lesson-builder-panel header .lesson-toolbar .primary-btn, .lesson-builder-panel header .lesson-toolbar .outline-btn { min-height: 32px; padding: 0 11px; font-size: 13px; }
+.lesson-stage-links { display: flex; gap: 4px; }
 .lesson-builder-panel header .lesson-headline { display: flex; align-items: baseline; gap: 6px; margin: 0; font: 600 16px/1.4 var(--sans); color: var(--ink); white-space: nowrap; }
 .lesson-headline-kind { color: var(--terracotta); font-weight: 800; }
 /* Rê chuột: chữ to dần ra như Dock của Mac (đổi cỡ chữ, phần bên cạnh tự dịch ra, không đè lên nhau). */
@@ -1534,7 +1527,7 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .lesson-step { position: relative; display: flex; align-items: center; }
 .lesson-step:not(:first-child)::before { content: "→"; margin: 0 2px; color: var(--muted); font-size: 13px; }
-.lesson-step button { padding: 4px 8px; font-size: 13px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 650; cursor: pointer; transition: background .16s ease, color .16s ease, font-size .16s ease; }
+.lesson-step button { padding: 4px 6px; font-size: 13px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 650; cursor: pointer; transition: background .16s ease, color .16s ease, font-size .16s ease; }
 .lesson-step button:hover, .lesson-step button:focus-visible { color: #8d4835; background: #fbf1ec; font-size: 15px; }
 .lesson-step.is-done button { color: #3f7a3a; }
 .lesson-step.is-current button { color: var(--ink); background: var(--white); border-color: var(--line); box-shadow: 0 1px 4px rgba(0,0,0,.06); }
@@ -1544,8 +1537,8 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-step:first-child small { left: 0; }
 @keyframes lesson-pulse { 50% { box-shadow: 0 0 0 5px rgba(174,98,72,.14); } }
 @media (prefers-reduced-motion: reduce) { .lesson-step.is-running button { animation: none; } .lesson-step button, .lesson-zoom { transition: none; } }
-.lesson-ring-btn { width: 34px; height: 34px; color: var(--ink); display: inline-grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--white); cursor: pointer; transition: background .15s ease; }
-.lesson-ring-btn .session-icon { width: 20px; height: 20px; }
+.lesson-ring-btn { width: 30px; height: 30px; color: var(--ink); display: inline-grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--white); cursor: pointer; transition: background .15s ease; }
+.lesson-ring-btn .session-icon { width: 18px; height: 18px; }
 .lesson-ring-btn:hover:not(:disabled) { background: #f3f1ea; }
 .lesson-ring-btn:disabled { opacity: .38; cursor: default; }
 .lesson-ring-btn.is-obsidian { color: #7c5ed6; }
