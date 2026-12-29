@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.46',
     date: '2026-12-29',
     title: 'Soạn bài: tràn kín cửa sổ, đầu hộp gọn hơn',
-    status: 'local',
+    status: 'production',
     changes: {
       changed: [
         'Soạn bài bỏ nền tối mờ và khung bo góc xung quanh, tràn kín cửa sổ app để rộng chỗ soạn bài.',
