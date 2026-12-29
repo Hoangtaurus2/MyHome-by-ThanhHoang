@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.48',
     date: '2026-12-29',
     title: 'Soạn bài: ô Giải thích hiện đúng định dạng',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Bước Bộ câu hỏi: ô Giải thích của thẻ trắc nghiệm hiện chữ md thô (dấu |, dòng "| --- |", thẻ <br>). Nay hiện bảng thật, xuống dòng trong ô, gạch đầu dòng, chữ đậm và công thức; bấm vào ô thì sửa chữ thô, bấm ra ngoài thì vẽ lại.',
