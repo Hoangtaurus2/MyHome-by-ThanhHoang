@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.47',
+    date: '2026-12-29',
+    title: 'Soạn bài: cuộn lại được',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Soạn bài (0.7.46) không cuộn được vì khung cao theo nội dung, tràn khỏi cửa sổ. Nay khung vừa đúng cửa sổ, phần bài cuộn như cũ.'
+      ]
+    }
+  },
+  {
     version: '0.7.46',
     date: '2026-12-29',
     title: 'Soạn bài: tràn kín cửa sổ, đầu hộp gọn hơn',
