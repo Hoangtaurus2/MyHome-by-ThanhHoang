@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.47',
     date: '2026-12-29',
     title: 'Soạn bài: cuộn lại được',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Soạn bài (0.7.46) không cuộn được vì khung cao theo nội dung, tràn khỏi cửa sổ. Nay khung vừa đúng cửa sổ, phần bài cuộn như cũ.'
