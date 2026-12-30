@@ -13,6 +13,9 @@ export const CHANGELOG = [
         'Bấm Lưu: câu chỉ rời bản nháp khi đã vào bộ thẻ, đóng app giữa chừng không mất câu.',
         'Câu nháp đã có trong bộ thẻ tự bỏ khi mở Soạn bài, bấm Lưu lại không bị lưu trùng.',
         'Bỏ hai bản nhớ cũ của sự kiện ĐRL (~2,5 MB) làm đầy bộ nhớ.',
+        'Sách dịch, kệ Giải phẫu, Cuộn dọc: hình rộng hơn màn hình (file đặt bề rộng tối thiểu cho mỗi hình). Nay hình và nhãn co vừa bề ngang.',
+        'Kệ Giải phẫu, Điện thoại: trang đầu chương (mục lục) không che nhãn nữa; mở nhãn không phóng chữ to lên nữa.',
+        'Bóng đèn Sách dịch: đang đọc thì chỉ hướng dẫn chế độ đang chọn (Cuộn dọc / Lật trang / Điện thoại); ở ngoài danh sách mới hiện hướng dẫn chung của kệ.',
         'Sách dịch: bấm Thêm chương hoặc Thay file trên app Mac, chọn file xong đôi khi không tải lên mà không báo gì. Nay lượt chọn không bị mất.'
       ],
       added: [

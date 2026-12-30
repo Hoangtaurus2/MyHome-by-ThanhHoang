@@ -40,57 +40,61 @@ const BULB_ICON = '<svg viewBox="-2.5 -2.5 29 29" width="28" height="28" fill="n
 const FIT_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
   + '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
 const FIT_KEY = 'myhome-book-fit';
-// Bóng đèn: chỉ hướng dẫn phần đang xem (ngoài cùng / kệ Flash Cards / sách chữ / sách hình).
+// Bóng đèn: chỉ hướng dẫn phần đang xem. Ngoài cùng / trong kệ: hướng dẫn chung của kệ; đang đọc: chỉ chế độ đang chọn.
 const ESC_KEY = '<li><kbd>Esc</kbd> về trang đầu chương, bấm tiếp để lùi ra ngoài</li>';
+const LR_KEY = '<li><kbd>←</kbd> <kbd>→</kbd> lật trang trước / sau</li>';
+const keys = (...items) => `<h3>Phím tắt (máy tính)</h3><ul class="books-help-keys">${items.join('')}${ESC_KEY}</ul>`;
+const ZOOM_TIP = '<li><b>Phóng to</b>: chụm / xoè hai ngón, chạm hoặc bấm đúp lên hình, Ctrl + lăn chuột. Đang phóng thì kéo để dời hình; bấm đúp lần nữa trả về. Sang trang khác tự về cỡ thường.</li>';
 const HELP = {
-  root: `<h3>Sách dịch</h3>
-  <ul>
+  root: `<h3>Sách dịch</h3><ul>
     <li>Chọn kệ → sách → chương để đọc. Mỗi kệ đọc một kiểu: mở kệ rồi bấm bóng đèn để xem hướng dẫn của kệ đó.</li>
-    <li>Bấm tên trên đường dẫn để quay lại tầng trước.</li>
-  </ul>`,
-  card: `<h3>Kệ Flash Cards</h3>
-  <ul>
-    <li><b>Cuộn dọc</b>: kéo xuống đọc liền mạch. <b>Lật trang</b>: mỗi lượt 2 trang (hình + chú thích), điện thoại tự xoay ngang.</li>
-    <li>Lật trang: tên chú thích bị băng che. Rê chuột hoặc chạm vào băng để xem.</li>
-    <li><b>Điện thoại</b>: tên chú thích nằm ngay chỗ số trên hình, chạm vào băng để xem. Số nào chưa gắn được lên hình thì liệt kê ngay dưới hình.</li>
-    <li><b>Co vừa trang</b> (nút góc trên bên trái, khi Cuộn dọc / Điện thoại): mỗi trang thu nhỏ vừa khít màn hình, bấm lần nữa để tắt.</li>
-    <li>Trang Mục lục: bấm tên thẻ để tới thẻ đó. Điện thoại: vuốt ngang để lật trang.</li>
-  </ul>
-  <h3>Phím tắt (máy tính)</h3>
-  <ul class="books-help-keys">
-    <li><kbd>←</kbd> <kbd>→</kbd> lật trang trước / sau</li>
-    <li><kbd>↑</kbd> mở hết băng che, bấm lần nữa che lại</li>
-    <li><kbd>↓</kbd> mở lần lượt từng chú thích 1 → 2 → 3…</li>
-    ${ESC_KEY}
-  </ul>`,
-  text: `<h3>Sách chữ</h3>
-  <ul>
-    <li><b>Cuộn dọc</b>: đọc như một trang web. <b>Lật trang</b>: mỗi trang vừa một màn hình.</li>
-    <li>Chuyển trang: điện thoại vuốt ngang, máy tính kéo chuột sang trái / phải.</li>
-  </ul>
-  <h3>Phím tắt (máy tính)</h3>
-  <ul class="books-help-keys">
-    <li><kbd>←</kbd> <kbd>→</kbd> lật trang trước / sau (Lật trang)</li>
-    ${ESC_KEY}
-  </ul>`,
-  atlas: `<h3>Kệ Giải phẫu (sách hình)</h3>
-  <ul>
-    <li><b>Lật trang</b>: mỗi lần một trang sách, hình to vừa màn hình. <b>Điện thoại</b>: như Lật trang nhưng che nhãn chữ, chạm nhãn để hiện / che lại.</li>
-    <li><b>Phóng to</b>: chụm / xoè hai ngón, chạm hoặc bấm đúp lên hình, Ctrl + lăn chuột. Đang phóng thì kéo để dời hình; bấm đúp lần nữa trả về. Sang trang khác tự về cỡ thường.</li>
-  </ul>
-  <h3>Phím tắt (máy tính)</h3>
-  <ul class="books-help-keys">
-    <li><kbd>←</kbd> <kbd>→</kbd> lật trang trước / sau</li>
-    <li><kbd>↑</kbd> (Điện thoại) mở hết nhãn trang đang xem, bấm lần nữa che lại</li>
-    <li><kbd>↓</kbd> (Điện thoại) mở lần lượt từng nhãn</li>
-    ${ESC_KEY}
-  </ul>`
+    <li>Bấm tên trên đường dẫn để quay lại tầng trước.</li></ul>`,
+  card: {
+    all: `<h3>Kệ Flash Cards</h3><ul>
+      <li><b>Cuộn dọc</b>: kéo xuống đọc liền mạch.</li>
+      <li><b>Lật trang</b>: mỗi lượt 2 trang (hình + chú thích), tên chú thích bị băng che.</li>
+      <li><b>Điện thoại</b>: tên chú thích nằm ngay chỗ số trên hình, chạm vào băng để xem.</li></ul>`,
+    scroll: `<h3>Cuộn dọc</h3><ul>
+      <li>Kéo xuống đọc liền mạch. Trang Mục lục: bấm tên thẻ để tới thẻ đó.</li>
+      <li><b>Co vừa trang</b> (nút góc trên bên trái): mỗi trang thu nhỏ vừa khít màn hình, bấm lần nữa để tắt.</li></ul>${keys()}`,
+    flip: `<h3>Lật trang</h3><ul>
+      <li>Mỗi lượt 2 trang (hình + chú thích), điện thoại tự xoay ngang.</li>
+      <li>Tên chú thích bị băng che: rê chuột hoặc chạm vào băng để xem.</li></ul>
+      ${keys(LR_KEY, '<li><kbd>↑</kbd> mở hết băng che, bấm lần nữa che lại</li>', '<li><kbd>↓</kbd> mở lần lượt từng chú thích 1 → 2 → 3…</li>')}`,
+    phone: `<h3>Điện thoại</h3><ul>
+      <li>Tên chú thích nằm ngay chỗ số trên hình, chạm vào băng để xem. Số nào chưa gắn được lên hình thì liệt kê ngay dưới hình.</li>
+      <li><b>Co vừa trang</b> (nút góc trên bên trái): mỗi trang thu nhỏ vừa khít màn hình, bấm lần nữa để tắt.</li></ul>${keys()}`
+  },
+  text: {
+    all: `<h3>Sách chữ</h3><ul>
+      <li><b>Cuộn dọc</b>: đọc như một trang web. <b>Lật trang</b>: mỗi trang vừa một màn hình.</li></ul>`,
+    scroll: `<h3>Cuộn dọc</h3><ul><li>Đọc như một trang web, kéo xuống để đọc tiếp.</li></ul>${keys()}`,
+    flip: `<h3>Lật trang</h3><ul>
+      <li>Mỗi trang vừa một màn hình. Chuyển trang: điện thoại vuốt ngang, máy tính kéo chuột sang trái / phải.</li></ul>${keys(LR_KEY)}`
+  },
+  atlas: {
+    all: `<h3>Kệ Giải phẫu (sách hình)</h3><ul>
+      <li><b>Cuộn dọc</b>: kéo xuống xem lần lượt từng trang.</li>
+      <li><b>Lật trang</b>: mỗi lần một trang sách, hình to vừa màn hình, phóng to được.</li>
+      <li><b>Điện thoại</b>: như Lật trang nhưng che nhãn chữ để tự kiểm tra.</li></ul>`,
+    scroll: `<h3>Cuộn dọc</h3><ul><li>Kéo xuống xem lần lượt từng trang sách, nhãn chữ hiện sẵn.</li></ul>${keys()}`,
+    flip: `<h3>Lật trang</h3><ul>
+      <li>Mỗi lần một trang sách, hình to vừa màn hình. Điện thoại vuốt ngang để lật.</li>${ZOOM_TIP}</ul>${keys(LR_KEY)}`,
+    phone: `<h3>Điện thoại</h3><ul>
+      <li>Mỗi lần một trang, nhãn chữ bị che: chạm nhãn để hiện / che lại. Trang đầu chương (mục lục) hiện sẵn nhãn.</li>${ZOOM_TIP}</ul>
+      ${keys(LR_KEY, '<li><kbd>↑</kbd> mở hết nhãn trang đang xem, bấm lần nữa che lại</li>', '<li><kbd>↓</kbd> mở lần lượt từng nhãn</li>')}`
+  }
 };
 function helpHtml() {
   const shelf = view && findShelf(view.shelfId);
   if (!shelf) return HELP.root;
-  return isAtlasShelf(shelf) ? HELP.atlas : isTextShelf(shelf) ? HELP.text : HELP.card;
+  const kind = HELP[isAtlasShelf(shelf) ? 'atlas' : isTextShelf(shelf) ? 'text' : 'card'];
+  return kind[view.reader?.mode] || kind.all;
 }
+const refreshHelp = () => {
+  const panel = view?.root.querySelector('[data-books-help-panel]');
+  if (panel && !panel.hidden) panel.innerHTML = helpHtml();
+};
 
 // Toàn màn hình khi đọc: web dùng Fullscreen API (cần gọi ngay trong lượt bấm), app Mac phóng cửa sổ.
 function enterFullscreen() {
@@ -259,8 +263,7 @@ function crumbs() {
 function draw() {
   if (!view) return;
   view.root.querySelector('[data-books-crumbs]').innerHTML = crumbs();
-  const helpPanel = view.root.querySelector('[data-books-help-panel]');
-  if (!helpPanel.hidden) helpPanel.innerHTML = helpHtml();
+  refreshHelp();
   if (view.reader) return;
   view.root.querySelector('[data-books-tools]').innerHTML = '';
   const body = view.root.querySelector('[data-books-body]');
@@ -918,6 +921,7 @@ function setReaderMode(mode) {
   if (!reader) return;
   const wasScroll = reader.mode !== 'flip';
   reader.mode = mode;
+  refreshHelp();
   view.root.querySelectorAll('[data-mode]').forEach(button => {
     button.classList.toggle('is-active', button.dataset.mode === mode);
     button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
