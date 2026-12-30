@@ -10,7 +10,7 @@ export const CHANGELOG = [
     changes: {
       changed: [
         'Nút Anki ở buổi học: mọi vai (cả Admin) bấm vào là mở Phòng học để học bộ thẻ. Sửa thẻ chỉ còn ở Soạn bài › Câu hỏi (danh sách câu đã lấy), chỉ Admin, chỉ app Mac. Khung sửa bộ thẻ cũ không còn mở từ đâu (file vẫn giữ một thời gian).',
-        'Lịch sử bộ thẻ chỉ giữ 50 bản lưu mới nhất (tính chung mọi bộ thẻ); mỗi lần lưu mà vượt 50 thì bản cũ nhất tự xoá.'
+        'Lịch sử bộ thẻ: mỗi bộ chỉ giữ 10 bản lưu gần nhất; lưu mà vượt 10 thì bản cũ nhất của bộ đó tự xoá.'
       ],
       added: [
         'Danh sách câu đã lấy: nút "Bộ thẻ ▾" gồm Đăng / Ẩn khỏi Member, Lịch sử bộ thẻ + Khôi phục, Lấy từ Obsidian / Đẩy sang Obsidian, Chuyển sang bài khác trong buổi; cạnh đó ghi Đã đăng / Nháp.',

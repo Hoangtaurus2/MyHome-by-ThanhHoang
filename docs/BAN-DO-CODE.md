@@ -682,7 +682,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Export: PRODUCTION_ORIGIN, extensionCollector
 - Test: ai-ask, drl-scan, hiu-collector
 
-**scripts/don-lich-su-bo-the.mjs**: Dọn lịch sử bộ thẻ (ankiDeckHistory) một lần: giữ 50 bản lưu mới nhất (tính chung mọi bộ thẻ), xoá bản cũ hơn.
+**scripts/don-lich-su-bo-the.mjs**: Dọn lịch sử bộ thẻ (ankiDeckHistory) một lần: mỗi bộ thẻ giữ 10 bản lưu mới nhất, xoá bản cũ hơn.
 
 **scripts/gan-so-hinh.mjs**: Sách dịch – chế độ Điện thoại: đọc vị trí các số chú thích trên hình (Apple Vision, chỉ chạy trên Mac) rồi ghi vào thẻ <img data-bk-pins="[[số,x,y,w,h],…]"> (toạ độ…
 

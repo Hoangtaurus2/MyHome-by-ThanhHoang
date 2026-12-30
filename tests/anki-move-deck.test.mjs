@@ -26,6 +26,10 @@ assert.match(library, /moveTargets: \[\.\.\.\(button\.closest\('\.lecturer-sessi
 // Còn đề xuất chưa duyệt thì không chuyển (mã đề xuất chứa mã bộ thẻ, không đổi được).
 const store = readFileSync(new URL('../src/modules/anki-store.js', import.meta.url), 'utf8');
 assert.match(store, /Còn đề xuất sửa thẻ chưa duyệt/);
+// 0.7.53: mỗi bộ thẻ giữ 10 bản lịch sử gần nhất, dọn sau mỗi lần lưu.
+assert.match(store, /export const HISTORY_KEEP = 10;/);
+assert.match(store, /trimDeckHistory\(deckId\)\.catch/);
+assert.match(store, /where\('deckId', '==', deckId\)\)\);\n  const old = snapshot\.docs\.sort/);
 assert.match(store, /new FieldPath\('decks', slug\)/);
 console.log('PASS anki move deck');
 // Kéo bài sang buổi khác: gộp mọi bước dời bộ thẻ vào một lượt moveDecks (đọc người dùng một lần, xử lý song song).

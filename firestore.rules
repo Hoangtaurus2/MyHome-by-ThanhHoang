@@ -591,7 +591,7 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if (isAdmin() && request.resource.data.deckId is string && request.resource.data.cards is list)
         || (isMod() && validModDeckHistory(historyId, request.resource.data));
-      // 0.7.53: chỉ giữ 50 bản mới nhất (tính chung), Admin xoá bản cũ hơn.
+      // 0.7.53: mỗi bộ thẻ chỉ giữ 10 bản mới nhất, Admin xoá bản cũ hơn.
       allow delete: if isAdmin();
       allow update: if false;
     }

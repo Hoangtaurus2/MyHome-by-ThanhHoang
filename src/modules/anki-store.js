@@ -11,7 +11,7 @@
 //   ankiDeckHistory/{deckId}__v{n}      — bản bộ thẻ trước mỗi lần sửa (chỉ thêm, không sửa/xoá), Admin xem và khôi phục
 //   ankiPreviews/{deckId}               — 300 câu đầu của bộ thẻ đã đăng cho Guest học thử (ghi cùng lúc với bộ thẻ)
 // Bộ thẻ và ảnh được nhớ trên máy (anki-cache.js): chỉ tải lại khi Admin/Mod sửa.
-import { FieldPath, arrayUnion, collection, deleteDoc, deleteField, doc, getCountFromServer, getDoc, getDocs, increment, limit, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from './firestore-metered.js';
+import { FieldPath, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, increment, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from './firestore-metered.js';
 import { listenDoc, listenQuery, sharedSnapshot } from './live-listeners.js';
 import { db, firebaseProjectId } from '../firebase.js';
 import { cacheGet, cacheSet } from './anki-cache.js';
@@ -168,22 +168,19 @@ export async function saveDeck(deckId, meta, cards, status, editorValue = '', ac
     const deck = { ...info, id: deckId, cards: clean };
     await cacheSet(cacheKey('deck', deckId), deck);
     return deck;
-  }).then(deck => { trimDeckHistory().catch(() => {}); return deck; });
+  }).then(deck => { trimDeckHistory(deckId).catch(() => {}); return deck; });
 }
 
-// 0.7.53 (anh chốt): lịch sử bộ thẻ chỉ giữ HISTORY_KEEP bản lưu mới nhất, tính chung cho mọi bộ thẻ; bản cũ hơn thì xoá (chỉ Admin xoá được).
-export const HISTORY_KEEP = 50;
-export async function trimDeckHistory(keep = HISTORY_KEEP) {
-  const all = collection(db, 'ankiDeckHistory');
-  const total = (await getCountFromServer(all)).data().count;
-  if (total <= keep) return 0;
-  const old = await getDocs(query(all, orderBy('savedAt', 'asc'), limit(total - keep)));
-  for (let at = 0; at < old.docs.length; at += 400) {
-    const batch = writeBatch(db);
-    old.docs.slice(at, at + 400).forEach(item => batch.delete(item.ref));
-    await batch.commit();
-  }
-  return old.docs.length;
+// 0.7.53 (anh chốt): mỗi bộ thẻ chỉ giữ HISTORY_KEEP bản lưu mới nhất (chỉ anh soạn nên không cần nhiều); bản cũ hơn thì xoá (chỉ Admin xoá được).
+export const HISTORY_KEEP = 10;
+export async function trimDeckHistory(deckId, keep = HISTORY_KEEP) {
+  const snapshot = await getDocs(query(collection(db, 'ankiDeckHistory'), where('deckId', '==', deckId)));
+  const old = snapshot.docs.sort((a, b) => (Number(b.data().version) || 0) - (Number(a.data().version) || 0)).slice(keep);
+  if (!old.length) return 0;
+  const batch = writeBatch(db);
+  old.forEach(item => batch.delete(item.ref));
+  await batch.commit();
+  return old.length;
 }
 
 // Bản làm sẵn Dịch + Hướng dẫn do Claude soạn cùng câu hỏi (Soạn bài › Bộ câu hỏi, Admin): ghi thẳng cardAids/{deckId}__{cardId}.
