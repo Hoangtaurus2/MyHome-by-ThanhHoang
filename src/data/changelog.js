@@ -5,8 +5,8 @@ export const CHANGELOG = [
   {
     version: '0.7.51',
     date: '2026-12-30',
-    title: 'Sách dịch: nhãn mở ra như chữ thường',
-    status: 'local',
+    title: 'Sửa lỗi mở Soạn bài, số câu hỏi đã lấy/đã soạn, nhãn Kệ Giải phẫu như chữ thường',
+    status: 'production',
     changes: {
       improved: [
         'Kệ Giải phẫu, chế độ Điện thoại: chạm mở nhãn thì chữ hiện như bình thường (giống Cuộn dọc), không còn ô vàng có viền.',
