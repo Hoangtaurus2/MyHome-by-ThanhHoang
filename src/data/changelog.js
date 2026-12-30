@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.50',
+    date: '2026-12-30',
+    title: 'Soạn bài: không mất câu hỏi nháp',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Bộ câu hỏi: bộ nhớ nháp trên máy (localStorage, 5 MB) bị đầy nên câu Claude vừa tạo không ghi xuống máy, đóng Soạn bài là mất mà không báo. Nay câu nháp lưu ở kho lớn trên máy (IndexedDB), nháp cũ tự chuyển sang; không ghi được thì app báo ngay.',
+        'Bấm Lưu: câu chỉ rời bản nháp khi đã vào bộ thẻ, đóng app giữa chừng không mất câu.',
+        'Câu nháp đã có trong bộ thẻ tự bỏ khi mở Soạn bài, bấm Lưu lại không bị lưu trùng.',
+        'Bỏ hai bản nhớ cũ của sự kiện ĐRL (~2,5 MB) làm đầy bộ nhớ.'
+      ]
+    }
+  },
+  {
     version: '0.7.49',
     date: '2026-12-30',
     title: 'Soạn bài: ô Giải thích gọn như khung Chuẩn hoá',

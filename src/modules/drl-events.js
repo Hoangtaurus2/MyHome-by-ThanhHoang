@@ -5,6 +5,8 @@ import { SEMESTER_DATES } from '../data/semester-calendar.js';
 import { DRL_FORM } from '../data/drl-criteria.js';
 
 const CACHE_KEY = 'myhome-drl-events-v4';
+// 0.7.50: bỏ bản nhớ cũ (v1 ~2,4 MB, v2) còn nằm trong localStorage, chúng làm đầy 5 MB và Soạn bài không ghi được bản nháp câu hỏi.
+try { for (const name of ['myhome-drl-events', 'myhome-drl-events-v2', 'myhome-drl-events-v3']) localStorage.removeItem(name); } catch { /* không có localStorage */ }
 
 const fold = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 

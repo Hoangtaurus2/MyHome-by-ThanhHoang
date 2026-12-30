@@ -45,3 +45,35 @@ export async function cacheSet(key, value) {
     } catch { resolve(); }
   });
 }
+
+// 0.7.50: ghi có báo kết quả (true = đã nằm trong IndexedDB). Dùng cho bản nháp câu hỏi Soạn bài, ghi hỏng thì app phải báo anh.
+export async function cacheSave(key, value) {
+  const db = await openDb();
+  if (!db) { memory.set(key, value); return false; }
+  const ok = await new Promise(resolve => {
+    try {
+      const transaction = db.transaction(STORE, 'readwrite');
+      transaction.objectStore(STORE).put(value, key);
+      transaction.oncomplete = () => resolve(true);
+      transaction.onerror = () => resolve(false);
+      transaction.onabort = () => resolve(false);
+    } catch { resolve(false); }
+  });
+  if (ok) memory.set(key, value);
+  return ok;
+}
+
+export async function cacheDelete(key) {
+  memory.delete(key);
+  const db = await openDb();
+  if (!db) return;
+  await new Promise(resolve => {
+    try {
+      const transaction = db.transaction(STORE, 'readwrite');
+      transaction.objectStore(STORE).delete(key);
+      transaction.oncomplete = resolve;
+      transaction.onerror = resolve;
+      transaction.onabort = resolve;
+    } catch { resolve(); }
+  });
+}

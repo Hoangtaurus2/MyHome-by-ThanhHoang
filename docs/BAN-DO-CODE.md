@@ -111,8 +111,9 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: ai-ask
 
 **src/modules/anki-cache.js**: Kho nhỏ trên máy (IndexedDB) để không tải lại bộ thẻ và ảnh đã có — tiết kiệm lượt đọc Firebase. Trình duyệt chặn IndexedDB (chế độ riêng tư…) thì chỉ nhớ trong phiên.
-- Export: cacheGet, cacheSet
-- Dùng ở: anki-store.js, practice-store.js
+- Export: cacheGet, cacheSet, cacheSave, cacheDelete
+- Dùng ở: anki-store.js, lesson-builder-dialog.js, practice-store.js
+- Test: anki-cache-save
 
 **src/modules/anki-cards.js**: Ba dạng thẻ của Anki trên web: trắc nghiệm 5 lựa chọn, thẻ lật, che ảnh.
 - Export: ANKI_EDITOR_ROLES, ANKI_STUDY_ROLES, PREVIEW_ITEMS, PREVIEW_SEARCH_CARDS, isPreviewRole, canEditAnki, canStudyAnki, canProposeAnki, canReviewAnki, canDeleteAnki, CARD_TYPES, CARD_TYPE_LABELS, MCQ_CHOICES, MIN_MCQ_CHOICES, filledChoices, isTrueFalseCard, CHOICE_LETTERS, MAX_TEXT, newId, deckIdFor, progressGroupFor, swapEntries, movedDeckVersion, emptyCard, normalizeCard, validateCard, cardItems, deckItemIds, deckPreview, resolveItem, choiceOrder, cardPreview, cardImages, pasteImageSlots, pasteImageField, pasteImageTarget, cardEditFields, applyCardFields, applyCardEdits, cardChanges, moveCard, questionOnlyCard, searchKey, searchCards, TEMPLATE_GAP, DEFAULT_TEMPLATES, cleanTemplates, templateFromCard, applyTemplate

@@ -11,6 +11,7 @@ import { askConfirm } from './ask-confirm.js';
 import { LEVELS, cardLabel, setLabelLevel, explainParts, composeExplain, mathText } from './anki-view.js';
 import { normalizeCard, validateCard, CARD_TYPE_LABELS } from './anki-cards.js';
 import { loadDeckForEdit, loadDeckTags, saveCardAids, saveDeck, saveDeckTag } from './anki-store.js';
+import { cacheDelete, cacheGet, cacheSave } from './anki-cache.js';
 import { DECK_TAGS, deckTag } from './deck-flags.js';
 import { deckIdFor } from './anki-cards.js';
 import { updateDriveLinks } from './cloud-store.js';
@@ -54,17 +55,34 @@ function moveLocal(oldKey, newKey) {
     } catch { /* bỏ qua */ }
   }
 }
-const readQa = folder => {
-  try {
-    const value = JSON.parse(localStorage.getItem(QA_KEY(folder)) || '{}') || {};
-    const passages = (Array.isArray(value.passages) ? value.passages : []).map(passage => ({ ...passage, items: (passage.items || []).map(item => ({ ...item, card: plainCard(item.card) })) }));
-    return { source: 'normalize', passages }; // 0.6.77: chỉ còn nguồn Chuẩn hoá (bộ cũ lưu 'outline' cũng chuyển)
-  } catch { return { source: 'normalize', passages: [] }; }
+// 0.7.50: bộ câu hỏi soạn dở lưu trong IndexedDB (kho lớn) thay vì localStorage. localStorage chỉ 5 MB cho cả app, đầy rồi thì
+//   câu mới tạo không ghi xuống máy được mà không báo, đóng Soạn bài là mất (bài Lượng giá chủ quan 2026-12-30). Bản cũ trong
+//   localStorage chuyển sang một lần, chép xong mới xoá.
+const QA_DB = folder => `lesson-questions:${folder}`;
+const cleanQa = value => {
+  const passages = (Array.isArray(value?.passages) ? value.passages : []).map(passage => ({ ...passage, items: (passage.items || []).map(item => ({ ...item, card: plainCard(item.card) })) }));
+  return { source: 'normalize', passages }; // 0.6.77: chỉ còn nguồn Chuẩn hoá (bộ cũ lưu 'outline' cũng chuyển)
 };
-// Độ rộng bên nguồn (phần trăm) của trang Bộ câu hỏi, anh kéo thanh giữa để chỉnh, nhớ trên máy này.
-const SPLIT_KEY = 'myhome-lesson-qa-split';
-const readSplit = () => { const value = Number(localStorage.getItem(SPLIT_KEY)); return value >= 20 && value <= 75 ? value : 40; };
-const saveQa = (folder, qa) => { try { localStorage.setItem(QA_KEY(folder), JSON.stringify({ source: qa.source, passages: qa.passages })); } catch { /* bỏ qua */ } };
+const loadQa = async folder => {
+  try {
+    const stored = await cacheGet(QA_DB(folder));
+    if (stored) return cleanQa(stored);
+    const old = localStorage.getItem(QA_KEY(folder));
+    if (old === null) return cleanQa({});
+    const value = JSON.parse(old || '{}') || {};
+    if (await cacheSave(QA_DB(folder), { source: value.source || 'normalize', passages: Array.isArray(value.passages) ? value.passages : [] })) localStorage.removeItem(QA_KEY(folder));
+    return cleanQa(value);
+  } catch { return cleanQa({}); }
+};
+// Trả về true khi đã ghi xong xuống máy.
+const saveQa = (folder, qa) => cacheSave(QA_DB(folder), JSON.parse(JSON.stringify({ source: qa.source, passages: qa.passages }))).catch(() => false);
+const hasQa = async folder => Boolean((await cacheGet(QA_DB(folder)))?.passages?.length) || localStorage.getItem(QA_KEY(folder)) !== null;
+const moveQa = async (oldKey, newKey) => {
+  if (!oldKey || oldKey === newKey) return;
+  const value = await cacheGet(QA_DB(oldKey));
+  if (value === undefined || (await cacheGet(QA_DB(newKey))) !== undefined) return;
+  if (await cacheSave(QA_DB(newKey), value)) await cacheDelete(QA_DB(oldKey));
+};
 
 // Phần "Yêu cầu" của prompt tạo câu hỏi do anh tự chỉnh (nút Prompt ở trang Bộ câu hỏi), nhớ trên máy này. Trống = bản mặc định.
 const RULES_KEY = 'myhome-lesson-question-rules';
@@ -109,7 +127,7 @@ export async function lessonRenameCheck({ session, lessonIndex = 0, newName = ''
       ['Thư mục các bước (.soan-bai)', item.from.split('/').pop(), item.to.split('/').pop()]];
     const docs = readDocs(item.oldKey);
     if (docs.lesson || docs.outline) lines.push(['Tên Google Docs', docs.title || lessonDocTitle(session, oldName), lessonDocTitle(session, newName)]);
-    if (localStorage.getItem(QA_KEY(item.oldKey))) lines.push(['Bộ câu hỏi đang soạn', 'đi theo bài', '']);
+    if (await hasQa(item.oldKey)) lines.push(['Bộ câu hỏi đang soạn', 'đi theo bài', '']);
     if (await hasBuildAt(vault, item.to)) lines.push(['File cũ ở tên mới', 'bị thay bằng bài đang soạn trong app (vào Thùng rác Drive)', '']);
     return { oldName, newName, lines };
   }
@@ -132,6 +150,7 @@ export async function renameLessonBuild({ session, lessonIndex = 0, oldName = ''
   const vault = await readyVault();
   const result = await moveBuild(vault, item);
   moveLocal(item.oldKey, item.newKey);
+  await moveQa(item.oldKey, item.newKey);
   savePlace(deckId, newName);
   const docs = readDocs(item.newKey);
   const parent = driveFolderId(driveUrl);
@@ -165,6 +184,7 @@ export async function clearLessonBuild({ session, lessonIndex = 0, lessonName = 
   let docsFailed = false;
   for (const docKey of docKeys) docs += await driveTrashDoc(docKey).catch(() => { docsFailed = true; return 0; });
   for (const name of [DOCS_KEY(key), TIMES_KEY(key), QA_KEY(key), MARK_KEY(key)]) { try { localStorage.removeItem(name); } catch { /* bỏ qua */ } }
+  await cacheDelete(QA_DB(key)).catch(() => {});
   return { removed, docs, docsFailed };
 }
 
@@ -203,7 +223,7 @@ export async function openLessonBuilder(args) {
   // Mã của bài giữ theo thư mục cũ: Docs đã tạo, thời gian soạn, câu hỏi đang làm vẫn nhận ra sau khi chuyển thư mục.
   const key = oldLessonFolder(session, lessonIndex, place);
   const lessonName = place || deck.label;
-  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(key), times: readTimes(key), stepStartedAt: 0, docsUrl, qa: readQa(key), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, deckCards: null, editing: '', editSaved: '',
+  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(key), times: readTimes(key), stepStartedAt: 0, docsUrl, qa: await loadQa(key), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, deckCards: null, editing: '', editSaved: '',
     // Tag bộ thẻ khi nạp (0.6.76): main = bộ thẻ của bài (Bộ câu hỏi), practice = bộ "<bài>. Ôn luyện". Bộ đã có tag thì hiện sẵn tag đó,
     // chưa có thì gợi ý Củng cố / Lượng giá; saved = tag đang lưu (null = chưa đọc).
     tags: { main: 'cung-co', practice: 'luong-gia' }, savedTags: null };
@@ -722,7 +742,42 @@ export async function openLessonBuilder(args) {
 
   // ---- Bộ câu hỏi ----
   const findPassage = id => state.qa.passages.find(passage => passage.id === id);
-  const keepQa = () => saveQa(key, state.qa);
+  // 0.7.50: câu đã bấm Lưu mà chưa vào bộ thẻ vẫn nằm trong bản nháp trên máy (đóng app giữa chừng không mất); vào bộ thẻ rồi mới bỏ.
+  const pending = new Set(); // { passage, item }
+  let qaWarned = false;
+  const keepQa = () => {
+    const passages = state.qa.passages.map(passage => ({ ...passage, items: [...(passage.items || [])] }));
+    for (const entry of pending) {
+      let copy = passages.find(passage => passage.id === entry.passage.id);
+      if (!copy) { copy = { ...entry.passage, items: [] }; passages.push(copy); }
+      if (!copy.items.some(item => item.card.id === entry.item.card.id)) copy.items.push(entry.item);
+    }
+    return saveQa(key, { source: state.qa.source, passages }).then(ok => {
+      if (ok) { qaWarned = false; return true; }
+      if (!qaWarned) {
+        qaWarned = true;
+        warn('Không ghi được bản nháp câu hỏi xuống máy. Đóng Soạn bài lúc này sẽ mất các câu chưa Lưu, anh bấm "Lưu tất cả" trước.');
+        draw();
+      }
+      return false;
+    });
+  };
+  // 0.7.50: câu nháp đã có trong bộ thẻ (lưu rồi mà nháp chưa kịp bỏ) thì bỏ khỏi nháp, bấm Lưu lại không bị trùng. Trả số câu bỏ.
+  const dropSaved = () => {
+    const saved = new Set(state.deckCards || []);
+    if (!saved.size) return 0;
+    let dropped = 0;
+    for (const passage of state.qa.passages) {
+      if (passage.id === state.qaRunning) continue;
+      const before = passage.items?.length || 0;
+      passage.items = (passage.items || []).filter(item => !saved.has(item.card.id));
+      dropped += before - passage.items.length;
+    }
+    if (!dropped) return 0;
+    state.qa.passages = state.qa.passages.filter(passage => passage.id === state.qaRunning || passage.items.length);
+    keepQa();
+    return dropped;
+  };
   // 0.6.94: Bỏ / Lưu một câu chỉ gỡ đúng thẻ đó (không vẽ lại cả ~170 thẻ và khung nguồn): đánh lại số các thẻ sau cùng đoạn,
   //   sửa số trên nút "Lưu tất cả", tô lại khung nguồn. Hết thẻ hoặc đang báo lỗi thì vẽ lại cả hộp như cũ.
   let qaGap = -1; // chỗ câu vừa Lưu / Bỏ trong danh sách (-1 = không có)
@@ -888,7 +943,9 @@ export async function openLessonBuilder(args) {
     } catch (error) { console.warn('Đọc tag bộ thẻ', error); }
   };
   const loadDeckCards = async () => {
-    try { state.deckCards = ((await loadDeckForEdit(deck.deckId))?.cards || []).map(card => card.id); } catch { /* giữ số cũ */ }
+    try { state.deckCards = ((await loadDeckForEdit(deck.deckId))?.cards || []).map(card => card.id); } catch { return; /* giữ số cũ */ }
+    const dropped = dropSaved();
+    if (dropped) addNotice(`Đã bỏ ${dropped} câu nháp vì đã có trong bộ thẻ (tránh lưu trùng).`);
   };
   // Thẻ trắc nghiệm khi Lưu: nhận xét ghép lại đúng thứ tự lựa chọn.
   const readyCard = raw => normalizeCard(raw.type === 'mcq' ? { ...raw, explanation: composeExplain(explainParts(raw.explanation, raw.choices.slice(0, 4)), raw.choices.slice(0, 4), raw.correct) } : raw);
@@ -906,6 +963,8 @@ export async function openLessonBuilder(args) {
     }
     if (!picked.length) { state.error = skipped ? `Chưa có thẻ nào đủ để lưu (${skipped} thẻ còn thiếu câu hỏi, lựa chọn hoặc đáp án).` : ''; draw(); return; }
     for (const { passage, item } of picked) passage.items.splice(passage.items.indexOf(item), 1);
+    const entries = picked.map(({ passage, item }) => ({ passage, item }));
+    entries.forEach(entry => pending.add(entry));
     state.qa.passages = state.qa.passages.filter(passage => passage.id === state.qaRunning || passage.items.length);
     state.error = skipped ? `Đã lưu ${picked.length} thẻ. Còn ${skipped} thẻ chưa đủ (thiếu câu hỏi, lựa chọn hoặc đáp án) nên để lại.` : '';
     keepQa(); draw();
@@ -913,12 +972,17 @@ export async function openLessonBuilder(args) {
       try {
         const current = await loadDeckForEdit(deck.deckId);
         const meta = { courseId: deck.courseId, lecturerId: deck.lecturerId, slug: deck.slug, number: deck.number, date: deck.date, title: deck.title };
-        await saveDeck(deck.deckId, meta, [...(current?.cards || []), ...picked.map(entry => entry.card)], current?.status || 'draft', { uid: editor.uid, name: editor.name });
-        state.deckCards = [...(current?.cards || []).map(card => card.id), ...picked.map(entry => entry.card.id)];
+        const have = new Set((current?.cards || []).map(card => card.id));
+        const fresh = picked.map(entry => entry.card).filter(card => !have.has(card.id)); // câu đã có trong bộ thẻ thì không thêm lần nữa
+        if (fresh.length) await saveDeck(deck.deckId, meta, [...(current?.cards || []), ...fresh], current?.status || 'draft', { uid: editor.uid, name: editor.name });
+        state.deckCards = [...have, ...fresh.map(card => card.id)];
+        entries.forEach(entry => pending.delete(entry));
+        keepQa();
         showCount();
         keepTag('main').catch(error => console.warn('Tag bộ thẻ', error));
       } catch (error) {
         // Không lưu được: trả các thẻ về lại danh sách để anh bấm lần nữa.
+        entries.forEach(entry => pending.delete(entry));
         for (const { passage, item } of picked) { if (!state.qa.passages.includes(passage)) state.qa.passages.push(passage); passage.items.push(item); }
         keepQa();
         state.error = `Chưa lưu được ${picked.length} thẻ: ${error?.message || error}`;
@@ -949,6 +1013,8 @@ export async function openLessonBuilder(args) {
     if (problem) { state.error = problem; draw(); return; }
     state.error = '';
     passage.items.splice(index, 1);
+    const entry = { passage, item };
+    pending.add(entry);
     const emptied = !passage.items.length;
     if (emptied) state.qa.passages = state.qa.passages.filter(entry => entry !== passage);
     keepQa(); dropCard(id, index);
@@ -956,12 +1022,16 @@ export async function openLessonBuilder(args) {
       try {
         const current = await loadDeckForEdit(deck.deckId);
         const meta = { courseId: deck.courseId, lecturerId: deck.lecturerId, slug: deck.slug, number: deck.number, date: deck.date, title: deck.title };
-        await saveDeck(deck.deckId, meta, [...(current?.cards || []), card], current?.status || 'draft', { uid: editor.uid, name: editor.name });
-        state.deckCards = [...(current?.cards || []).map(item => item.id), card.id];
+        const have = (current?.cards || []).map(item => item.id);
+        if (!have.includes(card.id)) await saveDeck(deck.deckId, meta, [...(current?.cards || []), card], current?.status || 'draft', { uid: editor.uid, name: editor.name });
+        state.deckCards = have.includes(card.id) ? have : [...have, card.id];
+        pending.delete(entry);
+        keepQa();
         showCount();
         keepTag('main').catch(error => console.warn('Tag bộ thẻ', error));
       } catch (error) {
         // Không lưu được: đưa câu về lại danh sách để anh bấm Lưu lần nữa.
+        pending.delete(entry);
         if (!state.qa.passages.includes(passage)) state.qa.passages.push(passage);
         passage.items.splice(Math.min(index, passage.items.length), 0, item);
         keepQa();
