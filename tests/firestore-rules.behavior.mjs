@@ -331,7 +331,8 @@ try {
   await assertFails(getDocs(query(collection(modAnki, 'ankiDeckHistory'), where('deckId', '==', 'published'))));
   await assertSucceeds(getDocs(query(collection(adminDb, 'ankiDeckHistory'), where('deckId', '==', 'published'))));
   await assertFails(updateDoc(doc(adminDb, 'ankiDeckHistory/published__v1'), { action: 'edit' }));
-  await assertFails(deleteDoc(doc(adminDb, 'ankiDeckHistory/published__v1')));
+  await assertFails(deleteDoc(doc(modAnki, 'ankiDeckHistory/published__v1')));
+  await assertSucceeds(deleteDoc(doc(adminDb, 'ankiDeckHistory/published__v1')));
   await assertFails(getDoc(doc(auth('member-1'), 'ankiDeckHistory/published__v1')));
   await assertFails(deleteDoc(doc(modAnki, 'ankiDecks/draft')));
   await assertSucceeds(deleteDoc(doc(adminDb, 'ankiDecks/admin-write')));

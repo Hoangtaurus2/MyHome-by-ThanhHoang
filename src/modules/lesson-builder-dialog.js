@@ -8,15 +8,16 @@ import { escapeHtml } from './access-policy.js';
 import { inlineHtml, rawText, markdownHtml, mdFromEdit, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem, goneSpanLines, hasMath, hasMarkdown, explainMd, backspaceAt, deleteForwardAt, joinLines, cellMd, tableEdit, insertTable } from './md-view.js';
 import { icon } from '../components/icons.js';
 import { askConfirm } from './ask-confirm.js';
-import { LEVELS, cardLabel, setLabelLevel, explainParts, composeExplain, mathText } from './anki-view.js';
-import { normalizeCard, validateCard, CARD_TYPE_LABELS, searchCards } from './anki-cards.js';
-import { loadDeckForEdit, loadDeckTags, saveCardAids, saveDeck, saveDeckTag } from './anki-store.js';
+import { LEVELS, cardLabel, setLabelLevel, explainParts, composeExplain, mathText, imageTag, hydrateImages } from './anki-view.js';
+import { normalizeCard, validateCard, CARD_TYPE_LABELS, searchCards, moveCard } from './anki-cards.js';
+import { openDeckHistory } from './deck-tools.js';
+import { loadDeckForEdit, loadDeckTags, moveDeck, saveCardAids, saveDeck, saveDeckTag } from './anki-store.js';
 import { cacheDelete, cacheGet, cacheSave } from './anki-cache.js';
 import { DECK_TAGS, deckTag } from './deck-flags.js';
 import { deckIdFor } from './anki-cards.js';
 import { updateDriveLinks } from './cloud-store.js';
 import { semesterFolder } from './obsidian-vault.js';
-import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, docEditUrl, DOC_FORMAT, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, quizPassages, isQuizLesson, practiceTitle, practiceSlug, plainCard, sourceLines, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, splitParts, bareLessonName, renameMoves, partPassage, partText, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale, lessonCleanup, WORK_ROOT, QUESTION_DRAFT_FILE, draftFileText, draftFileData } from './lesson-builder.js';
+import { MODELS, NORMALIZE_SKILL, STAGES, OUTLINE_FILES, oldOverviewFile, overviewMoves, redoMoves, lessonDocKeyOf, AUTO_STAGES, QUESTION_SOURCES, wholeLessonLines, stageIndex, stageModel, stageFile, oldStageFile, flashcardFile, oldFlashcardFile, stampTime, docHtml, driveFolderId, googleDocId, docEditUrl, DOC_FORMAT, rememberDeckFile, modelFor, stripFence, extractMarkdown, lessonFolder, normalizePrompt, splitPractice, practiceCards, quizPassages, isQuizLesson, practiceTitle, practiceSlug, plainCard, sourceLines, questionsPrompt, parseQuestions, shuffleChoices, questionAid, liveKeys, questionsSection, addQuestionsSection, MANUAL_PASSAGE, blankQuestion, fillQuestionPrompt, parseFill, DEFAULT_QUESTION_RULES, QUESTION_FORMAT, flipQuestionsPrompt, splitChapters, splitParts, bareLessonName, renameMoves, partPassage, partText, oldLessonFolder, midLessonFolder, lessonDocTitle, lessonFiles, hasContent, contentMark, normalizeStale, lessonCleanup, WORK_ROOT, QUESTION_DRAFT_FILE, draftFileText, draftFileData, deckFile, cardsFromMarkdown, cardsToMarkdown, flipCardsForVault, mergeFlipCards } from './lesson-builder.js';
 import { driveFindDoc, driveSaveDoc, driveTrashDoc, vaultRemove, lessonClaude, lessonImportFile, lessonPasteText, openDriveFile, openLink, vaultCheck, vaultOpen, vaultPath, vaultPrune, vaultRead, vaultRename, vaultWrite } from './tauri-app.js';
 
 // Model chọn riêng cho từng bước, nhớ trên máy này. Mặc định: Chuẩn hoá Opus, Bộ câu hỏi Sonnet (khoá v2 để bỏ lựa chọn cũ).
@@ -85,6 +86,8 @@ const moveQa = async (oldKey, newKey) => {
 };
 // Độ rộng bên nguồn (phần trăm) của trang Bộ câu hỏi, anh kéo thanh giữa để chỉnh, nhớ trên máy này.
 const SPLIT_KEY = 'myhome-lesson-qa-split';
+// Các ô hình của thẻ (trắc nghiệm: hình câu hỏi + 2 hình giải thích; thẻ lật: hình mặt trước/sau), hiện ở danh sách câu đã lấy.
+const IMAGE_FIELDS = ['image', 'explanationImage', 'explanationImage2', 'frontImage', 'backImage'];
 const readSplit = () => { const value = Number(localStorage.getItem(SPLIT_KEY)); return value >= 20 && value <= 75 ? value : 40; };
 
 // Phần "Yêu cầu" của prompt tạo câu hỏi do anh tự chỉnh (nút Prompt ở trang Bộ câu hỏi), nhớ trên máy này. Trống = bản mặc định.
@@ -216,7 +219,7 @@ export async function ensureLessonDoc({ session, lessonIndex = 0, lessonName = '
 }
 
 export async function openLessonBuilder(args) {
-  const { session, lessonIndex = 0, slideUrl, driveUrl = '', docsKey = '', docsUrl = '', heading, deck, editor, icons = {}, redo = false } = args;
+  const { session, lessonIndex = 0, slideUrl, driveUrl = '', docsKey = '', docsUrl = '', heading, deck, editor, icons = {}, redo = false, moveTargets = [] } = args;
   document.querySelector('[data-lesson-builder]')?.remove();
   // 0.6.93: tên bài đổi mà chưa cập nhật → hỏi trước; Để sau thì mở bài theo tên cũ (không hiện trống), nút "Có thay đổi" ở đầu hộp.
   let change = await lessonRenameCheck({ session, lessonIndex, newName: heading.lesson, deckId: deck.deckId });
@@ -226,7 +229,7 @@ export async function openLessonBuilder(args) {
   // Mã của bài giữ theo thư mục cũ: Docs đã tạo, thời gian soạn, câu hỏi đang làm vẫn nhận ra sau khi chuyển thư mục.
   const key = oldLessonFolder(session, lessonIndex, place);
   const lessonName = place || deck.label;
-  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(key), times: readTimes(key), stepStartedAt: 0, docsUrl, qa: await loadQa(key), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, deckCards: null, savedCards: [], savedPassage: null, savedDirty: new Set(), qaView: 'draft', savedQuery: '', editing: '', editSaved: '',
+  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(key), times: readTimes(key), stepStartedAt: 0, docsUrl, qa: await loadQa(key), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, deckCards: null, savedCards: [], savedPassage: null, savedDirty: new Set(), qaView: 'draft', savedQuery: '', deckStatus: 'draft', deckMenu: false, editing: '', editSaved: '',
     // Tag bộ thẻ khi nạp (0.6.76): main = bộ thẻ của bài (Bộ câu hỏi), practice = bộ "<bài>. Ôn luyện". Bộ đã có tag thì hiện sẵn tag đó,
     // chưa có thì gợi ý Củng cố / Lượng giá; saved = tag đang lưu (null = chưa đọc).
     tags: { main: 'cung-co', practice: 'luong-gia' }, savedTags: null };
@@ -448,7 +451,10 @@ export async function openLessonBuilder(args) {
     // Trắc nghiệm: chip mức câu hỏi (dòng "Nhãn:" đầu ô Giải thích), bấm để đổi Nhận biết → Thông hiểu → Vận dụng.
     const label = card.type === 'mcq' ? cardLabel(card.explanation) : null;
     const level = card.type === 'mcq' ? `<button type="button" class="lesson-qa-level is-${label?.level || 'other'}" data-qa-level="${pid}" data-qa-i="${index}" title="Bấm để đổi mức câu hỏi">${escapeHtml(label?.text || 'Gắn nhãn')}</button>` : '';
-    const head = `<div class="lesson-qa-card-head"><span><span class="lesson-qa-no" aria-hidden="true"></span><span class="lesson-qa-kind is-${card.type}">${CARD_TYPE_LABELS[card.type]}</span>${level}</span>${buttons}</div>`;
+    // 0.7.53: câu đã lấy có tay kéo (đổi thứ tự trong bộ thẻ) và hiện hình của thẻ (chỉ xem; sửa chữ vẫn giữ hình).
+    const grip = pid === SAVED ? '<span class="lesson-qa-grip" data-qa-grip title="Đè rồi kéo để đổi thứ tự" aria-hidden="true">⠿</span>' : '';
+    const pics = pid === SAVED ? IMAGE_FIELDS.map(field => card[field]).filter(Boolean) : [];
+    const head = `<div class="lesson-qa-card-head"><span>${grip}<span class="lesson-qa-no" aria-hidden="true"></span><span class="lesson-qa-kind is-${card.type}">${CARD_TYPE_LABELS[card.type]}</span>${level}</span>${buttons}</div>${pics.length ? `<div class="lesson-qa-images">${pics.map(id => imageTag(id, 'Hình trong thẻ', 'lesson-qa-image')).join('')}</div>` : ''}`;
     if (card.type === 'mcq') {
       // 0.6.18: bỏ nhận xét từng lựa chọn; ô Giải thích chỉ hiện định nghĩa (dòng Nhãn ở chip, nhận xét cũ ẩn đi nhưng vẫn giữ trong dữ liệu).
       const four = card.choices.slice(0, 4);
@@ -527,7 +533,7 @@ export async function openLessonBuilder(args) {
     // 0.7.52: ô tìm câu đã lấy (lọc ngay khi gõ, chỉ ẩn câu không khớp nên không mất chữ đang sửa) + nút Xoá trên từng câu.
     const savedShown = savedMatches();
     const savedList = (state.savedPassage?.items || []).map((item, index) => qaCard(SAVED, index, item).replace('<li ', `<li${savedShown && !savedShown.has(index) ? ' hidden' : ''} style="counter-set: qa-no ${index + 1}" `)).join('');
-    const savedHead = `<div class="lesson-qa-add lesson-qa-saved-head"><input type="search" class="lesson-qa-search" data-qa-saved-search placeholder="Tìm câu đã lấy" value="${escapeHtml(state.savedQuery)}" autocomplete="off" spellcheck="false"><span class="lesson-qa-saved-note" data-qa-saved-note>${savedNote(savedShown)}</span></div>`;
+    const savedHead = `<div class="lesson-qa-add lesson-qa-saved-head"><input type="search" class="lesson-qa-search" data-qa-saved-search placeholder="Tìm câu đã lấy" value="${escapeHtml(state.savedQuery)}" autocomplete="off" spellcheck="false"><span class="lesson-qa-saved-note" data-qa-saved-note>${savedNote(savedShown)}</span>${deckMenu()}</div>`;
     if (state.qaView === 'saved') return lessonQa(tagRow('main') + savedHead + (savedList ? `<ol class="lesson-qa-cards">${savedList}</ol>` : '<p class="lesson-empty">Chưa có câu nào trong bộ thẻ của bài.</p>'));
     const work = tagRow('main') + add + (sorted.length ? `<ol class="lesson-qa-cards">${sorted.map(entry => qaCard(entry.pid, entry.index, entry.item)).join('')}</ol>` : `<p class="lesson-empty">Bấm "Tạo câu hỏi" ở bên trái để Claude soạn câu trắc nghiệm cho cả bài, hoặc bôi đen một đoạn để soạn riêng đoạn đó. Muốn tự soạn thì bấm "+ Thẻ lật" hoặc "+ Thẻ trắc nghiệm".</p>`);
     return lessonQa(work);
@@ -561,6 +567,7 @@ export async function openLessonBuilder(args) {
     fitAll();
     markSource();
     placeFloat();
+    hydrateImages(panel);
     // Vẽ lại không làm nhảy vị trí đang cuộn của hai bên.
     const work = panel.querySelector('.lesson-qa-work'); if (work) work.scrollTop = scroll.work;
     const source = panel.querySelector('.lesson-qa-text'); if (source) source.scrollTop = scroll.source;
@@ -757,6 +764,89 @@ export async function openLessonBuilder(args) {
 
   // ---- Bộ câu hỏi ----
   const SAVED = '__saved'; // danh sách câu đã đăng (bộ thẻ), chỉ để xem / sửa, không nằm trong file câu đang soạn
+  // 0.7.53 (anh chốt): việc trên cả bộ thẻ, chuyển từ khung sửa bộ thẻ cũ sang: Đăng / Ẩn khỏi Member, Lịch sử, Đồng bộ Obsidian, Chuyển sang bài khác.
+  const deckMenu = () => {
+    const published = state.deckStatus === 'published';
+    const items = [
+      `<li><button type="button" role="menuitem" data-deck-act="publish"><strong>${published ? 'Ẩn khỏi Member' : 'Đăng cho Member'}</strong><span>${published ? 'Bộ thẻ về Nháp, Member không học được nữa.' : 'Member học được bộ thẻ này ngay.'}</span></button></li>`,
+      '<li><button type="button" role="menuitem" data-deck-act="history"><strong>Lịch sử bộ thẻ</strong><span>Xem các bản trước và khôi phục.</span></button></li>',
+      '<li><button type="button" role="menuitem" data-deck-act="pull"><strong>Lấy từ Obsidian → Anki</strong><span>Đọc file "4. Flashcard" của bài, thay các thẻ lật trong bộ này. Bộ cũ vào Lịch sử.</span></button></li>',
+      '<li><button type="button" role="menuitem" data-deck-act="push"><strong>Đẩy từ Anki → Obsidian</strong><span>Ghi các thẻ lật đang có đè lên file "4. Flashcard" trong Obsidian.</span></button></li>',
+      ...moveTargets.map((spot, index) => `<li><button type="button" role="menuitem" data-deck-act="move" data-deck-move="${index}"><strong>Chuyển sang: ${escapeHtml(spot.title || 'Chưa có tên bài')}</strong><span>${spot.cards ? `Đã có bộ ${spot.cards} thẻ: hai bộ đổi chỗ cho nhau.` : 'Chưa có bộ thẻ: chuyển bộ này sang.'}</span></button></li>`)
+    ];
+    return `<span class="lesson-deck-status is-${state.deckStatus}">${published ? 'Đã đăng' : 'Nháp'}</span><div class="lesson-mode lesson-deck-menu"><button type="button" class="outline-btn" data-deck-menu aria-haspopup="menu" aria-expanded="${state.deckMenu}">Bộ thẻ ▾</button>${state.deckMenu ? `<ul class="lesson-mode-list" role="menu">${items.join('')}</ul>` : ''}</div>`;
+  };
+  const deckMeta = () => ({ courseId: deck.courseId, lecturerId: deck.lecturerId, slug: deck.slug, number: deck.number, date: deck.date, title: deck.title });
+  // Ghi cả bộ thẻ theo thứ tự hàng đợi lưu (không chen với lần Lưu câu khác), xong đọc lại danh sách câu đã lấy.
+  const deckJob = (job, failText) => {
+    state.error = '';
+    saveQueue = saveQueue.then(async () => {
+      try { const text = await job(await loadDeckForEdit(deck.deckId)); if (text) addNotice(text); }
+      catch (error) { state.error = `${failText}: ${error?.message || error}`; }
+      await loadDeckCards();
+      if (root.isConnected) draw();
+    });
+  };
+  const deckAction = async (act, button) => {
+    state.deckMenu = false;
+    if (act === 'publish') {
+      const next = state.deckStatus === 'published' ? 'draft' : 'published';
+      if (next === 'published' && !state.deckCards?.length) { state.error = 'Lưu ít nhất một câu trước khi đăng.'; draw(); return; }
+      if (next === 'draft' && !(await askConfirm('Ẩn bộ thẻ khỏi Member? Member không học được bộ này cho tới khi đăng lại.', { ok: 'Ẩn khỏi Member' }))) { draw(); return; }
+      deckJob(async current => { await saveDeck(deck.deckId, deckMeta(), current?.cards || [], next, { uid: editor.uid, name: editor.name }); return next === 'published' ? 'Đã đăng bộ thẻ cho Member.' : 'Đã ẩn bộ thẻ khỏi Member.'; }, 'Chưa đổi được trạng thái bộ thẻ');
+      draw(); return;
+    }
+    if (act === 'history') {
+      draw();
+      if (state.savedDirty.size && !(await askConfirm('Còn câu đã lấy đang sửa chưa Lưu. Khôi phục bản cũ sẽ bỏ phần đang sửa. Vẫn mở Lịch sử?', { ok: 'Mở Lịch sử' }))) return;
+      openDeckHistory({ host: root, deckId: deck.deckId, editor: { uid: editor.uid, name: editor.name }, onRestored: (_, entry) => { state.savedDirty.clear(); addNotice(`Đã khôi phục bộ thẻ về phiên bản ${entry.version}.`); loadDeckCards().then(() => { if (root.isConnected) draw(); }); } });
+      return;
+    }
+    if (act === 'pull' || act === 'push') {
+      draw();
+      const file = deckFile(deck.deckId) || flashcardFile(folder);
+      const vault = await vaultPath();
+      if (act === 'pull') {
+        const cards = cardsFromMarkdown(await vaultRead(vault, file).catch(() => ''));
+        if (!cards.length) { state.error = 'File "4. Flashcard" trong Obsidian chưa có thẻ.'; draw(); return; }
+        const flips = (state.savedCards || []).filter(card => card.type === 'flip').length;
+        if (!(await askConfirm(`Thay ${flips} thẻ lật trong bộ này bằng ${cards.length} thẻ lấy từ Obsidian? Thẻ trắc nghiệm giữ nguyên, bộ cũ vào Lịch sử.`, { ok: 'Lấy từ Obsidian' }))) return;
+        deckJob(async current => { await saveDeck(deck.deckId, deckMeta(), mergeFlipCards(current?.cards || [], cards), current?.status || 'draft', { uid: editor.uid, name: editor.name }); return `Đã lấy ${cards.length} thẻ từ Obsidian.`; }, 'Chưa lấy được thẻ từ Obsidian');
+        return;
+      }
+      const { cards, skipped } = flipCardsForVault(state.savedCards || []);
+      if (!cards.length) { state.error = 'Bộ này chưa có thẻ lật để đẩy sang Obsidian.'; draw(); return; }
+      if (!(await askConfirm(`Ghi ${cards.length} thẻ lật đè lên file "4. Flashcard" trong Obsidian?${skipped ? ` (${skipped} thẻ ẩn / trắc nghiệm không ghi được sang md.)` : ''}`, { ok: 'Đẩy sang Obsidian' }))) return;
+      try { await vaultWrite(vault, file, cardsToMarkdown(cards)); addNotice(`Đã đẩy ${cards.length} thẻ sang Obsidian.`); }
+      catch (error) { state.error = `Không ghi được sang Obsidian: ${error?.message || error}`; }
+      draw(); return;
+    }
+    if (act === 'move') {
+      const spot = moveTargets[Number(button.dataset.deckMove)];
+      if (!spot) return;
+      draw();
+      if (state.savedDirty.size) { state.error = 'Lưu các câu đang sửa trước rồi mới chuyển bộ thẻ.'; draw(); return; }
+      const here = deck.title || 'bài này';
+      const question = spot.cards ? `Đổi chỗ bộ thẻ của "${here}" với bộ ${spot.cards} thẻ của "${spot.title}"? Tiến độ học của mọi người đi theo bộ thẻ.` : `Chuyển bộ thẻ này từ "${here}" sang "${spot.title}"? Tiến độ học của mọi người đi theo bộ thẻ.`;
+      if (!(await askConfirm(question, { ok: spot.cards ? 'Đổi chỗ' : 'Chuyển' }))) return;
+      deckJob(async () => { await moveDeck({ deckId: deck.deckId, slug: deck.slug, title: deck.title, courseId: deck.courseId, lecturerId: deck.lecturerId }, spot, { uid: editor.uid, name: editor.name }); return spot.cards ? `Đã đổi chỗ bộ thẻ với "${spot.title}".` : `Đã chuyển bộ thẻ sang "${spot.title}".`; }, 'Không chuyển được bộ thẻ');
+    }
+  };
+  // Kéo thả đổi thứ tự câu đã lấy (đè tay kéo ⠿). Đang lọc thì không kéo (thứ tự giữa các câu ẩn không rõ).
+  const reorderSaved = (from, to) => {
+    const items = state.savedPassage?.items || [];
+    const id = items[from]?.card?.id;
+    if (!id || from === to) return;
+    deckJob(async current => {
+      const cards = current?.cards || [];
+      if (cards.length !== items.length || cards[from]?.id !== id) throw new Error('bộ thẻ vừa đổi ở nơi khác, đóng rồi mở lại Soạn bài');
+      // Câu đang sửa dở giữ nguyên chữ: đọc lại danh sách sẽ lấy bản đang sửa theo mã thẻ.
+      await saveDeck(deck.deckId, deckMeta(), moveCard(cards, from, to), current?.status || 'draft', { uid: editor.uid, name: editor.name });
+      return `Đã đổi thứ tự: câu ${from + 1} → vị trí ${to + 1}.`;
+    }, 'Chưa đổi được thứ tự');
+    state.savedPassage.items = moveCard(items, from, to);
+    draw();
+  };
   const findPassage = id => (id === SAVED ? state.savedPassage : state.qa.passages.find(passage => passage.id === id));
   // Câu đã lấy khớp ô tìm (không dấu, không phân biệt hoa thường): tập số thứ tự, hoặc null khi ô tìm trống.
   const savedMatches = () => (state.savedQuery.trim() ? new Set(searchCards((state.savedPassage?.items || []).map(item => item.card), state.savedQuery).map(hit => hit.index)) : null);
@@ -1000,7 +1090,7 @@ export async function openLessonBuilder(args) {
   };
   const loadDeckCards = async () => {
     let cards;
-    try { cards = (await loadDeckForEdit(deck.deckId))?.cards || []; } catch { return; /* giữ số cũ */ }
+    try { const current = await loadDeckForEdit(deck.deckId); cards = current?.cards || []; state.deckStatus = current?.status || 'draft'; } catch { return; /* giữ số cũ */ }
     state.deckCards = cards.map(card => card.id);
     state.savedCards = cards;
     // Câu đã đăng anh đang sửa dở (chưa bấm Lưu) giữ nguyên chữ đang sửa.
@@ -1297,6 +1387,8 @@ export async function openLessonBuilder(args) {
     if (target.matches('[data-qa-save-all]')) { saveAll(); return; }
     if (target.matches('[data-qa-update]')) { updateSaved(Number(target.dataset.qaUpdate)); return; }
     if (target.matches('[data-qa-delete-saved]')) { deleteSaved(Number(target.dataset.qaDeleteSaved)); return; }
+    if (target.matches('[data-deck-menu]')) { state.deckMenu = !state.deckMenu; draw(); return; }
+    if (target.matches('[data-deck-act]')) { deckAction(target.dataset.deckAct, target); return; }
     if (target.matches('[data-qa-save-card]')) { savePassage(target.dataset.qaSaveCard, Number(target.dataset.qaI)); return; }
     if (target.matches('[data-qa-remove-card]')) {
       const passage = findPassage(target.dataset.qaRemoveCard);
@@ -1940,6 +2032,46 @@ export async function openLessonBuilder(args) {
     box.innerHTML = liveHtml(state.md[box.dataset.live]);
     liveRemember();
   });
+  // Kéo câu đã lấy: đè tay kéo ⠿, kéo quá 6px là bắt đầu; thả ra thì lưu thứ tự mới vào bộ thẻ.
+  let qaDrag = null;
+  panel.addEventListener('pointerdown', event => {
+    const grip = event.target.closest?.('[data-qa-grip]');
+    if (!grip || event.button > 0) return;
+    if (state.savedQuery.trim()) { state.error = 'Xoá ô tìm rồi mới kéo đổi thứ tự.'; draw(); return; }
+    const item = grip.closest('[data-qa-card]');
+    event.preventDefault();
+    qaDrag = { item, from: Number(item.dataset.qaI), to: Number(item.dataset.qaI), startY: event.clientY, active: false, pointerId: event.pointerId };
+  });
+  panel.addEventListener('pointermove', event => {
+    if (!qaDrag || event.pointerId !== qaDrag.pointerId) return;
+    if (!qaDrag.active) {
+      if (Math.abs(event.clientY - qaDrag.startY) < 6) return;
+      qaDrag.active = true;
+      qaDrag.item.classList.add('is-dragging');
+      try { qaDrag.item.setPointerCapture(event.pointerId); } catch { /* bỏ qua */ }
+    }
+    event.preventDefault();
+    const items = [...qaDrag.item.parentElement.children];
+    const others = items.filter(item => item !== qaDrag.item);
+    let to = others.findIndex(item => { const box = item.getBoundingClientRect(); return event.clientY < box.top + box.height / 2; });
+    if (to < 0) to = others.length;
+    qaDrag.to = to;
+    items.forEach(item => item.classList.remove('drop-before', 'drop-after'));
+    if (others[to]) others[to].classList.add('drop-before'); else others.at(-1)?.classList.add('drop-after');
+    const work = panel.querySelector('.lesson-qa-work'); const box = work?.getBoundingClientRect();
+    if (box && event.clientY < box.top + 30) work.scrollTop -= 10; else if (box && event.clientY > box.bottom - 30) work.scrollTop += 10;
+  });
+  const endQaDrag = () => {
+    if (!qaDrag) return;
+    const { active, from, to, item } = qaDrag;
+    qaDrag = null;
+    if (!active) return;
+    item.classList.remove('is-dragging');
+    item.parentElement?.querySelectorAll('.drop-before, .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
+    reorderSaved(from, to);
+  };
+  panel.addEventListener('pointerup', endQaDrag);
+  panel.addEventListener('pointercancel', endQaDrag);
   panel.addEventListener('input', event => {
     if (live && event.target.closest?.('[data-live]')) { live.dirty = true; if (!live.composing) liveLater(); return; }
     if (event.target.matches?.('[data-lesson-edit]')) {

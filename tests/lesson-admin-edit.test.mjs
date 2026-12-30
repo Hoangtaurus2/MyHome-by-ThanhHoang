@@ -11,11 +11,13 @@ assert.deepEqual(moves, [
 ]);
 assert.equal(moves[1][0], 'HK/Môn/GV/B1 Bài.md', 'Chuẩn hoá là file thấy được trong Obsidian');
 
-// Chuột phải: mọi nút sửa được của bài học (cả nút trống, Soạn, Obsidian, Anki) đều vào sửa.
+// Chuột phải: mọi nút sửa được của bài học (cả nút trống, Soạn, Obsidian) đều vào sửa.
 const library = readFileSync(new URL('../src/modules/library.js', import.meta.url), 'utf8');
-for (const attr of ['data-admin-link', 'data-session-link', 'data-lesson-build', 'data-obsidian-session', 'data-anki-edit']) {
+for (const attr of ['data-admin-link', 'data-session-link', 'data-lesson-build', 'data-obsidian-session']) {
   assert.match(library.match(/ADMIN_EDIT_SELECTOR = '([^']+)'/)[1], new RegExp(`\\[${attr}\\]`));
 }
+// 0.7.53: nút Anki chỉ mở Phòng học (mọi vai), sửa thẻ ở Soạn bài › Câu hỏi.
+assert.doesNotMatch(library, /data-anki-edit=|openAnkiEditor/);
 assert.match(library, /openLessonBuild\(build, \{ redo: true \}\)/);
 const dialog = readFileSync(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
 assert.match(dialog, /if \(redo\) await redoLesson\(\)/);

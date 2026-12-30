@@ -117,13 +117,12 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/anki-cards.js**: Ba dạng thẻ của Anki trên web: trắc nghiệm 5 lựa chọn, thẻ lật, che ảnh.
 - Export: ANKI_EDITOR_ROLES, ANKI_STUDY_ROLES, PREVIEW_ITEMS, PREVIEW_SEARCH_CARDS, isPreviewRole, canEditAnki, canStudyAnki, canProposeAnki, canReviewAnki, canDeleteAnki, CARD_TYPES, CARD_TYPE_LABELS, MCQ_CHOICES, MIN_MCQ_CHOICES, filledChoices, isTrueFalseCard, CHOICE_LETTERS, MAX_TEXT, newId, deckIdFor, progressGroupFor, swapEntries, movedDeckVersion, emptyCard, normalizeCard, validateCard, cardItems, deckItemIds, deckPreview, resolveItem, choiceOrder, cardPreview, cardImages, pasteImageSlots, pasteImageField, pasteImageTarget, cardEditFields, applyCardFields, applyCardEdits, cardChanges, moveCard, questionOnlyCard, searchKey, searchCards, TEMPLATE_GAP, DEFAULT_TEMPLATES, cleanTemplates, templateFromCard, applyTemplate
-- Dùng ở: ai-ask.js, anki-editor.js, anki-overview.js, anki-store.js, anki-view.js, card-search.js, card-tools.js, data-backup.js và 12 file khác
+- Dùng ở: ai-ask.js, anki-editor.js, anki-overview.js, anki-store.js, anki-view.js, card-search.js, card-tools.js, data-backup.js và 13 file khác
 - Test: anki-cards, anki-format, anki-move-deck, card-paste-image, lesson-builder-questions, lesson-builder, obsidian-vault, role-permissions và 1 file khác
 
 **src/modules/anki-editor.js**: Trình soạn bộ thẻ của một buổi học (Admin/Mod), mở từ nút Anki trong Thư viện. Ba dạng: trắc nghiệm 5 lựa chọn, thẻ lật, che ảnh.
 - Export: openAnkiEditor
-- Dùng ở: library.js
-- Test: anki-cards, anki-move-deck
+- Test: anki-cards
 
 **src/modules/anki-format.js**: Định dạng chữ trong thẻ Anki: in đậm, nghiêng, gạch chân, gạch ngang, tô sáng.
 - Export: FORMATS, formatToolbar, formatEscaped, stripFormat, toggleFormat, indentLines, fitTextarea, fitTextareas, attachRichFields
@@ -146,13 +145,13 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: anki-scheduler
 
 **src/modules/anki-store.js**: Dữ liệu Anki trên Firestore — thiết kế để tốn ít lượt đọc/ghi: shared/ankiIndex                    — mục lục mọi bộ thẻ (1 lượt đọc cho cả Thư viện / Phòng học)…
-- Export: subscribeAnkiIndex, loadAnkiIndex, loadDeck, loadPreview, loadSearchDecks, syncPreviews, loadDeckForEdit, HISTORY_ACTIONS, saveDeck, saveCardAids, renameDeck, uploadImage, loadImage, loadProgress, saveProgress, resetProgress, loadLevelPrefs, saveLevelPrefs, loadActivity, addActivity, saveStudyTime, loadCompletions, addCompletion, proposalIdFor, loadMyCardEdits, proposeCardEdit, subscribePendingProposals, saveDeckCard, removeDeckCard, loadHiddenCards, setHiddenCard, deleteProposalId, requestCardDelete, reviewProposal, listDeckHistory, restoreDeckVersion, moveDeck, moveDecks, loadTemplates, saveTemplates, subscribeDeckFlags, saveDeckFlags, loadDeckTags, saveDeckTag, canEditAnki, canStudyAnki
-- Dùng ở: main.js, anki-editor.js, anki-view.js, lesson-builder-dialog.js, library.js, living-room.js, obsidian-dialog.js, practice-store.js và 2 file khác
+- Export: subscribeAnkiIndex, loadAnkiIndex, loadDeck, loadPreview, loadSearchDecks, syncPreviews, loadDeckForEdit, HISTORY_ACTIONS, saveDeck, HISTORY_KEEP, trimDeckHistory, saveCardAids, renameDeck, uploadImage, loadImage, loadProgress, saveProgress, resetProgress, loadLevelPrefs, saveLevelPrefs, loadActivity, addActivity, saveStudyTime, loadCompletions, addCompletion, proposalIdFor, loadMyCardEdits, proposeCardEdit, subscribePendingProposals, saveDeckCard, removeDeckCard, loadHiddenCards, setHiddenCard, deleteProposalId, requestCardDelete, reviewProposal, listDeckHistory, restoreDeckVersion, moveDeck, moveDecks, loadTemplates, saveTemplates, subscribeDeckFlags, saveDeckFlags, loadDeckTags, saveDeckTag, canEditAnki, canStudyAnki
+- Dùng ở: main.js, anki-editor.js, anki-view.js, deck-tools.js, lesson-builder-dialog.js, library.js, living-room.js, obsidian-dialog.js và 3 file khác
 - Test: account-menu, anki-cards, anki-move-deck, card-hiding, search-palette
 
 **src/modules/anki-view.js**: Phần hiển thị dùng chung cho trình soạn và màn hình học Anki. Firebase chỉ được nạp khi cần ảnh, để phần vẽ kiểm thử được không cần Firebase.
 - Export: TYPE_SHORT, escapeText, mathText, splitNumbered, richText, LEVELS, cardLabel, cardLevel, setLabelLevel, defaultLevels, activeLevels, filterByLevel, splitVerdicts, explainParts, composeExplain, explanationText, imageTag, hydrateImages, maskStyle, occlusionStage, cardDetail
-- Dùng ở: anki-editor.js, anki-overview.js, card-guide.js, lesson-builder-dialog.js, lesson-builder.js, search-palette.js, study-room.js
+- Dùng ở: anki-editor.js, anki-overview.js, card-guide.js, deck-tools.js, lesson-builder-dialog.js, lesson-builder.js, search-palette.js, study-room.js
 - Test: anki-format, card-paste-image, deck-settings, lesson-builder-flow, lesson-builder-questions, md-view
 
 **src/modules/app-info.js**: Mục "Thông tin" trong menu tài khoản: danh sách phiên bản, bấm vào để xem nội dung cập nhật. Nhật ký phiên bản (~100 KB) KHÔNG nạp lúc mở trang: main.js tải sau khi…
@@ -162,7 +161,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/ask-confirm.js**: Hộp hỏi xác nhận vẽ ngay trong trang. App Mac (Tauri) không hiện được window.confirm: nó trả "Không" ngay, làm nút như Chạy DataLab lại im lặng dừng ("Xong sau 00:00").
 - Export: askConfirm
-- Dùng ở: anki-editor.js, lecture-recorder.js, lesson-builder-dialog.js, practice-admin.js, study-room.js, translated-books.js
+- Dùng ở: anki-editor.js, deck-tools.js, lecture-recorder.js, lesson-builder-dialog.js, practice-admin.js, study-room.js, translated-books.js
 
 **src/modules/auth.js**: Đăng nhập, đăng xuất, chuyển sang tài khoản con. Chưa đăng nhập thì là Guest (hộp đăng nhập ở guest-login.js).
 - Export: takeLoginNotice, getSession, onSessionChanged, authenticate, switchManagedAccount, returnToParentAccount, hasParentSession, getRootAccount, switchToAccountType, endSession, renderAccountStatus
@@ -247,6 +246,10 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Dùng ở: lesson-builder-dialog.js, study-room.js
 - Test: deck-flags
 
+**src/modules/deck-tools.js**: Việc trên cả bộ thẻ trong Soạn bài › Câu hỏi (Admin, app Mac): Lịch sử bộ thẻ + Khôi phục. 0.7.53: chuyển từ khung sửa bộ thẻ cũ (anki-editor.js) sang, khi nút Anki chỉ…
+- Export: historyRow, openDeckHistory
+- Dùng ở: lesson-builder-dialog.js
+
 **src/modules/drl-book.js**: Sổ ĐRL trên máy + toàn bộ nút "Cập nhật" sự kiện ĐRL (app Mac, Admin). Anh chốt 2026-12-25: 1. Bấm Cập nhật (Phòng khách › Sự kiện). 2.
 - Export: BOOK_VERSION, WAIT_STEP_MS, WAIT_LIMIT_MS, newBook, STATUS_WORDS, vnTimeText, vnTimeSeconds, postToFile, postFromFile, parseBook, bookText, activeClubs, scanJob, encodeJob, addPosts, isRecapOrSupport, countsAsDrl, clubPosts, clubDrlTotals, clubPostsView, postHeadline, nextStt, checkClubs, fillFromScan, seedBook, fillBareFromScans, checkDrl, updateDrl, openClubList
 - Dùng ở: living-room.js
@@ -322,7 +325,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 **src/modules/lesson-builder-dialog.js**: Hộp thoại Soạn bài (Admin, app Mac): chuỗi 3 bước Nội dung → Chuẩn hoá → Bộ câu hỏi (0.6.77 bỏ hẳn bước Tổng quan). Mỗi bước là một file md trong kho Obsidian;
 - Export: lessonRenameCheck, showLessonChange, renameLessonBuild, clearLessonBuild, ensureLessonDoc, openLessonBuilder
 - Dùng ở: library.js
-- Test: lesson-admin-edit, lesson-builder-flow, lesson-builder, md-view, tauri-app
+- Test: anki-move-deck, lesson-admin-edit, lesson-builder-flow, lesson-builder, md-view, tauri-app
 
 **src/modules/lesson-builder.js**: Soạn bài (Admin, app Mac): slide → md → md chuẩn hoá → thẻ lật. Ba chặng, dừng cho anh duyệt sau mỗi chặng. Không phụ thuộc Firebase/Tauri để kiểm thử được.
 - Export: STAGES, FLASHCARD_FILE, QUESTION_DRAFT_FILE, draftFileText, draftFileData, OUTLINE_FILES, AUTO_STAGES, stageIndex, MODELS, DEFAULT_MODEL, STAGE_MODELS, stageModel, modelFor, driveFolderId, lessonDocKey, docMarkdown, texHtml, DOC_FORMAT, docHtml, APP_ONLY, NOTICE_HEADING, WORK_ROOT, lessonFolder, midLessonFolder, oldLessonFolder, cardsToMarkdown, cardsFromMarkdown, stageFile, oldOverviewFile, overviewMoves, redoMoves, plainLinks, oldStageFile, flashcardFile, oldFlashcardFile, renameStageLinks, stageDocKey, lessonDocKeyOf, stageDocName, docLessonName, lessonDocTitle, lessonFiles, rememberDeckFile, deckFile, mergeFlipCards, flipCardsForVault, googleDocId, docEditUrl, sessionTimeLabel, bareLessonTitle, lessonHeading, markSlides, extractMarkdown, stripImageCaptions, NORMALIZE_SKILL, skillBody, stampTime, QUIZ_NOTE, normalizePrompt, splitPractice, practiceItems, practiceCards, isQuizLesson, quizPassages, looksLikeQuiz, PRACTICE_SUFFIX, practiceTitle, practiceSlug, documentHeadings, fixOutlineLinks, tidyOutline, CARDS_SKILL, CARD_BATCH, lessonSections, cardBatches, cardsBatchPrompt, parseBatchCards, flashcardMarkdown, flashcardProgress, cardsPrompt, stripFence, noticeItems, parseCards, QUESTION_SOURCES, lineKey, NOTE_LINE, NOTE_PLAIN, sourceLines, shownLine, EXPLANATION_RULE, PART_RULE, QUESTION_FORMAT, DEFAULT_QUESTION_RULES, questionsPrompt, DEFAULT_FLIP_RULES, FLIP_FORMAT, flipQuestionsPrompt, chapterLevel, wholeLessonLines, splitChapters, splitParts, partPassage, partText, plainBold, plainCard, parseQuestions, orderVerdicts, plainHeadings, shuffleChoices, questionAid, usedKeys, savedQuestionCount, MANUAL_PASSAGE, blankQuestion, onlyMcq, questionsSection, savedCardKeys, liveKeys, addQuestionsSection, filledChoices, fillQuestionPrompt, parseFill, hasContent, contentMark, normalizeStale, bareLessonName, renameMoves, lessonCleanup, periodCount
@@ -678,6 +681,8 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 **scripts/build-extension.mjs**: Tạo chrome-extension/hiu-collector.js từ src/hiu/collector.js (menu Cập nhật TKB của tiện ích, gửi về web chính thức). Chạy: node scripts/build-extension.mjs — mỗi khi…
 - Export: PRODUCTION_ORIGIN, extensionCollector
 - Test: ai-ask, drl-scan, hiu-collector
+
+**scripts/don-lich-su-bo-the.mjs**: Dọn lịch sử bộ thẻ (ankiDeckHistory) một lần: giữ 50 bản lưu mới nhất (tính chung mọi bộ thẻ), xoá bản cũ hơn.
 
 **scripts/gan-so-hinh.mjs**: Sách dịch – chế độ Điện thoại: đọc vị trí các số chú thích trên hình (Apple Vision, chỉ chạy trên Mac) rồi ghi vào thẻ <img data-bk-pins="[[số,x,y,w,h],…]"> (toạ độ…
 

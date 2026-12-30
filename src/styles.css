@@ -1540,6 +1540,17 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-step small .lesson-step-count.is-on { color: var(--ink); font-weight: 800; }
 .lesson-qa-saved-note { color: var(--muted); font-size: 13px; font-weight: 600; }
 .lesson-qa-saved-head { align-items: center; flex-wrap: wrap; }
+.lesson-deck-status { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: #f3f1ea; color: var(--muted); font-size: 12px; font-weight: 700; }
+.lesson-deck-status.is-published { background: #e6f1e3; color: #2f6b34; }
+.lesson-deck-menu { position: relative; }
+.lesson-deck-menu .lesson-mode-list { right: 0; left: auto; min-width: 300px; max-height: 60vh; overflow: auto; }
+.lesson-qa-grip { display: inline-block; margin-right: 4px; padding: 0 2px; color: var(--muted); cursor: grab; user-select: none; touch-action: none; }
+.lesson-qa-card.is-dragging { opacity: .6; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.lesson-qa-card.drop-before { box-shadow: inset 0 3px 0 #c9a08a; }
+.lesson-qa-card.drop-after { box-shadow: inset 0 -3px 0 #c9a08a; }
+.lesson-qa-images { display: flex; flex-wrap: wrap; gap: 6px; }
+.lesson-qa-image { max-width: 220px; max-height: 160px; border: 1px solid var(--line); border-radius: 8px; object-fit: contain; background: #fff; }
+.drive-editor.lesson-builder > .deck-history { position: fixed; z-index: 60; }
 .lesson-qa-search { flex: 1 1 200px; min-width: 0; max-width: 320px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); color: var(--ink); font: inherit; font-size: 13px; }
 .lesson-qa-search:focus { outline: none; border-color: #c9a08a; box-shadow: 0 0 0 3px #fbf1ec; }
 .lesson-step:first-child small { left: 0; }

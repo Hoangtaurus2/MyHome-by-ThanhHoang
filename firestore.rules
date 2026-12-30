@@ -591,7 +591,9 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if (isAdmin() && request.resource.data.deckId is string && request.resource.data.cards is list)
         || (isMod() && validModDeckHistory(historyId, request.resource.data));
-      allow update, delete: if false;
+      // 0.7.53: chỉ giữ 50 bản mới nhất (tính chung), Admin xoá bản cũ hơn.
+      allow delete: if isAdmin();
+      allow update: if false;
     }
     // Guest học thử: chỉ đọc bản xem trước của bộ thẻ đã đăng (10 câu đầu đủ đáp án + câu hỏi không đáp án của tối đa 300 thẻ để Tra cứu), ghi cùng lúc với bộ thẻ.
     match /ankiPreviews/{deckId} {

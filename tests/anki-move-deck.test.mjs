@@ -17,12 +17,12 @@ assert.equal(movedDeckVersion(3, 7), 8);
 assert.equal(movedDeckVersion(5), 6);
 assert.equal(movedDeckVersion(undefined, '2'), 3);
 
-// Khung soạn bộ thẻ có nút "Chuyển sang bài…" chỉ cho Admin; Thư viện truyền các bài cùng buổi.
-const editor = readFileSync(new URL('../src/modules/anki-editor.js', import.meta.url), 'utf8');
-assert.match(editor, /canDelete && moveTargets\.length && state\.cards\.length \? moveMenu\(\)/);
-assert.match(editor, /moveDeck\(/);
+// 0.7.53: "Chuyển sang bài khác" nằm trong menu Bộ thẻ của Soạn bài › Câu hỏi (Admin, app Mac); Thư viện truyền các bài cùng buổi.
+const dialog = readFileSync(new URL('../src/modules/lesson-builder-dialog.js', import.meta.url), 'utf8');
+assert.match(dialog, /moveTargets\.map\(\(spot, index\) =>/);
+assert.match(dialog, /await moveDeck\(/);
 const library = readFileSync(new URL('../src/modules/library.js', import.meta.url), 'utf8');
-assert.match(library, /moveTargets,/);
+assert.match(library, /moveTargets: \[\.\.\.\(button\.closest\('\.lecturer-session-lessons'\)/);
 // Còn đề xuất chưa duyệt thì không chuyển (mã đề xuất chứa mã bộ thẻ, không đổi được).
 const store = readFileSync(new URL('../src/modules/anki-store.js', import.meta.url), 'utf8');
 assert.match(store, /Còn đề xuất sửa thẻ chưa duyệt/);

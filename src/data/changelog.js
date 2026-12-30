@@ -3,6 +3,22 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.53',
+    date: '2026-12-30',
+    title: 'Nút Anki chỉ mở Phòng học, sửa bộ thẻ gộp vào Soạn bài',
+    status: 'local',
+    changes: {
+      changed: [
+        'Nút Anki ở buổi học: mọi vai (cả Admin) bấm vào là mở Phòng học để học bộ thẻ. Sửa thẻ chỉ còn ở Soạn bài › Câu hỏi (danh sách câu đã lấy), chỉ Admin, chỉ app Mac. Khung sửa bộ thẻ cũ không còn mở từ đâu (file vẫn giữ một thời gian).',
+        'Lịch sử bộ thẻ chỉ giữ 50 bản lưu mới nhất (tính chung mọi bộ thẻ); mỗi lần lưu mà vượt 50 thì bản cũ nhất tự xoá.'
+      ],
+      added: [
+        'Danh sách câu đã lấy: nút "Bộ thẻ ▾" gồm Đăng / Ẩn khỏi Member, Lịch sử bộ thẻ + Khôi phục, Lấy từ Obsidian / Đẩy sang Obsidian, Chuyển sang bài khác trong buổi; cạnh đó ghi Đã đăng / Nháp.',
+        'Danh sách câu đã lấy: đè tay kéo ⠿ rồi kéo để đổi thứ tự câu trong bộ thẻ; thẻ có hình thì hiện hình (chỉ xem), sửa chữ vẫn giữ hình.'
+      ]
+    }
+  },
+  {
     version: '0.7.52',
     date: '2026-12-30',
     title: 'Soạn bài: xoá và tìm câu đã lấy',

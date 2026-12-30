@@ -16,7 +16,6 @@ import { toIsoDate } from './calendar-data.js';
 import { deckIdFor } from './anki-cards.js';
 import { lessonHeading } from './lesson-builder.js';
 import { canEditAnki, canStudyAnki, moveDecks, renameDeck, saveDeck, subscribeAnkiIndex } from './anki-store.js';
-import { openAnkiEditor } from './anki-editor.js';
 import { requestStudyNode, studyNodeForDeck, studyNodeForLecturer } from './study-room.js';
 import { copyToClipboard } from './card-tools.js';
 import { lecturerPhotoFor } from './lecturer-photo.js';
@@ -225,7 +224,7 @@ function bindCourseSorting(root, { onDrop }) {
 //   Slide/Photo/Audio/Doc (có link hay còn trống): hộp sửa / xoá link. Soạn, Obsidian: soạn lại theo slide mới. Anki: trình soạn bộ thẻ.
 //   Nhấn giữ xong thì bỏ cú bấm ngay sau đó (khỏi mở link) và huỷ việc giữ để kéo bài.
 const LINK_HOLD_MS = 600;
-export const ADMIN_EDIT_SELECTOR = '[data-admin-link], [data-session-link], [data-lesson-build], [data-obsidian-session], [data-anki-edit]';
+export const ADMIN_EDIT_SELECTOR = '[data-admin-link], [data-session-link], [data-lesson-build], [data-obsidian-session]';
 export function bindAdminLinkEdit(root, open) {
   if (!root) return;
   root.adminLinkOpen = open;
@@ -448,16 +447,11 @@ function lessonBuilderButton(item, { courseId, lecturer, label, where, lessonInd
   return `<button type="button" class="session-resource is-build ${links[docsKey] ? 'is-active' : 'is-empty'}" data-lesson-build data-course="${escapeAttribute(courseId)}" data-lecturer="${escapeAttribute(lecturer.name)}" data-lecturer-id="${escapeAttribute(lecturer.id)}" data-label="${escapeAttribute(sessionLabel(item))}" data-deck-label="${escapeAttribute(label)}" data-date="${escapeAttribute(item.date || '')}" data-number="${escapeAttribute(String(item.number || ''))}" data-tag="${escapeAttribute(item.tag || '')}" data-tag-number="${escapeAttribute(String(item.tagNumber || ''))}" data-start="${escapeAttribute(item.start || '')}" data-end="${escapeAttribute(item.end || '')}" data-periods="${escapeAttribute(String(item.periods || ''))}" data-title="${escapeAttribute(item.title || '')}" data-lesson-title="${escapeAttribute(title)}" data-slug="${escapeAttribute(lessonSlug(item, lessonIndex))}" data-slide="${escapeAttribute(slideUrl)}" data-docs-key="${escapeAttribute(docsKey)}" data-docs-url="${escapeAttribute(links[docsKey] || '')}" data-lesson-index="${lessonIndex}" data-drive="${escapeAttribute(links[lecturerResourceKey(courseId, lecturer.id, 'sources')] || links[lecturerDriveKey(courseId, lecturer.id)] || links[LIBRARY_DRIVE_KEY] || '')}" title="Soạn" aria-label="${escapeAttribute(tip)}">${SESSION_ICONS.build}</button>`;
 }
 
-// Nút Anki của một bài: Admin/Mod mở trình soạn bộ thẻ; Member mở Phòng học để học bộ thẻ đã đăng.
-function ankiSessionButton(item, { courseId, lecturer, label, role, tone, tip, iconMarkup, legacyUrl, key, lessonIndex = 0 }) {
+// Nút Anki của một bài: mọi vai (cả Admin) mở Phòng học để học bộ thẻ. 0.7.53 (anh chốt): sửa thẻ chỉ ở Soạn bài › Câu hỏi (Admin, app Mac).
+function ankiSessionButton(item, { courseId, lecturer, role, tone, tip, iconMarkup, legacyUrl, key, lessonIndex = 0 }) {
   const slug = lessonSlug(item, lessonIndex);
   const deckId = deckIdFor(courseId, lecturer.id, slug);
   const meta = ankiIndex[deckId];
-  if (canEditAnki(role)) {
-    const state = meta?.cards ? (meta.status === 'published' ? 'is-active' : 'is-active is-draft') : 'is-empty';
-    const action = meta?.cards ? `Soạn bộ thẻ ${tip} (${meta.cards} thẻ${meta.status === 'published' ? '' : ', nháp'})` : `Tạo bộ thẻ ${tip}`;
-    return `<button type="button" class="session-resource ${tone} ${state}" data-anki-edit="${escapeAttribute(deckId)}" data-anki-course="${escapeAttribute(courseId)}" data-anki-lecturer="${escapeAttribute(lecturer.id)}" data-anki-slug="${escapeAttribute(slug)}" data-anki-number="${escapeAttribute(String(item.number || ''))}" data-anki-date="${escapeAttribute(item.date || '')}" data-anki-title="${escapeAttribute(item.title || '')}" data-anki-label="${escapeAttribute(label)}" data-anki-legacy="${escapeAttribute(legacyUrl)}" title="Anki" aria-label="${escapeAttribute(action)}">${iconMarkup}</button>`;
-  }
   if (ankiDeckReady(meta, role)) return `<button type="button" class="session-resource ${tone} is-active" data-anki-study="${escapeAttribute(studyNodeForDeck(deckId))}" title="Anki" aria-label="Học ${tip}">${iconMarkup}</button>`;
   if (legacyUrl && !canOpenLibraryLink(role, 'anki')) return `<button type="button" class="session-resource ${tone} is-locked is-linked" data-session-denied title="Anki" aria-label="${tip}: chỉ hỗ trợ cho Member">${iconMarkup}</button>`;
   if (legacyUrl) return `<a class="session-resource ${tone} is-active" href="${escapeAttribute(legacyUrl)}" data-trial-link="${escapeAttribute(key)}" target="_blank" rel="noopener noreferrer" title="Anki" aria-label="Mở ${tip}">${iconMarkup}</a>`;
@@ -1054,6 +1048,11 @@ export function mountLibrary(root, account) {
         heading: buildHeading(data, data.lessonTitle),
         deck: { deckId: deckIdFor(data.course, data.lecturerId, data.slug), courseId: data.course, lecturerId: data.lecturerId, slug: data.slug, number: data.number, date: data.date, title: data.lessonTitle, label: data.deckLabel },
         editor: { uid: account?.uid || '', name: account?.displayName || '', role: previewRole() },
+        // Các bài khác trong cùng buổi: menu Bộ thẻ › Chuyển sang bài khác (khi đổi thứ tự bài).
+        moveTargets: [...(button.closest('.lecturer-session-lessons')?.querySelectorAll('[data-lesson-build]') || [])].filter(other => other !== button).map(other => {
+          const deckId = deckIdFor(other.dataset.course, other.dataset.lecturerId, other.dataset.slug);
+          return { deckId, slug: other.dataset.slug, title: other.dataset.lessonTitle || other.dataset.title || '', cards: Number(ankiIndex[deckId]?.cards) || 0 };
+        }),
         redo
       });
     } catch (error) {
@@ -1291,11 +1290,11 @@ export function mountLibrary(root, account) {
   // Bộ thẻ đã có của từng bài trong buổi: tên bài mới thì tên bộ thẻ ở Phòng học đổi theo.
   const syncDeckTitles = (input, saved) => {
     const lines = lessonLines(saved);
-    const buttons = [...(input.closest('.lecturer-session-lessons')?.querySelectorAll('[data-anki-edit]') || [])];
+    const buttons = [...(input.closest('.lecturer-session-lessons')?.querySelectorAll('[data-lesson-build]') || [])];
     buttons.forEach(button => {
-      const deckId = button.dataset.ankiEdit;
+      const deckId = deckIdFor(button.dataset.course, button.dataset.lecturerId, button.dataset.slug);
       const meta = ankiIndex[deckId];
-      const index = Number(button.dataset.ankiSlug?.match(/-b(\d+)$/)?.[1] || 1) - 1;
+      const index = Number(button.dataset.slug?.match(/-b(\d+)$/)?.[1] || 1) - 1;
       const title = (lines[index] || '').trim();
       if (!meta?.cards || !title || meta.title === title) return;
       renameDeck(deckId, title, { uid: account?.uid || '', name: account?.displayName || '' })
@@ -1557,7 +1556,6 @@ export function mountLibrary(root, account) {
       const data = button.dataset;
       if ('adminLink' in data) openStackedLinkEditor(course, data.adminLink, data.adminLinkLabel, data.adminLinkUrl);
       else if ('sessionLink' in data) openStackedLinkEditor(course, data.sessionLink, data.resourceLabel, data.sessionLinkUrl);
-      else if ('ankiEdit' in data) button.click();
       else {
         const build = 'lessonBuild' in data ? button : button.closest('.session-resource-strip')?.querySelector('[data-lesson-build]');
         if (build) openLessonBuild(build, { redo: true });
@@ -1574,21 +1572,6 @@ export function mountLibrary(root, account) {
       if (sessionLink) { openStackedLinkEditor(course, sessionLink.dataset.sessionLink, sessionLink.dataset.resourceLabel, sessionLink.dataset.sessionLinkUrl); return; }
       const ankiStudy = event.target.closest('[data-anki-study]');
       if (ankiStudy) { requestStudyNode(ankiStudy.dataset.ankiStudy); closeDriveModal(); location.hash = '#study-room'; return; }
-      const ankiEdit = event.target.closest('[data-anki-edit]');
-      if (ankiEdit) {
-        const data = ankiEdit.dataset;
-        // Các bài khác trong cùng buổi: Admin chuyển bộ thẻ sang đó khi đổi thứ tự bài.
-        const moveTargets = [...(ankiEdit.closest('.lecturer-session-lessons')?.querySelectorAll('[data-anki-edit]') || [])]
-          .filter(button => button !== ankiEdit)
-          .map(button => ({ deckId: button.dataset.ankiEdit, slug: button.dataset.ankiSlug, title: button.dataset.ankiTitle, cards: Number(ankiIndex[button.dataset.ankiEdit]?.cards) || 0 }));
-        openAnkiEditor({
-          moveTargets,
-          deckId: data.ankiEdit,
-          meta: { courseId: data.ankiCourse, lecturerId: data.ankiLecturer, slug: data.ankiSlug, number: data.ankiNumber, date: data.ankiDate, title: data.ankiTitle, label: data.ankiLabel },
-          legacyUrl: data.ankiLegacy, uid: account?.uid || '', name: account?.displayName || '', role: previewRole()
-        });
-        return;
-      }
       const record = event.target.closest('[data-lecture-record]');
       if (record) {
         const data = record.dataset;
