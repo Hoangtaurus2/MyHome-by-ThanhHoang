@@ -83,6 +83,9 @@ const moveQa = async (oldKey, newKey) => {
   if (value === undefined || (await cacheGet(QA_DB(newKey))) !== undefined) return;
   if (await cacheSave(QA_DB(newKey), value)) await cacheDelete(QA_DB(oldKey));
 };
+// Độ rộng bên nguồn (phần trăm) của trang Bộ câu hỏi, anh kéo thanh giữa để chỉnh, nhớ trên máy này.
+const SPLIT_KEY = 'myhome-lesson-qa-split';
+const readSplit = () => { const value = Number(localStorage.getItem(SPLIT_KEY)); return value >= 20 && value <= 75 ? value : 40; };
 
 // Phần "Yêu cầu" của prompt tạo câu hỏi do anh tự chỉnh (nút Prompt ở trang Bộ câu hỏi), nhớ trên máy này. Trống = bản mặc định.
 const RULES_KEY = 'myhome-lesson-question-rules';
