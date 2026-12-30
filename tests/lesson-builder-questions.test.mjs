@@ -194,7 +194,7 @@ assert.match(QUESTION_FORMAT, /^explanation chỉ ghi đúng một dòng[\s\S]*\
   assert.equal(flips[0].card.type, 'flip');
   // Giải thích: khái niệm + từng lựa chọn.
   assert.match(DEFAULT_QUESTION_RULES, /lân cận trong cùng bài/);
-  assert.match(DEFAULT_QUESTION_RULES, /mỗi mục được để trống ít nhất một lần/);
+  assert.match(DEFAULT_QUESTION_RULES, /đúng 1 câu Điền khuyết: viết các mục theo thứ tự trong bài và để trống mục cuối cùng/);
   assert.match(DEFAULT_QUESTION_RULES, /chỉ một dòng Nhãn, không viết giải thích/);
 }
 

@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.54',
+    date: '2026-12-30',
+    title: 'Prompt Tạo câu hỏi: danh sách chỉ 1 câu điền khuyết',
+    status: 'local',
+    changes: {
+      changed: [
+        'Soạn bài, prompt Tạo câu hỏi: ý dạng liệt kê (A, B, C, D) chỉ soạn 1 câu điền khuyết, trống mục cuối ("A, B, C, …"), thay cho trống lần lượt từng mục, để bộ câu gọn hơn. Câu Liệt kê cả danh sách vẫn giữ.'
+      ]
+    }
+  },
+  {
     version: '0.7.53',
     date: '2026-12-30',
     title: 'Nút Anki chỉ mở Phòng học, sửa bộ thẻ gộp vào Soạn bài',

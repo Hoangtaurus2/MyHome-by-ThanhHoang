@@ -726,7 +726,7 @@ NGUYÊN TẮC NỀN
 3. Mỗi câu đúng 1 đáp án đúng; ba phương án còn lại sai rõ ràng, không đúng một phần gây tranh cãi.
 4. Phương án luôn là một nội dung kiến thức cụ thể; tránh "Tất cả các phương án trên", "Không có phương án nào", "Cả A và B".
 5. Câu hỏi nói thẳng vào kiến thức; tránh câu mẹo, phủ định kép, diễn đạt gây nhiễu không liên quan.
-6. Hai câu cùng kiểm tra một dữ kiện (chỉ khác từ ngữ) thì giữ một câu. Các câu Điền khuyết của một danh sách và các câu Điền bước của một chuỗi, mỗi câu trống một mục khác nhau, là các dữ kiện khác nhau nên giữ đủ.
+6. Hai câu cùng kiểm tra một dữ kiện (chỉ khác từ ngữ) thì giữ một câu. Các câu Điền bước của một chuỗi, mỗi câu trống một bước khác nhau, là các dữ kiện khác nhau nên giữ đủ. Mỗi danh sách có đúng 1 câu Điền khuyết (trống mục cuối).
 7. Ý nào quá ngắn, mâu thuẫn hoặc thiếu dữ kiện để tạo câu đạt chuẩn thì bỏ qua ý đó.
 8. Câu lâm sàng chỉ để học, mô phỏng suy luận; không đưa chẩn đoán, chỉ định điều trị hay lời khuyên cá nhân.
 9. Tài liệu gốc sai chính tả hoặc thuật ngữ chưa chuẩn thì sửa cho đúng, giữ nguyên bản chất khoa học.
@@ -738,7 +738,7 @@ I. PHÂN RÃ NỘI DUNG & TRÌNH TỰ
    - Bảng: mỗi hàng/cột có ý nghĩa riêng là một ý; giữ riêng các ô khác bản chất.
    - Tiêu đề kèm các gạch đầu dòng con chỉ nêu tên mục (vd "Các yếu tố tham gia tạo nên vận động:" với 3 gạch đầu dòng) là MỘT ý dạng danh sách; soạn theo mục I.3.
 2. Độ phủ: bao quát toàn bộ ý chính. Mỗi ý tối thiểu 1 câu Nhận biết; ý có quan hệ nhân quả/chuyển pha thì thêm ít nhất 1 câu Thông hiểu; ý có tình huống, số liệu hoặc chuỗi cơ chế thì thêm ít nhất 1 câu Vận dụng. Dạng câu nào nội dung của ý không đáp ứng thì bỏ qua.
-3. Ý dạng danh sách (từ 3 mục trở lên): mục tiêu là nhớ đúng và đủ từng mục. Soạn 1 câu Liệt kê cho cả danh sách trước, rồi các câu Điền khuyết để mỗi mục được để trống ít nhất một lần (mỗi câu trống một mục khác nhau). Danh sách chỉ nêu tên mục thì dừng ở Nhận biết; mục nào bài giảng giải thích thêm thì soạn tiếp Thông hiểu, Vận dụng cho mục đó.
+3. Ý dạng danh sách (từ 3 mục trở lên): mục tiêu là nhớ đúng và đủ từng mục. Soạn 1 câu Liệt kê cho cả danh sách trước, rồi đúng 1 câu Điền khuyết: viết các mục theo thứ tự trong bài và để trống mục cuối cùng ("A, B, C, …"). Danh sách chỉ nêu tên mục thì dừng ở Nhận biết; mục nào bài giảng giải thích thêm thì soạn tiếp Thông hiểu, Vận dụng cho mục đó.
 4. Thứ tự: đi lần lượt từng ý, từ tổng quát đến chi tiết; trong mỗi ý xếp Nhận biết → Thông hiểu → Vận dụng.
 
 II. MA TRẬN DẠNG CÂU THEO 3 BẬC
@@ -747,7 +747,7 @@ BẬC 1 – NHẬN BIẾT (ghi nhớ chính xác dữ kiện và thứ tự)
 1.2 Đảo chiều: cho mô tả, hỏi tên thuật ngữ ("Đoạn tơ cơ nằm giữa hai đĩa Z được gọi là gì?").
 1.3 Liệt kê: dùng khi bài nêu một danh sách từ 3 mục trở lên. Câu hỏi nêu tên nhóm và số mục ("Ba yếu tố tham gia tạo nên vận động gồm những yếu tố nào?"); mỗi lựa chọn là một danh sách đủ số mục, viết theo thứ tự trong bài, cách nhau bằng dấu phẩy. Đáp án đúng ghi đúng và đủ các mục của bài; mỗi phương án nhiễu thay 1 mục (mỗi phương án thay một mục khác nhau) bằng một mục của danh sách khác trong bài, ưu tiên danh sách gần nhất (vd lấy "trọng lực" từ nhóm vấn đề cơ bản đặt vào nhóm yếu tố). Bài chưa có danh sách khác thì dùng thuật ngữ cùng chủ đề, nghe hợp lý.
 1.4 So sánh / phân biệt bề mặt: hỏi đặc điểm của đối tượng A, phương án nhiễu lấy từ đối tượng B, C cùng nhóm ("Đặc điểm nào sau đây là của cơ xương?").
-1.5 Điền khuyết: trích một câu chuẩn trong bài, thay từ khoá bằng "…"; 4 lựa chọn cùng từ loại. Với danh sách: viết lại cả danh sách theo đúng thứ tự trong bài, để trống 1 mục ("Các yếu tố tham gia tạo nên vận động gồm: nhiệm vụ, …, môi trường"); phương án nhiễu lấy theo cách của mục 1.3.
+1.5 Điền khuyết: trích một câu chuẩn trong bài, thay từ khoá bằng "…"; 4 lựa chọn cùng từ loại. Với danh sách: viết lại cả danh sách theo đúng thứ tự trong bài, để trống mục cuối cùng ("Phương trình gồm: A, B, C, …"; phần khuyết là D); mỗi danh sách 1 câu điền khuyết; phương án nhiễu lấy theo cách của mục 1.3.
 1.6 Con số / mốc: tỉ lệ, kích thước, ngưỡng, thời gian, mốc giải phẫu; giữ nguyên đơn vị trong bài.
 1.7 Phân loại / xếp nhóm: cho đặc điểm hoặc cấu trúc, hỏi thuộc nhóm nào.
 1.8 Điền bước trong chuỗi (nội dung dạng quy trình A → B → C → D): viết lại cả chuỗi theo đúng thứ tự trong bài, nối các bước bằng " → ", để trống 1 bước bằng "…" ("Chuỗi co cơ: Xung thần kinh đến tấm vận động → … → Đầu myosin bắt cầu với actin → Sợi cơ ngắn lại"). Mỗi bước của chuỗi được để trống ít nhất một lần, mỗi câu trống một bước khác nhau. Phương án nhiễu là bước của chuỗi khác trong bài hoặc bước đảo chiều nghe hợp lý.
