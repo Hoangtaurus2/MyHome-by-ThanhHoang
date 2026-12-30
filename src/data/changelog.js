@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.53',
     date: '2026-12-30',
     title: 'Nút Anki chỉ mở Phòng học, sửa bộ thẻ gộp vào Soạn bài',
-    status: 'local',
+    status: 'production',
     changes: {
       changed: [
         'Nút Anki ở buổi học: mọi vai (cả Admin) bấm vào là mở Phòng học để học bộ thẻ. Sửa thẻ chỉ còn ở Soạn bài › Câu hỏi (danh sách câu đã lấy), chỉ Admin, chỉ app Mac. Khung sửa bộ thẻ cũ không còn mở từ đâu (file vẫn giữ một thời gian).',
@@ -22,7 +22,7 @@ export const CHANGELOG = [
     version: '0.7.52',
     date: '2026-12-30',
     title: 'Soạn bài: xoá và tìm câu đã lấy',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Soạn bài, danh sách câu đã lấy (bấm số đầu dưới "Câu hỏi"): mỗi câu có nút Xoá cạnh nút Lưu. Bấm Xoá thì hỏi lại rồi bỏ câu đó khỏi bộ thẻ (có lịch sử như mọi lần lưu), số đã lấy/đã soạn tự cập nhật. Câu bị lưu trùng thì chỉ bỏ đúng bản đang bấm, giữ bản kia.',
