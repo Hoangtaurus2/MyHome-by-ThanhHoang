@@ -12,7 +12,8 @@ export const CHANGELOG = [
         'Bộ câu hỏi: bộ nhớ nháp trên máy (localStorage, 5 MB) bị đầy nên câu Claude vừa tạo không ghi xuống máy, đóng Soạn bài là mất mà không báo. Nay câu nháp lưu ở kho lớn trên máy (IndexedDB), nháp cũ tự chuyển sang; không ghi được thì app báo ngay.',
         'Bấm Lưu: câu chỉ rời bản nháp khi đã vào bộ thẻ, đóng app giữa chừng không mất câu.',
         'Câu nháp đã có trong bộ thẻ tự bỏ khi mở Soạn bài, bấm Lưu lại không bị lưu trùng.',
-        'Bỏ hai bản nhớ cũ của sự kiện ĐRL (~2,5 MB) làm đầy bộ nhớ.'
+        'Bỏ hai bản nhớ cũ của sự kiện ĐRL (~2,5 MB) làm đầy bộ nhớ.',
+        'Sách dịch: bấm Thêm chương hoặc Thay file trên app Mac, chọn file xong đôi khi không tải lên mà không báo gì. Nay lượt chọn không bị mất.'
       ],
       added: [
         'Bước Câu hỏi hiện "Câu hỏi (xx) (yy)": xx = câu đang soạn/kiểm, yy = câu đã đăng vào bộ thẻ. Bấm xx hiện các câu đang soạn, bấm yy hiện các câu đã đăng để sửa ngay tại chỗ (Lưu trên từng câu).',

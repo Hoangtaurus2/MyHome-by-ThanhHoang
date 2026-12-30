@@ -372,7 +372,11 @@ function pickFiles(multiple) {
   return new Promise(resolve => {
     const input = document.createElement('input');
     input.type = 'file'; input.accept = '.html,.htm,text/html'; input.multiple = multiple;
-    input.addEventListener('change', () => resolve([...input.files]), { once: true });
+    // Phải gắn vào trang: ô không gắn có thể bị WebKit (app Mac) dọn khi hộp chọn còn mở, mất lượt chọn mà không báo.
+    input.hidden = true;
+    document.body.append(input);
+    input.addEventListener('change', () => { input.remove(); resolve([...input.files]); }, { once: true });
+    input.addEventListener('cancel', () => input.remove(), { once: true });
     input.click();
   });
 }
