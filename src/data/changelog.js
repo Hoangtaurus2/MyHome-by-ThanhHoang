@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.50',
     date: '2026-12-30',
     title: 'Soạn bài: câu hỏi đang soạn lưu thành file, Câu hỏi (xx) (yy)',
-    status: 'local',
+    status: 'production',
     changes: {
       fixed: [
         'Bộ câu hỏi: bộ nhớ nháp trên máy (localStorage, 5 MB) bị đầy nên câu Claude vừa tạo không ghi xuống máy, đóng Soạn bài là mất mà không báo. Nay câu nháp lưu ở kho lớn trên máy (IndexedDB), nháp cũ tự chuyển sang; không ghi được thì app báo ngay.',
