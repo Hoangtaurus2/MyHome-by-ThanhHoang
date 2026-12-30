@@ -48,7 +48,8 @@ html.bk-zoom.bk-keo .bk-trang-hinh .hinh { cursor: grabbing; }
 /* Trang đầu chương thường là mục lục (.bk-dau): không che nhãn. */
 html.bk-che .bk-trang-hinh:not(.bk-dau) .kh .n { color: transparent !important; background: #e8ddd0; box-shadow: 0 0 0 2px #e8ddd0; border-radius: 3px; cursor: pointer; }
 html.bk-che .bk-trang-hinh:not(.bk-dau) .kh .n * { visibility: hidden; }
-html.bk-che .bk-trang-hinh:not(.bk-dau) .kh .n.bk-mo { color: #231f20 !important; background: #fff6dc; box-shadow: 0 0 0 2px #f0c65a; }
+/* Nhãn đã mở: chữ như bình thường (như Cuộn dọc), không ô màu, không viền. */
+html.bk-che .bk-trang-hinh:not(.bk-dau) .kh .n.bk-mo { color: #231f20 !important; background: none; box-shadow: none; }
 html.bk-che .bk-trang-hinh:not(.bk-dau) .kh .n.bk-mo * { visibility: visible; }
 /* Nhãn trên màn hình nhỏ chỉ cao vài px: nới vùng chạm ra quanh ô che. */
 html.bk-che .bk-trang-hinh:not(.bk-dau) .kh .n::before { content: ''; position: absolute; inset: -7px -5px; }

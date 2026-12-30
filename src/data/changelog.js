@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.51',
+    date: '2026-12-30',
+    title: 'Sách dịch: nhãn mở ra như chữ thường',
+    status: 'local',
+    changes: {
+      improved: [
+        'Kệ Giải phẫu, chế độ Điện thoại: chạm mở nhãn thì chữ hiện như bình thường (giống Cuộn dọc), không còn ô vàng có viền.'
+      ]
+    }
+  },
+  {
     version: '0.7.50',
     date: '2026-12-30',
     title: 'Soạn bài: câu hỏi đang soạn lưu thành file, Câu hỏi (xx) (yy)',
