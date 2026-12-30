@@ -8,7 +8,7 @@ import { currentEffectiveRole } from './role-preview.js';
 import { isTauriApp } from './tauri-app.js';
 import { migrateLocalLibraryIfEmpty, subscribeSharedLibrary, updateDriveLinks, updateLecturerProfiles } from './cloud-store.js';
 import { SESSION_RESOURCES, SESSION_RESOURCE_LABELS, canOpenLibraryLink, canUseLibraryResource, lessonSlug, resourceDeniedMessage, sessionResourceKey } from './library-resource-access.js';
-import { MAX_LESSON_TITLE, PLAN_STATUS_LABELS, SESSION_TAGS, SESSION_TAG_ORDER, docSectionCount, docSections, findLibraryCourse, formatSessionDate, isDocumentLecturer, isSameLecturer, isSessionTag, lecturerSessions, lessonLines, periodCount, planStatus, sessionLoad, sessionLabel, takeLibraryCourseRequest, weekdayLabel, withTags, withTitles } from './library-link.js';
+import { MAX_LESSON_TITLE, PLAN_STATUS_LABELS, SESSION_TAGS, SESSION_TAG_ORDER, cleanLessonTitle, docSectionCount, docSections, findLibraryCourse, formatSessionDate, isDocumentLecturer, isSameLecturer, isSessionTag, lecturerSessions, lessonLines, periodCount, planStatus, sessionLoad, sessionLabel, takeLibraryCourseRequest, weekdayLabel, withTags, withTitles } from './library-link.js';
 import { findAdminMemberUid, hidePlan, planKey, proposeSessionTag, publishPlan, resolveTagProposal, saveAdminPlanSections, saveAdminPlanTag, saveAdminPlanTitle, saveAdminPlanTitles, subscribeAdminPlans, subscribePublicPlans, subscribeTagProposals } from './lesson-plans.js';
 import { testAccountName } from './account-display.js';
 import { saveLessonTitle, subscribeLessonTitles, subscribePersonalTimetable } from './calendar-store.js';
@@ -1355,6 +1355,16 @@ export function mountLibrary(root, account) {
       sessionToast(button, 'Không xoá được hết nội dung buổi này. Vui lòng thử lại.');
     }
   };
+  // Ghi tên bài vào bộ nhớ trên màn hình trước (để vẽ lại ngay), bản lưu thật chạy sau.
+  const setLocalSessionTitle = (input, value) => {
+    const key = input.dataset.sessionTitle;
+    const plan = input.dataset.planKey;
+    const clean = cleanLessonTitle(value);
+    if (plan && isRootAdmin) {
+      const current = sessionView.adminPlans[plan] || {};
+      sessionView.adminPlans = { ...sessionView.adminPlans, [plan]: { ...current, titles: { ...(current.titles || {}), [key]: clean } } };
+    } else if (sessionsUid) sessionView.titles = { ...sessionView.titles, [key]: clean };
+  };
   const saveSessionTitle = async (input, value) => {
     const key = input.dataset.sessionTitle;
     const plan = input.dataset.planKey;
@@ -1667,11 +1677,17 @@ export function mountLibrary(root, account) {
         event.preventDefault();
         if (index < fields.length - 1) { fields[index + 1].focus(); return; }
         if (!input.value.trim()) return;
+        // Mở ô bài mới NGAY, lưu chạy ngầm phía sau. Trước đây đợi lưu + đăng xong mới mở ô (có lúc 5–20 giây) nên tưởng Enter không ăn.
+        const value = lessonTitleFrom(input);
         input.dataset.skipSave = '1';
-        try { await saveSessionTitle(input, lessonTitleFrom(input)); } catch { sessionToast(input, 'Không lưu được tên bài giảng. Vui lòng thử lại.'); return; }
+        setLocalSessionTitle(input, value);
         sessionView.extraLessons[key] = 1;
         refreshSessions(true);
         focusLessonInput(key, index + 1);
+        saveSessionTitle(input, value).catch(() => {
+          const anchor = driveEditorRoot?.querySelector(`[data-lesson-input][data-session-title="${CSS.escape(key)}"]`);
+          if (anchor) sessionToast(anchor, 'Không lưu được tên bài giảng. Vui lòng thử lại.');
+        });
         return;
       }
       if (event.key === 'Backspace' && !input.value && index > 0 && index === fields.length - 1 && (sessionView.extraLessons[key] || 0) > 0) {
