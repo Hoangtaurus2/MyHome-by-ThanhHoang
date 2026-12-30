@@ -5,7 +5,7 @@
 // bấm là Claude soạn câu trắc nghiệm (không tạo thẻ lật), đủ phủ hết các ý, kèm hướng dẫn; đoạn đó mờ đi.
 // Phải chỉ có câu hỏi: trên cùng là nút "+ Thẻ lật", "+ Thẻ trắc nghiệm" để anh tự thêm thẻ trống và tự soạn; anh sửa rồi Lưu từng câu vào Phòng học.
 import { escapeHtml } from './access-policy.js';
-import { inlineHtml, rawText, markdownHtml, mdFromEdit, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem, goneSpanLines, hasMath, hasMarkdown, backspaceAt, deleteForwardAt, joinLines, cellMd, tableEdit, insertTable } from './md-view.js';
+import { inlineHtml, rawText, markdownHtml, mdFromEdit, formatLine, indentUnit, bulletMark, enterItem, enterEmptyItem, goneSpanLines, hasMath, hasMarkdown, explainMd, backspaceAt, deleteForwardAt, joinLines, cellMd, tableEdit, insertTable } from './md-view.js';
 import { icon } from '../components/icons.js';
 import { askConfirm } from './ask-confirm.js';
 import { LEVELS, cardLabel, setLabelLevel, explainParts, composeExplain, mathText } from './anki-view.js';
@@ -405,7 +405,7 @@ export async function openLessonBuilder(args) {
   // 0.7.48: ô Giải thích vẽ cả md (bảng, <br> trong ô, gạch đầu dòng, chữ đậm, công thức) bằng markdownHtml như khung Nội dung; bấm vào thì sửa chữ thô.
   const richField = (value, field) => (field === 'explanation' ? hasMarkdown(value) : hasMath(value));
   const viewClass = field => (field === 'explanation' ? 'lesson-qa-math lesson-qa-md md-view' : 'lesson-qa-math rich-text');
-  const viewHtml = (value, field) => (field === 'explanation' ? markdownHtml(value) : mathText(value));
+  const viewHtml = (value, field) => (field === 'explanation' ? markdownHtml(explainMd(value)) : mathText(value));
   const mathView = (value, field) => (richField(value, field) ? `<div class="${viewClass(field)}" data-qa-math tabindex="0" title="Bấm để sửa">${viewHtml(value, field)}</div>` : '');
   const mathHide = (value, field) => (richField(value, field) ? ' hidden' : '');
   const qaField = (pid, index, field, value, { rows = 2, extra = '' } = {}) => `${mathView(value, field)}<textarea rows="${Math.max(rows, String(value || '').split('\n').length)}" spellcheck="false" data-qa-field="${field}" data-qa-p="${pid}" data-qa-i="${index}"${extra}${mathHide(value, field)}>${escapeHtml(value || '')}</textarea>`;

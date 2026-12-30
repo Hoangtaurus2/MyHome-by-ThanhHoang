@@ -311,3 +311,15 @@ console.log('formatLine ok');
   assert.match(study, /<table>/);
   assert.doesNotMatch(study, /&lt;br&gt;/);
 }
+
+// 0.7.49: tiêu đề phần trong Giải thích chỉ in đậm, bỏ số; gạch đầu dòng dưới nó lùi về cấp 1; danh sách đánh số thật giữ nguyên.
+{
+  const { explainMd } = await import('../src/modules/md-view.js');
+  assert.equal(explainMd('1. Lượng giá chủ quan\n  - Ý một\n    - Ý con'), '**Lượng giá chủ quan**\n- Ý một\n  - Ý con');
+  assert.equal(explainMd('### 1.1. Tên mục\n- Ý'), '**Tên mục**\n- Ý');
+  assert.equal(explainMd('II. Đặc tính cần đo\n- Ý'), '**Đặc tính cần đo**\n- Ý');
+  assert.equal(explainMd('1. A\n2. B'), '1. A\n2. B');
+  const view = markdownHtml(explainMd('1. Lượng giá chủ quan\n  - Ý một'));
+  assert.match(view, /<p[^>]*><strong>Lượng giá chủ quan<\/strong><\/p>/);
+  assert.doesNotMatch(view, /<ol/);
+}

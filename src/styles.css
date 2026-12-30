@@ -1684,6 +1684,7 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-qa-math:hover, .lesson-qa-math:focus-visible { border-color: var(--accent, #b4643c); outline: none; }
 .lesson-qa-math[hidden], .lesson-qa-card textarea[hidden] { display: none; }
 .lesson-qa-math.lesson-qa-md { white-space: normal; font-size: 13px; }
+.lesson-qa-md ul { list-style: disc; } .lesson-qa-md ul ul { list-style: circle; } .lesson-qa-md ul ul ul { list-style: square; } /* thẻ là <li> trong danh sách: gạch đầu cấp 1 vẫn chấm đặc như khung Chuẩn hoá */
 .lesson-qa-choice input[type=radio] { accent-color: #3f7a3a; }
 .lesson-qa-card label.lesson-qa-choice.is-correct textarea { border-color: #9fbf9a; background: #e9f0e4; }
 .lesson-qa-card-btns { display: flex; gap: 6px; }

@@ -16,6 +16,28 @@ export const hasMath = text => { MATH.lastIndex = 0; return MATH.test(String(tex
 export const hasTable = text => /^\s*\|.*\|\s*$/m.test(String(text || ''));
 // 0.7.48: chữ có định dạng md cần vẽ (công thức, bảng, gạch đầu dòng, tiêu đề, chữ đậm) — ô Giải thích ở bước Bộ câu hỏi.
 export const hasMarkdown = text => hasMath(text) || hasTable(text) || /^\s*(?:[-*+]|\d+[.)]|#{1,6})\s|\*\*[^*\n]+\*\*/m.test(String(text || ''));
+// 0.7.49 (anh chốt): ô Giải thích hiện tiêu đề phần chỉ in đậm, bỏ số đầu ("1.", "1.1.", "II.", "A."); các dòng dưới nó lùi về cấp 1.
+//   Dòng đánh số chỉ coi là tiêu đề khi dòng kế tiếp là gạch đầu dòng ("1. A" rồi "2. B" vẫn là danh sách). Chỉ đổi cách hiện, md lưu giữ nguyên.
+const TITLE_NUMBER = /^(?:\d+(?:\.\d+)*|[IVXLC]+|[A-Za-zĐđ])[.)][ \t]+/;
+export function explainMd(md) {
+  const lines = String(md || '').replace(/\r/g, '').split('\n');
+  const nextLine = at => lines.slice(at + 1).find(line => line.trim()) || '';
+  const isTitle = (line, at) => !/^\s/.test(line) && (/^#{1,6}[ \t]+\S/.test(line) || (TITLE_NUMBER.test(line) && /\S/.test(line.replace(TITLE_NUMBER, '')) && /^\s*[-*+][ \t]/.test(nextLine(at))));
+  const indent = line => line.match(/^ */)[0].length;
+  const out = [];
+  for (let at = 0; at < lines.length; at += 1) {
+    if (!isTitle(lines[at], at)) { out.push(lines[at]); continue; }
+    const title = lines[at].replace(/^#{1,6}[ \t]+/, '').replace(TITLE_NUMBER, '').trim().replace(/^\*\*(.*)\*\*$/, '$1');
+    out.push(`**${title}**`);
+    let end = at + 1;
+    while (end < lines.length && !isTitle(lines[end], end)) end += 1;
+    const body = lines.slice(at + 1, end);
+    const cut = Math.min(...body.filter(line => line.trim()).map(indent));
+    out.push(...body.map(line => (Number.isFinite(cut) ? line.slice(Math.min(cut, indent(line))) : line)));
+    at = end - 1;
+  }
+  return out.join('\n');
+}
 
 export function mathHtml(raw, tex, display, editable) {
   const html = katex.renderToString(tex.trim(), { throwOnError: false, displayMode: display, output: 'html', strict: 'ignore' });
