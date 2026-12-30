@@ -3,6 +3,18 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.52',
+    date: '2026-12-30',
+    title: 'Soạn bài: xoá và tìm câu đã lấy',
+    status: 'local',
+    changes: {
+      added: [
+        'Soạn bài, danh sách câu đã lấy (bấm số đầu dưới "Câu hỏi"): mỗi câu có nút Xoá cạnh nút Lưu. Bấm Xoá thì hỏi lại rồi bỏ câu đó khỏi bộ thẻ (có lịch sử như mọi lần lưu), số đã lấy/đã soạn tự cập nhật. Câu bị lưu trùng thì chỉ bỏ đúng bản đang bấm, giữ bản kia.',
+        'Ô tìm trên đầu danh sách câu đã lấy: gõ là lọc ngay theo câu hỏi, lựa chọn, giải thích (không cần dấu, không phân biệt hoa thường), câu giữ nguyên số thứ tự; chữ đang sửa dở không mất.'
+      ]
+    }
+  },
+  {
     version: '0.7.51',
     date: '2026-12-30',
     title: 'Sửa lỗi mở Soạn bài, số câu hỏi đã lấy/đã soạn, nhãn Kệ Giải phẫu như chữ thường',

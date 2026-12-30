@@ -1539,6 +1539,9 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-step small .lesson-step-count:hover, .lesson-step small .lesson-step-count:focus-visible { color: #8d4835; text-decoration: underline; }
 .lesson-step small .lesson-step-count.is-on { color: var(--ink); font-weight: 800; }
 .lesson-qa-saved-note { color: var(--muted); font-size: 13px; font-weight: 600; }
+.lesson-qa-saved-head { align-items: center; flex-wrap: wrap; }
+.lesson-qa-search { flex: 1 1 200px; min-width: 0; max-width: 320px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); color: var(--ink); font: inherit; font-size: 13px; }
+.lesson-qa-search:focus { outline: none; border-color: #c9a08a; box-shadow: 0 0 0 3px #fbf1ec; }
 .lesson-step:first-child small { left: 0; }
 @keyframes lesson-pulse { 50% { box-shadow: 0 0 0 5px rgba(174,98,72,.14); } }
 @media (prefers-reduced-motion: reduce) { .lesson-step.is-running button { animation: none; } .lesson-step button, .lesson-zoom { transition: none; } }
@@ -1676,6 +1679,7 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 /* 0.7.2: số thứ tự câu (chỉ để định vị, đếm bằng CSS nên Bỏ / Lưu câu là tự đánh lại, không lưu đi đâu); câu đang chọn bằng phím ↑ ↓. */
 .lesson-qa-cards { counter-reset: qa-no; }
 .lesson-qa-cards > .lesson-qa-card { counter-increment: qa-no; }
+.lesson-qa-cards > .lesson-qa-card[hidden] { display: none; }
 .lesson-qa-no::before { content: counter(qa-no); }
 .lesson-qa-no { display: inline-block; min-width: 22px; margin-right: 6px; padding: 2px 6px; border-radius: 999px; background: #f3f1ea; color: var(--muted); font-size: 11px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .lesson-qa-card.is-picked { border-color: var(--terracotta); box-shadow: 0 0 0 3px rgba(174, 98, 72, .14); }

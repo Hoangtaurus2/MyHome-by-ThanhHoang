@@ -9,7 +9,7 @@ import { inlineHtml, rawText, markdownHtml, mdFromEdit, formatLine, indentUnit, 
 import { icon } from '../components/icons.js';
 import { askConfirm } from './ask-confirm.js';
 import { LEVELS, cardLabel, setLabelLevel, explainParts, composeExplain, mathText } from './anki-view.js';
-import { normalizeCard, validateCard, CARD_TYPE_LABELS } from './anki-cards.js';
+import { normalizeCard, validateCard, CARD_TYPE_LABELS, searchCards } from './anki-cards.js';
 import { loadDeckForEdit, loadDeckTags, saveCardAids, saveDeck, saveDeckTag } from './anki-store.js';
 import { cacheDelete, cacheGet, cacheSave } from './anki-cache.js';
 import { DECK_TAGS, deckTag } from './deck-flags.js';
@@ -226,7 +226,7 @@ export async function openLessonBuilder(args) {
   // Mã của bài giữ theo thư mục cũ: Docs đã tạo, thời gian soạn, câu hỏi đang làm vẫn nhận ra sau khi chuyển thư mục.
   const key = oldLessonFolder(session, lessonIndex, place);
   const lessonName = place || deck.label;
-  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(key), times: readTimes(key), stepStartedAt: 0, docsUrl, qa: await loadQa(key), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, deckCards: null, savedCards: [], savedPassage: null, savedDirty: new Set(), qaView: 'draft', editing: '', editSaved: '',
+  const state = { stage: 0, busy: '', running: '', error: '', notice: '', md: { extract: '', normalize: '', cards: '' }, picked: new Set(), vault: '', modeOpen: false, modeTarget: 'normalize', startedAt: 0, docs: readDocs(key), times: readTimes(key), stepStartedAt: 0, docsUrl, qa: await loadQa(key), selection: null, qaLeft: readSplit(), qaRunning: '', float: null, filling: new Set(), prompt: null, deckCards: null, savedCards: [], savedPassage: null, savedDirty: new Set(), qaView: 'draft', savedQuery: '', editing: '', editSaved: '',
     // Tag bộ thẻ khi nạp (0.6.76): main = bộ thẻ của bài (Bộ câu hỏi), practice = bộ "<bài>. Ôn luyện". Bộ đã có tag thì hiện sẵn tag đó,
     // chưa có thì gợi ý Củng cố / Lượng giá; saved = tag đang lưu (null = chưa đọc).
     tags: { main: 'cung-co', practice: 'luong-gia' }, savedTags: null };
@@ -443,7 +443,7 @@ export async function openLessonBuilder(args) {
     const filling = state.filling.has(card.id);
     const fill = `<button type="button" class="outline-btn" data-qa-fill="${pid}" data-qa-i="${index}" title="Claude soạn phần còn lại theo câu hỏi anh ghi"${busy || (filling ? ' disabled' : '')}>${filling ? 'Đang tạo…' : 'Tạo'}</button>`;
     const buttons = pid === SAVED
-      ? `<span class="lesson-qa-card-btns"><button type="button" class="primary-btn" data-qa-update="${index}" title="Lưu thay đổi của câu này vào bộ thẻ">Lưu</button></span>`
+      ? `<span class="lesson-qa-card-btns"><button type="button" class="outline-btn" data-qa-delete-saved="${index}" title="Xoá câu này khỏi bộ thẻ">Xoá</button><button type="button" class="primary-btn" data-qa-update="${index}" title="Lưu thay đổi của câu này vào bộ thẻ">Lưu</button></span>`
       : `<span class="lesson-qa-card-btns">${fill}<button type="button" class="outline-btn" data-qa-remove-card="${pid}" data-qa-i="${index}"${busy}>Bỏ</button><button type="button" class="primary-btn" data-qa-save-card="${pid}" data-qa-i="${index}"${busy}>Lưu</button></span>`;
     // Trắc nghiệm: chip mức câu hỏi (dòng "Nhãn:" đầu ô Giải thích), bấm để đổi Nhận biết → Thông hiểu → Vận dụng.
     const label = card.type === 'mcq' ? cardLabel(card.explanation) : null;
@@ -524,8 +524,10 @@ export async function openLessonBuilder(args) {
       <div class="lesson-qa-split" data-qa-split role="separator" aria-orientation="vertical" aria-label="Kéo để chỉnh độ rộng hai bên" title="Kéo sang trái/phải để chỉnh độ rộng"></div>
       <section class="lesson-qa-work">${work}</section>
     </div>`;
-    const savedList = (state.savedPassage?.items || []).map((item, index) => qaCard(SAVED, index, item)).join('');
-    const savedHead = `<div class="lesson-qa-add"><span class="lesson-qa-saved-note">Đã đăng ${state.savedPassage?.items?.length || 0} câu · sửa xong bấm Lưu trên câu đó</span></div>`;
+    // 0.7.52: ô tìm câu đã lấy (lọc ngay khi gõ, chỉ ẩn câu không khớp nên không mất chữ đang sửa) + nút Xoá trên từng câu.
+    const savedShown = savedMatches();
+    const savedList = (state.savedPassage?.items || []).map((item, index) => qaCard(SAVED, index, item).replace('<li ', `<li${savedShown && !savedShown.has(index) ? ' hidden' : ''} style="counter-set: qa-no ${index + 1}" `)).join('');
+    const savedHead = `<div class="lesson-qa-add lesson-qa-saved-head"><input type="search" class="lesson-qa-search" data-qa-saved-search placeholder="Tìm câu đã lấy" value="${escapeHtml(state.savedQuery)}" autocomplete="off" spellcheck="false"><span class="lesson-qa-saved-note" data-qa-saved-note>${savedNote(savedShown)}</span></div>`;
     if (state.qaView === 'saved') return lessonQa(tagRow('main') + savedHead + (savedList ? `<ol class="lesson-qa-cards">${savedList}</ol>` : '<p class="lesson-empty">Chưa có câu nào trong bộ thẻ của bài.</p>'));
     const work = tagRow('main') + add + (sorted.length ? `<ol class="lesson-qa-cards">${sorted.map(entry => qaCard(entry.pid, entry.index, entry.item)).join('')}</ol>` : `<p class="lesson-empty">Bấm "Tạo câu hỏi" ở bên trái để Claude soạn câu trắc nghiệm cho cả bài, hoặc bôi đen một đoạn để soạn riêng đoạn đó. Muốn tự soạn thì bấm "+ Thẻ lật" hoặc "+ Thẻ trắc nghiệm".</p>`);
     return lessonQa(work);
@@ -756,6 +758,14 @@ export async function openLessonBuilder(args) {
   // ---- Bộ câu hỏi ----
   const SAVED = '__saved'; // danh sách câu đã đăng (bộ thẻ), chỉ để xem / sửa, không nằm trong file câu đang soạn
   const findPassage = id => (id === SAVED ? state.savedPassage : state.qa.passages.find(passage => passage.id === id));
+  // Câu đã lấy khớp ô tìm (không dấu, không phân biệt hoa thường): tập số thứ tự, hoặc null khi ô tìm trống.
+  const savedMatches = () => (state.savedQuery.trim() ? new Set(searchCards((state.savedPassage?.items || []).map(item => item.card), state.savedQuery).map(hit => hit.index)) : null);
+  const savedNote = shown => `Đã lấy ${state.savedPassage?.items?.length || 0} câu${shown ? ` · khớp ${shown.size}` : ''} · sửa xong bấm Lưu trên câu đó`;
+  const filterSaved = () => {
+    const shown = savedMatches();
+    for (const card of panel.querySelectorAll(`.lesson-qa-cards > [data-qa-card="${SAVED}"]`)) card.hidden = Boolean(shown) && !shown.has(Number(card.dataset.qaI));
+    const note = panel.querySelector('[data-qa-saved-note]'); if (note) note.textContent = savedNote(shown);
+  };
   const draftCount = () => state.qa.passages.reduce((sum, passage) => sum + (passage.items?.length || 0), 0);
   const countOf = kind => (state.deckCards?.length || 0) + (kind === 'total' ? draftCount() : 0);
   const qaCounts = () => ['saved', 'total'].map(kind => {
@@ -1129,6 +1139,35 @@ export async function openLessonBuilder(args) {
       draw();
     });
   };
+  // Xoá câu đã lấy khỏi bộ thẻ (hỏi trước). Câu bị lưu trùng (cùng mã) thì chỉ bỏ đúng bản đang bấm, giữ bản kia.
+  const deleteSaved = async index => {
+    const item = state.savedPassage?.items?.[index];
+    if (!item) return;
+    const name = String(item.card.question || item.card.front || '').replace(/\s+/g, ' ').slice(0, 80);
+    if (!(await askConfirm(`Xoá câu ${index + 1} khỏi bộ thẻ?\n\n${name}`, { ok: 'Xoá' }))) return;
+    const id = item.card.id;
+    const nth = state.savedPassage.items.slice(0, index).filter(entry => entry.card.id === id).length;
+    state.error = '';
+    saveQueue = saveQueue.then(async () => {
+      try {
+        const current = await loadDeckForEdit(deck.deckId);
+        const cards = current?.cards || [];
+        const spots = cards.map((entry, at) => (entry.id === id ? at : -1)).filter(at => at >= 0);
+        if (!spots.length) throw new Error('câu này không còn trong bộ thẻ');
+        const drop = spots[Math.min(nth, spots.length - 1)];
+        const next = cards.filter((_, at) => at !== drop);
+        const meta = { courseId: deck.courseId, lecturerId: deck.lecturerId, slug: deck.slug, number: deck.number, date: deck.date, title: deck.title };
+        await saveDeck(deck.deckId, meta, next, current?.status || 'draft', { uid: editor.uid, name: editor.name });
+        state.savedCards = next;
+        state.deckCards = next.map(card => card.id);
+        const at = state.savedPassage.items.indexOf(item);
+        if (at >= 0) state.savedPassage.items.splice(at, 1);
+        if (!next.some(card => card.id === id)) state.savedDirty.delete(id);
+        addNotice(`Đã xoá câu khỏi bộ thẻ: ${name}`);
+      } catch (error) { state.error = `Chưa xoá được câu ${index + 1}: ${error?.message || error}`; }
+      draw();
+    });
+  };
   const editField = target => {
     const passage = findPassage(target.dataset.qaP);
     const item = passage?.items?.[Number(target.dataset.qaI)];
@@ -1257,6 +1296,7 @@ export async function openLessonBuilder(args) {
     if (target.matches('[data-qa-fill]')) { fillCard(target.dataset.qaFill, Number(target.dataset.qaI)); return; }
     if (target.matches('[data-qa-save-all]')) { saveAll(); return; }
     if (target.matches('[data-qa-update]')) { updateSaved(Number(target.dataset.qaUpdate)); return; }
+    if (target.matches('[data-qa-delete-saved]')) { deleteSaved(Number(target.dataset.qaDeleteSaved)); return; }
     if (target.matches('[data-qa-save-card]')) { savePassage(target.dataset.qaSaveCard, Number(target.dataset.qaI)); return; }
     if (target.matches('[data-qa-remove-card]')) {
       const passage = findPassage(target.dataset.qaRemoveCard);
@@ -1910,7 +1950,8 @@ export async function openLessonBuilder(args) {
       editTimer = setTimeout(() => saveEdit().catch(error => { state.editSaved = `Chưa lưu được: ${error?.message || error}`; const box = panel.querySelector('[data-lesson-edit-status]'); if (box) box.textContent = state.editSaved; }), 1000);
       return;
     }
-    if (event.target.matches('[data-qa-prompt-text]')) { state.prompt = event.target.value; return; } if (event.target.matches('[data-qa-field]')) { editField(event.target); if (event.target.matches('textarea')) fit(event.target); } });
+    if (event.target.matches('[data-qa-prompt-text]')) { state.prompt = event.target.value; return; }
+    if (event.target.matches('[data-qa-saved-search]')) { state.savedQuery = event.target.value; filterSaved(); return; } if (event.target.matches('[data-qa-field]')) { editField(event.target); if (event.target.matches('textarea')) fit(event.target); } });
   panel.addEventListener('change', event => {
     if (event.target.matches('[data-qa-field]')) {
       editField(event.target);
