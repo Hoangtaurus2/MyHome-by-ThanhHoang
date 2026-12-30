@@ -17,6 +17,16 @@ export const STAGES = [
   { id: 'cards', label: 'Câu hỏi', file: '4. Bộ câu hỏi.md', old: '' } // 0.7.2: tên bước "Câu hỏi" (file giữ tên cũ)
 ];
 export const FLASHCARD_FILE = '4. Flashcard.md';
+// 0.7.50 (anh chốt): câu hỏi đang soạn/kiểm là một ngăn dữ liệu riêng của bước Câu hỏi, lưu thành file trong thư mục bài (.soan-bai) như Nội dung, Chuẩn hoá.
+//   App chỉ ghi được file .md trong kho, nên dữ liệu JSON nằm trong một khối ```json của file md (anh không cần sửa tay).
+export const QUESTION_DRAFT_FILE = '4. Câu hỏi đang soạn.md';
+export const draftFileText = data => `# Câu hỏi đang soạn\n\nApp MyHome tự ghi file này (bước Câu hỏi của Soạn bài): các câu chưa đăng vào bộ thẻ. Anh sửa câu trong app, không sửa tay ở đây.\n\n\`\`\`json\n${JSON.stringify(data, null, 1)}\n\`\`\`\n`;
+export function draftFileData(text) {
+  const raw = String(text || '');
+  const start = raw.indexOf('```json\n'), end = raw.lastIndexOf('\n```');
+  if (start < 0 || end <= start) return null;
+  return JSON.parse(raw.slice(start + 8, end));
+}
 const FLASHCARD_OLD = '3. Md → Anki.md';
 // File Tổng quan (trước là Dàn ý) của bài cũ: không xoá, chỉ đổi tên để anh tự xem / xoá (0.6.77).
 export const OUTLINE_FILES = ['3. Dàn ý.md', '4. Dàn ý & tổng kết.md'];
@@ -282,7 +292,7 @@ export const docLessonName = name => {
 };
 export const lessonDocTitle = (session, lessonName) => [semesterFolder(session.semester).replace(/^Học kì /, 'HK '), safeName(session.course?.name), safeName(docLessonName(lessonName))].join('. ');
 // Các file của một bài, để chuyển từ thư mục cũ sang thư mục mới.
-export const lessonFiles = () => [...STAGES.flatMap(stage => [stage.file, stage.old]).filter(Boolean), ...OUTLINE_FILES, FLASHCARD_FILE, FLASHCARD_OLD, 'Soạn bài.md', 'Lỗi Bộ câu hỏi.md'];
+export const lessonFiles = () => [...STAGES.flatMap(stage => [stage.file, stage.old]).filter(Boolean), ...OUTLINE_FILES, FLASHCARD_FILE, FLASHCARD_OLD, QUESTION_DRAFT_FILE, 'Soạn bài.md', 'Lỗi Bộ câu hỏi.md'];
 
 // Bộ thẻ ↔ file "3. Md → Anki" trong Obsidian: app nhớ (trên máy này) file thẻ của mỗi bộ khi mở Soạn bài,
 // để khung sửa bộ thẻ có nút đồng bộ với Obsidian.

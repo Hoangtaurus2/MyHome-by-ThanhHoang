@@ -5,7 +5,7 @@ export const CHANGELOG = [
   {
     version: '0.7.50',
     date: '2026-12-30',
-    title: 'Soạn bài: không mất câu hỏi nháp',
+    title: 'Soạn bài: câu hỏi đang soạn lưu thành file, Câu hỏi (xx) (yy)',
     status: 'local',
     changes: {
       fixed: [
@@ -15,7 +15,8 @@ export const CHANGELOG = [
         'Bỏ hai bản nhớ cũ của sự kiện ĐRL (~2,5 MB) làm đầy bộ nhớ.'
       ],
       added: [
-        'Bước Câu hỏi: bấm lại "Câu hỏi (N)" là mở bảng sửa các câu đã lưu của bài (khung sửa bộ thẻ như ở Thư viện); đóng bảng thì số câu cập nhật lại.'
+        'Bước Câu hỏi hiện "Câu hỏi (xx) (yy)": xx = câu đang soạn/kiểm, yy = câu đã đăng vào bộ thẻ. Bấm xx hiện các câu đang soạn, bấm yy hiện các câu đã đăng để sửa ngay tại chỗ (Lưu trên từng câu).',
+        'Câu hỏi đang soạn là một ngăn dữ liệu riêng như Nội dung, Chuẩn hoá: lưu thành file "4. Câu hỏi đang soạn.md" trong thư mục bài (.soan-bai) trên Obsidian/Drive, máy vẫn giữ một bản phụ.'
       ]
     }
   },
