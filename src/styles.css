@@ -1535,9 +1535,9 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .lesson-step.is-running button { color: var(--terracotta); animation: lesson-pulse 1.4s ease-in-out infinite; }
 .lesson-step small { position: absolute; top: 100%; right: 0; left: 18px; text-align: center; color: var(--muted); font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums; }
 .lesson-step.is-running small { color: var(--terracotta); }
-.lesson-step .lesson-step-count { padding: 4px 3px; font-variant-numeric: tabular-nums; }
-.lesson-step.is-current .lesson-step-count { color: var(--muted); background: transparent; border-color: transparent; box-shadow: none; }
-.lesson-step .lesson-step-count.is-on { color: var(--ink); background: var(--white); border-color: var(--line); box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.lesson-step small .lesson-step-count, .lesson-step small .lesson-step-count:hover, .lesson-step small .lesson-step-count:focus-visible { padding: 0 1px; border: 0; border-radius: 3px; background: none; box-shadow: none; color: inherit; font: inherit; font-weight: 600; }
+.lesson-step small .lesson-step-count:hover, .lesson-step small .lesson-step-count:focus-visible { color: #8d4835; text-decoration: underline; }
+.lesson-step small .lesson-step-count.is-on { color: var(--ink); font-weight: 800; }
 .lesson-qa-saved-note { color: var(--muted); font-size: 13px; font-weight: 600; }
 .lesson-step:first-child small { left: 0; }
 @keyframes lesson-pulse { 50% { box-shadow: 0 0 0 5px rgba(174,98,72,.14); } }

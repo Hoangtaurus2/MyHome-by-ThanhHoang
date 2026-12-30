@@ -335,9 +335,10 @@ export async function openLessonBuilder(args) {
   // Thanh bước gọn: Nội dung → Chuẩn hoá → Bộ câu hỏi, bấm tên để chuyển bước.
   const flow = () => `<ol class="lesson-steps">${STAGES.map((stage, index) => {
     const classes = ['lesson-step', index === state.stage && 'is-current', has(stage.id) && 'is-done', state.running === stage.id && 'is-running'].filter(Boolean).join(' ');
-    // 0.7.50 (anh chốt): "Câu hỏi (xx) (yy)": xx = câu đang soạn/kiểm, yy = câu đã đăng vào bộ thẻ; bấm số nào hiện danh sách đó.
-    const counts = stage.id === 'cards' ? ['draft', 'saved'].map(view => `<button type="button" class="lesson-step-count${index === state.stage && state.qaView === view ? ' is-on' : ''}" data-qa-view="${view}" data-qa-count="${view}" title="${view === 'draft' ? 'Câu đang soạn / kiểm, bấm để xem' : 'Câu đã đăng vào bộ thẻ, bấm để xem và sửa'}">(${view === 'draft' ? draftCount() : state.deckCards?.length || 0})</button>`).join('') : '';
-    return `<li class="${classes}"><button type="button" data-lesson-step="${index}"${index === state.stage ? ' aria-current="step"' : ''}>${stage.label}</button>${counts}<small data-node-status="${stage.id}">${escapeHtml(nodeStatus(stage.id))}</small></li>`;
+    // 0.7.51 (anh chốt): dưới "Câu hỏi" ghi "yy/xx" như thời gian của Chuẩn hoá: yy = câu đã đăng vào bộ thẻ, xx = tổng câu đã soạn (đang soạn + đã đăng).
+    // Bấm yy hiện các câu đã đăng, bấm xx hiện các câu đang soạn / kiểm.
+    const status = stage.id === 'cards' && state.running !== 'cards' ? qaCounts() : escapeHtml(nodeStatus(stage.id));
+    return `<li class="${classes}"><button type="button" data-lesson-step="${index}"${index === state.stage ? ' aria-current="step"' : ''}>${stage.label}</button><small data-node-status="${stage.id}">${status}</small></li>`;
   }).join('')}</ol>`;
   // Hàng chọn tag của bộ thẻ sẽ nạp: Không tag + 5 tag (màu, chú thích như cây Bộ thẻ). Bấm là lưu luôn tag cho bộ đó.
   const tagRow = which => {
@@ -756,9 +757,15 @@ export async function openLessonBuilder(args) {
   const SAVED = '__saved'; // danh sách câu đã đăng (bộ thẻ), chỉ để xem / sửa, không nằm trong file câu đang soạn
   const findPassage = id => (id === SAVED ? state.savedPassage : state.qa.passages.find(passage => passage.id === id));
   const draftCount = () => state.qa.passages.reduce((sum, passage) => sum + (passage.items?.length || 0), 0);
-  // Số trên "Câu hỏi (xx) (yy)" sửa tại chỗ (không vẽ lại cả hộp).
+  const countOf = kind => (state.deckCards?.length || 0) + (kind === 'total' ? draftCount() : 0);
+  const qaCounts = () => ['saved', 'total'].map(kind => {
+    const view = kind === 'saved' ? 'saved' : 'draft';
+    const on = STAGES[state.stage].id === 'cards' && state.qaView === view;
+    return `<button type="button" class="lesson-step-count${on ? ' is-on' : ''}" data-qa-view="${view}" data-qa-count="${kind}" title="${kind === 'saved' ? 'Đã lấy vào bộ thẻ, bấm để xem và sửa' : 'Tổng số câu đã soạn, bấm để xem các câu đang soạn'}">${countOf(kind)}</button>`;
+  }).join('/');
+  // Số "đã đăng/đã soạn" dưới bước Câu hỏi sửa tại chỗ (không vẽ lại cả hộp).
   const refreshCounts = () => {
-    for (const el of panel.querySelectorAll('[data-qa-count]')) el.textContent = `(${el.dataset.qaCount === 'draft' ? draftCount() : state.deckCards?.length || 0})`;
+    for (const el of panel.querySelectorAll('[data-qa-count]')) el.textContent = String(countOf(el.dataset.qaCount));
   };
   // File "4. Câu hỏi đang soạn.md" trong thư mục bài: ghi sau khi ngừng sửa 0,8s; đóng hộp thì ghi ngay phần còn chờ.
   const QA_FILE = `${folder}/${QUESTION_DRAFT_FILE}`;
