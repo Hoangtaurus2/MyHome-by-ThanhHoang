@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.55',
+    date: '2026-12-31',
+    title: 'Thư viện: Enter mở ngay ô bài mới',
+    status: 'production',
+    changes: {
+      fixed: [
+        'Thư viện, sửa tên bài của buổi học: bấm Enter ở ô cuối là ô bài mới hiện ra ngay, việc lưu tên bài chạy ngầm phía sau. Trước đây phải đợi lưu và đăng xong (có lúc 5–20 giây) nên tưởng Enter không ăn.'
+      ]
+    }
+  },
+  {
     version: '0.7.54',
     date: '2026-12-30',
     title: 'Prompt Tạo câu hỏi: danh sách chỉ 1 câu điền khuyết',
