@@ -122,7 +122,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/anki-editor.js**: Trình soạn bộ thẻ của một buổi học (Admin/Mod), mở từ nút Anki trong Thư viện. Ba dạng: trắc nghiệm 5 lựa chọn, thẻ lật, che ảnh.
 - Export: openAnkiEditor
-- Dùng ở: library.js
+- Dùng ở: lesson-builder-dialog.js, library.js
 - Test: anki-cards, anki-move-deck
 
 **src/modules/anki-format.js**: Định dạng chữ trong thẻ Anki: in đậm, nghiêng, gạch chân, gạch ngang, tô sáng.

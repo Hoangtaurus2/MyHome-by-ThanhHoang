@@ -13,6 +13,9 @@ export const CHANGELOG = [
         'Bấm Lưu: câu chỉ rời bản nháp khi đã vào bộ thẻ, đóng app giữa chừng không mất câu.',
         'Câu nháp đã có trong bộ thẻ tự bỏ khi mở Soạn bài, bấm Lưu lại không bị lưu trùng.',
         'Bỏ hai bản nhớ cũ của sự kiện ĐRL (~2,5 MB) làm đầy bộ nhớ.'
+      ],
+      added: [
+        'Bước Câu hỏi: bấm lại "Câu hỏi (N)" là mở bảng sửa các câu đã lưu của bài (khung sửa bộ thẻ như ở Thư viện); đóng bảng thì số câu cập nhật lại.'
       ]
     }
   },

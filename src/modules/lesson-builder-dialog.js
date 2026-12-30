@@ -331,7 +331,7 @@ export async function openLessonBuilder(args) {
   // Thanh bước gọn: Nội dung → Chuẩn hoá → Bộ câu hỏi, bấm tên để chuyển bước.
   const flow = () => `<ol class="lesson-steps">${STAGES.map((stage, index) => {
     const classes = ['lesson-step', index === state.stage && 'is-current', has(stage.id) && 'is-done', state.running === stage.id && 'is-running'].filter(Boolean).join(' ');
-    return `<li class="${classes}"><button type="button" data-lesson-step="${index}"${index === state.stage ? ' aria-current="step"' : ''}>${stage.label}${stage.id === 'cards' && state.deckCards?.length ? ` (${state.deckCards.length})` : ''}</button><small data-node-status="${stage.id}">${escapeHtml(nodeStatus(stage.id))}</small></li>`;
+    return `<li class="${classes}"><button type="button" data-lesson-step="${index}"${index === state.stage ? ' aria-current="step"' : ''}${stage.id === 'cards' && index === state.stage && state.deckCards?.length ? ' title="Bấm để mở bảng sửa các câu đã lưu"' : ''}>${stage.label}${stage.id === 'cards' && state.deckCards?.length ? ` (${state.deckCards.length})` : ''}</button><small data-node-status="${stage.id}">${escapeHtml(nodeStatus(stage.id))}</small></li>`;
   }).join('')}</ol>`;
   // Hàng chọn tag của bộ thẻ sẽ nạp: Không tag + 5 tag (màu, chú thích như cây Bộ thẻ). Bấm là lưu luôn tag cho bộ đó.
   const tagRow = which => {
@@ -1090,6 +1090,17 @@ export async function openLessonBuilder(args) {
       return;
     }
     if (target.matches('[data-lesson-step]')) {
+      // 0.7.50: đang ở bước Câu hỏi mà bấm lại "Câu hỏi (N)" thì mở khung sửa bộ thẻ (bảng các câu đã lưu, như ở Thư viện).
+      //   Đóng khung đó thì đọc lại bộ thẻ để số câu và dòng mờ đúng.
+      if (STAGES[Number(target.dataset.lessonStep)]?.id === 'cards' && STAGES[state.stage].id === 'cards' && state.deckCards?.length) {
+        import('./anki-editor.js').then(({ openAnkiEditor }) => openAnkiEditor({
+          deckId: deck.deckId,
+          meta: { courseId: deck.courseId, lecturerId: deck.lecturerId, slug: deck.slug, number: deck.number, date: deck.date, title: deck.title, label: deck.label },
+          uid: editor.uid, name: editor.name, role: editor.role || 'admin',
+          onClose: () => { loadDeckCards().then(() => { if (root.isConnected) draw(); }); }
+        })).catch(error => { state.error = `Không mở được khung sửa bộ thẻ: ${error?.message || error}`; draw(); });
+        return;
+      }
       if (state.editing) finishEdit();
       state.stage = Number(target.dataset.lessonStep); state.error = ''; state.modeOpen = false; draw();
       // Mở Bộ câu hỏi: đọc lại bộ thẻ (anh có thể vừa xoá/sửa thẻ ở Anki) để số và dòng mờ đúng.
