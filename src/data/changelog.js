@@ -10,6 +10,9 @@ export const CHANGELOG = [
     changes: {
       improved: [
         'Kệ Giải phẫu, chế độ Điện thoại: chạm mở nhãn thì chữ hiện như bình thường (giống Cuộn dọc), không còn ô vàng có viền.'
+      ],
+      fixed: [
+        'Soạn bài (app Mac): mở ra báo lỗi "Can\'t find variable: readSplit" do bản 0.7.50 lỡ xoá mất một dòng. Nay mở lại bình thường.'
       ]
     }
   },
