@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.49',
     date: '2026-12-30',
     title: 'Soạn bài: ô Giải thích gọn như khung Chuẩn hoá',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Bộ câu hỏi: trong ô Giải thích, tên phần (vd "1. Lượng giá chủ quan") chỉ in đậm, bỏ số đầu; các gạch đầu dòng bên dưới về đúng cấp (chấm tròn đặc, cấp con vòng rỗng) giống khung Chuẩn hoá. Chữ lưu trong thẻ không đổi.'
