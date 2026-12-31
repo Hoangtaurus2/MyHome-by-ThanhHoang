@@ -17,8 +17,8 @@ if (!env.JAVA_HOME && existsSync(`${homebrewJava}/bin/java`)) {
   env.PATH = `${homebrewJava}/bin:${env.PATH}`;
 }
 
-// Firestore Emulator (Java) mặc định ít bộ nhớ, chạy nhiều ngày có thể tràn (OutOfMemoryError) → cho 2 GB.
-if (!/-Xmx/.test(env.JAVA_TOOL_OPTIONS || '')) env.JAVA_TOOL_OPTIONS = `${env.JAVA_TOOL_OPTIONS || ''} -Xmx2g`.trim();
+// Firestore Emulator (Java) mặc định ít bộ nhớ, chạy nhiều ngày có thể tràn (OutOfMemoryError) → cho 4 GB (dữ liệu Local đã chiếm khoảng 1,5 GB).
+if (!/-Xmx/.test(env.JAVA_TOOL_OPTIONS || '')) env.JAVA_TOOL_OPTIONS = `${env.JAVA_TOOL_OPTIONS || ''} -Xmx4g`.trim();
 
 const emulatorArgs = ['emulators:start', '--project', PROJECT, '--only', 'auth,firestore,functions,storage', '--export-on-exit', DATA_DIR];
 if (existsSync(`${DATA_DIR}/firebase-export-metadata.json`)) emulatorArgs.push('--import', DATA_DIR);
