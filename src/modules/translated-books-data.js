@@ -29,6 +29,9 @@ export function lockedMessage(role, total) {
 }
 
 export const chapterPath = chapterId => `books/${chapterId}.html`;
+// Bìa sách (0.7.56): ảnh webp ở Storage covers/<mã bìa>, mã ghi vào sách trong mục lục (book.cover).
+export const isCoverId = id => /^cov_[a-z0-9]+$/.test(String(id || ''));
+export const coverPath = coverId => `covers/${coverId}`;
 
 export function newBookId(prefix) {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -49,6 +52,7 @@ export function normalizeCatalog(data) {
       books: (Array.isArray(shelf.books) ? shelf.books : []).map(book => ({
         id: String(book.id || ''),
         title: String(book.title || ''),
+        ...(isCoverId(book.cover) ? { cover: book.cover } : {}),
         chapters: (Array.isArray(book.chapters) ? book.chapters : []).map(chapter => ({
           id: String(chapter.id || ''),
           title: String(chapter.title || ''),

@@ -3,12 +3,13 @@
 // rê chuột hoặc chạm vào thì hiện (vừa đọc vừa học). File chương mở trong khung riêng, chèn luật cấm script (withNoScriptPolicy).
 // Admin thêm/sửa/xoá kệ, sách, chương ngay tại đây. Quy tắc quyền: translated-books-data.js + storage.rules.
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { currentStorage, db } from '../firebase.js';
+import { currentStorage, db, storageObjectUrl } from '../firebase.js';
+import { clipboardImageFile, compressImage } from './anki-image.js';
 import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { escapeHtml } from './access-policy.js';
 import { askConfirm } from './ask-confirm.js';
-import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, chapterPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, isTextShelf, isAtlasShelf, spreadFits } from './translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, chapterPath, coverPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, isTextShelf, isAtlasShelf, spreadFits } from './translated-books-data.js';
 import { isTauriApp } from './tauri-app.js';
 import { readPins } from './translated-books-pins.js';
 import { openTextBook } from './translated-books-web.js';
@@ -296,7 +297,7 @@ function shelvesPage() {
 
 function shelfPage(shelf) {
   return `<div class="books-heading"><div><span class="eyebrow ink">Kệ sách</span><h2>${escapeHtml(shelf.name)}</h2></div>${isAdmin() ? adminButton('add-book', 'Thêm sách') : ''}</div>
-    ${shelf.books.length ? `<div class="books-grid">${shelf.books.map(book => `<div class="books-card-wrap"><button type="button" class="books-card is-book" data-open-book="${book.id}"><span class="books-card-icon">${icon('book', 22)}</span><strong>${escapeHtml(book.title)}</strong><small>${book.chapters.length} chương</small></button>${rowTools('book', book.id, { move: true })}</div>`).join('')}</div>`
+    ${shelf.books.length ? `<div class="books-grid">${shelf.books.map(book => `<div class="books-card-wrap"><button type="button" class="books-card is-book${book.cover ? ' has-cover' : ''}" data-open-book="${book.id}">${book.cover ? `<img class="books-card-cover" src="${storageObjectUrl(coverPath(book.cover))}" alt="" loading="lazy">` : `<span class="books-card-icon">${icon('book', 22)}</span>`}<strong>${escapeHtml(book.title)}</strong><small>${book.chapters.length} chương</small></button>${rowTools('book', book.id, { move: true })}</div>`).join('')}</div>`
       : `<p class="books-empty">${isAdmin() ? 'Kệ này chưa có sách. Bấm "Thêm sách".' : 'Kệ này chưa có sách.'}</p>`}`;
 }
 
@@ -371,10 +372,57 @@ function askText(title, value = '') {
   });
 }
 
-function pickFiles(multiple) {
+// Hộp sửa sách (0.7.56): tên + bìa. Dán ảnh (⌘V) khi hộp đang mở hoặc bấm Chọn ảnh. Trả { title, file, remove } hoặc null.
+function askBook(book) {
+  return new Promise(resolve => {
+    const current = book.cover ? storageObjectUrl(coverPath(book.cover)) : '';
+    document.body.insertAdjacentHTML('beforeend', `<div class="admin-dialog-backdrop" style="z-index:1000" data-books-ask><section class="admin-dialog" role="dialog" aria-modal="true"><header><div><span class="eyebrow ink">Sách dịch</span><h2>Sửa sách</h2></div></header><form><input class="books-ask-input" maxlength="120" value="${escapeHtml(book.title)}" required>
+      <div class="books-cover-pick"><div class="books-cover-box" data-cover-box>${current ? `<img src="${current}" alt="">` : '<span>Chưa có bìa</span>'}</div><div class="books-cover-actions"><strong>Bìa sách</strong><small>Chép ảnh bìa rồi dán (⌘V) vào đây.</small><button type="button" class="outline-btn" data-cover-file>Chọn ảnh</button><button type="button" class="outline-btn" data-cover-clear${current ? '' : ' hidden'}>Bỏ bìa</button></div></div>
+      <footer><button type="button" class="outline-btn" data-no>Huỷ</button><button type="submit" class="primary-btn">Lưu</button></footer></form></section></div>`);
+    const box = document.body.lastElementChild;
+    const input = box.querySelector('input');
+    const preview = box.querySelector('[data-cover-box]');
+    const clear = box.querySelector('[data-cover-clear]');
+    let file = null, remove = false, url = '';
+    const show = next => {
+      if (url) URL.revokeObjectURL(url);
+      file = next; remove = !next; url = next ? URL.createObjectURL(next) : '';
+      preview.innerHTML = url ? `<img src="${url}" alt="">` : '<span>Chưa có bìa</span>';
+      clear.hidden = !url;
+    };
+    const done = answer => { if (url) URL.revokeObjectURL(url); box.remove(); document.removeEventListener('keydown', onEsc, true); document.removeEventListener('paste', onPaste, true); resolve(answer); };
+    const onEsc = event => { if (event.key === 'Escape') { event.stopPropagation(); done(null); } };
+    const onPaste = event => { const image = clipboardImageFile(event.clipboardData); if (image) { event.preventDefault(); show(image); } };
+    document.addEventListener('keydown', onEsc, true);
+    document.addEventListener('paste', onPaste, true);
+    box.addEventListener('click', async event => {
+      if (event.target === box || event.target.closest('[data-no]')) done(null);
+      else if (event.target.closest('[data-cover-clear]')) show(null);
+      else if (event.target.closest('[data-cover-file]')) { const [image] = await pickFiles(false, 'image/*'); if (image) show(image); }
+    });
+    box.querySelector('form').addEventListener('submit', event => { event.preventDefault(); const title = input.value.trim(); if (title) done({ title, file, remove }); });
+    input.focus(); input.select();
+  });
+}
+
+async function uploadCover(file) {
+  const { dataUrl } = await compressImage(file, { maxSide: 900, target: 250 * 1024, max: 700 * 1024 });
+  const blob = await (await fetch(dataUrl)).blob();
+  const id = newBookId('cov');
+  const { ref, uploadBytes } = await import('firebase/storage');
+  await uploadBytes(ref(await currentStorage(), coverPath(id)), blob, { contentType: blob.type, cacheControl: 'public, max-age=31536000, immutable' });
+  return id;
+}
+async function deleteCover(id) {
+  if (!id) return;
+  const { ref, deleteObject } = await import('firebase/storage');
+  try { await deleteObject(ref(await currentStorage(), coverPath(id))); } catch { /* bìa cũ mất thì thôi */ }
+}
+
+function pickFiles(multiple, accept = '.html,.htm,text/html') {
   return new Promise(resolve => {
     const input = document.createElement('input');
-    input.type = 'file'; input.accept = '.html,.htm,text/html'; input.multiple = multiple;
+    input.type = 'file'; input.accept = accept; input.multiple = multiple;
     // Phải gắn vào trang: ô không gắn có thể bị WebKit (app Mac) dọn khi hộp chọn còn mở, mất lượt chọn mà không báo.
     input.hidden = true;
     document.body.append(input);
@@ -483,6 +531,16 @@ async function adminAction(action, id) {
     Object.assign(item, { size: file.size, version: Date.now() });
     await saveCatalog(next);
     view.busy = '';
+  } else if (action === 'rename-book' && item) {
+    const answer = await askBook(item);
+    if (!answer) return;
+    const old = item.cover;
+    item.title = answer.title;
+    if (answer.file) { view.busy = 'Đang tải bìa…'; draw(); item.cover = await uploadCover(answer.file); }
+    else if (answer.remove) delete item.cover;
+    await saveCatalog(next);
+    view.busy = '';
+    if (old && old !== item.cover) await deleteCover(old);
   } else if (verb === 'rename' && item) {
     const name = await askText('Đổi tên', item.name ?? item.title);
     if (!name) return;
@@ -501,6 +559,7 @@ async function adminAction(action, id) {
     await saveCatalog(next);
     if (kind === 'chapter') await syncMinRoles(before, book);
     for (const chapter of files) await deleteChapterFile(chapter.id);
+    if (kind === 'book') await deleteCover(item.cover);
   }
   draw();
 }

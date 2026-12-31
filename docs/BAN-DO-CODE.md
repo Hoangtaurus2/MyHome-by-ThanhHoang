@@ -131,7 +131,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/anki-image.js**: Nén ảnh ngay trên trình duyệt trước khi lưu: cạnh dài tối đa 1200px, WebP, cố gắng dưới 200 KB.
 - Export: MAX_IMAGE_SIDE, TARGET_BYTES, MAX_BYTES, dataUrlBytes, fitSize, SHARP_IMAGE, compressImage, clipboardImageFile
-- Dùng ở: anki-editor.js, practice-admin.js, study-room.js
+- Dùng ở: anki-editor.js, practice-admin.js, study-room.js, translated-books.js
 - Test: card-paste-image, practice-questions
 
 **src/modules/anki-overview.js**: Xem tổng quan bộ thẻ (Member trở lên, mở từ nút cài đặt ở trang Bộ thẻ trong Phòng học).
@@ -526,7 +526,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: tauri-app
 
 **src/modules/translated-books-data.js**: Sách dịch (0.6.66): Kệ sách → Sách → Chương. Mỗi chương là một file HTML trên Storage: books/<mã chương>.html.
-- Export: READER_ROLES, userChapterCount, chapterMinRole, canReadChapter, lockedMessage, chapterPath, newBookId, emptyCatalog, normalizeCatalog, changedMinRoles, chapterFileOrder, suggestChapterTitle, formatBookSize, spreadStart, NO_SCRIPT_POLICY, withNoScriptPolicy, isPhoneDevice, spreadFits, isCardShelf, isTextShelf, isAtlasShelf, columnLayout, dragTurn, inkBox, unionBox, fitCrop, ZOOM_MAX, clampPan, zoomAt
+- Export: READER_ROLES, userChapterCount, chapterMinRole, canReadChapter, lockedMessage, chapterPath, isCoverId, coverPath, newBookId, emptyCatalog, normalizeCatalog, changedMinRoles, chapterFileOrder, suggestChapterTitle, formatBookSize, spreadStart, NO_SCRIPT_POLICY, withNoScriptPolicy, isPhoneDevice, spreadFits, isCardShelf, isTextShelf, isAtlasShelf, columnLayout, dragTurn, inkBox, unionBox, fitCrop, ZOOM_MAX, clampPan, zoomAt
 - Dùng ở: translated-books-web.js, translated-books.js
 - Test: translated-books
 

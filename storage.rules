@@ -38,6 +38,16 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
 
+    // Bìa sách dịch (0.7.56): covers/<mã bìa>, ai cũng xem, chỉ Admin tải lên, ảnh ≤ 1 MB.
+    match /covers/{coverId} {
+      allow read: if coverId.matches('cov_[a-z0-9]+');
+      allow create, update: if isAdmin()
+        && coverId.matches('cov_[a-z0-9]+')
+        && request.resource.size < 1024 * 1024
+        && request.resource.contentType.matches('image/(webp|jpeg|png)');
+      allow delete: if isAdmin();
+    }
+
     match /{path=**} {
       allow read, write: if false;
     }

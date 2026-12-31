@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.56',
+    date: '2026-12-31',
+    title: 'Sách dịch: bìa sách',
+    status: 'local',
+    changes: {
+      added: [
+        'Sách dịch: Admin bấm biểu tượng bút ở một cuốn sách là sửa được cả tên và bìa. Chép ảnh bìa rồi dán (⌘V) vào hộp, hoặc bấm Chọn ảnh; có nút Bỏ bìa. Ngoài kệ, sách có bìa hiện ảnh bìa thay cho biểu tượng sách.'
+      ]
+    }
+  },
+  {
     version: '0.7.55',
     date: '2026-12-31',
     title: 'Thư viện: Enter mở ngay ô bài mới',

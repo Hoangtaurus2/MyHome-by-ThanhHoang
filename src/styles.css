@@ -2464,7 +2464,7 @@ body.practice-zoomed .app-header { display: none; }
 .books-add { min-height: 40px; font-size: 13px; }
 .books-empty, .books-busy { color: var(--muted); font-size: 13px; }
 .books-busy { color: #9a7413; font-weight: 650; }
-.books-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.books-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; align-items: start; }
 .books-card-wrap { position: relative; }
 .books-card { width: 100%; min-height: 128px; display: grid; align-content: start; gap: 6px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); text-align: left; cursor: pointer; transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
 .books-card:hover { border-color: #e6bfae; transform: scale(var(--hover-frame)); box-shadow: 0 8px 24px rgba(48,40,28,.06); }
@@ -2473,6 +2473,14 @@ body.practice-zoomed .app-header { display: none; }
 .books-card small { color: var(--muted); font-size: 12px; }
 .books-row-tools { display: flex; gap: 4px; }
 .books-card-wrap .books-row-tools { position: absolute; right: 10px; bottom: 10px; }
+/* Bìa sách (0.7.56): thẻ sách có bìa thì hiện ảnh bìa thay biểu tượng. */
+.books-card-cover { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 10px; background: var(--paper-2); margin-bottom: 6px; box-shadow: 0 2px 10px rgba(48,40,28,.12); }
+.books-card.has-cover { padding: 12px 12px 16px; }
+.books-cover-pick { display: flex; gap: 14px; align-items: flex-start; margin-top: 14px; }
+.books-cover-box { width: 96px; aspect-ratio: 3 / 4; flex: none; display: grid; place-items: center; border: 1px dashed var(--line); border-radius: 10px; background: var(--paper-2); overflow: hidden; color: var(--muted); font-size: 12px; text-align: center; }
+.books-cover-box img { width: 100%; height: 100%; object-fit: cover; }
+.books-cover-actions { display: grid; gap: 6px; justify-items: start; }
+.books-cover-actions small { color: var(--muted); font-size: 12px; }
 .books-row-tools .icon-btn { width: 30px; height: 30px; }
 .books-mode-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; color: var(--muted); font-size: 12px; font-weight: 650; }
 .books-mode { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); }

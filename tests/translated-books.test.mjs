@@ -143,3 +143,14 @@ assert.equal(spreadFits(1280, 1400), true);
 }
 
 console.log('translated-books: ok');
+
+// Bìa sách (0.7.56): giữ mã bìa hợp lệ, bỏ mã lạ; luật Storage có covers/.
+{
+  const { isCoverId, coverPath } = await import('../src/modules/translated-books-data.js');
+  const withCover = normalizeCatalog({ shelves: [{ id: 's', name: 'Flash Cards', books: [{ id: 'b', title: 'Netter', cover: 'cov_abc123', chapters: [] }, { id: 'c', title: 'Gray', cover: '../x', chapters: [] }] }] });
+  assert.equal(withCover.shelves[0].books[0].cover, 'cov_abc123');
+  assert.equal('cover' in withCover.shelves[0].books[1], false);
+  assert.equal(isCoverId(newBookId('cov')), true);
+  assert.equal(coverPath('cov_a1'), 'covers/cov_a1');
+  assert.match(readFileSync(new URL('../storage.rules', import.meta.url), 'utf8'), /match \/covers\/\{coverId\}/);
+}
