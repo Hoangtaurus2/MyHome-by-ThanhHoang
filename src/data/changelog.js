@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.57',
     date: '2027-01-01',
     title: 'Phòng khách: Bản Việt hóa và Sách giải phẫu',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Phòng khách, cạnh Sự kiện / Lịch học: thêm nút "Bản Việt hóa" (tủ sách dịch, trước là ô "Sách dịch" ở Thư viện) và "Sách giải phẫu": kệ 8 cuốn giáo trình giải phẫu tiếng Việt (Nguyễn Quang Quyền, Nguyễn Hoàng Vũ, Nguyễn Văn Lâm, Mai Văn Thìn), mỗi cuốn có bìa. Dưới bìa ghi tác giả, trường, năm; bên phải có 2 nút Xem online (trình xem Google Drive ngay trong web/app) và Tải pdf (tải thẳng file). Guest thấy kệ, đăng nhập mới xem và tải được.'
