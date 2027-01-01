@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.63',
+    date: '2027-01-01',
+    title: 'Flash Cards: hình nằm giữa thẻ',
+    status: 'production',
+    changes: {
+      fixed: [
+        'Bản Việt hóa, kệ Flash Cards: hình trên thẻ bị lệch về bên trái, nay nằm giữa thẻ.'
+      ]
+    }
+  },
+  {
     version: '0.7.62',
     date: '2027-01-01',
     title: 'Bản Việt hóa: nút Tách hình báo đã tách',

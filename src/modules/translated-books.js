@@ -853,7 +853,7 @@ html.bk-flip .bk-band {
 html.bk-flip .bk-band.bk-open { background: transparent; color: inherit !important; }
 @media (hover: hover) { html.bk-flip .bk-band:hover { background: transparent; color: inherit !important; } }
 /* Chế độ Điện thoại: băng tên chú thích đặt ngay chỗ số trên hình (data-bk-pins), chạm để mở. */
-.bk-pin-wrap { position: relative; display: inline-block; max-width: 100%; line-height: 0; }
+.bk-pin-wrap { position: relative; display: block; width: fit-content; max-width: 100%; margin-inline: auto; line-height: 0; }
 .bk-pin-wrap > img { display: block; max-width: 100%; height: auto; }
 .bk-pins { display: none; }
 html.bk-phone .bk-pins { display: block; position: absolute; inset: 0; pointer-events: none; }
