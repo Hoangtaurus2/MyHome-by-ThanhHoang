@@ -4,9 +4,9 @@
 export const CHANGELOG = [
   {
     version: '0.7.56',
-    date: '2026-12-31',
+    date: '2027-01-01',
     title: 'Sách dịch: bìa sách',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Sách dịch: Admin bấm biểu tượng bút ở một cuốn sách là sửa được cả tên và bìa. Chép ảnh bìa rồi dán (⌘V) vào hộp, hoặc bấm Chọn ảnh; có nút Bỏ bìa. Ngoài kệ, sách có bìa hiện ảnh bìa thay cho biểu tượng sách.'
