@@ -682,13 +682,18 @@ function loadFrameImages(frame, reader) {
       load(img);
     }
   };
-  const load = img => loadChapterImage(reader.chapter, img.dataset.bkImg)
-    .then(blob => {
-      if (view?.reader !== reader) return;
+  // Cùng một hình dùng nhiều chỗ (biểu tượng lặp lại) thì chỉ tải một lần.
+  const urls = new Map();
+  const urlOf = name => {
+    if (!urls.has(name)) urls.set(name, loadChapterImage(reader.chapter, name).then(blob => {
       const url = URL.createObjectURL(blob);
       reader.imageUrls.push(url);
-      img.src = url;
-    })
+      return url;
+    }));
+    return urls.get(name);
+  };
+  const load = img => urlOf(img.dataset.bkImg)
+    .then(url => { if (view?.reader === reader) img.src = url; })
     .catch(error => { img.alt = 'Không tải được hình'; console.warn('Không tải được hình', img.dataset.bkImg, error?.code || error); })
     .finally(() => { active -= 1; pump(); });
   const Observer = frame.contentWindow.IntersectionObserver;

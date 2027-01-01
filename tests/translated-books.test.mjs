@@ -185,6 +185,11 @@ assert.equal(waitText(-5), '0 giây');
   assert.ok(out.includes(`data:image/png;base64,${tiny}`), 'hình nhỏ (biểu tượng) giữ nguyên trong file');
   assert.match(out, /img-src blob: data:/, 'file tự chặn hình ngoài thì cho thêm blob:');
   assert.equal(splitChapterImages('<p>chữ</p>').html, '<p>chữ</p>');
+  // Biểu tượng nhỏ lặp lại: tách chung một file.
+  const icon = Buffer.from(png).toString('base64');
+  const repeated = splitChapterImages(`<img src="data:image/png;base64,${icon}"><img src="data:image/png;base64,${icon}">`);
+  assert.equal(repeated.images.length, 1);
+  assert.equal((repeated.html.match(/data-bk-img="001.png" width="10" height="20"/g) || []).length, 2);
   assert.match(allowBlobImages(`<meta http-equiv="Content-Security-Policy" content="default-src 'none'">`), /default-src 'none'; img-src data: blob:/);
   assert.equal(chapterImagePath('ch_abc', '001.jpg'), 'books/ch_abc/001.jpg');
   assert.match(storageRules, /match \/books\/\{chapterId\}\/\{imageId\}/);

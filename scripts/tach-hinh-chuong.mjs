@@ -1,9 +1,9 @@
 // Tách hình khỏi các chương Sách dịch đã tải lên (0.7.58), hiện chỉ chạy trên Local (Firebase Emulator).
 // Cách dùng: node scripts/tach-hinh-chuong.mjs <mã chương> [mã chương…]
-// Mỗi chương: lưu bản gốc vào sao-luu/tach-hinh-goc/<mã>.html (để quay về), tách hình ≥ 16 KB ra books/<mã>/<số>.jpg
+// Mỗi chương: lưu bản gốc vào sao-luu/tach-hinh-goc/<mã>.html (để quay về; chạy lại thì tách từ bản gốc này), tách hình ≥ 16 KB ra books/<mã>/<số>.jpg
 // (giữ nguyên byte, quyền đọc minRole như file chương), tải lại HTML nhẹ, rồi cập nhật dung lượng + version trong mục lục.
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { splitChapterImages, chapterImagePath, chapterPath } from '../src/modules/translated-books-data.js';
 
 process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8080';
@@ -29,11 +29,13 @@ for (const id of ids) {
   const chapter = chapters.find(item => item.id === id);
   if (!chapter) { console.error(`${id}: không có trong mục lục`); continue; }
   const file = bucket.file(chapterPath(id));
-  const [[bytes], [meta]] = await Promise.all([file.download(), file.getMetadata()]);
+  const backup = new URL(`${id}.html`, backupDir);
+  const [[meta]] = await Promise.all([file.getMetadata()]);
+  const bytes = existsSync(backup) ? readFileSync(backup) : (await file.download())[0];
   const minRole = meta.metadata?.minRole || 'member';
   const { html, images } = splitChapterImages(bytes.toString('utf8'));
   if (!images.length) { console.log(`${id} (${chapter.title}): không còn hình lớn để tách, bỏ qua`); continue; }
-  writeFileSync(new URL(`${id}.html`, backupDir), bytes);
+  if (!existsSync(backup)) writeFileSync(backup, bytes);
   const [old] = await bucket.getFiles({ prefix: `books/${id}/` });
   await Promise.all(old.map(item => item.delete()));
   const options = type => ({ contentType: type, resumable: false, metadata: { cacheControl: 'private, max-age=0', metadata: { minRole } } });

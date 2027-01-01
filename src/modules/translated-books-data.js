@@ -216,7 +216,7 @@ export function waitText(ms) {
 }
 
 // Tách hình khỏi file chương (0.7.58): hình nhúng base64 làm file nặng và phải tải hết mới hiện trang đầu.
-// Hình từ 16 KB trở lên được tách thành file riêng books/<mã chương>/<số>.<đuôi> (giữ nguyên byte, không nén lại);
+// Hình từ 16 KB trở lên (hoặc hình nhỏ lặp lại) được tách thành file riêng books/<mã chương>/<số>.<đuôi> (giữ nguyên byte, không nén lại);
 // trong HTML chỉ còn <img data-bk-img="001.jpg" width height> để giữ chỗ, app tải hình dần khi cuộn tới.
 export const SPLIT_MIN_BYTES = 16 * 1024;
 export const chapterImagePath = (chapterId, name) => `books/${chapterId}/${name}`;
@@ -243,15 +243,29 @@ export function imageSize(bytes) {
   return null;
 }
 
+const IMG_SRC = /\ssrc\s*=\s*(["'])data:image\/([a-z+]+);base64,([A-Za-z0-9+/=\s]+)\1/i;
 export function splitChapterImages(html) {
   const images = [];
-  const text = String(html).replace(/<img\b[^>]*>/gi, tag => tag.replace(/\ssrc\s*=\s*(["'])data:image\/([a-z+]+);base64,([A-Za-z0-9+/=\s]+)\1/i, (whole, quote, kind, data) => {
+  const source = String(html);
+  // Hình nhỏ lặp lại nhiều lần (biểu tượng mục của Gray's) cũng tách, chung một file.
+  const seen = new Map();
+  for (const tag of source.match(/<img\b[^>]*>/gi) || []) {
+    const data = tag.match(IMG_SRC)?.[3].replace(/\s+/g, '');
+    if (data) seen.set(data, (seen.get(data) || 0) + 1);
+  }
+  const named = new Map();
+  const text = source.replace(/<img\b[^>]*>/gi, tag => tag.replace(IMG_SRC, (whole, quote, kind, data) => {
     const ext = IMAGE_EXT[kind.toLowerCase()];
     const clean = data.replace(/\s+/g, '');
-    if (!ext || clean.length * 3 / 4 < SPLIT_MIN_BYTES) return whole;
-    const bytes = base64Bytes(clean);
-    const name = `${String(images.length + 1).padStart(3, '0')}.${ext}`;
-    images.push({ name, bytes, type: `image/${kind.toLowerCase() === 'jpg' ? 'jpeg' : kind.toLowerCase()}` });
+    if (!ext || (clean.length * 3 / 4 < SPLIT_MIN_BYTES && seen.get(clean) < 2)) return whole;
+    let image = named.get(clean);
+    if (!image) {
+      const bytes = base64Bytes(clean);
+      image = { name: `${String(images.length + 1).padStart(3, '0')}.${ext}`, bytes, type: `image/${kind.toLowerCase() === 'jpg' ? 'jpeg' : kind.toLowerCase()}` };
+      images.push(image);
+      named.set(clean, image);
+    }
+    const { name, bytes } = image;
     const size = imageSize(bytes);
     const hasSize = /\swidth\s*=/.test(tag) || /\sheight\s*=/.test(tag);
     return ` data-bk-img="${name}"${size && !hasSize ? ` width="${size.width}" height="${size.height}"` : ''}`;
