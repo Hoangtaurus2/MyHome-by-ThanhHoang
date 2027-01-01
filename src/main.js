@@ -33,6 +33,8 @@ import { debugMark } from './modules/debug-timing.js';
 import { buildLabel, renderLatestInfo } from './modules/app-info.js';
 import { isTauriApp, routeExternalLinks } from './modules/tauri-app.js';
 import { startHoverText } from './modules/hover-text.js';
+import { siteFooterHtml } from './modules/site-footer.js';
+const zaloQrUrl = ''; // bản công khai không kèm mã QR Zalo
 if (isTauriApp()) routeExternalLinks();
 startHoverText();
 
@@ -192,7 +194,7 @@ function renderApp() {
   const searchTab = `<button type="button" data-vault-search title="${searchHint}" aria-label="${searchHint}">${icon('search', 19)}<span>Tra cứu</span></button>`;
   app.innerHTML = `<header class="app-header">
     <nav aria-label="Điều hướng chính">${Object.entries(baseRoutes).map(([key, route]) => `<button data-route="${key}">${icon(route.icon, 19)}<span>${route.label}</span></button>`).join('')}${searchTab}${accountTab}</nav>${accountPopover}
-  </header><main id="page-root"></main>`;
+  </header><main id="page-root"></main>${siteFooterHtml(zaloQrUrl)}`;
   watchOwnUsage(account && !guestSession ? account.uid : '');
   updateReadMeter();
   // Giữ lửa (User, Member): 🔥 kèm số ngày ở chỗ số token. Token vẫn đếm ngầm cho Admin xem ở Quản trị.

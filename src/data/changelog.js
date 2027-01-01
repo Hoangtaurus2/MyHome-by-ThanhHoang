@@ -5,9 +5,12 @@ export const CHANGELOG = [
   {
     version: '0.7.58',
     date: '2027-01-01',
-    title: 'Bản Việt hóa: mở chương nhanh hơn, màn chờ',
-    status: 'local',
+    title: 'Bản Việt hóa mở chương nhanh hơn, chân trang giới thiệu',
+    status: 'production',
     changes: {
+      added: [
+        'Chân trang ở mọi trang: lời giới thiệu về hành trình làm web, tài nguyên chia sẻ phi lợi nhuận và chỗ mã QR Zalo để liên hệ về bản quyền, góp ý hay sai sót.'
+      ],
       improved: [
         'Bản Việt hóa: hình trong chương được tách thành file riêng (giữ nguyên chất lượng, không nén lại). Trang chữ hiện gần như ngay, hình tải dần: hình sắp cuộn tới tải trước, còn lại tải ngầm. Chương "Đầu" của Netter từ 17,7 MB còn 243 KB chữ + 13,1 MB hình; mạng 20 Mbps mở trong khoảng 0,4 giây thay vì 8 giây. Admin tải chương HTML lên như cũ, app tự tách hình.',
         'Bản Việt hóa: lúc mở chương hiện cuốn sách lật trang, bước đang làm (tải chương về máy / dựng trang và hiện hình) và đồng hồ "Đã chờ … giây". Mở xong báo "Mở chương sau … giây".'

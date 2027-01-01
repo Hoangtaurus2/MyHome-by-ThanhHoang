@@ -81,7 +81,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: hiu-collector
 
 **src/main.js**: Khung app: thanh đầu trang, chuyển trang, menu Tài khoản, mục Thông tin, thông báo lỗi chung.
-- Test: account-menu, account-switcher, app-info, auth-multi-account, calendar-data, data-backup, gmail-only, guest-visit-speed và 11 file khác
+- Test: account-menu, account-switcher, app-info, auth-multi-account, calendar-data, data-backup, gmail-only, guest-visit-speed và 12 file khác
 
 ### Phân hệ (src/modules)
 
@@ -498,6 +498,11 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 **src/modules/session-icons.js**: Icon tài nguyên buổi học (Slide, Photo, Audio, Doc, Anki…) + thông báo nhỏ cạnh con trỏ. Thư viện và Phòng khách dùng chung.
 - Export: SESSION_ICONS, chipToast
 - Dùng ở: library.js, living-room.js
+
+**src/modules/site-footer.js**: Chân trang chung của My Home: lời giới thiệu của anh Hoàng và chỗ đặt mã QR Zalo để liên hệ.
+- Export: siteFooterHtml
+- Dùng ở: main.js
+- Test: site-footer
 
 **src/modules/study-fire.js**: Giữ lửa (0.5.86, luật mới 0.6.53). Luật nằm ở functions/src/fire-rules.js (dùng chung với bảng xếp hạng hằng đêm): - Từ 10/12/2026: đạt 1 trong 3 mục tiêu trong ngày là…
 - Export: FIRE_EVENT, KEEP_RULE_TEXT, GIFTS, GIFT_KEYS, activeGifts, giftDaysLeft, giftCells, giftBonus, giftUntil, showsFire, fireInfo, fireReady, currentFire, fireDayEntry, resetFire, currentCardLimit, ensureFire, noteFireToday, fireRows, hoursText, fireTableMarkup, openFireTable, fireBadgeMarkup, paintFire, BASE_CARDS, FIRE_START, KEEP_CARDS, KEEP_PRACTICE_SECONDS, KEEP_STUDY_SECONDS, STEP_CARDS, dayKept, fireCardLimit, nextDay, rollFire
