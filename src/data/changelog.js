@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.60',
     date: '2027-01-01',
     title: 'Chân trang có link mã nguồn',
-    status: 'local',
+    status: 'production',
     changes: {
       added: [
         'Chân trang có link tới mã nguồn công khai "MyHome by ThanhHoang" trên GitHub.'
