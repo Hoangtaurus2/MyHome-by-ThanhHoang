@@ -2,14 +2,14 @@
 // Mục lục nằm ở Firestore translatedBooks/catalog: { shelves: [{ id, name, books: [{ id, title, chapters: [{ id, title, size, version }] }] }] }.
 // Quyền đọc theo thứ tự chương (anh chốt 2026-12-12): Guest đọc chương 1, User đọc 2 chương đầu, Member/Mod/Admin đọc hết.
 // Từ 0.7.38 (2026-12-26): User đọc nửa đầu cuốn (userChapterCount).
-// Từ 0.7.59 (anh chốt 2027-01-01): Guest đọc 2 chương đầu, User đọc 50% số chương (làm tròn lên) + 2 chương, Member đọc hết.
+// Từ 0.7.59 (anh chốt 2027-01-01): Guest đọc 2 chương đầu, User đọc 50% số chương (làm tròn lên) + 1 chương, Member đọc hết.
 // Quyền này ghi vào metadata minRole của file để Storage Rules chặn thật, không chỉ ẩn ở giao diện.
 
 export const READER_ROLES = ['guest', 'user', 'member'];
 
-// Guest đọc 2 chương đầu; User đọc 50% số chương làm tròn lên rồi cộng 2 (10 chương → 7, 7 → 6, 11 → 8), không quá số chương của cuốn.
+// Guest đọc 2 chương đầu; User đọc 50% số chương làm tròn lên rồi cộng 1 (10 chương → 6, 7 → 5, 11 → 7), không quá số chương của cuốn.
 export const guestChapterCount = total => Math.min(2, Number(total) || 0);
-export const userChapterCount = total => Math.min(Number(total) || 0, Math.ceil((Number(total) || 0) / 2) + 2);
+export const userChapterCount = total => Math.min(Number(total) || 0, Math.ceil((Number(total) || 0) / 2) + 1);
 
 // Chương thứ index (đếm từ 0) trong sách có total chương cần tối thiểu vai trò nào.
 export function chapterMinRole(index, total) {

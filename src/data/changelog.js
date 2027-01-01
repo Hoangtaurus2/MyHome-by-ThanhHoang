@@ -9,7 +9,7 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       improved: [
-        'Bản Việt hóa, quyền đọc mới: Khách đọc 2 chương đầu; User đọc 50% số chương (làm tròn lên) cộng thêm 2 chương, ví dụ sách 10 chương đọc được 7; Member đọc cả cuốn.',
+        'Bản Việt hóa, quyền đọc mới: Khách đọc 2 chương đầu; User đọc 50% số chương (làm tròn lên) cộng thêm 1 chương, ví dụ sách 10 chương đọc được 6; Member đọc cả cuốn.',
         'Bản Việt hóa: mở hình và file chương không còn tốn lượt đọc Firestore. Vai trò đọc sách (User / Member) được máy chủ ghi sẵn vào phiên đăng nhập mỗi khi Admin đổi vai trò hoặc trạng thái tài khoản (và đối chiếu lại mỗi đêm). Phiên chưa có vai trò thì vẫn tra hồ sơ như cũ. Hạ quyền hoặc khoá tài khoản thì tối đa 1 giờ sau mới chặn được sách.',
         'Bản Việt hóa: mở chương là tải ngầm luôn các hình theo thứ tự trang (4 hình một lúc), hình sắp cuộn hoặc lật tới vẫn được ưu tiên; cả chương về máy nhanh gần gấp đôi. Hình đang tải hiện ô mờ chạy sáng thay cho chỗ trống.'
       ]

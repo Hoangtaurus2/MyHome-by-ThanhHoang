@@ -226,7 +226,7 @@ Ai đọc chương nào (theo thứ tự chương trong cuốn, tự tính lại
 | Vai trò | Đọc được | Ví dụ cuốn 7 chương | Ví dụ cuốn 10 chương |
 |---|---|---|---|
 | Guest (chưa đăng nhập) | 2 chương đầu | 1–2 | 1–2 |
-| User (đang hoạt động) | 50% số chương, làm tròn lên, cộng thêm 2 (không quá cả cuốn) | 1–6 | 1–7 |
+| User (đang hoạt động) | 50% số chương, làm tròn lên, cộng thêm 1 (không quá cả cuốn) | 1–5 | 1–6 |
 | Member, Mod, Admin | Cả cuốn | 1–7 | 1–10 |
 | Chờ duyệt / bị khoá | Như Guest (2 chương đầu) | | |
 

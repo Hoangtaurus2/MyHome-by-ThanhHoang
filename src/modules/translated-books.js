@@ -325,7 +325,7 @@ function bookPage(shelf, book) {
       const open = canReadChapter(current, index, book.chapters.length);
       return `<li class="books-chapter-row${open ? '' : ' is-locked'}"><button type="button" class="books-chapter" data-open-chapter="${chapter.id}"><span class="books-chapter-no">${index + 1}</span><strong>${escapeHtml(chapter.title)}</strong><small>${formatBookSize(chapter.size)}</small>${icon(open ? 'arrow' : 'lock', 16)}</button>${rowTools('chapter', chapter.id, { move: true })}</li>`;
     }).join('')}</ol>` : `<p class="books-empty">${isAdmin() ? 'Sách chưa có chương. Bấm "Thêm chương" rồi chọn file HTML (chọn được nhiều file một lúc).' : 'Sách này chưa có chương.'}</p>`}
-    ${isAdmin() ? `<p class="admin-dialog-note">Quyền đọc: Khách đọc ${guestChapterCount(book.chapters.length)} chương đầu, User đọc ${userChapterCount(book.chapters.length)} chương đầu (50% + 2), Member đọc hết. File giữ nguyên chất lượng hình.</p>` : ''}`;
+    ${isAdmin() ? `<p class="admin-dialog-note">Quyền đọc: Khách đọc ${guestChapterCount(book.chapters.length)} chương đầu, User đọc ${userChapterCount(book.chapters.length)} chương đầu (50% + 1), Member đọc hết. File giữ nguyên chất lượng hình.</p>` : ''}`;
 }
 
 // ——— Bấm ———
