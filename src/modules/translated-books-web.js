@@ -219,7 +219,8 @@ export function openTextBook(frame, { onPage, onTap, topInset = () => 0 }) {
     return rect ? Math.floor((rect.left - flow.getBoundingClientRect().left) / width()) : -1;
   };
   // Các khối theo thứ tự trong bài; tìm kiểu chia đôi vì đo cả chương mỗi lần lật sẽ bị khựng.
-  const blocks = [...flow.querySelectorAll('h1, h2, h3, h4, h5, p, li, figure, tr')];
+  // Trang hình (atlas) cũng là một khối: trang chỉ có hình thì vẫn nhớ đúng trang khi dàn lại (đổi cỡ, hình tách riêng tải về).
+  const blocks = [...flow.querySelectorAll('h1, h2, h3, h4, h5, p, li, figure, tr, section.bk-trang-hinh')];
   const firstBlock = test => {
     let low = 0;
     let high = blocks.length;
