@@ -9,7 +9,7 @@ import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { escapeHtml } from './access-policy.js';
 import { askConfirm } from './ask-confirm.js';
-import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, chapterPath, coverPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, isTextShelf, isAtlasShelf, spreadFits } from './translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, chapterPath, coverPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, isTextShelf, isAtlasShelf, spreadFits, waitText } from './translated-books-data.js';
 import { isTauriApp } from './tauri-app.js';
 import { readPins } from './translated-books-pins.js';
 import { openTextBook } from './translated-books-web.js';
@@ -598,7 +598,7 @@ async function idbPut(chapter, blob) {
 }
 
 // Chương đã mở một lần thì lấy lại từ máy (không tải lại), trừ khi Admin thay file (version đổi).
-async function loadChapterBlob(chapter) {
+async function loadChapterBlob(chapter, onDownload = () => {}) {
   let cache = null;
   try {
     cache = await caches.open(CACHE_NAME);
@@ -608,6 +608,7 @@ async function loadChapterBlob(chapter) {
   if (!cache) {
     try { const saved = await idbGet(chapter); if (saved) return saved; } catch {}
   }
+  onDownload();
   const { ref, getBlob } = await import('firebase/storage');
   const blob = await getBlob(ref(await currentStorage(), chapterPath(chapter.id)));
   if (cache) {
@@ -643,14 +644,16 @@ async function openChapter(chapterId, event) {
   view.root.querySelector('[data-books-tools]').innerHTML = `<span class="books-page-count" data-page-count></span>${modeSwitch(mode, text, atlas)}`;
   const body = view.root.querySelector('[data-books-body]');
   const flipButton = (step, side, label, name) => text ? '' : `<button type="button" class="icon-btn books-flip-btn is-${side}" data-flip="${step}" aria-label="${label}">${icon(name, 22)}</button>`;
-  body.innerHTML = `<div class="books-reader is-${mode === 'flip' ? 'flip' : 'scroll'}"><p class="books-empty" data-reader-status>Đang tải chương ${escapeHtml(chapter.title)}${chapter.size ? ` (${formatBookSize(chapter.size)})` : ''}…</p>
+  body.innerHTML = `<div class="books-reader is-${mode === 'flip' ? 'flip' : 'scroll'}">${waitBox(chapter)}
     ${flipButton(-1, 'prev', 'Trang trước', 'chevronLeft')}
     <iframe class="books-frame" title="${escapeHtml(chapter.title)}" hidden></iframe>
     ${flipButton(1, 'next', 'Trang sau', 'chevron')}</div>`;
   const reader = view.reader;
+  startWait(reader);
   try {
-    const blob = await loadChapterBlob(chapter);
+    const blob = await loadChapterBlob(chapter, () => setWaitStage(`Đang tải về máy${chapter.size ? ` (${formatBookSize(chapter.size)})` : ''}…`));
     if (view?.reader !== reader) return;
+    setWaitStage('Đang dựng trang và hiện hình…');
     reader.url = URL.createObjectURL(new Blob([withNoScriptPolicy(await blob.text())], { type: 'text/html' }));
     const frame = body.querySelector('iframe');
     frame.addEventListener('load', () => (text ? prepareTextFrame : prepareFrame)(frame, reader), { once: true });
@@ -658,8 +661,42 @@ async function openChapter(chapterId, event) {
   } catch (error) {
     if (view?.reader !== reader) return;
     const denied = error?.code === 'storage/unauthorized';
+    stopWait(reader);
     body.querySelector('[data-reader-status]').textContent = denied ? lockedMessage(role(), book.chapters.length) : `Không tải được chương: ${error?.message || 'lỗi mạng'}`;
   }
+}
+
+// Màn chờ mở chương (0.7.58): cuốn sách lật trang + bước đang làm + đồng hồ đếm giây.
+function waitBox(chapter) {
+  return `<div class="books-empty books-wait" data-reader-status role="status">
+    <span class="books-wait-book" aria-hidden="true"><i></i><i></i><i></i></span>
+    <strong>${escapeHtml(chapter.title)}</strong>
+    <span data-wait-stage>Đang mở chương…</span>
+    <span class="books-wait-time">Đã chờ <b data-wait-time>0 giây</b></span>
+  </div>`;
+}
+function startWait(reader) {
+  reader.waitStart = performance.now();
+  reader.waitTimer = setInterval(() => {
+    const clock = view?.root.querySelector('[data-wait-time]');
+    if (!clock || view.reader !== reader) return stopWait(reader);
+    clock.textContent = waitText(performance.now() - reader.waitStart);
+  }, 250);
+}
+function setWaitStage(text) {
+  const stage = view?.root.querySelector('[data-wait-stage]');
+  if (stage) stage.textContent = text;
+}
+function stopWait(reader) {
+  clearInterval(reader?.waitTimer);
+  if (reader) reader.waitTimer = null;
+}
+// Mở xong: tắt đồng hồ, báo tổng thời gian chờ (chỉ khi chờ từ 1 giây trở lên).
+function finishWait(reader) {
+  if (!reader?.waitTimer) return;
+  stopWait(reader);
+  const ms = performance.now() - reader.waitStart;
+  if (ms >= 1000) toast(`Mở chương sau ${waitText(ms)}`);
 }
 
 const FRAME_STYLE = `
@@ -853,6 +890,7 @@ function prepareFrame(frame, reader) {
   });
   reader.onResize = () => { if (reader.mode === 'flip') showPages(); else fitToScreen(reader); };
   frame.contentWindow.addEventListener('resize', reader.onResize);
+  finishWait(reader);
   view.root.querySelector('[data-reader-status]')?.remove();
   frame.hidden = false;
   setReaderMode(reader.mode);
@@ -863,6 +901,7 @@ function prepareFrame(frame, reader) {
 // Sách chữ: giữ nguyên trang web của file, phần lật trang nằm ở translated-books-web.js.
 function prepareTextFrame(frame, reader) {
   if (view?.reader !== reader || !frame.contentDocument) return;
+  finishWait(reader);
   view.root.querySelector('[data-reader-status]')?.remove();
   frame.hidden = false;
   const doc = frame.contentDocument;
@@ -1043,5 +1082,6 @@ function closeReader() {
   view.root.classList.remove('is-reading', 'show-bar');
   exitFullscreen();
   if (view.reader.url) URL.revokeObjectURL(view.reader.url);
+  stopWait(view.reader);
   view.reader = null;
 }

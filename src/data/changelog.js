@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.58',
+    date: '2027-01-01',
+    title: 'Bản Việt hóa: màn chờ mở chương',
+    status: 'local',
+    changes: {
+      improved: [
+        'Bản Việt hóa: lúc mở chương hiện cuốn sách lật trang, bước đang làm (tải về máy kèm dung lượng / dựng trang và hiện hình) và đồng hồ "Đã chờ … giây". Mở xong báo "Mở chương sau … giây".'
+      ]
+    }
+  },
+  {
     version: '0.7.57',
     date: '2027-01-01',
     title: 'Phòng khách: Bản Việt hóa và Sách giải phẫu',

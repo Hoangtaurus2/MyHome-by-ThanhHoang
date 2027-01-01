@@ -206,3 +206,11 @@ export function zoomAt(z, scale, cx, cy) {
   const py = (cy + z.top - z.y) / z.s;
   return clampPan({ ...z, s, x: cx + z.left - s * px, y: cy + z.top - s * py });
 }
+
+// Bộ đếm thời gian chờ mở chương (0.7.58): "8 giây", "1 phút 05 giây".
+export function waitText(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return minutes ? `${minutes} phút ${String(seconds).padStart(2, '0')} giây` : `${seconds} giây`;
+}

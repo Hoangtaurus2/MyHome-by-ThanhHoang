@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, formatBookSize, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, chapterFileOrder, isPhoneDevice, spreadFits, withNoScriptPolicy, NO_SCRIPT_POLICY } from '../src/modules/translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, formatBookSize, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, chapterFileOrder, isPhoneDevice, spreadFits, withNoScriptPolicy, NO_SCRIPT_POLICY, waitText } from '../src/modules/translated-books-data.js';
 
 // Quyền đọc theo chương (anh chốt 2026-12-12): Guest chương 1, User 2 chương đầu, Member/Mod/Admin hết.
 // User đọc nửa đầu cuốn (làm tròn lên, ít nhất 2): 11 chương → 6, 7 → 4, 3 → 2.
@@ -154,3 +154,9 @@ console.log('translated-books: ok');
   assert.equal(coverPath('cov_a1'), 'covers/cov_a1');
   assert.match(readFileSync(new URL('../storage.rules', import.meta.url), 'utf8'), /match \/covers\/\{coverId\}/);
 }
+
+// Đồng hồ chờ mở chương: ghi giây, quá 1 phút thì ghi phút + giây.
+assert.equal(waitText(0), '0 giây');
+assert.equal(waitText(8900), '8 giây');
+assert.equal(waitText(65000), '1 phút 05 giây');
+assert.equal(waitText(-5), '0 giây');
