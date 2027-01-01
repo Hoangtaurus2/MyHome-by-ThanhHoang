@@ -1095,7 +1095,7 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .calendar-mode button { min-width: 112px; padding: 9px 18px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: background .2s ease, color .2s ease; }
 .calendar-mode button:hover { color: var(--ink); }
 .calendar-mode button.is-active { background: var(--ink); color: #fff; }
-/* Điện thoại: hai thanh (Sự kiện · Lịch học) và (Sách giải phẫu · Bản Việt hóa) co lại, thiếu chỗ thì xuống hàng. */
+/* Điện thoại: thanh Sự kiện · Lịch học và hai nút sách riêng co lại, thiếu chỗ thì xuống hàng. */
 @media (max-width: 560px) { .calendar-mode { max-width: 100%; } .calendar-mode button { min-width: 0; padding: 8px 10px; font-size: 12.5px; white-space: nowrap; } }
 .lecturer-drive-row { scroll-margin-top: 20px; }
 

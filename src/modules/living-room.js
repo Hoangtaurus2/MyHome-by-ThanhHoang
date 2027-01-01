@@ -68,10 +68,8 @@ export function renderLivingRoom(account = null, now = new Date()) {
           <button type="button" role="tab" data-calendar-mode="common">Sự kiện</button>
           <button type="button" role="tab" data-calendar-mode="personal">Lịch học</button>
         </div>
-        <div class="calendar-mode books-open-bar" aria-label="Sách">
-          <button type="button" data-open-books="anatomy">Sách giải phẫu</button>
-          <button type="button" data-open-books="translated">Bản Việt hóa</button>
-        </div>
+        <div class="calendar-mode books-open-bar"><button type="button" data-open-books="anatomy">Sách giải phẫu</button></div>
+        <div class="calendar-mode books-open-bar"><button type="button" data-open-books="translated">Bản Việt hóa</button></div>
       </div>
 
       <div class="overview-grid">

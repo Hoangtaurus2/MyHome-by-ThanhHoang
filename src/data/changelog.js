@@ -5,11 +5,11 @@ export const CHANGELOG = [
   {
     version: '0.7.61',
     date: '2027-01-01',
-    title: 'Phòng khách: thanh sách riêng',
+    title: 'Phòng khách: nút sách riêng',
     status: 'local',
     changes: {
       improved: [
-        'Phòng khách: Sự kiện · Lịch học giữ như cũ; Sách giải phẫu · Bản Việt hóa tách thành thanh riêng ngay bên cạnh.'
+        'Phòng khách: Sự kiện · Lịch học giữ như cũ; Sách giải phẫu và Bản Việt hóa thành hai nút riêng ngay bên cạnh.'
       ]
     }
   },
