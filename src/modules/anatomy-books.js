@@ -22,7 +22,7 @@ const onKey = event => {
 };
 
 function shelfHtml() {
-  return `<div class="books-heading"><div><span class="eyebrow ink">Thư viện</span><h2>Sách giải phẫu</h2></div></div>
+  return `<div class="books-heading"><div><span class="eyebrow ink">Phòng khách</span><h2>Sách giải phẫu</h2></div></div>
     <div class="books-grid">${ANATOMY_BOOKS.map(book => `<div class="books-card is-book has-cover anatomy-card"><button type="button" class="anatomy-cover" data-anatomy-book="${book.id}" aria-label="Xem online ${escapeHtml(book.title)}"><img class="books-card-cover" src="${book.cover}" alt="" loading="lazy"></button>
       <div class="anatomy-info"><div class="anatomy-meta"><strong>${escapeHtml(book.author)}</strong><small>${escapeHtml(book.school)}</small><small>(${book.year})</small></div>
       <div class="anatomy-actions"><button type="button" class="outline-btn" data-anatomy-book="${book.id}">Xem online</button><a class="outline-btn" href="${driveDownloadUrl(book.driveId)}" data-anatomy-download target="_blank" rel="noopener noreferrer">Tải pdf</a></div></div></div>`).join('')}</div>`;

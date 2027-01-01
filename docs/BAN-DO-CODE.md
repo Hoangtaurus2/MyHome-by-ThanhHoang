@@ -112,7 +112,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/anatomy-books.js**: Sách giải phẫu (0.7.57): ô "Sách giải phẫu" ở Thư viện mở kệ sách PDF tiếng Việt (bìa + tên), mỗi cuốn có nút Xem online (trình xem Google Drive ngay trong web) và Tải…
 - Export: ANATOMY_BOOKS, drivePreviewUrl, driveDownloadUrl, openAnatomyBooks, closeAnatomyBooks
-- Dùng ở: library.js
+- Dùng ở: living-room.js
 
 **src/modules/anki-cache.js**: Kho nhỏ trên máy (IndexedDB) để không tải lại bộ thẻ và ảnh đã có — tiết kiệm lượt đọc Firebase. Trình duyệt chặn IndexedDB (chế độ riêng tư…) thì chỉ nhớ trong phiên.
 - Export: cacheGet, cacheSet, cacheSave, cacheDelete
@@ -545,7 +545,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/translated-books.js**: Sách dịch (0.6.66): ô "Sách dịch" ở Thư viện mở trang phủ màn hình: Kệ sách → Sách → Chương → đọc. Đọc: Cuộn dọc (mặc định) hoặc Lật trang.
 - Export: openTranslatedBooks, closeTranslatedBooks
-- Dùng ở: library.js
+- Dùng ở: living-room.js
 
 **src/modules/trial-usage.js**: Hạn mức của User, tính theo ngày (sang ngày mới tính lại), mỗi thứ chỉ tính một lần: cards  — số thẻ Anki học trong ngày (0.6.53: 200 + 20 × lửa, xem study-fire.js)    …
 - Export: TRIAL_LIMITS, TRIAL_KINDS, trialLimit, isTrialRole, trialAllows, trialRemaining, trialLimitMessage, trialStartMessage, trialDay, loadTrialUsage, recordTrialUsage, useTrial

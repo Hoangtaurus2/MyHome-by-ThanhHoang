@@ -469,7 +469,7 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .library-section-heading h2 { margin: 6px 0 0; font-size: clamp(28px, 3vw, 40px); }
 .library-section-heading > span { color: var(--muted); font-size: 12px; }
 .semester-dates { margin: 10px 0 0; display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
-.curriculum-summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0 0 28px; }
+.curriculum-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 28px; }
 .curriculum-summary > span, .curriculum-summary > button, .curriculum-summary > a { min-height: 44px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,254,250,.55); color: var(--muted); font-size: 11px; text-align: left; }
 .curriculum-summary > button { display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: .2s ease; }
 .curriculum-summary > button:hover, .curriculum-summary > a:hover { color: var(--ink); border-color: rgba(45,45,39,.24); background: var(--white); transform: scale(var(--hover-frame)); box-shadow: 0 8px 24px rgba(48,40,28,.06); }
@@ -1084,6 +1084,8 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .calendar-mode button { min-width: 112px; padding: 9px 18px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: background .2s ease, color .2s ease; }
 .calendar-mode button:hover { color: var(--ink); }
 .calendar-mode button.is-active { background: var(--ink); color: #fff; }
+/* Điện thoại: 4 nút (Sự kiện, Lịch học, Bản Việt hóa, Sách giải phẫu) co lại cho vừa một hàng. */
+@media (max-width: 560px) { .calendar-mode { max-width: 100%; } .calendar-mode button { min-width: 0; padding: 8px 10px; font-size: 12.5px; white-space: nowrap; } }
 .lecturer-drive-row { scroll-margin-top: 20px; }
 
 /* ---------- Anki trên web: trình soạn (Admin/Mod) ---------- */

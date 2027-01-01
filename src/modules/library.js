@@ -20,8 +20,6 @@ import { requestStudyNode, studyNodeForDeck, studyNodeForLecturer } from './stud
 import { copyToClipboard } from './card-tools.js';
 import { lecturerPhotoFor } from './lecturer-photo.js';
 import { SESSION_ICONS, chipToast } from './session-icons.js';
-import { closeTranslatedBooks, openTranslatedBooks } from './translated-books.js';
-import { closeAnatomyBooks, openAnatomyBooks } from './anatomy-books.js';
 
 // Ảnh giảng viên trong src/assets/giang-vien/ (tên tệp không dấu, xem README ở đó).
 const LECTURER_PHOTOS = import.meta.glob('../assets/giang-vien/*.{webp,jpg,jpeg,png}', { eager: true, import: 'default' });
@@ -124,10 +122,6 @@ function libraryDriveCard() {
   return `<button type="button" class="root-drive-card" data-root-drive-missing>${content}</button>`;
 }
 
-// Ô "Bản Việt hóa" (0.6.66, tên cũ "Sách dịch", đổi 0.7.57): mở tủ sách dịch HTML (translated-books.js), ai cũng bấm được, quyền đọc tính theo chương.
-const translatedBooksCard = () => `<button type="button" class="root-drive-card" data-translated-books><span class="root-drive-icon">${icon('book', 18)}</span><span class="root-drive-copy"><strong>Bản Việt hóa</strong></span>${icon('chevron', 17)}</button>`;
-// Ô "Sách giải phẫu" (0.7.57): kệ sách PDF tiếng Việt trên Drive (anatomy-books.js).
-const anatomyBooksCard = () => `<button type="button" class="root-drive-card" data-anatomy-books><span class="root-drive-icon">${icon('library', 18)}</span><span class="root-drive-copy"><strong>Sách giải phẫu</strong></span>${icon('chevron', 17)}</button>`;
 
 // Tài khoản đang mở Thư viện (để lưu thứ tự học phần riêng của Member).
 let libraryAccount = null;
@@ -384,8 +378,6 @@ function semesterView() {
       <button data-picker="semesters" aria-haspopup="dialog"><span><strong>${libraryData.length}</strong> học kỳ</span>${icon('chevron', 18)}</button>
       <button data-picker="courses" aria-haspopup="dialog"><span><strong>${courseCount()}</strong> học phần</span>${icon('chevron', 18)}</button>
       ${libraryDriveCard()}
-      ${translatedBooksCard()}
-      ${anatomyBooksCard()}
     </div>
     ${searchBox()}
     <div class="library-section-heading semester-heading"><div><span class="eyebrow ink">Chương trình đào tạo</span></div><span>120 tín chỉ</span></div>
@@ -1760,8 +1752,6 @@ export function mountLibrary(root, account) {
       if (url) openDriveManager(LIBRARY_DRIVE_KEY, 'Thư mục chính · Thư viện', url);
       else openDriveEditor(LIBRARY_DRIVE_KEY, 'Thư mục chính · Thư viện');
     });
-    contentRoot.querySelector('[data-translated-books]')?.addEventListener('click', openTranslatedBooks);
-    contentRoot.querySelector('[data-anatomy-books]')?.addEventListener('click', openAnatomyBooks);
     contentRoot.querySelector('[data-root-drive-missing]')?.addEventListener('click', () => mountDriveModal(driveNotice('Thư mục chính · Thư viện')));
     contentRoot.querySelectorAll('[data-toggle-semester]').forEach(button => button.addEventListener('click', () => {
       const semesterId = button.dataset.toggleSemester;
@@ -1828,5 +1818,5 @@ export function mountLibrary(root, account) {
   contentRoot.addEventListener('input', event => { if (event.target.id !== 'library-search') return; state.rawQuery = event.target.value; state.query = event.target.value.trim(); draw(); });
   bindContent();
   initializeCloud();
-  return () => { active = false; unsubscribeCloud?.(); stops.forEach(stop => stop?.()); sessionView = emptySessions(); ankiIndex = {}; closePicker(); closeDriveModal(); document.removeEventListener('keydown', onEscape); document.removeEventListener('click', guardGuest, true); guestToast.remove(); document.querySelector('[data-anki-editor]')?.remove(); closeTranslatedBooks(); closeAnatomyBooks(); };
+  return () => { active = false; unsubscribeCloud?.(); stops.forEach(stop => stop?.()); sessionView = emptySessions(); ankiIndex = {}; closePicker(); closeDriveModal(); document.removeEventListener('keydown', onEscape); document.removeEventListener('click', guardGuest, true); guestToast.remove(); document.querySelector('[data-anki-editor]')?.remove(); };
 }

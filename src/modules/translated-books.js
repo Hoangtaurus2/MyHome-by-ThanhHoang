@@ -288,7 +288,7 @@ const rowTools = (kind, id, { move = false } = {}) => isAdmin() ? `<span class="
 
 function shelvesPage() {
   const shelves = view.catalog.shelves;
-  return `<div class="books-heading"><div><span class="eyebrow ink">Thư viện</span><h2>Bản Việt hóa</h2></div>${isAdmin() ? adminButton('add-shelf', 'Thêm kệ sách') : ''}</div>
+  return `<div class="books-heading"><div><span class="eyebrow ink">Phòng khách</span><h2>Bản Việt hóa</h2></div>${isAdmin() ? adminButton('add-shelf', 'Thêm kệ sách') : ''}</div>
     ${shelves.length ? `<div class="books-grid">${shelves.map(shelf => {
       const count = shelf.books.length;
       return `<div class="books-card-wrap"><button type="button" class="books-card" data-open-shelf="${shelf.id}"><span class="books-card-icon">${icon('library', 22)}</span><strong>${escapeHtml(shelf.name)}</strong><small>${count} cuốn</small></button>${rowTools('shelf', shelf.id, { move: true })}</div>`;
