@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.59',
     date: '2027-01-01',
     title: 'Bản Việt hóa: quyền đọc mới, hình hiện nhanh hơn, không tốn lượt đọc',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Bản Việt hóa, quyền đọc mới: Khách đọc 2 chương đầu; User đọc 50% số chương (làm tròn lên) cộng thêm 1 chương, ví dụ sách 10 chương đọc được 6; Member đọc cả cuốn.',
