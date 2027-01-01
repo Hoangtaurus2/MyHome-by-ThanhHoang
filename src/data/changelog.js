@@ -5,8 +5,8 @@ export const CHANGELOG = [
   {
     version: '0.7.61',
     date: '2027-01-01',
-    title: 'Phòng khách: nút sách riêng',
-    status: 'local',
+    title: 'Phòng khách: nút sách riêng, tách hình mọi kệ sách',
+    status: 'production',
     changes: {
       improved: [
         'Phòng khách: Sự kiện · Lịch học giữ như cũ; Sách giải phẫu và Bản Việt hóa thành hai nút riêng ngay bên cạnh.',
