@@ -5,10 +5,11 @@ export const CHANGELOG = [
   {
     version: '0.7.59',
     date: '2027-01-01',
-    title: 'Bản Việt hóa: hình hiện nhanh hơn',
+    title: 'Bản Việt hóa: hình hiện nhanh hơn, không tốn lượt đọc',
     status: 'local',
     changes: {
       improved: [
+        'Bản Việt hóa: mở hình và file chương không còn tốn lượt đọc Firestore. Vai trò đọc sách (User / Member) được máy chủ ghi sẵn vào phiên đăng nhập mỗi khi Admin đổi vai trò hoặc trạng thái tài khoản (và đối chiếu lại mỗi đêm). Phiên chưa có vai trò thì vẫn tra hồ sơ như cũ. Hạ quyền hoặc khoá tài khoản thì tối đa 1 giờ sau mới chặn được sách.',
         'Bản Việt hóa: mở chương là tải ngầm luôn các hình theo thứ tự trang (4 hình một lúc), hình sắp cuộn hoặc lật tới vẫn được ưu tiên; cả chương về máy nhanh gần gấp đôi. Hình đang tải hiện ô mờ chạy sáng thay cho chỗ trống.'
       ]
     }

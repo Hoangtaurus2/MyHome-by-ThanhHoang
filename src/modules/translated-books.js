@@ -3,7 +3,8 @@
 // rê chuột hoặc chạm vào thì hiện (vừa đọc vừa học). File chương mở trong khung riêng, chèn luật cấm script (withNoScriptPolicy).
 // Admin thêm/sửa/xoá kệ, sách, chương ngay tại đây. Quy tắc quyền: translated-books-data.js + storage.rules.
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { currentStorage, db, storageObjectUrl } from '../firebase.js';
+import { auth, currentStorage, db, storageObjectUrl } from '../firebase.js';
+import { bookLevel } from '../../functions/src/book-claims.js';
 import { clipboardImageFile, compressImage } from './anki-image.js';
 import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
@@ -732,6 +733,19 @@ function loadFrameImages(frame, reader) {
   setTimeout(pump, 50);
 }
 
+// Mức đọc sách trong phiên đăng nhập (claim bk, 0.7.59) lệch với vai trò hiện tại (vừa được nâng/hạ quyền) → làm mới phiên
+// để mở hình không phải tra hồ sơ (tốn lượt đọc). Mỗi phút thử tối đa một lần.
+let levelCheckedAt = 0;
+async function refreshBookLevel() {
+  const user = auth.currentUser;
+  if (!user || Date.now() - levelCheckedAt < 60_000) return;
+  levelCheckedAt = Date.now();
+  try {
+    const want = bookLevel({ role: role(), status: 'active' });
+    if (((await user.getIdTokenResult()).claims.bk ?? null) !== want) await user.getIdToken(true);
+  } catch { /* không làm mới được thì luật vẫn tra hồ sơ */ }
+}
+
 async function openChapter(chapterId, event) {
   const shelf = findShelf(view.shelfId);
   const book = findBook(shelf, view.bookId);
@@ -761,6 +775,7 @@ async function openChapter(chapterId, event) {
   const reader = view.reader;
   startWait(reader);
   try {
+    await refreshBookLevel();
     const blob = await loadChapterBlob(chapter, () => setWaitStage('Đang tải chương về máy…'));
     if (view?.reader !== reader) return;
     setWaitStage('Đang dựng trang và hiện hình…');

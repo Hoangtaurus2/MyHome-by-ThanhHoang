@@ -25,11 +25,19 @@ service firebase.storage {
     function profileData() {
       return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
     }
-    match /books/{fileId} {
-      allow read: if fileId.matches('ch_[a-z0-9]+[.]html') && (
-        resource.metadata.get('minRole', 'member') == 'guest'
+    // Quyền đọc file sách (chương + hình) theo minRole ghi trên file. Xét theo thứ tự, gặp đúng là dừng:
+    //   1. chương cho khách; 2. mức đọc "bk" trong phiên đăng nhập (0.7.59, do Cloud Functions ghi, không tốn lượt đọc);
+    //   3. dự phòng: tra hồ sơ users/{uid} như trước (phiên chưa có bk, hoặc vừa được nâng quyền mà phiên chưa làm mới).
+    function canReadBook() {
+      let minRole = resource.metadata.get('minRole', 'member');
+      let level = request.auth == null ? '' : request.auth.token.get('bk', '');
+      return minRole == 'guest'
+        || level == 'member' || (minRole == 'user' && level == 'user')
         || (request.auth != null && profileData().status == 'active'
-          && (resource.metadata.get('minRole', 'member') == 'user' || profileData().role in ['admin', 'mod', 'member'])));
+          && (minRole == 'user' || profileData().role in ['admin', 'mod', 'member']));
+    }
+    match /books/{fileId} {
+      allow read: if fileId.matches('ch_[a-z0-9]+[.]html') && canReadBook();
       allow create, update: if isAdmin()
         && fileId.matches('ch_[a-z0-9]+[.]html')
         && request.resource.size < 60 * 1024 * 1024
@@ -39,10 +47,7 @@ service firebase.storage {
     }
     // Hình tách khỏi file chương (0.7.58): books/<mã chương>/<số>.jpg, quyền đọc theo minRole ghi trên từng hình (giống file chương).
     match /books/{chapterId}/{imageId} {
-      allow read: if chapterId.matches('ch_[a-z0-9]+') && imageId.matches('[0-9]+[.](jpg|png|webp|gif)') && (
-        resource.metadata.get('minRole', 'member') == 'guest'
-        || (request.auth != null && profileData().status == 'active'
-          && (resource.metadata.get('minRole', 'member') == 'user' || profileData().role in ['admin', 'mod', 'member'])));
+      allow read: if chapterId.matches('ch_[a-z0-9]+') && imageId.matches('[0-9]+[.](jpg|png|webp|gif)') && canReadBook();
       allow list: if isAdmin();
       allow create, update: if isAdmin()
         && chapterId.matches('ch_[a-z0-9]+') && imageId.matches('[0-9]+[.](jpg|png|webp|gif)')

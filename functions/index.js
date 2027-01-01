@@ -12,6 +12,7 @@ import { rebuildDrlRankingPublic, rebuildLatestDrlRankingPublic } from './src/dr
 import { buildLeaderboard, ensureStudyProofStart } from './src/leaderboard-job.js';
 import { createAnswerService, createLimiter, validBattleCode, validIds } from './src/practice-answers.js';
 import { stripOldPracticePacks } from './src/practice-pack-job.js';
+import { nextClaims } from './src/book-claims.js';
 import {
   canCreateManagedChild,
   canIssueManagedToken,
@@ -279,6 +280,30 @@ export const nightlyLeaderboard = onSchedule({ schedule: '5 0 * * *', timeZone: 
   await deleteOldBattles(db).catch(error => console.error('deleteOldBattles', error));
   await stripOldPracticePacks(db).catch(error => console.error('stripOldPracticePacks', error));
   await rebuildLatestDrlRankingPublic(db).catch(error => console.error('rebuildLatestDrlRankingPublic', error));
+  await syncAllBookClaims().catch(error => console.error('syncAllBookClaims', error));
+});
+
+// Mức đọc sách trong phiên đăng nhập (0.7.59, functions/src/book-claims.js): hồ sơ users/{uid} đổi vai trò/trạng thái → ghi lại claim bk.
+async function syncBookClaim(uid, profile) {
+  let user;
+  try { user = await auth.getUser(uid); } catch (error) { if (error?.code === 'auth/user-not-found') return false; throw error; }
+  const claims = nextClaims(user.customClaims || {}, profile);
+  if (!claims) return false;
+  await auth.setCustomUserClaims(uid, claims);
+  return true;
+}
+// Mỗi đêm đối chiếu lại toàn bộ (tài khoản cũ chưa có bk, hoặc lần ghi trước bị lỗi).
+async function syncAllBookClaims() {
+  const users = await db.collection('users').get();
+  let changed = 0;
+  for (const doc of users.docs) if (await syncBookClaim(doc.id, doc.data()).catch(error => { console.error('syncBookClaim', doc.id, error); return false; })) changed += 1;
+  if (changed) console.log('syncAllBookClaims', changed);
+}
+export const bookClaims = onDocumentWritten({ document: 'users/{uid}', region: 'asia-southeast1', memory: '256MiB', maxInstances: 2 }, async event => {
+  const before = event.data?.before?.data();
+  const after = event.data?.after?.data();
+  if (before && after && before.role === after.role && before.status === after.status) return;
+  await syncBookClaim(event.params.uid, after);
 });
 
 // Bảng xếp hạng ĐRL cho Khách (0.7.25): drlScores/{uid} đổi → ghi lại shared/drlRanking (chỉ tên, tổng, xếp loại).

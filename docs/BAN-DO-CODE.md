@@ -570,13 +570,18 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 ### Cloud Functions
 
 **functions/index.js**: Cloud Functions: tài khoản con (tạo, chuyển, khoá), đáp án Phòng tập (practiceAnswers, cả phần đáp án phòng thi đấu) và việc chạy mỗi đêm (bảng xếp hạng, mốc lửa, dọn…
-- Export: createManagedAccount, issueManagedAccountToken, disableManagedAccount, practiceAnswers, nightlyLeaderboard, drlRankingPublic
-- Test: admin-users-dashboard, leaderboard, local-emulator, managed-accounts, practice-answers
+- Export: createManagedAccount, issueManagedAccountToken, disableManagedAccount, practiceAnswers, nightlyLeaderboard, bookClaims, drlRankingPublic
+- Test: admin-users-dashboard, book-claims, leaderboard, local-emulator, managed-accounts, practice-answers
 
 **functions/src/battle-cleanup.js**: Dọn phòng thi đấu cũ (0.7.4): xoá phòng mở quá 1 ngày cùng danh sách người chơi bên trong. Chạy kèm lịch đêm nightlyLeaderboard.
 - Export: BATTLE_KEEP_MS, BATTLE_BATCH, deleteOldBattles
 - Dùng ở: functions/index.js
 - Test: battle-rules
+
+**functions/src/book-claims.js**: Mức đọc sách ghi vào phiên đăng nhập (custom claim "bk", 0.7.59): luật Storage xem bk thay vì tra hồ sơ users/{uid} → mở hình/chương sách không tốn lượt đọc Firestore.
+- Export: bookLevel, nextClaims
+- Dùng ở: translated-books.js, functions/index.js
+- Test: book-claims
 
 **functions/src/drl-ranking-public.js**: Bảng xếp hạng ĐRL công khai (0.7.25): mỗi lần drlScores/{uid} đổi, máy chủ ghi lại shared/drlRanking { semester, rows: [{ name, total, rank }] } cho Khách xem — chỉ tên…
 - Export: publicRankingRows, rebuildDrlRankingPublic, rebuildLatestDrlRankingPublic
