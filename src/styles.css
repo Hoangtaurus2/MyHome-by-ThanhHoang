@@ -86,6 +86,7 @@ body.modal-open { overflow: hidden; }
 .site-footer-text { flex: 1; max-width: 760px; font-size: 13px; line-height: 1.7; }
 .site-footer-text p { margin: 0 0 8px; }
 .site-footer-thanks { color: var(--ink); font-weight: 600; }
+.site-footer-source a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 .site-footer-contact { margin: 0; display: grid; justify-items: center; gap: 8px; font-size: 11px; }
 .site-footer-qr { width: 112px; height: 112px; border-radius: 14px; border: 1px solid var(--line); background: var(--white); object-fit: contain; }
 .site-footer-qr.is-empty { display: grid; place-items: center; border-style: dashed; color: var(--muted); font-size: 12px; }

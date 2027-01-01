@@ -14,4 +14,5 @@ const withQr = siteFooterHtml('/qr.png');
 assert.match(withQr, /<img class="site-footer-qr" src="\/qr.png"/);
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 assert.match(main, /<main id="page-root"><\/main>\$\{siteFooterHtml\(zaloQrUrl\)\}/, 'Chân trang nằm dưới mọi trang');
+assert.match(empty, /<a href="https:\/\/github\.com\/Hoangtaurus2\/MyHome-by-ThanhHoang" target="_blank" rel="noopener">/, 'Chân trang có link mã nguồn');
 console.log('site-footer: ok');

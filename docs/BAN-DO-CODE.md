@@ -499,8 +499,8 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Export: SESSION_ICONS, chipToast
 - Dùng ở: library.js, living-room.js
 
-**src/modules/site-footer.js**: Chân trang chung của My Home: lời giới thiệu của anh Hoàng và chỗ đặt mã QR Zalo để liên hệ.
-- Export: siteFooterHtml
+**src/modules/site-footer.js**: Chân trang chung của My Home: lời giới thiệu của anh Hoàng, link mã nguồn trên GitHub và chỗ đặt mã QR Zalo để liên hệ.
+- Export: SOURCE_REPO_URL, siteFooterHtml
 - Dùng ở: main.js
 - Test: site-footer
 

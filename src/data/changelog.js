@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.60',
+    date: '2027-01-01',
+    title: 'Chân trang có link mã nguồn',
+    status: 'local',
+    changes: {
+      added: [
+        'Chân trang có link tới mã nguồn công khai "MyHome by ThanhHoang" trên GitHub.'
+      ]
+    }
+  },
+  {
     version: '0.7.59',
     date: '2027-01-01',
     title: 'Bản Việt hóa: quyền đọc mới, hình hiện nhanh hơn, không tốn lượt đọc',
