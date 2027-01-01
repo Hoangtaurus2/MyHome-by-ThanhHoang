@@ -10,7 +10,7 @@ import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { escapeHtml } from './access-policy.js';
 import { askConfirm } from './ask-confirm.js';
-import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, guestChapterCount, chapterPath, coverPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, isTextShelf, isAtlasShelf, isCardShelf, spreadFits, waitText, splitChapterImages, chapterImagePath, chapterOriginalPath } from './translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, guestChapterCount, chapterPath, coverPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, isTextShelf, isAtlasShelf, spreadFits, waitText, splitChapterImages, chapterImagePath, chapterOriginalPath } from './translated-books-data.js';
 import { isTauriApp } from './tauri-app.js';
 import { readPins } from './translated-books-pins.js';
 import { openTextBook } from './translated-books-web.js';
@@ -318,7 +318,7 @@ const modeSwitch = (mode, text = false, atlas = false) => `<div class="books-mod
 
 function bookPage(shelf, book) {
   const current = role();
-  return `<div class="books-heading"><div><span class="eyebrow ink">${escapeHtml(shelf.name)}</span><h2>${escapeHtml(book.title)}</h2></div>${isAdmin() ? `<div class="books-tools">${isCardShelf(shelf) && book.chapters.length ? adminButton('split-chapters', 'Tách hình', 'wrench') : ''}${adminButton('add-chapter', 'Thêm chương')}</div>` : ''}</div>
+  return `<div class="books-heading"><div><span class="eyebrow ink">${escapeHtml(shelf.name)}</span><h2>${escapeHtml(book.title)}</h2></div>${isAdmin() ? `<div class="books-tools">${book.chapters.length ? adminButton('split-chapters', 'Tách hình', 'wrench') : ''}${adminButton('add-chapter', 'Thêm chương')}</div>` : ''}</div>
     <div class="books-mode-row"><span>Chế độ đọc</span>${modeSwitch(readMode(isTextShelf(shelf), isAtlasShelf(shelf)), isTextShelf(shelf), isAtlasShelf(shelf))}</div>
     ${view.busy ? `<p class="books-busy">${escapeHtml(view.busy)}</p>` : ''}
     ${book.chapters.length ? `<ol class="books-chapters">${book.chapters.map((chapter, index) => {
@@ -825,9 +825,9 @@ function finishWait(reader) {
 }
 
 const FRAME_STYLE = `
-img[data-bk-img]:not([src]) { background: linear-gradient(100deg, #eef0f2 30%, #f7f8f9 50%, #eef0f2 70%) 0 0 / 300% 100%; animation: bk-img-wait 1.4s linear infinite; border-radius: 4px; }
+img[data-bk-img]:not([src^="blob:"]) { background: linear-gradient(100deg, #eef0f2 30%, #f7f8f9 50%, #eef0f2 70%) 0 0 / 300% 100%; animation: bk-img-wait 1.4s linear infinite; border-radius: 4px; }
 @keyframes bk-img-wait { to { background-position: -150% 0; } }
-@media (prefers-reduced-motion: reduce) { img[data-bk-img]:not([src]) { animation: none; } }
+@media (prefers-reduced-motion: reduce) { img[data-bk-img]:not([src^="blob:"]) { animation: none; } }
 html.bk-flip body { display: flex; flex-direction: column; align-items: center; gap: 22px; }
 html.bk-flip.bk-spread body { flex-direction: row; justify-content: center; align-items: flex-start; }
 html.bk-flip .bk-show { width: 100%; }

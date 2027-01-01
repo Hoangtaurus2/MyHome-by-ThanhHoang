@@ -82,31 +82,42 @@ export function openTextBook(frame, { onPage, onTap, topInset = () => 0 }) {
   if (figurePages.length) html.classList.add('bk-sach-hinh');
   // Vùng có nội dung của mỗi hình (nét vẽ trong ảnh + các nhãn chữ), để cắt lề trắng của trang gốc cho hình to hơn.
   const crops = new Map();
-  async function measureCrops() {
-    const canvas = doc.createElement('canvas');
-    const context = canvas.getContext('2d', { willReadFrequently: true });
+  // Hình tách riêng (0.7.61, data-bk-img) lúc đầu chỉ là hình giữ chỗ: chờ app gắn hình thật (blob:) xong mới đo; đo xong hình nào thì dàn trang lại (gộp lần gọi).
+  const real = image => !image.dataset.bkImg || (image.getAttribute('src') || '').startsWith('blob:');
+  const ready = image => (real(image) ? image.decode() : new Promise((resolve, reject) => {
+    const done = () => { if (!real(image)) return; image.removeEventListener('load', done); image.decode().then(resolve, reject); };
+    image.addEventListener('load', done);
+    image.addEventListener('error', () => { if (real(image)) reject(); });
+  }));
+  let relayout = 0;
+  const layoutSoon = () => { win.clearTimeout(relayout); relayout = win.setTimeout(layout, 250); };
+  const canvas = doc.createElement('canvas');
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  function measureCrops() {
     for (const section of figurePages) {
       const box = section.querySelector(':scope > .hinh > .kh');
       const image = box.querySelector(':scope > img');
-      try { await image.decode(); } catch { continue; }
-      if (!image.naturalWidth) continue;
-      canvas.width = 240;
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * 240 / image.naturalWidth));
-      context.clearRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      let ink = null;
-      try { ink = inkBox(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height); } catch { continue; }
-      // Không đọc được nét vẽ (ảnh chưa vẽ xong…) thì giữ nguyên cả trang, không cắt theo mỗi nhãn kẻo mất phần hình không có nhãn.
-      if (!ink) continue;
-      const frameRect = box.getBoundingClientRect();
-      if (!frameRect.width || !frameRect.height) continue;
-      const labels = [...box.querySelectorAll('.n')].map(label => {
-        const rect = label.getBoundingClientRect();
-        return rect.width ? { x0: (rect.left - frameRect.left) / frameRect.width, y0: (rect.top - frameRect.top) / frameRect.height, x1: (rect.right - frameRect.left) / frameRect.width, y1: (rect.bottom - frameRect.top) / frameRect.height } : null;
-      });
-      crops.set(box, unionBox([ink, ...labels]));
+      if (image) ready(image).then(() => measureCrop(box, image), () => {});
     }
-    layout();
+  }
+  function measureCrop(box, image) {
+    if (!image.naturalWidth) return;
+    canvas.width = 240;
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * 240 / image.naturalWidth));
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    let ink = null;
+    try { ink = inkBox(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height); } catch { return; }
+    // Không đọc được nét vẽ (ảnh chưa vẽ xong…) thì giữ nguyên cả trang, không cắt theo mỗi nhãn kẻo mất phần hình không có nhãn.
+    if (!ink) return;
+    const frameRect = box.getBoundingClientRect();
+    if (!frameRect.width || !frameRect.height) return;
+    const labels = [...box.querySelectorAll('.n')].map(label => {
+      const rect = label.getBoundingClientRect();
+      return rect.width ? { x0: (rect.left - frameRect.left) / frameRect.width, y0: (rect.top - frameRect.top) / frameRect.height, x1: (rect.right - frameRect.left) / frameRect.width, y1: (rect.bottom - frameRect.top) / frameRect.height } : null;
+    });
+    crops.set(box, unionBox([ink, ...labels]));
+    layoutSoon();
   }
   const FULL = { x0: 0, y0: 0, x1: 1, y1: 1 };
   const fits = new WeakMap();

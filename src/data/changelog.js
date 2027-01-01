@@ -9,7 +9,8 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       improved: [
-        'Phòng khách: Sự kiện · Lịch học giữ như cũ; Sách giải phẫu và Bản Việt hóa thành hai nút riêng ngay bên cạnh.'
+        'Phòng khách: Sự kiện · Lịch học giữ như cũ; Sách giải phẫu và Bản Việt hóa thành hai nút riêng ngay bên cạnh.',
+        'Bản Việt hóa: nút "Tách hình" (Admin) dùng được cho mọi kệ, không chỉ Flash Cards. Sách chữ và sách giải phẫu tách hình xong vẫn giữ đúng vị trí nhãn, che nhãn (Điện thoại) và cắt lề hình như trước; chỗ hình được giữ sẵn đúng cỡ nên trang không xê dịch khi hình tải về.'
       ]
     }
   },

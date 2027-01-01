@@ -236,6 +236,14 @@ function base64Bytes(text) {
 // Kích thước hình đọc thẳng từ byte (JPEG: khung SOF, PNG: IHDR) để trang giữ đúng chỗ khi hình chưa tải.
 export function imageSize(bytes) {
   if (bytes[0] === 0x89 && bytes[1] === 0x50) return { width: (bytes[16] << 24 | bytes[17] << 16 | bytes[18] << 8 | bytes[19]) >>> 0, height: (bytes[20] << 24 | bytes[21] << 16 | bytes[22] << 8 | bytes[23]) >>> 0 };
+  // WebP (RIFF….WEBP): VP8X / VP8 (có mất dữ liệu) / VP8L (không mất dữ liệu).
+  if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[8] === 0x57 && bytes[9] === 0x45) {
+    const chunk = String.fromCharCode(bytes[12], bytes[13], bytes[14], bytes[15]);
+    if (chunk === 'VP8X') return { width: 1 + (bytes[24] | bytes[25] << 8 | bytes[26] << 16), height: 1 + (bytes[27] | bytes[28] << 8 | bytes[29] << 16) };
+    if (chunk === 'VP8 ') return { width: (bytes[26] | bytes[27] << 8) & 0x3FFF, height: (bytes[28] | bytes[29] << 8) & 0x3FFF };
+    if (chunk === 'VP8L') { const b = bytes.slice(21, 25); return { width: 1 + ((b[1] & 0x3F) << 8 | b[0]), height: 1 + ((b[3] & 0xF) << 10 | b[2] << 2 | (b[1] & 0xC0) >> 6) }; }
+    return null;
+  }
   if (bytes[0] !== 0xFF || bytes[1] !== 0xD8) return null;
   let i = 2;
   while (i + 9 < bytes.length) {
@@ -247,6 +255,7 @@ export function imageSize(bytes) {
   return null;
 }
 
+export const placeholderSrc = ({ width, height }) => `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${width}' height='${height}'/%3E`;
 const IMG_SRC = /\ssrc\s*=\s*(["'])data:image\/([a-z+]+);base64,([A-Za-z0-9+/=\s]+)\1/i;
 export function splitChapterImages(html) {
   const images = [];
@@ -271,8 +280,9 @@ export function splitChapterImages(html) {
     }
     const { name, bytes } = image;
     const size = imageSize(bytes);
-    const hasSize = /\swidth\s*=/.test(tag) || /\sheight\s*=/.test(tag);
-    return ` data-bk-img="${name}"${size && !hasSize ? ` width="${size.width}" height="${size.height}"` : ''}`;
+    // Giữ chỗ bằng một hình SVG trong suốt cùng cỡ (0.7.61): CSS của file (max-width, max-height…) co hình y như hình thật,
+    // trang không xê dịch khi hình thật về. Không ghi width/height vào thẻ vì sẽ làm méo hình khi file chỉ đặt max-width/max-height.
+    return ` data-bk-img="${name}"${size ? ` src="${placeholderSrc(size)}"` : ''}`;
   }));
   return { html: images.length ? allowBlobImages(text) : text, images };
 }
