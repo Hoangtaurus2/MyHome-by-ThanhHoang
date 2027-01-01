@@ -67,3 +67,25 @@ for (const prefix of ['/identitytoolkit.googleapis.com', '/securetoken.googleapi
 assert.match(viteConfig, /mode === 'emulator'/);
 assert.match(viteConfig, /demo-my-home-local/);
 console.log('PASS emulator proxy through Vite');
+
+// Lưu hỏng để lại thư mục firebase-export-* trống; bộ canh tự khởi động lại Firestore bị treo (2027-01-01).
+{
+  const { mkdtempSync, mkdirSync, writeFileSync, readdirSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { removeEmptyExportDirs, firestoreAlive } = await import('../scripts/local-tools.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'local-tools-'));
+  mkdirSync(join(dir, 'firebase-export-1aaa'));
+  mkdirSync(join(dir, 'firebase-export-2bbb'));
+  mkdirSync(join(dir, 'firebase-export-3ccc'));
+  writeFileSync(join(dir, 'firebase-export-3ccc', 'x.json'), '{}');
+  mkdirSync(join(dir, 'other-empty'));
+  assert.equal(removeEmptyExportDirs(dir), 2);
+  assert.deepEqual(readdirSync(dir).sort(), ['firebase-export-3ccc', 'other-empty'], 'Chỉ xoá thư mục firebase-export-* trống');
+  assert.equal(await firestoreAlive(1, 500), false, 'Không kết nối được thì coi là không sống');
+  assert.match(localScript, /firestoreAlive\(PORTS\.firestore\)/);
+  assert.match(localScript, /misses < 3/);
+  assert.match(localScript, /process\.kill\(-emulators\.pid, 'SIGKILL'\)/);
+  assert.match(localScript, /Lưu dữ liệu Local bị lỗi/);
+  console.log('PASS local emulator watchdog and export cleanup');
+}

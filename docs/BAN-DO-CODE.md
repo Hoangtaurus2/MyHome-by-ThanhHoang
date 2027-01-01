@@ -705,6 +705,11 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **scripts/gan-so-hinh.mjs**: Sách dịch – chế độ Điện thoại: đọc vị trí các số chú thích trên hình (Apple Vision, chỉ chạy trên Mac) rồi ghi vào thẻ <img data-bk-pins="[[số,x,y,w,h],…]"> (toạ độ…
 
+**scripts/local-tools.mjs**: Công cụ nhỏ cho npm run local (scripts/local.mjs): dọn thư mục firebase-export-* trống do lần lưu hỏng để lại, hỏi Firestore Emulator còn sống không.
+- Export: removeEmptyExportDirs, firestoreAlive
+- Dùng ở: scripts/local.mjs
+- Test: local-emulator
+
 **scripts/local.mjs**: npm run local — chạy My Home hoàn toàn trên máy: Firebase Emulator (Auth + Firestore + Functions + Storage, project demo-my-home-local) + Vite ở chế độ "emulator" tại…
 - Test: local-emulator
 
