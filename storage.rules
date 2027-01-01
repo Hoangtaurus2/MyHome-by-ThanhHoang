@@ -52,6 +52,13 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
 
+    // Bản gốc của chương (hình nhúng), giữ lại khi Admin bấm Tách hình: chỉ Admin đọc, ghi, xoá.
+    match /books/{chapterId}/goc.html {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin() && chapterId.matches('ch_[a-z0-9]+')
+        && request.resource.size < 60 * 1024 * 1024 && request.resource.contentType.matches('text/html.*');
+    }
+
     // Bìa sách dịch (0.7.56): covers/<mã bìa>, ai cũng xem, chỉ Admin tải lên, ảnh ≤ 1 MB.
     match /covers/{coverId} {
       allow read: if coverId.matches('cov_[a-z0-9]+');

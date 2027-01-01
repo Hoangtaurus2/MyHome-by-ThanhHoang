@@ -9,7 +9,7 @@ import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { escapeHtml } from './access-policy.js';
 import { askConfirm } from './ask-confirm.js';
-import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, chapterPath, coverPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, isTextShelf, isAtlasShelf, spreadFits, waitText, splitChapterImages, chapterImagePath } from './translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, chapterPath, coverPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, isTextShelf, isAtlasShelf, isCardShelf, spreadFits, waitText, splitChapterImages, chapterImagePath, chapterOriginalPath } from './translated-books-data.js';
 import { isTauriApp } from './tauri-app.js';
 import { readPins } from './translated-books-pins.js';
 import { openTextBook } from './translated-books-web.js';
@@ -317,7 +317,7 @@ const modeSwitch = (mode, text = false, atlas = false) => `<div class="books-mod
 
 function bookPage(shelf, book) {
   const current = role();
-  return `<div class="books-heading"><div><span class="eyebrow ink">${escapeHtml(shelf.name)}</span><h2>${escapeHtml(book.title)}</h2></div>${isAdmin() ? adminButton('add-chapter', 'Thêm chương') : ''}</div>
+  return `<div class="books-heading"><div><span class="eyebrow ink">${escapeHtml(shelf.name)}</span><h2>${escapeHtml(book.title)}</h2></div>${isAdmin() ? `<div class="books-tools">${isCardShelf(shelf) && book.chapters.length ? adminButton('split-chapters', 'Tách hình', 'wrench') : ''}${adminButton('add-chapter', 'Thêm chương')}</div>` : ''}</div>
     <div class="books-mode-row"><span>Chế độ đọc</span>${modeSwitch(readMode(isTextShelf(shelf), isAtlasShelf(shelf)), isTextShelf(shelf), isAtlasShelf(shelf))}</div>
     ${view.busy ? `<p class="books-busy">${escapeHtml(view.busy)}</p>` : ''}
     ${book.chapters.length ? `<ol class="books-chapters">${book.chapters.map((chapter, index) => {
@@ -444,14 +444,18 @@ function showBusy(text) {
 }
 
 // Tải chương lên (0.7.58): tách hình nhúng ra file riêng books/<mã chương>/<số>.jpg (giữ nguyên byte), rồi tải HTML nhẹ.
-// Trả về tổng dung lượng (HTML + hình) để ghi vào mục lục.
-async function uploadChapter(chapterId, file, minRole, label) {
+// Trả về tổng dung lượng (HTML + hình) để ghi vào mục lục. original: bản gốc cần giữ (nút Tách hình).
+async function uploadChapter(chapterId, file, minRole, label, original = null) {
   if (file.size > MAX_FILE) throw new Error(`File "${file.name}" quá 60 MB.`);
   const { ref, uploadBytes, uploadBytesResumable } = await import('firebase/storage');
   const storage = await currentStorage();
   const { html, images } = splitChapterImages(await file.text());
   await deleteChapterImages(chapterId);
   const meta = { cacheControl: 'private, max-age=0', customMetadata: { minRole } };
+  if (original) {
+    showBusy(`Đang lưu bản gốc ${label}…`);
+    await uploadBytes(ref(storage, chapterOriginalPath(chapterId)), original, { ...meta, contentType: 'text/html' });
+  }
   let done = 0;
   const imageBytes = images.reduce((sum, image) => sum + image.bytes.length, 0);
   showBusy(`Đang tải lên ${label}: hình 0/${images.length}`);
@@ -543,6 +547,25 @@ async function adminAction(action, id) {
     if (!title || !shelf) return;
     shelf.books.push({ id: newBookId('book'), title, chapters: [] });
     await saveCatalog(next);
+  } else if (action === 'split-chapters' && book) {
+    // Tách hình cho các chương đã tải lên trước 0.7.58 (hình nhúng trong HTML). Chương đã tách thì bỏ qua; bản gốc giữ ở books/<mã>/goc.html.
+    if (!await askConfirm(`Tách hình cho ${book.chapters.length} chương của "${book.title}"? Hình giữ nguyên chất lượng, bản gốc được giữ lại. Chương đã tách sẽ bỏ qua.`, { ok: 'Tách hình' })) return;
+    const { ref, getBlob } = await import('firebase/storage');
+    const storage = await currentStorage();
+    let changed = 0;
+    for (const [index, chapter] of book.chapters.entries()) {
+      showBusy(`Đang kiểm chương ${index + 1}/${book.chapters.length}: ${chapter.title}`);
+      const original = await getBlob(ref(storage, chapterPath(chapter.id)));
+      const text = await original.text();
+      if (!splitChapterImages(text).images.length) continue;
+      const file = new File([text], `${chapter.id}.html`, { type: 'text/html' });
+      chapter.size = await uploadChapter(chapter.id, file, chapterMinRole(index, book.chapters.length), `${index + 1}/${book.chapters.length} ${chapter.title}`, original);
+      chapter.version = Date.now();
+      await saveCatalog(structuredClone(next));
+      changed += 1;
+    }
+    view.busy = '';
+    toast(changed ? `Đã tách hình ${changed} chương.` : 'Các chương đều đã tách hình.');
   } else if (action === 'add-chapter') {
     if (!book) return;
     // Chọn nhiều file: xếp theo số đầu tên file (1, 2, … 10, 11), không theo chữ cái.

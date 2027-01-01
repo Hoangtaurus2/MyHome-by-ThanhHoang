@@ -220,6 +220,8 @@ export function waitText(ms) {
 // trong HTML chỉ còn <img data-bk-img="001.jpg" width height> để giữ chỗ, app tải hình dần khi cuộn tới.
 export const SPLIT_MIN_BYTES = 16 * 1024;
 export const chapterImagePath = (chapterId, name) => `books/${chapterId}/${name}`;
+// Bản gốc (hình nhúng) giữ lại khi Admin bấm Tách hình cho chương đã có, để quay về được. Chỉ Admin đọc.
+export const chapterOriginalPath = chapterId => `books/${chapterId}/goc.html`;
 const IMAGE_EXT = { jpeg: 'jpg', jpg: 'jpg', png: 'png', webp: 'webp', gif: 'gif' };
 
 function base64Bytes(text) {

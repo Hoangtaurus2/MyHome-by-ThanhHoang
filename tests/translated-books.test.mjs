@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, formatBookSize, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, chapterFileOrder, isPhoneDevice, spreadFits, withNoScriptPolicy, NO_SCRIPT_POLICY, waitText, splitChapterImages, imageSize, allowBlobImages, chapterImagePath } from '../src/modules/translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, formatBookSize, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, chapterFileOrder, isPhoneDevice, spreadFits, withNoScriptPolicy, NO_SCRIPT_POLICY, waitText, splitChapterImages, imageSize, allowBlobImages, chapterImagePath, chapterOriginalPath } from '../src/modules/translated-books-data.js';
 
 // Quyền đọc theo chương (anh chốt 2026-12-12): Guest chương 1, User 2 chương đầu, Member/Mod/Admin hết.
 // User đọc nửa đầu cuốn (làm tròn lên, ít nhất 2): 11 chương → 6, 7 → 4, 3 → 2.
@@ -192,5 +192,7 @@ assert.equal(waitText(-5), '0 giây');
   assert.equal((repeated.html.match(/data-bk-img="001.png" width="10" height="20"/g) || []).length, 2);
   assert.match(allowBlobImages(`<meta http-equiv="Content-Security-Policy" content="default-src 'none'">`), /default-src 'none'; img-src data: blob:/);
   assert.equal(chapterImagePath('ch_abc', '001.jpg'), 'books/ch_abc/001.jpg');
+  assert.equal(chapterOriginalPath('ch_abc'), 'books/ch_abc/goc.html');
+  assert.match(storageRules, /match \/books\/\{chapterId\}\/goc\.html/);
   assert.match(storageRules, /match \/books\/\{chapterId\}\/\{imageId\}/);
 }
