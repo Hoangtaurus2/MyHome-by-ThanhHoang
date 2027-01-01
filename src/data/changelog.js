@@ -12,7 +12,11 @@ export const CHANGELOG = [
         'Phòng khách, cạnh Sự kiện / Lịch học: thêm nút "Bản Việt hóa" (tủ sách dịch, trước là ô "Sách dịch" ở Thư viện) và "Sách giải phẫu": kệ 8 cuốn giáo trình giải phẫu tiếng Việt (Nguyễn Quang Quyền, Nguyễn Hoàng Vũ, Nguyễn Văn Lâm, Mai Văn Thìn), mỗi cuốn có bìa. Dưới bìa ghi tác giả, trường, năm; bên phải có 2 nút Xem online (trình xem Google Drive ngay trong web/app) và Tải pdf (tải thẳng file). Guest thấy kệ, đăng nhập mới xem và tải được.'
       ],
       improved: [
-        'Tủ "Sách dịch" đổi tên thành "Bản Việt hóa" và chuyển từ Thư viện ra Phòng khách.'
+        'Tủ "Sách dịch" đổi tên thành "Bản Việt hóa" và chuyển từ Thư viện ra Phòng khách.',
+        'Thư viện và Phòng học chỉ dành cho User/Member thuộc lớp K25-KP2. Trong Quản trị, chi tiết mỗi User/Member có dòng "Lớp K25-KP2" kèm ô tick: tick là thuộc lớp. Bấm vào tên lớp để đổi tên. Người chưa được tick mở Thư viện hoặc Phòng học sẽ thấy thông báo nhờ Admin thêm vào lớp; Admin, Mod và Guest không đổi.'
+      ],
+      removed: [
+        'Quản trị: bỏ nút "+ Cấp quyền" (quyền theo phạm vi) trong chi tiết tài khoản.'
       ]
     }
   },

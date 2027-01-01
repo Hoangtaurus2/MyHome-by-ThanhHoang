@@ -4,10 +4,8 @@ import { createProfileFromGoogleUser, TITLE_CODES, TITLE_OPTIONS } from '../src/
 import {
   accountTitle,
   buildAdminUserUpdate,
-  buildGrantId,
-  buildGrantRecord,
   buildManagedTitleUpdate,
-  buildRevokedGrant,
+  classRowMarkup,
   filterAdminUsers,
   needsConfirmation,
   summarizeAdminUsers,
@@ -54,15 +52,6 @@ assert.equal(legacyUpdate.approvedAt, null);
 assert.equal(legacyUpdate.approvedBy, null);
 assert.equal(legacyUpdate.schemaVersion, 2);
 
-assert.equal(buildGrantId('user-1', 'contribute_resources', 'course', 'rh3002'), 'user-1_contribute_resources_course_rh3002');
-const grant = buildGrantRecord({ uid: 'user-1', permission: 'contribute_resources', scopeType: 'course', scopeId: 'rh3002', reason: 'Phụ trách học liệu', expiresAt: null }, 'admin-1', () => 'SERVER_TIME');
-assert.deepEqual(grant, {
-  uid: 'user-1', permission: 'contribute_resources', scopeType: 'course', scopeId: 'rh3002', status: 'active',
-  reason: 'Phụ trách học liệu', grantedBy: 'admin-1', grantedAt: 'SERVER_TIME', expiresAt: null, revokedBy: null, revokedAt: null
-});
-assert.deepEqual(buildRevokedGrant(grant, 'admin-1', 'Không còn phụ trách', () => 'REVOKED_TIME'), {
-  status: 'revoked', revokedBy: 'admin-1', revokedAt: 'REVOKED_TIME', reason: 'Không còn phụ trách'
-});
 
 // 0.5.79: tổng quan một dòng, trạng thái lạ chỉ hiện khi có, kèm lượt đọc
 const line = summaryMarkup(summarizeAdminUsers(users), { today: 1234, month: 5678, limit: 50000 });
@@ -97,3 +86,12 @@ assert.equal(titleChoices('').length, 5);
 assert.deepEqual(buildManagedTitleUpdate({ role: 'admin', status: 'disabled', titleCode: 'lecturer', title: ' Giảng viên ' }, () => 'TS'), { titleCode: 'lecturer', title: 'Giảng viên', updatedAt: 'TS' });
 
 console.log('PASS admin user dashboard model');
+
+// 0.7.57: bỏ nút Cấp quyền; User/Member có dòng "Lớp K25-KP2 [ ]" bấm tên để đổi.
+const adminSource = readFileSync(new URL('../src/modules/admin-users.js', import.meta.url), 'utf8');
+assert.doesNotMatch(adminSource, /Cấp quyền|data-admin-add-grant/);
+const classRow = classRowMarkup({ uid: 'u1' }, { name: 'K25-KP2', member: true });
+assert.match(classRow, /data-admin-class-rename[^>]*>Lớp K25-KP2<\/button>/);
+assert.match(classRow, /type="checkbox"[^>]*data-uid="u1"[^>]*checked/);
+assert.doesNotMatch(classRowMarkup({ uid: 'u2' }, { name: 'K25-KP2', member: false }), /checked/);
+assert.match(classRowMarkup({ uid: 'u3' }, { name: 'A<b>' }, false), /Lớp A&lt;b&gt;[\s\S]*disabled/);

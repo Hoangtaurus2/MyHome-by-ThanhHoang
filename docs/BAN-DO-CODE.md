@@ -74,7 +74,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/firebase.js**: Khởi tạo Firebase (Auth, Firestore, Storage, App Check), phiên tài khoản con / Guest, chế độ emulator.
 - Export: signInResolver, onAppCheckFailure, AUTH_REDIRECT_KEY, warmUpSignIn, rootFirestore, auth, db, functions, activateManagedFirebaseSession, activateGuestFirebaseSession, isGuestFirebaseSession, returnToParentFirebaseSession, clearManagedFirebaseSessions, managedSessionDepth, storageObjectUrl, currentStorage, isLocalEmulator, firebaseProjectId
-- Dùng ở: main.js, admin-users.js, anki-store.js, auth.js, backup-dialog.js, calendar-store.js, card-guide.js, cloud-store.js và 27 file khác
+- Dùng ở: main.js, admin-users.js, anki-store.js, auth.js, backup-dialog.js, calendar-store.js, card-guide.js, class-roster.js và 28 file khác
 - Test: account-switcher, guest-visit-speed, local-emulator, managed-accounts, page-speed
 
 **src/hiu/collector.js**: Đoạn mã chạy BÊN TRONG trang student.hiu.vn: tiện ích MyHome (menu Cập nhật TKB) chèn vào trang, sau hiu-shim.js. scripts/build-extension.mjs bọc file này trong…
@@ -87,7 +87,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/access-policy.js**: Luật vai trò và quyền dùng chung (Admin, Mod, Member, User): ai làm được gì, hồ sơ mới khi đăng kí Google, escapeHtml.
 - Export: ROLES, STATUSES, ACCOUNT_TYPES, TITLE_CODES, TITLE_OPTIONS, PERMISSIONS, SCOPE_TYPES, BOOTSTRAP_EMAIL, hasActivePermission, grantApplies, canContributeResources, canManageResource, normalizeProfile, isActiveMember, isAdmin, canManageUser, canChangeUserRoleOrStatus, canReadSharedResource, canUpdateSharedResource, escapeHtml, GMAIL_ONLY_MESSAGE, isGmailAddress, createProfileFromGoogleUser
-- Dùng ở: main.js, account-menu.js, admin-users.js, anatomy-books.js, app-info.js, ask-confirm.js, auth.js, backup-dialog.js và 19 file khác
+- Dùng ở: main.js, account-menu.js, admin-users.js, anatomy-books.js, app-info.js, ask-confirm.js, auth.js, backup-dialog.js và 20 file khác
 - Test: access-grants, admin-users-dashboard, gmail-only, managed-accounts-emulator.integration, user-database-environments
 
 **src/modules/account-display.js**: Cách hiển thị tài khoản trong menu: chữ trên avatar và dòng "Loại · mail".
@@ -101,7 +101,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: account-menu
 
 **src/modules/admin-users.js**: Trang Quản trị người dùng (Admin): danh sách tài khoản, đổi vai / trạng thái / chức danh, tặng quà, thống kê từng người.
-- Export: accountTitle, titleCodeFor, titleChoices, summarizeAdminUsers, filterAdminUsers, studyTimeLine, mergeStudyYears, buildAdminUserUpdate, buildManagedTitleUpdate, buildGrantId, buildGrantRecord, buildRevokedGrant, renderAdminUsers, mountAdminUsers, summaryMarkup, leavesDrlRanking, needsConfirmation, readsLine
+- Export: accountTitle, titleCodeFor, titleChoices, summarizeAdminUsers, filterAdminUsers, studyTimeLine, mergeStudyYears, buildAdminUserUpdate, buildManagedTitleUpdate, renderAdminUsers, mountAdminUsers, summaryMarkup, leavesDrlRanking, needsConfirmation, readsLine, classRowMarkup
 - Dùng ở: main.js
 - Test: admin-users-dashboard, study-fire, study-time, user-database-environments
 
@@ -216,6 +216,11 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Dùng ở: card-guide.js, lesson-builder.js, library.js, study-room.js
 - Test: card-guide, card-tools
 
+**src/modules/class-roster.js**: Lớp học (0.7.57): Thư viện và Phòng học chỉ mở cho User/Member được Admin tick thuộc lớp (mặc định K25-KP2).
+- Export: DEFAULT_CLASS_NAME, CLASS_ROUTES, needsClass, classNameOf, classBlocked, classLockedPageHtml, resetClassAccess, classState, loadClassAccess
+- Dùng ở: main.js, admin-users.js
+- Test: class-roster
+
 **src/modules/cloud-store.js**: Tạo ref mỗi lần dùng để luôn đi theo phiên đang hoạt động (tài khoản con / Guest có database riêng). Link được chia ba tài liệu theo quyền (xem…
 - Export: subscribeSharedLibrary, subscribeLecturerProfiles, updateDriveLinks, updateLecturerProfiles, migrateLocalLibraryIfEmpty
 - Dùng ở: data-backup.js, lesson-builder-dialog.js, library.js, living-room.js, study-room.js
@@ -290,7 +295,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/firestore-metered.js**: Firestore có đếm lượt đọc: dùng thay 'firebase/firestore' trong app (mọi hàm khác giữ nguyên). Chỉ đếm dữ liệu lấy từ máy chủ; dữ liệu từ bộ nhớ trên máy không tính.
 - Export: getDoc, getDocs, onSnapshot, runTransaction
-- Dùng ở: admin-users.js, anki-store.js, calendar-store.js, card-guide.js, cloud-store.js, curriculum-store.js, data-backup.js, drl-events-store.js và 17 file khác
+- Dùng ở: admin-users.js, anki-store.js, calendar-store.js, card-guide.js, class-roster.js, cloud-store.js, curriculum-store.js, data-backup.js và 18 file khác
 
 **src/modules/greeting.js**: Ngày tháng tiếng Việt và tên gọi theo tài khoản đang dùng.
 - Export: formatVietnameseDate, formatFullVietnameseDate, formatShortVietnameseDate, greetingName, givenName

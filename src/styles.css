@@ -1769,8 +1769,9 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .admin-overview-alert { color: var(--terracotta); }
 .admin-read-usage:empty { display: none; }
 .admin-read-details > summary { cursor: pointer; font-size: 13px; color: var(--muted); }
-.admin-grant-link { margin-top: 10px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 13px; cursor: pointer; }
-.admin-grant-link:hover { text-decoration: underline; }
+.admin-class-name { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.admin-class-name:hover { text-decoration: underline; }
+.admin-class-check { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--terracotta); cursor: pointer; }
 .admin-read-usage h2 { font-size: 18px; margin: 0 0 4px; }
 .read-usage-table-wrap { overflow-x: auto; }
 .read-usage-table { width: 100%; border-collapse: collapse; font-size: 14px; }

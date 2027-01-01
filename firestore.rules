@@ -28,6 +28,11 @@ service cloud.firestore {
     function isMember() {
       return isActive() && profile(request.auth.uid).data.role == 'member';
     }
+    // Lớp (0.7.57): Thư viện, Phòng học chỉ mở cho User/Member được Admin tick thuộc lớp (classMembers/{uid}); Admin, Mod luôn vào được.
+    function classAccess() {
+      return isAdmin() || isMod()
+        || (isActive() && exists(/databases/$(database)/documents/classMembers/$(request.auth.uid)));
+    }
     function ownsActiveProfile(uid) {
       return signedIn() && request.auth.uid == uid && profile(uid).data.status == 'active';
     }
@@ -394,13 +399,26 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Danh sách lớp: Admin tick / bỏ tick; mỗi người chỉ đọc được bản ghi của mình.
+    match /classMembers/{uid} {
+      allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow list, delete: if isAdmin();
+      allow create, update: if isAdmin() && request.resource.data.keys().hasOnly(['at', 'by']);
+    }
+    // Tên lớp (mặc định K25-KP2): Admin bấm vào tên trong Quản trị để đổi.
+    match /shared/classInfo {
+      allow read: if signedIn();
+      allow write: if isAdmin() && request.resource.data.keys().hasOnly(['name', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40;
+    }
+
     match /shared/libraryPublic {
       allow read: if true;
       allow write: if isAdmin();
     }
 
     match /shared/libraryPrivate {
-      allow read: if isActive();
+      allow read: if classAccess();
       allow write: if isAdmin();
     }
 
@@ -461,7 +479,7 @@ service cloud.firestore {
     }
 
     match /shared/libraryMember {
-      allow read: if isActive();
+      allow read: if classAccess();
       allow write: if isAdmin();
     }
 
@@ -568,7 +586,7 @@ service cloud.firestore {
         && existsAfter(deckHistoryPath(deckId, resource.data.version));
     }
     match /ankiDecks/{deckId} {
-      allow get: if canEditAnki() || (isActive() && resource.data.status == 'published');
+      allow get: if canEditAnki() || (classAccess() && resource.data.status == 'published');
       allow list: if canEditAnki();
       allow create: if canEditAnki() && validAnkiDeck(request.resource.data);
       allow update: if validAnkiDeck(request.resource.data) && (isAdmin() || (isMod() && modDeckUpdate(deckId)));

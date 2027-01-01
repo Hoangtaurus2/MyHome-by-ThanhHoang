@@ -81,7 +81,12 @@ try {
 
   await seed('users/user-active', profile('user-active'));
   await seed('users/user-suspended', profile('user-suspended', 'user', 'suspended'));
+  // 0.7.57: Thư viện, Phòng học chỉ cho User/Member thuộc lớp (classMembers/{uid}).
+  await seed('users/user-noclass', profile('user-noclass'));
+  await assertFails(getDoc(doc(auth('user-active'), 'shared/libraryPrivate')));
+  await seed('classMembers/user-active', { at: stamp, by: 'seed' });
   await assertSucceeds(getDoc(doc(auth('user-active'), 'shared/libraryPrivate')));
+  await assertFails(getDoc(doc(auth('user-noclass'), 'shared/libraryPrivate')));
   await assertFails(getDoc(doc(auth('user-suspended'), 'shared/libraryPrivate')));
 
   // Đăng kí bằng Google: tự tạo hồ sơ User đang hoạt động; không tự cho mình làm Member.
@@ -97,6 +102,7 @@ try {
   const password = env.authenticatedContext('pw-1', { email: 'pw-1@gmail.com', email_verified: true, firebase: { sign_in_provider: 'password' } }).firestore();
   await assertFails(setDoc(doc(password, 'users/pw-1'), signUp('pw-1', 'user', 'active')));
   await seed('users/member-1', profile('member-1', 'member'));
+  await seed('classMembers/member-1', { at: stamp, by: 'seed' });
   // Audio/Docs/Anki (shared/libraryMember): tài khoản active đọc (User giới hạn số link mở thử ở web); Guest, tài khoản bị khóa bị chặn.
   await seed('shared/libraryMember', { driveLinks: { 'course:x:lecturer:y:resource:audio': 'hidden' } });
   await seed('users/mod-lib', profile('mod-lib', 'mod'));
@@ -538,6 +544,23 @@ try {
   await assertSucceeds(getDoc(doc(auth('user-active'), 'shared/leaderboard')));
   await assertSucceeds(getDoc(doc(guest(), 'shared/leaderboard')));
   await assertFails(setDoc(doc(auth('admin-1'), 'shared/leaderboard'), { day: 'x' }));
+  // Lớp: Admin tick / bỏ tick và đổi tên lớp; người khác chỉ đọc bản ghi của mình, không tự thêm mình vào lớp.
+  await assertFails(getDoc(doc(auth('user-noclass'), 'shared/libraryMember')));
+  await assertFails(getDoc(doc(auth('user-noclass'), 'ankiDecks/published')));
+  await assertSucceeds(getDoc(doc(auth('mod-1'), 'ankiDecks/published')));
+  await assertFails(setDoc(doc(auth('user-noclass'), 'classMembers/user-noclass'), { at: stamp, by: 'user-noclass' }));
+  await assertSucceeds(getDoc(doc(auth('user-active'), 'classMembers/user-active')));
+  await assertFails(getDoc(doc(auth('user-active'), 'classMembers/member-1')));
+  await assertFails(getDocs(collection(auth('user-active'), 'classMembers')));
+  await assertSucceeds(setDoc(doc(adminDb, 'classMembers/user-noclass'), { at: serverTimestamp(), by: 'bootstrap-admin' }));
+  await assertSucceeds(getDoc(doc(auth('user-noclass'), 'ankiDecks/published')));
+  await assertFails(setDoc(doc(adminDb, 'classMembers/extra'), { at: stamp, role: 'x' }));
+  await assertSucceeds(getDocs(collection(adminDb, 'classMembers')));
+  await assertSucceeds(deleteDoc(doc(adminDb, 'classMembers/user-noclass')));
+  await assertSucceeds(setDoc(doc(adminDb, 'shared/classInfo'), { name: 'K25-KP2', updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(adminDb, 'shared/classInfo'), { name: '' }));
+  await assertFails(setDoc(doc(auth('member-1'), 'shared/classInfo'), { name: 'X' }));
+  await assertSucceeds(getDoc(doc(auth('user-active'), 'shared/classInfo')));
   console.log('PASS Firestore Rules behavior matrix');
 } finally {
   await env.cleanup();

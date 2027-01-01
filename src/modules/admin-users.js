@@ -3,9 +3,7 @@ import {
   canChangeUserRoleOrStatus,
   escapeHtml,
   normalizeProfile,
-  PERMISSIONS,
   ROLES,
-  SCOPE_TYPES,
   STATUSES,
   TITLE_OPTIONS
 } from './access-policy.js';
@@ -14,6 +12,7 @@ import { dayOf, studyTotals } from './study-time.js';
 import { GIFTS, GIFT_KEYS, activeGifts, giftCells, giftDaysLeft, giftUntil } from './study-fire.js';
 import { shown } from './read-meter.js';
 import { currentSemesterLabel } from './drl-events.js';
+import { DEFAULT_CLASS_NAME, classNameOf, needsClass } from './class-roster.js';
 import { adminReadsMarkup, adminReadsTotals, buildReadRows, clockTime, nextPeriod, sortReadRows } from './read-usage-view.js';
 
 const ALL = 'all';
@@ -91,30 +90,6 @@ export function buildManagedTitleUpdate(next, timestamp = () => null) {
   return { titleCode: next.titleCode, title: String(next.title || '').trim(), updatedAt: timestamp() };
 }
 
-export function buildGrantId(uid, permission, scopeType, scopeId) {
-  return `${uid}_${permission}_${scopeType}_${scopeId}`;
-}
-
-export function buildGrantRecord(values, actorUid, timestamp = () => null) {
-  return {
-    uid: values.uid,
-    permission: values.permission,
-    scopeType: values.scopeType,
-    scopeId: String(values.scopeId || '').trim(),
-    status: 'active',
-    reason: String(values.reason || '').trim(),
-    grantedBy: actorUid,
-    grantedAt: timestamp(),
-    expiresAt: values.expiresAt || null,
-    revokedBy: null,
-    revokedAt: null
-  };
-}
-
-export function buildRevokedGrant(grant, actorUid, reason, timestamp = () => null) {
-  return { status: 'revoked', revokedBy: actorUid, revokedAt: timestamp(), reason: String(reason || '').trim() };
-}
-
 export function renderAdminUsers() {
   return `<section class="page admin-users">
     <span class="eyebrow admin-eyebrow">Quản trị</span>
@@ -133,7 +108,8 @@ export function renderAdminUsers() {
 export function mountAdminUsers(root) {
   let active = true;
   let users = [];
-  let grants = [];
+  let classUids = new Set(); // classMembers: tài khoản Admin đã tick thuộc lớp
+  let className = DEFAULT_CLASS_NAME;
   let readsByUid = {};
   let drlByUid = {}; // uid → tổng ĐRL học kì hiện tại (drlScores)
   let openReadUid = '';
@@ -169,7 +145,7 @@ export function mountAdminUsers(root) {
       return readByUid[user.uid] ? { ...readByUid[user.uid], name, gifts, study, studyDays, joined, drl, role: user.role || '' } : { uid: user.uid, name, gifts, study, studyDays, joined, drl, email: user.email || '', role: user.role || '', today: 0, month: 0, lastMonth: 0, total: 0, summary: null };
     }), sortKey, periods);
     const userFor = uid => users.find(user => user.uid === uid);
-    readsRoot.innerHTML = adminReadsMarkup(rows, { openUid: openReadUid, sortKey, periods, detail: row => { const user = userFor(row.uid); return detailMarkup(user, grants.filter(grant => grant.uid === row.uid), studyYears.has(row.uid) ? studyTimeLine(mergeStudyYears(studyYears.get(row.uid))) : 'Chưa học', readsLine(row),  Boolean(user && actor && canChangeUserRoleOrStatus(actor, user, user))); } });
+    readsRoot.innerHTML = adminReadsMarkup(rows, { openUid: openReadUid, sortKey, periods, detail: row => { const user = userFor(row.uid); return detailMarkup(user, { name: className, member: classUids.has(row.uid) }, studyYears.has(row.uid) ? studyTimeLine(mergeStudyYears(studyYears.get(row.uid))) : 'Chưa học', readsLine(row),  Boolean(user && actor && canChangeUserRoleOrStatus(actor, user, user))); } });
   };
   // Bấm nút quà: cộng 1 ngày ngay trên màn hình (bấm 1 lần hiện 1, 2 lần hiện 2), rồi mới ghi Firestore; lỗi thì trả lại như cũ.
   const giveGift = async (uid, key, days, revoke = false) => {
@@ -202,7 +178,9 @@ export function mountAdminUsers(root) {
     firestore = api; database = firebase.db; actor = auth.getSession();
     unsubs.push(
       live.listenQuery('users', firestore.collection(database, 'users'), snapshot => { users = snapshot.docs.map(item => normalizeProfile(item.data())).sort((a, b) => (a.email || '').localeCompare(b.email || '')); render(); }, () => { if (active) readsRoot.textContent = 'Không thể tải danh sách người dùng.'; }),
-      live.listenQuery('accessGrants', firestore.collection(database, 'accessGrants'), snapshot => { grants = snapshot.docs.map(item => ({ id: item.id, ...item.data() })); render(); }, () => { grants = []; render(); }),
+      // Lớp (Thư viện, Phòng học chỉ mở cho User/Member thuộc lớp): danh sách tick và tên lớp.
+      live.listenQuery('classMembers', firestore.collection(database, 'classMembers'), snapshot => { classUids = new Set(snapshot.docs.map(item => item.id)); render(); }, () => {}),
+      live.listenDoc(firestore.doc(database, 'shared', 'classInfo'), snapshot => { className = classNameOf(snapshot.exists() ? snapshot.data() : null); render(); }, () => {}),
       // Quà của mọi tài khoản (users/{uid}/gifts/current): 1 lượt đọc mỗi tài khoản có quà, để hiện "🦉 Cú đêm (2)" cạnh tên.
       live.listenQuery('adminGifts', firestore.collectionGroup(database, 'gifts'), snapshot => { snapshot.docs.forEach(item => { const uid = item.ref.parent.parent?.id; if (uid && item.id === 'current') giftCache.set(uid, item.data() || {}); }); render(); }, () => {}),
       // Giờ ngồi học mọi tài khoản (users/{uid}/ankiActivity/{năm}): mở trang đọc 1 lượt mỗi tài khoản·năm, sau đó chỉ đọc lại tài liệu vừa đổi (mỗi bạn ghi ~10 phút/lần khi đang học).
@@ -217,6 +195,8 @@ export function mountAdminUsers(root) {
   root.addEventListener('change', event => {
     const inline = event.target.closest('[data-admin-inline]');
     if (inline) { changeUserField(users.find(user => user.uid === inline.dataset.uid), inline.dataset.adminInline, inline.value); return; }
+    const classBox = event.target.closest('[data-admin-class]');
+    if (classBox) { setClassMember(classBox.dataset.uid, classBox.checked); return; }
     if (event.target.matches('[data-admin-filter]')) { filters[event.target.dataset.adminFilter] = event.target.value; render(); } });
   root.addEventListener('click', event => {
     const sort = event.target.closest('[data-read-sort]');
@@ -229,10 +209,7 @@ export function mountAdminUsers(root) {
     if (giftClear) { clearGifts(giftClear.dataset.uid); return; }
     const readRow = event.target.closest('[data-read-user]');
     if (readRow) { openReadUid = openReadUid === readRow.dataset.readUser ? '' : readRow.dataset.readUser; render(); return; }
-    const addGrant = event.target.closest('[data-admin-add-grant]');
-    if (addGrant) openGrantEditor(users.find(user => user.uid === addGrant.dataset.adminAddGrant));
-    const revokeGrant = event.target.closest('[data-admin-revoke-grant]');
-    if (revokeGrant) openGrantRevoke(grants.find(grant => grant.id === revokeGrant.dataset.adminRevokeGrant));
+    if (event.target.closest('[data-admin-class-rename]')) { openClassRename(); return; }
     if (event.target.closest('[data-admin-close-dialog]')) { dialogRoot.innerHTML = ''; render(); }
   });
 
@@ -264,42 +241,35 @@ export function mountAdminUsers(root) {
     confirm.addEventListener('click', () => save(confirm));
   }
 
-  function openGrantEditor(user) {
-    if (!user || !actor) return;
-    dialogRoot.innerHTML = grantEditorMarkup(user);
-    const form = dialogRoot.querySelector('[data-admin-grant-form]');
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
-      const values = Object.fromEntries(new FormData(form));
-      const scopeId = values.scopeType === 'global' ? 'all' : String(values.scopeId || '').trim();
-      const reason = String(values.reason || '').trim();
-      if (!scopeId || !reason) return;
-      const expiresAt = values.expiresAt ? firestore.Timestamp.fromDate(new Date(values.expiresAt)) : null;
-      const record = buildGrantRecord({ ...values, uid: user.uid, scopeId, expiresAt }, actor.uid, firestore.serverTimestamp);
-      const id = buildGrantId(user.uid, record.permission, record.scopeType, record.scopeId);
-      const submit = form.querySelector('[type="submit"]');
-      submit.disabled = true;
-      try {
-        await firestore.setDoc(firestore.doc(database, 'accessGrants', id), record);
-        dialogRoot.innerHTML = '';
-      } catch { submit.disabled = false; form.querySelector('[data-admin-dialog-error]').textContent = 'Không thể cấp grant. Vui lòng thử lại.'; }
-    });
+  // Tick / bỏ tick "Lớp …": thêm hoặc xoá classMembers/{uid}; lỗi thì trả ô về như cũ.
+  async function setClassMember(uid, member) {
+    if (!firestore || !uid) return;
+    const before = classUids.has(uid);
+    if (member) classUids.add(uid); else classUids.delete(uid);
+    render();
+    try {
+      const ref = firestore.doc(database, 'classMembers', uid);
+      if (member) await firestore.setDoc(ref, { at: firestore.serverTimestamp(), by: actor?.uid || '' });
+      else await firestore.deleteDoc(ref);
+    } catch { if (before) classUids.add(uid); else classUids.delete(uid); render(); }
   }
 
-  function openGrantRevoke(grant) {
-    if (!grant || grant.status !== 'active' || !actor) return;
-    dialogRoot.innerHTML = revokeGrantMarkup(grant);
-    const form = dialogRoot.querySelector('[data-admin-revoke-form]');
+  // Bấm tên lớp: đổi tên (mọi tài khoản đã tick vẫn thuộc lớp, chỉ đổi chữ).
+  function openClassRename() {
+    if (!firestore) return;
+    dialogRoot.innerHTML = classRenameMarkup(className);
+    const form = dialogRoot.querySelector('[data-admin-class-form]');
+    const input = form.querySelector('input');
+    input.focus({ preventScroll: true }); input.select();
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      const reason = String(new FormData(form).get('reason') || '').trim();
-      if (!reason) return;
+      const name = classNameOf({ name: input.value });
       const submit = form.querySelector('[type="submit"]');
       submit.disabled = true;
       try {
-        await firestore.updateDoc(firestore.doc(database, 'accessGrants', grant.id), buildRevokedGrant(grant, actor.uid, reason, firestore.serverTimestamp));
+        await firestore.setDoc(firestore.doc(database, 'shared', 'classInfo'), { name, updatedAt: firestore.serverTimestamp() });
         dialogRoot.innerHTML = '';
-      } catch { submit.disabled = false; form.querySelector('[data-admin-dialog-error]').textContent = 'Không thể thu hồi grant. Vui lòng thử lại.'; }
+      } catch { submit.disabled = false; form.querySelector('[data-admin-dialog-error]').textContent = 'Chưa lưu được. Vui lòng thử lại.'; }
     });
   }
 
@@ -324,8 +294,8 @@ export const needsConfirmation = (current, next) => current.role !== next.role |
 function inlineSelect(user, field, values, selected, editable, label = labelValue) { if (!editable) return escapeHtml(label(selected) || '—'); return `<select class="admin-inline-select" data-admin-inline="${field}" data-uid="${escapeHtml(user.uid)}" aria-label="${field === 'role' ? 'Vai trò' : field === 'status' ? 'Trạng thái' : 'Chức danh'}">${values.map(value => `<option value="${escapeHtml(value)}" ${value === selected ? 'selected' : ''}>${escapeHtml(label(value) || '— Chưa chọn —')}</option>`).join('')}</select>`; }
 // Lượt đọc (đã cộng 20%) của một tài khoản: hôm nay, tháng này, tổng.
 export const readsLine = row => { const n = value => shown(value || 0).toLocaleString('vi-VN'); return `Hôm nay: ${n(row?.today)}\nTháng này: ${n(row?.month)}\nTổng: ${n(row?.total)}`; };
-function detailMarkup(user, grants, study = '', reads = '', editable = false) { const title = accountTitle(user); const grantList = grants; if (!user) return ''; const lockedRole = !editable || user.isManaged; return `<section class="admin-detail-section"><dl><dt>Vai trò</dt><dd>${inlineSelect(user, 'role', ROLES, user.role, !lockedRole)}</dd><dt>Trạng thái</dt><dd>${inlineSelect(user, 'status', STATUSES, user.status, !lockedRole)}</dd><dt>Chức danh</dt><dd>${inlineSelect(user, 'title', titleChoices(title), title, editable, value => value)}</dd><dt>Thời gian</dt><dd class="admin-lines" data-admin-study>${escapeHtml(study || 'Đang tải…')}</dd><dt>Dữ liệu</dt><dd class="admin-lines">${escapeHtml(reads)}</dd></dl></section>${grantList.length ? `<section class="admin-detail-section"><div class="admin-section-heading"><h3>Quyền theo phạm vi</h3><button type="button" class="outline-btn" data-admin-add-grant="${escapeHtml(user.uid)}">Cấp quyền</button></div><ul class="admin-grants">${grantList.map(grant => `<li><span><strong>${escapeHtml(grant.permission || '')}</strong><small>${escapeHtml(grant.scopeType || '')}: ${escapeHtml(grant.scopeId || '')} · ${escapeHtml(grant.status || '')}</small></span>${grant.status === 'active' ? `<button type="button" data-admin-revoke-grant="${escapeHtml(grant.id)}">Thu hồi</button>` : ''}</li>`).join('')}</ul></section>` : `<button type="button" class="admin-grant-link" data-admin-add-grant="${escapeHtml(user.uid)}">+ Cấp quyền</button>`}`; }
-function selectField(name, label, values, selected, locked = false) { return `<label>${label}<select name="${name}"${locked ? ' disabled' : ''}>${values.map(value => `<option value="${value}" ${value === selected ? 'selected' : ''}>${escapeHtml(labelValue(value))}</option>`).join('')}</select></label>`; }
+function detailMarkup(user, cls, study = '', reads = '', editable = false) { const title = accountTitle(user); if (!user) return ''; const lockedRole = !editable || user.isManaged; return `<section class="admin-detail-section"><dl><dt>Vai trò</dt><dd>${inlineSelect(user, 'role', ROLES, user.role, !lockedRole)}</dd><dt>Trạng thái</dt><dd>${inlineSelect(user, 'status', STATUSES, user.status, !lockedRole)}</dd><dt>Chức danh</dt><dd>${inlineSelect(user, 'title', titleChoices(title), title, editable, value => value)}</dd><dt>Thời gian</dt><dd class="admin-lines" data-admin-study>${escapeHtml(study || 'Đang tải…')}</dd><dt>Dữ liệu</dt><dd class="admin-lines">${escapeHtml(reads)}</dd>${needsClass(user.role) ? classRowMarkup(user, cls, editable) : ''}</dl></section>`; }
+// Dòng "Lớp K25-KP2 [ ]": bấm tên lớp để đổi, tick = thuộc lớp (được vào Thư viện, Phòng học).
+export function classRowMarkup(user, cls, editable = true) { const name = escapeHtml(cls?.name || DEFAULT_CLASS_NAME); return `<dt>${editable ? `<button type="button" class="admin-class-name" data-admin-class-rename title="Bấm để đổi tên lớp">Lớp ${name}</button>` : `Lớp ${name}`}</dt><dd><input type="checkbox" class="admin-class-check" data-admin-class data-uid="${escapeHtml(user.uid)}" aria-label="Thuộc lớp ${name}"${cls?.member ? ' checked' : ''}${editable ? '' : ' disabled'}></dd>`; }
+function classRenameMarkup(name) { return `<div class="admin-dialog-backdrop"><section class="admin-dialog" role="dialog" aria-modal="true"><header><div><h2>Đổi tên lớp</h2></div><button type="button" data-admin-close-dialog aria-label="Đóng">×</button></header><form data-admin-class-form><label>Tên lớp<input name="name" maxlength="40" required value="${escapeHtml(name)}"></label><p class="admin-dialog-error" data-admin-dialog-error></p><footer><button type="button" class="outline-btn" data-admin-close-dialog>Hủy</button><button type="submit" class="primary-btn">Lưu</button></footer></form></section></div>`; }
 function confirmationMarkup(current, next) { const rows = [['Vai trò', current.role, next.role], ['Trạng thái', current.status, next.status]].filter(([, before, after]) => before !== after); return `<div class="admin-dialog-backdrop"><section class="admin-dialog" role="dialog" aria-modal="true"><header><div><h2>Xác nhận thay đổi</h2><p>${escapeHtml(current.email)}</p></div><button type="button" data-admin-close-dialog aria-label="Đóng">×</button></header><dl class="admin-change-list">${rows.map(([key, before, after]) => `<dt>${key}</dt><dd>${escapeHtml(labelValue(before))} → <strong>${escapeHtml(labelValue(after))}</strong></dd>`).join('')}</dl><p class="admin-dialog-error" data-admin-dialog-error></p><footer><button type="button" class="outline-btn" data-admin-close-dialog>Quay lại</button><button type="button" class="primary-btn" data-admin-confirm-update>Xác nhận</button></footer></section></div>`; }
-function grantEditorMarkup(user) { return `<div class="admin-dialog-backdrop"><section class="admin-dialog" role="dialog" aria-modal="true"><header><div><span class="eyebrow">Cấp quyền</span><h2>${escapeHtml(user.email)}</h2></div><button type="button" data-admin-close-dialog aria-label="Đóng">×</button></header><form data-admin-grant-form><div class="admin-form-grid">${selectField('permission', 'Quyền', PERMISSIONS, 'contribute_resources')}${selectField('scopeType', 'Phạm vi', SCOPE_TYPES, 'course')}<label>Mã phạm vi<input name="scopeId" required placeholder="Ví dụ: rh3002"></label><label>Hết hạn<input name="expiresAt" type="datetime-local"></label></div><label>Lý do bắt buộc<textarea name="reason" required></textarea></label><p class="admin-dialog-error" data-admin-dialog-error></p><footer><button type="button" class="outline-btn" data-admin-close-dialog>Hủy</button><button type="submit" class="primary-btn">Cấp grant</button></footer></form></section></div>`; }
-function revokeGrantMarkup(grant) { return `<div class="admin-dialog-backdrop"><section class="admin-dialog" role="dialog" aria-modal="true"><header><div><span class="eyebrow">Thu hồi quyền</span><h2>${escapeHtml(grant.permission)}</h2></div><button type="button" data-admin-close-dialog aria-label="Đóng">×</button></header><form data-admin-revoke-form><p>${escapeHtml(grant.scopeType)}: ${escapeHtml(grant.scopeId)}</p><label>Lý do bắt buộc<textarea name="reason" required></textarea></label><p class="admin-dialog-error" data-admin-dialog-error></p><footer><button type="button" class="outline-btn" data-admin-close-dialog>Hủy</button><button type="submit" class="primary-btn">Thu hồi grant</button></footer></form></section></div>`; }

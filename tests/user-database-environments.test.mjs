@@ -115,7 +115,7 @@ assert.match(rules, /request\.resource\.data\.keys\(\)\.hasAll\(\[\s*'ownerUid',
 assert.match(rules, /match \/auditLogs\/\{logId\} \{\s*allow read: if isAdmin\(\);\s*allow write: if false;/s);
 assert.match(rules, /match \/userUsage\/\{uid\} \{\s*allow read: if isAdmin\(\) \|\| ownsActiveProfile\(uid\);\s*allow write: if false;/s);
 assert.match(rules, /match \/shared\/libraryPublic \{\s*allow read: if true;\s*allow write: if isAdmin\(\);/s);
-assert.match(rules, /match \/shared\/libraryPrivate \{\s*allow read: if isActive\(\);\s*allow write: if isAdmin\(\);/s);
+assert.match(rules, /match \/shared\/libraryPrivate \{\s*allow read: if classAccess\(\);\s*allow write: if isAdmin\(\);/s);
 assert.match(rules, /match \/shared\/library \{\s*allow read: if isAdmin\(\);\s*allow write: if isAdmin\(\);/s);
 assert.match(rules, /resource\.data\.editorIds\.hasAny\(\[request\.auth\.uid\]\)/);
 assert.match(rules, /function ownsActiveProfile\(uid\)/);

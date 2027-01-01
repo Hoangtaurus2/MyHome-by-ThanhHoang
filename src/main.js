@@ -13,6 +13,7 @@ import { studyActivityFor } from './modules/study-today.js';
 import { withLocalTime } from './modules/study-time.js';
 import { ensureFire, showsFire } from './modules/study-fire.js';
 import { guardLocked, guardLockedUntil, loadGuard, lockedPageHtml } from './modules/study-guard.js';
+import { classBlocked, classLockedPageHtml, classState, loadClassAccess, resetClassAccess } from './modules/class-roster.js';
 import { syncCritters } from './modules/critters.js';
 import {
   endSession,
@@ -204,6 +205,14 @@ function renderApp() {
     activeRouteCleanup?.(); activeRouteCleanup = null;
     // Vi phạm học thẻ lần 4 trong tuần (study-guard.js): khoá 24 giờ, chỉ còn menu tài khoản để đăng xuất.
     if (account && !guestSession && guardLocked(account.uid)) { pageRoot.innerHTML = lockedPageHtml(guardLockedUntil()); return; }
+    // Thư viện, Phòng học: User/Member phải được Admin tick thuộc lớp (class-roster.js).
+    if (account && !guestSession && classBlocked(key, role, classState(account.uid).member)) {
+      const cls = classState(account.uid);
+      pageRoot.innerHTML = cls.member === null ? '<p class="page route-loading" role="status">Đang mở…</p>' : classLockedPageHtml(cls.name);
+      if (cls.member === null) loadClassAccess(account.uid).then(result => { if (ticket !== navigationTicket) return; if (result.member) navigate(key, false); else pageRoot.innerHTML = classLockedPageHtml(result.name); });
+      if (updateHash) history.replaceState(null, '', `#${key}`);
+      return;
+    }
     if (!route.render) {
       pageRoot.innerHTML = '<p class="page route-loading" role="status">Đang mở…</p>';
       try { Object.assign(route, await route.load()); } catch {
@@ -387,7 +396,7 @@ let listenerOwner = account?.uid || '';
 onSessionChanged(nextAccount => {
   debugMark('Firebase kiểm tra đăng nhập xong');
   // Đổi tài khoản / đăng xuất: đóng các kênh dữ liệu của tài khoản cũ (kênh giữ suốt phiên, xem live-listeners.js).
-  if ((nextAccount?.uid || '') !== listenerOwner) { flushReads(); closeAllListeners(); listenerOwner = nextAccount?.uid || ''; }
+  if ((nextAccount?.uid || '') !== listenerOwner) { flushReads(); closeAllListeners(); resetClassAccess(); listenerOwner = nextAccount?.uid || ''; }
   account = nextAccount;
   authChecked = true;
   watchPersonalCourseOrder(rootDb, account?.status === 'active' && account?.role === 'member' ? account.uid : '');

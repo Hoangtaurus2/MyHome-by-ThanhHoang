@@ -74,7 +74,7 @@ const cloud = readFileSync(new URL('../src/modules/cloud-store.js', import.meta.
 assert.match(cloud, /const memberLibraryRef = \(\) => doc\(db, 'shared', 'libraryMember'\)/);
 assert.match(cloud, /splitLibraryLinks/);
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
-assert.match(rules, /match \/shared\/libraryMember \{\s*allow read: if isActive\(\);\s*allow write: if isAdmin\(\);/s);
+assert.match(rules, /match \/shared\/libraryMember \{\s*allow read: if classAccess\(\);\s*allow write: if isAdmin\(\);/s);
 
 console.log('PASS library resource access');
 

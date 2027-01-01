@@ -57,5 +57,5 @@ assert.match(palette, /role === 'guest'\) \{ preview\.innerHTML = lockedPreviewH
 assert.match(palette, /useTrial\(uid, role, 'search', key\)/);
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 assert.match(rules, /match \/shared\/ankiIndex \{\s*allow read: if true;/);
-assert.match(rules, /allow get: if canEditAnki\(\) \|\| \(isActive\(\) && resource\.data\.status == 'published'\);/);
+assert.match(rules, /allow get: if canEditAnki\(\) \|\| \(classAccess\(\) && resource\.data\.status == 'published'\);/);
 console.log('PASS trial usage limits');
