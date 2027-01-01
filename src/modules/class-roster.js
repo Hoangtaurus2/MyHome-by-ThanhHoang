@@ -1,16 +1,17 @@
 // Lớp học (0.7.57): Thư viện và Phòng học chỉ mở cho User/Member được Admin tick thuộc lớp (mặc định K25-KP2).
-// Tên lớp ở shared/classInfo (Admin bấm vào tên để đổi), danh sách lớp ở classMembers/{uid}. Admin, Mod, Guest không bị chặn ở đây.
+// Tên lớp ở shared/classInfo (Admin bấm vào tên để đổi), danh sách lớp ở classMembers/{uid}. Guest luôn bị chặn; Admin, Mod không bị chặn.
 import { escapeHtml } from './access-policy.js';
 
 export const DEFAULT_CLASS_NAME = 'K25-KP2';
 export const CLASS_ROUTES = ['library', 'study-room'];
 export const needsClass = role => ['user', 'member'].includes(role);
+export const isGuestRole = role => role === 'guest';
 export const classNameOf = info => String(info?.name || '').trim().slice(0, 40) || DEFAULT_CLASS_NAME;
 // member: true (thuộc lớp) / false (chưa) / null (đang tải).
-export const classBlocked = (route, role, member) => CLASS_ROUTES.includes(route) && needsClass(role) && member !== true;
+export const classBlocked = (route, role, member) => CLASS_ROUTES.includes(route) && (isGuestRole(role) || (needsClass(role) && member !== true));
 
 export function classLockedPageHtml(name) {
-  return `<section class="page guard-locked" role="alert"><div class="panel guard-locked-card"><span class="eyebrow">Dành cho lớp ${escapeHtml(name)}</span><h1>Chưa mở cho tài khoản này</h1><p>Thư viện và Phòng học chỉ dành cho thành viên lớp <b>${escapeHtml(name)}</b>. Nếu bạn thuộc lớp, nhờ Admin thêm bạn vào lớp.</p></div></section>`;
+  return `<section class="page guard-locked" role="alert"><div class="panel guard-locked-card"><span class="eyebrow">Lớp ${escapeHtml(name)}</span><h1>Khu vực nội bộ</h1><p>Khu vực nội bộ của lớp ${escapeHtml(name)}, vui lòng liên hệ Admin nếu bạn có nhu cầu truy cập.</p></div></section>`;
 }
 
 let state = { uid: '', member: null, name: DEFAULT_CLASS_NAME };

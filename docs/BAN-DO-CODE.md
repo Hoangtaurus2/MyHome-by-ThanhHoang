@@ -217,7 +217,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: card-guide, card-tools
 
 **src/modules/class-roster.js**: Lớp học (0.7.57): Thư viện và Phòng học chỉ mở cho User/Member được Admin tick thuộc lớp (mặc định K25-KP2).
-- Export: DEFAULT_CLASS_NAME, CLASS_ROUTES, needsClass, classNameOf, classBlocked, classLockedPageHtml, resetClassAccess, classState, loadClassAccess
+- Export: DEFAULT_CLASS_NAME, CLASS_ROUTES, needsClass, isGuestRole, classNameOf, classBlocked, classLockedPageHtml, resetClassAccess, classState, loadClassAccess
 - Dùng ở: main.js, admin-users.js
 - Test: class-roster
 

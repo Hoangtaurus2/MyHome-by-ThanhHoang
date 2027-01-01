@@ -180,7 +180,7 @@ Không tạo hệ permission tùy ý do Admin nhập. Chỉ dùng enum đã đư
 - Thư viện và Phòng học chỉ mở cho User/Member thuộc lớp (mặc định **K25-KP2**). Admin tick ô "Lớp K25-KP2" trong chi tiết tài khoản ở Quản trị → tạo `classMembers/{uid}`; bỏ tick thì xoá.
 - Tên lớp ở `shared/classInfo.name`, Admin bấm vào tên lớp để đổi. Chỉ có một lớp.
 - Luật: `shared/libraryPrivate`, `shared/libraryMember`, `ankiDecks` (bản đã đăng) cần `classAccess()` = Admin, Mod, hoặc tài khoản active có `classMembers/{uid}`. Web (`class-roster.js`) hiện thông báo thay cho hai trang đó.
-- Admin, Mod, Guest không đổi. Nút "+ Cấp quyền" trong Quản trị đã bỏ (0.7.57); dữ liệu `accessGrants` và luật còn giữ.
+- Guest luôn bị chặn hai trang này (chặn ở web; Guest vốn chỉ đọc bản công khai/xem trước). Admin, Mod không đổi. Nút "+ Cấp quyền" trong Quản trị đã bỏ (0.7.57); dữ liệu `accessGrants` và luật còn giữ.
 
 ### 3.1 Admin
 

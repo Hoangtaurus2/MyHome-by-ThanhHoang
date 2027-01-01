@@ -206,6 +206,11 @@ function renderApp() {
     // Vi phạm học thẻ lần 4 trong tuần (study-guard.js): khoá 24 giờ, chỉ còn menu tài khoản để đăng xuất.
     if (account && !guestSession && guardLocked(account.uid)) { pageRoot.innerHTML = lockedPageHtml(guardLockedUntil()); return; }
     // Thư viện, Phòng học: User/Member phải được Admin tick thuộc lớp (class-roster.js).
+    if ((guestVisit || guestSession) && classBlocked(key, 'guest', false)) {
+      pageRoot.innerHTML = classLockedPageHtml(classState('').name);
+      if (updateHash) history.replaceState(null, '', `#${key}`);
+      return;
+    }
     if (account && !guestSession && classBlocked(key, role, classState(account.uid).member)) {
       const cls = classState(account.uid);
       pageRoot.innerHTML = cls.member === null ? '<p class="page route-loading" role="status">Đang mở…</p>' : classLockedPageHtml(cls.name);

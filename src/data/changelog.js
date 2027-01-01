@@ -13,7 +13,7 @@ export const CHANGELOG = [
       ],
       improved: [
         'Tủ "Sách dịch" đổi tên thành "Bản Việt hóa" và chuyển từ Thư viện ra Phòng khách.',
-        'Thư viện và Phòng học chỉ dành cho User/Member thuộc lớp K25-KP2. Trong Quản trị, chi tiết mỗi User/Member có dòng "Lớp K25-KP2" kèm ô tick: tick là thuộc lớp. Bấm vào tên lớp để đổi tên. Người chưa được tick mở Thư viện hoặc Phòng học sẽ thấy thông báo nhờ Admin thêm vào lớp; Admin, Mod và Guest không đổi.'
+        'Thư viện và Phòng học chỉ dành cho User/Member thuộc lớp K25-KP2. Trong Quản trị, chi tiết mỗi User/Member có dòng "Lớp K25-KP2" kèm ô tick: tick là thuộc lớp. Bấm vào tên lớp để đổi tên. Guest và người chưa được tick mở Thư viện hoặc Phòng học sẽ thấy thông báo "Khu vực nội bộ của lớp K25-KP2, vui lòng liên hệ Admin nếu bạn có nhu cầu truy cập". Admin, Mod không đổi.'
       ],
       removed: [
         'Quản trị: bỏ nút "+ Cấp quyền" (quyền theo phạm vi) trong chi tiết tài khoản.'
