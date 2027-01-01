@@ -9,7 +9,7 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       added: [
-        'Thư viện có ô mới "Sách giải phẫu": kệ 8 cuốn giáo trình giải phẫu tiếng Việt (Nguyễn Quang Quyền, Nguyễn Hoàng Vũ, Nguyễn Văn Lâm, Mai Văn Thìn), mỗi cuốn có bìa. Bấm một cuốn là đọc file PDF ngay trong web/app, có nút Mở trên Drive. Guest thấy kệ, đăng nhập mới đọc được.'
+        'Thư viện có ô mới "Sách giải phẫu": kệ 8 cuốn giáo trình giải phẫu tiếng Việt (Nguyễn Quang Quyền, Nguyễn Hoàng Vũ, Nguyễn Văn Lâm, Mai Văn Thìn), mỗi cuốn có bìa. Dưới bìa ghi tác giả, trường, năm; bên phải có 2 nút Xem online (trình xem Google Drive ngay trong web/app) và Tải pdf (tải thẳng file). Guest thấy kệ, đăng nhập mới xem và tải được.'
       ],
       improved: [
         'Ô "Sách dịch" ở Thư viện đổi tên thành "Bản Việt hóa".'

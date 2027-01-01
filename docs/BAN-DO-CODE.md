@@ -110,8 +110,8 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Dùng ở: study-room.js
 - Test: ai-ask
 
-**src/modules/anatomy-books.js**: Sách giải phẫu (0.7.57): ô "Sách giải phẫu" ở Thư viện mở kệ sách PDF tiếng Việt (bìa + tên), bấm một cuốn là đọc file PDF trên Google Drive ngay trong web.
-- Export: ANATOMY_BOOKS, drivePreviewUrl, driveViewUrl, openAnatomyBooks, closeAnatomyBooks
+**src/modules/anatomy-books.js**: Sách giải phẫu (0.7.57): ô "Sách giải phẫu" ở Thư viện mở kệ sách PDF tiếng Việt (bìa + tên), mỗi cuốn có nút Xem online (trình xem Google Drive ngay trong web) và Tải…
+- Export: ANATOMY_BOOKS, drivePreviewUrl, driveDownloadUrl, openAnatomyBooks, closeAnatomyBooks
 - Dùng ở: library.js
 
 **src/modules/anki-cache.js**: Kho nhỏ trên máy (IndexedDB) để không tải lại bộ thẻ và ảnh đã có — tiết kiệm lượt đọc Firebase. Trình duyệt chặn IndexedDB (chế độ riêng tư…) thì chỉ nhớ trong phiên.

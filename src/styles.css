@@ -2532,8 +2532,12 @@ body.practice-zoomed .app-header { display: none; }
 }
 /* Sách giải phẫu (0.7.57): đọc PDF Drive trong khung, thanh trên luôn hiện. */
 .anatomy-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 650; }
-.anatomy-drive { flex: none; text-decoration: none; }
-.anatomy-drive[hidden] { display: none; }
+.anatomy-card { cursor: default; }
+.anatomy-cover { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.anatomy-info { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.anatomy-meta { display: grid; gap: 2px; min-width: 0; }
+.anatomy-actions { display: grid; gap: 6px; flex: none; }
+.anatomy-actions .outline-btn { min-height: 30px; padding: 0 10px; font-size: 12px; text-decoration: none; justify-content: center; }
 .anatomy-view.is-reading .books-bar { position: static; transform: none; box-shadow: none; }
 .anatomy-view.is-reading .books-body { padding: 0; overflow: hidden; }
 .anatomy-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--white); }
