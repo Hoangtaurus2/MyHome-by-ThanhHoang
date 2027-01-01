@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.62',
+    date: '2027-01-01',
+    title: 'Bản Việt hóa: nút Tách hình báo đã tách',
+    status: 'local',
+    changes: {
+      improved: [
+        'Bản Việt hóa (Admin): nút "Tách hình" ghi số chương chưa tách, tách hết thì đổi thành "Đã tách hình" có dấu tích. Sách đã tách trước đây bấm một lần để app kiểm và đánh dấu.'
+      ]
+    }
+  },
+  {
     version: '0.7.61',
     date: '2027-01-01',
     title: 'Phòng khách: nút sách riêng, tách hình mọi kệ sách',

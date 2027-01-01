@@ -10,7 +10,7 @@ import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { escapeHtml } from './access-policy.js';
 import { askConfirm } from './ask-confirm.js';
-import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, guestChapterCount, chapterPath, coverPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, isTextShelf, isAtlasShelf, spreadFits, waitText, splitChapterImages, chapterImagePath, chapterOriginalPath } from './translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, guestChapterCount, chapterPath, coverPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, isTextShelf, isAtlasShelf, spreadFits, waitText, splitChapterImages, chapterImagePath, chapterOriginalPath, unsplitCount } from './translated-books-data.js';
 import { isTauriApp } from './tauri-app.js';
 import { readPins } from './translated-books-pins.js';
 import { openTextBook } from './translated-books-web.js';
@@ -280,6 +280,11 @@ function draw() {
 }
 
 const adminButton = (action, label, iconName = 'plus') => `<button type="button" class="outline-btn books-add" data-act="${action}">${icon(iconName, 16)}${label}</button>`;
+// Nút Tách hình đổi thành "Đã tách hình" khi mọi chương đã tách (vẫn bấm được để kiểm lại).
+const splitButton = book => {
+  const left = unsplitCount(book);
+  return left ? adminButton('split-chapters', `Tách hình (${left} chương)`, 'wrench') : adminButton('split-chapters', 'Đã tách hình', 'check');
+};
 const rowTools = (kind, id, { move = false } = {}) => isAdmin() ? `<span class="books-row-tools">
     ${move ? `<button type="button" class="icon-btn" data-act="up-${kind}" data-id="${id}" aria-label="Lên trên" title="Lên trên">${icon('chevronUp', 15)}</button><button type="button" class="icon-btn" data-act="down-${kind}" data-id="${id}" aria-label="Xuống dưới" title="Xuống dưới">${icon('chevronDown', 15)}</button>` : ''}
     ${kind === 'chapter' ? `<button type="button" class="icon-btn" data-act="replace-chapter" data-id="${id}" aria-label="Thay file" title="Thay file HTML">${icon('refresh', 15)}</button>` : ''}
@@ -318,7 +323,7 @@ const modeSwitch = (mode, text = false, atlas = false) => `<div class="books-mod
 
 function bookPage(shelf, book) {
   const current = role();
-  return `<div class="books-heading"><div><span class="eyebrow ink">${escapeHtml(shelf.name)}</span><h2>${escapeHtml(book.title)}</h2></div>${isAdmin() ? `<div class="books-tools">${book.chapters.length ? adminButton('split-chapters', 'Tách hình', 'wrench') : ''}${adminButton('add-chapter', 'Thêm chương')}</div>` : ''}</div>
+  return `<div class="books-heading"><div><span class="eyebrow ink">${escapeHtml(shelf.name)}</span><h2>${escapeHtml(book.title)}</h2></div>${isAdmin() ? `<div class="books-tools">${book.chapters.length ? splitButton(book) : ''}${adminButton('add-chapter', 'Thêm chương')}</div>` : ''}</div>
     <div class="books-mode-row"><span>Chế độ đọc</span>${modeSwitch(readMode(isTextShelf(shelf), isAtlasShelf(shelf)), isTextShelf(shelf), isAtlasShelf(shelf))}</div>
     ${view.busy ? `<p class="books-busy">${escapeHtml(view.busy)}</p>` : ''}
     ${book.chapters.length ? `<ol class="books-chapters">${book.chapters.map((chapter, index) => {
@@ -558,10 +563,13 @@ async function adminAction(action, id) {
       showBusy(`Đang kiểm chương ${index + 1}/${book.chapters.length}: ${chapter.title}`);
       const original = await getBlob(ref(storage, chapterPath(chapter.id)));
       const text = await original.text();
-      if (!splitChapterImages(text).images.length) continue;
+      if (!splitChapterImages(text).images.length) {
+        if (!chapter.split) { chapter.split = true; await saveCatalog(structuredClone(next)); }
+        continue;
+      }
       const file = new File([text], `${chapter.id}.html`, { type: 'text/html' });
       chapter.size = await uploadChapter(chapter.id, file, chapterMinRole(index, book.chapters.length), `${index + 1}/${book.chapters.length} ${chapter.title}`, original);
-      chapter.version = Date.now();
+      Object.assign(chapter, { version: Date.now(), split: true });
       await saveCatalog(structuredClone(next));
       changed += 1;
     }
@@ -575,7 +583,7 @@ async function adminAction(action, id) {
       const html = await file.text();
       const title = files.length === 1 ? await askText('Tên chương', suggestChapterTitle(html, file.name)) : suggestChapterTitle(html, file.name);
       if (!title) continue;
-      const chapter = { id: newBookId('ch'), title, version: Date.now() };
+      const chapter = { id: newBookId('ch'), title, version: Date.now(), split: true };
       chapter.size = await uploadChapter(chapter.id, file, chapterMinRole(book.chapters.length, book.chapters.length + 1), title);
       book.chapters.push(chapter);
       await saveCatalog(structuredClone(next));
@@ -587,7 +595,7 @@ async function adminAction(action, id) {
     const [file] = await pickFiles(false);
     if (!file) return;
     const size = await uploadChapter(item.id, file, chapterMinRole(book.chapters.indexOf(item), book.chapters.length), item.title);
-    Object.assign(item, { size, version: Date.now() });
+    Object.assign(item, { size, version: Date.now(), split: true });
     await saveCatalog(next);
     view.busy = '';
   } else if (action === 'rename-book' && item) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, guestChapterCount, lockedMessage, chapterPath, formatBookSize, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, chapterFileOrder, isPhoneDevice, spreadFits, withNoScriptPolicy, NO_SCRIPT_POLICY, waitText, splitChapterImages, imageSize, allowBlobImages, chapterImagePath, chapterOriginalPath } from '../src/modules/translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, guestChapterCount, lockedMessage, chapterPath, formatBookSize, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, chapterFileOrder, isPhoneDevice, spreadFits, withNoScriptPolicy, NO_SCRIPT_POLICY, waitText, splitChapterImages, imageSize, allowBlobImages, chapterImagePath, chapterOriginalPath, unsplitCount } from '../src/modules/translated-books-data.js';
 
 // Quyền đọc theo chương (anh chốt 2027-01-01): Guest 2 chương đầu, User 50% làm tròn lên + 1 (không quá cả cuốn), Member/Mod/Admin hết.
 assert.deepEqual([10, 7, 11, 3, 2, 1].map(userChapterCount), [6, 5, 7, 3, 2, 1]);
@@ -49,6 +49,11 @@ const catalog = normalizeCatalog({ shelves: [{ id: 's', name: 'Giải phẫu', b
 assert.equal(catalog.shelves.length, 1);
 assert.deepEqual(catalog.shelves[0].books[0].chapters, [{ id: 'c', title: 'Đầu và Cổ', size: 10, version: 0 }]);
 assert.deepEqual(normalizeCatalog(null), { shelves: [] });
+// 0.7.62: dấu đã tách hình giữ qua normalizeCatalog; đếm chương chưa tách cho nút Tách hình.
+const splitBook = normalizeCatalog({ shelves: [{ id: 's', name: 'x', books: [{ id: 'b', title: 'y', chapters: [{ id: 'a', split: true }, { id: 'c' }, { id: 'd', split: 0 }] }] }] }).shelves[0].books[0];
+assert.deepEqual(splitBook.chapters.map(c => c.split), [true, undefined, undefined]);
+assert.equal(unsplitCount(splitBook), 2);
+assert.equal(unsplitCount({ chapters: [{ split: true }] }), 0);
 
 // File sách luôn bị chèn luật cấm script ngay đầu <head>.
 assert.equal(withNoScriptPolicy('<!DOCTYPE html><html><head lang="vi"><title>a</title></head></html>'), `<!DOCTYPE html><html><head lang="vi">${NO_SCRIPT_POLICY}<title>a</title></head></html>`);

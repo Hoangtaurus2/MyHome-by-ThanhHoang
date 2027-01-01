@@ -1,5 +1,5 @@
 // Sách dịch (0.6.66): Kệ sách → Sách → Chương. Mỗi chương là một file HTML trên Storage: books/<mã chương>.html.
-// Mục lục nằm ở Firestore translatedBooks/catalog: { shelves: [{ id, name, books: [{ id, title, chapters: [{ id, title, size, version }] }] }] }.
+// Mục lục nằm ở Firestore translatedBooks/catalog: { shelves: [{ id, name, books: [{ id, title, chapters: [{ id, title, size, version, split? }] }] }] }.
 // Quyền đọc theo thứ tự chương (anh chốt 2026-12-12): Guest đọc chương 1, User đọc 2 chương đầu, Member/Mod/Admin đọc hết.
 // Từ 0.7.38 (2026-12-26): User đọc nửa đầu cuốn (userChapterCount).
 // Từ 0.7.59 (anh chốt 2027-01-01): Guest đọc 2 chương đầu, User đọc 50% số chương (làm tròn lên) + 1 chương, Member đọc hết.
@@ -59,7 +59,8 @@ export function normalizeCatalog(data) {
           id: String(chapter.id || ''),
           title: String(chapter.title || ''),
           size: Number(chapter.size) || 0,
-          version: Number(chapter.version) || 0
+          version: Number(chapter.version) || 0,
+          ...(chapter.split ? { split: true } : {})
         })).filter(chapter => chapter.id)
       })).filter(book => book.id)
     })).filter(shelf => shelf.id)
@@ -67,6 +68,9 @@ export function normalizeCatalog(data) {
 }
 
 // Các chương đổi bậc quyền sau khi thêm/xoá/đổi thứ tự: so mục lục cũ với mới, trả [{ id, minRole }] cần cập nhật metadata.
+// Số chương chưa tách hình (0.7.62): chương tải lên/tách từ nay mang split: true; chương cũ chưa đánh dấu thì bấm Tách hình một lần để kiểm.
+export const unsplitCount = book => (book?.chapters || []).filter(chapter => !chapter.split).length;
+
 export function changedMinRoles(beforeBook, afterBook) {
   const beforeTotal = beforeBook?.chapters?.length || 0;
   const afterTotal = afterBook?.chapters?.length || 0;
