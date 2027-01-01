@@ -219,6 +219,29 @@ Không tạo hệ permission tùy ý do Admin nhập. Chỉ dùng enum đã đư
 - Không ghi Firestore hoặc dữ liệu sản phẩm vào local/session storage.
 - Quyền mở Google Drive vẫn phụ thuộc cài đặt chia sẻ của Drive.
 
+### 3.6 Bản Việt hóa – xem sách dịch (cập nhật 0.7.59)
+
+Ai đọc chương nào (theo thứ tự chương trong cuốn, tự tính lại khi thêm/bớt/đổi thứ tự chương):
+
+| Vai trò | Đọc được | Ví dụ cuốn 7 chương | Ví dụ cuốn 11 chương |
+|---|---|---|---|
+| Guest (chưa đăng nhập) | Chương 1 | Chương 1 | Chương 1 |
+| User (đang hoạt động) | Nửa đầu cuốn, làm tròn lên, ít nhất 2 chương | Chương 1–4 | Chương 1–6 |
+| Member, Mod, Admin | Cả cuốn | 1–7 | 1–11 |
+| Chờ duyệt / bị khoá | Như Guest (chương 1) | | |
+
+- Chương bị khoá vẫn hiện trong danh sách (biểu tượng ổ khoá); bấm vào báo lý do: Guest "đăng nhập để đọc thêm", User "chương này chỉ dành cho Member".
+- Bản Việt hóa không phụ thuộc lớp K25-KP2 (khác Thư viện, Phòng học).
+- Chặn thật ở Storage, không chỉ ẩn ở giao diện: mỗi file chương (`books/<mã>.html`) và mỗi hình (`books/<mã>/<số>.jpg`) mang nhãn `minRole` = guest / user / member. Admin mở một cuốn là app tự sửa nhãn lệch.
+- Cách kiểm quyền (`canReadBook()` trong storage.rules), xét lần lượt, gặp đúng là cho xem:
+  1. Chương cho Guest → ai cũng xem.
+  2. Mức đọc `bk` trong phiên đăng nhập (Cloud Function `bookClaims` ghi khi Admin đổi vai trò/trạng thái, đối chiếu lại mỗi đêm 0:05) → không tốn lượt đọc.
+  3. Dự phòng: tra hồ sơ `users/{uid}` (phiên chưa có `bk`, hoặc vừa được nâng quyền) → tốn 1 lượt đọc.
+- Đổi quyền: nâng quyền có hiệu lực ngay (luật dự phòng + app tự làm mới phiên). Hạ quyền hoặc khoá tài khoản: tối đa 1 giờ sau mới chặn sách (phiên đăng nhập cũ hết hạn). Anh chấp nhận đánh đổi này 2027-01-01.
+- Chương đã mở được lưu trên máy người đọc (theo phiên bản chương) để lần sau mở ngay, không tải lại; hạ quyền không xoá bản đã lưu trên máy họ.
+- Chế độ đọc (Cuộn dọc, Lật trang, Điện thoại) không ảnh hưởng quyền. Khung đọc chặn mọi script trong file chương.
+- Chỉ Admin: thêm/sửa/xoá kệ, sách, chương, bìa; "Thay file"; "Tách hình" (kệ Flash Cards). Bản gốc trước khi tách (`books/<mã>/goc.html`) chỉ Admin đọc.
+
 ---
 
 ## 4. Schema Firestore
