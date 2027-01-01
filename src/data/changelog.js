@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.61',
+    date: '2027-01-01',
+    title: 'Phòng khách: thanh sách riêng',
+    status: 'local',
+    changes: {
+      improved: [
+        'Phòng khách: Sự kiện · Lịch học giữ như cũ; Sách giải phẫu · Bản Việt hóa tách thành thanh riêng ngay bên cạnh.'
+      ]
+    }
+  },
+  {
     version: '0.7.60',
     date: '2027-01-01',
     title: 'Chân trang có link mã nguồn',
