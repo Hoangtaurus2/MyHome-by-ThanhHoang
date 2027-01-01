@@ -675,18 +675,20 @@ async function loadStoredBlob(key, version, path, onDownload = () => {}) {
     try {
       const isChapter = !key.includes('/');
       for (const old of await (isChapter ? cache.keys() : [])) if (old.url.includes(`/__sach-dich/${key}?`) || old.url.includes(`/__sach-dich/${key}/`)) await cache.delete(old);
-      await cache.put(cacheUrl(key, version), new Response(blob, { headers: { 'content-type': blob.type || 'application/octet-stream' } }));
+      // Lưu vào máy chạy ngầm, không bắt hình phải chờ lưu xong mới hiện.
+      cache.put(cacheUrl(key, version), new Response(blob, { headers: { 'content-type': blob.type || 'application/octet-stream' } })).catch(() => {});
     } catch {}
   } else {
-    try { await idbPut(key, version, blob); } catch {}
+    idbPut(key, version, blob).catch(() => {});
   }
   return blob;
 }
 const loadChapterBlob = (chapter, onDownload) => loadStoredBlob(chapter.id, chapter.version || 0, chapterPath(chapter.id), onDownload);
 const loadChapterImage = (chapter, name) => loadStoredBlob(`${chapter.id}/${name}`, chapter.version || 0, chapterImagePath(chapter.id, name));
 
-// Hình tách riêng: hình sắp cuộn tới (cách màn hình ~1,5 trang) tải trước, tối đa 6 hình cùng lúc;
-// rảnh thì tải ngầm lần lượt các hình còn lại (2 hình một lúc) để cuộn nhanh vẫn thấy hình.
+// Hình tách riêng: hình sắp cuộn tới (cách màn hình ~1,5 trang) luôn được tải trước; đồng thời tải ngầm
+// các hình còn lại theo thứ tự trang (4 hình ngầm cùng lúc, tổng tối đa 8, chỗ còn lại dành cho hình sắp cuộn tới)
+// để cả chương về máy nhanh như tải một file, cuộn hay lật trang là có hình.
 function loadFrameImages(frame, reader) {
   const images = [...frame.contentDocument.querySelectorAll('img[data-bk-img]')];
   if (!images.length) return;
@@ -694,10 +696,10 @@ function loadFrameImages(frame, reader) {
   const queue = [];
   const started = new Set();
   let active = 0;
-  const next = () => queue.shift() || (active < 2 ? images.find(img => !started.has(img)) : null);
+  const next = () => queue.shift() || (active < 4 ? images.find(img => !started.has(img)) : null);
   const pump = () => {
     if (view?.reader !== reader) return;
-    for (let img = next(); img && active < 6; img = active < 6 ? next() : null) {
+    for (let img = next(); img && active < 8; img = active < 8 ? next() : null) {
       if (started.has(img)) continue;
       started.add(img);
       reader.imageObserver.unobserve(img);
@@ -727,7 +729,7 @@ function loadFrameImages(frame, reader) {
     pump();
   }), { rootMargin: '1500px' });
   images.forEach(img => reader.imageObserver.observe(img));
-  setTimeout(pump, 300);
+  setTimeout(pump, 50);
 }
 
 async function openChapter(chapterId, event) {
@@ -808,6 +810,9 @@ function finishWait(reader) {
 }
 
 const FRAME_STYLE = `
+img[data-bk-img]:not([src]) { background: linear-gradient(100deg, #eef0f2 30%, #f7f8f9 50%, #eef0f2 70%) 0 0 / 300% 100%; animation: bk-img-wait 1.4s linear infinite; border-radius: 4px; }
+@keyframes bk-img-wait { to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) { img[data-bk-img]:not([src]) { animation: none; } }
 html.bk-flip body { display: flex; flex-direction: column; align-items: center; gap: 22px; }
 html.bk-flip.bk-spread body { flex-direction: row; justify-content: center; align-items: flex-start; }
 html.bk-flip .bk-show { width: 100%; }

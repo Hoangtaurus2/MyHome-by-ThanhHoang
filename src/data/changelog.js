@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.59',
+    date: '2027-01-01',
+    title: 'Bản Việt hóa: hình hiện nhanh hơn',
+    status: 'local',
+    changes: {
+      improved: [
+        'Bản Việt hóa: mở chương là tải ngầm luôn các hình theo thứ tự trang (4 hình một lúc), hình sắp cuộn hoặc lật tới vẫn được ưu tiên; cả chương về máy nhanh gần gấp đôi. Hình đang tải hiện ô mờ chạy sáng thay cho chỗ trống.'
+      ]
+    }
+  },
+  {
     version: '0.7.58',
     date: '2027-01-01',
     title: 'Bản Việt hóa mở chương nhanh hơn, chân trang giới thiệu',
