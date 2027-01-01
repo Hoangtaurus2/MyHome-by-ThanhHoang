@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, formatBookSize, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, chapterFileOrder, isPhoneDevice, spreadFits, withNoScriptPolicy, NO_SCRIPT_POLICY, waitText } from '../src/modules/translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, formatBookSize, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, chapterFileOrder, isPhoneDevice, spreadFits, withNoScriptPolicy, NO_SCRIPT_POLICY, waitText, splitChapterImages, imageSize, allowBlobImages, chapterImagePath } from '../src/modules/translated-books-data.js';
 
 // Quyền đọc theo chương (anh chốt 2026-12-12): Guest chương 1, User 2 chương đầu, Member/Mod/Admin hết.
 // User đọc nửa đầu cuốn (làm tròn lên, ít nhất 2): 11 chương → 6, 7 → 4, 3 → 2.
@@ -160,3 +160,32 @@ assert.equal(waitText(0), '0 giây');
 assert.equal(waitText(8900), '8 giây');
 assert.equal(waitText(65000), '1 phút 05 giây');
 assert.equal(waitText(-5), '0 giây');
+
+// Tách hình khỏi file chương (0.7.58): hình lớn ra file riêng, giữ nguyên byte, HTML giữ chỗ bằng width/height.
+{
+  // JPEG giả 20 KB: SOI + khung SOF0 cao 300 rộng 200 + phần đệm.
+  const jpeg = new Uint8Array(20 * 1024);
+  jpeg.set([0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x01, 0x2C, 0x00, 0xC8]);
+  assert.deepEqual(imageSize(jpeg), { width: 200, height: 300 });
+  const png = new Uint8Array(32);
+  png.set([0x89, 0x50, 0x4E, 0x47]); png.set([0, 0, 0, 10], 16); png.set([0, 0, 0, 20], 20);
+  assert.deepEqual(imageSize(png), { width: 10, height: 20 });
+  const big = Buffer.from(jpeg).toString('base64');
+  const tiny = Buffer.from('icon').toString('base64');
+  const html = `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:;"></head><body>
+<img data-bk-pins="[[1,0.1,0.1,0.02,0.02]]" src="data:image/jpeg;base64,${big}" alt="Hình">
+<img src="data:image/png;base64,${tiny}" alt="icon"></body>`;
+  const { html: out, images } = splitChapterImages(html);
+  assert.equal(images.length, 1);
+  assert.equal(images[0].name, '001.jpg');
+  assert.equal(images[0].type, 'image/jpeg');
+  assert.deepEqual([...images[0].bytes.slice(0, 11)], [...jpeg.slice(0, 11)]);
+  assert.equal(images[0].bytes.length, jpeg.length);
+  assert.match(out, /<img data-bk-pins="\[\[1,0.1,0.1,0.02,0.02\]\]" data-bk-img="001.jpg" width="200" height="300" alt="Hình">/);
+  assert.ok(out.includes(`data:image/png;base64,${tiny}`), 'hình nhỏ (biểu tượng) giữ nguyên trong file');
+  assert.match(out, /img-src blob: data:/, 'file tự chặn hình ngoài thì cho thêm blob:');
+  assert.equal(splitChapterImages('<p>chữ</p>').html, '<p>chữ</p>');
+  assert.match(allowBlobImages(`<meta http-equiv="Content-Security-Policy" content="default-src 'none'">`), /default-src 'none'; img-src data: blob:/);
+  assert.equal(chapterImagePath('ch_abc', '001.jpg'), 'books/ch_abc/001.jpg');
+  assert.match(storageRules, /match \/books\/\{chapterId\}\/\{imageId\}/);
+}

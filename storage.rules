@@ -37,6 +37,20 @@ service firebase.storage {
         && request.resource.metadata.get('minRole', '') in ['guest', 'user', 'member'];
       allow delete: if isAdmin();
     }
+    // Hình tách khỏi file chương (0.7.58): books/<mã chương>/<số>.jpg, quyền đọc theo minRole ghi trên từng hình (giống file chương).
+    match /books/{chapterId}/{imageId} {
+      allow read: if chapterId.matches('ch_[a-z0-9]+') && imageId.matches('[0-9]+[.](jpg|png|webp|gif)') && (
+        resource.metadata.get('minRole', 'member') == 'guest'
+        || (request.auth != null && profileData().status == 'active'
+          && (resource.metadata.get('minRole', 'member') == 'user' || profileData().role in ['admin', 'mod', 'member'])));
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && chapterId.matches('ch_[a-z0-9]+') && imageId.matches('[0-9]+[.](jpg|png|webp|gif)')
+        && request.resource.size < 20 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*')
+        && request.resource.metadata.get('minRole', '') in ['guest', 'user', 'member'];
+      allow delete: if isAdmin();
+    }
 
     // Bìa sách dịch (0.7.56): covers/<mã bìa>, ai cũng xem, chỉ Admin tải lên, ảnh ≤ 1 MB.
     match /covers/{coverId} {

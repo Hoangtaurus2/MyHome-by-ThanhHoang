@@ -535,8 +535,8 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: tauri-app
 
 **src/modules/translated-books-data.js**: Sách dịch (0.6.66): Kệ sách → Sách → Chương. Mỗi chương là một file HTML trên Storage: books/<mã chương>.html.
-- Export: READER_ROLES, userChapterCount, chapterMinRole, canReadChapter, lockedMessage, chapterPath, isCoverId, coverPath, newBookId, emptyCatalog, normalizeCatalog, changedMinRoles, chapterFileOrder, suggestChapterTitle, formatBookSize, spreadStart, NO_SCRIPT_POLICY, withNoScriptPolicy, isPhoneDevice, spreadFits, isCardShelf, isTextShelf, isAtlasShelf, columnLayout, dragTurn, inkBox, unionBox, fitCrop, ZOOM_MAX, clampPan, zoomAt, waitText
-- Dùng ở: translated-books-web.js, translated-books.js
+- Export: READER_ROLES, userChapterCount, chapterMinRole, canReadChapter, lockedMessage, chapterPath, isCoverId, coverPath, newBookId, emptyCatalog, normalizeCatalog, changedMinRoles, chapterFileOrder, suggestChapterTitle, formatBookSize, spreadStart, NO_SCRIPT_POLICY, withNoScriptPolicy, isPhoneDevice, spreadFits, isCardShelf, isTextShelf, isAtlasShelf, columnLayout, dragTurn, inkBox, unionBox, fitCrop, ZOOM_MAX, clampPan, zoomAt, waitText, SPLIT_MIN_BYTES, chapterImagePath, imageSize, splitChapterImages, allowBlobImages
+- Dùng ở: translated-books-web.js, translated-books.js, scripts/tach-hinh-chuong.mjs
 - Test: translated-books
 
 **src/modules/translated-books-pins.js**: Sách dịch – chế độ Điện thoại: đổi kết quả đọc chữ trên hình thành vị trí số chú thích (dùng ở scripts/gan-so-hinh.mjs) và đọc lại vị trí đó trong app (data-bk-pins…
@@ -697,3 +697,5 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **scripts/local.mjs**: npm run local — chạy My Home hoàn toàn trên máy: Firebase Emulator (Auth + Firestore + Functions + Storage, project demo-my-home-local) + Vite ở chế độ "emulator" tại…
 - Test: local-emulator
+
+**scripts/tach-hinh-chuong.mjs**: Tách hình khỏi các chương Sách dịch đã tải lên (0.7.58), hiện chỉ chạy trên Local (Firebase Emulator). Cách dùng: node scripts/tach-hinh-chuong.mjs <mã chương> [mã…

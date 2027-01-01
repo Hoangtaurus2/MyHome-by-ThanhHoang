@@ -9,7 +9,7 @@ import { icon } from '../components/icons.js';
 import { currentEffectiveRole } from './role-preview.js';
 import { escapeHtml } from './access-policy.js';
 import { askConfirm } from './ask-confirm.js';
-import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, chapterPath, coverPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, isTextShelf, isAtlasShelf, spreadFits, waitText } from './translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, chapterPath, coverPath, emptyCatalog, formatBookSize, lockedMessage, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, withNoScriptPolicy, chapterFileOrder, isPhoneDevice, isTextShelf, isAtlasShelf, spreadFits, waitText, splitChapterImages, chapterImagePath } from './translated-books-data.js';
 import { isTauriApp } from './tauri-app.js';
 import { readPins } from './translated-books-pins.js';
 import { openTextBook } from './translated-books-web.js';
@@ -437,26 +437,60 @@ async function saveCatalog(next) {
   view.catalog = next;
 }
 
+function showBusy(text) {
+  view.busy = text;
+  const line = view.root.querySelector('.books-busy');
+  if (line) line.textContent = view.busy; else draw();
+}
+
+// Tải chương lên (0.7.58): tách hình nhúng ra file riêng books/<mã chương>/<số>.jpg (giữ nguyên byte), rồi tải HTML nhẹ.
+// Trả về tổng dung lượng (HTML + hình) để ghi vào mục lục.
 async function uploadChapter(chapterId, file, minRole, label) {
   if (file.size > MAX_FILE) throw new Error(`File "${file.name}" quá 60 MB.`);
-  const { ref, uploadBytesResumable } = await import('firebase/storage');
-  const task = uploadBytesResumable(ref(await currentStorage(), chapterPath(chapterId)), file, {
-    contentType: 'text/html', cacheControl: 'private, max-age=0', customMetadata: { minRole }
-  });
-  task.on('state_changed', snap => {
-    view.busy = `Đang tải lên ${label}: ${Math.round(snap.bytesTransferred / snap.totalBytes * 100)}%`;
-    const line = view.root.querySelector('.books-busy');
-    if (line) line.textContent = view.busy; else draw();
-  });
+  const { ref, uploadBytes, uploadBytesResumable } = await import('firebase/storage');
+  const storage = await currentStorage();
+  const { html, images } = splitChapterImages(await file.text());
+  await deleteChapterImages(chapterId);
+  const meta = { cacheControl: 'private, max-age=0', customMetadata: { minRole } };
+  let done = 0;
+  const imageBytes = images.reduce((sum, image) => sum + image.bytes.length, 0);
+  showBusy(`Đang tải lên ${label}: hình 0/${images.length}`);
+  const queue = [...images];
+  await Promise.all(Array.from({ length: Math.min(4, queue.length) }, async () => {
+    while (queue.length) {
+      const image = queue.shift();
+      await uploadBytes(ref(storage, chapterImagePath(chapterId, image.name)), image.bytes, { ...meta, contentType: image.type });
+      showBusy(`Đang tải lên ${label}: hình ${++done}/${images.length}`);
+    }
+  }));
+  const page = new Blob([html], { type: 'text/html' });
+  const task = uploadBytesResumable(ref(storage, chapterPath(chapterId)), page, { ...meta, contentType: 'text/html' });
+  task.on('state_changed', snap => showBusy(`Đang tải lên ${label}: ${Math.round(snap.bytesTransferred / snap.totalBytes * 100)}%`));
   await task;
+  return page.size + imageBytes;
+}
+
+// Hình tách riêng của một chương (thư mục books/<mã chương>/).
+async function chapterImageRefs(chapterId) {
+  const { ref, listAll } = await import('firebase/storage');
+  try { return (await listAll(ref(await currentStorage(), `books/${chapterId}`))).items; } catch { return []; }
+}
+async function deleteChapterImages(chapterId) {
+  const { deleteObject } = await import('firebase/storage');
+  for (const item of await chapterImageRefs(chapterId)) await deleteObject(item).catch(() => {});
+}
+// Quyền đọc (minRole) ghi trên file HTML và trên từng hình của chương.
+async function setChapterRole(chapterId, minRole) {
+  const { ref, updateMetadata } = await import('firebase/storage');
+  const storage = await currentStorage();
+  await updateMetadata(ref(storage, chapterPath(chapterId)), { customMetadata: { minRole } });
+  for (const item of await chapterImageRefs(chapterId)) await updateMetadata(item, { customMetadata: { minRole } });
 }
 
 async function syncMinRoles(beforeBook, afterBook) {
   const changes = changedMinRoles(beforeBook, afterBook);
   if (!changes.length) return;
-  const { ref, updateMetadata } = await import('firebase/storage');
-  const storage = await currentStorage();
-  for (const { id, minRole } of changes) await updateMetadata(ref(storage, chapterPath(id)), { customMetadata: { minRole } });
+  for (const { id, minRole } of changes) await setChapterRole(id, minRole);
 }
 
 // Đối chiếu quyền đọc ghi trên từng file với luật hiện tại (User đọc nửa cuốn), lệch thì sửa. Chỉ Admin.
@@ -464,14 +498,14 @@ const checkedBooks = new Set();
 async function ensureMinRoles(book) {
   if (!isAdmin() || !book?.chapters?.length) return;
   checkedBooks.add(book.id);
-  const { ref, getMetadata, updateMetadata } = await import('firebase/storage');
+  const { ref, getMetadata } = await import('firebase/storage');
   const storage = await currentStorage();
   const total = book.chapters.length;
   for (const [index, chapter] of book.chapters.entries()) {
     const minRole = chapterMinRole(index, total);
     try {
       const file = ref(storage, chapterPath(chapter.id));
-      if ((await getMetadata(file)).customMetadata?.minRole !== minRole) await updateMetadata(file, { customMetadata: { minRole } });
+      if ((await getMetadata(file)).customMetadata?.minRole !== minRole) await setChapterRole(chapter.id, minRole);
     } catch (error) { console.warn('Không chỉnh được quyền đọc chương', chapter.id, error?.code || error); }
   }
 }
@@ -479,6 +513,7 @@ async function ensureMinRoles(book) {
 async function deleteChapterFile(id) {
   const { ref, deleteObject } = await import('firebase/storage');
   try { await deleteObject(ref(await currentStorage(), chapterPath(id))); } catch (error) { if (error?.code !== 'storage/object-not-found') throw error; }
+  await deleteChapterImages(id);
 }
 
 function move(list, id, step) {
@@ -516,8 +551,8 @@ async function adminAction(action, id) {
       const html = await file.text();
       const title = files.length === 1 ? await askText('Tên chương', suggestChapterTitle(html, file.name)) : suggestChapterTitle(html, file.name);
       if (!title) continue;
-      const chapter = { id: newBookId('ch'), title, size: file.size, version: Date.now() };
-      await uploadChapter(chapter.id, file, chapterMinRole(book.chapters.length, book.chapters.length + 1), title);
+      const chapter = { id: newBookId('ch'), title, version: Date.now() };
+      chapter.size = await uploadChapter(chapter.id, file, chapterMinRole(book.chapters.length, book.chapters.length + 1), title);
       book.chapters.push(chapter);
       await saveCatalog(structuredClone(next));
     }
@@ -527,8 +562,8 @@ async function adminAction(action, id) {
   } else if (action === 'replace-chapter' && item) {
     const [file] = await pickFiles(false);
     if (!file) return;
-    await uploadChapter(item.id, file, chapterMinRole(book.chapters.indexOf(item), book.chapters.length), item.title);
-    Object.assign(item, { size: file.size, version: Date.now() });
+    const size = await uploadChapter(item.id, file, chapterMinRole(book.chapters.indexOf(item), book.chapters.length), item.title);
+    Object.assign(item, { size, version: Date.now() });
     await saveCatalog(next);
     view.busy = '';
   } else if (action === 'rename-book' && item) {
@@ -565,7 +600,8 @@ async function adminAction(action, id) {
 }
 
 // ——— Đọc ———
-const cacheUrl = (chapter) => `${location.origin}/__sach-dich/${chapter.id}?v=${chapter.version}`;
+// Khoá lưu trên máy: chương = mã chương, hình = mã chương/tên hình; cùng version với chương.
+const cacheUrl = (key, version) => `${location.origin}/__sach-dich/${key}?v=${version}`;
 
 // Kho dự phòng khi trình duyệt không có Cache API (app Mac WKWebView, vài bản Safari): IndexedDB, mỗi chương một bản theo version.
 function idbBooks() {
@@ -576,21 +612,21 @@ function idbBooks() {
     open.onerror = () => reject(open.error);
   });
 }
-async function idbGet(chapter) {
+async function idbGet(key, version) {
   const db = await idbBooks();
   const row = await new Promise((resolve, reject) => {
-    const req = db.transaction('chapters').objectStore('chapters').get(chapter.id);
+    const req = db.transaction('chapters').objectStore('chapters').get(key);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
   db.close();
-  return row && row.version === (chapter.version || 0) ? row.blob : null;
+  return row && row.version === version ? row.blob : null;
 }
-async function idbPut(chapter, blob) {
+async function idbPut(key, version, blob) {
   const db = await idbBooks();
   await new Promise((resolve, reject) => {
     const tx = db.transaction('chapters', 'readwrite');
-    tx.objectStore('chapters').put({ version: chapter.version || 0, blob }, chapter.id);
+    tx.objectStore('chapters').put({ version, blob }, key);
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error);
   });
@@ -598,28 +634,72 @@ async function idbPut(chapter, blob) {
 }
 
 // Chương đã mở một lần thì lấy lại từ máy (không tải lại), trừ khi Admin thay file (version đổi).
-async function loadChapterBlob(chapter, onDownload = () => {}) {
+// Hình tách riêng (0.7.58) cũng lưu trên máy theo cách này; tải chương mới (version đổi) thì xoá hình bản cũ.
+async function loadStoredBlob(key, version, path, onDownload = () => {}) {
   let cache = null;
   try {
     cache = await caches.open(CACHE_NAME);
-    const hit = await cache.match(cacheUrl(chapter));
+    const hit = await cache.match(cacheUrl(key, version));
     if (hit) return await hit.blob();
   } catch { cache = null; }
   if (!cache) {
-    try { const saved = await idbGet(chapter); if (saved) return saved; } catch {}
+    try { const saved = await idbGet(key, version); if (saved) return saved; } catch {}
   }
   onDownload();
   const { ref, getBlob } = await import('firebase/storage');
-  const blob = await getBlob(ref(await currentStorage(), chapterPath(chapter.id)));
+  const blob = await getBlob(ref(await currentStorage(), path));
   if (cache) {
     try {
-      for (const key of await cache.keys()) if (key.url.includes(`/__sach-dich/${chapter.id}?`)) await cache.delete(key);
-      await cache.put(cacheUrl(chapter), new Response(blob, { headers: { 'content-type': 'text/html; charset=utf-8' } }));
+      const isChapter = !key.includes('/');
+      for (const old of await (isChapter ? cache.keys() : [])) if (old.url.includes(`/__sach-dich/${key}?`) || old.url.includes(`/__sach-dich/${key}/`)) await cache.delete(old);
+      await cache.put(cacheUrl(key, version), new Response(blob, { headers: { 'content-type': blob.type || 'application/octet-stream' } }));
     } catch {}
   } else {
-    try { await idbPut(chapter, blob); } catch {}
+    try { await idbPut(key, version, blob); } catch {}
   }
   return blob;
+}
+const loadChapterBlob = (chapter, onDownload) => loadStoredBlob(chapter.id, chapter.version || 0, chapterPath(chapter.id), onDownload);
+const loadChapterImage = (chapter, name) => loadStoredBlob(`${chapter.id}/${name}`, chapter.version || 0, chapterImagePath(chapter.id, name));
+
+// Hình tách riêng: hình sắp cuộn tới (cách màn hình ~1,5 trang) tải trước, tối đa 6 hình cùng lúc;
+// rảnh thì tải ngầm lần lượt các hình còn lại (2 hình một lúc) để cuộn nhanh vẫn thấy hình.
+function loadFrameImages(frame, reader) {
+  const images = [...frame.contentDocument.querySelectorAll('img[data-bk-img]')];
+  if (!images.length) return;
+  reader.imageUrls = [];
+  const queue = [];
+  const started = new Set();
+  let active = 0;
+  const next = () => queue.shift() || (active < 2 ? images.find(img => !started.has(img)) : null);
+  const pump = () => {
+    if (view?.reader !== reader) return;
+    for (let img = next(); img && active < 6; img = active < 6 ? next() : null) {
+      if (started.has(img)) continue;
+      started.add(img);
+      reader.imageObserver.unobserve(img);
+      active += 1;
+      load(img);
+    }
+  };
+  const load = img => loadChapterImage(reader.chapter, img.dataset.bkImg)
+    .then(blob => {
+      if (view?.reader !== reader) return;
+      const url = URL.createObjectURL(blob);
+      reader.imageUrls.push(url);
+      img.src = url;
+    })
+    .catch(error => { img.alt = 'Không tải được hình'; console.warn('Không tải được hình', img.dataset.bkImg, error?.code || error); })
+    .finally(() => { active -= 1; pump(); });
+  const Observer = frame.contentWindow.IntersectionObserver;
+  reader.imageObserver = new Observer(entries => entries.forEach(entry => {
+    if (!entry.isIntersecting) return;
+    reader.imageObserver.unobserve(entry.target);
+    queue.push(entry.target);
+    pump();
+  }), { rootMargin: '1500px' });
+  images.forEach(img => reader.imageObserver.observe(img));
+  setTimeout(pump, 300);
 }
 
 async function openChapter(chapterId, event) {
@@ -651,7 +731,7 @@ async function openChapter(chapterId, event) {
   const reader = view.reader;
   startWait(reader);
   try {
-    const blob = await loadChapterBlob(chapter, () => setWaitStage(`Đang tải về máy${chapter.size ? ` (${formatBookSize(chapter.size)})` : ''}…`));
+    const blob = await loadChapterBlob(chapter, () => setWaitStage('Đang tải chương về máy…'));
     if (view?.reader !== reader) return;
     setWaitStage('Đang dựng trang và hiện hình…');
     reader.url = URL.createObjectURL(new Blob([withNoScriptPolicy(await blob.text())], { type: 'text/html' }));
@@ -890,6 +970,7 @@ function prepareFrame(frame, reader) {
   });
   reader.onResize = () => { if (reader.mode === 'flip') showPages(); else fitToScreen(reader); };
   frame.contentWindow.addEventListener('resize', reader.onResize);
+  loadFrameImages(frame, reader);
   finishWait(reader);
   view.root.querySelector('[data-reader-status]')?.remove();
   frame.hidden = false;
@@ -901,6 +982,7 @@ function prepareFrame(frame, reader) {
 // Sách chữ: giữ nguyên trang web của file, phần lật trang nằm ở translated-books-web.js.
 function prepareTextFrame(frame, reader) {
   if (view?.reader !== reader || !frame.contentDocument) return;
+  loadFrameImages(frame, reader);
   finishWait(reader);
   view.root.querySelector('[data-reader-status]')?.remove();
   frame.hidden = false;
@@ -1083,5 +1165,7 @@ function closeReader() {
   exitFullscreen();
   if (view.reader.url) URL.revokeObjectURL(view.reader.url);
   stopWait(view.reader);
+  view.reader.imageObserver?.disconnect();
+  view.reader.imageUrls?.forEach(url => URL.revokeObjectURL(url));
   view.reader = null;
 }

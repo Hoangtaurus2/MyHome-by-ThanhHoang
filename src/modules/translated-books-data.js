@@ -214,3 +214,56 @@ export function waitText(ms) {
   const seconds = total % 60;
   return minutes ? `${minutes} phút ${String(seconds).padStart(2, '0')} giây` : `${seconds} giây`;
 }
+
+// Tách hình khỏi file chương (0.7.58): hình nhúng base64 làm file nặng và phải tải hết mới hiện trang đầu.
+// Hình từ 16 KB trở lên được tách thành file riêng books/<mã chương>/<số>.<đuôi> (giữ nguyên byte, không nén lại);
+// trong HTML chỉ còn <img data-bk-img="001.jpg" width height> để giữ chỗ, app tải hình dần khi cuộn tới.
+export const SPLIT_MIN_BYTES = 16 * 1024;
+export const chapterImagePath = (chapterId, name) => `books/${chapterId}/${name}`;
+const IMAGE_EXT = { jpeg: 'jpg', jpg: 'jpg', png: 'png', webp: 'webp', gif: 'gif' };
+
+function base64Bytes(text) {
+  const binary = atob(text);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+// Kích thước hình đọc thẳng từ byte (JPEG: khung SOF, PNG: IHDR) để trang giữ đúng chỗ khi hình chưa tải.
+export function imageSize(bytes) {
+  if (bytes[0] === 0x89 && bytes[1] === 0x50) return { width: (bytes[16] << 24 | bytes[17] << 16 | bytes[18] << 8 | bytes[19]) >>> 0, height: (bytes[20] << 24 | bytes[21] << 16 | bytes[22] << 8 | bytes[23]) >>> 0 };
+  if (bytes[0] !== 0xFF || bytes[1] !== 0xD8) return null;
+  let i = 2;
+  while (i + 9 < bytes.length) {
+    if (bytes[i] !== 0xFF) { i += 1; continue; }
+    const marker = bytes[i + 1];
+    if (marker >= 0xC0 && marker <= 0xCF && ![0xC4, 0xC8, 0xCC].includes(marker)) return { width: bytes[i + 7] << 8 | bytes[i + 8], height: bytes[i + 5] << 8 | bytes[i + 6] };
+    i += 2 + (bytes[i + 2] << 8 | bytes[i + 3]);
+  }
+  return null;
+}
+
+export function splitChapterImages(html) {
+  const images = [];
+  const text = String(html).replace(/<img\b[^>]*>/gi, tag => tag.replace(/\ssrc\s*=\s*(["'])data:image\/([a-z+]+);base64,([A-Za-z0-9+/=\s]+)\1/i, (whole, quote, kind, data) => {
+    const ext = IMAGE_EXT[kind.toLowerCase()];
+    const clean = data.replace(/\s+/g, '');
+    if (!ext || clean.length * 3 / 4 < SPLIT_MIN_BYTES) return whole;
+    const bytes = base64Bytes(clean);
+    const name = `${String(images.length + 1).padStart(3, '0')}.${ext}`;
+    images.push({ name, bytes, type: `image/${kind.toLowerCase() === 'jpg' ? 'jpeg' : kind.toLowerCase()}` });
+    const size = imageSize(bytes);
+    const hasSize = /\swidth\s*=/.test(tag) || /\sheight\s*=/.test(tag);
+    return ` data-bk-img="${name}"${size && !hasSize ? ` width="${size.width}" height="${size.height}"` : ''}`;
+  }));
+  return { html: images.length ? allowBlobImages(text) : text, images };
+}
+
+// File chương có thể tự chặn hình ngoài (CSP img-src data:) → cho thêm blob: (hình app tải về rồi gắn vào).
+export function allowBlobImages(html) {
+  return html.replace(/(<meta\b[^>]*http-equiv\s*=\s*["']Content-Security-Policy["'][^>]*content\s*=\s*)(["'])(.*?)\2/gi, (whole, start, quote, policy) => {
+    if (/img-src[^;]*blob:/.test(policy)) return whole;
+    const next = /img-src/.test(policy) ? policy.replace(/img-src/, 'img-src blob:') : /default-src/.test(policy) ? `${policy.replace(/;?\s*$/, '')}; img-src data: blob:` : policy;
+    return `${start}${quote}${next}${quote}`;
+  });
+}
