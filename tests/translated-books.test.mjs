@@ -1,20 +1,25 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canReadChapter, changedMinRoles, chapterMinRole, chapterPath, formatBookSize, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, chapterFileOrder, isPhoneDevice, spreadFits, withNoScriptPolicy, NO_SCRIPT_POLICY, waitText, splitChapterImages, imageSize, allowBlobImages, chapterImagePath, chapterOriginalPath } from '../src/modules/translated-books-data.js';
+import { canReadChapter, changedMinRoles, chapterMinRole, userChapterCount, guestChapterCount, lockedMessage, chapterPath, formatBookSize, newBookId, normalizeCatalog, spreadStart, suggestChapterTitle, chapterFileOrder, isPhoneDevice, spreadFits, withNoScriptPolicy, NO_SCRIPT_POLICY, waitText, splitChapterImages, imageSize, allowBlobImages, chapterImagePath, chapterOriginalPath } from '../src/modules/translated-books-data.js';
 
-// Quyền đọc theo chương (anh chốt 2026-12-12): Guest chương 1, User 2 chương đầu, Member/Mod/Admin hết.
-// User đọc nửa đầu cuốn (làm tròn lên, ít nhất 2): 11 chương → 6, 7 → 4, 3 → 2.
-assert.deepEqual([0, 1, 5, 6, 10].map(index => chapterMinRole(index, 11)), ['guest', 'user', 'user', 'member', 'member']);
-assert.deepEqual([0, 1, 3, 4].map(index => chapterMinRole(index, 7)), ['guest', 'user', 'user', 'member']);
-assert.deepEqual([0, 1, 2].map(index => chapterMinRole(index, 3)), ['guest', 'user', 'member']);
-assert.deepEqual([0, 1, 2].map(index => canReadChapter('guest', index, 11)), [true, false, false]);
-assert.deepEqual([0, 5, 6].map(index => canReadChapter('user', index, 11)), [true, true, false]);
+// Quyền đọc theo chương (anh chốt 2027-01-01): Guest 2 chương đầu, User 50% làm tròn lên + 2 (không quá cả cuốn), Member/Mod/Admin hết.
+assert.deepEqual([10, 7, 11, 3, 2, 1].map(userChapterCount), [7, 6, 8, 3, 2, 1]);
+assert.deepEqual([10, 2, 1].map(guestChapterCount), [2, 2, 1]);
+assert.deepEqual([0, 1, 2, 6, 7, 9].map(index => chapterMinRole(index, 10)), ['guest', 'guest', 'user', 'user', 'member', 'member']);
+assert.deepEqual([0, 1, 2, 5, 6].map(index => chapterMinRole(index, 7)), ['guest', 'guest', 'user', 'user', 'member']);
+assert.deepEqual([0, 1, 2].map(index => chapterMinRole(index, 3)), ['guest', 'guest', 'user'], 'sách 3 chương: User đọc hết');
+assert.deepEqual([0, 1, 2].map(index => canReadChapter('guest', index, 10)), [true, true, false]);
+assert.deepEqual([0, 6, 7].map(index => canReadChapter('user', index, 10)), [true, true, false]);
 for (const role of ['member', 'mod', 'admin']) assert.equal(canReadChapter(role, 30, 31), true);
+assert.match(lockedMessage('guest', 10), /2 chương đầu/);
+assert.match(lockedMessage('user', 10), /7 chương đầu/);
 
-// Đổi thứ tự / xoá chương: chỉ những chương đổi bậc quyền mới cần sửa metadata.
-const before = { chapters: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] };
-assert.deepEqual(changedMinRoles(before, { chapters: [{ id: 'b' }, { id: 'a' }, { id: 'c' }] }), [{ id: 'b', minRole: 'guest' }, { id: 'a', minRole: 'user' }]);
-assert.deepEqual(changedMinRoles(before, { chapters: [{ id: 'b' }, { id: 'c' }] }), [{ id: 'b', minRole: 'guest' }, { id: 'c', minRole: 'user' }]);
+// Đổi thứ tự / xoá chương: chỉ những chương đổi bậc quyền mới cần sửa metadata (sách 10 chương: guest a b, user c–g, member h i j).
+const ids = 'abcdefghij'.split('');
+const before = { chapters: ids.map(id => ({ id })) };
+assert.deepEqual(changedMinRoles(before, { chapters: ['h', ...ids.filter(id => id !== 'h')].map(id => ({ id })) }), [{ id: 'h', minRole: 'guest' }, { id: 'b', minRole: 'user' }, { id: 'g', minRole: 'member' }]);
+// Xoá chương a (còn 9: User đọc 7) → b vẫn guest, c lên guest, h lên user.
+assert.deepEqual(changedMinRoles(before, { chapters: ids.slice(1).map(id => ({ id })) }), [{ id: 'c', minRole: 'guest' }, { id: 'h', minRole: 'user' }]);
 assert.deepEqual(changedMinRoles(before, before), []);
 
 // Mã chương khớp storage.rules (ch_ + chữ thường/số).

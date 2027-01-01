@@ -540,7 +540,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: tauri-app
 
 **src/modules/translated-books-data.js**: Sách dịch (0.6.66): Kệ sách → Sách → Chương. Mỗi chương là một file HTML trên Storage: books/<mã chương>.html.
-- Export: READER_ROLES, userChapterCount, chapterMinRole, canReadChapter, lockedMessage, chapterPath, isCoverId, coverPath, newBookId, emptyCatalog, normalizeCatalog, changedMinRoles, chapterFileOrder, suggestChapterTitle, formatBookSize, spreadStart, NO_SCRIPT_POLICY, withNoScriptPolicy, isPhoneDevice, spreadFits, isCardShelf, isTextShelf, isAtlasShelf, columnLayout, dragTurn, inkBox, unionBox, fitCrop, ZOOM_MAX, clampPan, zoomAt, waitText, SPLIT_MIN_BYTES, chapterImagePath, chapterOriginalPath, imageSize, splitChapterImages, allowBlobImages
+- Export: READER_ROLES, guestChapterCount, userChapterCount, chapterMinRole, canReadChapter, lockedMessage, chapterPath, isCoverId, coverPath, newBookId, emptyCatalog, normalizeCatalog, changedMinRoles, chapterFileOrder, suggestChapterTitle, formatBookSize, spreadStart, NO_SCRIPT_POLICY, withNoScriptPolicy, isPhoneDevice, spreadFits, isCardShelf, isTextShelf, isAtlasShelf, columnLayout, dragTurn, inkBox, unionBox, fitCrop, ZOOM_MAX, clampPan, zoomAt, waitText, SPLIT_MIN_BYTES, chapterImagePath, chapterOriginalPath, imageSize, splitChapterImages, allowBlobImages
 - Dùng ở: translated-books-web.js, translated-books.js, scripts/tach-hinh-chuong.mjs
 - Test: translated-books
 

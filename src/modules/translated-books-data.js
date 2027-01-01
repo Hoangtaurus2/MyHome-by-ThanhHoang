@@ -2,16 +2,18 @@
 // Mục lục nằm ở Firestore translatedBooks/catalog: { shelves: [{ id, name, books: [{ id, title, chapters: [{ id, title, size, version }] }] }] }.
 // Quyền đọc theo thứ tự chương (anh chốt 2026-12-12): Guest đọc chương 1, User đọc 2 chương đầu, Member/Mod/Admin đọc hết.
 // Từ 0.7.38 (2026-12-26): User đọc nửa đầu cuốn (userChapterCount).
+// Từ 0.7.59 (anh chốt 2027-01-01): Guest đọc 2 chương đầu, User đọc 50% số chương (làm tròn lên) + 2 chương, Member đọc hết.
 // Quyền này ghi vào metadata minRole của file để Storage Rules chặn thật, không chỉ ẩn ở giao diện.
 
 export const READER_ROLES = ['guest', 'user', 'member'];
 
-// User đọc nửa đầu cuốn sách (làm tròn lên, ít nhất 2 chương): 11 chương → 6, 7 chương → 4 (anh chốt 2026-12-26).
-export const userChapterCount = total => Math.max(2, Math.ceil((Number(total) || 0) / 2));
+// Guest đọc 2 chương đầu; User đọc 50% số chương làm tròn lên rồi cộng 2 (10 chương → 7, 7 → 6, 11 → 8), không quá số chương của cuốn.
+export const guestChapterCount = total => Math.min(2, Number(total) || 0);
+export const userChapterCount = total => Math.min(Number(total) || 0, Math.ceil((Number(total) || 0) / 2) + 2);
 
 // Chương thứ index (đếm từ 0) trong sách có total chương cần tối thiểu vai trò nào.
 export function chapterMinRole(index, total) {
-  if (index < 1) return 'guest';
+  if (index < guestChapterCount(total)) return 'guest';
   if (index < userChapterCount(total)) return 'user';
   return 'member';
 }
@@ -19,13 +21,13 @@ export function chapterMinRole(index, total) {
 export function canReadChapter(role, index, total) {
   if (['admin', 'mod', 'member'].includes(role)) return true;
   if (role === 'user') return index < userChapterCount(total);
-  return index < 1;
+  return index < guestChapterCount(total);
 }
 
 export function lockedMessage(role, total) {
   return role === 'guest'
-    ? 'Khách đọc thử được chương đầu. Đăng nhập để đọc thêm, Member đọc được cả cuốn.'
-    : `Tài khoản User đọc được ${userChapterCount(total)} chương đầu (nửa cuốn). Chương này chỉ dành cho Member.`;
+    ? 'Khách đọc thử được 2 chương đầu. Đăng nhập để đọc thêm, Member đọc được cả cuốn.'
+    : `Tài khoản User đọc được ${userChapterCount(total)} chương đầu. Chương này chỉ dành cho Member.`;
 }
 
 export const chapterPath = chapterId => `books/${chapterId}.html`;

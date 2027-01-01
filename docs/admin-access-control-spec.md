@@ -223,14 +223,16 @@ Không tạo hệ permission tùy ý do Admin nhập. Chỉ dùng enum đã đư
 
 Ai đọc chương nào (theo thứ tự chương trong cuốn, tự tính lại khi thêm/bớt/đổi thứ tự chương):
 
-| Vai trò | Đọc được | Ví dụ cuốn 7 chương | Ví dụ cuốn 11 chương |
+| Vai trò | Đọc được | Ví dụ cuốn 7 chương | Ví dụ cuốn 10 chương |
 |---|---|---|---|
-| Guest (chưa đăng nhập) | Chương 1 | Chương 1 | Chương 1 |
-| User (đang hoạt động) | Nửa đầu cuốn, làm tròn lên, ít nhất 2 chương | Chương 1–4 | Chương 1–6 |
-| Member, Mod, Admin | Cả cuốn | 1–7 | 1–11 |
-| Chờ duyệt / bị khoá | Như Guest (chương 1) | | |
+| Guest (chưa đăng nhập) | 2 chương đầu | 1–2 | 1–2 |
+| User (đang hoạt động) | 50% số chương, làm tròn lên, cộng thêm 2 (không quá cả cuốn) | 1–6 | 1–7 |
+| Member, Mod, Admin | Cả cuốn | 1–7 | 1–10 |
+| Chờ duyệt / bị khoá | Như Guest (2 chương đầu) | | |
 
-- Chương bị khoá vẫn hiện trong danh sách (biểu tượng ổ khoá); bấm vào báo lý do: Guest "đăng nhập để đọc thêm", User "chương này chỉ dành cho Member".
+Mức này anh chốt 2027-01-01 (0.7.59); trước đó Guest 1 chương, User nửa cuốn.
+
+- Chương bị khoá vẫn hiện trong danh sách (biểu tượng ổ khoá); bấm vào báo lý do: Guest "đọc thử được 2 chương đầu, đăng nhập để đọc thêm", User "đọc được N chương đầu, chương này chỉ dành cho Member".
 - Bản Việt hóa không phụ thuộc lớp K25-KP2 (khác Thư viện, Phòng học).
 - Chặn thật ở Storage, không chỉ ẩn ở giao diện: mỗi file chương (`books/<mã>.html`) và mỗi hình (`books/<mã>/<số>.jpg`) mang nhãn `minRole` = guest / user / member. Admin mở một cuốn là app tự sửa nhãn lệch.
 - Cách kiểm quyền (`canReadBook()` trong storage.rules), xét lần lượt, gặp đúng là cho xem:
