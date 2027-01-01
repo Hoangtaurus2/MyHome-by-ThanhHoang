@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.57',
+    date: '2027-01-01',
+    title: 'Thư viện: Bản Việt hóa và Sách giải phẫu',
+    status: 'local',
+    changes: {
+      added: [
+        'Thư viện có ô mới "Sách giải phẫu": kệ 8 cuốn giáo trình giải phẫu tiếng Việt (Nguyễn Quang Quyền, Nguyễn Hoàng Vũ, Nguyễn Văn Lâm, Mai Văn Thìn), mỗi cuốn có bìa. Bấm một cuốn là đọc file PDF ngay trong web/app, có nút Mở trên Drive. Guest thấy kệ, đăng nhập mới đọc được.'
+      ],
+      improved: [
+        'Ô "Sách dịch" ở Thư viện đổi tên thành "Bản Việt hóa".'
+      ]
+    }
+  },
+  {
     version: '0.7.56',
     date: '2027-01-01',
     title: 'Sách dịch: bìa sách',

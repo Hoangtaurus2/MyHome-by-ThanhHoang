@@ -159,7 +159,7 @@ mod tests {
 
   #[test]
   fn reads_drive_ids() {
-    assert_eq!(drive_file_id("https://drive.google.com/file/d/thay-bang-ma-drive-sach-9-xxxxxxxx/view?usp=drive_link").as_deref(), Some("thay-bang-ma-drive-sach-9-xxxxxxxx"));
+    assert_eq!(drive_file_id("https://drive.google.com/file/d/thay-bang-ma-drive-sach-17-xxxxxxxx/view?usp=drive_link").as_deref(), Some("thay-bang-ma-drive-sach-17-xxxxxxxx"));
     assert_eq!(drive_file_id("https://docs.google.com/presentation/d/1abcDEF_ghi-JKL/edit").as_deref(), Some("1abcDEF_ghi-JKL"));
     assert_eq!(drive_file_id("https://drive.google.com/open?id=1abcDEF_ghi-JKL").as_deref(), Some("1abcDEF_ghi-JKL"));
     assert_eq!(drive_file_id("https://drive.google.com/drive/folders/1abcDEF_ghi-JKL"), None);

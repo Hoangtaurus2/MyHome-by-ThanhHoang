@@ -49,7 +49,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/components/icons.js**: Bộ icon SVG dùng chung: icon(tên, cỡ).
 - Export: icon
-- Dùng ở: main.js, anki-editor.js, anki-overview.js, lesson-builder-dialog.js, library.js, living-room.js, practice-admin.js, practice-quiz.js và 4 file khác
+- Dùng ở: main.js, anatomy-books.js, anki-editor.js, anki-overview.js, lesson-builder-dialog.js, library.js, living-room.js, practice-admin.js và 5 file khác
 
 **src/data/changelog.js**: Nhật ký phiên bản My Home — mới nhất ở đầu. Mỗi lần thêm/sửa tính năng, ghi thêm vào phiên bản đang phát triển.
 - Export: CHANGELOG, CURRENT_VERSION
@@ -87,7 +87,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/access-policy.js**: Luật vai trò và quyền dùng chung (Admin, Mod, Member, User): ai làm được gì, hồ sơ mới khi đăng kí Google, escapeHtml.
 - Export: ROLES, STATUSES, ACCOUNT_TYPES, TITLE_CODES, TITLE_OPTIONS, PERMISSIONS, SCOPE_TYPES, BOOTSTRAP_EMAIL, hasActivePermission, grantApplies, canContributeResources, canManageResource, normalizeProfile, isActiveMember, isAdmin, canManageUser, canChangeUserRoleOrStatus, canReadSharedResource, canUpdateSharedResource, escapeHtml, GMAIL_ONLY_MESSAGE, isGmailAddress, createProfileFromGoogleUser
-- Dùng ở: main.js, account-menu.js, admin-users.js, app-info.js, ask-confirm.js, auth.js, backup-dialog.js, drl-ranking.js và 18 file khác
+- Dùng ở: main.js, account-menu.js, admin-users.js, anatomy-books.js, app-info.js, ask-confirm.js, auth.js, backup-dialog.js và 19 file khác
 - Test: access-grants, admin-users-dashboard, gmail-only, managed-accounts-emulator.integration, user-database-environments
 
 **src/modules/account-display.js**: Cách hiển thị tài khoản trong menu: chữ trên avatar và dòng "Loại · mail".
@@ -109,6 +109,10 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Export: AI_SITES, AI_PROMPT, AI_PROMPT_MCQ, DEFAULT_PROMPTS, buildAiContent, composeAiMessage, buildAiMessage, aiButtons, webUrl, EXTENSION_ID, askExtension, askAi
 - Dùng ở: study-room.js
 - Test: ai-ask
+
+**src/modules/anatomy-books.js**: Sách giải phẫu (0.7.57): ô "Sách giải phẫu" ở Thư viện mở kệ sách PDF tiếng Việt (bìa + tên), bấm một cuốn là đọc file PDF trên Google Drive ngay trong web.
+- Export: ANATOMY_BOOKS, drivePreviewUrl, driveViewUrl, openAnatomyBooks, closeAnatomyBooks
+- Dùng ở: library.js
 
 **src/modules/anki-cache.js**: Kho nhỏ trên máy (IndexedDB) để không tải lại bộ thẻ và ảnh đã có — tiết kiệm lượt đọc Firebase. Trình duyệt chặn IndexedDB (chế độ riêng tư…) thì chỉ nhớ trong phiên.
 - Export: cacheGet, cacheSet, cacheSave, cacheDelete
@@ -474,7 +478,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/role-preview.js**: Vai đang xem trên giao diện (Admin có thể xem thử vai khác), đọc từ thẻ <html>.
 - Export: currentEffectiveRole, isReadOnlyRole
-- Dùng ở: library.js, living-room.js, obsidian-dialog.js, practice-room.js, resource-submissions.js, search-palette.js, study-room.js, translated-books.js
+- Dùng ở: anatomy-books.js, library.js, living-room.js, obsidian-dialog.js, practice-room.js, resource-submissions.js, search-palette.js, study-room.js và 1 file khác
 - Test: role-preview
 
 **src/modules/search-palette.js**: Ô Tra cứu (⌘K / Ctrl+K): tìm trong thẻ MyHome; riêng app Mac tìm thêm trong kho Obsidian.

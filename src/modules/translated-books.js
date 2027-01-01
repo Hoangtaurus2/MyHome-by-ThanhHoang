@@ -47,7 +47,7 @@ const LR_KEY = '<li><kbd>←</kbd> <kbd>→</kbd> lật trang trước / sau</li
 const keys = (...items) => `<h3>Phím tắt (máy tính)</h3><ul class="books-help-keys">${items.join('')}${ESC_KEY}</ul>`;
 const ZOOM_TIP = '<li><b>Phóng to</b>: chụm / xoè hai ngón, chạm hoặc bấm đúp lên hình, Ctrl + lăn chuột. Đang phóng thì kéo để dời hình; bấm đúp lần nữa trả về. Sang trang khác tự về cỡ thường.</li>';
 const HELP = {
-  root: `<h3>Sách dịch</h3><ul>
+  root: `<h3>Bản Việt hóa</h3><ul>
     <li>Chọn kệ → sách → chương để đọc. Mỗi kệ đọc một kiểu: mở kệ rồi bấm bóng đèn để xem hướng dẫn của kệ đó.</li>
     <li>Bấm tên trên đường dẫn để quay lại tầng trước.</li></ul>`,
   card: {
@@ -143,11 +143,11 @@ const findBook = (shelf, id) => shelf?.books.find(book => book.id === id);
 
 export function openTranslatedBooks() {
   if (view) return;
-  document.body.insertAdjacentHTML('beforeend', `<div class="books-view" data-books role="dialog" aria-modal="true" aria-label="Sách dịch">
+  document.body.insertAdjacentHTML('beforeend', `<div class="books-view" data-books role="dialog" aria-modal="true" aria-label="Bản Việt hóa">
     <header class="books-bar">
       <button type="button" class="icon-btn books-back" data-books-back aria-label="Quay lại">${icon('chevronLeft', 18)}</button>
       <button type="button" class="icon-btn books-fit-btn" data-books-fit aria-label="Co vừa trang" title="Co vừa trang: mỗi trang vừa khít màn hình" aria-pressed="false" hidden>${FIT_ICON}</button>
-      <nav class="library-breadcrumb books-crumbs" data-books-crumbs aria-label="Đường dẫn sách dịch"></nav>
+      <nav class="library-breadcrumb books-crumbs" data-books-crumbs aria-label="Đường dẫn Bản Việt hóa"></nav>
       <div class="books-tools" data-books-tools></div>
       <button type="button" class="icon-btn" data-books-close aria-label="Đóng">${icon('times', 18)}</button>
     </header>
@@ -254,7 +254,7 @@ function crumbs() {
   const chapter = view.reader?.chapter;
   const part = (label, crumb, last) => last ? `<span>${escapeHtml(label)}</span>` : `<button type="button" data-crumb="${crumb}">${escapeHtml(label)}</button>`;
   return [
-    part('Sách dịch', 'root', !shelf),
+    part('Bản Việt hóa', 'root', !shelf),
     shelf && part(shelf.name, 'shelf', !book),
     book && part(book.title, 'book', !chapter),
     chapter && `<button type="button" data-crumb="chapter" title="Về trang đầu">${escapeHtml(chapter.title)}</button>`
@@ -288,7 +288,7 @@ const rowTools = (kind, id, { move = false } = {}) => isAdmin() ? `<span class="
 
 function shelvesPage() {
   const shelves = view.catalog.shelves;
-  return `<div class="books-heading"><div><span class="eyebrow ink">Thư viện</span><h2>Sách dịch</h2></div>${isAdmin() ? adminButton('add-shelf', 'Thêm kệ sách') : ''}</div>
+  return `<div class="books-heading"><div><span class="eyebrow ink">Thư viện</span><h2>Bản Việt hóa</h2></div>${isAdmin() ? adminButton('add-shelf', 'Thêm kệ sách') : ''}</div>
     ${shelves.length ? `<div class="books-grid">${shelves.map(shelf => {
       const count = shelf.books.length;
       return `<div class="books-card-wrap"><button type="button" class="books-card" data-open-shelf="${shelf.id}"><span class="books-card-icon">${icon('library', 22)}</span><strong>${escapeHtml(shelf.name)}</strong><small>${count} cuốn</small></button>${rowTools('shelf', shelf.id, { move: true })}</div>`;
@@ -360,7 +360,7 @@ async function onClick(event) {
 // ——— Admin ———
 function askText(title, value = '') {
   return new Promise(resolve => {
-    document.body.insertAdjacentHTML('beforeend', `<div class="admin-dialog-backdrop" style="z-index:1000" data-books-ask><section class="admin-dialog" role="dialog" aria-modal="true"><header><div><span class="eyebrow ink">Sách dịch</span><h2>${escapeHtml(title)}</h2></div></header><form><input class="books-ask-input" maxlength="120" value="${escapeHtml(value)}" required><footer><button type="button" class="outline-btn" data-no>Huỷ</button><button type="submit" class="primary-btn">Lưu</button></footer></form></section></div>`);
+    document.body.insertAdjacentHTML('beforeend', `<div class="admin-dialog-backdrop" style="z-index:1000" data-books-ask><section class="admin-dialog" role="dialog" aria-modal="true"><header><div><span class="eyebrow ink">Bản Việt hóa</span><h2>${escapeHtml(title)}</h2></div></header><form><input class="books-ask-input" maxlength="120" value="${escapeHtml(value)}" required><footer><button type="button" class="outline-btn" data-no>Huỷ</button><button type="submit" class="primary-btn">Lưu</button></footer></form></section></div>`);
     const box = document.body.lastElementChild;
     const input = box.querySelector('input');
     const done = answer => { box.remove(); document.removeEventListener('keydown', onEsc, true); resolve(answer); };
@@ -376,7 +376,7 @@ function askText(title, value = '') {
 function askBook(book) {
   return new Promise(resolve => {
     const current = book.cover ? storageObjectUrl(coverPath(book.cover)) : '';
-    document.body.insertAdjacentHTML('beforeend', `<div class="admin-dialog-backdrop" style="z-index:1000" data-books-ask><section class="admin-dialog" role="dialog" aria-modal="true"><header><div><span class="eyebrow ink">Sách dịch</span><h2>Sửa sách</h2></div></header><form><input class="books-ask-input" maxlength="120" value="${escapeHtml(book.title)}" required>
+    document.body.insertAdjacentHTML('beforeend', `<div class="admin-dialog-backdrop" style="z-index:1000" data-books-ask><section class="admin-dialog" role="dialog" aria-modal="true"><header><div><span class="eyebrow ink">Bản Việt hóa</span><h2>Sửa sách</h2></div></header><form><input class="books-ask-input" maxlength="120" value="${escapeHtml(book.title)}" required>
       <div class="books-cover-pick"><div class="books-cover-box" data-cover-box>${current ? `<img src="${current}" alt="">` : '<span>Chưa có bìa</span>'}</div><div class="books-cover-actions"><strong>Bìa sách</strong><small>Chép ảnh bìa rồi dán (⌘V) vào đây.</small><button type="button" class="outline-btn" data-cover-file>Chọn ảnh</button><button type="button" class="outline-btn" data-cover-clear${current ? '' : ' hidden'}>Bỏ bìa</button></div></div>
       <footer><button type="button" class="outline-btn" data-no>Huỷ</button><button type="submit" class="primary-btn">Lưu</button></footer></form></section></div>`);
     const box = document.body.lastElementChild;
