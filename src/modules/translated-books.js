@@ -834,6 +834,8 @@ function finishWait(reader) {
 
 const FRAME_STYLE = `
 img[data-bk-img]:not([src^="blob:"]) { background: linear-gradient(100deg, #eef0f2 30%, #f7f8f9 50%, #eef0f2 70%) 0 0 / 300% 100%; animation: bk-img-wait 1.4s linear infinite; border-radius: 4px; }
+/* Chương tách hình đời đầu có sẵn width/height trên thẻ img: ảnh bị khoá chiều cao thì khung vẫn rộng, ô che số (theo % khung) lệch → khung ôm sát ảnh. */
+:where(img[data-bk-img][width][src^="blob:"]) { width: auto; height: auto; }
 @keyframes bk-img-wait { to { background-position: -150% 0; } }
 @media (prefers-reduced-motion: reduce) { img[data-bk-img]:not([src^="blob:"]) { animation: none; } }
 html.bk-flip body { display: flex; flex-direction: column; align-items: center; gap: 22px; }
@@ -841,7 +843,7 @@ html.bk-flip.bk-spread body { flex-direction: row; justify-content: center; alig
 html.bk-flip .bk-show { width: 100%; }
 html.bk-flip.bk-spread .bk-show { aspect-ratio: 1 / 1.4142; overflow: hidden; }
 html.bk-flip.bk-spread .bk-inner { display: flex; flex-direction: column; transform-origin: top center; }
-html.bk-flip.bk-spread .bk-inner > .page-footer { margin-top: auto; }
+html.bk-flip.bk-spread .bk-inner > :is(.page-footer, .card-footer, .netter-footer) { margin-top: auto; }
 html.bk-flip .pdf-page, html.bk-flip body > .bk-page { display: none !important; }
 html.bk-flip .pdf-page.bk-show, html.bk-flip body > .bk-page.bk-show { display: block !important; margin: 0 !important; }
 html.bk-flip.bk-spread { overflow: hidden; }
@@ -1068,13 +1070,39 @@ function goToPage(index) {
   else page.scrollIntoView();
 }
 
+// Trang chỉ có một hình: file khoá chiều cao hình (680–820px) và không cho to hơn cỡ ảnh gốc, mà khung trang là khổ A4 nên dư chỗ
+// trống phía dưới → phóng hình lấp chỗ trống đó, tới hết bề ngang thẻ.
+function growFigure(page, spare) {
+  const images = page.querySelectorAll('figure img');
+  const [image] = images;
+  if (images.length !== 1 || spare < 8 || !image.offsetWidth || !image.offsetHeight) return;
+  const figure = image.closest('figure');
+  const style = page.ownerDocument.defaultView.getComputedStyle(figure);
+  const room = figure.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  // Tỉ lệ lấy từ cỡ ảnh thật, không lấy từ khung: khung của chương tách hình đời đầu (0.7.58) rộng hơn ảnh.
+  const ratio = (Number(image.getAttribute('width')) || image.naturalWidth) / (Number(image.getAttribute('height')) || image.naturalHeight);
+  if (!(ratio > 0)) return;
+  const height = Math.floor(Math.min(room / ratio, image.offsetHeight + spare - 4));
+  if (height <= image.offsetHeight) return;
+  image.dataset.bkTo = '';
+  Object.assign(image.style, { width: `${height * ratio}px`, height: `${height}px`, maxWidth: 'none', maxHeight: 'none' });
+}
+
+function resetPageFit(doc) {
+  doc.querySelectorAll('.bk-inner[style]').forEach(inner => { inner.style.transform = ''; inner.style.minHeight = ''; });
+  doc.querySelectorAll('img[data-bk-to]').forEach(image => {
+    delete image.dataset.bkTo;
+    Object.assign(image.style, { width: '', height: '', maxWidth: '', maxHeight: '' });
+  });
+}
+
 // Khổ trang A4 (màn hình rộng): nội dung dài hơn khung thì thu nhỏ (giữ nguyên cách xuống dòng), chân trang nằm sát đáy.
 function fitPageContent(page) {
   const inner = page.querySelector(':scope > .bk-inner');
   if (!inner) return;
-  inner.style.transform = ''; inner.style.minHeight = '';
   const style = page.ownerDocument.defaultView.getComputedStyle(page);
   const room = page.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  growFigure(page, room - inner.offsetHeight);
   const scale = Math.min(1, room / Math.max(inner.offsetHeight, 1));
   inner.style.minHeight = `${room / scale}px`;
   if (scale < 0.999) inner.style.transform = `scale(${scale})`;
@@ -1085,7 +1113,7 @@ function fitPages(reader, wide) {
   html.style.zoom = '';
   const shown = reader.pages.filter(page => page.classList.contains('bk-show'));
   if (!shown.length) return;
-  reader.doc.querySelectorAll('.bk-inner[style]').forEach(inner => { inner.style.transform = ''; inner.style.minHeight = ''; });
+  resetPageFit(reader.doc);
   // Màn hình rộng: khổ A4 như PDF. Điện thoại: giữ trang dài tự nhiên cho chữ đủ to, cuộn trong lượt.
   if (wide) shown.forEach(fitPageContent);
   const rects = shown.map(page => page.getBoundingClientRect());
@@ -1187,7 +1215,7 @@ function setReaderMode(mode) {
     html.classList.remove('bk-flip', 'bk-spread');
     html.style.zoom = '';
     reader.pages.forEach(page => page.classList.remove('bk-show'));
-    reader.doc.querySelectorAll('.bk-inner').forEach(inner => { inner.style.transform = ''; inner.style.minHeight = ''; });
+    resetPageFit(reader.doc);
     reader.doc.querySelectorAll('.bk-open').forEach(band => band.classList.remove('bk-open'));
     fitToScreen(reader);
     if (wasFlip && current) current.scrollIntoView();

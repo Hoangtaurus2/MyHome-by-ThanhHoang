@@ -3,6 +3,20 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.64',
+    date: '2027-01-01',
+    title: 'Flash Cards: hình to hơn khi lật trang',
+    status: 'production',
+    changes: {
+      improved: [
+        'Bản Việt hóa, kệ Flash Cards, Lật trang: hình phóng to lấp phần trống của thẻ, gần bằng cỡ trong sách gốc; chân thẻ nằm sát đáy.'
+      ],
+      fixed: [
+        'Kiểu Điện thoại: với các hình cao, ô che bị lệch khỏi con số, nay nằm đúng chỗ.'
+      ]
+    }
+  },
+  {
     version: '0.7.63',
     date: '2027-01-01',
     title: 'Flash Cards: hình nằm giữa thẻ',
