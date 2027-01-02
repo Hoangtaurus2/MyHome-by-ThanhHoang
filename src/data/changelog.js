@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.68',
+    date: '2027-01-02',
+    title: 'Phòng học: User, Member ngoài lớp học được',
+    status: 'local',
+    changes: {
+      improved: [
+        'Phòng học: User và Member chưa thuộc lớp K25-KP2 bấm Học ngay được như thường (User 200 thẻ mỗi ngày, có lửa và quà), không còn báo "Khu vực nội bộ". Chỉ Guest còn bị chặn Học ngay. Thư viện vẫn khoá phần bấm với người ngoài lớp.'
+      ]
+    }
+  },
+  {
     version: '0.7.67',
     date: '2027-01-02',
     title: 'Chân trang: gọn lời liên hệ và mã nguồn',

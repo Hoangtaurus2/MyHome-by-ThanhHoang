@@ -586,7 +586,8 @@ service cloud.firestore {
         && existsAfter(deckHistoryPath(deckId, resource.data.version));
     }
     match /ankiDecks/{deckId} {
-      allow get: if canEditAnki() || (classAccess() && resource.data.status == 'published');
+      // 0.7.68: User/Member ngoài lớp cũng học được (200 thẻ/ngày, lửa, quà); chỉ Thư viện còn khoá theo lớp.
+      allow get: if canEditAnki() || (isActive() && resource.data.status == 'published');
       allow list: if canEditAnki();
       allow create: if canEditAnki() && validAnkiDeck(request.resource.data);
       allow update: if validAnkiDeck(request.resource.data) && (isAdmin() || (isMod() && modDeckUpdate(deckId)));

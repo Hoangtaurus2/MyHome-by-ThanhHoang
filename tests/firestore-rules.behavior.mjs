@@ -222,6 +222,9 @@ try {
   await assertSucceeds(getDoc(doc(auth('mod-1'), 'ankiDecks/draft')));
   await assertSucceeds(getDoc(doc(auth('user-active'), 'ankiDecks/published')));
   await assertFails(getDoc(doc(guest(), 'ankiDecks/published')));
+  // 0.7.68: User ngoài lớp vẫn học được bộ thẻ đã đăng (chỉ Thư viện khoá theo lớp).
+  await assertSucceeds(getDoc(doc(auth('user-noclass'), 'ankiDecks/published')));
+  await assertFails(getDoc(doc(auth('user-noclass'), 'shared/libraryPrivate')));
   await assertFails(getDoc(doc(auth('user-active'), 'ankiDecks/draft')));
   await assertSucceeds(getDoc(doc(auth('member-1'), 'shared/ankiIndex')));
   await assertSucceeds(getDoc(doc(auth('user-active'), 'shared/ankiIndex')));
@@ -546,7 +549,7 @@ try {
   await assertFails(setDoc(doc(auth('admin-1'), 'shared/leaderboard'), { day: 'x' }));
   // Lớp: Admin tick / bỏ tick và đổi tên lớp; người khác chỉ đọc bản ghi của mình, không tự thêm mình vào lớp.
   await assertFails(getDoc(doc(auth('user-noclass'), 'shared/libraryMember')));
-  await assertFails(getDoc(doc(auth('user-noclass'), 'ankiDecks/published')));
+  await assertSucceeds(getDoc(doc(auth('user-noclass'), 'ankiDecks/published'))); // 0.7.68
   await assertSucceeds(getDoc(doc(auth('mod-1'), 'ankiDecks/published')));
   await assertFails(setDoc(doc(auth('user-noclass'), 'classMembers/user-noclass'), { at: stamp, by: 'user-noclass' }));
   await assertSucceeds(getDoc(doc(auth('user-active'), 'classMembers/user-active')));

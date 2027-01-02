@@ -1,6 +1,6 @@
 // Phòng học: cây bộ thẻ, màn học thẻ, lịch học (ô vuông theo ngày), lưu tiến độ, hạn mức User.
 import { libraryData } from './curriculum-store.js';
-import { classLockedMessage, classState, libraryLocked, loadClassAccess } from './class-roster.js';
+import { classLockedMessage, isGuestRole } from './class-roster.js';
 import { setStudyActivityProvider, unionDecks } from './study-today.js';
 import { clockText, createStudyTime, dayOf, studySeconds, withLocalTime } from './study-time.js';
 import { askConfirm } from './ask-confirm.js';
@@ -849,9 +849,8 @@ export function mountStudyRoom(root, account) {
   if (anki.owner !== owner) Object.assign(anki, { owner, uid, trialUid: uid, trialCards: null, index: {}, progress: {}, loadingGroups: new Set(), activity: null, pending: {}, pendingActivity: {}, sinceFlush: 0, completions: null, completionsLoading: false, view: 'tree', nodeId: '', session: null, myHidden: null, hiddenLoad: null });
   anki.menu = false;
   let active = true;
-  // Lớp K25-KP2 (0.7.65): Phòng học ai cũng vào xem, chỉ người thuộc lớp (và Admin, Mod) mới bấm Học ngay được.
-  const classLock = { locked: libraryLocked(role, account ? classState(account.uid).member : false), name: classState(account?.uid || '').name };
-  if (account && classLock.locked && role !== 'guest') loadClassAccess(account.uid).then(result => { classLock.locked = !result.member; classLock.name = result.name; });
+  // Phòng học (0.7.68): User, Member học như thường dù chưa thuộc lớp (200 thẻ/ngày, lửa, quà); chỉ Guest không bấm Học ngay được.
+  const classLock = { locked: isGuestRole(role) };
   // Bật Dịch/Hướng dẫn thì nạp bản soạn sẵn cho thẻ đang hiện (gán ở dưới, sau khi các hàm nạp đã có).
   let syncAids = () => {};
   // Giờ ngồi học (luật ở study-time.js); gán ở dưới.
@@ -879,7 +878,7 @@ export function mountStudyRoom(root, account) {
   const loadLevels = nodeId => {
     const deckIds = deckIdsUnder(currentTree(role), nodeId).filter(id => !(id in anki.levelOf));
     if (!deckIds.length) return;
-    // Người ngoài lớp, Guest: không đọc được bộ thẻ, lấy mức từ bản xem trước.
+    // Guest: không đọc được bộ thẻ, lấy mức từ bản xem trước.
     const fromPreview = isPreviewRole(role) || classLock.locked;
     store().then(module => Promise.all([
       anki.levelPrefs || !uid ? anki.levelPrefs : module.loadLevelPrefs(uid).catch(() => ({})),
@@ -1002,7 +1001,7 @@ export function mountStudyRoom(root, account) {
   }
 
   const startSession = async (cram = false) => {
-    // Người ngoài lớp (0.7.65): xem và bấm bộ thẻ được, nhưng không học.
+    // Guest (0.7.68): xem và bấm bộ thẻ được, nhưng không học (User/Member ngoài lớp học như thường).
     if (classLock.locked) {
       anki.message = classLockedMessage(); rerender();
       // Mỗi lần bấm đều phóng to dòng thông báo lên cho dễ thấy.

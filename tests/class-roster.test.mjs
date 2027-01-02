@@ -9,7 +9,8 @@ assert.equal(classNameOf({ name: ' K26-KP1 ' }), 'K26-KP1');
 assert.equal(classBlocked('study-room', 'guest', false), false, 'Phòng học ai cũng vào xem (0.7.65)');
 {
   const studyRoom = (await import('node:fs')).readFileSync(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
-  assert.match(studyRoom, /const startSession = async \(cram = false\) => \{\s*\/\/[^\n]*\n\s*if \(classLock\.locked\) \{\s*anki\.message = classLockedMessage\(\); rerender\(\);[\s\S]{0,400}classList\.add\('is-pop'\)/, 'ngoài lớp không bấm Học ngay được');
+  assert.match(studyRoom, /const startSession = async \(cram = false\) => \{\s*\/\/[^\n]*\n\s*if \(classLock\.locked\) \{\s*anki\.message = classLockedMessage\(\); rerender\(\);[\s\S]{0,400}classList\.add\('is-pop'\)/, 'Guest không bấm Học ngay được');
+  assert.match(studyRoom, /const classLock = \{ locked: isGuestRole\(role\) \};/, 'User/Member ngoài lớp học như thường (0.7.68)');
 }
 assert.equal(classBlocked('library', 'guest', false), false, 'Thư viện ai cũng vào xem');
 assert.equal(libraryLocked('guest', true), true);
