@@ -617,7 +617,8 @@ service cloud.firestore {
     match /ankiPreviews/{deckId} {
       allow get: if resource.data.status == 'published' || canEditAnki();
       allow create, update: if canEditAnki()
-        && request.resource.data.keys().hasOnly(['courseId', 'lecturerId', 'slug', 'status', 'version', 'size', 'itemIds', 'cards'])
+        && request.resource.data.keys().hasOnly(['courseId', 'lecturerId', 'slug', 'status', 'version', 'size', 'itemIds', 'cards', 'levels'])
+        && (!('levels' in request.resource.data) || request.resource.data.levels is map)
         && request.resource.data.status in ['draft', 'published']
         && request.resource.data.itemIds is list && request.resource.data.itemIds.size() <= 300
         && request.resource.data.cards is list && request.resource.data.cards.size() <= 300;

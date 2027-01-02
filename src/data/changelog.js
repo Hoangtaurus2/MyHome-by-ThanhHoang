@@ -12,6 +12,9 @@ export const CHANGELOG = [
         'Thư viện: ô tìm kiếm lên trên cùng, ngay dưới là hai tủ Sách giải phẫu và Bản Việt hóa; hàng học kỳ / học phần / Tài liệu gọn lại, nằm giữa "Chương trình đào tạo" và các ô học kỳ.',
         'Thư viện mở cho mọi người vào xem. Ai chưa thuộc lớp K25-KP2 (kể cả Guest) thì bấm vào học phần, tài liệu, ô tìm kiếm… đều báo "Khu vực nội bộ của lớp", chỉ mở được hai tủ sách.',
         'Phòng học cũng mở cho mọi người vào xem và bấm bộ thẻ; ai chưa thuộc lớp K25-KP2 bấm Học ngay thì báo "Khu vực nội bộ của lớp".',
+        'Người ngoài lớp và Guest cũng thấy hàng Nhận biết / Thông hiểu / Vận dụng ở mỗi bài (bản xem trước có thêm bảng mức câu hỏi; Admin/Mod mở Phòng học là tự cập nhật).',
+        'Thông báo khu vực nội bộ đổi thành "Khu vực nội bộ. Cám ơn bạn đã ghé thăm."; dòng giữ lửa đổi thành "Giữ lửa để tăng số thẻ học".',
+        'Chân trang cách xa phần nội dung hơn, không còn dính liền.',
         'Phòng khách: bỏ hai nút sách, chỉ còn Sự kiện · Lịch học như cũ.',
         'Thư viện: ô tìm kiếm kéo hết chiều ngang; các nút Sách giải phẫu, Bản Việt hóa, học kỳ, học phần, Tài liệu co vừa chữ, lề trái, bỏ mũi tên.'
       ]

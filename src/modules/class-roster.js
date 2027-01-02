@@ -12,10 +12,10 @@ export const classNameOf = info => String(info?.name || '').trim().slice(0, 40) 
 export const classBlocked = (route, role, member) => CLASS_ROUTES.includes(route) && (isGuestRole(role) || (needsClass(role) && member !== true));
 
 export const libraryLocked = (role, member) => isGuestRole(role) || (needsClass(role) && member !== true);
-export const classLockedMessage = name => `Khu vực nội bộ của lớp ${name}, vui lòng liên hệ Admin nếu bạn có nhu cầu truy cập.`;
+export const classLockedMessage = () => 'Khu vực nội bộ. Cám ơn bạn đã ghé thăm.';
 
 export function classLockedPageHtml(name) {
-  return `<section class="page guard-locked" role="alert"><div class="panel guard-locked-card"><span class="eyebrow">Lớp ${escapeHtml(name)}</span><h1>Khu vực nội bộ</h1><p>${classLockedMessage(escapeHtml(name))}</p></div></section>`;
+  return `<section class="page guard-locked" role="alert"><div class="panel guard-locked-card"><span class="eyebrow">Lớp ${escapeHtml(name)}</span><h1>Khu vực nội bộ</h1><p>${classLockedMessage()}</p></div></section>`;
 }
 
 let state = { uid: '', member: null, name: DEFAULT_CLASS_NAME };

@@ -122,7 +122,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 **src/modules/anki-cards.js**: Ba dạng thẻ của Anki trên web: trắc nghiệm 5 lựa chọn, thẻ lật, che ảnh.
 - Export: ANKI_EDITOR_ROLES, ANKI_STUDY_ROLES, PREVIEW_ITEMS, PREVIEW_SEARCH_CARDS, isPreviewRole, canEditAnki, canStudyAnki, canProposeAnki, canReviewAnki, canDeleteAnki, CARD_TYPES, CARD_TYPE_LABELS, MCQ_CHOICES, MIN_MCQ_CHOICES, filledChoices, isTrueFalseCard, CHOICE_LETTERS, MAX_TEXT, newId, deckIdFor, progressGroupFor, swapEntries, movedDeckVersion, emptyCard, normalizeCard, validateCard, cardItems, deckItemIds, deckPreview, resolveItem, choiceOrder, cardPreview, cardImages, pasteImageSlots, pasteImageField, pasteImageTarget, cardEditFields, applyCardFields, applyCardEdits, cardChanges, moveCard, questionOnlyCard, searchKey, searchCards, TEMPLATE_GAP, DEFAULT_TEMPLATES, cleanTemplates, templateFromCard, applyTemplate
 - Dùng ở: ai-ask.js, anki-editor.js, anki-overview.js, anki-store.js, anki-view.js, card-search.js, card-tools.js, data-backup.js và 13 file khác
-- Test: anki-cards, anki-format, anki-move-deck, card-paste-image, lesson-builder-questions, lesson-builder, obsidian-vault, role-permissions và 1 file khác
+- Test: anki-cards, anki-format, anki-move-deck, card-paste-image, class-roster, lesson-builder-questions, lesson-builder, obsidian-vault và 2 file khác
 
 **src/modules/anki-editor.js**: Trình soạn bộ thẻ của một buổi học (Admin/Mod), mở từ nút Anki trong Thư viện. Ba dạng: trắc nghiệm 5 lựa chọn, thẻ lật, che ảnh.
 - Export: openAnkiEditor
@@ -151,12 +151,12 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 **src/modules/anki-store.js**: Dữ liệu Anki trên Firestore — thiết kế để tốn ít lượt đọc/ghi: shared/ankiIndex                    — mục lục mọi bộ thẻ (1 lượt đọc cho cả Thư viện / Phòng học)…
 - Export: subscribeAnkiIndex, loadAnkiIndex, loadDeck, loadPreview, loadSearchDecks, syncPreviews, loadDeckForEdit, HISTORY_ACTIONS, saveDeck, HISTORY_KEEP, trimDeckHistory, saveCardAids, renameDeck, uploadImage, loadImage, loadProgress, saveProgress, resetProgress, loadLevelPrefs, saveLevelPrefs, loadActivity, addActivity, saveStudyTime, loadCompletions, addCompletion, proposalIdFor, loadMyCardEdits, proposeCardEdit, subscribePendingProposals, saveDeckCard, removeDeckCard, loadHiddenCards, setHiddenCard, deleteProposalId, requestCardDelete, reviewProposal, listDeckHistory, restoreDeckVersion, moveDeck, moveDecks, loadTemplates, saveTemplates, subscribeDeckFlags, saveDeckFlags, loadDeckTags, saveDeckTag, canEditAnki, canStudyAnki
 - Dùng ở: main.js, anki-editor.js, anki-view.js, deck-tools.js, lesson-builder-dialog.js, library.js, living-room.js, obsidian-dialog.js và 3 file khác
-- Test: account-menu, anki-cards, anki-move-deck, card-hiding, search-palette
+- Test: account-menu, anki-cards, anki-move-deck, card-hiding, class-roster, search-palette
 
 **src/modules/anki-view.js**: Phần hiển thị dùng chung cho trình soạn và màn hình học Anki. Firebase chỉ được nạp khi cần ảnh, để phần vẽ kiểm thử được không cần Firebase.
-- Export: TYPE_SHORT, escapeText, mathText, splitNumbered, richText, LEVELS, cardLabel, cardLevel, setLabelLevel, defaultLevels, activeLevels, filterByLevel, splitVerdicts, explainParts, composeExplain, explanationText, imageTag, hydrateImages, maskStyle, occlusionStage, cardDetail
-- Dùng ở: anki-editor.js, anki-overview.js, card-guide.js, deck-tools.js, lesson-builder-dialog.js, lesson-builder.js, search-palette.js, study-room.js
-- Test: anki-format, card-paste-image, deck-settings, lesson-builder-flow, lesson-builder-questions, md-view
+- Export: TYPE_SHORT, escapeText, mathText, splitNumbered, richText, LEVELS, cardLabel, cardLevel, deckLevelMap, setLabelLevel, defaultLevels, activeLevels, filterByLevel, splitVerdicts, explainParts, composeExplain, explanationText, imageTag, hydrateImages, maskStyle, occlusionStage, cardDetail
+- Dùng ở: anki-editor.js, anki-overview.js, anki-store.js, card-guide.js, deck-tools.js, lesson-builder-dialog.js, lesson-builder.js, search-palette.js và 1 file khác
+- Test: anki-format, card-paste-image, class-roster, deck-settings, lesson-builder-flow, lesson-builder-questions, md-view
 
 **src/modules/app-info.js**: Mục "Thông tin" trong menu tài khoản: danh sách phiên bản, bấm vào để xem nội dung cập nhật. Nhật ký phiên bản (~100 KB) KHÔNG nạp lúc mở trang: main.js tải sau khi…
 - Export: CHANGE_GROUPS, STATUS_LABELS, formatVersionDate, buildLabel, renderAppInfo, renderLatestInfo

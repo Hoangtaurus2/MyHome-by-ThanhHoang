@@ -44,6 +44,15 @@ export function cardLabel(explanation) {
   return { level: level?.id || null, text };
 }
 export const cardLevel = card => (card?.type === 'mcq' ? cardLabel(card.explanation)?.level || null : null);
+// Mức câu hỏi của mọi câu { itemId: mức }, ghi vào bản xem trước để người ngoài lớp và Guest vẫn thấy hàng Nhận biết / Thông hiểu / Vận dụng (0.7.65).
+export function deckLevelMap(cards, itemsOf) {
+  const levels = {};
+  for (const card of (cards || []).filter(item => !item.hidden)) {
+    const level = cardLevel(card);
+    if (level) for (const item of itemsOf(card)) levels[item.itemId] = level;
+  }
+  return levels;
+}
 // Đổi mức của thẻ: thay chữ mức ở dòng Nhãn (giữ phần cách hỏi), chưa có dòng Nhãn thì thêm vào đầu.
 export function setLabelLevel(explanation, levelId) {
   const level = LEVELS.find(item => item.id === levelId);

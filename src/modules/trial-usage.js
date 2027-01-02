@@ -20,7 +20,7 @@ export const trialRemaining = (used = [], limit) => Math.max(0, limit - used.len
 const KIND_TEXT = { cards: ['học', 'thẻ'], search: ['xem', 'kết quả tra cứu'], ai: ['hỏi AI', 'lần'] };
 export function trialLimitMessage(role, kind) {
   const [verb, unit] = KIND_TEXT[kind] || ['dùng', 'lượt'];
-  if (kind === 'cards') return `Hôm nay User học được ${trialLimit(role, kind)} thẻ, đã hết. Giữ lửa mỗi ngày để học được nhiều hơn hoặc lên Member để mở khóa toàn bộ tính năng (đang phát triển)`;
+  if (kind === 'cards') return `Hôm nay User học được ${trialLimit(role, kind)} thẻ, đã hết. Giữ lửa để tăng số thẻ học.`;
   return `User ${verb} được ${trialLimit(role, kind)} ${unit} mỗi ngày, hôm nay đã hết. Mai dùng tiếp, hoặc lên Member để không giới hạn.`;
 }
 export function trialStartMessage(role, kind, used = []) {

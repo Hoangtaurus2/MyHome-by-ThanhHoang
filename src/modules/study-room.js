@@ -284,6 +284,8 @@ const deckItems = deckId => {
   return levelOf ? filterByLevel(all, levelOf, deckLevels(deckId)) : all;
 };
 const rememberLevels = deck => {
+  // Bản xem trước (người ngoài lớp, Guest) có sẵn bảng mức của cả bộ thẻ.
+  if (deck.levels && typeof deck.levels === 'object') { anki.levelOf[deck.id] = Object.keys(deck.levels).length ? deck.levels : null; return; }
   const levelOf = {};
   for (const card of deck.cards || []) { const level = cardLevel(card); if (level) for (const item of cardItems(card)) levelOf[item.itemId] = level; }
   anki.levelOf[deck.id] = Object.keys(levelOf).length ? levelOf : null;
@@ -449,7 +451,7 @@ function trialNote(role) {
   if (!isTrialRole(role) || !anki.trialCards) return '';
   const limit = trialLimit(role, 'cards');
   const left = trialRemaining(anki.trialCards, limit);
-  return `<p class="study-locked-note">${left ? `Hôm nay còn ${limitText(left, limit)} thẻ.<br><span class="keep-fire-tip" tabindex="0" data-tip="${KEEP_RULE_TEXT}">Giữ lửa</span> mỗi ngày để học được nhiều hơn hoặc lên Member để mở khóa toàn bộ tính năng (đang phát triển)` : trialLimitMessage(role, 'cards')}</p>`;
+  return `<p class="study-locked-note">${left ? `Hôm nay còn ${limitText(left, limit)} thẻ.<br><span class="keep-fire-tip" tabindex="0" data-tip="${KEEP_RULE_TEXT}">Giữ lửa</span> để tăng số thẻ học` : trialLimitMessage(role, 'cards')}</p>`;
 }
 
 // Admin, Mod: đề xuất sửa thẻ của Member chờ duyệt.
@@ -876,10 +878,12 @@ export function mountStudyRoom(root, account) {
   // Mở trang bộ thẻ: tải thẻ ở nền (có bộ nhớ đệm theo phiên bản) để biết mức câu hỏi, rồi đếm lại theo mức đang bật.
   const loadLevels = nodeId => {
     const deckIds = deckIdsUnder(currentTree(role), nodeId).filter(id => !(id in anki.levelOf));
-    if (!deckIds.length || isPreviewRole(role)) return;
+    if (!deckIds.length) return;
+    // Người ngoài lớp, Guest: không đọc được bộ thẻ, lấy mức từ bản xem trước.
+    const fromPreview = isPreviewRole(role) || classLock.locked;
     store().then(module => Promise.all([
       anki.levelPrefs || !uid ? anki.levelPrefs : module.loadLevelPrefs(uid).catch(() => ({})),
-      ...deckIds.map(id => module.loadDeck(id, anki.index[id]?.version || 0).catch(() => null))
+      ...deckIds.map(id => (fromPreview ? module.loadPreview(id) : module.loadDeck(id, anki.index[id]?.version || 0)).catch(() => null))
     ])).then(([prefs, ...decks]) => {
       anki.levelPrefs = prefs || anki.levelPrefs || {};
       decks.filter(Boolean).forEach(rememberLevels);

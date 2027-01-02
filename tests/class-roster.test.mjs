@@ -20,7 +20,24 @@ assert.equal(libraryLocked('admin', false), false);
 assert.equal(libraryLocked('mod', false), false);
 assert.equal(classBlocked('living-room', 'user', false), false);
 assert.equal(classBlocked('practice', 'user', false), false);
-assert.match(classLockedPageHtml('K25-KP2'), /Khu vực nội bộ của lớp K25-KP2, vui lòng liên hệ Admin nếu bạn có nhu cầu truy cập/);
+assert.match(classLockedPageHtml('K25-KP2'), /Khu vực nội bộ\. Cám ơn bạn đã ghé thăm\./);
 assert.equal(classBlocked('living-room', 'guest', false), false);
 assert.match(classLockedPageHtml('<x>'), /&lt;x&gt;/);
 console.log('PASS class roster');
+
+// 0.7.65: bản xem trước có bảng mức câu hỏi để người ngoài lớp thấy hàng Nhận biết / Thông hiểu / Vận dụng.
+{
+  const { deckLevelMap } = await import('../src/modules/anki-view.js');
+  const { cardItems } = await import('../src/modules/anki-cards.js');
+  const cards = [
+    { id: 'a', type: 'mcq', question: 'Q1', explanation: 'Nhãn: Nhận biết' },
+    { id: 'b', type: 'mcq', question: 'Q2', explanation: 'Nhãn: Vận dụng', hidden: true },
+    { id: 'c', type: 'mcq', question: 'Q3', explanation: '' }
+  ];
+  const levels = deckLevelMap(cards, cardItems);
+  assert.deepEqual(Object.keys(levels), ['a']);
+  const fs = await import('node:fs');
+  assert.match(fs.readFileSync(new URL('../src/modules/anki-store.js', import.meta.url), 'utf8'), /levels: deckLevelMap\(cards, cardItems\)/);
+  assert.match(fs.readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'), /'itemIds', 'cards', 'levels'\]/);
+  console.log('PASS preview levels');
+}

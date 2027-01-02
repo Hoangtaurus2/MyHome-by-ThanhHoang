@@ -15,7 +15,8 @@ import { FieldPath, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc,
 import { listenDoc, listenQuery, sharedSnapshot } from './live-listeners.js';
 import { db, firebaseProjectId } from '../firebase.js';
 import { cacheGet, cacheSet } from './anki-cache.js';
-import { DEFAULT_TEMPLATES, PREVIEW_ITEMS, cleanTemplates, deckItemIds, deckPreview, isPreviewRole, movedDeckVersion, newId, normalizeCard, progressGroupFor, swapEntries } from './anki-cards.js';
+import { deckLevelMap } from './anki-view.js';
+import { DEFAULT_TEMPLATES, PREVIEW_ITEMS, cardItems, cleanTemplates, deckItemIds, deckPreview, isPreviewRole, movedDeckVersion, newId, normalizeCard, progressGroupFor, swapEntries } from './anki-cards.js';
 import { searchableEntries } from './card-search.js';
 
 export { canEditAnki, canStudyAnki } from './anki-cards.js';
@@ -26,7 +27,7 @@ const historyRef = (deckId, version) => doc(db, 'ankiDeckHistory', `${deckId}__v
 const previewRef = deckId => doc(db, 'ankiPreviews', deckId);
 // Bản nháp thì bản xem trước không có thẻ nào.
 const previewDoc = (info, cards) => {
-  const preview = info.status === 'published' ? deckPreview(cards) : { itemIds: [], cards: [] };
+  const preview = info.status === 'published' ? { ...deckPreview(cards), levels: deckLevelMap(cards, cardItems) } : { itemIds: [], cards: [], levels: {} };
   return { courseId: info.courseId, lecturerId: info.lecturerId, slug: info.slug, status: info.status, version: info.version, size: PREVIEW_ITEMS, ...preview };
 };
 const cacheKey = (kind, id) => `${kind}:${firebaseProjectId || 'local'}:${id}`;
@@ -111,13 +112,13 @@ export async function loadSearchDecks(role) {
 
 // Admin/Mod: bộ thẻ có từ trước (hoặc khôi phục từ file sao lưu) chưa có bản xem trước đúng phiên bản thì tạo lại.
 //   Chỉ kiểm tra bộ thẻ đổi phiên bản kể từ lần kiểm tra trước (nhớ trên máy), nên thường tốn 0 lượt đọc.
-const previewMark = meta => `${Number(meta?.version) || 0}|${meta?.status || ''}|${PREVIEW_ITEMS}`;
+const previewMark = meta => `${Number(meta?.version) || 0}|${meta?.status || ''}|${PREVIEW_ITEMS}|levels`;
 export async function syncPreviews(index) {
   for (const [deckId, meta] of Object.entries(index || {})) {
     const key = cacheKey('previewSync', deckId);
     if ((await cacheGet(key)) === previewMark(meta)) continue;
     const preview = await getDoc(previewRef(deckId));
-    if (!(preview.exists() && preview.data().version === meta.version && preview.data().status === meta.status && preview.data().size === PREVIEW_ITEMS)) {
+    if (!(preview.exists() && preview.data().version === meta.version && preview.data().status === meta.status && preview.data().size === PREVIEW_ITEMS && preview.data().levels)) {
       const deck = await loadDeckForEdit(deckId);
       if (deck) await setDoc(previewRef(deckId), previewDoc({ ...deck, version: Number(deck.version) || 0, status: deck.status === 'published' ? 'published' : 'draft' }, deck.cards));
     }
