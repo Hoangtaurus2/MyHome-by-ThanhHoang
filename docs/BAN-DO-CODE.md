@@ -216,9 +216,9 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Dùng ở: card-guide.js, lesson-builder.js, library.js, study-room.js
 - Test: card-guide, card-tools
 
-**src/modules/class-roster.js**: Lớp học (0.7.57): Phòng học (và phần bấm của Thư viện) chỉ mở cho User/Member được Admin tick thuộc lớp (mặc định K25-KP2).
+**src/modules/class-roster.js**: Lớp học (0.7.57): phần bấm của Thư viện và nút Học ngay của Phòng học chỉ mở cho User/Member được Admin tick thuộc lớp (mặc định K25-KP2).
 - Export: DEFAULT_CLASS_NAME, CLASS_ROUTES, needsClass, isGuestRole, classNameOf, classBlocked, libraryLocked, classLockedMessage, classLockedPageHtml, resetClassAccess, classState, loadClassAccess
-- Dùng ở: main.js, admin-users.js, library.js
+- Dùng ở: main.js, admin-users.js, library.js, study-room.js
 - Test: class-roster
 
 **src/modules/cloud-store.js**: Tạo ref mỗi lần dùng để luôn đi theo phiên đang hoạt động (tài khoản con / Guest có database riêng). Link được chia ba tài liệu theo quyền (xem…
@@ -522,7 +522,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 **src/modules/study-room.js**: Phòng học: cây bộ thẻ, màn học thẻ, lịch học (ô vuông theo ngày), lưu tiến độ, hạn mức User.
 - Export: buildStudyTree, HIDDEN_GROUP, defaultOpenIds, treeOpenIds, STUDY_TREE, ACTIVITY_LEVELS, ACTIVITY_NAMES, activityLevel, heatLegend, buildActivityDays, todaySummary, recordStudyActivity, limitBreakdown, canResetDeck, canViewDeckOverview, canHideCards, canDeleteCards, mcqTapAction, completionLine, renderStudyRoom, requestStudyNode, studyNodeForDeck, studyNodeForLecturer, mountStudyRoom
 - Dùng ở: main.js, library.js, living-room.js, search-palette.js
-- Test: account-menu, anki-cards, card-hiding, deck-settings, lesson-builder-flow, role-preview, search-palette, study-fire và 4 file khác
+- Test: account-menu, anki-cards, card-hiding, class-roster, deck-settings, lesson-builder-flow, role-preview, search-palette và 5 file khác
 
 **src/modules/study-time.js**: Giờ ngồi học ở Phòng học (0.5.81). Luật anh Hoàng chốt ngày 2026-11-22: - Chỉ đếm khi màn hình thẻ học (trắc nghiệm, lật, che ảnh) đang mở và trang đang hiện;
 - Export: IDLE_MS, IDLE_CREDIT_MS, SAVE_EVERY_MS, dayOf, creditMs, awayCreditMs, addSpan, studySeconds, studyTotals, clockText, createStudyTime, withLocalTime

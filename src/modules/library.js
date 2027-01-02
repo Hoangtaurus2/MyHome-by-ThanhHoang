@@ -1855,5 +1855,5 @@ export function mountLibrary(root, account) {
   contentRoot.addEventListener('input', event => { if (event.target.id !== 'library-search') return; state.rawQuery = event.target.value; state.query = event.target.value.trim(); draw(); });
   bindContent();
   initializeCloud();
-  return () => { active = false; unsubscribeCloud?.(); stops.forEach(stop => stop?.()); sessionView = emptySessions(); ankiIndex = {}; closePicker(); closeDriveModal(); document.removeEventListener('keydown', onEscape); document.removeEventListener('click', guardGuest, true); guestToast.remove(); closeTranslatedBooks(); closeAnatomyBooks(); document.querySelector('[data-anki-editor]')?.remove(); };
+  return () => { active = false; unsubscribeCloud?.(); stops.forEach(stop => stop?.()); sessionView = emptySessions(); ankiIndex = {}; closePicker(); closeDriveModal(); document.removeEventListener('keydown', onEscape); document.removeEventListener('click', guardGuest, true); root.removeEventListener('click', guardClass, true); root.removeEventListener('pointerdown', guardClass, true); guestToast.remove(); closeTranslatedBooks(); closeAnatomyBooks(); document.querySelector('[data-anki-editor]')?.remove(); };
 }

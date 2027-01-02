@@ -177,7 +177,7 @@ Không tạo hệ permission tùy ý do Admin nhập. Chỉ dùng enum đã đư
 
 ### 3.0 Lớp (0.7.57)
 
-- Phòng học chỉ mở cho User/Member thuộc lớp (mặc định **K25-KP2**). Thư viện (0.7.65) ai cũng vào xem được (chỉ đọc `shared/libraryPublic` + chương trình đào tạo), nhưng người ngoài lớp bấm gì cũng báo "Khu vực nội bộ…", trừ hai tủ Sách giải phẫu và Bản Việt hóa (mở cho mọi người). Admin tick ô "Lớp K25-KP2" trong chi tiết tài khoản ở Quản trị → tạo `classMembers/{uid}`; bỏ tick thì xoá.
+- Phòng học: ai cũng vào xem và bấm bộ thẻ, nhưng chỉ User/Member thuộc lớp (mặc định **K25-KP2**) mới bấm Học ngay được (0.7.65). Thư viện (0.7.65) ai cũng vào xem được (chỉ đọc `shared/libraryPublic` + chương trình đào tạo), nhưng người ngoài lớp bấm gì cũng báo "Khu vực nội bộ…", trừ hai tủ Sách giải phẫu và Bản Việt hóa (mở cho mọi người). Admin tick ô "Lớp K25-KP2" trong chi tiết tài khoản ở Quản trị → tạo `classMembers/{uid}`; bỏ tick thì xoá.
 - Tên lớp ở `shared/classInfo.name`, Admin bấm vào tên lớp để đổi. Chỉ có một lớp.
 - Luật: `shared/libraryPrivate`, `shared/libraryMember`, `ankiDecks` (bản đã đăng) cần `classAccess()` = Admin, Mod, hoặc tài khoản active có `classMembers/{uid}`. Web (`class-roster.js`) hiện thông báo thay cho hai trang đó.
 - Guest luôn bị chặn hai trang này (chặn ở web; Guest vốn chỉ đọc bản công khai/xem trước). Admin, Mod không đổi. Nút "+ Cấp quyền" trong Quản trị đã bỏ (0.7.57); dữ liệu `accessGrants` và luật còn giữ.

@@ -1,4 +1,4 @@
-// Lớp học: Phòng học (và phần bấm của Thư viện) chỉ mở cho User/Member thuộc lớp; Guest luôn bị chặn; Admin, Mod không bị chặn.
+// Lớp học: phần bấm của Thư viện và Học ngay của Phòng học chỉ mở cho User/Member thuộc lớp; Guest luôn bị chặn; Admin, Mod không bị chặn.
 import assert from 'node:assert/strict';
 import { classBlocked, classLockedPageHtml, libraryLocked, classNameOf, DEFAULT_CLASS_NAME } from '../src/modules/class-roster.js';
 
@@ -6,13 +6,10 @@ assert.equal(DEFAULT_CLASS_NAME, 'K25-KP2');
 assert.equal(classNameOf(null), 'K25-KP2');
 assert.equal(classNameOf({ name: '  ' }), 'K25-KP2');
 assert.equal(classNameOf({ name: ' K26-KP1 ' }), 'K26-KP1');
-for (const route of ['study-room']) {
-  assert.equal(classBlocked(route, 'user', false), true);
-  assert.equal(classBlocked(route, 'member', null), true);
-  assert.equal(classBlocked(route, 'member', true), false);
-  assert.equal(classBlocked(route, 'admin', false), false);
-  assert.equal(classBlocked(route, 'mod', false), false);
-  assert.equal(classBlocked(route, 'guest', true), true);
+assert.equal(classBlocked('study-room', 'guest', false), false, 'Phòng học ai cũng vào xem (0.7.65)');
+{
+  const studyRoom = (await import('node:fs')).readFileSync(new URL('../src/modules/study-room.js', import.meta.url), 'utf8');
+  assert.match(studyRoom, /const startSession = async \(cram = false\) => \{\s*\/\/[^\n]*\n\s*if \(classLock\.locked\) \{ anki\.message = classLockedMessage/, 'ngoài lớp không bấm Học ngay được');
 }
 assert.equal(classBlocked('library', 'guest', false), false, 'Thư viện ai cũng vào xem');
 assert.equal(libraryLocked('guest', true), true);

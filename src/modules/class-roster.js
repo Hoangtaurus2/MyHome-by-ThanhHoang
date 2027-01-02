@@ -1,10 +1,10 @@
-// Lớp học (0.7.57): Phòng học (và phần bấm của Thư viện) chỉ mở cho User/Member được Admin tick thuộc lớp (mặc định K25-KP2).
+// Lớp học (0.7.57): phần bấm của Thư viện và nút Học ngay của Phòng học chỉ mở cho User/Member được Admin tick thuộc lớp (mặc định K25-KP2).
 // Tên lớp ở shared/classInfo (Admin bấm vào tên để đổi), danh sách lớp ở classMembers/{uid}. Guest luôn bị chặn; Admin, Mod không bị chặn.
 import { escapeHtml } from './access-policy.js';
 
 export const DEFAULT_CLASS_NAME = 'K25-KP2';
-// Thư viện (0.7.65): ai cũng vào xem được, nhưng chỉ người thuộc lớp mới bấm được; hai tủ sách mở cho mọi người (library.js).
-export const CLASS_ROUTES = ['study-room'];
+// Thư viện (0.7.65), Phòng học (0.7.65): ai cũng vào xem được; người ngoài lớp bị khoá phần bấm (library.js) / không học được (study-room.js).
+export const CLASS_ROUTES = [];
 export const needsClass = role => ['user', 'member'].includes(role);
 export const isGuestRole = role => role === 'guest';
 export const classNameOf = info => String(info?.name || '').trim().slice(0, 40) || DEFAULT_CLASS_NAME;
