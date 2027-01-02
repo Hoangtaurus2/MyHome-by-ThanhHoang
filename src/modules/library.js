@@ -20,6 +20,9 @@ import { requestStudyNode, studyNodeForDeck, studyNodeForLecturer } from './stud
 import { copyToClipboard } from './card-tools.js';
 import { lecturerPhotoFor } from './lecturer-photo.js';
 import { SESSION_ICONS, chipToast } from './session-icons.js';
+import { classLockedMessage, classState, libraryLocked, loadClassAccess } from './class-roster.js';
+import { closeTranslatedBooks, openTranslatedBooks } from './translated-books.js';
+import { closeAnatomyBooks, openAnatomyBooks } from './anatomy-books.js';
 
 // Ảnh giảng viên trong src/assets/giang-vien/ (tên tệp không dấu, xem README ở đó).
 const LECTURER_PHOTOS = import.meta.glob('../assets/giang-vien/*.{webp,jpg,jpeg,png}', { eager: true, import: 'default' });
@@ -373,14 +376,22 @@ function bindLessonDrag(root, { onDrop, onEnd = () => {} }) {
   });
 }
 
+// Người ngoài lớp (Guest, User/Member chưa được tick): xem được Thư viện nhưng không bấm được, trừ hai tủ sách (0.7.65).
+let classLock = { locked: false, name: '' };
+const booksRow = () => `<div class="library-books">
+    <button type="button" class="root-drive-card" data-open-books="anatomy"><span class="root-drive-icon">${icon('book', 18)}</span><span class="root-drive-copy"><strong>Sách giải phẫu</strong></span>${icon('chevron', 17)}</button>
+    <button type="button" class="root-drive-card" data-open-books="translated"><span class="root-drive-icon">${icon('library', 18)}</span><span class="root-drive-copy"><strong>Bản Việt hóa</strong></span>${icon('chevron', 17)}</button>
+  </div>`;
+
 function semesterView() {
-  return `<div class="curriculum-summary">
+  return `${searchBox()}
+    ${booksRow()}
+    <div class="library-section-heading semester-heading"><div><span class="eyebrow ink">Chương trình đào tạo</span></div><span>120 tín chỉ</span></div>
+    <div class="curriculum-summary is-compact">
       <button data-picker="semesters" aria-haspopup="dialog"><span><strong>${libraryData.length}</strong> học kỳ</span>${icon('chevron', 18)}</button>
       <button data-picker="courses" aria-haspopup="dialog"><span><strong>${courseCount()}</strong> học phần</span>${icon('chevron', 18)}</button>
       ${libraryDriveCard()}
     </div>
-    ${searchBox()}
-    <div class="library-section-heading semester-heading"><div><span class="eyebrow ink">Chương trình đào tạo</span></div><span>120 tín chỉ</span></div>
     <div class="semester-grid semester-drive-grid">${displayedSemesters().map(semester => {
       const collapsible = semester.status === 'done' || semester.status === 'upcoming';
       const expanded = !collapsible || expandedCollapsedSemesters.has(semester.id);
@@ -801,8 +812,8 @@ function searchView(query) {
     </div>` : '<div class="empty-state">Không tìm thấy học phần, giảng viên hoặc tài liệu phù hợp.</div>'}`;
 }
 
-// Ô tìm kiếm: ở trang đầu nằm dưới hàng học kỳ / học phần / tài liệu; ở các trang khác nằm trên cùng.
-const searchBox = () => `<div class="library-toolbar"><label class="search-box">${icon('search', 19)}<input id="library-search" type="search" value="${escapeAttribute(state.rawQuery || '')}" placeholder="Tìm tài liệu, học phần hoặc giảng viên…" /></label></div>`;
+// Ô tìm kiếm: luôn nằm trên cùng (trang đầu: ngay trên hai tủ sách). Người ngoài lớp không gõ được.
+const searchBox = () => `<div class="library-toolbar"><label class="search-box">${icon('search', 19)}<input id="library-search" type="search" value="${escapeAttribute(state.rawQuery || '')}" placeholder="Tìm tài liệu, học phần hoặc giảng viên…"${classLock.locked ? ' readonly' : ''} /></label></div>`;
 
 function content() {
   if (state.query) return searchBox() + searchView(state.query);
@@ -848,7 +859,7 @@ export function mountLibrary(root, account) {
   guestToast.className = 'lecturer-copy-toast is-wrap';
   guestToast.setAttribute('role', 'status');
   const guardGuest = event => {
-    if (previewRole() !== 'guest') return;
+    if (previewRole() !== 'guest' || classLock.locked) return;
     const link = event.target.closest?.('a[data-trial-link], a[target="_blank"]');
     if (!link || !(link.closest('#library-content') || link.closest('.admin-dialog-backdrop'))) return;
     event.preventDefault(); event.stopPropagation();
@@ -860,6 +871,23 @@ export function mountLibrary(root, account) {
     guardGuest.timer = setTimeout(() => guestToast.classList.remove('is-visible'), 2600);
   };
   document.addEventListener('click', guardGuest, true);
+  const role = previewRole();
+  classLock = { locked: libraryLocked(role, account ? classState(account.uid).member : false), name: classState(account?.uid || '').name };
+  const guardClass = event => {
+    if (!classLock.locked) return;
+    const target = event.target.closest?.('a, button, input, [role="button"], [data-sort-semester] *');
+    if (!target || !root.contains(target) || target.closest('.library-books, [data-toggle-semester]')) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    if (event.type !== 'click') return;
+    if (!guestToast.isConnected) document.body.append(guestToast);
+    guestToast.style.left = `${event.clientX}px`; guestToast.style.top = `${event.clientY + 14}px`;
+    guestToast.textContent = classLockedMessage(classLock.name);
+    guestToast.classList.add('is-visible');
+    clearTimeout(guardClass.timer);
+    guardClass.timer = setTimeout(() => guestToast.classList.remove('is-visible'), 2600);
+  };
+  root.addEventListener('click', guardClass, true);
+  root.addEventListener('pointerdown', guardClass, true);
   const handleEscape = event => { if (event.key === 'Escape') closePicker(); };
   const closePicker = () => { pickerRoot?.remove(); pickerRoot = null; activePicker = null; document.body.classList.remove('modal-open'); document.removeEventListener('keydown', handleEscape); };
   const openPicker = (kind, filter = '') => {
@@ -1438,7 +1466,14 @@ export function mountLibrary(root, account) {
       if (!active) return;
       draw();
       let firstSnapshot = true;
-      unsubscribeCloud = subscribeSharedLibrary(previewRole(), data => { if (!active) return; sharedLibrary = data; draw(); if (firstSnapshot) { firstSnapshot = false; openRequestedCourse(); } }, () => { showCloudError(); openRequestedCourse(); });
+      // Chờ biết có thuộc lớp không: ngoài lớp thì chỉ đọc phần công khai (luật classAccess chặn phần còn lại).
+      if (account && libraryLocked(role, null) && role !== 'guest') {
+        const result = await loadClassAccess(account.uid);
+        if (!active) return;
+        classLock = { locked: !result.member, name: result.name };
+        draw();
+      }
+      unsubscribeCloud = subscribeSharedLibrary(classLock.locked ? 'guest' : previewRole(), data => { if (!active) return; sharedLibrary = data; draw(); if (firstSnapshot) { firstSnapshot = false; openRequestedCourse(); } }, () => { showCloudError(); openRequestedCourse(); });
     } catch {
       showCloudError();
     }
@@ -1747,6 +1782,8 @@ export function mountLibrary(root, account) {
     });
   };
   const bindContent = () => {
+    contentRoot.querySelector('[data-open-books="anatomy"]')?.addEventListener('click', openAnatomyBooks);
+    contentRoot.querySelector('[data-open-books="translated"]')?.addEventListener('click', openTranslatedBooks);
     contentRoot.querySelector('[data-root-drive]')?.addEventListener('click', () => {
       const url = driveLinks()[LIBRARY_DRIVE_KEY];
       if (url) openDriveManager(LIBRARY_DRIVE_KEY, 'Thư mục chính · Thư viện', url);
@@ -1818,5 +1855,5 @@ export function mountLibrary(root, account) {
   contentRoot.addEventListener('input', event => { if (event.target.id !== 'library-search') return; state.rawQuery = event.target.value; state.query = event.target.value.trim(); draw(); });
   bindContent();
   initializeCloud();
-  return () => { active = false; unsubscribeCloud?.(); stops.forEach(stop => stop?.()); sessionView = emptySessions(); ankiIndex = {}; closePicker(); closeDriveModal(); document.removeEventListener('keydown', onEscape); document.removeEventListener('click', guardGuest, true); guestToast.remove(); document.querySelector('[data-anki-editor]')?.remove(); };
+  return () => { active = false; unsubscribeCloud?.(); stops.forEach(stop => stop?.()); sessionView = emptySessions(); ankiIndex = {}; closePicker(); closeDriveModal(); document.removeEventListener('keydown', onEscape); document.removeEventListener('click', guardGuest, true); guestToast.remove(); closeTranslatedBooks(); closeAnatomyBooks(); document.querySelector('[data-anki-editor]')?.remove(); };
 }

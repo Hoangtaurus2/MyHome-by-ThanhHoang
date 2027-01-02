@@ -489,6 +489,15 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) { .curriculum-summary > button:hover > span, .curriculum-summary > a:hover > span { transform: scale(var(--hover-text)); } }
 .curriculum-summary strong { margin-right: 4px; color: var(--ink); font-family: var(--serif); font-size: 20px; font-weight: 400; }
 .curriculum-summary .root-drive-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; }
+/* Trang đầu Thư viện (0.7.65): hai tủ sách dưới ô tìm kiếm; hàng học kỳ / học phần / Tài liệu gọn, ôm chữ, lề trái. */
+.library-books { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 28px; }
+.library-books .root-drive-card { min-height: 48px; padding: 7px 14px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,254,250,.55); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: .2s ease; }
+.library-books .root-drive-card:hover { border-color: rgba(45,45,39,.24); background: var(--white); transform: scale(var(--hover-frame)); box-shadow: 0 8px 24px rgba(48,40,28,.06); }
+.library-books .root-drive-copy strong { font-size: 13px; font-weight: 650; }
+.curriculum-summary.is-compact { display: flex; flex-wrap: wrap; justify-content: flex-start; margin: 0 0 14px; }
+.curriculum-summary.is-compact > button, .curriculum-summary.is-compact > a { min-height: 40px; padding: 5px 12px; gap: 10px; justify-content: flex-start; }
+.curriculum-summary.is-compact .root-drive-card { grid-template-columns: auto auto auto; }
+.curriculum-summary.is-compact .root-drive-icon { width: 26px; height: 26px; }
 .root-drive-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: var(--paper-2); }
 .root-drive-copy { min-width: 0; display: block; }
 .curriculum-summary .root-drive-copy strong { margin: 0; font-family: inherit; font-size: 13px; font-weight: 650; }
@@ -834,6 +843,15 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
   .curriculum-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .curriculum-summary .root-drive-card { grid-column: auto; }
   .curriculum-summary > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .curriculum-summary.is-compact { gap: 6px; }
+  .curriculum-summary.is-compact > button, .curriculum-summary.is-compact > a { min-height: 38px; padding: 4px 9px; gap: 6px; }
+  .curriculum-summary.is-compact strong { font-size: 17px; }
+  .curriculum-summary.is-compact .root-drive-copy strong { font-size: 12.5px; }
+  .curriculum-summary.is-compact > * > svg:last-child, .library-books .root-drive-card > svg:last-child { display: none; }
+  .curriculum-summary.is-compact .root-drive-card { gap: 6px; }
+  .curriculum-summary.is-compact .root-drive-icon { width: 22px; height: 22px; }
+  .library-books .root-drive-card { padding: 6px 10px; gap: 7px; }
+  .library-books .root-drive-copy strong { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .curriculum-summary > span, .curriculum-summary > button, .curriculum-summary > a { min-height: 48px; padding: 8px 14px; }
   .library-picker { align-items: end; padding: 0; }
   .picker-panel { width: 100%; max-height: 88vh; border-radius: 24px 24px 0 0; }
@@ -1090,12 +1108,11 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .calendar-day.is-starred.is-selected { background: #fbf2d5; border-color: #b9cdb0; box-shadow: inset 0 0 0 1px #b9cdb0; }
 
 /* Chọn lịch: Admin (chung) / Personal (riêng) — thay cho dòng "Hôm nay" */
-.calendar-mode-bar { align-items: center; justify-content: flex-start; gap: 12px; flex-wrap: wrap; }
+.calendar-mode-bar { align-items: center; }
 .calendar-mode { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); }
 .calendar-mode button { min-width: 112px; padding: 9px 18px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: background .2s ease, color .2s ease; }
 .calendar-mode button:hover { color: var(--ink); }
 .calendar-mode button.is-active { background: var(--ink); color: #fff; }
-/* Điện thoại: thanh Sự kiện · Lịch học và hai nút sách riêng co lại, thiếu chỗ thì xuống hàng. */
 @media (max-width: 560px) { .calendar-mode { max-width: 100%; } .calendar-mode button { min-width: 0; padding: 8px 10px; font-size: 12.5px; white-space: nowrap; } }
 .lecturer-drive-row { scroll-margin-top: 20px; }
 

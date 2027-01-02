@@ -44,8 +44,6 @@ import { markDrlScan, readDrlScan, saveDrlExtra, saveDrlMark, subscribeDrlMarks 
 import { deleteDrlScore, drlRankingHtml, drlRankingRows, loadDrlRankingMembers, loadDrlScores, loadOwnDrlScore, loadPublicDrlRanking, mergePublicOwn, sameScore, saveDrlScore, scoreEntry } from './drl-ranking.js';
 import { drlBookRead, drlBookWrite, drlCloseScanner, drlCollectDownloads, drlFix, drlOpenScanner, drlPreflight, drlScanFiles, drlScanRead, isTauriApp, lessonClaude } from './tauri-app.js';
 import { leaderboardHtml, loadLeaderboard } from './leaderboard.js';
-import { closeTranslatedBooks, openTranslatedBooks } from './translated-books.js';
-import { closeAnatomyBooks, openAnatomyBooks } from './anatomy-books.js';
 
 const previewRole = () => currentEffectiveRole();
 // Lịch riêng (lịch học/thi HIU) dành cho tài khoản Member và Mod (Admin dùng lịch chung).
@@ -68,8 +66,6 @@ export function renderLivingRoom(account = null, now = new Date()) {
           <button type="button" role="tab" data-calendar-mode="common">Sự kiện</button>
           <button type="button" role="tab" data-calendar-mode="personal">Lịch học</button>
         </div>
-        <div class="calendar-mode books-open-bar"><button type="button" data-open-books="anatomy">Sách giải phẫu</button></div>
-        <div class="calendar-mode books-open-bar"><button type="button" data-open-books="translated">Bản Việt hóa</button></div>
       </div>
 
       <div class="overview-grid">
@@ -638,8 +634,6 @@ export function mountLivingRoom(root, account = null) {
   const personal = () => view.mode === 'personal';
   const NO_TIMETABLE = 'Lịch học chỉ hỗ trợ tài khoản Member';
   // Bản Việt hóa, Sách giải phẫu (0.7.57): chuyển từ Thư viện ra cạnh Sự kiện / Lịch học, bấm là mở tủ sách.
-  root.querySelector('[data-open-books="translated"]')?.addEventListener('click', openTranslatedBooks);
-  root.querySelector('[data-open-books="anatomy"]')?.addEventListener('click', openAnatomyBooks);
   root.querySelectorAll('[data-calendar-mode]').forEach(button => button.addEventListener('click', () => {
     // Mọi tài khoản đều chuyển được hai tab; User/Guest ở Lịch học thấy lịch trống + dòng nhắc (không nhớ lựa chọn, không đọc dữ liệu riêng).
     view.mode = button.dataset.calendarMode;
@@ -1284,5 +1278,5 @@ export function mountLivingRoom(root, account = null) {
     if (!uid || unmounted) return;
     stopMemberScan = subscribePersonalTimetable(uid, data => { view.scannedAt = data?.scrapedAt || data?.updatedAt?.toDate?.() || ''; draw(); }, () => {});
   }).catch(() => {});
-  return () => { drlLeaving.forEach(entry => entry.timers.forEach(clearTimeout)); stopLinks(); cancelHold(); stopDrlMarks(); stopEvents(); stopTimetable(); stopTitles(); stopStarred(); stopPlans(); stopCustom(); stopDeadlineEdits(); stopLessonEdits(); stopNotes(); unmounted = true; stopMemberScan(); closeDialog(); closeEditor(); window.removeEventListener(PENDING_EVENT, drawPending); window.removeEventListener(PROGRESS_EVENT, onProgress); window.removeEventListener('resize', onResize); clearTimeout(fitTimer); closeTranslatedBooks(); closeAnatomyBooks(); };
+  return () => { drlLeaving.forEach(entry => entry.timers.forEach(clearTimeout)); stopLinks(); cancelHold(); stopDrlMarks(); stopEvents(); stopTimetable(); stopTitles(); stopStarred(); stopPlans(); stopCustom(); stopDeadlineEdits(); stopLessonEdits(); stopNotes(); unmounted = true; stopMemberScan(); closeDialog(); closeEditor(); window.removeEventListener(PENDING_EVENT, drawPending); window.removeEventListener(PROGRESS_EVENT, onProgress); window.removeEventListener('resize', onResize); clearTimeout(fitTimer); };
 }

@@ -112,7 +112,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/anatomy-books.js**: Sách giải phẫu (0.7.57): ô "Sách giải phẫu" ở Thư viện mở kệ sách PDF tiếng Việt (bìa + tên), mỗi cuốn có nút Xem online (trình xem Google Drive ngay trong web) và Tải…
 - Export: ANATOMY_BOOKS, drivePreviewUrl, driveDownloadUrl, openAnatomyBooks, closeAnatomyBooks
-- Dùng ở: living-room.js
+- Dùng ở: library.js
 
 **src/modules/anki-cache.js**: Kho nhỏ trên máy (IndexedDB) để không tải lại bộ thẻ và ảnh đã có — tiết kiệm lượt đọc Firebase. Trình duyệt chặn IndexedDB (chế độ riêng tư…) thì chỉ nhớ trong phiên.
 - Export: cacheGet, cacheSet, cacheSave, cacheDelete
@@ -216,9 +216,9 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Dùng ở: card-guide.js, lesson-builder.js, library.js, study-room.js
 - Test: card-guide, card-tools
 
-**src/modules/class-roster.js**: Lớp học (0.7.57): Thư viện và Phòng học chỉ mở cho User/Member được Admin tick thuộc lớp (mặc định K25-KP2).
-- Export: DEFAULT_CLASS_NAME, CLASS_ROUTES, needsClass, isGuestRole, classNameOf, classBlocked, classLockedPageHtml, resetClassAccess, classState, loadClassAccess
-- Dùng ở: main.js, admin-users.js
+**src/modules/class-roster.js**: Lớp học (0.7.57): Phòng học (và phần bấm của Thư viện) chỉ mở cho User/Member được Admin tick thuộc lớp (mặc định K25-KP2).
+- Export: DEFAULT_CLASS_NAME, CLASS_ROUTES, needsClass, isGuestRole, classNameOf, classBlocked, libraryLocked, classLockedMessage, classLockedPageHtml, resetClassAccess, classState, loadClassAccess
+- Dùng ở: main.js, admin-users.js, library.js
 - Test: class-roster
 
 **src/modules/cloud-store.js**: Tạo ref mỗi lần dùng để luôn đi theo phiên đang hoạt động (tài khoản con / Guest có database riêng). Link được chia ba tài liệu theo quyền (xem…
@@ -555,7 +555,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 
 **src/modules/translated-books.js**: Sách dịch (0.6.66): ô "Sách dịch" ở Thư viện mở trang phủ màn hình: Kệ sách → Sách → Chương → đọc. Đọc: Cuộn dọc (mặc định) hoặc Lật trang.
 - Export: openTranslatedBooks, closeTranslatedBooks
-- Dùng ở: living-room.js
+- Dùng ở: library.js
 
 **src/modules/trial-usage.js**: Hạn mức của User, tính theo ngày (sang ngày mới tính lại), mỗi thứ chỉ tính một lần: cards  — số thẻ Anki học trong ngày (0.6.53: 200 + 20 × lửa, xem study-fire.js)    …
 - Export: TRIAL_LIMITS, TRIAL_KINDS, trialLimit, isTrialRole, trialAllows, trialRemaining, trialLimitMessage, trialStartMessage, trialDay, loadTrialUsage, recordTrialUsage, useTrial

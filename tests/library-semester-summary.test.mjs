@@ -77,11 +77,11 @@ assert.match(mainSource, /activeRouteCleanup/);
 
 console.log('PASS library semester summary');
 
-// Thư viện: bỏ tiêu đề lớn, ô tìm kiếm nằm dưới hàng học kỳ / học phần / tài liệu.
+// Thư viện (0.7.65): ô tìm kiếm trên cùng, rồi hai tủ sách, rồi "Chương trình đào tạo", hàng học kỳ / học phần / Tài liệu, các ô học kỳ.
 {
   const library = (await import('node:fs')).readFileSync(new URL('../src/modules/library.js', import.meta.url), 'utf8');
   assert.match(library, /<h1 id="library-title" class="sr-only">Thư viện<\/h1>/);
-  assert.match(library, /\$\{libraryDriveCard\(\)\}\s*<\/div>\s*\$\{searchBox\(\)\}/, 'ô tìm kiếm ngay dưới hàng tóm tắt (Tài liệu)');
+  assert.match(library, /return `\$\{searchBox\(\)\}\s*\$\{booksRow\(\)\}\s*<div class="library-section-heading semester-heading">[\s\S]*?<\/div>\s*<div class="curriculum-summary is-compact">[\s\S]*?\$\{libraryDriveCard\(\)\}\s*<\/div>\s*<div class="semester-grid/, 'thứ tự trang đầu Thư viện');
   console.log('PASS library header and search position');
 }
 

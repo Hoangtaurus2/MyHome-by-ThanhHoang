@@ -3,6 +3,19 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.65',
+    date: '2027-01-02',
+    title: 'Thư viện mở cho mọi người xem, hai tủ sách vào Thư viện',
+    status: 'local',
+    changes: {
+      improved: [
+        'Thư viện: ô tìm kiếm lên trên cùng, ngay dưới là hai tủ Sách giải phẫu và Bản Việt hóa; hàng học kỳ / học phần / Tài liệu gọn lại, nằm giữa "Chương trình đào tạo" và các ô học kỳ.',
+        'Thư viện mở cho mọi người vào xem. Ai chưa thuộc lớp K25-KP2 (kể cả Guest) thì bấm vào học phần, tài liệu, ô tìm kiếm… đều báo "Khu vực nội bộ của lớp", chỉ mở được hai tủ sách.',
+        'Phòng khách: bỏ hai nút sách, chỉ còn Sự kiện · Lịch học như cũ.'
+      ]
+    }
+  },
+  {
     version: '0.7.64',
     date: '2027-01-01',
     title: 'Flash Cards: hình to hơn khi lật trang',
