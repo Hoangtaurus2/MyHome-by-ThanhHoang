@@ -545,7 +545,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: translated-books
 
 **src/modules/translated-books-pins.js**: Sách dịch – chế độ Điện thoại: đổi kết quả đọc chữ trên hình thành vị trí số chú thích (dùng ở scripts/gan-so-hinh.mjs) và đọc lại vị trí đó trong app (data-bk-pins…
-- Export: answerCount, pinsFromOcr, readPins
+- Export: answerCount, pinsFromOcr, fixPins, readPins
 - Dùng ở: translated-books.js, scripts/gan-so-hinh.mjs
 - Test: translated-books
 

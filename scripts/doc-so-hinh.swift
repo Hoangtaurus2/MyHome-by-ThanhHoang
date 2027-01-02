@@ -25,6 +25,52 @@ func recognize(_ cg: CGImage, scale: Int = 3) -> [(String, CGRect)] {
   }
 }
 
+// Chế độ --ink <hình>: mỗi dòng stdin "x y w h" (0..1, ô chữ số) → in "trên dưới" = số điểm của lỗ kín (vòng của
+// chữ số: vùng trắng không thông ra mép ô) nằm ở nửa trên / nửa dưới chữ số. Vòng ở dưới là 6, ở trên là 9
+// (Vision hay đọc nhầm hai số này). Không thấy lỗ kín thì in "-".
+if CommandLine.arguments.count > 2 && CommandLine.arguments[1] == "--ink" {
+  let path = CommandLine.arguments[2]
+  guard let img = NSImage(contentsOfFile: path), let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { print("ERR"); exit(1) }
+  let W = cg.width, H = cg.height
+  var gray = [UInt8](repeating: 255, count: W * H)
+  let ctx = CGContext(data: &gray, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+  ctx.setFillColor(gray: 1, alpha: 1); ctx.fill(CGRect(x: 0, y: 0, width: W, height: H))
+  ctx.draw(cg, in: CGRect(x: 0, y: 0, width: W, height: H))
+  while let line = readLine() {
+    let v = line.split(separator: " ").compactMap { Double($0) }
+    guard v.count == 4 else { print("-"); continue }
+    // Nới ô 15% mỗi bên để không cắt mất nét chữ, nhưng chưa chạm viền khung số.
+    let x0 = max(0, Int((v[0] - v[2] * 0.15) * Double(W))), y0 = max(0, Int((v[1] - v[3] * 0.15) * Double(H)))
+    let x1 = min(W - 1, Int((v[0] + v[2] * 1.15) * Double(W))), y1 = min(H - 1, Int((v[1] + v[3] * 1.15) * Double(H)))
+    guard x0 + 2 < x1, y0 + 2 < y1 else { print("-"); continue }
+    let cw = x1 - x0 + 1, ch = y1 - y0 + 1
+    let dark = { (x: Int, y: Int) in gray[(y0 + y) * W + x0 + x] < 140 }
+    // Tô vùng trắng thông ra mép ô; phần trắng còn lại là lỗ kín.
+    var seen = [Bool](repeating: false, count: cw * ch)
+    var stack: [(Int, Int)] = []
+    for x in 0..<cw { stack.append((x, 0)); stack.append((x, ch - 1)) }
+    for y in 0..<ch { stack.append((0, y)); stack.append((cw - 1, y)) }
+    while let (x, y) = stack.popLast() {
+      guard x >= 0, y >= 0, x < cw, y < ch, !seen[y * cw + x], !dark(x, y) else { continue }
+      seen[y * cw + x] = true
+      stack.append((x + 1, y)); stack.append((x - 1, y)); stack.append((x, y + 1)); stack.append((x, y - 1))
+    }
+    // Đường giữa đo hai cách: theo ô chữ số Vision trả (ô có khi rộng hơn chữ) và theo nét tối (đường chú thích chạm
+    // chữ số làm lệch). Hai cách cùng ra một số mới tin; khác nhau thì in "-" để giữ số cũ.
+    var t0 = ch, t1 = 0
+    for y in 0..<ch { for x in 0..<cw where dark(x, y) { t0 = min(t0, y); t1 = max(t1, y) } }
+    func split(_ mid: Double) -> (Int, Int) {
+      var top = 0, bottom = 0
+      for y in 0..<ch { for x in 0..<cw where !dark(x, y) && !seen[y * cw + x] { if Double(y) < mid { top += 1 } else { bottom += 1 } } }
+      return (top, bottom)
+    }
+    let verdict = { (p: (Int, Int)) -> Int in p.1 > p.0 * 2 ? 6 : p.0 > p.1 * 2 ? 9 : 0 }
+    let byBox = split((v[1] + v[3] / 2) * Double(H) - Double(y0)), byInk = split(Double(t0 + t1) / 2)
+    print(t0 < t1 && verdict(byBox) != 0 && verdict(byBox) == verdict(byInk) ? "\(byBox.0) \(byBox.1)" : "-")
+  }
+  exit(0)
+}
+
 let tiles: [CGRect] = [
   CGRect(x: 0, y: 0, width: 1, height: 1),
   CGRect(x: 0, y: 0, width: 0.6, height: 1), CGRect(x: 0.4, y: 0, width: 0.6, height: 1),
@@ -70,7 +116,9 @@ func readBox(_ cg: CGImage, _ rect: CGRect) -> String? {
         let req = VNRecognizeTextRequest(); req.recognitionLevel = .accurate; req.usesLanguageCorrection = false; req.minimumTextHeight = 0
         try? VNImageRequestHandler(cgImage: ctx.makeImage()!).perform([req])
         for obs in req.results ?? [] {
-          let digits = (obs.topCandidates(1).first?.string ?? "").filter { $0.isNumber }
+          // Số 1 đứng một mình trong ô hay bị đọc thành chữ I, l hoặc |.
+          let raw = (obs.topCandidates(1).first?.string ?? "").trimmingCharacters(in: .whitespaces)
+          let digits = ["I", "l", "|", "]", "["].contains(raw) ? "1" : raw.filter { $0.isNumber }
           if !digits.isEmpty && digits.count <= 2 { return digits }
         }
       }

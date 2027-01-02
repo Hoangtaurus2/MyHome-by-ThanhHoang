@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.69',
+    date: '2027-01-02',
+    title: 'Flash Cards: sửa số chú thích đặt sai chỗ',
+    status: 'local',
+    changes: {
+      fixed: [
+        'Flash Cards Netter và Gray, chế độ Điện thoại: nhiều chỗ số 6 bị đọc thành 9 (hoặc ngược lại), tên chú thích hiện sai ô; vệt nét vẽ bị đọc thành số làm tên nằm giữa hình và ô thật không được che. Đọc lại vị trí số cho cả 18 chương (xét 6/9 theo vòng kín của chữ số, bỏ số bé bất thường, nhận thêm ô chỉ có số 1).'
+      ]
+    }
+  },
+  {
     version: '0.7.68',
     date: '2027-01-02',
     title: 'Phòng học: User, Member ngoài lớp học được',

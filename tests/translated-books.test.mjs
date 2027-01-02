@@ -70,7 +70,7 @@ assert.equal(spreadFits(1280, 1400), true);
 
 // Chế độ Điện thoại: vị trí số chú thích trên hình.
 {
-  const { pinsFromOcr, answerCount, readPins } = await import('../src/modules/translated-books-pins.js');
+  const { pinsFromOcr, answerCount, readPins, fixPins } = await import('../src/modules/translated-books-pins.js');
   assert.equal(answerCount('<ol class="answer-list cols-2"><li>A</li><li>B</li></ol>'), 2);
   assert.equal(answerCount('<ol class="legend-list"><li><span class="leg-num">1.</span><span>A</span></li></ol>'), 1);
   assert.equal(answerCount('<p>không có</p>'), 0);
@@ -105,6 +105,19 @@ assert.equal(spreadFits(1280, 1400), true);
   ], 6);
   assert.deepEqual(boxed.map(pin => pin[0]), [3, 6]);
   assert.deepEqual(readPins('hỏng'), []);
+  // 0.7.69: 6/9 xét lại theo vòng kín; số bé bất thường bị bỏ; 6 và 9 chồng cùng chỗ thì bỏ bản có ở chỗ khác.
+  const ink = new Map([['0.5', [2, 30]], ['0.2', [40, 1]], ['0.8', [10, 12]]]);
+  const fixed = fixPins([
+    [1, 0.1, 0.1, 0.02, 0.025], [2, 0.3, 0.1, 0.02, 0.025], [3, 0.4, 0.1, 0.02, 0.025],
+    [7, 0.6, 0.2, 0.006, 0.008],  // vệt nét vẽ bị đọc thành 7
+    [9, 0.5, 0.5, 0.02, 0.025],   // vòng ở dưới → 6
+    [6, 0.2, 0.7, 0.02, 0.025],   // vòng ở trên → 9
+    [6, 0.8, 0.9, 0.02, 0.025]    // không rõ → giữ
+  ], 9, pin => ink.get(String(pin[1])));
+  assert.deepEqual(fixed.map(pin => pin[0]), [1, 2, 3, 6, 6, 9]);
+  // Cùng chỗ có cả 6 và 9 (chưa rõ nét), 9 đã có ở chỗ khác → bỏ bản 9 ở chỗ này.
+  const clash = fixPins([[1, 0.1, 0.1, 0.02, 0.025], [6, 0.5, 0.5, 0.02, 0.025], [9, 0.502, 0.5, 0.02, 0.025], [9, 0.2, 0.2, 0.02, 0.025]], 9);
+  assert.deepEqual(clash.map(pin => [pin[0], pin[1]]), [[1, 0.1], [6, 0.5], [9, 0.2]]);
 }
 
 // Kệ sách chữ (Phục hồi chức năng): trang vừa khung đọc, kéo đủ xa hoặc đủ nhanh mới sang trang.
