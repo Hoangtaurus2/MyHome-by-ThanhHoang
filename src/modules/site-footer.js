@@ -11,7 +11,7 @@ export function siteFooterHtml(qrSrc = '') {
     <div class="site-footer-text">
       <p>Bất kỳ vấn đề nào liên quan đến bản quyền, góp ý nội dung hay sai sót, xin vui lòng liên hệ Zalo.</p>
       <p class="site-footer-thanks">Cảm ơn các bạn đã ghé thăm!</p>
-      <p class="site-footer-source">Mã nguồn: <a href="${SOURCE_REPO_URL}" target="_blank" rel="noopener">GitHub</a></p>
+      <p class="site-footer-source">GitHub: <a href="${SOURCE_REPO_URL}" target="_blank" rel="noopener">MyHome-by-ThanhHoang</a></p>
     </div>
     <figure class="site-footer-contact">${qr}<figcaption>Liên hệ qua Zalo</figcaption></figure>
   </div></footer>`;
