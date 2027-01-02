@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.66',
     date: '2027-01-02',
     title: 'Phòng học: thông báo khu vực nội bộ phóng to khi bấm Học ngay',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Người ngoài lớp bấm Học ngay: dòng "Khu vực nội bộ. Cám ơn bạn đã ghé thăm." phóng to lên cho dễ thấy, bấm lần nữa lại phóng to lần nữa.'
