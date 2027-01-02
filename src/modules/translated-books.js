@@ -54,18 +54,14 @@ const HELP = {
   card: {
     all: `<h3>Kệ Flash Cards</h3><ul>
       <li><b>Cuộn dọc</b>: kéo xuống đọc liền mạch.</li>
-      <li><b>Lật trang</b>: mỗi lượt 2 trang (hình + chú thích), tên chú thích bị băng che.</li>
-      <li><b>Điện thoại</b>: tên chú thích nằm ngay chỗ số trên hình, chạm vào băng để xem.</li></ul>`,
+      <li><b>Lật trang</b>: mỗi lượt 2 trang (hình + chú thích), tên chú thích bị băng che.</li></ul>`,
     scroll: `<h3>Cuộn dọc</h3><ul>
       <li>Kéo xuống đọc liền mạch. Trang Mục lục: bấm tên thẻ để tới thẻ đó.</li>
       <li><b>Co vừa trang</b> (nút góc trên bên trái): mỗi trang thu nhỏ vừa khít màn hình, bấm lần nữa để tắt.</li></ul>${keys()}`,
     flip: `<h3>Lật trang</h3><ul>
       <li>Mỗi lượt 2 trang (hình + chú thích), điện thoại tự xoay ngang.</li>
       <li>Tên chú thích bị băng che: rê chuột hoặc chạm vào băng để xem.</li></ul>
-      ${keys(LR_KEY, '<li><kbd>↑</kbd> mở hết băng che, bấm lần nữa che lại</li>', '<li><kbd>↓</kbd> mở lần lượt từng chú thích 1 → 2 → 3…</li>')}`,
-    phone: `<h3>Điện thoại</h3><ul>
-      <li>Tên chú thích nằm ngay chỗ số trên hình, chạm vào băng để xem. Số nào chưa gắn được lên hình thì liệt kê ngay dưới hình.</li>
-      <li><b>Co vừa trang</b> (nút góc trên bên trái): mỗi trang thu nhỏ vừa khít màn hình, bấm lần nữa để tắt.</li></ul>${keys()}`
+      ${keys(LR_KEY, '<li><kbd>↑</kbd> mở hết băng che, bấm lần nữa che lại</li>', '<li><kbd>↓</kbd> mở lần lượt từng chú thích 1 → 2 → 3…</li>')}`
   },
   text: {
     all: `<h3>Sách chữ</h3><ul>
@@ -307,18 +303,16 @@ function shelfPage(shelf) {
       : `<p class="books-empty">${isAdmin() ? 'Kệ này chưa có sách. Bấm "Thêm sách".' : 'Kệ này chưa có sách.'}</p>`}`;
 }
 
-// Chế độ đọc: Cuộn dọc, Lật trang, Điện thoại (tên chú thích nằm ngay chỗ số trên hình). Điện thoại mặc định chế độ Điện thoại.
-const MODES = ['scroll', 'flip', 'phone'];
-// Kệ sách chữ (isTextShelf) chỉ có Cuộn dọc và Lật trang; kệ Giải phẫu (isAtlasShelf) có thêm Điện thoại (che nhãn trên hình).
+// Chế độ đọc: Cuộn dọc, Lật trang; riêng kệ Giải phẫu (isAtlasShelf) có thêm Điện thoại (che nhãn trên hình).
+// Kệ Flash Cards bỏ Điện thoại từ 0.7.69 (anh chốt 2027-01-02: đặt tên theo số đọc từ hình lỗi nhiều) — ai đã chọn thì về Cuộn dọc.
 const readMode = (text = false, atlas = false) => {
   const saved = localStorage.getItem(MODE_KEY);
-  if (text) return saved === 'flip' || (atlas && saved === 'phone') ? saved : 'scroll';
-  return MODES.includes(saved) ? saved : isPhone() ? 'phone' : 'scroll';
+  return saved === 'flip' || (atlas && saved === 'phone') ? saved : 'scroll';
 };
 const modeSwitch = (mode, text = false, atlas = false) => `<div class="books-mode" role="group" aria-label="Chế độ đọc">
     <button type="button" data-mode="scroll" class="${mode === 'scroll' ? 'is-active' : ''}" aria-pressed="${mode === 'scroll'}">Cuộn dọc</button>
     <button type="button" data-mode="flip" class="${mode === 'flip' ? 'is-active' : ''}" aria-pressed="${mode === 'flip'}">Lật trang</button>
-    ${text && !atlas ? '' : `<button type="button" data-mode="phone" class="${mode === 'phone' ? 'is-active' : ''}" aria-pressed="${mode === 'phone'}">Điện thoại</button>`}
+    ${!atlas ? '' : `<button type="button" data-mode="phone" class="${mode === 'phone' ? 'is-active' : ''}" aria-pressed="${mode === 'phone'}">Điện thoại</button>`}
   </div>`;
 
 function bookPage(shelf, book) {
