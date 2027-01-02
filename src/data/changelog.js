@@ -11,7 +11,8 @@ export const CHANGELOG = [
       improved: [
         'Thư viện: ô tìm kiếm lên trên cùng, ngay dưới là hai tủ Sách giải phẫu và Bản Việt hóa; hàng học kỳ / học phần / Tài liệu gọn lại, nằm giữa "Chương trình đào tạo" và các ô học kỳ.',
         'Thư viện mở cho mọi người vào xem. Ai chưa thuộc lớp K25-KP2 (kể cả Guest) thì bấm vào học phần, tài liệu, ô tìm kiếm… đều báo "Khu vực nội bộ của lớp", chỉ mở được hai tủ sách.',
-        'Phòng khách: bỏ hai nút sách, chỉ còn Sự kiện · Lịch học như cũ.'
+        'Phòng khách: bỏ hai nút sách, chỉ còn Sự kiện · Lịch học như cũ.',
+        'Thư viện: ô tìm kiếm kéo hết chiều ngang; các nút Sách giải phẫu, Bản Việt hóa, học kỳ, học phần, Tài liệu co vừa chữ, lề trái, bỏ mũi tên.'
       ]
     }
   },

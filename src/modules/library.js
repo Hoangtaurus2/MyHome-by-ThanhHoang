@@ -119,7 +119,7 @@ const semesterStatusLabel = { done: 'Đã xong', current: 'Đang học', upcomin
 
 function libraryDriveCard() {
   const url = driveLinks()[LIBRARY_DRIVE_KEY];
-  const content = `<span class="root-drive-icon">${icon('folder', 18)}</span><span class="root-drive-copy"><strong>Tài liệu</strong></span>${icon(url && !isAdmin() ? 'arrow' : 'chevron', 17)}`;
+  const content = `<span class="root-drive-icon">${icon('folder', 18)}</span><span class="root-drive-copy"><strong>Tài liệu</strong></span>`;
   if (isAdmin()) return `<button type="button" class="root-drive-card" data-root-drive>${content}</button>`;
   if (url) return `<a class="root-drive-card" href="${escapeAttribute(url)}" data-trial-link="${LIBRARY_DRIVE_KEY}" target="_blank" rel="noopener noreferrer">${content}</a>`;
   return `<button type="button" class="root-drive-card" data-root-drive-missing>${content}</button>`;
@@ -379,8 +379,8 @@ function bindLessonDrag(root, { onDrop, onEnd = () => {} }) {
 // Người ngoài lớp (Guest, User/Member chưa được tick): xem được Thư viện nhưng không bấm được, trừ hai tủ sách (0.7.65).
 let classLock = { locked: false, name: '' };
 const booksRow = () => `<div class="library-books">
-    <button type="button" class="root-drive-card" data-open-books="anatomy"><span class="root-drive-icon">${icon('book', 18)}</span><span class="root-drive-copy"><strong>Sách giải phẫu</strong></span>${icon('chevron', 17)}</button>
-    <button type="button" class="root-drive-card" data-open-books="translated"><span class="root-drive-icon">${icon('library', 18)}</span><span class="root-drive-copy"><strong>Bản Việt hóa</strong></span>${icon('chevron', 17)}</button>
+    <button type="button" class="root-drive-card" data-open-books="anatomy"><span class="root-drive-icon">${icon('book', 18)}</span><span class="root-drive-copy"><strong>Sách giải phẫu</strong></span></button>
+    <button type="button" class="root-drive-card" data-open-books="translated"><span class="root-drive-icon">${icon('library', 18)}</span><span class="root-drive-copy"><strong>Bản Việt hóa</strong></span></button>
   </div>`;
 
 function semesterView() {
@@ -388,8 +388,8 @@ function semesterView() {
     ${booksRow()}
     <div class="library-section-heading semester-heading"><div><span class="eyebrow ink">Chương trình đào tạo</span></div><span>120 tín chỉ</span></div>
     <div class="curriculum-summary is-compact">
-      <button data-picker="semesters" aria-haspopup="dialog"><span><strong>${libraryData.length}</strong> học kỳ</span>${icon('chevron', 18)}</button>
-      <button data-picker="courses" aria-haspopup="dialog"><span><strong>${courseCount()}</strong> học phần</span>${icon('chevron', 18)}</button>
+      <button data-picker="semesters" aria-haspopup="dialog"><span><strong>${libraryData.length}</strong> học kỳ</span></button>
+      <button data-picker="courses" aria-haspopup="dialog"><span><strong>${courseCount()}</strong> học phần</span></button>
       ${libraryDriveCard()}
     </div>
     <div class="semester-grid semester-drive-grid">${displayedSemesters().map(semester => {

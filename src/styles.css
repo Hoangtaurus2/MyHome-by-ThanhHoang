@@ -490,13 +490,14 @@ h1, h2 { font-family: var(--serif); font-weight: 400; }
 .curriculum-summary strong { margin-right: 4px; color: var(--ink); font-family: var(--serif); font-size: 20px; font-weight: 400; }
 .curriculum-summary .root-drive-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; }
 /* Trang đầu Thư viện (0.7.65): hai tủ sách dưới ô tìm kiếm; hàng học kỳ / học phần / Tài liệu gọn, ôm chữ, lề trái. */
-.library-books { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 28px; }
-.library-books .root-drive-card { min-height: 48px; padding: 7px 14px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,254,250,.55); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: .2s ease; }
+.library-toolbar .search-box { width: 100%; }
+.library-books { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin: 0 0 28px; }
+.library-books .root-drive-card { min-height: 44px; padding: 6px 14px 6px 8px; display: grid; grid-template-columns: auto auto; align-items: center; gap: 9px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,254,250,.55); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: .2s ease; }
 .library-books .root-drive-card:hover { border-color: rgba(45,45,39,.24); background: var(--white); transform: scale(var(--hover-frame)); box-shadow: 0 8px 24px rgba(48,40,28,.06); }
 .library-books .root-drive-copy strong { font-size: 13px; font-weight: 650; }
 .curriculum-summary.is-compact { display: flex; flex-wrap: wrap; justify-content: flex-start; margin: 0 0 14px; }
 .curriculum-summary.is-compact > button, .curriculum-summary.is-compact > a { min-height: 40px; padding: 5px 12px; gap: 10px; justify-content: flex-start; }
-.curriculum-summary.is-compact .root-drive-card { grid-template-columns: auto auto auto; }
+.curriculum-summary.is-compact .root-drive-card { grid-template-columns: auto auto; }
 .curriculum-summary.is-compact .root-drive-icon { width: 26px; height: 26px; }
 .root-drive-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: var(--paper-2); }
 .root-drive-copy { min-width: 0; display: block; }
@@ -847,11 +848,10 @@ button.semester-summary { padding-right: 34px; cursor: pointer; }
   .curriculum-summary.is-compact > button, .curriculum-summary.is-compact > a { min-height: 38px; padding: 4px 9px; gap: 6px; }
   .curriculum-summary.is-compact strong { font-size: 17px; }
   .curriculum-summary.is-compact .root-drive-copy strong { font-size: 12.5px; }
-  .curriculum-summary.is-compact > * > svg:last-child, .library-books .root-drive-card > svg:last-child { display: none; }
   .curriculum-summary.is-compact .root-drive-card { gap: 6px; }
   .curriculum-summary.is-compact .root-drive-icon { width: 22px; height: 22px; }
   .library-books .root-drive-card { padding: 6px 10px; gap: 7px; }
-  .library-books .root-drive-copy strong { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .library-books .root-drive-copy strong { font-size: 12.5px; white-space: nowrap; }
   .curriculum-summary > span, .curriculum-summary > button, .curriculum-summary > a { min-height: 48px; padding: 8px 14px; }
   .library-picker { align-items: end; padding: 0; }
   .picker-panel { width: 100%; max-height: 88vh; border-radius: 24px 24px 0 0; }
