@@ -9,7 +9,7 @@ export const CHANGELOG = [
     status: 'local',
     changes: {
       improved: [
-        'Chân trang: câu liên hệ đổi thành "Bất kỳ vấn đề nào liên quan đến bản quyền, góp ý nội dung hay sai sót, xin vui lòng liên hệ Zalo.", link mã nguồn chỉ ghi "MyHome by ThanhHoang".'
+        'Chân trang: bỏ hai đoạn giới thiệu, chỉ còn ba dòng. Câu liên hệ đổi thành "Bất kỳ vấn đề nào liên quan đến bản quyền, góp ý nội dung hay sai sót, xin vui lòng liên hệ Zalo.", link mã nguồn chỉ ghi "MyHome by ThanhHoang".'
       ]
     }
   },

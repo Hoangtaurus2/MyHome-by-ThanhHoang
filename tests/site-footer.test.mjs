@@ -4,10 +4,9 @@ import { siteFooterHtml } from '../src/modules/site-footer.js';
 
 const empty = siteFooterHtml('');
 assert.match(empty, /<footer class="site-footer">/);
-assert.match(empty, /Website này là kết quả của một hành trình dài/);
-assert.match(empty, /hoàn toàn phi lợi nhuận/);
-assert.match(empty, /bạn bè cùng lớp, và hiện tại là các bạn sinh viên chung trường\./);
 assert.match(empty, /Cảm ơn các bạn đã ghé thăm!/);
+assert.match(empty, /Bất kỳ vấn đề nào liên quan đến bản quyền/);
+assert.doesNotMatch(empty, /Website này|phi lợi nhuận/, 'Đã bỏ hai đoạn giới thiệu');
 assert.match(empty, /site-footer-qr is-empty/, 'Chưa có ảnh QR thì hiện ô chờ');
 assert.doesNotMatch(empty, /<img/);
 const withQr = siteFooterHtml('/qr.png');
