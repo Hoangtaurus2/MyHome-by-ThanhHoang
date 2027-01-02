@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.65',
     date: '2027-01-02',
     title: 'Thư viện, Phòng học mở cho mọi người xem; hai tủ sách vào Thư viện',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Thư viện: ô tìm kiếm lên trên cùng, ngay dưới là hai tủ Sách giải phẫu và Bản Việt hóa; hàng học kỳ / học phần / Tài liệu gọn lại, nằm giữa "Chương trình đào tạo" và các ô học kỳ.',
