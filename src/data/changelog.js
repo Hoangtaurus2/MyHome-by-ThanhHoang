@@ -6,7 +6,7 @@ export const CHANGELOG = [
     version: '0.7.67',
     date: '2027-01-02',
     title: 'Chân trang: gọn lời liên hệ và mã nguồn',
-    status: 'local',
+    status: 'production',
     changes: {
       improved: [
         'Chân trang: bỏ hai đoạn giới thiệu, chỉ còn ba dòng. Câu liên hệ đổi thành "Bất kỳ vấn đề nào liên quan đến bản quyền, góp ý nội dung hay sai sót, xin vui lòng liên hệ Zalo.", dòng mã nguồn ghi "GitHub: MyHome-by-ThanhHoang".'
