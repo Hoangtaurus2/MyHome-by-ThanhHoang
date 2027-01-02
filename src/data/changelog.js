@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.67',
+    date: '2027-01-02',
+    title: 'Chân trang: gọn lời liên hệ và mã nguồn',
+    status: 'local',
+    changes: {
+      improved: [
+        'Chân trang: câu liên hệ đổi thành "Bất kỳ vấn đề nào liên quan đến bản quyền, góp ý nội dung hay sai sót, xin vui lòng liên hệ Zalo.", link mã nguồn chỉ ghi "MyHome by ThanhHoang".'
+      ]
+    }
+  },
+  {
     version: '0.7.66',
     date: '2027-01-02',
     title: 'Phòng học: thông báo khu vực nội bộ phóng to khi bấm Học ngay',
