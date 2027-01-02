@@ -73,14 +73,10 @@ const HELP = {
   atlas: {
     all: `<h3>Kệ Giải phẫu (sách hình)</h3><ul>
       <li><b>Cuộn dọc</b>: kéo xuống xem lần lượt từng trang.</li>
-      <li><b>Lật trang</b>: mỗi lần một trang sách, hình to vừa màn hình, phóng to được.</li>
-      <li><b>Điện thoại</b>: như Lật trang nhưng che nhãn chữ để tự kiểm tra.</li></ul>`,
+      <li><b>Lật trang</b>: mỗi lần một trang sách, hình to vừa màn hình, phóng to được.</li></ul>`,
     scroll: `<h3>Cuộn dọc</h3><ul><li>Kéo xuống xem lần lượt từng trang sách, nhãn chữ hiện sẵn.</li></ul>${keys()}`,
     flip: `<h3>Lật trang</h3><ul>
-      <li>Mỗi lần một trang sách, hình to vừa màn hình. Điện thoại vuốt ngang để lật.</li>${ZOOM_TIP}</ul>${keys(LR_KEY)}`,
-    phone: `<h3>Điện thoại</h3><ul>
-      <li>Mỗi lần một trang, nhãn chữ bị che: chạm nhãn để hiện / che lại. Trang đầu chương (mục lục) hiện sẵn nhãn.</li>${ZOOM_TIP}</ul>
-      ${keys(LR_KEY, '<li><kbd>↑</kbd> mở hết nhãn trang đang xem, bấm lần nữa che lại</li>', '<li><kbd>↓</kbd> mở lần lượt từng nhãn</li>')}`
+      <li>Mỗi lần một trang sách, hình to vừa màn hình. Điện thoại vuốt ngang để lật.</li>${ZOOM_TIP}</ul>${keys(LR_KEY)}`
   }
 };
 function helpHtml() {
@@ -303,22 +299,18 @@ function shelfPage(shelf) {
       : `<p class="books-empty">${isAdmin() ? 'Kệ này chưa có sách. Bấm "Thêm sách".' : 'Kệ này chưa có sách.'}</p>`}`;
 }
 
-// Chế độ đọc: Cuộn dọc, Lật trang; riêng kệ Giải phẫu (isAtlasShelf) có thêm Điện thoại (che nhãn trên hình).
-// Kệ Flash Cards bỏ Điện thoại từ 0.7.69 (anh chốt 2027-01-02: đặt tên theo số đọc từ hình lỗi nhiều) — ai đã chọn thì về Cuộn dọc.
-const readMode = (text = false, atlas = false) => {
-  const saved = localStorage.getItem(MODE_KEY);
-  return saved === 'flip' || (atlas && saved === 'phone') ? saved : 'scroll';
-};
-const modeSwitch = (mode, text = false, atlas = false) => `<div class="books-mode" role="group" aria-label="Chế độ đọc">
+// Chế độ đọc: Cuộn dọc, Lật trang. Bỏ Điện thoại ở mọi kệ từ 0.7.69 (anh chốt 2027-01-02: lỗi nhiều) — ai đã chọn thì về Cuộn dọc.
+// Phần dựng chế độ 'phone' (bk-phone, bk-che, data-bk-pins) còn trong code nhưng không còn nút nào mở tới.
+const readMode = () => localStorage.getItem(MODE_KEY) === 'flip' ? 'flip' : 'scroll';
+const modeSwitch = mode => `<div class="books-mode" role="group" aria-label="Chế độ đọc">
     <button type="button" data-mode="scroll" class="${mode === 'scroll' ? 'is-active' : ''}" aria-pressed="${mode === 'scroll'}">Cuộn dọc</button>
     <button type="button" data-mode="flip" class="${mode === 'flip' ? 'is-active' : ''}" aria-pressed="${mode === 'flip'}">Lật trang</button>
-    ${!atlas ? '' : `<button type="button" data-mode="phone" class="${mode === 'phone' ? 'is-active' : ''}" aria-pressed="${mode === 'phone'}">Điện thoại</button>`}
   </div>`;
 
 function bookPage(shelf, book) {
   const current = role();
   return `<div class="books-heading"><div><span class="eyebrow ink">${escapeHtml(shelf.name)}</span><h2>${escapeHtml(book.title)}</h2></div>${isAdmin() ? `<div class="books-tools">${book.chapters.length ? splitButton(book) : ''}${adminButton('add-chapter', 'Thêm chương')}</div>` : ''}</div>
-    <div class="books-mode-row"><span>Chế độ đọc</span>${modeSwitch(readMode(isTextShelf(shelf), isAtlasShelf(shelf)), isTextShelf(shelf), isAtlasShelf(shelf))}</div>
+    <div class="books-mode-row"><span>Chế độ đọc</span>${modeSwitch(readMode())}</div>
     ${view.busy ? `<p class="books-busy">${escapeHtml(view.busy)}</p>` : ''}
     ${book.chapters.length ? `<ol class="books-chapters">${book.chapters.map((chapter, index) => {
       const open = canReadChapter(current, index, book.chapters.length);
@@ -756,8 +748,7 @@ async function openChapter(chapterId, event) {
   if (!canReadChapter(role(), index, book.chapters.length)) return toast(lockedMessage(role(), book.chapters.length), event);
   const chapter = book.chapters[index];
   const text = isTextShelf(shelf);
-  const atlas = text && isAtlasShelf(shelf);
-  const mode = readMode(text, atlas);
+  const mode = readMode();
   view.reader = { chapter, mode, text, pages: [], page: 0, url: '', doc: null };
   // Chỉ điện thoại mới phóng toàn màn hình + ẩn thanh công cụ (máy tính đủ chỗ, giữ nguyên).
   if (isPhone()) {
@@ -767,7 +758,7 @@ async function openChapter(chapterId, event) {
   }
   updateRotation();
   view.root.querySelector('[data-books-crumbs]').innerHTML = crumbs();
-  view.root.querySelector('[data-books-tools]').innerHTML = `<span class="books-page-count" data-page-count></span>${modeSwitch(mode, text, atlas)}`;
+  view.root.querySelector('[data-books-tools]').innerHTML = `<span class="books-page-count" data-page-count></span>${modeSwitch(mode)}`;
   const body = view.root.querySelector('[data-books-body]');
   const flipButton = (step, side, label, name) => text ? '' : `<button type="button" class="icon-btn books-flip-btn is-${side}" data-flip="${step}" aria-label="${label}">${icon(name, 22)}</button>`;
   body.innerHTML = `<div class="books-reader is-${mode === 'flip' ? 'flip' : 'scroll'}">${waitBox(chapter)}

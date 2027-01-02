@@ -5,11 +5,11 @@ export const CHANGELOG = [
   {
     version: '0.7.69',
     date: '2027-01-02',
-    title: 'Flash Cards: bỏ chế độ Điện thoại, sửa số chú thích',
+    title: 'Bản Việt hóa: bỏ chế độ Điện thoại',
     status: 'local',
     changes: {
       removed: [
-        'Kệ Flash Cards bỏ chế độ đọc Điện thoại (đặt tên chú thích theo số đọc từ hình hay sai chỗ), chỉ còn Cuộn dọc và Lật trang. Kệ Giải phẫu vẫn giữ Điện thoại.'
+        'Bản Việt hóa bỏ chế độ đọc Điện thoại ở mọi kệ (Flash Cards, Giải phẫu), chỉ còn Cuộn dọc và Lật trang. Ai đang để Điện thoại thì tự về Cuộn dọc.'
       ],
       fixed: [
         'Flash Cards Netter và Gray, chế độ Điện thoại: nhiều chỗ số 6 bị đọc thành 9 (hoặc ngược lại), tên chú thích hiện sai ô; vệt nét vẽ bị đọc thành số làm tên nằm giữa hình và ô thật không được che. Đọc lại vị trí số cho cả 18 chương (xét 6/9 theo vòng kín của chữ số, bỏ số bé bất thường, nhận thêm ô chỉ có số 1).'
