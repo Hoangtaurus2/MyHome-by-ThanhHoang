@@ -10,6 +10,9 @@ export const CHANGELOG = [
     changes: {
       improved: [
         'Chân trang: bỏ hai đoạn giới thiệu, chỉ còn ba dòng. Câu liên hệ đổi thành "Bất kỳ vấn đề nào liên quan đến bản quyền, góp ý nội dung hay sai sót, xin vui lòng liên hệ Zalo.", dòng mã nguồn ghi "Mã nguồn: GitHub".'
+      ],
+      fixed: [
+        'Phòng học: người ngoài lớp và Guest thấy đúng tên giảng viên/tài liệu anh tự thêm ở Thư viện (vd "Tài liệu: Chuẩn đoán hình ảnh (2026)") thay vì dãy mã "…-gv-custom-…". Chỉ công khai tên, số điện thoại và email vẫn giữ riêng.'
       ]
     }
   },

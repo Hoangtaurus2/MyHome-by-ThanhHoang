@@ -222,9 +222,9 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 - Test: class-roster
 
 **src/modules/cloud-store.js**: Tạo ref mỗi lần dùng để luôn đi theo phiên đang hoạt động (tài khoản con / Guest có database riêng). Link được chia ba tài liệu theo quyền (xem…
-- Export: subscribeSharedLibrary, subscribeLecturerProfiles, updateDriveLinks, updateLecturerProfiles, migrateLocalLibraryIfEmpty
+- Export: publicLecturerNames, subscribeSharedLibrary, subscribeLecturerProfiles, updateDriveLinks, updateLecturerProfiles, migrateLocalLibraryIfEmpty
 - Dùng ở: data-backup.js, lesson-builder-dialog.js, library.js, living-room.js, study-room.js
-- Test: account-switcher, firebase-cloud, library-resource-access
+- Test: account-switcher, firebase-cloud, lecturer-public-names, library-resource-access
 
 **src/modules/course-order.js**: Thứ tự học phần trong từng học kỳ (anh chốt 2026-11-26). Nhấp giữ thẻ học phần ở Chương trình đào tạo rồi kéo tới chỗ muốn đặt; chỉ đổi trong cùng học kỳ.
 - Export: SORT_ROLES, canSortCourses, sortsShared, setSharedOrder, setPersonalOrder, usePersonalOrder, sharedOrder, personalOrder, hasPersonalOrder, orderFor, orderCourses, applyCourseOrder, markOriginalIndex, moveItem
@@ -522,7 +522,7 @@ Tên file không ghi thư mục là nằm trong `src/modules/`.
 **src/modules/study-room.js**: Phòng học: cây bộ thẻ, màn học thẻ, lịch học (ô vuông theo ngày), lưu tiến độ, hạn mức User.
 - Export: buildStudyTree, HIDDEN_GROUP, defaultOpenIds, treeOpenIds, STUDY_TREE, ACTIVITY_LEVELS, ACTIVITY_NAMES, activityLevel, heatLegend, buildActivityDays, todaySummary, recordStudyActivity, limitBreakdown, canResetDeck, canViewDeckOverview, canHideCards, canDeleteCards, mcqTapAction, completionLine, renderStudyRoom, requestStudyNode, studyNodeForDeck, studyNodeForLecturer, mountStudyRoom
 - Dùng ở: main.js, library.js, living-room.js, search-palette.js
-- Test: account-menu, anki-cards, card-hiding, class-roster, deck-settings, lesson-builder-flow, role-preview, search-palette và 5 file khác
+- Test: account-menu, anki-cards, card-hiding, class-roster, deck-settings, lecturer-public-names, lesson-builder-flow, role-preview và 6 file khác
 
 **src/modules/study-time.js**: Giờ ngồi học ở Phòng học (0.5.81). Luật anh Hoàng chốt ngày 2026-11-22: - Chỉ đếm khi màn hình thẻ học (trắc nghiệm, lật, che ảnh) đang mở và trang đang hiện;
 - Export: IDLE_MS, IDLE_CREDIT_MS, SAVE_EVERY_MS, dayOf, creditMs, awayCreditMs, addSpan, studySeconds, studyTotals, clockText, createStudyTime, withLocalTime

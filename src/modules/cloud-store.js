@@ -14,7 +14,8 @@ const DRIVE_LINKS_KEY = 'myhome-drive-links';
 const LECTURER_PROFILES_KEY = 'myhome-lecturer-profiles';
 // v3: tách link Audio/Docs/Anki sang libraryMember.
 // v4: thêm linkedKeys (chỉ tên khoá, không có URL) để mọi tài khoản biết tài nguyên nào đã có link.
-const MIGRATION_VERSION = 4;
+// v5: libraryPublic có tên giảng viên/tài liệu (không số điện thoại, email) để người ngoài lớp thấy đúng tên.
+const MIGRATION_VERSION = 5;
 
 const emptyLibrary = () => ({ driveLinks: {}, lecturerProfiles: {}, linkedKeys: [], migrationVersion: 0 });
 const linkedKeysOf = links => Object.keys(links || {}).filter(key => links[key]).sort();
@@ -39,9 +40,14 @@ const mergeLibraries = (privatePart, memberPart) => ({
   linkedKeys: privatePart.linkedKeys,
   migrationVersion: privatePart.migrationVersion
 });
+// Chỉ giữ tên (và dấu giảng viên tự thêm) của từng giảng viên, bỏ số điện thoại, email.
+export const publicLecturerNames = profiles => Object.fromEntries(Object.entries(profiles || {}).map(([courseId, lecturers]) => [
+  courseId,
+  Object.fromEntries(Object.entries(lecturers || {}).filter(([, item]) => item?.name).map(([id, item]) => [id, { id, name: item.name, ...(item.custom ? { custom: true } : {}) }]))
+]));
 const publicLibrary = value => ({
   driveLinks: filterPublicDriveLinks(value.driveLinks),
-  lecturerProfiles: {},
+  lecturerProfiles: publicLecturerNames(value.lecturerProfiles),
   linkedKeys: linkedKeysOf(value.driveLinks),
   migrationVersion: MIGRATION_VERSION
 });
@@ -66,7 +72,17 @@ export function subscribeSharedLibrary(role, onChange, onError) {
 }
 
 // Chỉ thông tin giảng viên (Phòng học dùng để đặt tên + vị trí bộ thẻ giống Thư viện).
-export const subscribeLecturerProfiles = (onChange, onError) => listenDoc(privateLibraryRef(), snapshot => onChange(readLibrary(snapshot).lecturerProfiles), onError);
+// Người ngoài lớp không đọc được libraryPrivate: chuyển sang tên giảng viên trong libraryPublic.
+export function subscribeLecturerProfiles(onChange, onError, { guest = false } = {}) {
+  if (guest) return listenDoc(publicLibraryRef(), snapshot => onChange(readLibrary(snapshot).lecturerProfiles), onError);
+  let stopPublic = null;
+  const stopPrivate = listenDoc(privateLibraryRef(), snapshot => onChange(readLibrary(snapshot).lecturerProfiles), error => {
+    if (stopPublic) return;
+    stopPublic = listenDoc(publicLibraryRef(), snapshot => onChange(readLibrary(snapshot).lecturerProfiles), onError);
+    if (error?.code !== 'permission-denied') onError?.(error);
+  });
+  return () => { stopPrivate(); stopPublic?.(); };
+}
 
 async function updateField(field, transform) {
   return runTransaction(db, async transaction => {

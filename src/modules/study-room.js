@@ -940,9 +940,10 @@ export function mountStudyRoom(root, account) {
     stops.push(subscribeDeckFlags((nodes, tags) => { anki.flags = nodes; anki.tags = tags; if (anki.view !== 'study') rerender(); }, () => {}));
   });
   // Tên giảng viên / tài liệu thêm giống Thư viện (dùng chung kênh nghe với Thư viện, không tốn thêm lượt đọc).
-  if (role !== 'guest') import('./cloud-store.js').then(({ subscribeLecturerProfiles }) => {
+  // Người ngoài lớp, Guest: chỉ có tên trong libraryPublic (cloud-store.js), không còn hiện mã giảng viên.
+  import('./cloud-store.js').then(({ subscribeLecturerProfiles }) => {
     if (!active) return;
-    stops.push(subscribeLecturerProfiles(profiles => { anki.profiles = profiles; if (anki.view !== 'study') rerender(); }, () => {}));
+    stops.push(subscribeLecturerProfiles(profiles => { anki.profiles = profiles; if (anki.view !== 'study') rerender(); }, () => {}, { guest: role === 'guest' }));
   });
   // Lượt học thử tính theo ngày: mở Phòng học ở ngày mới thì tải lại.
   // Giữ lửa: User, Member (lửa quyết định số thẻ User học được hôm nay).
