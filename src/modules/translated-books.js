@@ -60,7 +60,8 @@ const HELP = {
       <li><b>Co vừa trang</b> (nút góc trên bên trái): mỗi trang thu nhỏ vừa khít màn hình, bấm lần nữa để tắt.</li></ul>${keys()}`,
     flip: `<h3>Lật trang</h3><ul>
       <li>Mỗi lượt 2 trang (hình + chú thích), điện thoại tự xoay ngang.</li>
-      <li>Tên chú thích bị băng che: rê chuột hoặc chạm vào băng để xem.</li></ul>
+      <li>Tên chú thích bị băng che: rê chuột hoặc chạm vào băng để xem.</li>
+      <li>Điện thoại: vuốt ngang để lật trang, vuốt lên = <kbd>↑</kbd>, vuốt xuống = <kbd>↓</kbd>.</li></ul>
       ${keys(LR_KEY, '<li><kbd>↑</kbd> mở hết băng che, bấm lần nữa che lại</li>', '<li><kbd>↓</kbd> mở lần lượt từng chú thích 1 → 2 → 3…</li>')}`
   },
   text: {
@@ -1002,13 +1003,17 @@ function prepareFrame(frame, reader) {
   });
   doc.addEventListener('mousemove', event => { if (event.clientY * (parseFloat(doc.documentElement.style.zoom) || 1) < 70) showBar(); });
   doc.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); escapeBack(); } else if (reader.mode === 'flip') flipKey(event); });
+  // Lật trang trên điện thoại: vuốt ngang = ← →, vuốt lên = ↑ (mở / che hết băng), vuốt xuống = ↓ (mở băng kế tiếp).
+  // Vuốt dọc chỉ tính khi trang không cuộn theo (trang cao hơn màn hình thì vuốt dọc vẫn là cuộn).
   let touch = null;
-  doc.addEventListener('touchstart', event => { touch = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null; }, { passive: true });
+  const scrollTop = () => doc.scrollingElement?.scrollTop || 0;
+  doc.addEventListener('touchstart', event => { touch = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY, top: scrollTop() } : null; }, { passive: true });
   doc.addEventListener('touchend', event => {
     if (!touch || reader.mode !== 'flip') return;
     const dx = event.changedTouches[0].clientX - touch.x;
     const dy = event.changedTouches[0].clientY - touch.y;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) turnPage(dx < 0 ? 1 : -1);
+    else if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.5 && Math.abs(scrollTop() - touch.top) < 5) flipKey({ key: dy < 0 ? 'ArrowUp' : 'ArrowDown', preventDefault() {} });
     touch = null;
   });
   reader.onResize = () => { if (reader.mode === 'flip') showPages(); else fitToScreen(reader); };

@@ -5,9 +5,12 @@ export const CHANGELOG = [
   {
     version: '0.7.69',
     date: '2027-01-02',
-    title: 'Bản Việt hóa: bỏ chế độ Điện thoại',
+    title: 'Bản Việt hóa: bỏ chế độ Điện thoại, vuốt để lật và mở băng',
     status: 'local',
     changes: {
+      added: [
+        'Flash Cards, Lật trang trên điện thoại: vuốt lên = phím ↑ (mở / che hết băng), vuốt xuống = phím ↓ (mở lần lượt từng băng); vuốt ngang vẫn lật trang như ← →.'
+      ],
       removed: [
         'Bản Việt hóa bỏ chế độ đọc Điện thoại ở mọi kệ (Flash Cards, Giải phẫu), chỉ còn Cuộn dọc và Lật trang. Ai đang để Điện thoại thì tự về Cuộn dọc.'
       ],
