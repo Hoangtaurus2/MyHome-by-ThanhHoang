@@ -3,6 +3,17 @@
 //   changes: added = Thêm mới, improved = Cải tiến, fixed = Sửa lỗi, removed = Bỏ đi.
 export const CHANGELOG = [
   {
+    version: '0.7.66',
+    date: '2027-01-02',
+    title: 'Phòng học: thông báo khu vực nội bộ phóng to khi bấm Học ngay',
+    status: 'local',
+    changes: {
+      improved: [
+        'Người ngoài lớp bấm Học ngay: dòng "Khu vực nội bộ. Cám ơn bạn đã ghé thăm." phóng to lên cho dễ thấy, bấm lần nữa lại phóng to lần nữa.'
+      ]
+    }
+  },
+  {
     version: '0.7.65',
     date: '2027-01-02',
     title: 'Thư viện, Phòng học mở cho mọi người xem; hai tủ sách vào Thư viện',

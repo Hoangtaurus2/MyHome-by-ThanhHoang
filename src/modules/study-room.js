@@ -1002,7 +1002,13 @@ export function mountStudyRoom(root, account) {
 
   const startSession = async (cram = false) => {
     // Người ngoài lớp (0.7.65): xem và bấm bộ thẻ được, nhưng không học.
-    if (classLock.locked) { anki.message = classLockedMessage(classLock.name); rerender(); return; }
+    if (classLock.locked) {
+      anki.message = classLockedMessage(); rerender();
+      // Mỗi lần bấm đều phóng to dòng thông báo lên cho dễ thấy.
+      const note = root.querySelector('.study-message');
+      if (note) { note.classList.remove('is-pop'); void note.offsetWidth; note.classList.add('is-pop'); }
+      return;
+    }
     const tree = currentTree(role);
     const deckIds = studyDeckIds(tree, anki.nodeId);
     anki.message = 'Đang tải thẻ…'; rerender();

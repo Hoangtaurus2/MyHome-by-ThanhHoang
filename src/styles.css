@@ -1277,6 +1277,10 @@ button.session-tag:hover { border-color: color-mix(in srgb, var(--tag) 40%, tran
 .study-done-count { margin: -4px 0 4px; color: var(--ink); font-size: 15px; font-weight: 600; }
 .study-finish-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
 .study-message { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+/* Người ngoài lớp bấm Học ngay (0.7.66): dòng "Khu vực nội bộ…" phóng to rồi thu về, bấm lần nữa lại chạy lại. */
+.study-message.is-pop { color: var(--ink); font-weight: 650; animation: study-message-pop .7s ease; }
+@keyframes study-message-pop { 0% { transform: scale(1); } 35% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .study-message.is-pop { animation: none; } }
 /* Dãy nút hỏi AI dưới thẻ: chỉ logo, tên hiện khi rê chuột. */
 .study-ai { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 10px; }
 .study-ai-btn { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; }
